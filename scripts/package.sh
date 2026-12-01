@@ -10,9 +10,21 @@ TARGET="${1:-all}"
 mkdir -p release
 
 if [[ "$TARGET" == "mac" || "$TARGET" == "all" ]]; then
-  echo "▶ Build macOS universel (.app + .dmg)"
-  npm run tauri build -- --target universal-apple-darwin --bundles app,dmg
-  cp -f src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg release/
+  echo "▶ Build macOS universel (.app)"
+  npm run tauri build -- --target universal-apple-darwin --bundles app
+  APP="src-tauri/target/universal-apple-darwin/release/bundle/macos/Mbox Viewer.app"
+  VERSION="$(node -p "require('./src-tauri/tauri.conf.json').version")"
+  DMG="release/Mbox Viewer_${VERSION}_universal.dmg"
+  # Le bundler DMG de Tauri pilote le Finder par AppleScript (échoue hors session interactive) :
+  # on construit l'image avec hdiutil, sans décoration, avec un raccourci vers /Applications.
+  echo "▶ Création du DMG : $DMG"
+  STAGE="$(mktemp -d)"
+  cp -R "$APP" "$STAGE/"
+  ln -s /Applications "$STAGE/Applications"
+  rm -f "$DMG"
+  hdiutil create -volname "Mbox Viewer" -srcfolder "$STAGE" -ov -format UDZO -fs HFS+ "$DMG" >/dev/null
+  hdiutil verify "$DMG" >/dev/null
+  rm -rf "$STAGE"
 fi
 
 if [[ "$TARGET" == "win" || "$TARGET" == "all" ]]; then
