@@ -38,7 +38,7 @@ export const tauriApi: Api = {
     const result = await open({
       multiple: true,
       directory: false,
-      filters: [{ name: "Mailbox", extensions: ["mbox", "mbx", "eml"] }],
+      filters: [{ name: "Mailbox", extensions: ["mbox", "mbx"] }],
     });
     if (!result) return [];
     return Array.isArray(result) ? result : [result];

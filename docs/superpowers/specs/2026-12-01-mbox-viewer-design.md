@@ -71,7 +71,7 @@ src/
    l'`IndexWriter` tantivy (heap 256 Mo, commit toutes les ~20 000 msgs). Événement
    `indexing-progress` au plus 10×/s. Un message illisible est compté dans `errors` et indexé
    avec ce qui a pu être extrait (sujet « (message illisible) » au pire) : **jamais de panic**.
-4. Fin : `meta.json` écrit (taille, mtime, nb messages, erreurs, date), événement
+4. Fin : `mailbox-meta.json` écrit (taille, mtime, nb messages, erreurs, date, version de l'app), événement
    `mailbox-updated` avec `MailboxInfo` (statut `Ready`), facettes labels calculées.
 5. Annulation : `cancel_indexing(id)` positionne un `AtomicBool` ; l'index partiel est supprimé.
 

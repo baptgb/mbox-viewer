@@ -41,7 +41,7 @@ tempfile = "3"
 codegen-units = 1
 lto = true
 opt-level = 3
-panic = "abort"
+panic = "unwind" # unwind : nécessaire pour que catch_unwind protège l'app d'une panique de mail-parser
 strip = true
 
 [profile.dev]
