@@ -22,6 +22,7 @@ import {
   ImageIcon,
   PaperclipIcon,
   PlusIcon,
+  WarningIcon,
 } from "./Icons";
 import { LabelChips } from "./LabelChips";
 import "./MessageView.css";
@@ -343,6 +344,13 @@ function MessageContent({ detail, mailboxId }: { detail: MessageDetail; mailboxI
           </button>
         </div>
       </header>
+
+      {detail.truncated && (
+        <div className="remote-banner" role="status" data-testid="truncated-banner">
+          <WarningIcon />
+          <span>{t("reader.truncated")}</span>
+        </div>
+      )}
 
       <Attachments detail={detail} mailboxId={mailboxId} />
 

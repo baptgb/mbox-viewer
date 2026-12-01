@@ -477,6 +477,23 @@ describe("HTML volumineux", () => {
     expect(await screen.findByTestId("message-html")).toBeInTheDocument();
     expect(screen.queryByTestId("large-html-banner")).toBeNull();
   });
+
+  it("message tronqué (truncated: true) : bandeau discret, fr puis en ; absent sinon", async () => {
+    await initStore();
+    const { unmount } = render(<MessageView />);
+    await openFirst("subject:migration");
+    expect(screen.queryByTestId("truncated-banner")).toBeNull();
+    await openFirst('subject:"Photos de Noël" -subject:Re');
+    const banner = screen.getByTestId("truncated-banner");
+    expect(banner).toHaveAttribute("role", "status");
+    expect(banner).toHaveTextContent("Message très volumineux : seuls les 64 premiers Mio ont été analysés, le corps peut être incomplet.");
+    unmount();
+    setLang("en");
+    render(<MessageView />);
+    expect(screen.getByTestId("truncated-banner")).toHaveTextContent(
+      "Very large message: only the first 64 MiB were parsed, the body may be incomplete.",
+    );
+  });
 });
 
 describe("Welcome", () => {

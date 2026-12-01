@@ -15,6 +15,8 @@ export interface MockMessage {
   in_reply_to: string | null;
   references: string[];
   date_raw: string | null;
+  /** `MessageDetail.truncated` : message de plus de 64 Mio, analysé sur son seul début. */
+  truncated: boolean;
 }
 
 interface SeedAttachment {
@@ -36,6 +38,8 @@ interface Seed {
   text: string;
   html?: string;
   attachments?: SeedAttachment[];
+  /** Simule un message de plus de 64 Mio (bandeau de troncature dans le volet). */
+  truncated?: boolean;
 }
 
 const a = (name: string | null, address: string): Address => ({ name, address });
@@ -338,6 +342,7 @@ Maman`,
       { filename: "Noel_bûche.jpg", mime: JPEG, size: 3_145_728 },
       { filename: "Noel_sapin.jpg", mime: JPEG, size: 2_831_155 },
     ],
+    truncated: true,
   },
   {
     thread: "noel",
@@ -725,6 +730,7 @@ function build(seeds: Seed[], domain: string, now: number): MockMessage[] {
       in_reply_to: parent,
       references: parent ? [root] : [],
       date_raw: dateRaw,
+      truncated: s.truncated ?? false,
     };
   });
 }

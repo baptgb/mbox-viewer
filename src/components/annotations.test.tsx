@@ -509,6 +509,25 @@ describe("Barre latérale : dossiers et tags", () => {
     await waitFor(() => expect(useStore.getState().activeQuery).toBe("subject:annecy"));
   });
 
+  it("renommer un tag : « Relancer la recherche d'origine » utilise la requête mémorisée réécrite", async () => {
+    const [mb] = await mockApi.listMailboxes();
+    if (!mb) throw new Error("mailbox attendue");
+    await mockApi.createFolder(mb.id, "Suivi Atlas", '-tag:"client atlas" subject:annecy');
+    await renderApp();
+    fireEvent.contextMenu(sidebarItem("tag", "Client Atlas"), { clientX: 40, clientY: 400 });
+    fireEvent.click(screen.getByRole("menuitem", { name: "Renommer" }));
+    fireEvent.change(screen.getByTestId("tag-name-input"), { target: { value: "Atlas SA" } });
+    fireEvent.submit(screen.getByTestId("tag-form"));
+    await waitFor(() => expect(sidebarItem("tag", "Atlas SA")).toBeInTheDocument());
+    expect(ann().folders.find((f) => f.name === "Suivi Atlas")?.query).toBe('-tag:"Atlas SA" subject:annecy');
+    fireEvent.contextMenu(sidebarItem("folder", "Suivi Atlas"), { clientX: 40, clientY: 300 });
+    fireEvent.click(screen.getByRole("menuitem", { name: "Relancer la recherche d'origine" }));
+    await waitFor(() => expect(useStore.getState().activeQuery).toBe('-tag:"Atlas SA" subject:annecy'));
+    await waitFor(() => expect(useStore.getState().searchStatus).toBe("ready"));
+    // le nouveau nom est connu : pas d'avertissement « Tag inconnu »
+    expect(useStore.getState().warnings).toEqual([]);
+  });
+
   it("supprimer un tag demande confirmation et le retire des messages", async () => {
     await renderApp();
     const id = tagId("Client Atlas");

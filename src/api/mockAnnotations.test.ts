@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { mockApi, resetMock } from "./mock";
 import { buildMainMessages } from "./mockData";
-import { MockAnnotations } from "./mockAnnotations";
+import { MockAnnotations, renameAnnotationTerm } from "./mockAnnotations";
 import { mockSearch } from "./mockSearch";
 
 async function mainId(): Promise<string> {
@@ -211,5 +211,66 @@ describe("mockSearch — tag: / folder:", () => {
     expect(sent.total).toBeGreaterThan(0);
     expect(sent.items.every((m) => m.labels.includes("Envoyés"))).toBe(true);
     expect(mockSearch(fr, "is:unread", 0, 200, "date_desc", NOW).total).toBeGreaterThan(0);
+  });
+});
+
+describe("renommage : requêtes mémorisées des dossiers (miroir de query::rename_annotation_term)", () => {
+  beforeEach(() => resetMock());
+
+  it("mêmes cas que le test Rust renaming_annotation_terms_rewrites_only_matching_operator_values", () => {
+    const r = renameAnnotationTerm;
+    expect(r("-tag:Traité from:x", "tag", "traité", "Fait")).toBe('-tag:"Fait" from:x');
+    expect(r('(TAG:"traité " OR folder:Traité) subject:"tag:Traité"', "tag", "Traité", "À voir")).toBe(
+      '(TAG:"À voir" OR folder:Traité) subject:"tag:Traité"',
+    );
+    expect(r("(tag:Traité)|tag:«Traité» tag:“Traité”", "tag", "Traité", "Fait")).toBe('(tag:"Fait")|tag:"Fait" tag:"Fait"');
+    expect(r('from:a tag:"Traité', "tag", "Traité", "Fait")).toBe('from:a tag:"Fait"');
+    expect(r("folder:Docs tag:Docs", "folder", "docs", "Documents 2026")).toBe('folder:"Documents 2026" tag:Docs');
+    for (const untouched of ["tag:Traitement", "from:tag:Traité", "foo:tag:Traité", '"tag:Traité"', "tag: Traité", "tag:", ""]) {
+      expect(r(untouched, "tag", "Traité", "Fait"), untouched).toBeNull();
+    }
+    expect(r("--tag:Traité", "tag", "Traité", "Fait")).toBe('--tag:"Fait"');
+  });
+
+  it("renommer un tag réécrit tag: et -tag: dans les requêtes des dossiers ; les autres restent inchangées", async () => {
+    const id = await mainId();
+    let v = await mockApi.createFolder(id, "Suivi", '(tag:"client atlas" OR -TAG:Client) from:x');
+    v = await mockApi.createFolder(id, "Négatif", "-tag:client");
+    v = await mockApi.createFolder(id, "Autre", "tag:Clients folder:Client");
+    const tag = v.tags.find((t) => t.name === "Client Atlas");
+    if (!tag) throw new Error("tag attendu");
+    v = await mockApi.updateTag(id, tag.id, { name: "Client" });
+    v = await mockApi.updateTag(id, tag.id, { name: "  Nouveau  " });
+    const q = (name: string) => v.folders.find((f) => f.name === name)?.query;
+    expect(q("Suivi")).toBe('(tag:"Nouveau" OR -TAG:"Nouveau") from:x');
+    expect(q("Négatif")).toBe('-tag:"Nouveau"');
+    expect(q("Autre")).toBe("tag:Clients folder:Client");
+    expect(q("Voyages")).toBe("subject:annecy");
+    // couleur seule : rien n'est réécrit
+    v = await mockApi.updateTag(id, tag.id, { color: 2 });
+    expect(q("Suivi")).toBe('(tag:"Nouveau" OR -TAG:"Nouveau") from:x');
+  });
+
+  it("renommer un dossier réécrit folder: (y compris dans sa propre requête), pas tag:", async () => {
+    const id = await mainId();
+    let v = await mockApi.createFolder(id, "Combo", "folder:voyages -folder:\u201cVoyages\u201d tag:Voyages");
+    const voyages = v.folders.find((f) => f.name === "Voyages");
+    if (!voyages) throw new Error("dossier attendu");
+    v = await mockApi.renameFolder(id, voyages.id, "Vacances");
+    expect(v.folders.find((f) => f.name === "Combo")?.query).toBe('folder:"Vacances" -folder:"Vacances" tag:Voyages');
+    const combo = v.folders.find((f) => f.name === "Combo");
+    if (!combo) throw new Error("dossier attendu");
+    v = await mockApi.renameFolder(id, combo.id, "Combo 2");
+    expect(v.folders.find((f) => f.name === "Combo 2")?.query).toBe('folder:"Vacances" -folder:"Vacances" tag:Voyages');
+  });
+
+  it("renommage refusé (doublon) : requêtes inchangées", async () => {
+    const id = await mainId();
+    let v = await mockApi.createFolder(id, "Suivi", "tag:client atlas");
+    const tag = v.tags.find((t) => t.name === "Client Atlas");
+    if (!tag) throw new Error("tag attendu");
+    await expect(mockApi.updateTag(id, tag.id, { name: "à traiter" })).rejects.toMatchObject({ kind: "other" });
+    v = await mockApi.getAnnotations(id);
+    expect(v.folders.find((f) => f.name === "Suivi")?.query).toBe("tag:client atlas");
   });
 });

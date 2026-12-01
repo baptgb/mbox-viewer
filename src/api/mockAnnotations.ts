@@ -56,6 +56,94 @@ function byName<T extends { id: string; name: string }>(a: T, b: T): number {
   return compareCodePoints(key(a.name), key(b.name)) || compareCodePoints(a.id, b.id);
 }
 
+// Lexer de la requête (`query::lexer`, Rust) : guillemets droits ou typographiques.
+const OPEN_QUOTES = ['"', "“", "«", "„"];
+const CLOSE_QUOTES = ['"', "”", "»", "“"];
+const OPERATORS = new Set([
+  "from", "to", "cc", "bcc", "subject", "body", "filename", "label", "has", "is", "in",
+  "before", "after", "older_than", "newer_than", "larger", "smaller", "thread", "tag", "folder",
+]);
+// `char::is_whitespace` (Rust) : propriété Unicode White_Space.
+const WHITESPACE = /^\p{White_Space}$/u;
+const isWhitespace = (c: string): boolean => WHITESPACE.test(c);
+const isQuote = (c: string): boolean => OPEN_QUOTES.includes(c) || CLOSE_QUOTES.includes(c);
+const isDelimiter = (c: string): boolean => isWhitespace(c) || "(){}|".includes(c) || isQuote(c);
+/** `str::trim` (Rust) : espaces Unicode de bord. */
+const rustTrim = (s: string): string => s.replace(/^\p{White_Space}+|\p{White_Space}+$/gu, "");
+
+/** `phrase_end` (Rust) : position qui suit la phrase ouverte en `open` (fin si non fermée). */
+function phraseEnd(chars: readonly string[], open: number): number {
+  for (let j = open + 1; j < chars.length; j++) if (CLOSE_QUOTES.includes(chars[j] ?? "")) return j + 1;
+  return chars.length;
+}
+
+/**
+ * Port de `query::rename_annotation_term` (Rust) : réécrit les termes `tag:<old>` / `folder:<old>`
+ * (casse et espaces de bord ignorés) en `tag:"<new>"` / `folder:"<new>"`, en suivant les règles du
+ * lexer (phrases, valeurs d'autres opérateurs, négation et parenthèses conservées). `null` si aucun
+ * terme ne désigne `old`.
+ */
+export function renameAnnotationTerm(input: string, operator: "tag" | "folder", old: string, next: string): string | null {
+  const wanted = rustTrim(old).toLowerCase();
+  const chars = Array.from(input);
+  const len = chars.length;
+  const spans: Array<[number, number]> = [];
+  let i = 0;
+  while (i < len) {
+    const c = chars[i] ?? "";
+    if (isWhitespace(c) || (isDelimiter(c) && !OPEN_QUOTES.includes(c))) {
+      i++;
+      continue;
+    }
+    if (OPEN_QUOTES.includes(c)) {
+      i = phraseEnd(chars, i);
+      continue;
+    }
+    // Mot (éventuellement `champ:` suivi immédiatement de sa valeur).
+    const start = i;
+    let field: string | null = null;
+    while (i < len && !isDelimiter(chars[i] ?? "")) {
+      if (chars[i] === ":") {
+        const name = chars.slice(start, i).join("").replace(/^-+/, "").toLowerCase();
+        field = OPERATORS.has(name) ? name : null;
+        i++;
+        break;
+      }
+      i++;
+    }
+    if (field === null) {
+      // Mot sans opérateur reconnu : un deux-points éventuel reste dans le mot.
+      while (i < len && !isDelimiter(chars[i] ?? "")) i++;
+      continue;
+    }
+    // Valeur : phrase, ou mot lu tel quel (deux-points compris) jusqu'au délimiteur.
+    const valueStart = i;
+    let value: string;
+    let valueEnd: number;
+    if (i < len && OPEN_QUOTES.includes(chars[i] ?? "")) {
+      const end = phraseEnd(chars, i);
+      const close = end > i + 1 && end <= len && CLOSE_QUOTES.includes(chars[end - 1] ?? "") ? end - 1 : end;
+      value = chars.slice(i + 1, Math.max(close, i + 1)).join("");
+      valueEnd = end;
+    } else {
+      while (i < len && !isDelimiter(chars[i] ?? "")) i++;
+      value = chars.slice(valueStart, i).join("");
+      valueEnd = i;
+    }
+    i = valueEnd;
+    const v = rustTrim(value);
+    if (field === operator && v !== "" && v.toLowerCase() === wanted) spans.push([valueStart, valueEnd]);
+  }
+  if (spans.length === 0) return null;
+  let out = "";
+  let last = 0;
+  for (const [start, end] of spans) {
+    out += chars.slice(last, start).join("") + `"${rustTrim(next)}"`;
+    last = end;
+  }
+  return out + chars.slice(last).join("");
+}
+
 /** `group_thousands` (Rust) : 500000 → « 500 000 ». */
 function groupThousands(n: number): string {
   return String(n).replace(/\B(?=(\d{3})+$)/g, " ");
@@ -157,6 +245,16 @@ export class MockAnnotations implements AnnotationResolver {
     const color = patch.color == null ? tag.color : this.validColor(patch.color);
     if (patch.name != null) this.checkUnique(name, "tag", this.tags.values(), id);
     this.tags.set(id, { ...tag, name, color });
+    if (patch.name != null) this.renameInFolderQueries("tag", tag.name, name);
+  }
+
+  /** `rename_in_folder_queries` (Rust) : garde justes les requêtes mémorisées des dossiers. */
+  private renameInFolderQueries(operator: "tag" | "folder", old: string, next: string): void {
+    if (old === next) return;
+    for (const folder of this.folders.values()) {
+      const rewritten = folder.query === null ? null : renameAnnotationTerm(folder.query, operator, old, next);
+      if (rewritten !== null) folder.query = rewritten;
+    }
   }
 
   deleteTag(id: string): void {
@@ -181,6 +279,7 @@ export class MockAnnotations implements AnnotationResolver {
     const clean = this.validName(name);
     this.checkUnique(clean, "folder", this.folders.values(), id);
     this.folders.set(id, { ...folder, name: clean });
+    this.renameInFolderQueries("folder", folder.name, clean);
   }
 
   deleteFolder(id: string): void {

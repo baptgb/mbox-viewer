@@ -360,6 +360,7 @@ export const mockApi: Api = {
       attachments: m.attachments,
       inline_images: m.inline_images,
       thread,
+      truncated: m.truncated,
     });
   },
 

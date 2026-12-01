@@ -78,7 +78,8 @@ avec leur nombre de messages.
   `-folder:Archivés`). Casse ignorée ; un nom inconnu ne donne aucun résultat et un avertissement.
 - **Gérer** : clic droit sur un tag ou un dossier de la barre latérale → renommer, changer la
   couleur, relancer la recherche d'origine, supprimer (après confirmation ; les messages ne sont
-  pas touchés, seule l'annotation disparaît).
+  pas touchés, seule l'annotation disparaît). Renommer un tag ou un dossier met à jour les
+  requêtes d'origine des dossiers qui le citent (`tag:"Ancien"` devient `tag:"Nouveau"`).
 - **Noms** : 60 caractères au plus, uniques par mailbox (casse ignorée), sans guillemets
   (`"` `“` `”` `«` `»` `„`) pour pouvoir s'écrire `tag:"…"`.
 
