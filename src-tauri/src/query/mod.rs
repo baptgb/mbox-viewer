@@ -1,0 +1,88 @@
+//! Langage de requête façon Gmail → AST.
+//!
+//! Grammaire et sémantique complètes : `docs/superpowers/specs/2026-12-01-mbox-viewer-design.md` §5.
+//! Le parseur ne retourne jamais d'erreur : il produit la meilleure `Query` possible et des
+//! `warnings` lisibles (en français) pour ce qui a été ignoré ou réinterprété.
+
+use serde::{Deserialize, Serialize};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TextField {
+    /// Texte libre : sujet, expéditeur, destinataires, corps, noms de pièces jointes.
+    Any,
+    From,
+    To,
+    Cc,
+    Bcc,
+    Subject,
+    Body,
+    Filename,
+    Label,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Term {
+    /// Un mot (déjà en minuscules, non plié : le tokenizer de l'index s'en charge).
+    Word(String),
+    /// Phrase exacte entre guillemets (texte brut, non tokenisé).
+    Phrase(String),
+    /// Préfixe (`rapp*`).
+    Prefix(String),
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Node {
+    And(Vec<Node>),
+    Or(Vec<Node>),
+    Not(Box<Node>),
+    Text { field: TextField, term: Term },
+    HasAttachment,
+    /// Bornes en secondes Unix UTC : `from` inclusif, `to` exclusif.
+    DateRange { from: Option<i64>, to: Option<i64> },
+    /// Taille en octets : `larger_than` strict (>), `smaller_than` strict (<).
+    SizeRange { larger_than: Option<u64>, smaller_than: Option<u64> },
+    /// `thread:<id>` — identifiant de fil exact.
+    Thread(String),
+    /// Requête vide : tout.
+    MatchAll,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Query {
+    pub root: Node,
+    /// Termes positifs de texte (mots/phrases/préfixes, tous champs) pour le surlignage côté UI.
+    pub highlight_terms: Vec<String>,
+    pub warnings: Vec<String>,
+}
+
+/// Contexte de résolution des dates relatives et locales.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ParseContext {
+    /// Instant courant (secondes Unix UTC) pour `older_than:` / `newer_than:`.
+    pub now: i64,
+    /// Décalage du fuseau local en secondes (ex. +3600 pour UTC+1) pour `before:` / `after:`.
+    pub tz_offset_secs: i32,
+}
+
+impl ParseContext {
+    /// Contexte basé sur l'horloge et le fuseau local de la machine.
+    pub fn local() -> Self {
+        let now = chrono::Utc::now().timestamp();
+        let tz_offset_secs = chrono::Local::now().offset().local_minus_utc();
+        ParseContext { now, tz_offset_secs }
+    }
+}
+
+/// Analyse `input` avec le contexte local (horloge + fuseau de la machine).
+pub fn parse(input: &str) -> Query {
+    parse_with(input, &ParseContext::local())
+}
+
+/// Analyse `input` avec un contexte explicite (tests déterministes).
+pub fn parse_with(input: &str, ctx: &ParseContext) -> Query {
+    let _ = (input, ctx);
+    todo!("query::parse_with")
+}
