@@ -12,6 +12,7 @@ use tauri::{AppHandle, Runtime, State};
 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
 use tauri_plugin_opener::OpenerExt;
 
+use crate::annotations::AnnotationsView;
 use crate::error::{AppError, Result};
 use crate::index::indexer::IndexingProgress;
 use crate::index::{MessageSummary, SearchResponse, SortOrder, Suggestion};
@@ -309,4 +310,113 @@ mod tests {
         );
         assert!(pending.mark_ready().is_empty());
     }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Annotations (dossiers virtuels, tags) — spec docs/superpowers/specs/2026-12-01-annotations-design.md
+// Toutes les mutations retournent la vue à jour.
+
+#[tauri::command]
+pub async fn get_annotations(state: State<'_, AppState>, mailbox_id: String) -> Result<AnnotationsView> {
+    let _ = (state, mailbox_id);
+    todo!("commands::get_annotations")
+}
+
+#[tauri::command]
+pub async fn create_tag(state: State<'_, AppState>, mailbox_id: String, name: String, color: u8) -> Result<AnnotationsView> {
+    let _ = (state, mailbox_id, name, color);
+    todo!("commands::create_tag")
+}
+
+#[tauri::command]
+pub async fn update_tag(
+    state: State<'_, AppState>,
+    mailbox_id: String,
+    tag_id: String,
+    name: Option<String>,
+    color: Option<u8>,
+) -> Result<AnnotationsView> {
+    let _ = (state, mailbox_id, tag_id, name, color);
+    todo!("commands::update_tag")
+}
+
+#[tauri::command]
+pub async fn delete_tag(state: State<'_, AppState>, mailbox_id: String, tag_id: String) -> Result<AnnotationsView> {
+    let _ = (state, mailbox_id, tag_id);
+    todo!("commands::delete_tag")
+}
+
+#[tauri::command]
+pub async fn create_folder(
+    state: State<'_, AppState>,
+    mailbox_id: String,
+    name: String,
+    query: Option<String>,
+) -> Result<AnnotationsView> {
+    let _ = (state, mailbox_id, name, query);
+    todo!("commands::create_folder")
+}
+
+#[tauri::command]
+pub async fn rename_folder(
+    state: State<'_, AppState>,
+    mailbox_id: String,
+    folder_id: String,
+    name: String,
+) -> Result<AnnotationsView> {
+    let _ = (state, mailbox_id, folder_id, name);
+    todo!("commands::rename_folder")
+}
+
+#[tauri::command]
+pub async fn delete_folder(state: State<'_, AppState>, mailbox_id: String, folder_id: String) -> Result<AnnotationsView> {
+    let _ = (state, mailbox_id, folder_id);
+    todo!("commands::delete_folder")
+}
+
+/// Applique (`add`) et retire (`remove`) des tags sur un lot de messages.
+#[tauri::command]
+pub async fn set_message_tags(
+    state: State<'_, AppState>,
+    mailbox_id: String,
+    ids: Vec<u64>,
+    add: Vec<String>,
+    remove: Vec<String>,
+) -> Result<AnnotationsView> {
+    let _ = (state, mailbox_id, ids, add, remove);
+    todo!("commands::set_message_tags")
+}
+
+#[tauri::command]
+pub async fn add_to_folder(
+    state: State<'_, AppState>,
+    mailbox_id: String,
+    folder_id: String,
+    ids: Vec<u64>,
+) -> Result<AnnotationsView> {
+    let _ = (state, mailbox_id, folder_id, ids);
+    todo!("commands::add_to_folder")
+}
+
+#[tauri::command]
+pub async fn remove_from_folder(
+    state: State<'_, AppState>,
+    mailbox_id: String,
+    folder_id: String,
+    ids: Vec<u64>,
+) -> Result<AnnotationsView> {
+    let _ = (state, mailbox_id, folder_id, ids);
+    todo!("commands::remove_from_folder")
+}
+
+/// Exécute `query` pour TOUS ses résultats (plafond `annotations::FOLDER_ADD_CAP`) et les ajoute au dossier.
+#[tauri::command]
+pub async fn add_search_to_folder(
+    state: State<'_, AppState>,
+    mailbox_id: String,
+    folder_id: String,
+    query: String,
+) -> Result<AnnotationsView> {
+    let _ = (state, mailbox_id, folder_id, query);
+    todo!("commands::add_search_to_folder")
 }

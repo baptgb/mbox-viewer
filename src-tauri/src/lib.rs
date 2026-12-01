@@ -1,5 +1,6 @@
 //! Point d'assemblage Tauri : plugins, état, menu natif, événements système, commandes.
 
+pub mod annotations;
 pub mod commands;
 pub mod error;
 pub mod index;
@@ -95,6 +96,17 @@ pub fn run() {
             commands::save_attachment,
             commands::open_attachment,
             commands::suggest_senders,
+            commands::get_annotations,
+            commands::create_tag,
+            commands::update_tag,
+            commands::delete_tag,
+            commands::create_folder,
+            commands::rename_folder,
+            commands::delete_folder,
+            commands::set_message_tags,
+            commands::add_to_folder,
+            commands::remove_from_folder,
+            commands::add_search_to_folder,
         ]);
 
     match builder.build(tauri::generate_context!()) {

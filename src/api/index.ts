@@ -2,6 +2,7 @@
 // En dehors de Tauri (navigateur, Playwright), l'implémentation mock est utilisée.
 
 import type {
+  AnnotationsView,
   IndexingProgress,
   MailboxInfo,
   MessageDetail,
@@ -27,7 +28,8 @@ export interface Api {
   ): Promise<SearchResponse>;
   getMessage(mailboxId: string, id: number): Promise<MessageDetail>;
   getRawMessage(mailboxId: string, id: number): Promise<string>;
-  saveAttachment(mailboxId: string, id: number, attachmentIndex: number, destPath: string): Promise<void>;
+  /** Ouvre le dialogue natif « Enregistrer sous » côté Rust et écrit la pièce jointe ; null si annulé. */
+  saveAttachment(mailboxId: string, id: number, attachmentIndex: number): Promise<string | null>;
   openAttachment(mailboxId: string, id: number, attachmentIndex: number): Promise<void>;
   suggestSenders(mailboxId: string, prefix: string): Promise<Suggestion[]>;
 
@@ -48,6 +50,25 @@ export interface Api {
   onDropFiles(cb: (paths: string[]) => void): Promise<Unsubscribe>;
   /** Survol de la fenêtre par des fichiers glissés : true à l'entrée, false à la sortie ou au dépôt. */
   onDragHover(cb: (active: boolean) => void): Promise<Unsubscribe>;
+  /** Un lien mailto: a été cliqué dans le corps HTML (chemin macOS via le backend) : copier l'adresse. */
+  onMailtoRequested(cb: (address: string) => void): Promise<Unsubscribe>;
+
+  /** Copie du texte dans le presse-papiers système. */
+  copyText(text: string): Promise<void>;
+
+  // --- Annotations (dossiers virtuels, tags) ; chaque mutation retourne la vue à jour ---
+  getAnnotations(mailboxId: string): Promise<AnnotationsView>;
+  createTag(mailboxId: string, name: string, color: number): Promise<AnnotationsView>;
+  updateTag(mailboxId: string, tagId: string, patch: { name?: string; color?: number }): Promise<AnnotationsView>;
+  deleteTag(mailboxId: string, tagId: string): Promise<AnnotationsView>;
+  createFolder(mailboxId: string, name: string, query?: string | null): Promise<AnnotationsView>;
+  renameFolder(mailboxId: string, folderId: string, name: string): Promise<AnnotationsView>;
+  deleteFolder(mailboxId: string, folderId: string): Promise<AnnotationsView>;
+  setMessageTags(mailboxId: string, ids: number[], add: string[], remove: string[]): Promise<AnnotationsView>;
+  addToFolder(mailboxId: string, folderId: string, ids: number[]): Promise<AnnotationsView>;
+  removeFromFolder(mailboxId: string, folderId: string, ids: number[]): Promise<AnnotationsView>;
+  /** Ajoute TOUS les résultats de `query` au dossier (plafond 500 000, erreur AppError au-delà). */
+  addSearchToFolder(mailboxId: string, folderId: string, query: string): Promise<AnnotationsView>;
 }
 
 export function isTauri(): boolean {

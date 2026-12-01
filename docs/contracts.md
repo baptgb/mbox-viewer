@@ -66,3 +66,53 @@ Le drag-and-drop utilise l'événement natif de la webview (`onDragDropEvent`), 
   non référencée, ou qui n'est pas une image, est une vraie pièce jointe (`is_inline = false`) :
   listée dans l'UI et comptée par `has:attachment` / `filename:`. Les index créés avant ce
   changement doivent être reconstruits.
+
+## Couche d'annotations (v0.2) — dossiers virtuels, tags, confort de lecture
+
+Spec : `docs/superpowers/specs/2026-12-01-annotations-design.md`. Squelette : `src-tauri/src/annotations.rs`
+(DTO `TagInfo`, `FolderInfo`, `AnnotationsView`, constantes, `message_key`), commandes `todo!()` dans
+`src-tauri/src/commands/mod.rs`, miroir TS dans `src/api/types.ts` + `src/api/index.ts` (interface `Api`).
+
+### Commandes (toutes retournent `AnnotationsView` à jour ; erreurs `AppError`)
+
+| Commande | Paramètres JS | Règles |
+|---|---|---|
+| `get_annotations` | `mailboxId` | mailbox inconnue → `mailbox_not_found` |
+| `create_tag` | `mailboxId, name, color` | nom trim non vide ≤ 60 car., unique (casse ignorée), sinon erreur `other` avec message clair ; `color` ∈ 0..15 |
+| `update_tag` | `mailboxId, tagId, name?: string\|null, color?: number\|null` | champs `null` = inchangés |
+| `delete_tag` | `mailboxId, tagId` | retire le tag de tous les messages |
+| `create_folder` | `mailboxId, name, query?: string\|null` | mêmes règles de nom |
+| `rename_folder` | `mailboxId, folderId, name` | |
+| `delete_folder` | `mailboxId, folderId` | retire le dossier de tous les messages |
+| `set_message_tags` | `mailboxId, ids: number[], add: string[], remove: string[]` | ids inconnus ignorés ; tag inconnu → erreur |
+| `add_to_folder` / `remove_from_folder` | `mailboxId, folderId, ids: number[]` | idempotents |
+| `add_search_to_folder` | `mailboxId, folderId, query` | exécute la requête pour tous les ids ; > 500 000 → erreur `other` « Trop de résultats… » sans rien ajouter |
+| `save_attachment` (**modifiée**) | `mailboxId, id, attachmentIndex` → `string \| null` | le dialogue natif « Enregistrer sous » est ouvert côté Rust (`tauri_plugin_dialog`, dossier Téléchargements, nom assaini) ; `null` si annulé ; le chemin écrit sinon. `destPath` disparaît du contrat (défense en profondeur, SEC-10). |
+
+### Recherche
+
+- Opérateurs `tag:"Nom"` et `folder:"Nom"` (valeur = mot ou phrase ; casse ignorée). AST : `Node::Tag(String)`,
+  `Node::Folder(String)` produits par `query::parse` ; la couche état les résout en `Node::IdSet(Vec<u64>)`
+  (nom inconnu → `IdSet(vec![])` + avertissement « Tag inconnu : … ») avant `MailboxIndex::search` ; l'index
+  traduit `IdSet` en `TermSetQuery` sur le champ `id`. `highlight_terms` n'inclut pas les noms de tags/dossiers.
+- `MessageSummary.tag_ids` / `folder_ids` : remplis par la couche état sur chaque résultat de `search`,
+  `get_message` (summary + thread). Vides côté index.
+- Le champ tantivy `message_id` devient indexé (STRING) pour résoudre les clés `mid:` → `id`. Tout changement
+  de schéma incrémente `index::schema::INDEX_FORMAT_VERSION` (à créer), stocké dans `mailbox-meta.json`
+  (`index_format`) et comparé à la réouverture (≠ → `stale`, réindexation) ; `app_version` reste informatif.
+
+### Persistance
+
+`app_local_data_dir/annotations/<mailbox_id>.json`, écriture atomique, `version: 1`, clés `mid:<message-id en
+minuscules>` ou `seq:<id>` (`annotations::message_key`). Fichier corrompu → renommé `.bak-<horodatage>`, store vide,
+avertissement journalisé. `remove_mailbox` supprime le fichier. Après (ré)indexation (`ready`), les clés sont
+résolues en ids ; une clé introuvable est conservée dans le fichier mais ignorée (count exclut les introuvables).
+
+### Événements et liens
+
+- `mailto-requested` `{ address }` : émis par le backend quand la webview demande une nouvelle fenêtre vers
+  `mailto:` (clic dans l'iframe sandbox sous WebKit/macOS) ; l'UI copie l'adresse et affiche un toast.
+- Nouvelle fenêtre vers `http(s)` : ouverte par le backend via `tauri_plugin_opener::open_url`, puis refusée
+  (`NewWindowResponse::Deny`). Tout autre schéma est refusé silencieusement (journal `debug`).
+- `Api.copyText` : plugin `clipboard-manager` (`clipboard-manager:allow-write-text`) ; mock → `navigator.clipboard`.
+- `Api.openExternal` : `http`/`https` uniquement côté front (toast sinon).

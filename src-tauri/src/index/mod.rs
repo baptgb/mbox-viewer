@@ -86,6 +86,12 @@ pub struct MessageSummary {
     pub attachment_names: Vec<String>,
     pub labels: Vec<String>,
     pub size: u64,
+    /// Tags appliqués (couche d'annotations) ; rempli par la couche état, vide côté index.
+    #[serde(default)]
+    pub tag_ids: Vec<String>,
+    /// Dossiers virtuels contenant le message ; rempli par la couche état, vide côté index.
+    #[serde(default)]
+    pub folder_ids: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

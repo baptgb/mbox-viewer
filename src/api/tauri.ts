@@ -7,11 +7,13 @@ import { listen } from "@tauri-apps/api/event";
 import { downloadDir, join } from "@tauri-apps/api/path";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { open, save } from "@tauri-apps/plugin-dialog";
+import { writeText } from "@tauri-apps/plugin-clipboard-manager";
 import { openUrl } from "@tauri-apps/plugin-opener";
 
 import type { Api } from "./index";
 import {
   EVENTS,
+  type AnnotationsView,
   type IndexingProgress,
   type MailboxInfo,
   type MessageDetail,
@@ -30,8 +32,8 @@ export const tauriApi: Api = {
     invoke<SearchResponse>("search", { mailboxId, query, offset, limit, sort: sort ?? null }),
   getMessage: (mailboxId, id) => invoke<MessageDetail>("get_message", { mailboxId, id }),
   getRawMessage: (mailboxId, id) => invoke<string>("get_raw_message", { mailboxId, id }),
-  saveAttachment: (mailboxId, id, attachmentIndex, destPath) =>
-    invoke<void>("save_attachment", { mailboxId, id, attachmentIndex, destPath }),
+  saveAttachment: (mailboxId, id, attachmentIndex) =>
+    invoke<string | null>("save_attachment", { mailboxId, id, attachmentIndex }),
   openAttachment: (mailboxId, id, attachmentIndex) =>
     invoke<void>("open_attachment", { mailboxId, id, attachmentIndex }),
   suggestSenders: (mailboxId, prefix) => invoke<Suggestion[]>("suggest_senders", { mailboxId, prefix }),
@@ -74,4 +76,25 @@ export const tauriApi: Api = {
       if (type === "enter" || type === "over") cb(true);
       else cb(false);
     }),
+  onMailtoRequested: (cb) =>
+    listen<{ address: string }>(EVENTS.mailtoRequested, (e) => cb(e.payload.address)),
+
+  copyText: (text) => writeText(text),
+
+  getAnnotations: (mailboxId) => invoke<AnnotationsView>("get_annotations", { mailboxId }),
+  createTag: (mailboxId, name, color) => invoke<AnnotationsView>("create_tag", { mailboxId, name, color }),
+  updateTag: (mailboxId, tagId, patch) =>
+    invoke<AnnotationsView>("update_tag", { mailboxId, tagId, name: patch.name ?? null, color: patch.color ?? null }),
+  deleteTag: (mailboxId, tagId) => invoke<AnnotationsView>("delete_tag", { mailboxId, tagId }),
+  createFolder: (mailboxId, name, query) =>
+    invoke<AnnotationsView>("create_folder", { mailboxId, name, query: query ?? null }),
+  renameFolder: (mailboxId, folderId, name) => invoke<AnnotationsView>("rename_folder", { mailboxId, folderId, name }),
+  deleteFolder: (mailboxId, folderId) => invoke<AnnotationsView>("delete_folder", { mailboxId, folderId }),
+  setMessageTags: (mailboxId, ids, add, remove) =>
+    invoke<AnnotationsView>("set_message_tags", { mailboxId, ids, add, remove }),
+  addToFolder: (mailboxId, folderId, ids) => invoke<AnnotationsView>("add_to_folder", { mailboxId, folderId, ids }),
+  removeFromFolder: (mailboxId, folderId, ids) =>
+    invoke<AnnotationsView>("remove_from_folder", { mailboxId, folderId, ids }),
+  addSearchToFolder: (mailboxId, folderId, query) =>
+    invoke<AnnotationsView>("add_search_to_folder", { mailboxId, folderId, query }),
 };

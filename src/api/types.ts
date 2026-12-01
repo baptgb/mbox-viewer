@@ -54,6 +54,10 @@ export interface MessageSummary {
   attachment_names: string[];
   labels: string[];
   size: number;
+  /** Tags appliqués (couche d'annotations). */
+  tag_ids: string[];
+  /** Dossiers virtuels contenant le message. */
+  folder_ids: string[];
 }
 
 export interface SearchResponse {
@@ -133,4 +137,52 @@ export const EVENTS = {
   indexingProgress: "indexing-progress", // payload: IndexingProgress
   mailboxUpdated: "mailbox-updated", // payload: MailboxInfo
   openFiles: "open-files", // payload: string[] (chemins .mbox à ouvrir : menu, association, argv)
+  /** Clic sur un lien mailto: dans le corps HTML (intercepté côté Rust sous macOS) : l'UI copie l'adresse. */
+  mailtoRequested: "mailto-requested", // payload: { address: string }
 } as const;
+
+// --- Couche d'annotations (dossiers virtuels, tags) --------------------------------------------
+// Spec : docs/superpowers/specs/2026-12-01-annotations-design.md
+
+export interface TagInfo {
+  id: string;
+  name: string;
+  /** Index dans TAG_COLORS (0..15). */
+  color: number;
+  count: number;
+}
+
+export interface FolderInfo {
+  id: string;
+  name: string;
+  /** Requête d'origine si le dossier a été créé depuis une recherche. */
+  query: string | null;
+  count: number;
+  created_at: number;
+}
+
+export interface AnnotationsView {
+  mailbox_id: string;
+  tags: TagInfo[];
+  folders: FolderInfo[];
+}
+
+/** Palette fixe de 16 couleurs (index = `TagInfo.color`). `fg` est la couleur de texte lisible sur `bg`. */
+export const TAG_COLORS: ReadonlyArray<{ key: string; bg: string; fg: string }> = [
+  { key: "red", bg: "#ef4444", fg: "#ffffff" },
+  { key: "orange", bg: "#f97316", fg: "#ffffff" },
+  { key: "amber", bg: "#f59e0b", fg: "#1f1300" },
+  { key: "yellow", bg: "#eab308", fg: "#1f1a00" },
+  { key: "lime", bg: "#84cc16", fg: "#111a00" },
+  { key: "green", bg: "#22c55e", fg: "#ffffff" },
+  { key: "emerald", bg: "#10b981", fg: "#ffffff" },
+  { key: "teal", bg: "#14b8a6", fg: "#ffffff" },
+  { key: "cyan", bg: "#06b6d4", fg: "#ffffff" },
+  { key: "sky", bg: "#0ea5e9", fg: "#ffffff" },
+  { key: "blue", bg: "#3b82f6", fg: "#ffffff" },
+  { key: "indigo", bg: "#6366f1", fg: "#ffffff" },
+  { key: "violet", bg: "#8b5cf6", fg: "#ffffff" },
+  { key: "purple", bg: "#a855f7", fg: "#ffffff" },
+  { key: "pink", bg: "#ec4899", fg: "#ffffff" },
+  { key: "rose", bg: "#f43f5e", fg: "#ffffff" },
+];

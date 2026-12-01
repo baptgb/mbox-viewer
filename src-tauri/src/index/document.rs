@@ -209,6 +209,8 @@ pub fn summary_of(f: &Fields, doc: &TantivyDocument) -> MessageSummary {
     let attachment_count = first_u64(doc, f.attachment_count).unwrap_or(0);
     let preview = first_str(doc, f.preview).unwrap_or_default();
     MessageSummary {
+        tag_ids: Vec::new(),
+        folder_ids: Vec::new(),
         id: first_u64(doc, f.id).unwrap_or(0),
         message_id: first_str(doc, f.message_id),
         thread_id: first_str(doc, f.thread_id).unwrap_or_default(),
