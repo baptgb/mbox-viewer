@@ -6,6 +6,14 @@
 
 use serde::{Deserialize, Serialize};
 
+mod display;
+mod lexer;
+mod parser;
+mod values;
+
+#[cfg(test)]
+mod tests;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum TextField {
@@ -38,12 +46,21 @@ pub enum Node {
     And(Vec<Node>),
     Or(Vec<Node>),
     Not(Box<Node>),
-    Text { field: TextField, term: Term },
+    Text {
+        field: TextField,
+        term: Term,
+    },
     HasAttachment,
     /// Bornes en secondes Unix UTC : `from` inclusif, `to` exclusif.
-    DateRange { from: Option<i64>, to: Option<i64> },
+    DateRange {
+        from: Option<i64>,
+        to: Option<i64>,
+    },
     /// Taille en octets : `larger_than` strict (>), `smaller_than` strict (<).
-    SizeRange { larger_than: Option<u64>, smaller_than: Option<u64> },
+    SizeRange {
+        larger_than: Option<u64>,
+        smaller_than: Option<u64>,
+    },
     /// `thread:<id>` — identifiant de fil exact.
     Thread(String),
     /// Requête vide : tout.
@@ -72,7 +89,10 @@ impl ParseContext {
     pub fn local() -> Self {
         let now = chrono::Utc::now().timestamp();
         let tz_offset_secs = chrono::Local::now().offset().local_minus_utc();
-        ParseContext { now, tz_offset_secs }
+        ParseContext {
+            now,
+            tz_offset_secs,
+        }
     }
 }
 
@@ -81,8 +101,30 @@ pub fn parse(input: &str) -> Query {
     parse_with(input, &ParseContext::local())
 }
 
+/// Nombre maximal d'avertissements retournés (les doublons sont fusionnés).
+const MAX_WARNINGS: usize = 20;
+
+/// Avertissements dédoublonnés et bornés.
+#[derive(Debug, Default)]
+struct Warnings(Vec<String>);
+
+impl Warnings {
+    fn push(&mut self, message: String) {
+        if self.0.len() < MAX_WARNINGS && !self.0.contains(&message) {
+            self.0.push(message);
+        }
+    }
+}
+
 /// Analyse `input` avec un contexte explicite (tests déterministes).
 pub fn parse_with(input: &str, ctx: &ParseContext) -> Query {
-    let _ = (input, ctx);
-    todo!("query::parse_with")
+    let mut warnings = Warnings::default();
+    let tokens = lexer::tokenize(input, &mut warnings);
+    let root = parser::parse_tokens(tokens, ctx, &mut warnings);
+    let highlight_terms = parser::highlight_terms(&root);
+    Query {
+        root,
+        highlight_terms,
+        warnings: warnings.0,
+    }
 }

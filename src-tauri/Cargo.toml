@@ -4,7 +4,7 @@ version = "0.1.0"
 description = "Ouvre, indexe et recherche des fichiers mbox (recherche façon Gmail)"
 authors = ["Mbox Viewer contributors"]
 edition = "2024"
-rust-version = "1.85"
+rust-version = "1.94"
 
 [lib]
 name = "mbox_viewer_lib"

@@ -1,0 +1,490 @@
+// Recherche du mode mock : sous-ensemble fidèle de la syntaxe Gmail (spec §5), en mémoire.
+// Ne lève jamais d'erreur : opérateurs inconnus/invalides → avertissement.
+
+import { fold } from "../lib/fold";
+import { highlightText } from "../lib/highlight";
+import type { Address, MessageSummary, SearchResponse, SortOrder } from "./types";
+import type { MockMessage } from "./mockData";
+
+type Token =
+  | { t: "lp" | "rp" | "lb" | "rb" | "or" | "neg" }
+  | { t: "term"; field: string | null; value: string; phrase: boolean; raw: string };
+
+function tokenize(input: string): Token[] {
+  const out: Token[] = [];
+  let i = 0;
+  const n = input.length;
+  const readPhrase = (): string => {
+    // input[i] === '"'
+    const end = input.indexOf('"', i + 1);
+    const value = end === -1 ? input.slice(i + 1) : input.slice(i + 1, end);
+    i = end === -1 ? n : end + 1;
+    return value;
+  };
+  while (i < n) {
+    const c = input[i] ?? "";
+    if (/\s/.test(c)) {
+      i++;
+      continue;
+    }
+    if (c === "(" || c === ")" || c === "{" || c === "}") {
+      out.push({ t: c === "(" ? "lp" : c === ")" ? "rp" : c === "{" ? "lb" : "rb" });
+      i++;
+      continue;
+    }
+    if (c === "|") {
+      out.push({ t: "or" });
+      i++;
+      continue;
+    }
+    if (c === "-" && i + 1 < n && !/\s/.test(input[i + 1] ?? "")) {
+      out.push({ t: "neg" });
+      i++;
+      continue;
+    }
+    if (c === '"') {
+      const value = readPhrase();
+      out.push({ t: "term", field: null, value, phrase: true, raw: `"${value}"` });
+      continue;
+    }
+    let j = i;
+    while (j < n && !/[\s(){}"]/.test(input[j] ?? "")) j++;
+    const word = input.slice(i, j);
+    i = j;
+    const colon = word.indexOf(":");
+    if (colon > 0 && /^[a-z_]+$/i.test(word.slice(0, colon))) {
+      const field = word.slice(0, colon).toLowerCase();
+      const rest = word.slice(colon + 1);
+      if (rest === "" && input[i] === '"') {
+        const value = readPhrase();
+        out.push({ t: "term", field, value, phrase: true, raw: `${field}:"${value}"` });
+        continue;
+      }
+      out.push({ t: "term", field, value: rest, phrase: false, raw: word });
+      continue;
+    }
+    if (word === "OR") out.push({ t: "or" });
+    else if (word !== "AND") out.push({ t: "term", field: null, value: word, phrase: false, raw: word });
+  }
+  return out;
+}
+
+type Pred = (m: Indexed) => boolean;
+type Node = { k: "and" | "or"; items: Node[] } | { k: "not"; item: Node } | { k: "pred"; fn: Pred; score?: (m: Indexed) => number };
+
+interface Indexed {
+  msg: MockMessage;
+  subject: string[];
+  from: string[];
+  fromFull: string[];
+  to: string[];
+  toFull: string[];
+  cc: string[];
+  ccFull: string[];
+  body: string[];
+  filename: string[];
+  filenameFull: string[];
+  labels: string[];
+}
+
+function textTokens(s: string): string[] {
+  return fold(s)
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter(Boolean);
+}
+
+function emailTokens(list: readonly Address[]): { tokens: string[]; full: string[] } {
+  const tokens: string[] = [];
+  const full: string[] = [];
+  for (const addr of list) {
+    if (addr.name) tokens.push(...textTokens(addr.name));
+    if (addr.address) {
+      const f = fold(addr.address);
+      full.push(f);
+      tokens.push(...f.split(/[^\p{L}\p{N}]+/u).filter(Boolean));
+      const at = f.indexOf("@");
+      if (at >= 0) full.push(f.slice(at + 1));
+    }
+  }
+  return { tokens, full };
+}
+
+function indexMessage(msg: MockMessage): Indexed {
+  const s = msg.summary;
+  const from = emailTokens(s.from);
+  const to = emailTokens([...s.to, ...s.cc]);
+  const cc = emailTokens(s.cc);
+  return {
+    msg,
+    subject: textTokens(s.subject),
+    from: from.tokens,
+    fromFull: from.full,
+    to: to.tokens,
+    toFull: to.full,
+    cc: cc.tokens,
+    ccFull: cc.full,
+    body: textTokens(msg.text_body ?? ""),
+    filename: s.attachment_names.flatMap(textTokens),
+    filenameFull: s.attachment_names.map((n) => fold(n)),
+    labels: s.labels.map((l) => fold(l)),
+  };
+}
+
+function containsSeq(hay: readonly string[], needle: readonly string[], prefixLast: boolean): boolean {
+  if (needle.length === 0) return false;
+  outer: for (let i = 0; i + needle.length <= hay.length; i++) {
+    for (let k = 0; k < needle.length; k++) {
+      const h = hay[i + k] ?? "";
+      const nd = needle[k] ?? "";
+      const ok = prefixLast && k === needle.length - 1 ? h.startsWith(nd) : h === nd;
+      if (!ok) continue outer;
+    }
+    return true;
+  }
+  return false;
+}
+
+function matcher(value: string): { tokens: string[]; prefix: boolean; folded: string } {
+  const prefix = value.endsWith("*");
+  const clean = value.replace(/\*+$/, "");
+  return { tokens: textTokens(clean), prefix, folded: fold(clean).trim() };
+}
+
+function countIn(hay: readonly string[], tokens: readonly string[]): number {
+  return tokens.reduce((n, t) => n + hay.filter((h) => h === t).length, 0);
+}
+
+const IS_LABELS: Record<string, string> = { unread: "unread", starred: "starred", important: "important" };
+const IN_LABELS: Record<string, string> = {
+  inbox: "inbox",
+  sent: "sent",
+  drafts: "drafts",
+  spam: "spam",
+  trash: "trash",
+  chats: "chats",
+};
+
+function startOfDay(y: number, m: number, d: number): number | null {
+  if (m < 1 || m > 12 || d < 1 || d > 31) return null;
+  const t = new Date(y, m - 1, d).getTime();
+  return Number.isNaN(t) ? null : t / 1000;
+}
+
+function parseDate(v: string): number | null {
+  let m = /^(\d{4})[/-](\d{1,2})[/-](\d{1,2})$/.exec(v);
+  if (m) return startOfDay(Number(m[1]), Number(m[2]), Number(m[3]));
+  m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(v);
+  if (m) return startOfDay(Number(m[3]), Number(m[2]), Number(m[1]));
+  m = /^(\d{4})[/-](\d{1,2})$/.exec(v);
+  if (m) return startOfDay(Number(m[1]), Number(m[2]), 1);
+  m = /^(\d{4})$/.exec(v);
+  if (m) return startOfDay(Number(m[1]), 1, 1);
+  return null;
+}
+
+function parseAge(v: string): number | null {
+  const m = /^(\d+)([dwmy])$/i.exec(v);
+  if (!m) return null;
+  const n = Number(m[1]);
+  const unit = (m[2] ?? "d").toLowerCase();
+  const days = unit === "d" ? 1 : unit === "w" ? 7 : unit === "m" ? 30 : 365;
+  return n * days * 86400;
+}
+
+function parseSize(v: string): number | null {
+  const m = /^(\d+(?:\.\d+)?)\s*([kmg]?)b?$/i.exec(v);
+  if (!m) return null;
+  const mult = { "": 1, k: 1024, m: 1024 ** 2, g: 1024 ** 3 }[(m[2] ?? "").toLowerCase()] ?? 1;
+  return Number(m[1]) * mult;
+}
+
+class Parser {
+  private pos = 0;
+  readonly warnings: string[] = [];
+  readonly highlight: string[] = [];
+  constructor(
+    private readonly tokens: Token[],
+    private readonly nowSec: number,
+  ) {}
+
+  parse(): Node {
+    const items: Node[] = [];
+    while (this.pos < this.tokens.length) {
+      items.push(this.parseOr());
+      // parenthèse fermante orpheline : ignorée
+      if (this.peek()?.t === "rp" || this.peek()?.t === "rb") this.pos++;
+    }
+    return { k: "and", items };
+  }
+
+  private peek(): Token | undefined {
+    return this.tokens[this.pos];
+  }
+
+  private parseOr(): Node {
+    const items = [this.parseAnd()];
+    while (this.peek()?.t === "or") {
+      this.pos++;
+      items.push(this.parseAnd());
+    }
+    return items.length === 1 ? (items[0] as Node) : { k: "or", items };
+  }
+
+  private parseAnd(): Node {
+    const items: Node[] = [];
+    for (let tok = this.peek(); tok && tok.t !== "or" && tok.t !== "rp" && tok.t !== "rb"; tok = this.peek()) {
+      const node = this.parseUnary(false);
+      if (node) items.push(node);
+    }
+    return { k: "and", items };
+  }
+
+  private parseUnary(negated: boolean): Node | null {
+    const tok = this.peek();
+    if (!tok) return null;
+    if (tok.t === "neg") {
+      this.pos++;
+      const inner = this.parseUnary(true);
+      return inner ? { k: "not", item: inner } : null;
+    }
+    if (tok.t === "lp") {
+      this.pos++;
+      const inner = this.parseOr();
+      if (this.peek()?.t === "rp") this.pos++;
+      return inner;
+    }
+    if (tok.t === "lb") {
+      this.pos++;
+      const items: Node[] = [];
+      for (let t = this.peek(); t && t.t !== "rb"; t = this.peek()) {
+        if (t.t === "or" || t.t === "rp") {
+          this.pos++;
+          continue;
+        }
+        const node = this.parseUnary(negated);
+        if (node) items.push(node);
+      }
+      if (this.peek()?.t === "rb") this.pos++;
+      return { k: "or", items };
+    }
+    this.pos++;
+    if (tok.t !== "term") return null;
+    return this.compileTerm(tok, negated);
+  }
+
+  private free(value: string, phrase: boolean, negated: boolean): Node | null {
+    const { tokens, prefix } = matcher(value);
+    if (tokens.length === 0) return null;
+    if (!negated) this.highlight.push(...tokens);
+    const usePrefix = prefix && !phrase;
+    const fields = (m: Indexed) => [m.subject, m.from, m.to, m.body, m.filename];
+    return {
+      k: "pred",
+      fn: (m) => fields(m).some((f) => containsSeq(f, tokens, usePrefix)) || (tokens.length === 1 && m.fromFull.includes(fold(value))),
+      score: (m) => 3 * countIn(m.subject, tokens) + 2 * countIn(m.from, tokens) + countIn(m.body, tokens),
+    };
+  }
+
+  private compileTerm(tok: Extract<Token, { t: "term" }>, negated: boolean): Node | null {
+    const { field, value, phrase } = tok;
+    if (field === null) return this.free(value, phrase, negated);
+    const v = fold(value).trim();
+    const warn = (key: string) => {
+      this.warnings.push(key);
+      return null;
+    };
+    if (!v && field !== "has") return warn(`Valeur manquante pour « ${field}: »`);
+
+    const addrField = (get: (m: Indexed) => [string[], string[]]): Node => {
+      const { tokens, prefix } = matcher(value);
+      return {
+        k: "pred",
+        fn: (m) => {
+          const [toks, full] = get(m);
+          return full.includes(v) || containsSeq(toks, tokens, prefix);
+        },
+      };
+    };
+    const textField = (get: (m: Indexed) => string[], highlight: boolean): Node | null => {
+      const { tokens, prefix } = matcher(value);
+      if (tokens.length === 0) return null;
+      if (highlight && !negated) this.highlight.push(...tokens);
+      return { k: "pred", fn: (m) => containsSeq(get(m), tokens, prefix && !phrase) };
+    };
+    const label = (name: string): Node => ({ k: "pred", fn: (m) => m.labels.includes(name) });
+
+    switch (field) {
+      case "from":
+        return addrField((m) => [m.from, m.fromFull]);
+      case "to":
+        return addrField((m) => [m.to, m.toFull]);
+      case "cc":
+        return addrField((m) => [m.cc, m.ccFull]);
+      case "bcc":
+        return { k: "pred", fn: () => false };
+      case "subject":
+        return textField((m) => m.subject, true);
+      case "body":
+        return textField((m) => m.body, true);
+      case "filename": {
+        const { tokens } = matcher(value);
+        return { k: "pred", fn: (m) => m.filenameFull.includes(v) || containsSeq(m.filename, tokens, false) };
+      }
+      case "label":
+        return label(v);
+      case "has":
+        if (v === "attachment") return { k: "pred", fn: (m) => m.msg.summary.has_attachment };
+        return warn(`Opérateur non pris en charge : « has:${value} »`);
+      case "is":
+        if (v === "read") return { k: "not", item: label("unread") };
+        if (IS_LABELS[v]) return label(IS_LABELS[v] ?? v);
+        return warn(`Valeur inconnue pour « is: » : ${value}`);
+      case "in":
+        if (v === "anywhere") return { k: "and", items: [] };
+        return label(IN_LABELS[v] ?? v);
+      case "thread":
+        return { k: "pred", fn: (m) => m.msg.summary.thread_id === value };
+      case "before":
+      case "after": {
+        const ts = parseDate(value);
+        if (ts === null) return warn(`Date invalide : « ${value} »`);
+        return {
+          k: "pred",
+          fn: (m) => {
+            const d = m.msg.summary.date;
+            if (d === null) return false;
+            return field === "before" ? d < ts : d >= ts;
+          },
+        };
+      }
+      case "older_than":
+      case "newer_than": {
+        const age = parseAge(value);
+        if (age === null) return warn(`Durée invalide : « ${value} »`);
+        const limit = this.nowSec - age;
+        return {
+          k: "pred",
+          fn: (m) => {
+            const d = m.msg.summary.date;
+            if (d === null) return false;
+            return field === "older_than" ? d < limit : d > limit;
+          },
+        };
+      }
+      case "larger":
+      case "smaller": {
+        const size = parseSize(value);
+        if (size === null) return warn(`Taille invalide : « ${value} »`);
+        return { k: "pred", fn: (m) => (field === "larger" ? m.msg.summary.size > size : m.msg.summary.size < size) };
+      }
+      default:
+        this.warnings.push(`Opérateur inconnu « ${field}: », traité comme du texte`);
+        return this.free(tok.raw, false, negated);
+    }
+  }
+}
+
+function evaluate(node: Node, m: Indexed): boolean {
+  switch (node.k) {
+    case "and":
+      return node.items.every((n) => evaluate(n, m));
+    case "or":
+      return node.items.length === 0 || node.items.some((n) => evaluate(n, m));
+    case "not":
+      return !evaluate(node.item, m);
+    case "pred":
+      return node.fn(m);
+  }
+}
+
+function score(node: Node, m: Indexed): number {
+  switch (node.k) {
+    case "and":
+    case "or":
+      return node.items.reduce((s, n) => s + score(n, m), 0);
+    case "not":
+      return 0;
+    case "pred":
+      return node.score ? node.score(m) : 0;
+  }
+}
+
+function escapeHtml(s: string): string {
+  return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+}
+
+function makeSnippet(body: string, terms: string[]): string | null {
+  if (terms.length === 0) return null;
+  const text = body.replace(/\s+/g, " ").trim();
+  const segs = highlightText(text, terms);
+  let offset = 0;
+  let first = -1;
+  for (const s of segs) {
+    if (s.hit) {
+      first = offset;
+      break;
+    }
+    offset += s.text.length;
+  }
+  if (first < 0) return null;
+  // fenêtre courte avant la correspondance, recalée sur un début de mot
+  let start = Math.max(0, first - 24);
+  if (start > 0) {
+    const space = text.indexOf(" ", start);
+    start = space !== -1 && space < first ? space + 1 : start;
+  }
+  const slice = (start > 0 ? "…" : "") + text.slice(start, start + 180) + (start + 180 < text.length ? "…" : "");
+  return highlightText(slice, terms)
+    .map((s) => (s.hit ? `<b>${escapeHtml(s.text)}</b>` : escapeHtml(s.text)))
+    .join("");
+}
+
+const cache = new WeakMap<MockMessage, Indexed>();
+
+function indexed(m: MockMessage): Indexed {
+  let idx = cache.get(m);
+  if (!idx) {
+    idx = indexMessage(m);
+    cache.set(m, idx);
+  }
+  return idx;
+}
+
+export function mockSearch(
+  messages: readonly MockMessage[],
+  query: string,
+  offset: number,
+  limit: number,
+  sort: SortOrder,
+  now: number = Date.now(),
+): SearchResponse {
+  const started = performance.now();
+  const parser = new Parser(tokenize(query), Math.floor(now / 1000));
+  const ast = parser.parse();
+  const terms = [...new Set(parser.highlight)];
+
+  const hits = messages.map(indexed).filter((m) => evaluate(ast, m));
+  const byDate = (x: Indexed, y: Indexed) => (y.msg.summary.date ?? 0) - (x.msg.summary.date ?? 0) || y.msg.summary.id - x.msg.summary.id;
+  if (sort === "relevance") {
+    const scores = new Map(hits.map((h) => [h, score(ast, h)]));
+    hits.sort((x, y) => (scores.get(y) ?? 0) - (scores.get(x) ?? 0) || byDate(x, y));
+  } else if (sort === "date_asc") {
+    hits.sort((x, y) => -byDate(x, y));
+  } else {
+    hits.sort(byDate);
+  }
+
+  const safeOffset = Math.max(0, Math.floor(offset));
+  const safeLimit = Math.min(200, Math.max(0, Math.floor(limit)));
+  const items: MessageSummary[] = hits.slice(safeOffset, safeOffset + safeLimit).map((h) => ({
+    ...h.msg.summary,
+    snippet: makeSnippet(h.msg.text_body ?? "", terms),
+  }));
+  return {
+    total: hits.length,
+    items,
+    highlight_terms: terms,
+    warnings: parser.warnings,
+    took_ms: Math.max(1, Math.round(performance.now() - started)),
+  };
+}

@@ -1,51 +1,194 @@
-import { useState } from "react";
-import reactLogo from "./assets/react.svg";
-import { invoke } from "@tauri-apps/api/core";
+import { useEffect } from "react";
+import { HelpDialog } from "./components/HelpDialog";
+import { FolderOpenIcon, MailboxIcon, PaneIcon } from "./components/Icons";
+import { MailboxState } from "./components/MailboxState";
+import { MessageList } from "./components/MessageList";
+import { MessageView } from "./components/MessageView";
+import { SearchBar } from "./components/SearchBar";
+import { Sidebar } from "./components/Sidebar";
+import { Toasts } from "./components/Toasts";
+import { Welcome } from "./components/Welcome";
+import { isMac, t } from "./i18n";
+import { focusSearchInput, isEditableTarget } from "./lib/focus";
+import { connectBackendEvents, useStore } from "./store";
 import "./App.css";
 
-function App() {
-  const [greetMsg, setGreetMsg] = useState("");
-  const [name, setName] = useState("");
+/** Raccourcis clavier globaux (voir HelpDialog). */
+function useShortcuts() {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const s = useStore.getState();
+      const mod = e.metaKey || e.ctrlKey;
 
-  async function greet() {
-    // Learn more about Tauri commands at https://tauri.app/develop/calling-rust/
-    setGreetMsg(await invoke("greet", { name }));
-  }
+      if (mod && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "o") {
+        e.preventDefault();
+        void s.pickAndOpen();
+        return;
+      }
+      if (e.defaultPrevented || mod || e.altKey) return;
 
-  return (
-    <main className="container">
-      <h1>Welcome to Tauri + React</h1>
+      if (e.key === "Escape") {
+        if (s.helpOpen) s.setHelpOpen(false);
+        else if (s.openId !== null && !isEditableTarget(e.target)) s.closeMessage();
+        return;
+      }
+      if (s.helpOpen || isEditableTarget(e.target)) return;
 
-      <div className="row">
-        <a href="https://vite.dev" target="_blank">
-          <img src="/vite.svg" className="logo vite" alt="Vite logo" />
-        </a>
-        <a href="https://tauri.app" target="_blank">
-          <img src="/tauri.svg" className="logo tauri" alt="Tauri logo" />
-        </a>
-        <a href="https://react.dev" target="_blank">
-          <img src={reactLogo} className="logo react" alt="React logo" />
-        </a>
-      </div>
-      <p>Click on the Tauri, Vite, and React logos to learn more.</p>
-
-      <form
-        className="row"
-        onSubmit={(e) => {
+      const onControl = e.target instanceof HTMLElement && e.target.closest("button, a, [role=menu], [role=dialog]") !== null;
+      switch (e.key) {
+        case "/":
           e.preventDefault();
-          greet();
-        }}
-      >
-        <input
-          id="greet-input"
-          onChange={(e) => setName(e.currentTarget.value)}
-          placeholder="Enter a name..."
-        />
-        <button type="submit">Greet</button>
-      </form>
-      <p>{greetMsg}</p>
-    </main>
-  );
+          focusSearchInput();
+          break;
+        case "j":
+        case "ArrowDown":
+          e.preventDefault();
+          void s.moveSelection(1);
+          break;
+        case "k":
+        case "ArrowUp":
+          e.preventDefault();
+          void s.moveSelection(-1);
+          break;
+        case "Enter":
+          if (!onControl && s.selectedId !== null) {
+            e.preventDefault();
+            s.openSelected();
+          }
+          break;
+        case "?":
+          s.setHelpOpen(true);
+          break;
+        default:
+          break;
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 }
 
-export default App;
+function MainPane() {
+  const mailbox = useStore((s) => s.mailboxes.find((m) => m.id === s.activeMailboxId) ?? null);
+  const readerVisible = useStore((s) => s.readerVisible);
+  const openId = useStore((s) => s.openId);
+
+  if (!mailbox) {
+    return <section className="main" />;
+  }
+  if (mailbox.status !== "ready" && mailbox.status !== "stale") {
+    return (
+      <section className="main">
+        <MailboxState mailbox={mailbox} />
+      </section>
+    );
+  }
+  if (readerVisible) {
+    return (
+      <section className="main split">
+        <MessageList />
+        <MessageView />
+      </section>
+    );
+  }
+  return <section className="main">{openId !== null ? <MessageView /> : <MessageList />}</section>;
+}
+
+export default function App() {
+  const initialized = useStore((s) => s.initialized);
+  const hasMailboxes = useStore((s) => s.mailboxes.length > 0);
+  const readerVisible = useStore((s) => s.readerVisible);
+  const toggleReader = useStore((s) => s.toggleReader);
+  const pickAndOpen = useStore((s) => s.pickAndOpen);
+  const staleMailbox = useStore((s) => {
+    const m = s.mailboxes.find((x) => x.id === s.activeMailboxId);
+    return m?.status === "stale" ? m : null;
+  });
+  const reindex = useStore((s) => s.reindexMailbox);
+
+  useShortcuts();
+
+  useEffect(() => {
+    let off: (() => void) | null = null;
+    let disposed = false;
+    void (async () => {
+      try {
+        const unsubscribe = await connectBackendEvents();
+        if (disposed) unsubscribe();
+        else off = unsubscribe;
+      } catch (e) {
+        useStore.getState().reportError(e);
+      }
+      if (!disposed) await useStore.getState().init();
+    })();
+    return () => {
+      disposed = true;
+      off?.();
+    };
+  }, []);
+
+  const shortcut = isMac() ? "⌘O" : "Ctrl+O";
+
+  return (
+    <div className="app">
+      <header className="toolbar">
+        <div className="brand">
+          <span className="brand-mark" aria-hidden="true">
+            <MailboxIcon size={15} />
+          </span>
+          {t("app.name")}
+        </div>
+        <div>{hasMailboxes && <SearchBar />}</div>
+        <div className="toolbar-actions">
+          {hasMailboxes && (
+            <button
+              type="button"
+              className="icon-btn"
+              aria-pressed={readerVisible}
+              onClick={toggleReader}
+              aria-label={readerVisible ? t("toolbar.hideReader") : t("toolbar.showReader")}
+              title={readerVisible ? t("toolbar.hideReader") : t("toolbar.showReader")}
+              data-testid="toggle-reader"
+            >
+              <PaneIcon />
+            </button>
+          )}
+          <button
+            type="button"
+            className="btn"
+            onClick={() => void pickAndOpen()}
+            title={t("toolbar.openTitle", { shortcut })}
+            data-testid="open-button"
+          >
+            <FolderOpenIcon />
+            {t("toolbar.open")}
+          </button>
+        </div>
+      </header>
+
+      {!initialized ? (
+        <div className="boot" aria-busy="true" />
+      ) : hasMailboxes ? (
+        <div className="workspace">
+          <Sidebar />
+          <div className="main-wrap">
+            {staleMailbox && (
+              <div className="stale-banner" role="status">
+                <span>{t("index.stale")}</span>
+                <button type="button" className="btn" onClick={() => void reindex(staleMailbox.id)}>
+                  {t("sidebar.reindex")}
+                </button>
+              </div>
+            )}
+            <MainPane />
+          </div>
+        </div>
+      ) : (
+        <Welcome />
+      )}
+
+      <Toasts />
+      <HelpDialog />
+    </div>
+  );
+}

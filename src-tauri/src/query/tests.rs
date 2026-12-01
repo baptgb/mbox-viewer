@@ -1,0 +1,547 @@
+//! Tests du parseur de requêtes (table-driven + fuzz léger).
+
+use super::*;
+
+/// 2024-06-15T12:00:00Z, fuseau UTC+2.
+const CTX: ParseContext = ParseContext {
+    now: 1_718_452_800,
+    tz_offset_secs: 7200,
+};
+
+fn q(input: &str) -> Query {
+    parse_with(input, &CTX)
+}
+
+/// (entrée, AST attendu en forme lisible, avertissement attendu ?)
+const CASES: &[(&str, &str, bool)] = &[
+    // --- vide / texte libre ---
+    ("", "ALL", false),
+    ("   \t ", "ALL", false),
+    ("foo", "any:foo", false),
+    ("Foo BAR", "(and any:foo any:bar)", false),
+    ("Réunion", "any:réunion", false),
+    ("ÉTÉ", "any:été", false),
+    ("\"Hello World\"", "any:\"Hello World\"", false),
+    ("“réunion budget”", "any:\"réunion budget\"", false),
+    ("« réunion »", "any:\"réunion\"", false),
+    ("„Grüße“", "any:\"Grüße\"", false),
+    ("\"\"", "ALL", false),
+    ("rapp*", "any:rapp*", false),
+    ("Rapp**", "any:rapp*", false),
+    ("foo-bar", "any:foo-bar", false),
+    ("re: meeting", "(and any:re: any:meeting)", false),
+    (
+        "http://example.com/a?b=c",
+        "any:http://example.com/a?b=c",
+        false,
+    ),
+    ("foo:bar", "any:foo:bar", true),
+    ("12:30", "any:12:30", false),
+    // --- opérateurs texte ---
+    ("from:alice", "from:alice", false),
+    ("FROM:Alice", "from:alice", false),
+    ("from: alice", "from:alice", false),
+    ("to:Bob@Example.com", "to:bob@example.com", false),
+    ("cc:carol", "cc:carol", false),
+    ("bcc:dave", "bcc:dave", false),
+    ("subject:Budget", "subject:budget", false),
+    ("subject:\"Q3 report\"", "subject:\"Q3 report\"", false),
+    ("body:\"exact phrase\"", "body:\"exact phrase\"", false),
+    ("body:rapp*", "body:rapp*", false),
+    ("filename:pdf", "filename:pdf", false),
+    ("filename:Report.PDF", "filename:report.pdf", false),
+    ("label:Work", "label:Work", false),
+    ("label:\"Mes Projets\"", "label:\"Mes Projets\"", false),
+    ("label:Travail/Clients", "label:Travail/Clients", false),
+    ("from:-x", "from:-x", false),
+    ("subject:OR", "subject:or", false),
+    ("from:a:b", "from:a:b", false),
+    // --- groupes de valeurs ---
+    ("from:(alice bob)", "(and from:alice from:bob)", false),
+    ("from:(alice OR bob)", "(or from:alice from:bob)", false),
+    ("from:{alice bob}", "(or from:alice from:bob)", false),
+    ("subject:(a -b)", "(and subject:a (not subject:b))", false),
+    ("subject:(a to:z)", "(and subject:a to:z)", false),
+    (
+        "is:(unread starred)",
+        "(and label:Unread label:Starred)",
+        false,
+    ),
+    // --- has / is / in / thread ---
+    ("has:attachment", "has:attachment", false),
+    ("HAS:Attachment", "has:attachment", false),
+    ("has:nouserlabels", "ALL", true),
+    ("has:drive", "ALL", true),
+    ("is:unread", "label:Unread", false),
+    ("is:read", "(and ALL (not label:Unread))", false),
+    ("is:starred", "label:Starred", false),
+    ("is:important", "label:Important", false),
+    ("is:foo", "ALL", true),
+    ("in:inbox", "label:Inbox", false),
+    ("in:sent", "label:Sent", false),
+    ("in:drafts", "(or label:Drafts label:Draft)", false),
+    ("in:spam", "label:Spam", false),
+    ("in:trash", "label:Trash", false),
+    ("in:anywhere", "ALL", false),
+    ("in:anywhere foo", "any:foo", false),
+    ("in:Clients", "label:Clients", false),
+    ("thread:AbC123", "thread:AbC123", false),
+    // --- dates absolues (fuseau +02:00) ---
+    ("after:2024/01/01", "date>=2023-12-31T22:00:00Z", false),
+    ("after:2024-01-01", "date>=2023-12-31T22:00:00Z", false),
+    ("before:15/03/2024", "date<2024-03-14T22:00:00Z", false),
+    ("before:15-03-2024", "date<2024-03-14T22:00:00Z", false),
+    ("before:2024/3/5", "date<2024-03-04T22:00:00Z", false),
+    ("after:2024/05", "date>=2024-04-30T22:00:00Z", false),
+    ("after:2024-05", "date>=2024-04-30T22:00:00Z", false),
+    ("after:2024", "date>=2023-12-31T22:00:00Z", false),
+    ("before:2024", "date<2023-12-31T22:00:00Z", false),
+    ("before:\"2024/01/02\"", "date<2024-01-01T22:00:00Z", false),
+    (
+        "after:2024/01/01 before:2024/02/01",
+        "(and date>=2023-12-31T22:00:00Z date<2024-01-31T22:00:00Z)",
+        false,
+    ),
+    ("after:2024/02/30", "ALL", true),
+    ("after:2024/13", "ALL", true),
+    ("before:hier", "ALL", true),
+    ("before:24", "ALL", true),
+    // --- dates relatives (now = 2024-06-15T12:00:00Z) ---
+    ("older_than:3d", "date<2024-06-12T12:00:00Z", false),
+    ("newer_than:2w", "date>=2024-06-01T12:00:00Z", false),
+    ("older_than:6m", "date<2023-12-18T12:00:00Z", false),
+    ("newer_than:1y", "date>=2023-06-16T12:00:00Z", false),
+    ("newer_than:1Y", "date>=2023-06-16T12:00:00Z", false),
+    ("older_than:3x", "ALL", true),
+    ("older_than:d", "ALL", true),
+    ("newer_than:99999999999999999999d", "ALL", true),
+    // --- tailles ---
+    ("larger:10M", "size>10485760", false),
+    ("smaller:500K", "size<512000", false),
+    ("larger:1G", "size>1073741824", false),
+    ("larger:12345", "size>12345", false),
+    ("larger:10MB", "size>10485760", false),
+    ("smaller:2mo", "size<2097152", false),
+    ("larger:5k", "size>5120", false),
+    ("larger:abc", "ALL", true),
+    ("larger:10T", "ALL", true),
+    ("larger:99999999999999999999G", "ALL", true),
+    // --- booléens, priorités ---
+    ("a OR b", "(or any:a any:b)", false),
+    ("a | b", "(or any:a any:b)", false),
+    ("a|b", "(or any:a any:b)", false),
+    ("a OR b OR c", "(or any:a any:b any:c)", false),
+    ("a b OR c d", "(and any:a (or any:b any:c) any:d)", false),
+    ("a or b", "(and any:a any:or any:b)", false),
+    ("a AND b", "(and any:a any:b)", false),
+    ("(a b) OR c", "(or (and any:a any:b) any:c)", false),
+    ("a OR (b c)", "(or any:a (and any:b any:c))", false),
+    (
+        "(a OR b) (c OR d)",
+        "(and (or any:a any:b) (or any:c any:d))",
+        false,
+    ),
+    ("((a))", "any:a", false),
+    ("(a b) c", "(and any:a any:b any:c)", false),
+    ("{a b c}", "(or any:a any:b any:c)", false),
+    ("{a OR b}", "(or any:a any:b)", false),
+    ("{(a b) c}", "(or (and any:a any:b) any:c)", false),
+    ("from:alice OR from:bob", "(or from:alice from:bob)", false),
+    // --- négation ---
+    ("-foo", "(and ALL (not any:foo))", false),
+    ("foo -bar", "(and any:foo (not any:bar))", false),
+    ("--foo", "any:foo", false),
+    ("---foo", "(and ALL (not any:foo))", false),
+    ("-(a b) c", "(and (not (and any:a any:b)) any:c)", false),
+    ("-{a b}", "(and ALL (not (or any:a any:b)))", false),
+    ("-from:x", "(and ALL (not from:x))", false),
+    ("-\"a b\" c", "(and (not any:\"a b\") any:c)", false),
+    ("a OR -b", "(or any:a (and ALL (not any:b)))", false),
+    ("-is:read", "label:Unread", false),
+    ("-a -b", "(and ALL (not any:a) (not any:b))", false),
+    (
+        "-(-a -b)",
+        "(and ALL (not (and ALL (not any:a) (not any:b))))",
+        false,
+    ),
+    ("-", "ALL", false),
+    ("a - b", "(and any:a any:b)", false),
+    // --- combinaisons réalistes ---
+    (
+        "from:alice subject:\"q3 report\" has:attachment after:2024",
+        "(and from:alice subject:\"q3 report\" has:attachment date>=2023-12-31T22:00:00Z)",
+        false,
+    ),
+    (
+        "from:alice -is:read larger:1M",
+        "(and from:alice label:Unread size>1048576)",
+        false,
+    ),
+    // --- cas tordus ---
+    ("from:", "ALL", true),
+    ("from: OR x", "any:x", true),
+    (":", "ALL", true),
+    ("\"unclosed phrase", "any:\"unclosed phrase\"", true),
+    ("(a b", "(and any:a any:b)", true),
+    ("a b)", "(and any:a any:b)", true),
+    ("{a b", "(or any:a any:b)", true),
+    ("a}", "any:a", true),
+    ("()", "ALL", false),
+    ("a () b", "(and any:a any:b)", false),
+    ("OR a", "any:a", true),
+    ("a OR", "any:a", true),
+    ("OR", "ALL", true),
+    ("a OR OR b", "(or any:a any:b)", false),
+    ("🎉 fête", "any:fête", true),
+    ("*", "ALL", true),
+    ("”»", "ALL", false),
+];
+
+#[test]
+fn table_driven_cases() {
+    let mut failures = Vec::new();
+    for (input, expected, expect_warning) in CASES {
+        let query = q(input);
+        let got = query.root.to_string();
+        if got != *expected {
+            failures.push(format!("{input:?}: attendu {expected}, obtenu {got}"));
+        }
+        if query.warnings.is_empty() == *expect_warning {
+            failures.push(format!(
+                "{input:?}: avertissement attendu = {expect_warning}, obtenu {:?}",
+                query.warnings
+            ));
+        }
+    }
+    assert!(
+        failures.is_empty(),
+        "{} échec(s) :\n{}",
+        failures.len(),
+        failures.join("\n")
+    );
+}
+
+#[test]
+fn has_enough_cases() {
+    assert!(CASES.len() >= 60);
+}
+
+#[test]
+fn ast_structure_and_terms() {
+    assert_eq!(
+        q("from:alice").root,
+        Node::Text {
+            field: TextField::From,
+            term: Term::Word("alice".into())
+        }
+    );
+    assert_eq!(
+        q("filename:pdf").root,
+        Node::Text {
+            field: TextField::Filename,
+            term: Term::Word("pdf".into())
+        }
+    );
+    assert_eq!(
+        q("rapp*").root,
+        Node::Text {
+            field: TextField::Any,
+            term: Term::Prefix("rapp".into())
+        }
+    );
+    assert_eq!(
+        q("\" a b \"").root,
+        Node::Text {
+            field: TextField::Any,
+            term: Term::Phrase("a b".into())
+        }
+    );
+    assert_eq!(q("").root, Node::MatchAll);
+    assert_eq!(q("has:attachment").root, Node::HasAttachment);
+    assert_eq!(
+        q("after:2024/01/01").root,
+        Node::DateRange {
+            from: Some(1_704_060_000),
+            to: None
+        }
+    );
+    assert_eq!(
+        q("larger:10M").root,
+        Node::SizeRange {
+            larger_than: Some(10 * 1024 * 1024),
+            smaller_than: None
+        }
+    );
+    assert_eq!(q("thread:t-42").root, Node::Thread("t-42".into()));
+    assert_eq!(
+        q("-from:x").root,
+        Node::And(vec![
+            Node::MatchAll,
+            Node::Not(Box::new(Node::Text {
+                field: TextField::From,
+                term: Term::Word("x".into())
+            })),
+        ])
+    );
+}
+
+#[test]
+fn timezone_is_applied_to_absolute_dates() {
+    let utc = ParseContext {
+        now: CTX.now,
+        tz_offset_secs: 0,
+    };
+    let west = ParseContext {
+        now: CTX.now,
+        tz_offset_secs: -5 * 3600,
+    };
+    assert_eq!(
+        parse_with("after:2024/01/01", &utc).root,
+        Node::DateRange {
+            from: Some(1_704_067_200),
+            to: None
+        }
+    );
+    assert_eq!(
+        parse_with("before:2024/01/01", &west).root,
+        Node::DateRange {
+            from: None,
+            to: Some(1_704_067_200 + 5 * 3600)
+        }
+    );
+}
+
+#[test]
+fn highlight_terms_are_positive_text_terms_in_order() {
+    let cases: &[(&str, &[&str])] = &[
+        ("", &[]),
+        ("Foo bar", &["foo", "bar"]),
+        ("foo foo FOO", &["foo"]),
+        ("\"Hello World\" rapp*", &["Hello World", "rapp"]),
+        (
+            "from:alice subject:budget body:q3",
+            &["alice", "budget", "q3"],
+        ),
+        ("foo -bar -(baz qux)", &["foo"]),
+        ("--foo", &["foo"]),
+        ("label:Work is:unread has:attachment after:2024", &[]),
+        ("filename:pdf", &["pdf"]),
+        ("a OR b", &["a", "b"]),
+        ("from:(alice bob)", &["alice", "bob"]),
+        ("-(a -b)", &["b"]),
+    ];
+    for (input, expected) in cases {
+        let got = q(input).highlight_terms;
+        let expected: Vec<String> = expected.iter().map(|s| s.to_string()).collect();
+        assert_eq!(got, expected, "highlight_terms de {input:?}");
+    }
+}
+
+#[test]
+fn warnings_are_french_and_specific() {
+    let w = q("before:hier").warnings;
+    assert_eq!(w, vec!["Date invalide pour before: : \"hier\"".to_string()]);
+    let w = q("foo:bar").warnings.join(" | ");
+    assert!(w.contains("foo:"), "{w}");
+    let w = q("from:").warnings.join(" | ");
+    assert!(w.contains("from:"), "{w}");
+    let w = q("larger:abc").warnings.join(" | ");
+    assert!(w.contains("larger:") && w.contains("abc"), "{w}");
+    let w = q("\"abc").warnings.join(" | ");
+    assert!(w.to_lowercase().contains("guillemets"), "{w}");
+    let w = q("(abc").warnings.join(" | ");
+    assert!(w.to_lowercase().contains("parenthèse"), "{w}");
+    // Les avertissements identiques ne sont pas répétés.
+    assert_eq!(q("foo:a foo:b foo:c").warnings.len(), 3);
+    assert_eq!(q("x:a x:a").warnings.len(), 1);
+}
+
+#[test]
+fn deep_nesting_and_long_inputs_do_not_overflow() {
+    let deep = format!("{}a{}", "(".repeat(100_000), ")".repeat(100_000));
+    let query = q(&deep);
+    assert_eq!(query.root.to_string(), "any:a");
+    assert!(!query.warnings.is_empty());
+
+    let deep_field = "from:(".repeat(50_000);
+    let _ = q(&deep_field);
+
+    let negs = format!("{}a", "-".repeat(100_001));
+    assert_eq!(q(&negs).root.to_string(), "(and ALL (not any:a))");
+
+    let long = "mot ".repeat(50_000);
+    let query = q(&long);
+    assert_eq!(query.highlight_terms, vec!["mot".to_string()]);
+    assert!(query.warnings.len() <= MAX_WARNINGS);
+
+    let long_word = "x".repeat(1_000_000);
+    assert_eq!(
+        q(&long_word).root,
+        Node::Text {
+            field: TextField::Any,
+            term: Term::Word(long_word)
+        }
+    );
+
+    let many_warnings: String = (0..1000).map(|i| format!("zz:v{i} ")).collect();
+    assert!(q(&many_warnings).warnings.len() <= MAX_WARNINGS);
+}
+
+/// Générateur pseudo-aléatoire déterministe (xorshift64*), sans dépendance.
+struct Rng(u64);
+
+impl Rng {
+    fn next(&mut self) -> u64 {
+        let mut x = self.0;
+        x ^= x >> 12;
+        x ^= x << 25;
+        x ^= x >> 27;
+        self.0 = x;
+        x.wrapping_mul(0x2545_F491_4F6C_DD1D)
+    }
+    fn pick<'a>(&mut self, items: &[&'a str]) -> &'a str {
+        let len = items.len() as u64;
+        items[(self.next() % len) as usize]
+    }
+}
+
+const FUZZ_TOKENS: &[&str] = &[
+    "a",
+    "Foo",
+    "réunion",
+    "🎉",
+    "OR",
+    "or",
+    "AND",
+    "|",
+    "-",
+    "--",
+    "(",
+    ")",
+    "{",
+    "}",
+    "\"",
+    "“",
+    "”",
+    "«",
+    "»",
+    "„",
+    ":",
+    "*",
+    "x*",
+    "from:",
+    "to:",
+    "cc:",
+    "bcc:",
+    "subject:",
+    "body:",
+    "filename:",
+    "label:",
+    "has:",
+    "is:",
+    "in:",
+    "thread:",
+    "before:",
+    "after:",
+    "older_than:",
+    "newer_than:",
+    "larger:",
+    "smaller:",
+    "attachment",
+    "unread",
+    "read",
+    "drafts",
+    "anywhere",
+    "nouserlabels",
+    "2024",
+    "2024/01/01",
+    "31/12/2023",
+    "2024-13-45",
+    "3d",
+    "6m",
+    "1y",
+    "10M",
+    "500K",
+    "1G",
+    "99999999999999999999",
+    "foo:bar",
+    "http://x",
+    " ",
+    "  ",
+    "\t",
+    "\u{a0}",
+    "é",
+    "\u{301}",
+    "\0",
+    "\\",
+    "'",
+    ",",
+    ".",
+];
+
+fn assert_invariants(node: &Node, top: bool) {
+    match node {
+        Node::And(children) | Node::Or(children) => {
+            assert!(children.len() >= 2, "{node}");
+            for c in children {
+                if let (Node::And(_), Node::And(_)) | (Node::Or(_), Node::Or(_)) = (node, c) {
+                    panic!("non aplati : {node}");
+                }
+                if matches!(node, Node::Or(_)) {
+                    assert!(!matches!(c, Node::Not(_)), "Not nu dans Or : {node}");
+                }
+                assert_invariants(c, false);
+            }
+            if let Node::And(children) = node {
+                assert!(
+                    children.iter().any(|c| !matches!(c, Node::Not(_))),
+                    "And sans clause positive : {node}"
+                );
+            }
+        }
+        Node::Not(inner) => {
+            assert!(!top, "Not nu à la racine : {node}");
+            assert!(!matches!(**inner, Node::Not(_)), "double négation : {node}");
+            assert_invariants(inner, false);
+        }
+        Node::Text { term, .. } => {
+            let (Term::Word(s) | Term::Phrase(s) | Term::Prefix(s)) = term;
+            assert!(s.chars().any(char::is_alphanumeric), "terme vide : {node}");
+            if let Term::Prefix(p) = term {
+                assert!(!p.ends_with('*'), "préfixe avec * : {node}");
+            }
+        }
+        _ => {}
+    }
+}
+
+#[test]
+fn fuzz_never_panics_and_keeps_invariants() {
+    let mut rng = Rng(0x9E37_79B9_7F4A_7C15);
+    for _ in 0..10_000 {
+        let n = (rng.next() % 12) as usize;
+        let mut s = String::new();
+        for _ in 0..n {
+            s.push_str(rng.pick(FUZZ_TOKENS));
+            if rng.next().is_multiple_of(2) {
+                s.push(' ');
+            }
+        }
+        let first = q(&s);
+        assert_invariants(&first.root, true);
+        assert!(first.warnings.len() <= MAX_WARNINGS);
+        for t in &first.highlight_terms {
+            assert!(!t.is_empty(), "{s:?} → {t:?}");
+        }
+        // Déterminisme : deux analyses identiques donnent le même résultat.
+        assert_eq!(first, q(&s), "{s:?}");
+        // La forme lisible est toujours calculable.
+        let _ = first.root.to_string();
+    }
+}
+
+#[test]
+fn local_context_parse_does_not_panic() {
+    let query = parse("from:alice newer_than:2d");
+    assert!(query.warnings.is_empty());
+}

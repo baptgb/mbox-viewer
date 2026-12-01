@@ -1,0 +1,113 @@
+//! Ré-impression lisible de l'AST (débogage, tests par snapshot).
+//!
+//! Forme S-expression compacte :
+//! - `ALL` (MatchAll), `(and …)`, `(or …)`, `(not …)` ;
+//! - `champ:valeur` pour le texte (`any:foo`, `from:"john doe"`, `subject:rapp*`) ;
+//! - `has:attachment`, `thread:<id>` ;
+//! - `date>=2024-01-01T00:00:00Z`, `date<…`, `date[A,B)` (instants UTC) ;
+//! - `size>N`, `size<N`, `size(>N,<M)` (octets).
+
+use std::fmt;
+
+use super::{Node, Term, TextField};
+
+impl TextField {
+    /// Nom de champ tel qu'utilisé dans la forme lisible (`any`, `from`, …).
+    pub fn as_str(self) -> &'static str {
+        match self {
+            TextField::Any => "any",
+            TextField::From => "from",
+            TextField::To => "to",
+            TextField::Cc => "cc",
+            TextField::Bcc => "bcc",
+            TextField::Subject => "subject",
+            TextField::Body => "body",
+            TextField::Filename => "filename",
+            TextField::Label => "label",
+        }
+    }
+}
+
+impl fmt::Display for Term {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Term::Word(w) => f.write_str(w),
+            Term::Phrase(p) => write_quoted(f, p),
+            Term::Prefix(p) => write!(f, "{p}*"),
+        }
+    }
+}
+
+fn write_quoted(f: &mut fmt::Formatter<'_>, s: &str) -> fmt::Result {
+    f.write_str("\"")?;
+    for c in s.chars() {
+        if c == '"' || c == '\\' {
+            f.write_str("\\")?;
+        }
+        write!(f, "{c}")?;
+    }
+    f.write_str("\"")
+}
+
+fn write_ts(f: &mut fmt::Formatter<'_>, ts: i64) -> fmt::Result {
+    match chrono::DateTime::from_timestamp(ts, 0) {
+        Some(dt) => write!(f, "{}", dt.format("%Y-%m-%dT%H:%M:%SZ")),
+        None => write!(f, "@{ts}"),
+    }
+}
+
+fn write_list(f: &mut fmt::Formatter<'_>, op: &str, children: &[Node]) -> fmt::Result {
+    write!(f, "({op}")?;
+    for c in children {
+        write!(f, " {c}")?;
+    }
+    f.write_str(")")
+}
+
+impl fmt::Display for Node {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Node::MatchAll => f.write_str("ALL"),
+            Node::And(children) => write_list(f, "and", children),
+            Node::Or(children) => write_list(f, "or", children),
+            Node::Not(inner) => write!(f, "(not {inner})"),
+            Node::Text { field, term } => write!(f, "{}:{term}", field.as_str()),
+            Node::HasAttachment => f.write_str("has:attachment"),
+            Node::Thread(id) => {
+                f.write_str("thread:")?;
+                if id.chars().any(|c| c.is_whitespace() || c == '"') {
+                    write_quoted(f, id)
+                } else {
+                    f.write_str(id)
+                }
+            }
+            Node::DateRange { from, to } => match (from, to) {
+                (Some(a), Some(b)) => {
+                    f.write_str("date[")?;
+                    write_ts(f, *a)?;
+                    f.write_str(",")?;
+                    write_ts(f, *b)?;
+                    f.write_str(")")
+                }
+                (Some(a), None) => {
+                    f.write_str("date>=")?;
+                    write_ts(f, *a)
+                }
+                (None, Some(b)) => {
+                    f.write_str("date<")?;
+                    write_ts(f, *b)
+                }
+                (None, None) => f.write_str("date(any)"),
+            },
+            Node::SizeRange {
+                larger_than,
+                smaller_than,
+            } => match (larger_than, smaller_than) {
+                (Some(a), Some(b)) => write!(f, "size(>{a},<{b})"),
+                (Some(a), None) => write!(f, "size>{a}"),
+                (None, Some(b)) => write!(f, "size<{b}"),
+                (None, None) => f.write_str("size(any)"),
+            },
+        }
+    }
+}

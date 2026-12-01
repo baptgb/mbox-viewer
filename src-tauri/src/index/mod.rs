@@ -4,15 +4,36 @@
 //! Les méthodes publiques ci-dessous constituent le contrat utilisé par `indexer`, `state`
 //! et `commands`. La structure interne de `MailboxIndex` / `IndexWriterHandle` est libre.
 
+mod document;
 pub mod indexer;
+mod schema;
+mod search;
+mod tokenizers;
 
+#[cfg(test)]
+mod tests;
+
+use std::collections::HashMap;
 use std::path::Path;
+use std::time::Instant;
 
 use serde::{Deserialize, Serialize};
+use tantivy::collector::sort_key::{SortBySimilarityScore, SortByStaticFastValue};
+use tantivy::collector::{Count, FacetCollector, TopDocs};
+use tantivy::query::{AllQuery, BooleanQuery, Occur, Query as TQuery, TermQuery};
+use tantivy::schema::{Facet, IndexRecordOption};
+use tantivy::snippet::SnippetGenerator;
+use tantivy::{
+    DocAddress, Index, IndexReader, IndexWriter, Order, ReloadPolicy, Searcher, TantivyDocument,
+};
 
-use crate::error::Result;
+use crate::error::{AppError, Result};
 use crate::mbox::{Address, ParsedMessage};
 use crate::query::Query;
+
+use self::document::{build_document, location_of, normalize_ws, stored_body, summary_of};
+use self::schema::{F_DATE, F_ID, F_LABEL_FACET, Fields, build_schema};
+use self::search::{Translator, normalize_id};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "snake_case")]
@@ -34,7 +55,12 @@ pub struct SearchOptions {
 
 impl Default for SearchOptions {
     fn default() -> Self {
-        SearchOptions { offset: 0, limit: 50, sort: SortOrder::DateDesc, with_snippets: true }
+        SearchOptions {
+            offset: 0,
+            limit: 50,
+            sort: SortOrder::DateDesc,
+            with_snippets: true,
+        }
     }
 }
 
@@ -101,97 +127,336 @@ pub struct IndexedMessage {
     pub parsed: ParsedMessage,
 }
 
+/// `limit` maximal d'une page de recherche.
+pub const MAX_SEARCH_LIMIT: usize = 200;
+/// Nombre maximal de messages retournés par `thread`.
+const MAX_THREAD_LIMIT: usize = 10_000;
+/// Longueur maximale (caractères) d'un extrait.
+const SNIPPET_MAX_CHARS: usize = 160;
+/// Bornes du budget mémoire du writer (tantivy impose ≥ 15 Mo par thread).
+const MIN_WRITER_HEAP: usize = 15_000_000;
+const MAX_WRITER_HEAP: usize = 2_000_000_000;
+
 /// Identifiant de fil : `X-GM-THRID`, sinon première entrée de `References`, sinon
 /// `In-Reply-To`, sinon `Message-ID`, sinon `"msg-<fallback_id>"`. Normalisé (sans `<>`, trim).
 pub fn compute_thread_id(parsed: &ParsedMessage, fallback_id: u64) -> String {
-    let _ = (parsed, fallback_id);
-    todo!("index::compute_thread_id")
+    let candidates = parsed
+        .gmail_thread_id
+        .iter()
+        .chain(parsed.references.first())
+        .chain(parsed.in_reply_to.iter())
+        .chain(parsed.message_id.iter());
+    for candidate in candidates {
+        let normalized = normalize_id(candidate);
+        if !normalized.is_empty() {
+            return normalized;
+        }
+    }
+    format!("msg-{fallback_id}")
 }
 
 /// Index tantivy d'une mailbox (ouvert en lecture ; `writer()` pour écrire).
 pub struct MailboxIndex {
-    _private: (),
+    index: Index,
+    reader: IndexReader,
+    fields: Fields,
 }
 
 impl MailboxIndex {
     /// Crée un index vide dans `dir` (le vide s'il existe).
     pub fn create(dir: &Path) -> Result<Self> {
-        let _ = dir;
-        todo!("index::MailboxIndex::create")
+        if dir.exists() {
+            std::fs::remove_dir_all(dir)?;
+        }
+        std::fs::create_dir_all(dir)?;
+        let index = Index::create_in_dir(dir, build_schema())?;
+        Self::from_index(index)
     }
 
     /// Ouvre un index existant.
     pub fn open(dir: &Path) -> Result<Self> {
-        let _ = dir;
-        todo!("index::MailboxIndex::open")
+        if !dir.is_dir() {
+            return Err(AppError::Index(format!(
+                "index introuvable : {}",
+                dir.display()
+            )));
+        }
+        let index = Index::open_in_dir(dir)?;
+        Self::from_index(index)
+    }
+
+    fn from_index(index: Index) -> Result<Self> {
+        // Les tokenizers custom ne sont pas persistés : à enregistrer à chaque ouverture.
+        tokenizers::register_all(index.tokenizers());
+        let fields = Fields::from_schema(&index.schema())?;
+        let reader = index
+            .reader_builder()
+            .reload_policy(ReloadPolicy::Manual)
+            .try_into()?;
+        Ok(MailboxIndex {
+            index,
+            reader,
+            fields,
+        })
     }
 
     /// Obtient un writer (un seul à la fois par index).
     pub fn writer(&self, heap_bytes: usize) -> Result<IndexWriterHandle> {
-        let _ = heap_bytes;
-        todo!("index::MailboxIndex::writer")
+        let heap = heap_bytes.clamp(MIN_WRITER_HEAP, MAX_WRITER_HEAP);
+        let writer: IndexWriter<TantivyDocument> = self.index.writer(heap)?;
+        Ok(IndexWriterHandle {
+            writer,
+            fields: self.fields,
+            reader: self.reader.clone(),
+        })
     }
 
     /// Recharge le reader après un commit externe.
     pub fn reload(&self) -> Result<()> {
-        todo!("index::MailboxIndex::reload")
+        self.reader.reload()?;
+        Ok(())
     }
 
     pub fn search(&self, query: &Query, opts: &SearchOptions) -> Result<SearchResponse> {
-        let _ = (query, opts);
-        todo!("index::MailboxIndex::search")
+        let started = Instant::now();
+        let searcher = self.reader.searcher();
+        let mut translator = Translator::new(&searcher, &self.fields);
+        let tquery = translator.translate(&query.root)?;
+
+        let limit = opts.limit.min(MAX_SEARCH_LIMIT);
+        let num_docs = usize::try_from(searcher.num_docs()).unwrap_or(usize::MAX);
+        let offset = opts.offset.min(num_docs);
+        let (total, addresses) = if limit == 0 {
+            (searcher.search(&*tquery, &Count)?, Vec::new())
+        } else {
+            let range = offset..offset.saturating_add(limit);
+            self.top_docs(&searcher, &*tquery, range, opts.sort)?
+        };
+
+        let generator = match translator.snippet_query() {
+            Some(q) if opts.with_snippets => {
+                let mut generator = SnippetGenerator::create(&searcher, &*q, self.fields.body)?;
+                generator.set_max_num_chars(SNIPPET_MAX_CHARS);
+                Some(generator)
+            }
+            _ => None,
+        };
+
+        let mut items = Vec::with_capacity(addresses.len());
+        for address in addresses {
+            let doc: TantivyDocument = searcher.doc(address)?;
+            let mut summary = summary_of(&self.fields, &doc);
+            if let Some(generator) = &generator {
+                let body = normalize_ws(&stored_body(&self.fields, &doc));
+                let snippet = generator.snippet(&body);
+                if !snippet.is_empty() {
+                    summary.snippet = Some(snippet.to_html());
+                }
+            }
+            items.push(summary);
+        }
+
+        Ok(SearchResponse {
+            total: total as u64,
+            items,
+            highlight_terms: query.highlight_terms.clone(),
+            warnings: query.warnings.clone(),
+            took_ms: u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX),
+        })
+    }
+
+    /// Compte total + adresses de la page demandée, selon l'ordre de tri.
+    fn top_docs(
+        &self,
+        searcher: &Searcher,
+        query: &dyn TQuery,
+        range: std::ops::Range<usize>,
+        sort: SortOrder,
+    ) -> Result<(usize, Vec<DocAddress>)> {
+        fn strip<K>(docs: Vec<(K, DocAddress)>) -> Vec<DocAddress> {
+            docs.into_iter().map(|(_, a)| a).collect()
+        }
+        let by_date = |order: Order| {
+            (
+                (SortByStaticFastValue::<i64>::for_field(F_DATE), order),
+                (SortByStaticFastValue::<u64>::for_field(F_ID), order),
+            )
+        };
+        Ok(match sort {
+            SortOrder::DateDesc => {
+                let collector = TopDocs::for_doc_range(range).order_by(by_date(Order::Desc));
+                let (n, docs) = searcher.search(query, &(Count, collector))?;
+                (n, strip(docs))
+            }
+            SortOrder::DateAsc => {
+                let collector = TopDocs::for_doc_range(range).order_by(by_date(Order::Asc));
+                let (n, docs) = searcher.search(query, &(Count, collector))?;
+                (n, strip(docs))
+            }
+            SortOrder::Relevance => {
+                let collector = TopDocs::for_doc_range(range).order_by((
+                    (SortBySimilarityScore, Order::Desc),
+                    (SortByStaticFastValue::<i64>::for_field(F_DATE), Order::Desc),
+                ));
+                let (n, docs) = searcher.search(query, &(Count, collector))?;
+                (n, strip(docs))
+            }
+        })
+    }
+
+    /// Document stocké du message `id`, s'il existe.
+    fn doc_by_id(&self, id: u64) -> Result<Option<TantivyDocument>> {
+        let searcher = self.reader.searcher();
+        let query = TermQuery::new(
+            tantivy::Term::from_field_u64(self.fields.id, id),
+            IndexRecordOption::Basic,
+        );
+        let hits = searcher.search(&query, &TopDocs::with_limit(1).order_by_score())?;
+        match hits.first() {
+            Some((_, address)) => Ok(Some(searcher.doc(*address)?)),
+            None => Ok(None),
+        }
     }
 
     pub fn summary(&self, id: u64) -> Result<Option<MessageSummary>> {
-        let _ = id;
-        todo!("index::MailboxIndex::summary")
+        Ok(self
+            .doc_by_id(id)?
+            .map(|doc| summary_of(&self.fields, &doc)))
     }
 
     /// `(offset, length)` du message dans le fichier mbox.
     pub fn location(&self, id: u64) -> Result<Option<(u64, u64)>> {
-        let _ = id;
-        todo!("index::MailboxIndex::location")
+        Ok(self
+            .doc_by_id(id)?
+            .and_then(|doc| location_of(&self.fields, &doc)))
     }
 
     /// Messages d'un fil, triés par date croissante.
     pub fn thread(&self, thread_id: &str, limit: usize) -> Result<Vec<MessageSummary>> {
-        let _ = (thread_id, limit);
-        todo!("index::MailboxIndex::thread")
+        let limit = limit.min(MAX_THREAD_LIMIT);
+        if limit == 0 {
+            return Ok(Vec::new());
+        }
+        let searcher = self.reader.searcher();
+        let query = TermQuery::new(
+            tantivy::Term::from_field_text(self.fields.thread_id, &normalize_id(thread_id)),
+            IndexRecordOption::Basic,
+        );
+        let collector = TopDocs::with_limit(limit).order_by((
+            (SortByStaticFastValue::<i64>::for_field(F_DATE), Order::Asc),
+            (SortByStaticFastValue::<u64>::for_field(F_ID), Order::Asc),
+        ));
+        let hits = searcher.search(&query, &collector)?;
+        let mut out = Vec::with_capacity(hits.len());
+        for (_, address) in hits {
+            let doc: TantivyDocument = searcher.doc(address)?;
+            out.push(summary_of(&self.fields, &doc));
+        }
+        Ok(out)
     }
 
     /// Compteurs de labels (facettes), triés par count décroissant puis nom.
     pub fn label_counts(&self) -> Result<Vec<LabelCount>> {
-        todo!("index::MailboxIndex::label_counts")
+        let searcher = self.reader.searcher();
+        let mut collector = FacetCollector::for_field(F_LABEL_FACET);
+        collector.add_facet(Facet::from_path(["label"]));
+        let counts = searcher.search(&AllQuery, &collector)?;
+        let mut out: Vec<LabelCount> = counts
+            .get(Facet::from_path(["label"]))
+            .filter_map(|(facet, count)| {
+                facet.to_path().last().map(|label| LabelCount {
+                    label: (*label).to_string(),
+                    count,
+                })
+            })
+            .collect();
+        out.sort_by(|a, b| b.count.cmp(&a.count).then_with(|| a.label.cmp(&b.label)));
+        Ok(out)
     }
 
     pub fn stats(&self) -> Result<IndexStats> {
-        todo!("index::MailboxIndex::stats")
+        let searcher = self.reader.searcher();
+        let known_dates = BooleanQuery::new(vec![
+            (Occur::Must, Box::new(AllQuery) as Box<dyn TQuery>),
+            (
+                Occur::MustNot,
+                Box::new(TermQuery::new(
+                    tantivy::Term::from_field_i64(self.fields.date, 0),
+                    IndexRecordOption::Basic,
+                )),
+            ),
+        ]);
+        let extreme = |order: Order| -> Result<Option<i64>> {
+            let collector = TopDocs::with_limit(1).order_by_fast_field::<i64>(F_DATE, order);
+            let hits = searcher.search(&known_dates, &collector)?;
+            Ok(hits.first().and_then(|(value, _)| *value))
+        };
+        Ok(IndexStats {
+            num_docs: searcher.num_docs(),
+            date_min: extreme(Order::Asc)?,
+            date_max: extreme(Order::Desc)?,
+        })
     }
 
     /// Adresses d'expéditeur commençant par `prefix` (minuscules), les plus fréquentes d'abord.
     pub fn suggest_senders(&self, prefix: &str, limit: usize) -> Result<Vec<Suggestion>> {
-        let _ = (prefix, limit);
-        todo!("index::MailboxIndex::suggest_senders")
+        if limit == 0 {
+            return Ok(Vec::new());
+        }
+        let prefix = prefix.trim().to_lowercase();
+        let prefix_bytes = prefix.as_bytes();
+        let searcher = self.reader.searcher();
+        let mut counts: HashMap<String, u64> = HashMap::new();
+        for segment in searcher.segment_readers() {
+            let inverted = segment.inverted_index(self.fields.from_addr)?;
+            let mut stream = inverted.terms().range().ge(prefix_bytes).into_stream()?;
+            while stream.advance() {
+                let key = stream.key();
+                if !key.starts_with(prefix_bytes) {
+                    break;
+                }
+                if let Ok(value) = std::str::from_utf8(key) {
+                    *counts.entry(value.to_string()).or_insert(0) +=
+                        u64::from(stream.value().doc_freq);
+                }
+            }
+        }
+        let mut out: Vec<Suggestion> = counts
+            .into_iter()
+            .map(|(value, count)| Suggestion { value, count })
+            .collect();
+        out.sort_by(|a, b| b.count.cmp(&a.count).then_with(|| a.value.cmp(&b.value)));
+        out.truncate(limit);
+        Ok(out)
     }
 }
 
 /// Poignée d'écriture. `add` est `&self` pour permettre l'ajout depuis plusieurs threads (rayon).
 pub struct IndexWriterHandle {
-    _private: (),
+    writer: IndexWriter<TantivyDocument>,
+    fields: Fields,
+    /// Reader de la `MailboxIndex` d'origine, rechargé après chaque commit.
+    reader: IndexReader,
 }
 
 impl IndexWriterHandle {
     pub fn add(&self, msg: &IndexedMessage) -> Result<()> {
-        let _ = msg;
-        todo!("index::IndexWriterHandle::add")
+        self.writer
+            .add_document(build_document(&self.fields, msg))?;
+        Ok(())
     }
 
     pub fn commit(&mut self) -> Result<()> {
-        todo!("index::IndexWriterHandle::commit")
+        self.writer.commit()?;
+        self.reader.reload()?;
+        Ok(())
     }
 
     /// Commit final + attente de la fusion des segments.
-    pub fn finish(self) -> Result<()> {
-        todo!("index::IndexWriterHandle::finish")
+    pub fn finish(mut self) -> Result<()> {
+        self.writer.commit()?;
+        self.writer.wait_merging_threads()?;
+        self.reader.reload()?;
+        Ok(())
     }
 }

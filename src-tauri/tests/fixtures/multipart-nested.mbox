@@ -1,0 +1,53 @@
+From alice@example.com Thu Apr 11 15:00:00 2024
+From: Alice Martin <alice.martin@example.fr>
+To: Bob Dupont <bob.dupont@example.com>
+Subject: Rapport imbriqué
+Date: Thu, 11 Apr 2024 15:00:00 +0000
+Message-ID: <nested-1@example.fr>
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary="mixed-boundary"
+
+This is a multi-part message in MIME format.
+
+--mixed-boundary
+Content-Type: multipart/alternative; boundary="alt-boundary"
+
+--alt-boundary
+Content-Type: text/plain; charset=utf-8
+Content-Transfer-Encoding: quoted-printable
+
+Bonjour Bob,
+
+Voici le rapport d'activit=C3=A9 (version texte).
+
+--alt-boundary
+Content-Type: multipart/related; boundary="rel-boundary"
+
+--rel-boundary
+Content-Type: text/html; charset=utf-8
+
+<html><head><style>p { color: red; }</style></head><body>
+<p>Bonjour Bob,</p><p>Voici le <b>rapport d'activité</b> (version HTML).</p>
+<img src="cid:chart@example.fr" alt="graphique">
+</body></html>
+
+--rel-boundary
+Content-Type: image/png; name="chart.png"
+Content-Transfer-Encoding: base64
+Content-ID: <chart@example.fr>
+
+iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9
+awAAAABJRU5ErkJggg==
+--rel-boundary--
+
+--alt-boundary--
+
+--mixed-boundary
+Content-Type: application/pdf; name="rapport.pdf"
+Content-Disposition: attachment; filename="rapport.pdf"
+Content-Transfer-Encoding: base64
+
+JVBERi0xLjQKMSAwIG9iajw8L1R5cGUvQ2F0YWxvZy9QYWdlcyAyIDAgUj4+ZW5kb2JqCjIgMCBv
+Ymo8PC9UeXBlL1BhZ2VzL0tpZHNbXS9Db3VudCAwPj5lbmRvYmoKdHJhaWxlcjw8L1Jvb3QgMSAw
+IFI+PgolJUVPRgo=
+--mixed-boundary--
