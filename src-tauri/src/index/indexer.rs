@@ -24,7 +24,7 @@ use serde::{Deserialize, Serialize};
 
 use super::{IndexWriterHandle, IndexedMessage, MailboxIndex};
 use crate::error::{AppError, Result};
-use crate::mbox::{MboxSplitter, ParsedMessage, RawMessage, parse_message};
+use crate::mbox::{MboxSplitter, ParsedMessage, RawMessage, is_expunged, parse_message};
 use crate::state::{APP_VERSION, MailboxMeta, file_signature, write_json_atomic};
 
 /// Nom du fichier de métadonnées écrit dans le dossier d'index une fois l'indexation terminée.
@@ -43,6 +43,8 @@ const PROGRESS_INTERVAL: Duration = Duration::from_millis(100);
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum IndexingPhase {
+    /// En attente d'une place dans la file des indexations (`state::MAX_CONCURRENT_INDEXING`).
+    Queued,
     Scanning,
     Indexing,
     Committing,
@@ -148,33 +150,20 @@ fn run(
     let index = MailboxIndex::create(index_dir)?;
     let mut writer = index.writer(WRITER_HEAP_BYTES)?;
 
-    let mut batch: Vec<RawMessage> = Vec::with_capacity(BATCH_MAX_MESSAGES);
-    let mut since_commit = 0u64;
-    let mut last_commit = Instant::now();
-    loop {
-        check_cancel(cancel)?;
-        fill_batch(&mut splitter, &mut batch)?;
-        if batch.is_empty() {
-            break;
-        }
-        let errors = index_batch(&writer, &batch)?;
-        let count = batch.len() as u64;
-        reporter.messages += count;
-        reporter.errors += errors;
-        reporter.bytes_read = splitter.bytes_read();
-        since_commit += count;
-        if since_commit >= COMMIT_EVERY_MESSAGES || last_commit.elapsed() >= COMMIT_EVERY {
-            check_cancel(cancel)?;
-            writer.commit()?;
-            since_commit = 0;
-            last_commit = Instant::now();
-        }
-        reporter.maybe_emit(IndexingPhase::Indexing);
-    }
-    reporter.bytes_read = splitter.total_bytes();
+    let fed = feed(&mut splitter, &mut writer, cancel, reporter).and_then(|()| {
+        reporter.bytes_read = splitter.total_bytes();
+        check_cancel(cancel)
+    });
     drop(splitter);
-
-    check_cancel(cancel)?;
+    if let Err(error) = fed {
+        // Annulation ou erreur (WIN-3) : documents non commités abandonnés et fusions de
+        // segments terminées, pour que plus aucun fichier du dossier ne soit ouvert ou mappé
+        // quand l'appelant le supprime (impossible sous Windows sinon).
+        if let Err(e) = writer.abort() {
+            log::warn!("abandon de l'écriture de l'index de {mailbox_id} : {e}");
+        }
+        return Err(error);
+    }
     reporter.emit(IndexingPhase::Committing, None);
     writer.finish()?;
     drop(index);
@@ -189,12 +178,14 @@ fn run(
         error_count: reporter.errors,
         indexed_at: chrono::Utc::now().timestamp(),
         app_version: APP_VERSION.to_string(),
+        index_format: super::schema::INDEX_FORMAT_VERSION,
     };
     write_json_atomic(&index_dir.join(META_FILE), &meta)?;
     log::info!(
-        "indexation de {mailbox_id} terminée : {} messages, {} erreurs, {} ms",
+        "indexation de {mailbox_id} terminée : {} messages, {} erreurs, {} supprimés (Thunderbird) ignorés, {} ms",
         reporter.messages,
         reporter.errors,
+        reporter.expunged,
         reporter.elapsed_ms()
     );
     Ok(IndexingSummary {
@@ -203,6 +194,38 @@ fn run(
         elapsed_ms: reporter.elapsed_ms(),
         total_bytes: reporter.total_bytes,
     })
+}
+
+/// Lit, analyse et ajoute tous les messages du fichier (commits intermédiaires).
+fn feed(
+    splitter: &mut MboxSplitter,
+    writer: &mut IndexWriterHandle,
+    cancel: &AtomicBool,
+    reporter: &mut Reporter<'_>,
+) -> Result<()> {
+    let mut batch: Vec<RawMessage> = Vec::with_capacity(BATCH_MAX_MESSAGES);
+    let mut since_commit = 0u64;
+    let mut last_commit = Instant::now();
+    loop {
+        check_cancel(cancel)?;
+        fill_batch(splitter, &mut batch)?;
+        if batch.is_empty() {
+            return Ok(());
+        }
+        let stats = index_batch(writer, &batch)?;
+        reporter.messages += stats.indexed;
+        reporter.errors += stats.errors;
+        reporter.expunged += stats.expunged;
+        reporter.bytes_read = splitter.bytes_read();
+        since_commit += stats.indexed;
+        if since_commit >= COMMIT_EVERY_MESSAGES || last_commit.elapsed() >= COMMIT_EVERY {
+            check_cancel(cancel)?;
+            writer.commit()?;
+            since_commit = 0;
+            last_commit = Instant::now();
+        }
+        reporter.maybe_emit(IndexingPhase::Indexing);
+    }
 }
 
 fn check_cancel(cancel: &AtomicBool) -> Result<()> {
@@ -230,11 +253,44 @@ fn fill_batch(splitter: &mut MboxSplitter, batch: &mut Vec<RawMessage>) -> Resul
     Ok(())
 }
 
-/// Analyse et ajoute un lot en parallèle ; retourne le nombre de messages dégradés.
-fn index_batch(writer: &IndexWriterHandle, batch: &[RawMessage]) -> Result<u64> {
+/// Bilan d'un lot.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+struct BatchStats {
+    /// Messages ajoutés à l'index.
+    indexed: u64,
+    /// Messages indexés dégradés (illisibles).
+    errors: u64,
+    /// Messages supprimés (Thunderbird) ignorés.
+    expunged: u64,
+}
+
+impl BatchStats {
+    fn merge(self, other: Self) -> Self {
+        BatchStats {
+            indexed: self.indexed + other.indexed,
+            errors: self.errors + other.errors,
+            expunged: self.expunged + other.expunged,
+        }
+    }
+}
+
+/// Analyse et ajoute un lot en parallèle. Un message supprimé par Thunderbird
+/// ([`is_expunged`]) n'est pas indexé : son id (position dans le fichier) reste inutilisé.
+fn index_batch(writer: &IndexWriterHandle, batch: &[RawMessage]) -> Result<BatchStats> {
     batch
         .par_iter()
         .map(|raw| {
+            if is_expunged(&raw.bytes) {
+                log::debug!(
+                    "message {} (octet {}) supprimé (X-Mozilla-Status) : non indexé",
+                    raw.index,
+                    raw.offset
+                );
+                return Ok(BatchStats {
+                    expunged: 1,
+                    ..BatchStats::default()
+                });
+            }
             let (parsed, degraded) = parse_raw(raw);
             writer.add(&IndexedMessage {
                 id: raw.index,
@@ -242,13 +298,29 @@ fn index_batch(writer: &IndexWriterHandle, batch: &[RawMessage]) -> Result<u64> 
                 length: raw.length,
                 parsed,
             })?;
-            Ok(u64::from(degraded))
+            Ok(BatchStats {
+                indexed: 1,
+                errors: u64::from(degraded),
+                expunged: 0,
+            })
         })
-        .try_reduce(|| 0, |a, b| Ok(a + b))
+        .try_reduce(BatchStats::default, |a, b| Ok(a.merge(b)))
 }
 
-/// Analyse un message ; `true` si le message est illisible (aucun en-tête exploitable).
+/// Analyse un message ; `true` si le message est compté en erreur : illisible (aucun en-tête
+/// exploitable) ou tronqué (plus de `MAX_MESSAGE_BYTES` : seul son début est analysé, sa taille
+/// reste la taille réelle).
 fn parse_raw(raw: &RawMessage) -> (ParsedMessage, bool) {
+    let truncated = raw.is_truncated();
+    if truncated {
+        log::warn!(
+            "message {} (octet {}) tronqué : {} octets, seuls les {} premiers sont analysés",
+            raw.index,
+            raw.offset,
+            raw.length,
+            raw.bytes.len()
+        );
+    }
     // `parse_message` ne doit pas paniquer ; on se protège tout de même d'un bogue de
     // mail-parser sur une entrée pathologique (sans effet si panic = "abort").
     match std::panic::catch_unwind(AssertUnwindSafe(|| parse_message(&raw.bytes))) {
@@ -257,7 +329,10 @@ fn parse_raw(raw: &RawMessage) -> (ParsedMessage, bool) {
             if degraded && parsed.subject.is_none() {
                 parsed.subject = Some(UNREADABLE_SUBJECT.to_string());
             }
-            (parsed, degraded)
+            if truncated {
+                parsed.size = raw.length;
+            }
+            (parsed, degraded || truncated)
         }
         Err(_) => {
             log::warn!(
@@ -297,6 +372,8 @@ struct Reporter<'a> {
     bytes_read: u64,
     messages: u64,
     errors: u64,
+    /// Messages supprimés (Thunderbird) ignorés : journal seulement.
+    expunged: u64,
 }
 
 impl<'a> Reporter<'a> {
@@ -311,6 +388,7 @@ impl<'a> Reporter<'a> {
             bytes_read: 0,
             messages: 0,
             errors: 0,
+            expunged: 0,
         }
     }
 
@@ -433,6 +511,7 @@ mod tests {
         assert_eq!(meta.error_count, 0);
         assert_eq!(meta.size_bytes, total);
         assert_eq!(meta.app_version, APP_VERSION);
+        assert_eq!(meta.index_format, crate::index::schema::INDEX_FORMAT_VERSION);
         assert!(meta.indexed_at > 0);
         assert_eq!(count_all(&index_dir), 30);
 
@@ -482,6 +561,7 @@ mod tests {
             ("bom.mbox", 1),
             ("no-final-newline.mbox", 2),
             ("envelope-variants.mbox", 4),
+            ("thunderbird-expunged.mbox", 3),
         ];
         for (name, expected) in cases {
             let tmp = tempfile::tempdir().expect("tempdir");
@@ -491,6 +571,35 @@ mod tests {
             assert_eq!(summary.messages, expected, "{name}");
             assert_eq!(count_all(&index_dir), expected, "{name}");
         }
+    }
+
+    #[test]
+    fn thunderbird_expunged_messages_are_skipped_and_ids_keep_file_order() {
+        let tmp = tempfile::tempdir().expect("tempdir");
+        let index_dir = tmp.path().join("idx");
+        let mbox = fixture("thunderbird-expunged.mbox");
+        let (result, events) = run_index(&mbox, &index_dir, &AtomicBool::new(false));
+        let summary = result.expect("indexation");
+        // 5 messages dans le fichier, 2 supprimés (non indexés, pas des erreurs).
+        assert_eq!((summary.messages, summary.errors), (3, 0));
+        assert_eq!(events.last().map(|e| e.messages), Some(3));
+        assert_eq!(read_meta(&index_dir).expect("meta").message_count, 3);
+        let index = MailboxIndex::open(&index_dir).expect("open");
+        let all = index
+            .search(&query::parse(""), &SearchOptions { sort: crate::index::SortOrder::DateAsc, ..SearchOptions::default() })
+            .expect("search");
+        // Ids = position dans le fichier, avec des trous.
+        assert_eq!(all.items.iter().map(|m| m.id).collect::<Vec<_>>(), vec![0, 2, 4]);
+        assert!(index.summary(1).expect("summary").is_none());
+        assert!(index.summary(3).expect("summary").is_none());
+        let fantome = index
+            .search(&query::parse("fantomedisparu"), &SearchOptions::default())
+            .expect("search");
+        assert_eq!(fantome.total, 0);
+        // La position du message 4 désigne bien le 5e message du fichier.
+        let (offset, length) = index.location(4).expect("location").expect("message 4");
+        let raw = crate::mbox::read_message_at(&mbox, offset, length).expect("raw");
+        assert!(String::from_utf8_lossy(&raw).contains("Statut invalide"));
     }
 
     #[test]
@@ -564,6 +673,29 @@ mod tests {
         assert_eq!(last.phase, IndexingPhase::Cancelled);
         assert!(last.messages < 3_000, "arrêt effectif : {} messages", last.messages);
         assert!(!index_dir.exists());
+    }
+
+    #[test]
+    fn read_error_during_indexing_aborts_writer_and_removes_partial_index() {
+        let tmp = tempfile::tempdir().expect("tempdir");
+        // > 4 Mio : le fichier n'est pas lu d'un seul bloc.
+        let mbox = synthetic_mbox(tmp.path(), 30_000);
+        assert!(std::fs::metadata(&mbox).expect("meta").len() > 5 << 20);
+        let index_dir = tmp.path().join("idx");
+        let mut events = Vec::new();
+        let mut truncated = false;
+        let result = index_mailbox("test-id", &mbox, &index_dir, &AtomicBool::new(false), &mut |p| {
+            if p.phase == IndexingPhase::Indexing && !truncated {
+                // Fichier tronqué pendant la lecture (synchronisation, volume débranché).
+                let file = std::fs::OpenOptions::new().write(true).open(&mbox).expect("open");
+                file.set_len(1 << 20).expect("truncate");
+                truncated = true;
+            }
+            events.push(p);
+        });
+        assert!(matches!(result, Err(AppError::Io(_))), "{result:?}");
+        assert_eq!(events.last().map(|e| e.phase), Some(IndexingPhase::Failed));
+        assert!(!index_dir.exists(), "index partiel supprimé après abandon du writer");
     }
 
     #[test]

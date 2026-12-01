@@ -260,3 +260,124 @@
   margin: 24px;
   color: var(--danger);
 }
+
+/* Tags et dossiers du message (sous l'objet) */
+.msg-annots {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+}
+.msg-tags,
+.msg-folders {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tag-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 22px;
+  padding: 0 3px 0 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  font-size: var(--fs-s);
+}
+.tag-chip-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--tag-bg);
+}
+.tag-chip-name {
+  max-width: 200px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tag-chip-remove {
+  display: inline-grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text-3);
+  opacity: 0;
+}
+.tag-chip:hover .tag-chip-remove,
+.tag-chip-remove:focus-visible {
+  opacity: 1;
+}
+.tag-chip-remove:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+.tag-add {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 22px;
+  min-width: 22px;
+  justify-content: center;
+  padding: 0 6px;
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--text-2);
+  font-size: var(--fs-s);
+}
+.tag-add:hover {
+  border-style: solid;
+  color: var(--text);
+  background: var(--hover);
+}
+.folder-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 22px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--radius-s);
+  background: var(--surface-2);
+  color: var(--text-2);
+  font-size: var(--fs-s);
+}
+.folder-chip:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+/* Copie des adresses du fil : bouton affiché seulement au survol / focus de la ligne */
+.thread-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.thread-row > .thread-item {
+  flex: 1;
+  min-width: 0;
+}
+.thread-row > .thread-copy {
+  display: none;
+  margin: 0;
+  position: absolute;
+  right: 74px;
+  top: 50%;
+  transform: translateY(-50%);
+  background: var(--surface);
+  opacity: 1;
+}
+.thread-row:hover > .thread-copy,
+.thread-row:focus-within > .thread-copy {
+  display: inline-grid;
+}

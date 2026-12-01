@@ -4,6 +4,7 @@ pub mod annotations;
 pub mod commands;
 pub mod error;
 pub mod index;
+pub mod links;
 pub mod mbox;
 pub mod query;
 pub mod state;
@@ -47,6 +48,7 @@ pub fn run() {
         )
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_clipboard_manager::init())
         .plugin(tauri_plugin_window_state::Builder::default().build())
         .manage(PendingOpenFiles::default())
         .menu(menu::build)
@@ -75,6 +77,8 @@ pub fn run() {
             state.cleanup_orphan_indexes();
             state.cleanup_temp();
             app.manage(state.clone());
+            // Après l'enregistrement de l'état : les premières commandes du frontend le trouvent.
+            create_main_window(app)?;
             // Windows / Linux : association de fichiers et « Ouvrir avec » passent par argv.
             let cwd = std::env::current_dir().unwrap_or_default();
             let paths = mbox_args(std::env::args_os().skip(1), &cwd);
@@ -119,11 +123,43 @@ pub fn run() {
     }
 }
 
+/// Libellé de la fenêtre principale (capabilities, window-state, seconde instance).
+const MAIN_WINDOW: &str = "main";
+
+/// Crée la fenêtre principale décrite dans `tauri.conf.json` (`"create": false` : Tauri ne la
+/// crée pas lui-même) avec le gestionnaire des demandes de nouvelle fenêtre (liens du corps
+/// HTML sous WebKit, voir [`links`]) : aucune fenêtre n'est jamais ouverte.
+fn create_main_window(app: &tauri::App) -> std::result::Result<(), Box<dyn std::error::Error>> {
+    let config = app
+        .config()
+        .app
+        .windows
+        .iter()
+        .find(|w| w.label == MAIN_WINDOW)
+        .cloned()
+        .ok_or("fenêtre « main » absente de tauri.conf.json")?;
+    // Serveur de dev (`devUrl`) : origine de l'application en développement.
+    let dev_origin = if cfg!(debug_assertions) {
+        app.config().build.dev_url.clone()
+    } else {
+        None
+    };
+    let handle = app.handle().clone();
+    tauri::WebviewWindowBuilder::from_config(app.handle(), &config)?
+        .on_new_window(move |url, _features| {
+            links::handle_new_window(&handle, &url, dev_origin.as_ref());
+            tauri::webview::NewWindowResponse::Deny
+        })
+        .build()?;
+    log::debug!("fenêtre « {MAIN_WINDOW} » créée");
+    Ok(())
+}
+
 /// Une seconde instance a été lancée (association `.mbox` sous Windows, ligne de commande) :
 /// elle se termine aussitôt ; ses fichiers sont ouverts ici et la fenêtre passe au premier plan.
 #[cfg(desktop)]
 fn on_second_instance(app: &AppHandle, argv: Vec<String>, cwd: String) {
-    if let Some(window) = app.get_webview_window("main") {
+    if let Some(window) = app.get_webview_window(MAIN_WINDOW) {
         let _ = window.unminimize();
         let _ = window.show();
         let _ = window.set_focus();
@@ -423,7 +459,7 @@ mod menu {
     pub fn on_event<R: Runtime>(app: &AppHandle<R>, event: MenuEvent) {
         #[cfg(not(target_os = "macos"))]
         if event.id() == ID_FULLSCREEN {
-            if let Some(window) = app.get_webview_window("main") {
+            if let Some(window) = app.get_webview_window(crate::MAIN_WINDOW) {
                 let fullscreen = window.is_fullscreen().unwrap_or(false);
                 if let Err(e) = window.set_fullscreen(!fullscreen) {
                     log::warn!("plein écran impossible : {e}");
@@ -505,6 +541,29 @@ mod tests {
         // Avec un autre répertoire courant, rien n'est retenu.
         let other = tempfile::tempdir().expect("tempdir");
         assert!(mbox_args(["sub/Rel.MBOX".into()].into_iter(), other.path()).is_empty());
+    }
+
+    #[test]
+    fn main_window_is_created_by_setup_with_its_configuration() {
+        let config: serde_json::Value =
+            serde_json::from_str(include_str!("../tauri.conf.json")).expect("tauri.conf.json");
+        let windows = config["app"]["windows"].as_array().expect("app.windows");
+        let main = windows
+            .iter()
+            .find(|w| w["label"] == MAIN_WINDOW)
+            .expect("fenêtre main");
+        // Créée par `create_main_window` (gestionnaire `on_new_window`), pas par Tauri.
+        assert_eq!(main["create"], false);
+        assert_eq!(main["dragDropEnabled"], true);
+        assert_eq!(main["width"], 1280);
+        assert_eq!(main["height"], 820);
+        let capability: serde_json::Value =
+            serde_json::from_str(include_str!("../capabilities/default.json")).expect("capability");
+        assert!(capability["windows"]
+            .as_array()
+            .expect("windows")
+            .iter()
+            .any(|w| w == MAIN_WINDOW));
     }
 
     #[test]

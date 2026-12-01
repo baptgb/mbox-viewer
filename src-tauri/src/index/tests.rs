@@ -1550,3 +1550,139 @@ fn abort_discards_uncommitted_documents_and_releases_the_directory() {
     drop(index);
     std::fs::remove_dir_all(&path).expect("dossier supprimable");
 }
+
+// ---------------------------------------------------------------------------------------------
+// Couche d'annotations : IdSet, clés de messages, collecte de tous les résultats
+// ---------------------------------------------------------------------------------------------
+
+#[test]
+fn id_set_restricts_to_listed_ids_and_empty_set_matches_nothing() {
+    let (_d, index) = fixture();
+    assert_eq!(ids(&index, Node::IdSet(vec![7, 2, 0, 999])), vec![0, 2, 7]);
+    assert!(ids(&index, Node::IdSet(Vec::new())).is_empty());
+    // Négation : tout sauf l'ensemble ; ensemble vide nié = tout.
+    let all: Vec<u64> = (0..15).collect();
+    let not_some = Node::And(vec![
+        Node::MatchAll,
+        Node::Not(Box::new(Node::IdSet(vec![0, 1]))),
+    ]);
+    assert_eq!(ids(&index, not_some), (2..15).collect::<Vec<u64>>());
+    let not_empty = Node::And(vec![Node::MatchAll, Node::Not(Box::new(Node::IdSet(vec![])))]);
+    assert_eq!(ids(&index, not_empty), all);
+}
+
+#[test]
+fn id_set_combines_with_text_and_has_attachment() {
+    let (_d, index) = fixture();
+    // 0 (Rapport_Final.pdf) et 2 (photos) ont des pièces jointes, 1 non.
+    let with_attachment = Node::And(vec![Node::IdSet(vec![0, 1, 2]), Node::HasAttachment]);
+    assert_eq!(ids(&index, with_attachment), vec![0, 2]);
+    let from_alice = Node::And(vec![
+        Node::IdSet(vec![0, 1, 2]),
+        word(TextField::From, "alice"),
+    ]);
+    assert_eq!(ids(&index, from_alice), vec![1]);
+    let either = Node::Or(vec![Node::IdSet(vec![3]), word(TextField::From, "bob")]);
+    assert_eq!(ids(&index, either), vec![2, 3]);
+}
+
+#[test]
+fn unresolved_tag_or_folder_is_a_clear_error() {
+    let (_d, index) = fixture();
+    for node in [Node::Tag("Urgent".into()), Node::Folder("Factures".into())] {
+        let err = index
+            .search(&q(node), &opts(SortOrder::DateDesc))
+            .expect_err("non résolu");
+        assert_eq!(err.kind(), "index");
+        assert!(err.to_string().contains("non résolu"), "{err}");
+    }
+}
+
+#[test]
+fn message_keys_use_message_id_or_sequence() {
+    let (_d, index) = fixture();
+    let pairs = index.keys_for_ids(&[4, 0, 999, 7, 0]).expect("keys");
+    assert_eq!(
+        pairs,
+        vec![
+            (0, "mid:<m0@example.com>".to_string()),
+            (4, "seq:4".to_string()),
+            (7, "mid:<m7@example.com>".to_string()),
+        ]
+    );
+    assert!(index.keys_for_ids(&[]).expect("empty").is_empty());
+    // Résolution inverse : clés connues (casse déjà pliée), clé inconnue ignorée.
+    let back = index
+        .ids_for_keys(&[
+            "mid:<m7@example.com>".to_string(),
+            "seq:4".to_string(),
+            "mid:<absent@x>".to_string(),
+            "seq:999".to_string(),
+        ])
+        .expect("ids");
+    assert_eq!(
+        back,
+        vec![(4, "seq:4".to_string()), (7, "mid:<m7@example.com>".to_string())]
+    );
+    assert!(index.ids_for_keys(&[]).expect("empty").is_empty());
+}
+
+#[test]
+fn duplicate_message_ids_share_one_key() {
+    let (_d, index) = index_fixture_file("duplicate-message-id.mbox");
+    let pairs = index.keys_for_ids(&[0, 1]).expect("keys");
+    assert_eq!(pairs.len(), 2);
+    assert_eq!(pairs[0].1, pairs[1].1);
+    let key = pairs[0].1.clone();
+    assert!(key.starts_with("mid:"), "{key}");
+    let ids: Vec<u64> = index
+        .ids_for_keys(&[key])
+        .expect("ids")
+        .into_iter()
+        .map(|(id, _)| id)
+        .collect();
+    assert_eq!(ids, vec![0, 1]);
+}
+
+#[test]
+fn keys_matching_collects_every_result_or_reports_overflow() {
+    let (_d, index) = index_parsed(prefix_flood_messages(), 30);
+    let query = crate::query::parse_with("bonjour", &QCTX);
+    let MatchingKeys::Found(all) = index.keys_matching(&query, 1_000).expect("found") else {
+        panic!("plafond non atteint attendu");
+    };
+    assert_eq!(all.len(), 100);
+    assert_eq!(all.first().map(|p| p.0), Some(0));
+    assert!(all.windows(2).all(|w| w[0].0 < w[1].0));
+    assert_eq!(
+        index.keys_matching(&query, 99).expect("overflow"),
+        MatchingKeys::TooMany(100)
+    );
+    let at_cap = index.keys_matching(&query, 100).expect("at cap");
+    assert!(matches!(at_cap, MatchingKeys::Found(v) if v.len() == 100));
+    let none = crate::query::parse_with("zzzinexistant", &QCTX);
+    assert_eq!(
+        index.keys_matching(&none, 0).expect("none"),
+        MatchingKeys::Found(Vec::new())
+    );
+}
+
+#[test]
+fn keys_matching_beyond_page_limit() {
+    let messages: Vec<ParsedMessage> = (0..450)
+        .map(|i| ParsedMessage {
+            message_id: (i % 2 == 0).then(|| format!("<M{i}@Bulk.example>")),
+            subject: Some(format!("Lot {i}")),
+            text_body: Some("relevé mensuel".into()),
+            ..Default::default()
+        })
+        .collect();
+    let (_d, index) = index_parsed(messages, 100);
+    let query = crate::query::parse_with("releve", &QCTX);
+    let MatchingKeys::Found(all) = index.keys_matching(&query, 500_000).expect("found") else {
+        panic!("found attendu");
+    };
+    assert_eq!(all.len(), 450);
+    assert_eq!(all[2], (2, "mid:<m2@bulk.example>".to_string()));
+    assert_eq!(all[3], (3, "seq:3".to_string()));
+}

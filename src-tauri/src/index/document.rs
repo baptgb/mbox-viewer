@@ -67,10 +67,13 @@ pub fn format_addresses(addresses: &[Address]) -> String {
     out
 }
 
-/// Une partie est une « vraie » pièce jointe sauf s'il s'agit d'une image inline référencée par
-/// `Content-ID` dans le HTML.
+/// Une partie est une « vraie » pièce jointe (listée, comptée par `has:attachment`,
+/// `attachment_count`, cherchable par `filename:`) sauf si elle est affichée dans le corps :
+/// `Attachment::is_inline` (image `image/*` dont le `Content-ID` est référencé par `cid:` dans
+/// le HTML, voir `mbox::message`). Une partie `Content-Disposition: inline` non référencée ou
+/// qui n'est pas une image est donc une vraie pièce jointe.
 pub fn is_real_attachment(a: &Attachment) -> bool {
-    !(a.is_inline && a.content_id.is_some())
+    !a.is_inline
 }
 
 /// Nettoie un label : trim, sans caractère NUL (séparateur interne des facettes).
@@ -103,6 +106,10 @@ pub fn build_document(f: &Fields, msg: &IndexedMessage) -> TantivyDocument {
     {
         doc.add_text(f.message_id, mid);
     }
+    doc.add_text(
+        f.message_key,
+        crate::annotations::message_key(p.message_id.as_deref(), msg.id),
+    );
     doc.add_text(f.thread_id, compute_thread_id(p, msg.id));
     doc.add_i64(f.date, p.date.unwrap_or(0));
 
@@ -248,6 +255,26 @@ mod tests {
         let p = make_preview(&body);
         assert!(p.starts_with("Bonjour à tous !"));
         assert_eq!(p.chars().count(), PREVIEW_CHARS);
+    }
+
+    #[test]
+    fn only_body_inline_images_are_not_real_attachments() {
+        let part = |mime: &str, content_id: Option<&str>, is_inline: bool| Attachment {
+            index: 0,
+            filename: Some("f".into()),
+            mime_type: mime.into(),
+            size: 10,
+            content_id: content_id.map(str::to_string),
+            is_inline,
+        };
+        // Image affichée dans le corps (cid: référencé).
+        assert!(!is_real_attachment(&part("image/png", Some("logo"), true)));
+        // `is_inline` fait foi, Content-ID compris.
+        assert!(!is_real_attachment(&part("image/png", None, true)));
+        // Image avec Content-ID non référencée, PDF « inline » d'un multipart/related.
+        assert!(is_real_attachment(&part("image/png", Some("photo"), false)));
+        assert!(is_real_attachment(&part("application/pdf", Some("facture"), false)));
+        assert!(is_real_attachment(&part("application/pdf", None, false)));
     }
 
     #[test]

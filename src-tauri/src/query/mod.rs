@@ -63,6 +63,15 @@ pub enum Node {
     },
     /// `thread:<id>` — identifiant de fil exact.
     Thread(String),
+    /// `tag:<nom>` — nom de tag (couche d'annotations), valeur brute non pliée (trim).
+    /// Résolu par la couche état en [`Node::IdSet`] avant la recherche.
+    Tag(String),
+    /// `folder:<nom>` — nom de dossier virtuel, valeur brute non pliée (trim).
+    /// Résolu par la couche état en [`Node::IdSet`] avant la recherche.
+    Folder(String),
+    /// Ensemble explicite d'identifiants de messages (`MessageSummary.id`) ; vide = aucun
+    /// résultat. Jamais produit par le parseur.
+    IdSet(Vec<u64>),
     /// Requête vide : tout.
     MatchAll,
 }

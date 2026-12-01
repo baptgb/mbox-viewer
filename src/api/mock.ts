@@ -5,8 +5,10 @@
 // Contrôle depuis la console / Playwright : `window.__mboxMock.openFiles([...])`,
 // `window.__mboxMock.reset({ empty: true })`. Paramètre d'URL `?mock=empty` : démarrage sans mailbox.
 
+import { safeFileName } from "../lib/attachments";
 import { fold } from "../lib/fold";
 import type { Api, Unsubscribe } from "./index";
+import { MockAnnotations } from "./mockAnnotations";
 import {
   ARCHIVE_MAILBOX_PATH,
   MAIN_MAILBOX_PATH,
@@ -14,8 +16,17 @@ import {
   buildMainMessages,
   type MockMessage,
 } from "./mockData";
-import { mockSearch } from "./mockSearch";
-import type { AppError, IndexingProgress, LabelCount, MailboxInfo, MessageDetail, Suggestion } from "./types";
+import { mockSearch, mockSearchIds } from "./mockSearch";
+import type {
+  AnnotationsView,
+  AppError,
+  IndexingProgress,
+  LabelCount,
+  MailboxInfo,
+  MessageDetail,
+  MessageSummary,
+  Suggestion,
+} from "./types";
 
 const INDEXING_DURATION_MS = 3000;
 const INDEXING_STEPS = 20;
@@ -24,6 +35,8 @@ interface MockMailbox {
   info: MailboxInfo;
   messages: MockMessage[];
   timer: ReturnType<typeof setTimeout> | null;
+  /** Tags et dossiers virtuels (en mémoire, propres à la mailbox). */
+  ann: MockAnnotations;
 }
 
 type Listener<T> = (payload: T) => void;
@@ -145,6 +158,45 @@ function startIndexing(mb: MockMailbox) {
   mb.timer = setTimeout(tick, INDEXING_DURATION_MS / INDEXING_STEPS);
 }
 
+/**
+ * Réindexation d'une mailbox prête dont le fichier n'a pas changé (contrat `reindex_mailbox`) :
+ * elle reste `ready` et consultable, `progress` renseigné jusqu'au remplacement de l'index.
+ */
+function startReindex(mb: MockMailbox) {
+  if (mb.timer) clearTimeout(mb.timer);
+  const total = mb.info.size_bytes;
+  const count = mb.messages.length;
+  const started = Date.now();
+  let step = 0;
+  const progressAt = (phase: IndexingProgress["phase"], ratio: number): IndexingProgress => ({
+    mailbox_id: mb.info.id,
+    phase,
+    bytes_read: Math.round(total * ratio),
+    total_bytes: total,
+    messages: Math.round(count * ratio),
+    errors: 0,
+    elapsed_ms: Date.now() - started,
+    message: null,
+  });
+  mb.info = { ...mb.info, progress: progressAt("scanning", 0) };
+  const tick = () => {
+    step++;
+    const ratio = Math.min(1, step / INDEXING_STEPS);
+    const progress = progressAt(step < INDEXING_STEPS ? "indexing" : "committing", ratio);
+    mb.info = { ...mb.info, progress };
+    emitProgress(progress);
+    if (step < INDEXING_STEPS) {
+      mb.timer = setTimeout(tick, INDEXING_DURATION_MS / INDEXING_STEPS);
+      return;
+    }
+    mb.timer = null;
+    emitProgress({ ...progress, phase: "done" });
+    mb.info = { ...mb.info, progress: null, indexed_at: Math.floor(Date.now() / 1000) };
+    emitUpdated(mb);
+  };
+  mb.timer = setTimeout(tick, INDEXING_DURATION_MS / INDEXING_STEPS);
+}
+
 function getMailbox(id: string): MockMailbox {
   const mb = mailboxes.get(id);
   if (!mb) throw appError("mailbox_not_found", `Mailbox introuvable : ${id}`);
@@ -181,8 +233,26 @@ function rawSource(m: MockMessage): string {
   return parts.join("\r\n");
 }
 
+/** Exemples de la mailbox principale : deux tags et un dossier créé depuis une recherche. */
+function seedAnnotations(ann: MockAnnotations, messages: readonly MockMessage[]) {
+  const todo = ann.createTag("À traiter", 1);
+  const atlas = ann.createTag("Client Atlas", 11);
+  const ids = (pred: (labels: string[]) => boolean) => messages.filter((m) => pred(m.summary.labels)).map((m) => m.summary.id);
+  ann.setMessageTags(ids((l) => l.includes("Projets/Atlas")), [atlas], []);
+  ann.setMessageTags(ids((l) => l.includes("Unread") && !l.some((x) => x.startsWith("Catégorie"))), [todo], []);
+  const query = "subject:annecy";
+  const folder = ann.createFolder("Voyages", query);
+  ann.addToFolder(folder, mockSearchIds(messages, query));
+}
+
+function decorate(mb: MockMailbox, summary: MessageSummary): MessageSummary {
+  return { ...summary, ...mb.ann.decorate(summary.id) };
+}
+
 function addMailbox(path: string, messages: MockMessage[], ready: boolean): MockMailbox {
-  const mb: MockMailbox = { info: readyInfo(path, messages, Date.now()), messages, timer: null };
+  const ann = new MockAnnotations(() => messages.length);
+  if (path === MAIN_MAILBOX_PATH) seedAnnotations(ann, messages);
+  const mb: MockMailbox = { info: readyInfo(path, messages, Date.now()), messages, timer: null, ann };
   mailboxes.set(mb.info.id, mb);
   if (!ready) startIndexing(mb);
   return mb;
@@ -204,6 +274,23 @@ function initialEmpty(): boolean {
 }
 
 resetMock({ empty: initialEmpty() });
+
+function annotationsView(mb: MockMailbox): AnnotationsView {
+  return mb.ann.view(mb.info.id);
+}
+
+/**
+ * Mutation d'annotations. `needsIndex` : les assignations (tags/dossiers des messages) exigent une
+ * mailbox prête (contrat : erreur `index` sinon) ; le CRUD des tags et dossiers reste possible.
+ */
+function mutate(mailboxId: string, fn: (ann: MockAnnotations) => void, needsIndex = false): AnnotationsView {
+  const mb = getMailbox(mailboxId);
+  if (needsIndex && mb.info.status !== "ready") {
+    throw appError("index", `la mailbox « ${mb.info.name} » n'est pas prête (${mb.info.status})`);
+  }
+  fn(mb.ann);
+  return annotationsView(mb);
+}
 
 export const mockApi: Api = {
   async openMailbox(path) {
@@ -227,7 +314,8 @@ export const mockApi: Api = {
 
   async reindexMailbox(mailboxId) {
     const mb = getMailbox(mailboxId);
-    startIndexing(mb);
+    if (mb.info.status === "ready") startReindex(mb);
+    else startIndexing(mb);
     return clone(mb.info);
   },
 
@@ -238,14 +326,18 @@ export const mockApi: Api = {
     mb.timer = null;
     const progress = mb.info.progress;
     if (progress) emitProgress({ ...progress, phase: "cancelled" });
-    mb.info = { ...mb.info, status: "error", status_message: "Indexation annulée", progress: null };
+    // réindexation d'une mailbox prête : l'ancien index est conservé
+    mb.info =
+      mb.info.status === "ready"
+        ? { ...mb.info, progress: null }
+        : { ...mb.info, status: "error", status_message: "Indexation annulée", progress: null };
     emitUpdated(mb);
   },
 
   async search(mailboxId, query, offset, limit, sort) {
     const mb = getMailbox(mailboxId);
     if (mb.info.status !== "ready") return { total: 0, items: [], highlight_terms: [], warnings: [], took_ms: 0 };
-    return mockSearch(mb.messages, query, offset, limit, sort ?? "date_desc");
+    return mockSearch(mb.messages, query, offset, limit, sort ?? "date_desc", Date.now(), mb.ann);
   },
 
   async getMessage(mailboxId, id): Promise<MessageDetail> {
@@ -253,10 +345,10 @@ export const mockApi: Api = {
     const m = getMsg(mb, id);
     const thread = mb.messages
       .filter((x) => x.summary.thread_id === m.summary.thread_id)
-      .map((x) => x.summary)
+      .map((x) => decorate(mb, x.summary))
       .sort((x, y) => (x.date ?? 0) - (y.date ?? 0));
     return clone({
-      summary: m.summary,
+      summary: decorate(mb, m.summary),
       bcc: [],
       reply_to: [],
       in_reply_to: m.in_reply_to,
@@ -277,7 +369,10 @@ export const mockApi: Api = {
 
   async saveAttachment(mailboxId, id, attachmentIndex) {
     const m = getMsg(getMailbox(mailboxId), id);
-    if (!m.attachments[attachmentIndex]) throw appError("attachment_not_found", `Pièce jointe ${attachmentIndex} introuvable`);
+    const att = m.attachments[attachmentIndex];
+    if (!att) throw appError("attachment_not_found", `Pièce jointe ${attachmentIndex} introuvable`);
+    // le backend ouvre le dialogue « Enregistrer sous » (Téléchargements, nom assaini) et retourne le chemin écrit
+    return `/Users/camille/Downloads/${safeFileName(att.filename, `piece-jointe-${attachmentIndex + 1}`)}`;
   },
 
   async openAttachment(mailboxId, id, attachmentIndex) {
@@ -308,12 +403,82 @@ export const mockApi: Api = {
     return [ARCHIVE_MAILBOX_PATH];
   },
 
-  async pickSavePath(defaultFileName) {
-    return `/Users/camille/Downloads/${defaultFileName}`;
-  },
-
   async openExternal(url) {
     if (typeof window !== "undefined") window.open(url, "_blank", "noopener");
+  },
+
+  async copyText(text) {
+    if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
+      try {
+        await navigator.clipboard.writeText(text);
+        return;
+      } catch {
+        // permission refusée (document sans focus…) : repli ci-dessous
+      }
+    }
+    if (typeof document !== "undefined" && typeof document.execCommand === "function") {
+      const area = document.createElement("textarea");
+      area.value = text;
+      area.setAttribute("readonly", "");
+      area.style.position = "fixed";
+      area.style.opacity = "0";
+      document.body.appendChild(area);
+      area.select();
+      const ok = document.execCommand("copy");
+      area.remove();
+      if (ok) return;
+    }
+    throw appError("other", "Impossible de copier dans le presse-papiers");
+  },
+
+  async getAnnotations(mailboxId) {
+    return annotationsView(getMailbox(mailboxId));
+  },
+
+  async createTag(mailboxId, name, color) {
+    return mutate(mailboxId, (ann) => void ann.createTag(name, color));
+  },
+
+  async updateTag(mailboxId, tagId, patch) {
+    return mutate(mailboxId, (ann) => ann.updateTag(tagId, patch));
+  },
+
+  async deleteTag(mailboxId, tagId) {
+    return mutate(mailboxId, (ann) => ann.deleteTag(tagId));
+  },
+
+  async createFolder(mailboxId, name, query) {
+    return mutate(mailboxId, (ann) => void ann.createFolder(name, query ?? null));
+  },
+
+  async renameFolder(mailboxId, folderId, name) {
+    return mutate(mailboxId, (ann) => ann.renameFolder(folderId, name));
+  },
+
+  async deleteFolder(mailboxId, folderId) {
+    return mutate(mailboxId, (ann) => ann.deleteFolder(folderId));
+  },
+
+  async setMessageTags(mailboxId, ids, add, remove) {
+    return mutate(mailboxId, (ann) => ann.setMessageTags(ids, add, remove), true);
+  },
+
+  async addToFolder(mailboxId, folderId, ids) {
+    return mutate(mailboxId, (ann) => ann.addToFolder(folderId, ids), true);
+  },
+
+  async removeFromFolder(mailboxId, folderId, ids) {
+    return mutate(mailboxId, (ann) => ann.removeFromFolder(folderId, ids), true);
+  },
+
+  async addSearchToFolder(mailboxId, folderId, query) {
+    const mb = getMailbox(mailboxId);
+    return mutate(mailboxId, (ann) => ann.addSearchResults(folderId, mockSearchIds(mb.messages, query, Date.now(), ann)), true);
+  },
+
+  async onMailtoRequested(): Promise<Unsubscribe> {
+    // Navigateur : HtmlBody intercepte lui-même les clics mailto: ; l'événement n'est jamais émis.
+    return () => {};
   },
 
   async onIndexingProgress(cb): Promise<Unsubscribe> {

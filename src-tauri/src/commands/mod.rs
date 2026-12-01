@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use serde::{Deserialize, Serialize};
-use tauri::{AppHandle, Runtime, State};
+use tauri::{AppHandle, Manager, Runtime, State};
 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
 use tauri_plugin_opener::OpenerExt;
 
@@ -210,19 +210,51 @@ pub async fn get_raw_message(state: State<'_, AppState>, mailbox_id: String, id:
     blocking(move || state.raw_message(&mailbox_id, id)).await
 }
 
+/// Enregistre une pièce jointe : dialogue natif « Enregistrer sous » ouvert ici (dossier
+/// Téléchargements, nom assaini), jamais un chemin fourni par la webview (SEC-10).
+/// Retourne le chemin écrit, ou `None` si l'utilisateur annule.
 #[tauri::command]
 pub async fn save_attachment(
+    app: AppHandle,
     state: State<'_, AppState>,
     mailbox_id: String,
     id: u64,
     attachment_index: usize,
-    dest_path: String,
-) -> Result<()> {
-    if dest_path.trim().is_empty() {
-        return Err(AppError::Other("chemin de destination vide".to_string()));
-    }
+) -> Result<Option<String>> {
     let state = state.inner().clone();
-    blocking(move || state.save_attachment(&mailbox_id, id, attachment_index, &PathBuf::from(dest_path))).await
+    blocking(move || {
+        let choose = |name: &str| ask_save_path(&app, name);
+        let written = state.save_attachment(&mailbox_id, id, attachment_index, choose)?;
+        Ok(written.map(|path| path.to_string_lossy().into_owned()))
+    })
+    .await
+}
+
+/// Dialogue natif « Enregistrer sous » (appel bloquant : hors thread principal uniquement).
+fn ask_save_path<R: Runtime>(app: &AppHandle<R>, file_name: &str) -> Option<PathBuf> {
+    let title = if crate::locale::is_french() {
+        "Enregistrer la pièce jointe"
+    } else {
+        "Save attachment"
+    };
+    let mut dialog = app
+        .dialog()
+        .file()
+        .set_title(title)
+        .set_file_name(file_name)
+        .set_can_create_directories(true);
+    match app.path().download_dir() {
+        Ok(dir) => dialog = dialog.set_directory(dir),
+        Err(e) => log::debug!("dossier Téléchargements introuvable : {e}"),
+    }
+    let picked = dialog.blocking_save_file()?;
+    match picked.into_path() {
+        Ok(path) => Some(path),
+        Err(e) => {
+            log::warn!("chemin d'enregistrement inutilisable : {e}");
+            None
+        }
+    }
 }
 
 /// Écrit la pièce jointe dans un fichier temporaire et l'ouvre avec l'application par défaut.
@@ -318,14 +350,14 @@ mod tests {
 
 #[tauri::command]
 pub async fn get_annotations(state: State<'_, AppState>, mailbox_id: String) -> Result<AnnotationsView> {
-    let _ = (state, mailbox_id);
-    todo!("commands::get_annotations")
+    let state = state.inner().clone();
+    blocking(move || state.get_annotations(&mailbox_id)).await
 }
 
 #[tauri::command]
 pub async fn create_tag(state: State<'_, AppState>, mailbox_id: String, name: String, color: u8) -> Result<AnnotationsView> {
-    let _ = (state, mailbox_id, name, color);
-    todo!("commands::create_tag")
+    let state = state.inner().clone();
+    blocking(move || state.create_tag(&mailbox_id, &name, color)).await
 }
 
 #[tauri::command]
@@ -336,14 +368,14 @@ pub async fn update_tag(
     name: Option<String>,
     color: Option<u8>,
 ) -> Result<AnnotationsView> {
-    let _ = (state, mailbox_id, tag_id, name, color);
-    todo!("commands::update_tag")
+    let state = state.inner().clone();
+    blocking(move || state.update_tag(&mailbox_id, &tag_id, name.as_deref(), color)).await
 }
 
 #[tauri::command]
 pub async fn delete_tag(state: State<'_, AppState>, mailbox_id: String, tag_id: String) -> Result<AnnotationsView> {
-    let _ = (state, mailbox_id, tag_id);
-    todo!("commands::delete_tag")
+    let state = state.inner().clone();
+    blocking(move || state.delete_tag(&mailbox_id, &tag_id)).await
 }
 
 #[tauri::command]
@@ -353,8 +385,8 @@ pub async fn create_folder(
     name: String,
     query: Option<String>,
 ) -> Result<AnnotationsView> {
-    let _ = (state, mailbox_id, name, query);
-    todo!("commands::create_folder")
+    let state = state.inner().clone();
+    blocking(move || state.create_folder(&mailbox_id, &name, query.as_deref())).await
 }
 
 #[tauri::command]
@@ -364,14 +396,14 @@ pub async fn rename_folder(
     folder_id: String,
     name: String,
 ) -> Result<AnnotationsView> {
-    let _ = (state, mailbox_id, folder_id, name);
-    todo!("commands::rename_folder")
+    let state = state.inner().clone();
+    blocking(move || state.rename_folder(&mailbox_id, &folder_id, &name)).await
 }
 
 #[tauri::command]
 pub async fn delete_folder(state: State<'_, AppState>, mailbox_id: String, folder_id: String) -> Result<AnnotationsView> {
-    let _ = (state, mailbox_id, folder_id);
-    todo!("commands::delete_folder")
+    let state = state.inner().clone();
+    blocking(move || state.delete_folder(&mailbox_id, &folder_id)).await
 }
 
 /// Applique (`add`) et retire (`remove`) des tags sur un lot de messages.
@@ -383,8 +415,8 @@ pub async fn set_message_tags(
     add: Vec<String>,
     remove: Vec<String>,
 ) -> Result<AnnotationsView> {
-    let _ = (state, mailbox_id, ids, add, remove);
-    todo!("commands::set_message_tags")
+    let state = state.inner().clone();
+    blocking(move || state.set_message_tags(&mailbox_id, &ids, &add, &remove)).await
 }
 
 #[tauri::command]
@@ -394,8 +426,8 @@ pub async fn add_to_folder(
     folder_id: String,
     ids: Vec<u64>,
 ) -> Result<AnnotationsView> {
-    let _ = (state, mailbox_id, folder_id, ids);
-    todo!("commands::add_to_folder")
+    let state = state.inner().clone();
+    blocking(move || state.add_to_folder(&mailbox_id, &folder_id, &ids)).await
 }
 
 #[tauri::command]
@@ -405,8 +437,8 @@ pub async fn remove_from_folder(
     folder_id: String,
     ids: Vec<u64>,
 ) -> Result<AnnotationsView> {
-    let _ = (state, mailbox_id, folder_id, ids);
-    todo!("commands::remove_from_folder")
+    let state = state.inner().clone();
+    blocking(move || state.remove_from_folder(&mailbox_id, &folder_id, &ids)).await
 }
 
 /// Exécute `query` pour TOUS ses résultats (plafond `annotations::FOLDER_ADD_CAP`) et les ajoute au dossier.
@@ -417,6 +449,6 @@ pub async fn add_search_to_folder(
     folder_id: String,
     query: String,
 ) -> Result<AnnotationsView> {
-    let _ = (state, mailbox_id, folder_id, query);
-    todo!("commands::add_search_to_folder")
+    let state = state.inner().clone();
+    blocking(move || state.add_search_to_folder(&mailbox_id, &folder_id, &query)).await
 }

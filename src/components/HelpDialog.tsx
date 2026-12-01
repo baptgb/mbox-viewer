@@ -15,6 +15,8 @@ const OPERATORS: Array<{ op: string | MessageKey; example: string | MessageKey; 
   { op: "filename:", example: "filename:pdf", meaning: "help.op.filename" },
   { op: "has:attachment", example: "has:attachment from:léa", meaning: "help.op.has" },
   { op: "label:", example: 'label:"Catégorie: Promotions"', meaning: "help.op.label" },
+  { op: "tag:", example: 'tag:"Client Atlas"', meaning: "help.op.tag" },
+  { op: "folder:", example: "folder:Voyages", meaning: "help.op.folder" },
   { op: "is:", example: "is:unread", meaning: "help.op.is" },
   { op: "in:", example: "in:sent", meaning: "help.op.in" },
   { op: "after: before:", example: "after:01/03/2026 before:2026/04/01", meaning: "help.op.dates" },
@@ -135,6 +137,18 @@ export function HelpDialog() {
               <kbd>{mod}</kbd> <kbd>O</kbd>
             </dt>
             <dd>{t("help.sc.file")}</dd>
+            <dt>
+              <kbd>{mod}</kbd> <kbd>⇧</kbd> + {t("help.click")}
+            </dt>
+            <dd>{t("help.sc.multi")}</dd>
+            <dt>
+              <kbd>{mod}</kbd> <kbd>A</kbd>
+            </dt>
+            <dd>{t("help.sc.selectAll")}</dd>
+            <dt>
+              <kbd>t</kbd>
+            </dt>
+            <dd>{t("help.sc.tags")}</dd>
           </dl>
         </div>
       </div>

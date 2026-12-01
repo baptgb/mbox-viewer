@@ -184,7 +184,8 @@ Thomas`,
 Votre facture d'électricité n° 2024-118 d'un montant de 87,40 € est disponible. Elle sera prélevée le 15 du mois.
 
 Le service client Énergie Plus`,
-    attachments: [{ filename: "Facture_2024-118.pdf", mime: PDF, size: 86_016 }],
+    // Content-ID sans référence cid: dans le corps (style Apple Mail) : vraie pièce jointe, listée.
+    attachments: [{ filename: "Facture_2024-118.pdf", mime: PDF, size: 86_016, cid: "facture-2024-118@energie-plus.example" }],
   },
   {
     thread: "annecy",
@@ -662,13 +663,14 @@ function build(seeds: Seed[], domain: string, now: number): MockMessage[] {
     threadRoots.set(s.thread, root);
     const parent = lastInThread.get(s.thread) ?? null;
     lastInThread.set(s.thread, messageId);
+    // Comme le backend : `is_inline` = image dont le Content-ID est référencé par `cid:` dans le HTML.
     const attachments: Attachment[] = (s.attachments ?? []).map((att, index) => ({
       index,
       filename: att.filename,
       mime_type: att.mime,
       size: att.size,
       content_id: att.cid ? `<${att.cid}>` : null,
-      is_inline: Boolean(att.cid),
+      is_inline: Boolean(att.cid && att.mime.startsWith("image/") && s.html?.includes(`cid:${att.cid}`)),
     }));
     const listed = attachments.filter((att) => !att.is_inline);
     const inline_images: InlineImage[] = attachments
@@ -709,6 +711,9 @@ function build(seeds: Seed[], domain: string, now: number): MockMessage[] {
       attachment_names: listed.map((att) => att.filename ?? ""),
       labels: s.labels,
       size,
+      // remplis par la couche d'annotations (mock.ts), comme la couche état du backend
+      tag_ids: [],
+      folder_ids: [],
     };
     return {
       summary,

@@ -60,3 +60,14 @@ export function externalUrl(href: string | null | undefined): string | null {
   }
   return EXTERNAL_PROTOCOLS.has(url.protocol) ? url.href : null;
 }
+
+/** URL absolue http(s) ; null pour tout autre schéma (mailto: est traité à part : copie). */
+export function httpUrl(href: string | null | undefined): string | null {
+  const url = externalUrl(href);
+  return url && /^https?:/i.test(url) ? url : null;
+}
+
+/** Vrai si le lien porte un schéma explicite (`tel:`, `javascript:`…), faux pour une ancre ou un lien relatif. */
+export function hasExplicitScheme(href: string): boolean {
+  return /^\s*[a-z][a-z0-9+.-]*:/i.test(href);
+}

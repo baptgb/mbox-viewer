@@ -64,3 +64,11 @@ export function safeFileName(name: string | null | undefined, fallback: string):
   if (RESERVED.test(stem)) out = `_${out}`;
   return out;
 }
+
+// Contrôles C0/C1 et contrôles bidi : un nom « facture\u202Efdp.exe » s'afficherait « facture exe.pdf ».
+const DISPLAY_UNSAFE = /[\u0000-\u001f\u007f-\u009f\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/g;
+
+/** Nom de pièce jointe à afficher : caractères de contrôle et de direction remplacés par « _ ». */
+export function displayFileName(name: string | null | undefined): string {
+  return (name ?? "").replace(DISPLAY_UNSAFE, "_").trim();
+}

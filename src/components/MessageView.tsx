@@ -1,11 +1,13 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { getApi, type Address, type Attachment, type MessageDetail } from "../api";
+import { useCallback, useEffect, useMemo, useState, type CSSProperties, type MouseEvent } from "react";
+import { getApi, type Address, type Attachment, type MessageDetail, type MessageSummary } from "../api";
 import { getLocale, t, tn } from "../i18n";
-import { safeFileName, visibleAttachments } from "../lib/attachments";
+import { folderTerm, sortByName, tagColor } from "../lib/annotations";
+import { displayFileName, visibleAttachments } from "../lib/attachments";
 import { formatAddress, formatFullDate, formatListDate, formatSize } from "../lib/format";
 import { decodeEntities, highlightText } from "../lib/highlight";
 import { linkify } from "../lib/linkify";
 import { useStore } from "../store";
+import { CopyButton } from "./AnnotationBits";
 import { Highlighted } from "./Highlighted";
 import { HtmlBody } from "./HtmlBody";
 import {
@@ -16,8 +18,10 @@ import {
   DownloadIcon,
   ExternalIcon,
   FileIcon,
+  FolderIcon,
   ImageIcon,
   PaperclipIcon,
+  PlusIcon,
 } from "./Icons";
 import { LabelChips } from "./LabelChips";
 import "./MessageView.css";
@@ -29,9 +33,10 @@ function AddressList({ list }: { list: readonly Address[] }) {
         const name = a.name?.trim();
         const address = a.address?.trim();
         return (
-          <span key={`${address ?? ""}-${i}`} className="addr">
+          <span key={`${address ?? ""}-${i}`} className="addr copy-host">
             {name ? <span className="addr-name">{name}</span> : null}
             {address ? <span className="addr-email">{name ? ` <${address}>` : address}</span> : null}
+            {address ? <CopyButton address={address} /> : null}
             {i < list.length - 1 ? ", " : ""}
           </span>
         );
@@ -42,13 +47,28 @@ function AddressList({ list }: { list: readonly Address[] }) {
 
 function TextBody({ text, terms }: { text: string; terms: readonly string[] }) {
   const parts = useMemo(() => linkify(text), [text]);
+  const openLink = useStore((s) => s.openLink);
+  const onClick = (e: MouseEvent<HTMLAnchorElement>) => {
+    // jamais de navigation dans la webview : http(s) → navigateur, mailto: → copie de l'adresse
+    e.preventDefault();
+    void openLink(e.currentTarget.getAttribute("href"));
+  };
   return (
     <div className="text-body" data-testid="message-text">
       {parts.map((p, i) =>
         p.kind === "link" ? (
-          <a key={i} href={p.href} target="_blank" rel="noopener noreferrer">
-            <Highlighted segments={highlightText(p.text, terms)} />
-          </a>
+          p.href.startsWith("mailto:") ? (
+            <span key={i} className="copy-host">
+              <a href={p.href} title={t("reader.mailtoHint")} onClick={onClick}>
+                <Highlighted segments={highlightText(p.text, terms)} />
+              </a>
+              <CopyButton address={p.text} />
+            </span>
+          ) : (
+            <a key={i} href={p.href} target="_blank" rel="noopener noreferrer" onClick={onClick}>
+              <Highlighted segments={highlightText(p.text, terms)} />
+            </a>
+          )
         ) : (
           <Highlighted key={i} segments={highlightText(p.text, terms)} />
         ),
@@ -64,7 +84,8 @@ function Attachments({ detail, mailboxId }: { detail: MessageDetail; mailboxId: 
   if (list.length === 0) return null;
   const locale = getLocale();
   const id = detail.summary.id;
-  const displayName = (a: Attachment) => a.filename?.trim() || `${t("reader.attachment")} ${a.index + 1}`;
+  // nom assaini pour l'affichage : pas de caractères de contrôle ni de renversement bidi
+  const displayName = (a: Attachment) => displayFileName(a.filename) || `${t("reader.attachment")} ${a.index + 1}`;
 
   const open = async (a: Attachment) => {
     try {
@@ -75,13 +96,12 @@ function Attachments({ detail, mailboxId }: { detail: MessageDetail; mailboxId: 
   };
   const save = async (a: Attachment) => {
     try {
-      const api = await getApi();
-      // Nom de base assaini : un nom venu de l'email ne doit pas choisir le dossier de destination.
-      const name = safeFileName(a.filename, `${t("reader.attachment")} ${a.index + 1}`);
-      const dest = await api.pickSavePath(name);
-      if (!dest) return;
-      await api.saveAttachment(mailboxId, id, a.index, dest);
-      pushToast("success", t("reader.saved", { name }));
+      // Le dialogue « Enregistrer sous » est ouvert côté backend (Téléchargements, nom assaini) :
+      // le chemin écrit, ou null si l'utilisateur a annulé.
+      const written = await (await getApi()).saveAttachment(mailboxId, id, a.index);
+      if (!written) return;
+      const name = written.split(/[\\/]/).pop() || displayName(a);
+      pushToast("success", written, t("reader.saved", { name }));
     } catch (e) {
       reportError(e);
     }
@@ -159,8 +179,9 @@ function Thread({ detail }: { detail: MessageDetail }) {
         {detail.thread.map((m) => {
           const current = m.id === detail.summary.id;
           const from = m.from[0] ? formatAddress(m.from[0]) : t("list.unknownSender");
+          const address = m.from.find((a) => a.address?.trim())?.address?.trim();
           return (
-            <li key={m.id}>
+            <li key={m.id} className="thread-row">
               <button
                 type="button"
                 className={`thread-item${current ? " is-current" : ""}`}
@@ -175,11 +196,89 @@ function Thread({ detail }: { detail: MessageDetail }) {
                   {formatListDate(m.date, now, locale)}
                 </time>
               </button>
+              {address && <CopyButton address={address} className="thread-copy" />}
             </li>
           );
         })}
       </ol>
     </section>
+  );
+}
+
+/** Tags (avec « + » vers le sélecteur) et dossiers du message, sous l'objet. */
+function MessageAnnotations({ summary }: { summary: MessageSummary }) {
+  const annotations = useStore((st) => st.annotations);
+  const openTagPicker = useStore((st) => st.openTagPicker);
+  const setTags = useStore((st) => st.setTags);
+  const guard = useStore((st) => st.guard);
+  const runSearch = useStore((st) => st.runSearch);
+  const addHistory = useStore((st) => st.addHistory);
+  if (!annotations) return null;
+  const locale = getLocale();
+  const tags = sortByName(annotations.tags.filter((x) => summary.tag_ids.includes(x.id)), locale);
+  const folders = sortByName(annotations.folders.filter((x) => summary.folder_ids.includes(x.id)), locale);
+
+  return (
+    <div className="msg-annots" data-testid="reader-annotations">
+      <ul className="msg-tags" aria-label={t("reader.tags")} data-testid="reader-tags">
+        {tags.map((tag) => {
+          const c = tagColor(tag.color);
+          return (
+            <li key={tag.id} className="tag-chip" data-testid="reader-tag" style={{ "--tag-bg": c.bg } as CSSProperties}>
+              <span className="tag-chip-dot" aria-hidden="true" />
+              <span className="tag-chip-name">{tag.name}</span>
+              <button
+                type="button"
+                className="tag-chip-remove"
+                aria-label={t("reader.removeTag", { name: tag.name })}
+                title={t("reader.removeTag", { name: tag.name })}
+                onClick={() => void guard(setTags([summary.id], [], [tag.id]))}
+              >
+                <CloseIcon size={10} />
+              </button>
+            </li>
+          );
+        })}
+        <li>
+          <button
+            type="button"
+            className="tag-add"
+            aria-label={t("reader.addTag")}
+            title={t("reader.addTag")}
+            data-testid="reader-add-tag"
+            onClick={(e) => {
+              const r = e.currentTarget.getBoundingClientRect();
+              openTagPicker({ ids: [summary.id], x: r.left, y: r.bottom + 4 });
+            }}
+          >
+            <PlusIcon size={12} />
+            {tags.length === 0 && <span>{t("reader.addTag")}</span>}
+          </button>
+        </li>
+      </ul>
+      {folders.length > 0 && (
+        <ul className="msg-folders" aria-label={t("reader.folders")} data-testid="reader-folders">
+          {folders.map((f) => (
+            <li key={f.id}>
+              <button
+                type="button"
+                className="folder-chip"
+                data-testid="reader-folder"
+                title={t("reader.openFolder", { name: f.name })}
+                onClick={() => {
+                  const q = folderTerm(f.name);
+                  addHistory(q);
+                  void runSearch(q);
+                }}
+              >
+                <FolderIcon size={12} />
+                {f.name}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   );
 }
 
@@ -205,12 +304,12 @@ function MessageContent({ detail, mailboxId }: { detail: MessageDetail; mailboxI
   const htmlTooLarge = !!html && html.length > HTML_AUTO_RENDER_LIMIT && !forceHtml;
   const renderHtml = !!html && !htmlTooLarge;
 
-  const rows: Array<[string, readonly Address[]]> = [
-    [t("reader.from"), s.from],
-    [t("reader.to"), s.to],
-    [t("reader.cc"), s.cc],
-    [t("reader.bcc"), detail.bcc],
-    [t("reader.replyTo"), detail.reply_to],
+  const rows: Array<[string, string, readonly Address[]]> = [
+    ["from", t("reader.from"), s.from],
+    ["to", t("reader.to"), s.to],
+    ["cc", t("reader.cc"), s.cc],
+    ["bcc", t("reader.bcc"), detail.bcc],
+    ["reply-to", t("reader.replyTo"), detail.reply_to],
   ];
 
   return (
@@ -220,18 +319,19 @@ function MessageContent({ detail, mailboxId }: { detail: MessageDetail; mailboxI
           <Highlighted segments={highlightText(subject, terms)} />
         </h1>
         <LabelChips labels={s.labels} max={8} />
+        <MessageAnnotations summary={s} />
         <dl className="msg-fields">
           {rows
-            .filter(([, list]) => list.length > 0)
-            .map(([label, list]) => (
-              <div key={label} className="msg-field">
+            .filter(([, , list]) => list.length > 0)
+            .map(([key, label, list]) => (
+              <div key={key} className="msg-field" data-testid={`field-${key}`}>
                 <dt>{label}</dt>
                 <dd>
                   <AddressList list={list} />
                 </dd>
               </div>
             ))}
-          <div className="msg-field">
+          <div className="msg-field" data-testid="field-date">
             <dt>{t("reader.date")}</dt>
             <dd title={detail.date_raw ?? undefined}>{formatFullDate(s.date, locale) || detail.date_raw || ""}</dd>
           </div>

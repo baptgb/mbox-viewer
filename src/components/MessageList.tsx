@@ -1,13 +1,17 @@
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import type { MessageSummary, SortOrder } from "../api";
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type PointerEvent } from "react";
+import type { MessageSummary, SortOrder, TagInfo } from "../api";
+import { beginRowDrag, cancelDrag, consumeSuppressedClick } from "../dnd";
 import { getLocale, t, tn } from "../i18n";
+import { activeFolderId, proposedFolderName, sortByName, tagColor, tagState } from "../lib/annotations";
 import { formatAddress, formatAddressList, formatFullDate, formatListDate, formatSize } from "../lib/format";
 import { decodeEntities, highlightText, parseSnippet } from "../lib/highlight";
 import { hasSystemLabel } from "../lib/labels";
 import { useStore } from "../store";
 import { Highlighted } from "./Highlighted";
-import { PaperclipIcon, StarIcon } from "./Icons";
+import { TagDots } from "./AnnotationBits";
+import { ContextMenu, type MenuEntry } from "./ContextMenu";
+import { ChevronDownIcon, CloseIcon, FolderIcon, FolderPlusIcon, PaperclipIcon, StarIcon } from "./Icons";
 import { LabelChips } from "./LabelChips";
 import { SearchWarnings } from "./SearchBar";
 import "./MessageList.css";
@@ -31,11 +35,14 @@ interface RowProps {
   now: Date;
   locale: string;
   start: number;
-  onPick(id: number): void;
+  tags: ReadonlyMap<string, TagInfo>;
+  onPick(id: number, e: MouseEvent): void;
   onOpen(id: number): void;
+  onMenu(id: number, e: MouseEvent): void;
+  onPointerDown(id: number, e: PointerEvent): void;
 }
 
-const Row = memo(function Row({ m, selected, opened, terms, now, locale, start, onPick, onOpen }: RowProps) {
+const Row = memo(function Row({ m, selected, opened, terms, now, locale, start, tags, onPick, onOpen, onMenu, onPointerDown }: RowProps) {
   const unread = hasSystemLabel(m.labels, "unread");
   const starred = hasSystemLabel(m.labels, "starred");
   const subject = m.subject.trim() || t("list.noSubject");
@@ -58,8 +65,10 @@ const Row = memo(function Row({ m, selected, opened, terms, now, locale, start, 
       data-id={m.id}
       className={cls}
       style={{ transform: `translateY(${start}px)`, height: ROW_HEIGHT }}
-      onClick={() => onPick(m.id)}
+      onClick={(e) => onPick(m.id, e)}
       onDoubleClick={() => onOpen(m.id)}
+      onContextMenu={(e) => onMenu(m.id, e)}
+      onPointerDown={(e) => onPointerDown(m.id, e)}
     >
       <div className="row-line">
         <span className="row-flag" aria-hidden="true">
@@ -69,6 +78,7 @@ const Row = memo(function Row({ m, selected, opened, terms, now, locale, start, 
           <Highlighted segments={senderSegs} />
         </span>
         <span className="row-meta">
+          <TagDots tagIds={m.tag_ids} tags={tags} />
           {m.has_attachment && (
             <span className="row-clip" title={tn("list.attachments", m.attachment_count)}>
               <PaperclipIcon size={13} />
@@ -104,6 +114,64 @@ const Row = memo(function Row({ m, selected, opened, terms, now, locale, start, 
   );
 });
 
+function SaveToFolder() {
+  const activeQuery = useStore((s) => s.activeQuery);
+  const annotations = useStore((s) => s.annotations);
+  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
+  if (!annotations) return null;
+
+  const entries = (): MenuEntry[] => {
+    const s = useStore.getState();
+    const query = activeQuery;
+    const folders: MenuEntry[] = sortByName(annotations.folders, getLocale()).map((f) => ({
+      type: "item",
+      key: f.id,
+      label: f.name,
+      icon: <FolderIcon size={14} />,
+      testId: "save-folder-option",
+      onSelect: () =>
+        void (async () => {
+          const ok = await s.guard(s.addSearchToFolder(f.id, query).then(() => true));
+          if (ok) s.pushToast("success", t("toast.searchSaved", { name: f.name }));
+        })(),
+    }));
+    return [
+      ...folders,
+      ...(folders.length ? [{ type: "separator", key: "sep" } as MenuEntry] : []),
+      {
+        type: "item",
+        key: "new",
+        label: t("menu.newFolder"),
+        testId: "save-folder-new",
+        onSelect: () => s.openDialog({ kind: "new-folder", ids: [], query, fromSearch: true, name: proposedFolderName(query) }),
+      },
+    ];
+  };
+
+  return (
+    <>
+      <button
+        type="button"
+        className="btn btn-quiet list-save"
+        aria-haspopup="menu"
+        aria-expanded={menu !== null}
+        aria-label={t("list.saveToFolder")}
+        title={t("list.saveToFolder")}
+        data-testid="save-to-folder"
+        onClick={(e) => {
+          const r = e.currentTarget.getBoundingClientRect();
+          setMenu({ x: r.left, y: r.bottom + 4 });
+        }}
+      >
+        <FolderPlusIcon />
+        <span className="list-save-label">{t("list.saveToFolder")}</span>
+        <ChevronDownIcon size={12} />
+      </button>
+      {menu && <ContextMenu x={menu.x} y={menu.y} label={t("list.saveToFolder")} entries={entries()} onClose={() => setMenu(null)} />}
+    </>
+  );
+}
+
 function ListHeader() {
   const total = useStore((s) => s.total);
   const activeQuery = useStore((s) => s.activeQuery);
@@ -111,17 +179,29 @@ function ListHeader() {
   const status = useStore((s) => s.searchStatus);
   const sort = useStore((s) => s.sort);
   const setSort = useStore((s) => s.setSort);
+  const selectedCount = useStore((s) => s.selectedIds.length);
+  const clearSelection = useStore((s) => s.clearSelection);
 
   return (
     <div className="list-head">
-      <span className="list-count" data-testid="result-count" aria-live="polite">
+      {selectedCount > 1 ? (
+        <span className="list-selection" data-testid="selection-count" aria-live="polite">
+          {tn("list.selected", selectedCount)}
+          <button type="button" className="icon-btn" onClick={clearSelection} aria-label={t("list.clearSelection")} title={t("list.clearSelection")}>
+            <CloseIcon size={12} />
+          </button>
+        </span>
+      ) : null}
+      <span className={`list-count${selectedCount > 1 ? " visually-hidden" : ""}`} data-testid="result-count" aria-live="polite">
         {status === "ready" || status === "loading"
           ? activeQuery
             ? tn("list.results", total)
             : tn("list.messages", total)
           : ""}
       </span>
-      {status === "ready" && <span className="list-took">{t("list.took", { ms: tookMs })}</span>}
+      {status === "ready" && selectedCount <= 1 && <span className="list-took">{t("list.took", { ms: tookMs })}</span>}
+      <span className="list-head-spacer" />
+      {activeQuery && status === "ready" && total > 0 && <SaveToFolder />}
       <label className="list-sort">
         <span>{t("list.sort")}</span>
         <select value={sort} onChange={(e) => setSort(e.target.value as SortOrder)} data-testid="sort-select">
@@ -132,6 +212,103 @@ function ListHeader() {
       </label>
     </div>
   );
+}
+
+/** Menu contextuel d'une ligne : tags, dossiers, copie de l'adresse de l'expéditeur. */
+function RowMenu({ x, y, rowId, ids, onClose }: { x: number; y: number; rowId: number; ids: number[]; onClose(): void }) {
+  const annotations = useStore((s) => s.annotations);
+  const results = useStore((s) => s.results);
+  const activeQuery = useStore((s) => s.activeQuery);
+  if (!annotations) return null;
+  const s = useStore.getState();
+  const locale = getLocale();
+  const row = results.find((m) => m.id === rowId);
+  const sender = row?.from.find((a) => a.address?.trim())?.address?.trim() ?? null;
+  const currentFolder = annotations.folders.find((f) => f.id === activeFolderId(activeQuery, annotations));
+
+  const tagEntries: MenuEntry[] = sortByName(annotations.tags, locale).map((tag) => {
+    const state = tagState(tag.id, ids, results);
+    return {
+      type: "item",
+      key: tag.id,
+      label: tag.name,
+      swatch: tagColor(tag.color).bg,
+      checked: state,
+      keepOpen: true,
+      testId: "menu-tag-option",
+      onSelect: () => void s.guard(state === true ? s.setTags(ids, [], [tag.id]) : s.setTags(ids, [tag.id], [])),
+    };
+  });
+  const folderEntries: MenuEntry[] = sortByName(annotations.folders, locale).map((f) => ({
+    type: "item",
+    key: f.id,
+    label: f.name,
+    icon: <FolderIcon size={14} />,
+    testId: "menu-folder-option",
+    onSelect: () =>
+      void (async () => {
+        const ok = await s.guard(s.addToFolder(f.id, ids).then(() => true));
+        if (ok) s.pushToast("success", tn("toast.addedToFolder", ids.length, { name: f.name }));
+      })(),
+  }));
+
+  const entries: MenuEntry[] = [
+    {
+      type: "submenu",
+      key: "tags",
+      label: t("menu.tags"),
+      testId: "menu-tags",
+      entries: [
+        ...tagEntries,
+        ...(tagEntries.length ? [{ type: "separator", key: "sep-t" } as MenuEntry] : []),
+        { type: "item", key: "new-tag", label: t("menu.newTag"), testId: "menu-new-tag", onSelect: () => s.openDialog({ kind: "new-tag", ids }) },
+      ],
+    },
+    {
+      type: "submenu",
+      key: "folders",
+      label: t("menu.addToFolder"),
+      testId: "menu-folders",
+      entries: [
+        ...folderEntries,
+        ...(folderEntries.length ? [{ type: "separator", key: "sep-f" } as MenuEntry] : []),
+        {
+          type: "item",
+          key: "new-folder",
+          label: t("menu.newFolder"),
+          testId: "menu-new-folder",
+          onSelect: () => s.openDialog({ kind: "new-folder", ids, query: null, fromSearch: false, name: "" }),
+        },
+      ],
+    },
+  ];
+  if (currentFolder) {
+    entries.push({
+      type: "item",
+      key: "remove-folder",
+      label: t("menu.removeFromFolder", { name: currentFolder.name }),
+      testId: "menu-remove-folder",
+      onSelect: () =>
+        void (async () => {
+          const ok = await s.guard(s.removeFromFolder(currentFolder.id, ids).then(() => true));
+          if (ok) s.pushToast("success", tn("toast.removedFromFolder", ids.length, { name: currentFolder.name }));
+        })(),
+    });
+  }
+  entries.push(
+    { type: "separator", key: "sep" },
+    {
+      type: "item",
+      key: "copy-sender",
+      label: t("menu.copySender"),
+      disabled: !sender,
+      testId: "menu-copy-sender",
+      onSelect: () => {
+        if (sender) void s.copyAddress(sender);
+      },
+    },
+  );
+  return <ContextMenu x={x} y={y} label={tn("menu.messages", ids.length)} entries={entries} onClose={onClose} />;
 }
 
 /**
@@ -151,7 +328,9 @@ export function MessageList() {
   const openId = useStore((s) => s.openId);
   const terms = useStore((s) => s.highlightTerms);
   const activeQuery = useStore((s) => s.activeQuery);
-  const select = useStore((s) => s.select);
+  const selectedIds = useStore((s) => s.selectedIds);
+  const clickRow = useStore((s) => s.clickRow);
+  const annotations = useStore((s) => s.annotations);
   const openMessage = useStore((s) => s.openMessage);
   const loadMore = useStore((s) => s.loadMore);
   const runSearch = useStore((s) => s.runSearch);
@@ -210,6 +389,35 @@ export function MessageList() {
     if (scrollRef.current) virtualizer.scrollToOffset(0);
   }, [searchGen, virtualizer]);
 
+  const selectedSet = useMemo(() => new Set(selectedIds), [selectedIds]);
+  const tagMap = useMemo(() => new Map((annotations?.tags ?? []).map((x) => [x.id, x] as const)), [annotations]);
+  const [menu, setMenu] = useState<{ x: number; y: number; rowId: number; ids: number[] } | null>(null);
+  const onPick = useMemo(
+    () => (id: number, e: MouseEvent) => {
+      if (consumeSuppressedClick()) return;
+      clickRow(id, { toggle: e.metaKey || e.ctrlKey, range: e.shiftKey });
+    },
+    [clickRow],
+  );
+  const onMenu = useMemo(
+    () => (id: number, e: MouseEvent) => {
+      e.preventDefault();
+      const st = useStore.getState();
+      // clic droit hors de la sélection : la ligne devient la sélection (comme le Finder)
+      if (!st.selectedIds.includes(id)) st.select(id);
+      setMenu({ x: e.clientX, y: e.clientY, rowId: id, ids: useStore.getState().targetIds(id) });
+    },
+    [],
+  );
+  const onPointerDown = useMemo(
+    () => (id: number, e: PointerEvent) => {
+      if (e.button !== 0 || e.pointerType === "touch") return;
+      beginRowDrag(e, id);
+    },
+    [],
+  );
+  useEffect(() => () => cancelDrag(), []);
+
   // « maintenant » est recalculé à chaque nouveau jeu de résultats (dates relatives).
   const now = useMemo(() => new Date(), [results]);
   const locale = getLocale();
@@ -246,6 +454,7 @@ export function MessageList() {
         tabIndex={0}
         aria-label={t("list.label")}
         aria-activedescendant={selectedId !== null ? `msg-${selectedId}` : undefined}
+        aria-multiselectable="true"
         aria-busy={status === "loading" || loadingMore}
         data-testid="message-list"
         onScroll={(e) => {
@@ -260,14 +469,17 @@ export function MessageList() {
               <Row
                 key={m.id}
                 m={m}
-                selected={m.id === selectedId}
+                selected={selectedSet.has(m.id) || m.id === selectedId}
                 opened={m.id === openId}
                 terms={terms}
                 now={now}
                 locale={locale}
                 start={vi.start}
-                onPick={select}
+                tags={tagMap}
+                onPick={onPick}
                 onOpen={openMessage}
+                onMenu={onMenu}
+                onPointerDown={onPointerDown}
               />
             );
           })}
@@ -286,6 +498,7 @@ export function MessageList() {
       <ListHeader />
       <SearchWarnings />
       {body}
+      {menu && <RowMenu x={menu.x} y={menu.y} rowId={menu.rowId} ids={menu.ids} onClose={() => setMenu(null)} />}
     </section>
   );
 }

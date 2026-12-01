@@ -3,7 +3,7 @@
 //! Forme S-expression compacte :
 //! - `ALL` (MatchAll), `(and …)`, `(or …)`, `(not …)` ;
 //! - `champ:valeur` pour le texte (`any:foo`, `from:"john doe"`, `subject:rapp*`) ;
-//! - `has:attachment`, `thread:<id>` ;
+//! - `has:attachment`, `thread:<id>`, `tag:<nom>`, `folder:<nom>`, `ids[1,2]` ;
 //! - `date>=2024-01-01T00:00:00Z`, `date<…`, `date[A,B)` (instants UTC) ;
 //! - `size>N`, `size<N`, `size(>N,<M)` (octets).
 
@@ -49,6 +49,16 @@ fn write_quoted(f: &mut fmt::Formatter<'_>, s: &str) -> fmt::Result {
     f.write_str("\"")
 }
 
+/// `op:valeur`, valeur entre guillemets si elle contient un espace ou un guillemet.
+fn write_raw_value(f: &mut fmt::Formatter<'_>, op: &str, value: &str) -> fmt::Result {
+    write!(f, "{op}:")?;
+    if value.chars().any(|c| c.is_whitespace() || c == '"') {
+        write_quoted(f, value)
+    } else {
+        f.write_str(value)
+    }
+}
+
 fn write_ts(f: &mut fmt::Formatter<'_>, ts: i64) -> fmt::Result {
     match chrono::DateTime::from_timestamp(ts, 0) {
         Some(dt) => write!(f, "{}", dt.format("%Y-%m-%dT%H:%M:%SZ")),
@@ -73,13 +83,18 @@ impl fmt::Display for Node {
             Node::Not(inner) => write!(f, "(not {inner})"),
             Node::Text { field, term } => write!(f, "{}:{term}", field.as_str()),
             Node::HasAttachment => f.write_str("has:attachment"),
-            Node::Thread(id) => {
-                f.write_str("thread:")?;
-                if id.chars().any(|c| c.is_whitespace() || c == '"') {
-                    write_quoted(f, id)
-                } else {
-                    f.write_str(id)
+            Node::Thread(id) => write_raw_value(f, "thread", id),
+            Node::Tag(name) => write_raw_value(f, "tag", name),
+            Node::Folder(name) => write_raw_value(f, "folder", name),
+            Node::IdSet(ids) => {
+                f.write_str("ids[")?;
+                for (i, id) in ids.iter().enumerate() {
+                    if i > 0 {
+                        f.write_str(",")?;
+                    }
+                    write!(f, "{id}")?;
                 }
+                f.write_str("]")
             }
             Node::DateRange { from, to } => match (from, to) {
                 (Some(a), Some(b)) => {

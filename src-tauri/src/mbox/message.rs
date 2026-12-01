@@ -291,6 +291,41 @@ pub fn attachments_bytes(raw: &[u8], indices: &[usize]) -> Vec<Result<(Attachmen
         .collect()
 }
 
+/// En-tête d'état des dossiers Thunderbird (drapeaux hexadécimaux).
+const MOZILLA_STATUS: &[u8] = b"x-mozilla-status";
+/// Drapeau « expunged » de `X-Mozilla-Status` : message supprimé, dossier non compacté.
+const MOZILLA_EXPUNGED: u32 = 0x0008;
+/// Octets d'en-têtes examinés au plus par [`is_expunged`].
+const MAX_STATUS_SCAN: usize = 256 * 1024;
+
+/// Message supprimé par Thunderbird mais encore présent dans le fichier (dossier non compacté) :
+/// en-tête `X-Mozilla-Status` (casse ignorée, hors `X-Mozilla-Status2`) dont la valeur
+/// hexadécimale porte le bit `0x0008`. Seuls les en-têtes (avant la première ligne vide, au plus
+/// 256 Kio) sont examinés ; une valeur illisible vaut « non supprimé ».
+pub fn is_expunged(raw: &[u8]) -> bool {
+    let (_, content) = split_envelope(raw);
+    let headers = content.get(..content.len().min(MAX_STATUS_SCAN)).unwrap_or(content);
+    for line in headers.split(|b| *b == b'\n') {
+        let line = line.strip_suffix(b"\r").unwrap_or(line);
+        if line.is_empty() {
+            break;
+        }
+        let Some(colon) = memchr::memchr(b':', line) else {
+            continue;
+        };
+        let (name, value) = (line.get(..colon).unwrap_or_default(), line.get(colon + 1..).unwrap_or_default());
+        if !name.trim_ascii_end().eq_ignore_ascii_case(MOZILLA_STATUS) {
+            continue;
+        }
+        let flags = std::str::from_utf8(value.trim_ascii())
+            .ok()
+            .filter(|v| !v.is_empty() && v.len() <= 8)
+            .and_then(|v| u32::from_str_radix(v, 16).ok());
+        return flags.is_some_and(|f| f & MOZILLA_EXPUNGED != 0);
+    }
+    false
+}
+
 /// Charset de repli des octets 8 bits non déclarés (sur-ensemble usuel d'ISO-8859-1).
 const FALLBACK_CHARSET: &[u8] = b"windows-1252";
 
@@ -1727,5 +1762,25 @@ mod tests {
         assert_eq!(claire.from[0].name.as_deref(), Some("Claire Lefèvre"));
         assert_eq!(claire.attachments.len(), 2);
         assert_eq!(claire.attachments[0].mime_type, "image/jpeg");
+    }
+
+    #[test]
+    fn thunderbird_expunged_flag_is_detected_in_headers_only() {
+        let msg = |headers: &str| format!("From - Mon Jan 01 00:00:00 2024\n{headers}\nSubject: s\n\ncorps\n");
+        assert!(is_expunged(msg("X-Mozilla-Status: 0009").as_bytes()));
+        assert!(is_expunged(msg("x-mozilla-status :  0008\r").as_bytes()));
+        assert!(is_expunged(b"X-Mozilla-Status: 8\n\nsans enveloppe\n"));
+        assert!(!is_expunged(msg("X-Mozilla-Status: 0001").as_bytes()));
+        assert!(!is_expunged(msg("X-Mozilla-Status2: 00800008").as_bytes()));
+        assert!(!is_expunged(msg("X-Mozilla-Status: zz08").as_bytes()));
+        assert!(!is_expunged(msg("X-Mozilla-Status:").as_bytes()));
+        assert!(!is_expunged(msg("X-Mozilla-Status: 123456789").as_bytes()));
+        assert!(!is_expunged(msg("From: a@b").as_bytes()));
+        // Dans le corps : ignoré.
+        assert!(!is_expunged(
+            b"From - Mon Jan 01 00:00:00 2024\nSubject: s\n\nX-Mozilla-Status: 0008\n"
+        ));
+        assert!(!is_expunged(b""));
+        assert!(!is_expunged(&[0xff; 64]));
     }
 }

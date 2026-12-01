@@ -10,14 +10,14 @@ use std::ops::Bound;
 use tantivy::Searcher;
 use tantivy::query::{
     AllQuery, BooleanQuery, BoostQuery, EmptyQuery, InvertedIndexRangeQuery, Occur,
-    PhrasePrefixQuery, PhraseQuery, Query as TQuery, RangeQuery, TermQuery,
+    PhrasePrefixQuery, PhraseQuery, Query as TQuery, RangeQuery, TermQuery, TermSetQuery,
 };
 use tantivy::schema::{Field, IndexRecordOption};
 use tantivy::tokenizer::TextAnalyzer;
 
 use super::schema::Fields;
 use super::tokenizers::{fold, label_analyzer, split_chunks, text_analyzer, tokens_of};
-use crate::error::Result;
+use crate::error::{AppError, Result};
 use crate::query::{Node, Term as QTerm, TextField};
 
 /// Nombre maximal de termes d'un préfixe surlignés dans les extraits. N'affecte PAS les
@@ -187,6 +187,17 @@ impl<'a> Translator<'a> {
                 tantivy::Term::from_field_text(self.fields.thread_id, &normalize_id(id)),
                 IndexRecordOption::Basic,
             ))),
+            Node::IdSet(ids) => Some(self.id_set(ids)),
+            Node::Tag(name) => {
+                return Err(AppError::Index(format!(
+                    "tag:\"{name}\" non résolu : la couche d'annotations doit le traduire en ensemble d'identifiants"
+                )));
+            }
+            Node::Folder(name) => {
+                return Err(AppError::Index(format!(
+                    "folder:\"{name}\" non résolu : la couche d'annotations doit le traduire en ensemble d'identifiants"
+                )));
+            }
         })
     }
 
@@ -453,6 +464,18 @@ impl<'a> Translator<'a> {
         let expansions = needed.clamp(1, MAX_PHRASE_PREFIX_EXPANSIONS);
         q.set_max_expansions(u32::try_from(expansions).unwrap_or(u32::MAX));
         Ok(Box::new(q))
+    }
+
+    /// Messages dont l'`id` appartient à `ids` (`TermSetQuery` sur le champ `id`) ; ensemble
+    /// vide → aucun résultat.
+    fn id_set(&self, ids: &[u64]) -> BoxQuery {
+        if ids.is_empty() {
+            return Box::new(EmptyQuery);
+        }
+        let field = self.fields.id;
+        Box::new(TermSetQuery::new(
+            ids.iter().map(|id| tantivy::Term::from_field_u64(field, *id)),
+        ))
     }
 
     fn date_range(&self, from: Option<i64>, to: Option<i64>) -> Option<BoxQuery> {

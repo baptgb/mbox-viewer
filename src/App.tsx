@@ -1,4 +1,6 @@
 import { useEffect } from "react";
+import { DragGhost } from "./components/AnnotationBits";
+import { AnnotationDialogs } from "./components/AnnotationDialogs";
 import { HelpDialog } from "./components/HelpDialog";
 import { FolderOpenIcon, MailboxIcon, PaneIcon } from "./components/Icons";
 import { MailboxState } from "./components/MailboxState";
@@ -6,12 +8,26 @@ import { MessageList } from "./components/MessageList";
 import { MessageView } from "./components/MessageView";
 import { SearchBar } from "./components/SearchBar";
 import { Sidebar } from "./components/Sidebar";
+import { TagPicker } from "./components/TagPicker";
 import { Toasts } from "./components/Toasts";
 import { Welcome } from "./components/Welcome";
 import { isMac, t } from "./i18n";
 import { focusSearchInput, isEditableTarget } from "./lib/focus";
-import { connectBackendEvents, useStore } from "./store";
+import { connectBackendEvents, useStore, type AppState } from "./store";
 import "./App.css";
+
+/** Ouvre le sélecteur de tags sur la sélection, sous la ligne courante (ou au centre). */
+function openTagPickerOnSelection(s: AppState) {
+  const ids = s.targetIds();
+  if (ids.length === 0) return;
+  const anchor = s.selectedId !== null ? document.getElementById(`msg-${s.selectedId}`) : null;
+  const r = anchor?.getBoundingClientRect();
+  s.openTagPicker({
+    ids,
+    x: r ? r.left + 24 : window.innerWidth / 2 - 124,
+    y: r ? r.bottom + 2 : window.innerHeight / 3,
+  });
+}
 
 /** Raccourcis clavier globaux (voir HelpDialog). */
 function useShortcuts() {
@@ -25,11 +41,21 @@ function useShortcuts() {
         void s.pickAndOpen();
         return;
       }
+      // Cmd/Ctrl+A : tous les messages chargés (hors champ de saisie, liste affichée)
+      if (mod && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "a") {
+        if (isEditableTarget(e.target) || s.helpOpen || s.dialog || s.results.length === 0) return;
+        if (!document.querySelector("[data-testid=message-list]")) return;
+        e.preventDefault();
+        s.selectAll();
+        return;
+      }
       if (e.defaultPrevented || mod || e.altKey) return;
 
       if (e.key === "Escape") {
         if (s.helpOpen) s.setHelpOpen(false);
-        else if (s.openId !== null && !isEditableTarget(e.target)) s.closeMessage();
+        else if (isEditableTarget(e.target)) return;
+        else if (s.selectedIds.length > 1) s.clearSelection();
+        else if (s.openId !== null) s.closeMessage();
         return;
       }
       if (s.helpOpen || isEditableTarget(e.target)) return;
@@ -58,6 +84,12 @@ function useShortcuts() {
           break;
         case "?":
           s.setHelpOpen(true);
+          break;
+        case "t":
+          if (s.annotations && !(e.target instanceof HTMLElement && e.target.closest("[role=menu], [role=dialog]"))) {
+            e.preventDefault();
+            openTagPickerOnSelection(s);
+          }
           break;
         default:
           break;
@@ -178,6 +210,9 @@ export default function App() {
 
       <Toasts />
       <HelpDialog />
+      <AnnotationDialogs />
+      <TagPicker />
+      <DragGhost />
     </div>
   );
 }

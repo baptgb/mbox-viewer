@@ -1,7 +1,8 @@
 //! État applicatif partagé : registre des mailboxes, index ouverts, jobs d'indexation.
 //!
-//! Persistance : `app_data_dir/mailboxes.json` (liste de `MailboxMeta`) et
-//! `app_data_dir/indexes/<id>/` (index tantivy + `mailbox-meta.json`).
+//! Persistance : `app_data_dir/mailboxes.json` (liste de `MailboxMeta`),
+//! `app_data_dir/indexes/<id>/` (index tantivy + `mailbox-meta.json`) et
+//! `app_data_dir/annotations/<id>.json` (tags et dossiers virtuels, voir [`crate::annotations`]).
 //! `mailbox_id` = 16 premiers hex de blake3(chemin canonique).
 //!
 //! Toutes les opérations sont utilisables sans runtime Tauri : les événements passent par le
@@ -16,23 +17,27 @@ use std::io::Write;
 use std::panic::AssertUnwindSafe;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
+use std::sync::{Arc, Condvar, Mutex, MutexGuard, OnceLock, PoisonError, Weak};
 
 use base64::Engine as _;
 use serde::{Deserialize, Serialize};
 
+use crate::annotations::{ANNOTATIONS_DIR, AnnotationStore, AnnotationsView, FOLDER_ADD_CAP};
 use crate::commands::{InlineImage, MessageDetail};
 use crate::error::{AppError, Result};
 use crate::index::indexer::{IndexingPhase, IndexingProgress, index_mailbox, read_meta};
+use crate::index::schema::INDEX_FORMAT_VERSION;
 use crate::index::{
-    LabelCount, MAX_SEARCH_LIMIT, MailboxIndex, SearchOptions, SearchResponse, SortOrder,
-    Suggestion,
+    LabelCount, MAX_SEARCH_LIMIT, MailboxIndex, MatchingKeys, MessageSummary, SearchOptions,
+    SearchResponse, SortOrder, Suggestion,
 };
 use crate::mbox::{
-    Attachment, attachment_bytes, attachments_bytes, parse_message, read_message_at,
+    Attachment, MAX_MESSAGE_BYTES, attachment_bytes, attachments_bytes, parse_message,
+    read_message_at,
 };
 
-/// Version de l'application (un index créé par une autre version est considéré obsolète).
+/// Version de l'application (informative dans les métadonnées ; la compatibilité d'un index
+/// est décidée par [`INDEX_FORMAT_VERSION`]).
 pub const APP_VERSION: &str = env!("CARGO_PKG_VERSION");
 /// Nombre maximal de suggestions d'expéditeurs.
 pub const SUGGEST_LIMIT: usize = 10;
@@ -44,8 +49,17 @@ pub const INLINE_IMAGE_MAX_BYTES: usize = 2 * 1024 * 1024;
 pub const INLINE_IMAGES_MAX_COUNT: usize = 200;
 /// Budget total (octets décodés) des images inline renvoyées avec un message.
 pub const INLINE_IMAGES_TOTAL_MAX_BYTES: usize = 20 * 1024 * 1024;
+/// Taille maximale (octets) de `text_body` et de `html_body` renvoyés par `get_message` ;
+/// au-delà, le corps est coupé et se termine par [`TRUNCATION_MARKER`].
+pub const MAX_DISPLAYED_BODY_BYTES: usize = 8 * 1024 * 1024;
+/// Marqueur ajouté à un corps coupé (texte brut ; paragraphe `<p>` dans le HTML).
+pub const TRUNCATION_MARKER: &str = "[… contenu tronqué …]";
 /// Verrou exclusif du dossier de données (une seule instance de l'application).
 pub const INSTANCE_LOCK_FILE: &str = ".lock";
+/// Nombre maximal d'indexations simultanées (CONC-5) : chacune utilise le pool rayon, un
+/// writer tantivy de 256 Mio et des lots de 64 Mio. Les suivantes attendent en phase
+/// `queued` (annulables pendant l'attente).
+pub const MAX_CONCURRENT_INDEXING: usize = 2;
 
 const REGISTRY_FILE: &str = "mailboxes.json";
 const INDEXES_DIR: &str = "indexes";
@@ -65,7 +79,7 @@ const MSG_CANCELLED: &str = "Indexation annulée";
 const MSG_MISSING: &str = "Fichier introuvable";
 const MSG_MODIFIED: &str = "Fichier modifié depuis l'indexation";
 const MSG_INCOMPLETE: &str = "Indexation incomplète";
-const MSG_OTHER_VERSION: &str = "Index créé par une autre version de l'application";
+const MSG_OLD_FORMAT: &str = "Format d'index obsolète";
 const MSG_UNREADABLE_INDEX: &str = "Index illisible";
 const MSG_INTERNAL: &str = "Erreur interne pendant l'indexation";
 
@@ -116,7 +130,11 @@ pub struct MailboxMeta {
     pub message_count: u64,
     pub error_count: u64,
     pub indexed_at: i64,
+    /// Version de l'application qui a construit l'index (informatif).
     pub app_version: String,
+    /// [`INDEX_FORMAT_VERSION`] de l'index (absent = 0 : index antérieur à la v0.2).
+    #[serde(default)]
+    pub index_format: u32,
 }
 
 /// Mailbox chargée en mémoire.
@@ -145,6 +163,88 @@ impl Emitter for NoopEmitter {
 
 type JobLocks = HashMap<String, Arc<Mutex<()>>>;
 
+/// File d'attente globale des jobs d'indexation : au plus [`MAX_CONCURRENT_INDEXING`]
+/// simultanés. Attente sur variable de condition (pas de polling), réveillée par la
+/// libération d'une place ou par [`IndexingQueue::wake`] après une annulation.
+/// Ordre de verrouillage : le verrou de la file n'est jamais tenu en prenant un autre verrou.
+#[derive(Default)]
+struct IndexingQueue {
+    running: Mutex<usize>,
+    changed: Condvar,
+}
+
+/// Place obtenue dans [`IndexingQueue`], rendue à la destruction.
+struct QueuePermit {
+    queue: Arc<IndexingQueue>,
+}
+
+impl IndexingQueue {
+    fn lock(&self) -> MutexGuard<'_, usize> {
+        self.running.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Toutes les places sont-elles occupées ?
+    fn is_full(&self) -> bool {
+        *self.lock() >= MAX_CONCURRENT_INDEXING
+    }
+
+    /// Obtient une place, en attendant si besoin ; `on_wait` est appelé (sans verrou tenu)
+    /// avant de commencer à attendre. `None` si `cancel` est (ou devient) positionné.
+    fn acquire(self: &Arc<Self>, cancel: &AtomicBool, on_wait: impl FnOnce()) -> Option<QueuePermit> {
+        {
+            let mut running = self.lock();
+            if cancel.load(Ordering::SeqCst) {
+                return None;
+            }
+            if *running < MAX_CONCURRENT_INDEXING {
+                *running += 1;
+                return Some(QueuePermit { queue: Arc::clone(self) });
+            }
+        }
+        on_wait();
+        let mut running = self.lock();
+        loop {
+            if cancel.load(Ordering::SeqCst) {
+                return None;
+            }
+            if *running < MAX_CONCURRENT_INDEXING {
+                *running += 1;
+                return Some(QueuePermit { queue: Arc::clone(self) });
+            }
+            running = self
+                .changed
+                .wait(running)
+                .unwrap_or_else(PoisonError::into_inner);
+        }
+    }
+
+    /// Réveille les jobs en attente (à appeler après avoir positionné un jeton d'annulation :
+    /// le verrou pris ici garantit qu'aucun réveil n'est perdu).
+    fn wake(&self) {
+        let _running = self.lock();
+        self.changed.notify_all();
+    }
+}
+
+impl Drop for QueuePermit {
+    fn drop(&mut self) {
+        let mut running = self.queue.lock();
+        *running = running.saturating_sub(1);
+        self.queue.changed.notify_all();
+    }
+}
+
+/// Annotations chargées d'une mailbox et index pour lequel leurs clés sont résolues.
+struct AnnotationSlot {
+    store: AnnotationStore,
+    /// Index pour lequel `store` est résolu (faible : n'empêche pas sa fermeture).
+    resolved_for: Option<Weak<MailboxIndex>>,
+    /// Mailbox retirée : plus aucune lecture ni écriture.
+    removed: bool,
+}
+
+type AnnotationSlots = HashMap<String, Arc<Mutex<AnnotationSlot>>>;
+
 #[derive(Default, Clone)]
 pub struct AppState {
     pub data_dir: PathBuf,
@@ -158,6 +258,12 @@ pub struct AppState {
     status_emitter: Arc<OnceLock<Arc<dyn Emitter>>>,
     /// `true` si `mailboxes.json` a été lu et analysé avec succès par [`AppState::load`].
     registry_loaded: Arc<AtomicBool>,
+    /// Annotations par mailbox, chargées à la première utilisation. Ordre de verrouillage :
+    /// `annotations` → `mailboxes` autorisé (jamais l'inverse) ; aucun `AnnotationSlot` n'est
+    /// verrouillé pendant que `mailboxes` ou `annotations` est tenu.
+    annotations: Arc<Mutex<AnnotationSlots>>,
+    /// File des jobs d'indexation (au plus [`MAX_CONCURRENT_INDEXING`] simultanés).
+    indexing_queue: Arc<IndexingQueue>,
 }
 
 impl AppState {
@@ -170,6 +276,8 @@ impl AppState {
             job_locks: Arc::new(Mutex::new(HashMap::new())),
             status_emitter: Arc::new(OnceLock::new()),
             registry_loaded: Arc::new(AtomicBool::new(false)),
+            annotations: Arc::new(Mutex::new(HashMap::new())),
+            indexing_queue: Arc::new(IndexingQueue::default()),
         }
     }
 
@@ -212,9 +320,9 @@ impl AppState {
             .join(format!("{mailbox_id}{STAGING_SUFFIX}"))
     }
 
-    /// Supprime les dossiers de `indexes/` qui n'appartiennent à aucune mailbox enregistrée
-    /// (mailbox retirée dont la suppression a échoué, index en construction ou remplacé lors
-    /// d'un arrêt brutal). À n'appeler qu'au démarrage, l'instance tenant le verrou du dossier
+    /// Supprime les dossiers de `indexes/` et les fichiers de `annotations/` qui n'appartiennent
+    /// à aucune mailbox enregistrée (mailbox retirée dont la suppression a échoué, index en
+    /// construction ou remplacé lors d'un arrêt brutal). À n'appeler qu'au démarrage, l'instance tenant le verrou du dossier
     /// de données et aucun job ne tournant encore.
     /// Sans effet si `mailboxes.json` n'a pas pu être lu (absent ou illisible) : on ne
     /// supprime jamais des index sur la foi d'un registre inconnu.
@@ -222,6 +330,12 @@ impl AppState {
         if !self.registry_loaded.load(Ordering::SeqCst) {
             return;
         }
+        let known: HashSet<String> = self.lock_map().keys().cloned().collect();
+        self.cleanup_orphan_index_dirs(&known);
+        self.cleanup_orphan_annotations(&known);
+    }
+
+    fn cleanup_orphan_index_dirs(&self, known: &HashSet<String>) {
         let root = self.data_dir.join(INDEXES_DIR);
         let entries = match std::fs::read_dir(&root) {
             Ok(entries) => entries,
@@ -231,7 +345,6 @@ impl AppState {
                 return;
             }
         };
-        let known: HashSet<String> = self.lock_map().keys().cloned().collect();
         for entry in entries.filter_map(std::result::Result::ok) {
             let name = entry.file_name().to_string_lossy().into_owned();
             if known.contains(&name) {
@@ -246,6 +359,33 @@ impl AppState {
             };
             if let Err(e) = removed {
                 log::warn!("suppression de {} impossible : {e}", path.display());
+            }
+        }
+    }
+
+    /// Supprime de `annotations/` les fichiers d'une mailbox inconnue (sauvegardes `.bak-*`
+    /// comprises) et les fichiers temporaires laissés par un arrêt brutal.
+    fn cleanup_orphan_annotations(&self, known: &HashSet<String>) {
+        let root = self.data_dir.join(ANNOTATIONS_DIR);
+        let entries = match std::fs::read_dir(&root) {
+            Ok(entries) => entries,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return,
+            Err(e) => {
+                log::warn!("lecture de {} impossible : {e}", root.display());
+                return;
+            }
+        };
+        for entry in entries.filter_map(std::result::Result::ok) {
+            let name = entry.file_name().to_string_lossy().into_owned();
+            let leftover_tmp = name.starts_with('.') && name.ends_with(".tmp");
+            let owner = name.split('.').next().unwrap_or_default();
+            let orphan = is_valid_mailbox_id(owner) && !known.contains(owner);
+            if !(leftover_tmp || orphan) || !entry.path().is_file() {
+                continue;
+            }
+            log::info!("suppression des annotations orphelines {}", entry.path().display());
+            if let Err(e) = std::fs::remove_file(entry.path()) {
+                log::warn!("suppression de {} impossible : {e}", entry.path().display());
             }
         }
     }
@@ -344,7 +484,7 @@ impl AppState {
             entry
         };
         if let Some(cancel) = &entry.cancel {
-            cancel.store(true, Ordering::SeqCst);
+            self.signal_cancel(cancel);
         }
         drop(entry);
         let lock = self.job_lock(mailbox_id);
@@ -360,8 +500,29 @@ impl AppState {
                 );
             }
         }
+        self.remove_annotations(mailbox_id);
         log::info!("mailbox {mailbox_id} retirée");
         Ok(())
+    }
+
+    /// Oublie les annotations d'une mailbox retirée et supprime leur fichier.
+    fn remove_annotations(&self, mailbox_id: &str) {
+        let slot = self.lock_annotations().remove(mailbox_id);
+        let guard = slot.as_ref().map(|slot| lock_slot(slot));
+        let path = self.annotations_path(mailbox_id);
+        match guard {
+            Some(mut guard) => {
+                guard.removed = true;
+                if let Err(e) = guard.store.delete_file() {
+                    log::warn!("suppression de {} impossible : {e}", path.display());
+                }
+            }
+            None => match std::fs::remove_file(&path) {
+                Ok(()) => {}
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+                Err(e) => log::warn!("suppression de {} impossible : {e}", path.display()),
+            },
+        }
     }
 
     /// Reconstruit l'index (annule un éventuel job en cours).
@@ -386,7 +547,7 @@ impl AppState {
             }
         };
         if let Some(cancel) = entry.cancel.take() {
-            cancel.store(true, Ordering::SeqCst);
+            self.signal_cancel(&cancel);
         }
         // Un index encore valide (fichier inchangé) reste consultable pendant la reconstruction
         // et est conservé si celle-ci est annulée ou échoue.
@@ -409,7 +570,7 @@ impl AppState {
             .get(mailbox_id)
             .ok_or_else(|| AppError::MailboxNotFound(mailbox_id.to_string()))?;
         if let Some(cancel) = &entry.cancel {
-            cancel.store(true, Ordering::SeqCst);
+            self.signal_cancel(cancel);
         }
         Ok(())
     }
@@ -441,14 +602,22 @@ impl AppState {
         sort: Option<SortOrder>,
     ) -> Result<SearchResponse> {
         let index = self.get_index(mailbox_id)?;
-        let parsed = crate::query::parse(query);
+        let mut parsed = crate::query::parse(query);
+        let warnings = self.resolve_annotation_nodes(mailbox_id, &index, &mut parsed.root)?;
         let opts = SearchOptions {
             offset,
             limit: limit.min(MAX_SEARCH_LIMIT),
             sort: sort.unwrap_or_default(),
             with_snippets: true,
         };
-        index.search(&parsed, &opts)
+        let mut response = index.search(&parsed, &opts)?;
+        for warning in warnings {
+            if !response.warnings.contains(&warning) {
+                response.warnings.push(warning);
+            }
+        }
+        self.decorate(mailbox_id, &index, response.items.iter_mut());
+        Ok(response)
     }
 
     /// Suggestions d'expéditeurs (≤ 10).
@@ -461,8 +630,14 @@ impl AppState {
 
     /// Octets bruts du message (enveloppe incluse), relus dans le fichier mbox.
     pub fn raw_bytes(&self, mailbox_id: &str, id: u64) -> Result<Vec<u8>> {
+        self.raw_bytes_capped(mailbox_id, id, u64::MAX)
+    }
+
+    /// Comme [`AppState::raw_bytes`], limité aux `cap` premiers octets du message.
+    fn raw_bytes_capped(&self, mailbox_id: &str, id: u64, cap: u64) -> Result<Vec<u8>> {
         let (index, path, size, mtime) = self.ready_mailbox(mailbox_id)?;
         let (offset, length) = index.location(id)?.ok_or(AppError::MessageNotFound(id))?;
+        let length = length.min(cap);
         match file_signature(&path) {
             Ok(sig) if sig == (size, mtime) => {}
             Ok(sig) => {
@@ -501,7 +676,7 @@ impl AppState {
                 return;
             }
             if let Some(cancel) = entry.cancel.take() {
-                cancel.store(true, Ordering::SeqCst);
+                self.signal_cancel(&cancel);
             }
             entry.index = None;
             entry.info.status = status;
@@ -533,14 +708,22 @@ impl AppState {
         Ok(String::from_utf8_lossy(&bytes).into_owned())
     }
 
-    /// Message complet pour le volet de lecture.
+    /// Message complet pour le volet de lecture. Bornes (MBX-8) : seuls les
+    /// [`MAX_MESSAGE_BYTES`] premiers octets du message sont lus et analysés, et `text_body` /
+    /// `html_body` sont coupés à [`MAX_DISPLAYED_BODY_BYTES`] (marqueur [`TRUNCATION_MARKER`]).
     pub fn get_message(&self, mailbox_id: &str, id: u64) -> Result<MessageDetail> {
         let index = self.get_index(mailbox_id)?;
         let summary = index.summary(id)?.ok_or(AppError::MessageNotFound(id))?;
-        let raw = self.raw_bytes(mailbox_id, id)?;
+        let raw = self.raw_bytes_capped(mailbox_id, id, MAX_MESSAGE_BYTES as u64)?;
         let parsed = parse_message(&raw);
         let inline_images = inline_images(&raw, parsed.html_body.as_deref(), &parsed.attachments);
-        let thread = index.thread(&summary.thread_id, THREAD_LIMIT)?;
+        let mut thread = index.thread(&summary.thread_id, THREAD_LIMIT)?;
+        let mut summary = summary;
+        self.decorate(
+            mailbox_id,
+            &index,
+            std::iter::once(&mut summary).chain(thread.iter_mut()),
+        );
         Ok(MessageDetail {
             summary,
             bcc: parsed.bcc,
@@ -549,8 +732,12 @@ impl AppState {
             references: parsed.references,
             date_raw: parsed.date_raw,
             headers: parsed.headers,
-            text_body: parsed.text_body,
-            html_body: parsed.html_body,
+            text_body: parsed
+                .text_body
+                .map(|text| truncate_text_body(text, MAX_DISPLAYED_BODY_BYTES)),
+            html_body: parsed
+                .html_body
+                .map(|html| truncate_html_body(html, MAX_DISPLAYED_BODY_BYTES)),
             attachments: parsed.attachments,
             inline_images,
             thread,
@@ -568,17 +755,29 @@ impl AppState {
         attachment_bytes(&raw, attachment_index)
     }
 
-    /// Enregistre une pièce jointe dans `dest` (écriture atomique : temporaire puis rename).
-    /// Le fichier est marqué comme téléchargé (quarantaine macOS / Mark-of-the-Web Windows).
+    /// Enregistre une pièce jointe là où `choose(nom assaini)` l'indique (dialogue natif
+    /// « Enregistrer sous » côté commande ; `None` = annulé → `Ok(None)`, rien n'est écrit).
+    /// La pièce jointe est décodée avant `choose` (erreur sans dialogue si elle n'existe pas).
+    /// Écriture atomique (temporaire puis rename) ; le fichier est marqué comme téléchargé
+    /// (quarantaine macOS / Mark-of-the-Web Windows). Retourne le chemin écrit.
     pub fn save_attachment(
         &self,
         mailbox_id: &str,
         id: u64,
         attachment_index: usize,
-        dest: &Path,
-    ) -> Result<()> {
-        let (_, bytes) = self.attachment(mailbox_id, id, attachment_index)?;
-        write_atomic_with(dest, &bytes, mark_downloaded_best_effort)
+        choose: impl FnOnce(&str) -> Option<PathBuf>,
+    ) -> Result<Option<PathBuf>> {
+        let (attachment, bytes) = self.attachment(mailbox_id, id, attachment_index)?;
+        let name = sanitize_filename(
+            attachment.filename.as_deref(),
+            &attachment.mime_type,
+            attachment_index,
+        );
+        let Some(dest) = choose(&name) else {
+            return Ok(None);
+        };
+        write_atomic_with(&dest, &bytes, mark_downloaded_best_effort)?;
+        Ok(Some(dest))
     }
 
     /// Écrit une pièce jointe dans le dossier temporaire de l'app et retourne son chemin.
@@ -656,10 +855,271 @@ impl AppState {
         )))
     }
 
+    // ----------------------------------------------------------- annotations
+
+    /// Fichier d'annotations d'une mailbox (`annotations/<id>.json`).
+    pub fn annotations_path(&self, mailbox_id: &str) -> PathBuf {
+        AnnotationStore::path_for(&self.data_dir, mailbox_id)
+    }
+
+    /// Tags et dossiers de la mailbox. Mailbox prête : `count` = messages résolus dans l'index ;
+    /// sinon nombre de clés annotées.
+    pub fn get_annotations(&self, mailbox_id: &str) -> Result<AnnotationsView> {
+        self.with_annotations(mailbox_id, |slot, _| Ok(slot.store.view(mailbox_id)))
+    }
+
+    pub fn create_tag(&self, mailbox_id: &str, name: &str, color: u8) -> Result<AnnotationsView> {
+        self.with_annotations(mailbox_id, |slot, _| {
+            slot.store.create_tag(name, color)?;
+            Ok(slot.store.view(mailbox_id))
+        })
+    }
+
+    /// `None` = champ inchangé.
+    pub fn update_tag(
+        &self,
+        mailbox_id: &str,
+        tag_id: &str,
+        name: Option<&str>,
+        color: Option<u8>,
+    ) -> Result<AnnotationsView> {
+        self.with_annotations(mailbox_id, |slot, _| {
+            slot.store.update_tag(tag_id, name, color)?;
+            Ok(slot.store.view(mailbox_id))
+        })
+    }
+
+    /// Supprime le tag et le retire de tous les messages.
+    pub fn delete_tag(&self, mailbox_id: &str, tag_id: &str) -> Result<AnnotationsView> {
+        self.with_annotations(mailbox_id, |slot, _| {
+            slot.store.delete_tag(tag_id)?;
+            Ok(slot.store.view(mailbox_id))
+        })
+    }
+
+    pub fn create_folder(
+        &self,
+        mailbox_id: &str,
+        name: &str,
+        query: Option<&str>,
+    ) -> Result<AnnotationsView> {
+        self.with_annotations(mailbox_id, |slot, _| {
+            slot.store.create_folder(name, query)?;
+            Ok(slot.store.view(mailbox_id))
+        })
+    }
+
+    pub fn rename_folder(&self, mailbox_id: &str, folder_id: &str, name: &str) -> Result<AnnotationsView> {
+        self.with_annotations(mailbox_id, |slot, _| {
+            slot.store.rename_folder(folder_id, name)?;
+            Ok(slot.store.view(mailbox_id))
+        })
+    }
+
+    /// Supprime le dossier et le retire de tous les messages.
+    pub fn delete_folder(&self, mailbox_id: &str, folder_id: &str) -> Result<AnnotationsView> {
+        self.with_annotations(mailbox_id, |slot, _| {
+            slot.store.delete_folder(folder_id)?;
+            Ok(slot.store.view(mailbox_id))
+        })
+    }
+
+    /// Applique `add` puis retire `remove` sur les messages `ids` (ids inconnus ignorés ; tag
+    /// inconnu → erreur, rien n'est modifié). Mailbox prête requise.
+    pub fn set_message_tags(
+        &self,
+        mailbox_id: &str,
+        ids: &[u64],
+        add: &[String],
+        remove: &[String],
+    ) -> Result<AnnotationsView> {
+        self.with_annotations(mailbox_id, |slot, index| {
+            let index = self.ready_index(mailbox_id, index)?;
+            let keys = unique_keys(index.keys_for_ids(ids)?);
+            let added = slot.store.set_tags(&keys, add, remove)?;
+            resolve_new_keys(slot, &index, &added)?;
+            Ok(slot.store.view(mailbox_id))
+        })
+    }
+
+    /// Ajoute les messages `ids` au dossier (idempotent ; ids inconnus ignorés).
+    pub fn add_to_folder(&self, mailbox_id: &str, folder_id: &str, ids: &[u64]) -> Result<AnnotationsView> {
+        self.with_annotations(mailbox_id, |slot, index| {
+            let index = self.ready_index(mailbox_id, index)?;
+            let keys = unique_keys(index.keys_for_ids(ids)?);
+            let added = slot.store.add_to_folder(folder_id, &keys)?;
+            resolve_new_keys(slot, &index, &added)?;
+            Ok(slot.store.view(mailbox_id))
+        })
+    }
+
+    /// Retire les messages `ids` du dossier (idempotent).
+    pub fn remove_from_folder(
+        &self,
+        mailbox_id: &str,
+        folder_id: &str,
+        ids: &[u64],
+    ) -> Result<AnnotationsView> {
+        self.with_annotations(mailbox_id, |slot, index| {
+            let index = self.ready_index(mailbox_id, index)?;
+            let keys = unique_keys(index.keys_for_ids(ids)?);
+            slot.store.remove_from_folder(folder_id, &keys)?;
+            Ok(slot.store.view(mailbox_id))
+        })
+    }
+
+    /// Ajoute au dossier TOUS les messages correspondant à `query` (`tag:`/`folder:` compris).
+    /// Plus de [`FOLDER_ADD_CAP`] résultats → erreur, rien n'est ajouté.
+    pub fn add_search_to_folder(
+        &self,
+        mailbox_id: &str,
+        folder_id: &str,
+        query: &str,
+    ) -> Result<AnnotationsView> {
+        self.add_search_to_folder_capped(mailbox_id, folder_id, query, FOLDER_ADD_CAP)
+    }
+
+    fn add_search_to_folder_capped(
+        &self,
+        mailbox_id: &str,
+        folder_id: &str,
+        query: &str,
+        cap: usize,
+    ) -> Result<AnnotationsView> {
+        self.with_annotations(mailbox_id, |slot, index| {
+            let index = self.ready_index(mailbox_id, index)?;
+            if slot.store.data().folders.iter().all(|f| f.id != folder_id) {
+                return Err(AppError::Other(format!("Dossier introuvable : {folder_id}")));
+            }
+            let mut parsed = crate::query::parse(query);
+            slot.store.resolve_query(&mut parsed.root);
+            let pairs = match index.keys_matching(&parsed, cap)? {
+                MatchingKeys::Found(pairs) => pairs,
+                MatchingKeys::TooMany(total) => {
+                    return Err(AppError::Other(format!(
+                        "Trop de résultats ({}) pour un dossier (max {})",
+                        group_thousands(total),
+                        group_thousands(cap as u64)
+                    )));
+                }
+            };
+            let keys = unique_keys(pairs);
+            let added = slot.store.add_to_folder(folder_id, &keys)?;
+            resolve_new_keys(slot, &index, &added)?;
+            Ok(slot.store.view(mailbox_id))
+        })
+    }
+
+    /// Exécute `f` sur les annotations de la mailbox (chargées au besoin), résolues pour
+    /// l'index courant s'il existe (passé à `f`).
+    fn with_annotations<T>(
+        &self,
+        mailbox_id: &str,
+        f: impl FnOnce(&mut AnnotationSlot, Option<Arc<MailboxIndex>>) -> Result<T>,
+    ) -> Result<T> {
+        let slot = self.annotation_slot(mailbox_id)?;
+        let mut guard = lock_slot(&slot);
+        // Vérifié verrou du slot tenu : un retrait concurrent ne peut plus être suivi d'une
+        // écriture qui recréerait le fichier.
+        let index = {
+            let map = self.lock_map();
+            match map.get(mailbox_id) {
+                Some(entry) if !guard.removed => entry.index.clone(),
+                _ => {
+                    guard.removed = true;
+                    return Err(AppError::MailboxNotFound(mailbox_id.to_string()));
+                }
+            }
+        };
+        match &index {
+            Some(index) => ensure_resolved(&mut guard, index)?,
+            None => {
+                guard.store.clear_resolution();
+                guard.resolved_for = None;
+            }
+        }
+        f(&mut guard, index)
+    }
+
+    /// Annotations de la mailbox (chargées depuis le disque à la première utilisation).
+    /// Vérification de la mailbox et insertion sous le verrou de `annotations` : un retrait
+    /// (`mailboxes` puis `annotations`, jamais imbriqués) ne peut pas laisser derrière lui un
+    /// slot chargé avant la suppression du fichier.
+    fn annotation_slot(&self, mailbox_id: &str) -> Result<Arc<Mutex<AnnotationSlot>>> {
+        let mut slots = self.lock_annotations();
+        if !self.lock_map().contains_key(mailbox_id) {
+            return Err(AppError::MailboxNotFound(mailbox_id.to_string()));
+        }
+        let slot = slots.entry(mailbox_id.to_string()).or_insert_with(|| {
+            Arc::new(Mutex::new(AnnotationSlot {
+                store: AnnotationStore::load(self.annotations_path(mailbox_id)),
+                resolved_for: None,
+                removed: false,
+            }))
+        });
+        Ok(Arc::clone(slot))
+    }
+
+    /// Index courant (déjà obtenu) ou erreur « mailbox non prête ».
+    fn ready_index(&self, mailbox_id: &str, index: Option<Arc<MailboxIndex>>) -> Result<Arc<MailboxIndex>> {
+        match index {
+            Some(index) => Ok(index),
+            None => self.get_index(mailbox_id),
+        }
+    }
+
+    /// Remplace les `tag:` / `folder:` de la requête par les ids de leurs messages ; retourne
+    /// les avertissements (noms inconnus).
+    fn resolve_annotation_nodes(
+        &self,
+        mailbox_id: &str,
+        index: &Arc<MailboxIndex>,
+        root: &mut crate::query::Node,
+    ) -> Result<Vec<String>> {
+        if !contains_annotation_node(root) {
+            return Ok(Vec::new());
+        }
+        let slot = self.annotation_slot(mailbox_id)?;
+        let mut guard = lock_slot(&slot);
+        ensure_resolved(&mut guard, index)?;
+        Ok(guard.store.resolve_query(root))
+    }
+
+    /// Renseigne `tag_ids` / `folder_ids` des résumés (échec journalisé, résumés laissés
+    /// sans annotations : l'affichage du message ne doit pas en dépendre).
+    fn decorate<'a>(
+        &self,
+        mailbox_id: &str,
+        index: &Arc<MailboxIndex>,
+        summaries: impl Iterator<Item = &'a mut MessageSummary>,
+    ) {
+        let result = self.annotation_slot(mailbox_id).and_then(|slot| {
+            let mut guard = lock_slot(&slot);
+            ensure_resolved(&mut guard, index)?;
+            for summary in summaries {
+                guard.store.decorate(summary);
+            }
+            Ok(())
+        });
+        if let Err(e) = result {
+            log::warn!("annotations de {mailbox_id} indisponibles : {e}");
+        }
+    }
+
     // -------------------------------------------------------------- interne
+
+    /// Annule un job d'indexation (en cours ou en attente dans la file).
+    fn signal_cancel(&self, cancel: &AtomicBool) {
+        cancel.store(true, Ordering::SeqCst);
+        self.indexing_queue.wake();
+    }
 
     fn lock_map(&self) -> MutexGuard<'_, HashMap<String, MailboxEntry>> {
         self.mailboxes.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn lock_annotations(&self) -> MutexGuard<'_, AnnotationSlots> {
+        self.annotations.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     fn job_lock(&self, mailbox_id: &str) -> Arc<Mutex<()>> {
@@ -698,8 +1158,11 @@ impl AppState {
         if meta.size_bytes != size || meta.modified_at != mtime {
             return Err(MSG_MODIFIED);
         }
-        if meta.app_version != APP_VERSION || meta.id != id {
-            return Err(MSG_OTHER_VERSION);
+        if meta.index_format != INDEX_FORMAT_VERSION {
+            return Err(MSG_OLD_FORMAT);
+        }
+        if meta.id != id {
+            return Err(MSG_UNREADABLE_INDEX);
         }
         let index = MailboxIndex::open(&index_dir).map_err(|e| {
             log::warn!("{} : {e}", index_dir.display());
@@ -726,7 +1189,7 @@ impl AppState {
         let previous = map.get_mut(id).and_then(|entry| {
             // Un job encore en cours pour cette mailbox est remplacé.
             if let Some(cancel) = entry.cancel.take() {
-                cancel.store(true, Ordering::SeqCst);
+                self.signal_cancel(&cancel);
             }
             if keep_previous {
                 entry.index.clone().map(|index| (entry.info.clone(), index))
@@ -743,16 +1206,12 @@ impl AppState {
                 info
             }
         };
-        info.progress = Some(IndexingProgress {
-            mailbox_id: id.to_string(),
-            phase: IndexingPhase::Scanning,
-            bytes_read: 0,
-            total_bytes: size,
-            messages: 0,
-            errors: 0,
-            elapsed_ms: 0,
-            message: None,
-        });
+        let phase = if self.indexing_queue.is_full() {
+            IndexingPhase::Queued
+        } else {
+            IndexingPhase::Scanning
+        };
+        info.progress = Some(initial_progress(id, phase, size));
 
         let state = self.clone();
         let job_id = id.to_string();
@@ -761,7 +1220,15 @@ impl AppState {
         std::thread::Builder::new()
             .name(format!("indexer-{id}"))
             .spawn(move || {
-                state.run_job(&job_id, &job_path, &job_cancel, emitter.as_ref(), keep_previous);
+                let job = Job {
+                    id: &job_id,
+                    path: &job_path,
+                    size,
+                    cancel: &job_cancel,
+                    emitter: emitter.as_ref(),
+                    keep_previous,
+                };
+                state.run_job(&job);
             })
             .map_err(|e| AppError::Other(format!("démarrage de l'indexation impossible : {e}")))?;
 
@@ -781,20 +1248,26 @@ impl AppState {
     /// Corps du thread d'indexation. L'index est construit dans un dossier à part
     /// (`<id>.staging`) puis substitué à l'index courant une fois complet : annuler, échouer
     /// ou quitter pendant une réindexation laisse l'index précédent intact.
-    fn run_job(
-        &self,
-        id: &str,
-        path: &Path,
-        cancel: &Arc<AtomicBool>,
-        emitter: &dyn Emitter,
-        keep_previous: bool,
-    ) {
+    fn run_job(&self, job: &Job<'_>) {
+        let Job {
+            id,
+            path,
+            size,
+            cancel,
+            emitter,
+            keep_previous,
+        } = *job;
         let lock = self.job_lock(id);
         let _guard = lock.lock().unwrap_or_else(PoisonError::into_inner);
         let index_dir = self.index_dir(id);
         let staging_dir = self.staging_dir(id);
 
-        let result = if cancel.load(Ordering::SeqCst) {
+        // Place dans la file globale (attente en phase `queued`, annulable), rendue dès la fin
+        // de l'indexation proprement dite.
+        let permit = self.indexing_queue.acquire(cancel, || {
+            self.on_job_progress(id, cancel, initial_progress(id, IndexingPhase::Queued, size), emitter);
+        });
+        let result = if permit.is_none() || cancel.load(Ordering::SeqCst) {
             Err(AppError::Cancelled)
         } else {
             if !keep_previous {
@@ -820,6 +1293,7 @@ impl AppState {
                 Err(AppError::Other(MSG_INTERNAL.to_string()))
             })
         };
+        drop(permit);
 
         // Substitution de l'index : l'entrée est d'abord détachée de l'ancien index (fermé dès
         // que les recherches en cours se terminent ; indispensable sous Windows avant de
@@ -995,6 +1469,7 @@ impl AppState {
                 error_count: e.info.error_count,
                 indexed_at: e.info.indexed_at.unwrap_or(0),
                 app_version: APP_VERSION.to_string(),
+                index_format: INDEX_FORMAT_VERSION,
             })
             .collect();
         metas.sort_by(|a, b| a.path.cmp(&b.path).then_with(|| a.id.cmp(&b.id)));
@@ -1008,6 +1483,79 @@ impl AppState {
 }
 
 // ------------------------------------------------------------------ helpers
+
+fn lock_slot(slot: &Mutex<AnnotationSlot>) -> MutexGuard<'_, AnnotationSlot> {
+    slot.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// Résout les clés annotées pour `index` si ce n'est pas déjà fait (index ouvert ou remplacé
+/// depuis la dernière résolution : ouverture, réindexation).
+fn ensure_resolved(slot: &mut AnnotationSlot, index: &Arc<MailboxIndex>) -> Result<()> {
+    let current = slot
+        .resolved_for
+        .as_ref()
+        .is_some_and(|weak| std::ptr::eq(weak.as_ptr(), Arc::as_ptr(index)));
+    if current && slot.store.is_resolved() {
+        return Ok(());
+    }
+    let keys = slot.store.annotated_keys();
+    let pairs = index.ids_for_keys(&keys)?;
+    slot.store.set_resolution(pairs);
+    slot.resolved_for = Some(Arc::downgrade(index));
+    Ok(())
+}
+
+/// Résout les clés nouvellement annotées (tous leurs messages : Message-ID dupliqué compris).
+/// En cas d'échec, la résolution est invalidée (reconstruite au prochain accès).
+fn resolve_new_keys(slot: &mut AnnotationSlot, index: &MailboxIndex, keys: &[String]) -> Result<()> {
+    if keys.is_empty() {
+        return Ok(());
+    }
+    match index.ids_for_keys(keys) {
+        Ok(pairs) => {
+            slot.store.extend_resolution(pairs);
+            Ok(())
+        }
+        Err(e) => {
+            slot.store.clear_resolution();
+            slot.resolved_for = None;
+            Err(e)
+        }
+    }
+}
+
+/// Clés distinctes de `(id, clé)`, dans l'ordre d'apparition.
+fn unique_keys(pairs: Vec<(u64, String)>) -> Vec<String> {
+    let mut seen = HashSet::new();
+    pairs
+        .into_iter()
+        .filter_map(|(_, key)| seen.insert(key.clone()).then_some(key))
+        .collect()
+}
+
+/// La requête contient-elle un `tag:` ou un `folder:` ?
+fn contains_annotation_node(node: &crate::query::Node) -> bool {
+    use crate::query::Node;
+    match node {
+        Node::Tag(_) | Node::Folder(_) => true,
+        Node::And(children) | Node::Or(children) => children.iter().any(contains_annotation_node),
+        Node::Not(inner) => contains_annotation_node(inner),
+        _ => false,
+    }
+}
+
+/// `1234567` → `1 234 567`.
+fn group_thousands(n: u64) -> String {
+    let digits = n.to_string();
+    let mut out = String::with_capacity(digits.len() + digits.len() / 3);
+    for (i, c) in digits.chars().enumerate() {
+        if i > 0 && (digits.len() - i).is_multiple_of(3) {
+            out.push(' ');
+        }
+        out.push(c);
+    }
+    out
+}
 
 /// `(taille, mtime en secondes Unix)` d'un fichier.
 pub fn file_signature(path: &Path) -> Result<(u64, i64)> {
@@ -1138,6 +1686,33 @@ fn same_content(path: &Path, bytes: &[u8]) -> std::io::Result<Option<bool>> {
     }
 }
 
+/// Paramètres d'un job d'indexation (thread dédié).
+#[derive(Clone, Copy)]
+struct Job<'a> {
+    id: &'a str,
+    path: &'a Path,
+    /// Taille du fichier (progression en attente).
+    size: u64,
+    cancel: &'a Arc<AtomicBool>,
+    emitter: &'a dyn Emitter,
+    /// L'index courant reste en service jusqu'au remplacement.
+    keep_previous: bool,
+}
+
+/// Progression d'un job qui n'a encore rien lu.
+fn initial_progress(id: &str, phase: IndexingPhase, total_bytes: u64) -> IndexingProgress {
+    IndexingProgress {
+        mailbox_id: id.to_string(),
+        phase,
+        bytes_read: 0,
+        total_bytes,
+        messages: 0,
+        errors: 0,
+        elapsed_ms: 0,
+        message: None,
+    }
+}
+
 /// Le job identifié par `cancel` est-il toujours celui de l'entrée ?
 fn is_current(entry: &MailboxEntry, cancel: &Arc<AtomicBool>) -> bool {
     entry.cancel.as_ref().is_some_and(|c| Arc::ptr_eq(c, cancel))
@@ -1236,8 +1811,8 @@ pub fn migrate_data_dir(legacy: &[PathBuf], data_dir: &Path) {
         log::warn!("création de {} impossible : {e}", data_dir.display());
         return;
     }
-    // L'index d'abord : le registre n'est déplacé qu'une fois les index en place.
-    for name in [INDEXES_DIR, REGISTRY_FILE] {
+    // Index et annotations d'abord : le registre n'est déplacé qu'une fois ceux-ci en place.
+    for name in [INDEXES_DIR, ANNOTATIONS_DIR, REGISTRY_FILE] {
         let from = source.join(name);
         let to = data_dir.join(name);
         if !from.exists() {
@@ -1395,10 +1970,9 @@ fn inline_images(raw: &[u8], html: Option<&str>, attachments: &[Attachment]) -> 
     let mut seen: HashSet<String> = HashSet::new();
     let mut wanted: Vec<(usize, &str, String)> = Vec::new();
     let mut announced = 0usize;
+    // Images référencées mais omises (nombre, taille unitaire ou budget total dépassés).
+    let mut omitted = 0usize;
     for (position, attachment) in attachments.iter().enumerate() {
-        if wanted.len() >= INLINE_IMAGES_MAX_COUNT {
-            break;
-        }
         let Some(content_id) = attachment.content_id.as_deref().filter(|c| !c.is_empty()) else {
             continue;
         };
@@ -1411,18 +1985,26 @@ fn inline_images(raw: &[u8], html: Option<&str>, attachments: &[Attachment]) -> 
             && mime
                 .bytes()
                 .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'/' | b'.' | b'+' | b'-'));
-        let Some(size) = usize::try_from(attachment.size)
-            .ok()
-            .filter(|s| *s <= INLINE_IMAGE_MAX_BYTES)
-        else {
+        if !mime_ok {
             continue;
-        };
-        if !mime_ok || announced.saturating_add(size) > INLINE_IMAGES_TOTAL_MAX_BYTES {
+        }
+        let size = usize::try_from(attachment.size).unwrap_or(usize::MAX);
+        if wanted.len() >= INLINE_IMAGES_MAX_COUNT
+            || size > INLINE_IMAGE_MAX_BYTES
+            || announced.saturating_add(size) > INLINE_IMAGES_TOTAL_MAX_BYTES
+        {
+            omitted += 1;
             continue;
         }
         announced += size;
         seen.insert(key);
         wanted.push((position, content_id, mime));
+    }
+    if omitted > 0 {
+        log::info!(
+            "{omitted} image(s) inline omise(s) : au plus {INLINE_IMAGES_MAX_COUNT} images, \
+             {INLINE_IMAGE_MAX_BYTES} octets chacune et {INLINE_IMAGES_TOTAL_MAX_BYTES} au total"
+        );
     }
     if wanted.is_empty() {
         return Vec::new();
@@ -1447,11 +2029,51 @@ fn inline_images(raw: &[u8], html: Option<&str>, attachments: &[Attachment]) -> 
                     mime_type: mime,
                 });
             }
-            Ok(_) => log::debug!("image inline {content_id} ignorée : budget dépassé"),
+            Ok(_) => log::info!("image inline {content_id} omise : budget dépassé"),
             Err(e) => log::debug!("image inline {content_id} ignorée : {e}"),
         }
     }
     out
+}
+
+/// Plus grande frontière de caractère ≤ `max`.
+fn char_floor(s: &str, max: usize) -> usize {
+    let mut end = max.min(s.len());
+    while end > 0 && !s.is_char_boundary(end) {
+        end -= 1;
+    }
+    end
+}
+
+/// Corps texte coupé à `max` octets (frontière de caractère) suivi de [`TRUNCATION_MARKER`].
+fn truncate_text_body(mut text: String, max: usize) -> String {
+    if text.len() <= max {
+        return text;
+    }
+    text.truncate(char_floor(&text, max));
+    text.push_str("\n\n");
+    text.push_str(TRUNCATION_MARKER);
+    text
+}
+
+/// Corps HTML coupé à `max` octets, sans balise entamée (coupé avant un `<` non refermé),
+/// suivi d'un paragraphe [`TRUNCATION_MARKER`].
+fn truncate_html_body(mut html: String, max: usize) -> String {
+    if html.len() <= max {
+        return html;
+    }
+    let mut end = char_floor(&html, max);
+    let kept = html.get(..end).unwrap_or_default();
+    if let Some(open) = kept.rfind('<')
+        && kept.rfind('>').is_none_or(|close| close < open)
+    {
+        end = open;
+    }
+    html.truncate(end);
+    html.push_str("\n<p>");
+    html.push_str(TRUNCATION_MARKER);
+    html.push_str("</p>");
+    html
 }
 
 /// Identifiants `cid:` référencés dans le HTML (normalisés comme [`normalize_cid`]), en un
@@ -1504,7 +2126,7 @@ fn normalize_cid(value: &str) -> String {
 
 /// Décodage `%XX` ; valeur inchangée si une séquence est invalide (comme
 /// `decodeURIComponent` qui échoue).
-fn percent_decode(value: &str) -> Cow<'_, str> {
+pub(crate) fn percent_decode(value: &str) -> Cow<'_, str> {
     if !value.contains('%') {
         return Cow::Borrowed(value);
     }
@@ -1967,6 +2589,301 @@ mod tests {
     }
 
     #[test]
+    fn index_format_change_forces_reindex_but_app_version_is_informative() {
+        let env = env();
+        let path = copy_fixture(&env, "gmail-takeout-sample.mbox");
+        let (ready, _) = open_ready(&env, &path);
+        let meta_path = env.state.index_dir(&ready.id).join(META_FILE);
+        let mut meta: serde_json::Value =
+            serde_json::from_slice(&std::fs::read(&meta_path).expect("read")).expect("json");
+        assert_eq!(meta["index_format"], INDEX_FORMAT_VERSION);
+
+        // Autre version de l'application, même format d'index : réutilisé.
+        meta["app_version"] = "0.0.1".into();
+        std::fs::write(&meta_path, meta.to_string()).expect("write");
+        let restored = AppState::load(env.data.clone());
+        assert_eq!(restored.list().pop().map(|m| m.status), Some(MailboxStatus::Ready));
+
+        // Index v0.1 (pas de `index_format`) : obsolète, réindexé à la réouverture.
+        meta.as_object_mut().expect("objet").remove("index_format");
+        std::fs::write(&meta_path, meta.to_string()).expect("write");
+        let restored = AppState::load(env.data.clone());
+        let info = restored.list().pop().expect("mailbox");
+        assert_eq!(info.status, MailboxStatus::Stale);
+        assert_eq!(info.status_message.as_deref(), Some(MSG_OLD_FORMAT));
+        let collector = Arc::new(Collector::default());
+        let reopened = restored.open_mailbox(&path, collector.clone()).expect("open");
+        assert_eq!(reopened.status, MailboxStatus::Indexing);
+        let again = collector.wait_mailbox(|m| m.status == MailboxStatus::Ready);
+        assert_eq!(again.message_count, 30);
+    }
+
+    // ------------------------------------------------------------ annotations
+
+    fn tag_id(view: &AnnotationsView, name: &str) -> String {
+        view.tags
+            .iter()
+            .find(|t| t.name == name)
+            .map(|t| t.id.clone())
+            .expect("tag")
+    }
+
+    fn folder_id(view: &AnnotationsView, name: &str) -> String {
+        view.folders
+            .iter()
+            .find(|f| f.name == name)
+            .map(|f| f.id.clone())
+            .expect("folder")
+    }
+
+    fn result_ids(resp: &SearchResponse) -> Vec<u64> {
+        let mut ids: Vec<u64> = resp.items.iter().map(|s| s.id).collect();
+        ids.sort_unstable();
+        ids
+    }
+
+    #[test]
+    fn tags_are_searchable_and_decorate_results_and_messages() {
+        let env = env();
+        let path = copy_fixture(&env, "gmail-takeout-sample.mbox");
+        let (ready, _) = open_ready(&env, &path);
+        let id = ready.id.as_str();
+        let view = env.state.create_tag(id, "Urgent", 0).expect("tag");
+        let urgent = tag_id(&view, "Urgent");
+        let view = env.state.create_tag(id, "Atlas", 3).expect("tag");
+        let atlas = tag_id(&view, "Atlas");
+        let view = env
+            .state
+            .set_message_tags(id, &[0, 2, 9999], &[atlas.clone(), urgent.clone()], &[])
+            .expect("set");
+        assert_eq!(view.tags.iter().map(|t| t.count).collect::<Vec<_>>(), vec![2, 2]);
+
+        let resp = env.state.search(id, "tag:urgent", 0, 50, None).expect("search");
+        assert_eq!(result_ids(&resp), vec![0, 2]);
+        assert!(resp.highlight_terms.is_empty());
+        // Ordre des tag_ids = ordre de création (Urgent avant Atlas), pas l'ordre d'application.
+        assert!(resp.items.iter().all(|s| s.tag_ids == vec![urgent.clone(), atlas.clone()]));
+
+        // Négation et combinaison avec d'autres opérateurs.
+        let resp = env.state.search(id, "-tag:Urgent", 0, 50, None).expect("not");
+        assert_eq!(resp.total, 28);
+        assert!(resp.items.iter().all(|s| s.tag_ids.is_empty()));
+        let resp = env
+            .state
+            .search(id, "tag:Atlas has:attachment", 0, 50, None)
+            .expect("has");
+        assert_eq!(result_ids(&resp), vec![2]);
+        let resp = env
+            .state
+            .search(id, "tag:Atlas from:alice", 0, 50, None)
+            .expect("from");
+        assert!(!resp.items.is_empty() && resp.total < 2, "{:?}", result_ids(&resp));
+        assert!(resp.items.iter().all(|s| {
+            s.from
+                .iter()
+                .any(|a| a.address.as_deref().unwrap_or("").contains("alice"))
+        }));
+
+        // Tag inconnu : aucun résultat + avertissement.
+        let resp = env.state.search(id, "tag:Nope", 0, 50, None).expect("unknown");
+        assert_eq!(resp.total, 0);
+        assert!(resp.warnings.contains(&"Tag inconnu : \"Nope\"".to_string()), "{:?}", resp.warnings);
+
+        // get_message : résumé et fil décorés.
+        let detail = env.state.get_message(id, 0).expect("message");
+        assert_eq!(detail.summary.tag_ids, vec![urgent.clone(), atlas.clone()]);
+        let in_thread: Vec<(u64, Vec<String>)> = detail
+            .thread
+            .iter()
+            .map(|s| (s.id, s.tag_ids.clone()))
+            .collect();
+        assert!(in_thread.contains(&(0, vec![urgent.clone(), atlas.clone()])));
+        assert!(in_thread.contains(&(1, Vec::new())));
+        assert!(in_thread.contains(&(2, vec![urgent.clone(), atlas.clone()])));
+
+        // Retrait d'un tag sur un message.
+        let view = env.state.set_message_tags(id, &[2], &[], std::slice::from_ref(&urgent)).expect("rm");
+        assert_eq!(view.tags.iter().find(|t| t.id == urgent).map(|t| t.count), Some(1));
+        assert!(env.state.set_message_tags(id, &[2], &["t_nope".into()], &[]).is_err());
+    }
+
+    #[test]
+    fn folders_from_search_respect_the_cap_and_are_searchable() {
+        let env = env();
+        let path = copy_fixture(&env, "gmail-takeout-sample.mbox");
+        let (ready, _) = open_ready(&env, &path);
+        let id = ready.id.as_str();
+        let view = env
+            .state
+            .create_folder(id, "Newsletters", Some("from:newsletter@lemondetech.example"))
+            .expect("folder");
+        let folder = folder_id(&view, "Newsletters");
+        // Plafond dépassé : erreur claire, rien n'est ajouté.
+        let err = env
+            .state
+            .add_search_to_folder_capped(id, &folder, "from:newsletter@lemondetech.example", 4)
+            .expect_err("plafond");
+        assert_eq!(err.kind(), "other");
+        assert_eq!(err.to_string(), "Trop de résultats (5) pour un dossier (max 4)");
+        assert_eq!(env.state.get_annotations(id).expect("view").folders[0].count, 0);
+
+        let view = env
+            .state
+            .add_search_to_folder(id, &folder, "from:newsletter@lemondetech.example")
+            .expect("add");
+        assert_eq!(view.folders[0].count, 5);
+        assert_eq!(view.folders[0].query.as_deref(), Some("from:newsletter@lemondetech.example"));
+        let resp = env.state.search(id, "folder:newsletters", 0, 50, None).expect("search");
+        assert_eq!(result_ids(&resp), vec![12, 13, 14, 15, 16]);
+        assert!(resp.items.iter().all(|s| s.folder_ids == vec![folder.clone()]));
+        // Idempotent ; ajout manuel puis retrait.
+        let view = env
+            .state
+            .add_search_to_folder(id, &folder, "from:newsletter@lemondetech.example")
+            .expect("again");
+        assert_eq!(view.folders[0].count, 5);
+        env.state.add_to_folder(id, &folder, &[0, 0, 777]).expect("manual");
+        let view = env.state.remove_from_folder(id, &folder, &[12, 13]).expect("remove");
+        assert_eq!(view.folders[0].count, 4);
+        let resp = env.state.search(id, "folder:Newsletters -folder:Autre", 0, 50, None).expect("not");
+        assert_eq!(result_ids(&resp), vec![0, 14, 15, 16]);
+        assert!(resp.warnings.contains(&"Dossier inconnu : \"Autre\"".to_string()));
+        // Dossier depuis une requête qui contient un tag.
+        let view = env.state.create_tag(id, "T", 1).expect("tag");
+        let t = tag_id(&view, "T");
+        env.state.set_message_tags(id, &[3, 4], &[t], &[]).expect("tags");
+        let view = env.state.create_folder(id, "Depuis tag", None).expect("folder");
+        let from_tag = folder_id(&view, "Depuis tag");
+        let view = env.state.add_search_to_folder(id, &from_tag, "tag:T").expect("add");
+        assert_eq!(view.folders.iter().find(|f| f.id == from_tag).map(|f| f.count), Some(2));
+        assert!(env.state.add_search_to_folder(id, "f_nope", "").is_err());
+    }
+
+    #[test]
+    fn annotation_commands_check_mailbox_and_readiness() {
+        let env = env();
+        assert!(matches!(
+            env.state.get_annotations("0123456789abcdef"),
+            Err(AppError::MailboxNotFound(_))
+        ));
+        assert!(matches!(
+            env.state.create_tag("0123456789abcdef", "x", 0),
+            Err(AppError::MailboxNotFound(_))
+        ));
+        let path = copy_fixture(&env, "gmail-takeout-sample.mbox");
+        let (ready, _) = open_ready(&env, &path);
+        let view = env.state.create_tag(&ready.id, "x", 0).expect("tag");
+        let x = tag_id(&view, "x");
+        env.state.set_message_tags(&ready.id, &[1], std::slice::from_ref(&x), &[]).expect("set");
+        // Fichier supprimé : mailbox `missing`, gestion des tags possible, assignation impossible.
+        std::fs::remove_file(&path).expect("rm");
+        assert!(env.state.get_message(&ready.id, 1).is_err());
+        let view = env.state.get_annotations(&ready.id).expect("view");
+        assert_eq!(view.tags[0].count, 1, "sans index : une unité par clé");
+        env.state.update_tag(&ready.id, &x, Some("y"), None).expect("rename");
+        assert!(env.state.set_message_tags(&ready.id, &[1], &[x], &[]).is_err());
+    }
+
+    #[test]
+    fn annotations_persist_and_follow_mailbox_removal() {
+        let env = env();
+        let path = copy_fixture(&env, "gmail-takeout-sample.mbox");
+        let (ready, _) = open_ready(&env, &path);
+        let view = env.state.create_tag(&ready.id, "Gardé", 5).expect("tag");
+        let kept = tag_id(&view, "Gardé");
+        env.state.set_message_tags(&ready.id, &[7], std::slice::from_ref(&kept), &[]).expect("set");
+        let file = env.state.annotations_path(&ready.id);
+        assert!(file.is_file());
+
+        // Nouvel état (redémarrage) : annotations relues et résolues.
+        let restored = AppState::load(env.data.clone());
+        let resp = restored.search(&ready.id, "tag:gardé", 0, 50, None).expect("search");
+        assert_eq!(result_ids(&resp), vec![7]);
+        assert_eq!(resp.items[0].tag_ids, vec![kept]);
+
+        restored.remove(&ready.id).expect("remove");
+        assert!(!file.exists());
+        assert!(matches!(
+            restored.get_annotations(&ready.id),
+            Err(AppError::MailboxNotFound(_))
+        ));
+    }
+
+    #[test]
+    fn orphan_annotation_files_are_cleaned_with_a_trusted_registry() {
+        let env = env();
+        let path = copy_fixture(&env, "gmail-takeout-sample.mbox");
+        let (ready, _) = open_ready(&env, &path);
+        env.state.create_tag(&ready.id, "x", 0).expect("tag");
+        let dir = env.data.join(ANNOTATIONS_DIR);
+        let orphan = dir.join("fedcba9876543210.json");
+        let orphan_bak = dir.join("fedcba9876543210.json.bak-20260101T000000");
+        let leftover = dir.join(".0123456789abcdef.json.123.4.tmp");
+        let unrelated = dir.join("notes.txt");
+        let own_bak = dir.join(format!("{}.json.bak-20260101T000000", ready.id));
+        for f in [&orphan, &orphan_bak, &leftover, &unrelated, &own_bak] {
+            std::fs::write(f, b"{}").expect("write");
+        }
+        let restored = AppState::load(env.data.clone());
+        restored.cleanup_orphan_indexes();
+        assert!(!orphan.exists() && !orphan_bak.exists() && !leftover.exists());
+        assert!(unrelated.exists() && own_bak.exists());
+        assert!(env.state.annotations_path(&ready.id).is_file());
+    }
+
+    #[test]
+    fn annotations_are_remapped_after_reindexing_a_modified_file() {
+        let env = env();
+        let path = copy_fixture(&env, "gmail-takeout-sample.mbox");
+        let (ready, _) = open_ready(&env, &path);
+        let id = ready.id.as_str();
+        let original = env.state.get_message(id, 4).expect("msg").summary;
+        let view = env.state.create_tag(id, "Suivi", 2).expect("tag");
+        let suivi = tag_id(&view, "Suivi");
+        env.state.set_message_tags(id, &[4], std::slice::from_ref(&suivi), &[]).expect("set");
+        assert_eq!(
+            result_ids(&env.state.search(id, "tag:Suivi", 0, 50, None).expect("s")),
+            vec![4]
+        );
+
+        // Un message ajouté en tête : tous les ids sont décalés de 1.
+        let mut data = b"From x@y Mon Jan  1 00:00:00 2024\nMessage-ID: <prepended@x>\nSubject: premier\n\nbonjour\n\n".to_vec();
+        data.extend(std::fs::read(&path).expect("read"));
+        std::fs::write(&path, data).expect("write");
+        let collector = Arc::new(Collector::default());
+        env.state.reindex(id, collector.clone()).expect("reindex");
+        let again = collector.wait_mailbox(|m| m.status == MailboxStatus::Ready);
+        assert_eq!(again.message_count, 31);
+
+        let resp = env.state.search(id, "tag:Suivi", 0, 50, None).expect("after");
+        assert_eq!(result_ids(&resp), vec![5]);
+        assert_eq!(resp.items[0].subject, original.subject);
+        assert_eq!(resp.items[0].tag_ids, vec![suivi]);
+        assert_eq!(env.state.get_annotations(id).expect("view").tags[0].count, 1);
+    }
+
+    #[test]
+    fn duplicate_message_ids_share_annotations() {
+        let env = env();
+        let path = copy_fixture(&env, "duplicate-message-id.mbox");
+        let (ready, _) = open_ready(&env, &path);
+        let view = env.state.create_tag(&ready.id, "Doublon", 0).expect("tag");
+        let t = tag_id(&view, "Doublon");
+        let view = env.state.set_message_tags(&ready.id, &[0], &[t], &[]).expect("set");
+        assert_eq!(view.tags[0].count, 2);
+        let resp = env.state.search(&ready.id, "tag:Doublon", 0, 50, None).expect("search");
+        assert_eq!(result_ids(&resp), vec![0, 1]);
+    }
+
+    #[test]
+    fn thousands_are_grouped() {
+        assert_eq!(group_thousands(0), "0");
+        assert_eq!(group_thousands(999), "999");
+        assert_eq!(group_thousands(500_000), "500 000");
+        assert_eq!(group_thousands(1_234_567), "1 234 567");
+    }
+
+    #[test]
     fn corrupt_registry_is_ignored() {
         let env = env();
         std::fs::create_dir_all(&env.data).expect("mkdir");
@@ -2006,6 +2923,101 @@ mod tests {
             env.state.search(&ready.id, "", 0, 10, None),
             Err(AppError::MailboxNotFound(_))
         ));
+    }
+
+    #[test]
+    fn remove_and_reindex_release_the_index_before_deleting_it() {
+        let env = env();
+        let path = copy_fixture(&env, "dates.mbox");
+        let (ready, _) = open_ready(&env, &path);
+        // Fichier modifié : la réindexation repart de zéro et supprime l'ancien index ; il ne
+        // doit plus être ouvert par l'état (sinon suppression impossible sous Windows).
+        let old = Arc::downgrade(&env.state.get_index(&ready.id).expect("index"));
+        let mut data = std::fs::read(&path).expect("read");
+        data.extend_from_slice(b"\nFrom a@b Mon Jan  8 09:15:00 2024\nSubject: new\n\nhello\n");
+        std::fs::write(&path, data).expect("write");
+        let collector = Arc::new(Collector::default());
+        let info = env.state.reindex(&ready.id, collector.clone()).expect("reindex");
+        assert_eq!(info.status, MailboxStatus::Indexing);
+        assert!(old.upgrade().is_none(), "ancien index relâché dès la réindexation");
+        collector.wait_mailbox(|m| m.status == MailboxStatus::Ready);
+
+        let current = Arc::downgrade(&env.state.get_index(&ready.id).expect("index"));
+        env.state.remove(&ready.id).expect("remove");
+        assert!(current.upgrade().is_none(), "index relâché par remove");
+        assert!(!env.state.index_dir(&ready.id).exists());
+    }
+
+    #[test]
+    fn indexing_jobs_beyond_the_limit_wait_queued_and_can_be_cancelled() {
+        let env = env();
+        // Toutes les places occupées (indexations en cours ailleurs).
+        let permits: Vec<QueuePermit> = (0..MAX_CONCURRENT_INDEXING)
+            .map(|_| {
+                env.state
+                    .indexing_queue
+                    .acquire(&AtomicBool::new(false), || {})
+                    .expect("place libre")
+            })
+            .collect();
+        let first = copy_fixture(&env, "dates.mbox");
+        let second = copy_fixture(&env, "crlf.mbox");
+        let collector = Arc::new(Collector::default());
+        let a = env.state.open_mailbox(&first, collector.clone()).expect("open a");
+        let b = env.state.open_mailbox(&second, collector.clone()).expect("open b");
+        for info in [&a, &b] {
+            assert_eq!(info.status, MailboxStatus::Indexing);
+            assert_eq!(info.progress.as_ref().map(|p| p.phase), Some(IndexingPhase::Queued));
+        }
+        // Annulation pendant l'attente.
+        env.state.cancel(&b.id).expect("cancel");
+        let cancelled = collector.wait_mailbox(|m| m.id == b.id);
+        assert_eq!(cancelled.status, MailboxStatus::Error);
+        assert_eq!(cancelled.status_message.as_deref(), Some(MSG_CANCELLED));
+        assert_eq!(collector.mailbox_events(), 1, "a attend toujours");
+        assert_eq!(
+            env.state.list().iter().find(|m| m.id == a.id).map(|m| m.status),
+            Some(MailboxStatus::Indexing)
+        );
+        // Une place se libère : a démarre et se termine.
+        drop(permits);
+        let ready = collector.wait_mailbox(|m| m.id == a.id);
+        assert_eq!((ready.status, ready.message_count), (MailboxStatus::Ready, 3));
+        let phases: Vec<IndexingPhase> = collector
+            .progress()
+            .into_iter()
+            .filter(|p| p.mailbox_id == a.id)
+            .map(|p| p.phase)
+            .collect();
+        assert_eq!(phases.first(), Some(&IndexingPhase::Queued), "{phases:?}");
+        assert_eq!(phases.last(), Some(&IndexingPhase::Done), "{phases:?}");
+        assert!(!env.state.indexing_queue.is_full());
+    }
+
+    #[test]
+    fn indexing_queue_admits_at_most_the_limit_and_wakes_waiters() {
+        let queue = Arc::new(IndexingQueue::default());
+        let never = AtomicBool::new(false);
+        let held: Vec<QueuePermit> = (0..MAX_CONCURRENT_INDEXING)
+            .map(|_| queue.acquire(&never, || {}).expect("place"))
+            .collect();
+        assert!(queue.is_full());
+        let (tx, rx) = std::sync::mpsc::channel();
+        let waiter = {
+            let queue = Arc::clone(&queue);
+            std::thread::spawn(move || {
+                let cancel = AtomicBool::new(false);
+                let permit = queue.acquire(&cancel, || tx.send("en attente").expect("send"));
+                permit.is_some()
+            })
+        };
+        // Le job attend (notification « en attente » reçue) tant qu'aucune place n'est libre.
+        assert_eq!(rx.recv().expect("attente"), "en attente");
+        drop(held);
+        assert!(waiter.join().expect("join"), "place obtenue après libération");
+        assert!(!queue.is_full());
+        // Jeton déjà annulé : refus immédiat, même avec une place libre.
+        assert!(queue.acquire(&AtomicBool::new(true), || {}).is_none());
     }
 
     #[test]
@@ -2159,7 +3171,9 @@ mod tests {
         ));
 
         let dest = env.work.join("out.pdf");
-        env.state.save_attachment(id, 2, 0, &dest).expect("save");
+        env.state
+            .save_attachment(id, 2, 0, |_| Some(dest.clone()))
+            .expect("save");
         assert_eq!(std::fs::read(&dest).expect("read"), bytes);
         // Aucun fichier temporaire résiduel.
         let leftovers = std::fs::read_dir(&env.work)
@@ -2327,7 +3341,11 @@ mod tests {
         let path = copy_fixture(&env, "gmail-takeout-sample.mbox");
         let (ready, _) = open_ready(&env, &path);
         let saved = env.work.join("saved.pdf");
-        env.state.save_attachment(&ready.id, 2, 0, &saved).expect("save");
+        let written = env
+            .state
+            .save_attachment(&ready.id, 2, 0, |_| Some(saved.clone()))
+            .expect("save");
+        assert_eq!(written.as_deref(), Some(saved.as_path()));
         let temp = env.state.write_attachment_to_temp(&ready.id, 2, 0).expect("temp");
         for file in [&saved, &temp] {
             #[cfg(target_os = "macos")]
@@ -2347,6 +3365,48 @@ mod tests {
         // Le registre n'est pas marqué (write_atomic générique inchangé).
         #[cfg(target_os = "macos")]
         assert_eq!(quarantine_of(&env.data.join(REGISTRY_FILE)), None);
+    }
+
+    #[test]
+    fn save_attachment_proposes_a_sanitized_name_and_handles_cancel() {
+        let env = env();
+        let id = ready_single(
+            &env,
+            "save.mbox",
+            None,
+            &[attachment_part("../..\\rapport\u{202E}fdp.exe", "application/pdf", b"%PDF-1.4")],
+        );
+        // Annulé : rien n'est écrit, pas d'erreur.
+        let mut proposed = None;
+        let cancelled = env
+            .state
+            .save_attachment(&id, 0, 0, |name| {
+                proposed = Some(name.to_string());
+                None
+            })
+            .expect("annulation");
+        assert_eq!(cancelled, None);
+        // Nom assaini (sans séparateur ni caractère bidi), proposé au dialogue.
+        assert_eq!(proposed.as_deref(), Some("rapport_fdp.exe"));
+        assert_eq!(std::fs::read_dir(&env.work).expect("ls").count(), 1, "seul le mbox");
+
+        let dest = env.work.join("choisi.pdf");
+        let written = env
+            .state
+            .save_attachment(&id, 0, 0, |_| Some(dest.clone()))
+            .expect("save");
+        assert_eq!(written, Some(dest.clone()));
+        assert_eq!(std::fs::read(&dest).expect("read"), b"%PDF-1.4");
+        // Pièce jointe inexistante : erreur avant tout dialogue.
+        let mut asked = false;
+        assert!(env
+            .state
+            .save_attachment(&id, 0, 9, |_| {
+                asked = true;
+                None
+            })
+            .is_err());
+        assert!(!asked);
     }
 
     #[test]
@@ -2554,6 +3614,110 @@ mod tests {
         // Sans HTML, aucune image inline n'est utile.
         let plain = ready_single(&env, "plain.mbox", None, &parts[..2]);
         assert!(env.state.get_message(&plain, 0).expect("plain").inline_images.is_empty());
+    }
+
+    #[test]
+    fn displayed_bodies_are_cut_with_a_marker() {
+        let text = "é".repeat(10);
+        assert_eq!(truncate_text_body(text.clone(), 20), text);
+        let cut = truncate_text_body(text, 7);
+        assert_eq!(cut, format!("éé\u{e9}\n\n{TRUNCATION_MARKER}"));
+
+        let html = "<p>abc</p><a href=\"https://x.fr/long\">lien</a>".to_string();
+        assert_eq!(truncate_html_body(html.clone(), 1_000), html);
+        // Coupé au milieu d'une balise : la balise entamée est retirée.
+        assert_eq!(
+            truncate_html_body(html.clone(), 20),
+            format!("<p>abc</p>\n<p>{TRUNCATION_MARKER}</p>")
+        );
+        // Coupé dans du texte.
+        assert_eq!(
+            truncate_html_body(html, 12),
+            format!("<p>abc</p>\n<p>{TRUNCATION_MARKER}</p>")
+        );
+        assert_eq!(
+            truncate_html_body("<b>été</b>".to_string(), 5),
+            format!("<b>é\n<p>{TRUNCATION_MARKER}</p>")
+        );
+    }
+
+    #[test]
+    fn huge_text_body_is_truncated_for_display_only() {
+        let env = env();
+        let line = format!("{} fin\n", "mot".repeat(60));
+        let body = line.repeat(MAX_DISPLAYED_BODY_BYTES / line.len() + 1_000);
+        assert!(body.len() > MAX_DISPLAYED_BODY_BYTES);
+        let path = env.work.join("long-body.mbox");
+        std::fs::write(
+            &path,
+            format!(
+                "From a@example.com Mon Jan  8 09:15:00 2024\nFrom: A <a@example.com>\n\
+                 Subject: long\n\n{body}"
+            ),
+        )
+        .expect("write");
+        let (ready, _) = open_ready(&env, &path);
+        assert_eq!(ready.error_count, 0);
+        let detail = env.state.get_message(&ready.id, 0).expect("message");
+        let text = detail.text_body.expect("texte");
+        assert!(text.len() <= MAX_DISPLAYED_BODY_BYTES + TRUNCATION_MARKER.len() + 2);
+        assert!(text.ends_with(TRUNCATION_MARKER));
+        assert!(text.starts_with(&line));
+        // La source reste complète.
+        assert!(env.state.raw_message(&ready.id, 0).expect("raw").len() > body.len());
+    }
+
+    #[test]
+    fn oversized_message_is_indexed_from_its_head_and_counted_as_error() {
+        let env = env();
+        let path = env.work.join("huge.mbox");
+        let attachment_lines = MAX_MESSAGE_BYTES / 77 + 50_000;
+        {
+            let mut out = std::io::BufWriter::new(std::fs::File::create(&path).expect("create"));
+            write!(
+                out,
+                "From a@example.com Mon Jan  8 09:15:00 2024\n\
+                 From: A <a@example.com>\n\
+                 Subject: Archive volumineuse\n\
+                 MIME-Version: 1.0\n\
+                 Content-Type: multipart/mixed; boundary=\"B\"\n\n\
+                 --B\nContent-Type: text/plain; charset=utf-8\n\nDébut du corps orchidée.\n\
+                 --B\nContent-Type: application/octet-stream; name=\"gros.bin\"\n\
+                 Content-Disposition: attachment; filename=\"gros.bin\"\n\
+                 Content-Transfer-Encoding: base64\n\n"
+            )
+            .expect("write");
+            let line = format!("{}\n", "A".repeat(76));
+            for _ in 0..attachment_lines {
+                out.write_all(line.as_bytes()).expect("write");
+            }
+            write!(
+                out,
+                "--B--\n\nFrom b@example.com Tue Jan  9 09:15:00 2024\n\
+                 From: B <b@example.com>\nSubject: Suivant\n\nMessage suivant tulipe.\n"
+            )
+            .expect("write");
+            out.flush().expect("flush");
+        }
+        let file_len = std::fs::metadata(&path).expect("meta").len();
+        assert!(file_len > MAX_MESSAGE_BYTES as u64);
+        let (ready, _) = open_ready(&env, &path);
+        assert_eq!((ready.message_count, ready.error_count), (2, 1));
+        let hit = env.state.search(&ready.id, "orchidée", 0, 10, None).expect("search");
+        assert_eq!(hit.items.iter().map(|m| m.id).collect::<Vec<_>>(), vec![0]);
+        // Taille réelle, pas celle de la partie analysée.
+        assert!(hit.items[0].size > MAX_MESSAGE_BYTES as u64);
+        // Positions exactes : le message suivant est intact.
+        let next = env.state.search(&ready.id, "tulipe", 0, 10, None).expect("search");
+        assert_eq!(next.items.iter().map(|m| m.id).collect::<Vec<_>>(), vec![1]);
+        assert_eq!(
+            env.state.get_message(&ready.id, 1).expect("message 1").summary.subject,
+            "Suivant"
+        );
+        // Lecture bornée : en-têtes et début du corps disponibles.
+        let detail = env.state.get_message(&ready.id, 0).expect("message 0");
+        assert_eq!(detail.summary.subject, "Archive volumineuse");
+        assert!(detail.text_body.as_deref().is_some_and(|t| t.contains("orchidée")));
     }
 
     #[test]

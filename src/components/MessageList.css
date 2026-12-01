@@ -217,3 +217,59 @@
     clip: rect(0 0 0 0);
   }
 }
+
+/* En-tête : sélection multiple et « Enregistrer dans un dossier » */
+.list {
+  container-type: inline-size;
+  container-name: list;
+}
+.list-head-spacer {
+  flex: 1;
+}
+.list-selection {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 22px;
+  padding: 0 0 0 9px;
+  border-radius: var(--radius-pill);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.list-selection .icon-btn {
+  width: 22px;
+  height: 22px;
+  border-radius: var(--radius-pill);
+  color: inherit;
+}
+.list-save {
+  height: 24px;
+  padding: 0 6px;
+  gap: 5px;
+  color: var(--text-2);
+  font-size: var(--fs-s);
+}
+.list-save:hover,
+.list-save[aria-expanded="true"] {
+  color: var(--text);
+}
+.row .tag-dots {
+  margin-right: 2px;
+}
+@container list (max-width: 560px) {
+  .list-save-label,
+  .list-sort > span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+}
+@container list (max-width: 360px) {
+  .list-took {
+    display: none;
+  }
+}

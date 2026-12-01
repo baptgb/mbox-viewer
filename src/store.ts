@@ -3,14 +3,26 @@
 import { create } from "zustand";
 import {
   getApi,
+  type AnnotationsView,
+  type FolderInfo,
   type IndexingProgress,
   type MailboxInfo,
   type MessageDetail,
   type MessageSummary,
   type SortOrder,
+  type TagInfo,
 } from "./api";
 import { t } from "./i18n";
+import {
+  activeFolderId,
+  mailtoAddress,
+  queryUses,
+  removeTermFromQuery,
+  renameTermInQuery,
+  type AnnotationKind,
+} from "./lib/annotations";
 import { toAppError } from "./lib/errors";
+import { hasExplicitScheme, httpUrl } from "./lib/linkify";
 import { pushHistory } from "./lib/query";
 import { isStringArray, loadJson, saveJson } from "./lib/storage";
 
@@ -60,6 +72,21 @@ function loadPrefs(): Prefs {
   };
 }
 
+/** Dialogues de la couche d'annotations (rendus par AnnotationDialogs). */
+export type DialogRequest =
+  /** Créer un tag puis l'appliquer à `ids` (peut être vide). */
+  | { kind: "new-tag"; ids: number[] }
+  /** Créer un dossier puis y ajouter `ids`, ou tous les résultats de `query` si `fromSearch`. */
+  | { kind: "new-folder"; ids: number[]; query: string | null; fromSearch: boolean; name: string }
+  | { kind: "confirm-delete"; target: AnnotationKind; id: string };
+
+/** Sélecteur de tags (popover) ouvert sur `ids`, à la position (x, y) de la fenêtre. */
+export interface TagPickerRequest {
+  ids: number[];
+  x: number;
+  y: number;
+}
+
 export type SearchStatus = "idle" | "loading" | "ready" | "error";
 export type DetailStatus = "idle" | "loading" | "ready" | "error";
 
@@ -85,6 +112,10 @@ export interface AppState {
   loadingMore: boolean;
 
   selectedId: number | null;
+  /** Sélection multiple (contient `selectedId` quand il est défini). */
+  selectedIds: number[];
+  /** Point de départ d'une sélection par plage (Maj+clic). */
+  anchorId: number | null;
   openId: number | null;
   detail: MessageDetail | null;
   detailStatus: DetailStatus;
@@ -96,6 +127,11 @@ export interface AppState {
   history: string[];
   recentPaths: string[];
   helpOpen: boolean;
+
+  /** Tags et dossiers de la mailbox active (null tant qu'ils ne sont pas chargés). */
+  annotations: AnnotationsView | null;
+  dialog: DialogRequest | null;
+  tagPicker: TagPickerRequest | null;
 
   init(): Promise<void>;
   applyProgress(p: IndexingProgress): void;
@@ -120,6 +156,39 @@ export interface AppState {
   openSelected(): void;
   closeMessage(): void;
 
+  /** Clic sur une ligne : simple, avec Cmd/Ctrl (`toggle`) ou Maj (`range`). */
+  clickRow(id: number, mods?: { toggle?: boolean; range?: boolean }): void;
+  selectAll(): void;
+  /** Réduit une sélection multiple au message courant. */
+  clearSelection(): void;
+  /** Messages visés par une action : la sélection si `id` en fait partie (ou n'est pas donné), sinon `id`. */
+  targetIds(id?: number | null): number[];
+
+  loadAnnotations(): Promise<void>;
+  // Mutations d'annotations : rejettent avec une AppError (à afficher par l'appelant, voir `guard`).
+  createTag(name: string, color: number): Promise<TagInfo>;
+  updateTag(tagId: string, patch: { name?: string; color?: number }): Promise<void>;
+  deleteTag(tagId: string): Promise<void>;
+  createFolder(name: string, query?: string | null): Promise<FolderInfo>;
+  renameFolder(folderId: string, name: string): Promise<void>;
+  deleteFolder(folderId: string): Promise<void>;
+  setTags(ids: readonly number[], add: readonly string[], remove: readonly string[]): Promise<void>;
+  addToFolder(folderId: string, ids: readonly number[]): Promise<void>;
+  removeFromFolder(folderId: string, ids: readonly number[]): Promise<void>;
+  addSearchToFolder(folderId: string, query: string): Promise<void>;
+  /** Exécute `p` et affiche son éventuelle erreur en toast ; undefined en cas d'échec. */
+  guard<T>(p: Promise<T>): Promise<T | undefined>;
+
+  openDialog(d: DialogRequest): void;
+  closeDialog(): void;
+  openTagPicker(req: TagPickerRequest): void;
+  closeTagPicker(): void;
+
+  /** Copie une adresse dans le presse-papiers (toast « Adresse copiée »). */
+  copyAddress(address: string): Promise<void>;
+  /** Lien d'un email : http(s) → navigateur, mailto: → copie de l'adresse, autre schéma → toast. */
+  openLink(href: string | null | undefined): Promise<void>;
+
   toggleReader(): void;
   setShowRemoteImages(v: boolean): void;
   setHelpOpen(open: boolean): void;
@@ -131,6 +200,7 @@ export interface AppState {
 let searchSeq = 0;
 let detailSeq = 0;
 let toastSeq = 0;
+let annotationsSeq = 0;
 
 function savePrefs(s: Pick<AppState, "readerVisible" | "sort" | "showRemoteImages" | "activeMailboxId">) {
   const prefs: Prefs = {
@@ -160,6 +230,8 @@ const emptyResults = {
   searchError: null as string | null,
   loadingMore: false,
   selectedId: null as number | null,
+  selectedIds: [] as number[],
+  anchorId: null as number | null,
   openId: null as number | null,
   detail: null as MessageDetail | null,
   detailStatus: "idle" as DetailStatus,
@@ -184,7 +256,23 @@ function initialData() {
     history: loadJson<string[]>(KEY_HISTORY, [], isStringArray).slice(0, 10),
     recentPaths: loadJson<string[]>(KEY_RECENT, [], isStringArray).slice(0, RECENT_MAX),
     helpOpen: false,
+    annotations: null as AnnotationsView | null,
+    dialog: null as DialogRequest | null,
+    tagPicker: null as TagPickerRequest | null,
   };
+}
+
+/** Applique `fn` aux résumés chargés (liste, message ouvert et son fil). */
+function patchSummaries(s: AppState, fn: (m: MessageSummary) => MessageSummary) {
+  const results = s.results.map(fn);
+  const detail = s.detail ? { ...s.detail, summary: fn(s.detail.summary), thread: s.detail.thread.map(fn) } : null;
+  return { results, detail };
+}
+
+function withIds(list: readonly string[], add: readonly string[], remove: readonly string[]): string[] {
+  const out = list.filter((x) => !remove.includes(x));
+  for (const a of add) if (!out.includes(a) && !remove.includes(a)) out.push(a);
+  return out;
 }
 
 export const useStore = create<AppState>()((set, get) => ({
@@ -283,7 +371,8 @@ export const useStore = create<AppState>()((set, get) => ({
   selectMailbox(id) {
     searchSeq++;
     detailSeq++;
-    set({ activeMailboxId: id, ...emptyResults });
+    annotationsSeq++;
+    set({ activeMailboxId: id, ...emptyResults, annotations: null, dialog: null, tagPicker: null });
     savePrefs(get());
     const mb = get().mailboxes.find((m) => m.id === id);
     if (mb?.status === "ready") void get().runSearch();
@@ -306,7 +395,8 @@ export const useStore = create<AppState>()((set, get) => ({
       if (next) get().selectMailbox(next.id);
       else {
         searchSeq++;
-        set({ activeMailboxId: null, ...emptyResults });
+        annotationsSeq++;
+        set({ activeMailboxId: null, ...emptyResults, annotations: null, dialog: null, tagPicker: null });
         savePrefs(get());
       }
     }
@@ -351,11 +441,13 @@ export const useStore = create<AppState>()((set, get) => ({
     const q = (query ?? s.query).trim();
     const seq = ++searchSeq;
     set({ searchStatus: "loading", searchError: null, activeQuery: q, loadingMore: false, searchGen: seq });
+    if (get().annotations?.mailbox_id !== mailboxId) void get().loadAnnotations();
     try {
       const api = await getApi();
       const r = await api.search(mailboxId, q, 0, get().pageSize, get().sort);
       if (seq !== searchSeq) return;
       const openId = get().openId;
+      const selectedId = openId !== null && r.items.some((m) => m.id === openId) ? openId : null;
       set({
         results: r.items,
         total: r.total,
@@ -363,7 +455,9 @@ export const useStore = create<AppState>()((set, get) => ({
         warnings: r.warnings,
         tookMs: r.took_ms,
         searchStatus: "ready",
-        selectedId: openId !== null && r.items.some((m) => m.id === openId) ? openId : null,
+        selectedId,
+        selectedIds: selectedId !== null ? [selectedId] : [],
+        anchorId: selectedId,
       });
     } catch (e) {
       if (seq !== searchSeq) return;
@@ -412,7 +506,7 @@ export const useStore = create<AppState>()((set, get) => ({
 
   select(id) {
     const s = get();
-    set({ selectedId: id });
+    set({ selectedId: id, selectedIds: id === null ? [] : [id], anchorId: id });
     if (id !== null && (s.readerVisible || s.openId !== null)) void s.openMessage(id);
   },
 
@@ -438,7 +532,16 @@ export const useStore = create<AppState>()((set, get) => ({
     const mailboxId = get().activeMailboxId;
     if (!mailboxId) return;
     const seq = ++detailSeq;
-    set({ openId: id, selectedId: get().results.some((m) => m.id === id) ? id : get().selectedId, detailStatus: "loading", detailError: null });
+    const cur = get();
+    const inResults = cur.results.some((m) => m.id === id);
+    set({
+      openId: id,
+      selectedId: inResults ? id : cur.selectedId,
+      // ouvrir un message hors de la sélection multiple la remplace
+      ...(inResults && !cur.selectedIds.includes(id) ? { selectedIds: [id], anchorId: id } : {}),
+      detailStatus: "loading",
+      detailError: null,
+    });
     try {
       const api = await getApi();
       const detail = await api.getMessage(mailboxId, id);
@@ -458,6 +561,211 @@ export const useStore = create<AppState>()((set, get) => ({
   closeMessage() {
     detailSeq++;
     set({ openId: null, detail: null, detailStatus: "idle", detailError: null });
+  },
+
+  clickRow(id, mods = {}) {
+    const s = get();
+    const ids = s.results.map((m) => m.id);
+    if (mods.range && s.anchorId !== null) {
+      const a = ids.indexOf(s.anchorId);
+      const b = ids.indexOf(id);
+      if (a >= 0 && b >= 0) {
+        const [lo, hi] = a < b ? [a, b] : [b, a];
+        set({ selectedIds: ids.slice(lo, hi + 1), selectedId: id });
+        return;
+      }
+    }
+    if (mods.toggle || mods.range) {
+      const base = s.selectedIds.length > 0 ? s.selectedIds : s.selectedId !== null ? [s.selectedId] : [];
+      const has = base.includes(id);
+      const next = has ? base.filter((x) => x !== id) : [...base, id];
+      set({ selectedIds: next, anchorId: id, selectedId: has ? (next[next.length - 1] ?? null) : id });
+      return;
+    }
+    s.select(id);
+  },
+
+  selectAll() {
+    const s = get();
+    if (s.results.length === 0) return;
+    set({ selectedIds: s.results.map((m) => m.id), selectedId: s.selectedId ?? s.results[0]?.id ?? null });
+  },
+
+  clearSelection() {
+    const id = get().selectedId;
+    set({ selectedIds: id !== null ? [id] : [], anchorId: id });
+  },
+
+  targetIds(id) {
+    const s = get();
+    if (id !== undefined && id !== null) return s.selectedIds.includes(id) ? [...s.selectedIds] : [id];
+    if (s.selectedIds.length > 0) return [...s.selectedIds];
+    return s.selectedId !== null ? [s.selectedId] : [];
+  },
+
+  async loadAnnotations() {
+    const mailboxId = get().activeMailboxId;
+    if (!mailboxId) return;
+    const seq = ++annotationsSeq;
+    try {
+      const view = await (await getApi()).getAnnotations(mailboxId);
+      if (seq !== annotationsSeq || get().activeMailboxId !== mailboxId) return;
+      set({ annotations: view });
+    } catch (e) {
+      if (seq !== annotationsSeq) return;
+      get().reportError(e);
+    }
+  },
+
+  async createTag(name, color) {
+    const before = new Set(get().annotations?.tags.map((x) => x.id) ?? []);
+    const view = await mutateAnnotations((api, id) => api.createTag(id, name, color));
+    const tag = view?.tags.find((x) => !before.has(x.id)) ?? view?.tags.find((x) => x.name === name.trim());
+    if (!tag) throw toAppError(t("error.annotationsChanged"));
+    return tag;
+  },
+
+  async updateTag(tagId, patch) {
+    const old = get().annotations?.tags.find((x) => x.id === tagId);
+    const view = await mutateAnnotations((api, id) => api.updateTag(id, tagId, patch));
+    const renamed = view?.tags.find((x) => x.id === tagId);
+    if (old && renamed && renamed.name !== old.name) followRename("tag", old.name, renamed.name);
+  },
+
+  async deleteTag(tagId) {
+    const old = get().annotations?.tags.find((x) => x.id === tagId);
+    const view = await mutateAnnotations((api, id) => api.deleteTag(id, tagId));
+    if (!view) return;
+    set((s) => patchSummaries(s, (m) => (m.tag_ids.includes(tagId) ? { ...m, tag_ids: m.tag_ids.filter((x) => x !== tagId) } : m)));
+    if (old) followDelete("tag", old.name);
+  },
+
+  async createFolder(name, query = null) {
+    const before = new Set(get().annotations?.folders.map((x) => x.id) ?? []);
+    const view = await mutateAnnotations((api, id) => api.createFolder(id, name, query));
+    const folder = view?.folders.find((x) => !before.has(x.id)) ?? view?.folders.find((x) => x.name === name.trim());
+    if (!folder) throw toAppError(t("error.annotationsChanged"));
+    return folder;
+  },
+
+  async renameFolder(folderId, name) {
+    const old = get().annotations?.folders.find((x) => x.id === folderId);
+    const view = await mutateAnnotations((api, id) => api.renameFolder(id, folderId, name));
+    const renamed = view?.folders.find((x) => x.id === folderId);
+    if (old && renamed && renamed.name !== old.name) followRename("folder", old.name, renamed.name);
+  },
+
+  async deleteFolder(folderId) {
+    const old = get().annotations?.folders.find((x) => x.id === folderId);
+    const view = await mutateAnnotations((api, id) => api.deleteFolder(id, folderId));
+    if (!view) return;
+    set((s) =>
+      patchSummaries(s, (m) => (m.folder_ids.includes(folderId) ? { ...m, folder_ids: m.folder_ids.filter((x) => x !== folderId) } : m)),
+    );
+    if (old) followDelete("folder", old.name);
+  },
+
+  async setTags(ids, add, remove) {
+    if (ids.length === 0) return;
+    const view = await mutateAnnotations((api, id) => api.setMessageTags(id, [...ids], [...add], [...remove]));
+    if (!view) return;
+    const wanted = new Set(ids);
+    set((s) => patchSummaries(s, (m) => (wanted.has(m.id) ? { ...m, tag_ids: withIds(m.tag_ids, add, remove) } : m)));
+  },
+
+  async addToFolder(folderId, ids) {
+    if (ids.length === 0) return;
+    const view = await mutateAnnotations((api, id) => api.addToFolder(id, folderId, [...ids]));
+    if (!view) return;
+    const wanted = new Set(ids);
+    set((s) => patchSummaries(s, (m) => (wanted.has(m.id) ? { ...m, folder_ids: withIds(m.folder_ids, [folderId], []) } : m)));
+  },
+
+  async removeFromFolder(folderId, ids) {
+    if (ids.length === 0) return;
+    const view = await mutateAnnotations((api, id) => api.removeFromFolder(id, folderId, [...ids]));
+    if (!view) return;
+    const wanted = new Set(ids);
+    set((s) => patchSummaries(s, (m) => (wanted.has(m.id) ? { ...m, folder_ids: withIds(m.folder_ids, [], [folderId]) } : m)));
+    // la vue courante est ce dossier : les messages retirés n'y correspondent plus
+    const s = get();
+    if (activeFolderId(s.activeQuery, view) === folderId) {
+      const removed = s.results.filter((m) => wanted.has(m.id)).length;
+      const results = s.results.filter((m) => !wanted.has(m.id));
+      const selectedId = s.selectedId !== null && wanted.has(s.selectedId) ? null : s.selectedId;
+      set({
+        results,
+        total: Math.max(0, s.total - removed),
+        selectedId,
+        selectedIds: s.selectedIds.filter((x) => !wanted.has(x)),
+        anchorId: selectedId,
+      });
+    }
+  },
+
+  async addSearchToFolder(folderId, query) {
+    const view = await mutateAnnotations((api, id) => api.addSearchToFolder(id, folderId, query));
+    if (!view) return;
+    // les résultats affichés sont ceux de cette requête : tous sont désormais dans le dossier
+    if (query.trim() === get().activeQuery) {
+      set((s) => patchSummaries(s, (m) => ({ ...m, folder_ids: withIds(m.folder_ids, [folderId], []) })));
+    }
+  },
+
+  async guard(p) {
+    try {
+      return await p;
+    } catch (e) {
+      get().reportError(e);
+      return undefined;
+    }
+  },
+
+  openDialog(d) {
+    set({ dialog: d, tagPicker: null });
+  },
+
+  closeDialog() {
+    set({ dialog: null });
+  },
+
+  openTagPicker(req) {
+    if (req.ids.length === 0) return;
+    set({ tagPicker: req });
+  },
+
+  closeTagPicker() {
+    set({ tagPicker: null });
+  },
+
+  async copyAddress(address) {
+    const value = address.trim();
+    if (!value) return;
+    try {
+      await (await getApi()).copyText(value);
+      get().pushToast("success", value, t("toast.copied"));
+    } catch (e) {
+      get().reportError(e);
+    }
+  },
+
+  async openLink(href) {
+    const mail = mailtoAddress(href);
+    if (mail) {
+      await get().copyAddress(mail);
+      return;
+    }
+    const url = httpUrl(href);
+    if (url) {
+      try {
+        await (await getApi()).openExternal(url);
+      } catch (e) {
+        get().reportError(e);
+      }
+      return;
+    }
+    // ancre ou lien relatif : ignoré en silence ; schéma explicite non pris en charge : signalé
+    if (href && hasExplicitScheme(href)) get().pushToast("info", t("toast.unsupportedLink"));
   },
 
   toggleReader() {
@@ -499,15 +807,51 @@ export async function connectBackendEvents(): Promise<() => void> {
     api.onMailboxUpdated((m) => useStore.getState().applyMailboxUpdate(m)),
     api.onOpenFiles((paths) => void useStore.getState().openPaths(paths)),
     api.onDropFiles((paths) => void useStore.getState().openPaths(paths)),
+    api.onMailtoRequested((address) => void useStore.getState().copyAddress(address)),
   ]);
   return () => {
     for (const off of offs) off();
   };
 }
 
+/**
+ * Exécute une mutation d'annotations sur la mailbox active et enregistre la vue retournée.
+ * Retourne null si la mailbox active a changé entre-temps (résultat ignoré). Rejette avec une AppError.
+ */
+async function mutateAnnotations(
+  fn: (api: Awaited<ReturnType<typeof getApi>>, mailboxId: string) => Promise<AnnotationsView>,
+): Promise<AnnotationsView | null> {
+  const mailboxId = useStore.getState().activeMailboxId;
+  if (!mailboxId) return null;
+  let view: AnnotationsView;
+  try {
+    view = await fn(await getApi(), mailboxId);
+  } catch (e) {
+    throw toAppError(e);
+  }
+  if (useStore.getState().activeMailboxId !== mailboxId) return null;
+  annotationsSeq++;
+  useStore.setState({ annotations: view });
+  return view;
+}
+
+/** Un tag ou dossier renommé : la requête courante qui le cite est réécrite et relancée. */
+function followRename(kind: AnnotationKind, oldName: string, newName: string) {
+  const s = useStore.getState();
+  const next = renameTermInQuery(s.activeQuery, kind, oldName, newName);
+  if (next !== null) void s.runSearch(next);
+}
+
+/** Un tag ou dossier supprimé : son terme est retiré de la requête courante. */
+function followDelete(kind: AnnotationKind, name: string) {
+  const s = useStore.getState();
+  if (queryUses(s.activeQuery, kind, name)) void s.runSearch(removeTermFromQuery(s.activeQuery, kind, name));
+}
+
 /** Réinitialise le store (tests). */
 export function resetStore() {
   searchSeq++;
   detailSeq++;
+  annotationsSeq++;
   useStore.setState(initialData());
 }

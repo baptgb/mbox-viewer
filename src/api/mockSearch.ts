@@ -3,6 +3,8 @@
 
 import { fold } from "../lib/fold";
 import { highlightText } from "../lib/highlight";
+import { systemLabel, type SystemLabel } from "../lib/labels";
+import type { AnnotationResolver } from "./mockAnnotations";
 import type { Address, MessageSummary, SearchResponse, SortOrder } from "./types";
 import type { MockMessage } from "./mockData";
 
@@ -154,14 +156,15 @@ function countIn(hay: readonly string[], tokens: readonly string[]): number {
   return tokens.reduce((n, t) => n + hay.filter((h) => h === t).length, 0);
 }
 
-const IS_LABELS: Record<string, string> = { unread: "unread", starred: "starred", important: "important" };
-const IN_LABELS: Record<string, string> = {
+// `is:` / `in:` : libellés système, noms anglais et français (comme `query/parser.rs`).
+const IS_LABELS: Record<string, SystemLabel> = { unread: "unread", starred: "starred", important: "important" };
+const IN_LABELS: Record<string, SystemLabel> = {
   inbox: "inbox",
   sent: "sent",
   drafts: "drafts",
+  draft: "drafts",
   spam: "spam",
   trash: "trash",
-  chats: "chats",
 };
 
 function startOfDay(y: number, m: number, d: number): number | null {
@@ -206,6 +209,7 @@ class Parser {
   constructor(
     private readonly tokens: Token[],
     private readonly nowSec: number,
+    private readonly ann: AnnotationResolver | null = null,
   ) {}
 
   parse(): Node {
@@ -313,6 +317,15 @@ class Parser {
       return { k: "pred", fn: (m) => containsSeq(get(m), tokens, prefix && !phrase) };
     };
     const label = (name: string): Node => ({ k: "pred", fn: (m) => m.labels.includes(name) });
+    const system = (which: SystemLabel): Node => ({
+      k: "pred",
+      fn: (m) => m.msg.summary.labels.some((l) => systemLabel(l) === which),
+    });
+    const members = (set: ReadonlySet<number> | null, unknown: string): Node => {
+      // texte de `AnnotationStore::resolve_query` (Rust), sans doublon
+      if (!set && !this.warnings.includes(unknown)) this.warnings.push(unknown);
+      return { k: "pred", fn: (m) => set?.has(m.msg.summary.id) ?? false };
+    };
 
     switch (field) {
       case "from":
@@ -337,12 +350,18 @@ class Parser {
         if (v === "attachment") return { k: "pred", fn: (m) => m.msg.summary.has_attachment };
         return warn(`Opérateur non pris en charge : « has:${value} »`);
       case "is":
-        if (v === "read") return { k: "not", item: label("unread") };
-        if (IS_LABELS[v]) return label(IS_LABELS[v] ?? v);
+        if (v === "read") return { k: "not", item: system("unread") };
+        if (IS_LABELS[v]) return system(IS_LABELS[v] ?? "unread");
         return warn(`Valeur inconnue pour « is: » : ${value}`);
-      case "in":
+      case "in": {
         if (v === "anywhere") return { k: "and", items: [] };
-        return label(IN_LABELS[v] ?? v);
+        const sys = IN_LABELS[v];
+        return sys ? system(sys) : label(v);
+      }
+      case "tag":
+        return members(this.ann?.tagMembers(value.trim()) ?? null, `Tag inconnu : "${value.trim()}"`);
+      case "folder":
+        return members(this.ann?.folderMembers(value.trim()) ?? null, `Dossier inconnu : "${value.trim()}"`);
       case "thread":
         return { k: "pred", fn: (m) => m.msg.summary.thread_id === value };
       case "before":
@@ -451,6 +470,23 @@ function indexed(m: MockMessage): Indexed {
   return idx;
 }
 
+function run(messages: readonly MockMessage[], query: string, now: number, ann: AnnotationResolver | null) {
+  const parser = new Parser(tokenize(query), Math.floor(now / 1000), ann);
+  const ast = parser.parse();
+  const hits = messages.map(indexed).filter((m) => evaluate(ast, m));
+  return { parser, ast, hits };
+}
+
+/** Ids de TOUS les messages correspondant à la requête (add_search_to_folder). */
+export function mockSearchIds(
+  messages: readonly MockMessage[],
+  query: string,
+  now: number = Date.now(),
+  ann: AnnotationResolver | null = null,
+): number[] {
+  return run(messages, query, now, ann).hits.map((h) => h.msg.summary.id);
+}
+
 export function mockSearch(
   messages: readonly MockMessage[],
   query: string,
@@ -458,13 +494,12 @@ export function mockSearch(
   limit: number,
   sort: SortOrder,
   now: number = Date.now(),
+  ann: AnnotationResolver | null = null,
 ): SearchResponse {
   const started = performance.now();
-  const parser = new Parser(tokenize(query), Math.floor(now / 1000));
-  const ast = parser.parse();
+  const { parser, ast, hits } = run(messages, query, now, ann);
   const terms = [...new Set(parser.highlight)];
 
-  const hits = messages.map(indexed).filter((m) => evaluate(ast, m));
   const byDate = (x: Indexed, y: Indexed) => (y.msg.summary.date ?? 0) - (x.msg.summary.date ?? 0) || y.msg.summary.id - x.msg.summary.id;
   if (sort === "relevance") {
     const scores = new Map(hits.map((h) => [h, score(ast, h)]));
@@ -480,6 +515,7 @@ export function mockSearch(
   const items: MessageSummary[] = hits.slice(safeOffset, safeOffset + safeLimit).map((h) => ({
     ...h.msg.summary,
     snippet: makeSnippet(h.msg.text_body ?? "", terms),
+    ...(ann ? ann.decorate(h.msg.summary.id) : { tag_ids: [], folder_ids: [] }),
   }));
   return {
     total: hits.length,

@@ -6,7 +6,8 @@
 
 mod document;
 pub mod indexer;
-mod schema;
+mod keys;
+pub mod schema;
 mod search;
 mod tokenizers;
 
@@ -20,7 +21,7 @@ use std::time::Instant;
 use serde::{Deserialize, Serialize};
 use tantivy::collector::sort_key::{SortBySimilarityScore, SortByStaticFastValue};
 use tantivy::collector::{Count, FacetCollector, TopDocs};
-use tantivy::query::{AllQuery, BooleanQuery, Occur, Query as TQuery, TermQuery};
+use tantivy::query::{AllQuery, BooleanQuery, Occur, Query as TQuery, TermQuery, TermSetQuery};
 use tantivy::schema::{Facet, IndexRecordOption};
 use tantivy::snippet::SnippetGenerator;
 use tantivy::{
@@ -32,6 +33,7 @@ use crate::mbox::{Address, ParsedMessage};
 use crate::query::Query;
 
 use self::document::{build_document, location_of, normalize_ws, stored_body, summary_of};
+use self::keys::KeyCollector;
 use self::schema::{F_DATE, F_ID, F_LABEL_FACET, Fields, build_schema};
 use self::search::{Translator, normalize_id};
 
@@ -122,6 +124,15 @@ pub struct IndexStats {
     pub num_docs: u64,
     pub date_min: Option<i64>,
     pub date_max: Option<i64>,
+}
+
+/// Résultat de [`MailboxIndex::keys_matching`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum MatchingKeys {
+    /// `(id, clé d'annotation)` de tous les messages correspondants, triés par `id`.
+    Found(Vec<(u64, String)>),
+    /// Nombre de correspondances, supérieur au plafond demandé : rien n'est collecté.
+    TooMany(u64),
 }
 
 /// Message prêt à être indexé.
@@ -283,6 +294,15 @@ impl MailboxIndex {
     }
 
     /// Compte total + adresses de la page demandée, selon l'ordre de tri.
+    ///
+    /// Pagination profonde (SRCH-8) : `TopDocs::for_doc_range` collecte les `offset + limit`
+    /// meilleurs documents puis saute les `offset` premiers ; tantivy 0.27 garde pour cela un
+    /// tampon d'au plus 2 × (`offset + limit`) entrées par segment, élagué par seuil. Le temps
+    /// reste linéaire en nombre de correspondances et la mémoire en O(`offset`) (quelques
+    /// dizaines d'octets par entrée et par segment), `offset` étant borné par
+    /// [`MailboxIndex::search`] au nombre de documents : le pire cas n'est atteint qu'en
+    /// faisant défiler la liste jusqu'au bout. Pas de pagination par curseur
+    /// (`search_after`) : inutile au défilement infini de l'UI.
     fn top_docs(
         &self,
         searcher: &Searcher,
@@ -319,6 +339,52 @@ impl MailboxIndex {
                 (n, strip(docs))
             }
         })
+    }
+
+    /// `(id, clé d'annotation)` des documents correspondant à `query`, triés par `id`.
+    fn collect_keys(&self, searcher: &Searcher, query: &dyn TQuery) -> Result<Vec<(u64, String)>> {
+        let mut pairs = searcher.search(query, &KeyCollector)?;
+        pairs.sort_unstable();
+        pairs.dedup();
+        Ok(pairs)
+    }
+
+    /// Clés d'annotation (`annotations::message_key`) des messages `ids` existants, triées par
+    /// `id` ; les ids inconnus sont ignorés.
+    pub fn keys_for_ids(&self, ids: &[u64]) -> Result<Vec<(u64, String)>> {
+        if ids.is_empty() {
+            return Ok(Vec::new());
+        }
+        let searcher = self.reader.searcher();
+        let field = self.fields.id;
+        let query = TermSetQuery::new(ids.iter().map(|id| tantivy::Term::from_field_u64(field, *id)));
+        self.collect_keys(&searcher, &query)
+    }
+
+    /// Messages portant l'une des clés d'annotation `keys` : `(id, clé)` triés par `id`. Une clé
+    /// peut désigner plusieurs messages (Message-ID dupliqué) ; une clé introuvable est absente.
+    pub fn ids_for_keys(&self, keys: &[String]) -> Result<Vec<(u64, String)>> {
+        if keys.is_empty() {
+            return Ok(Vec::new());
+        }
+        let searcher = self.reader.searcher();
+        let field = self.fields.message_key;
+        let query =
+            TermSetQuery::new(keys.iter().map(|key| tantivy::Term::from_field_text(field, key)));
+        self.collect_keys(&searcher, &query)
+    }
+
+    /// Tous les messages correspondant à `query` (sans pagination), avec leur clé
+    /// d'annotation, ou [`MatchingKeys::TooMany`] s'il y en a plus de `cap`.
+    pub fn keys_matching(&self, query: &Query, cap: usize) -> Result<MatchingKeys> {
+        let searcher = self.reader.searcher();
+        let mut translator = Translator::new(&searcher, &self.fields);
+        let tquery = translator.translate(&query.root)?;
+        let total = searcher.search(&*tquery, &Count)?;
+        if total > cap {
+            return Ok(MatchingKeys::TooMany(total as u64));
+        }
+        Ok(MatchingKeys::Found(self.collect_keys(&searcher, &*tquery)?))
     }
 
     /// Document stocké du message `id`, s'il existe.
@@ -469,9 +535,15 @@ impl IndexWriterHandle {
         Ok(())
     }
 
-    /// Commit final + attente de la fusion des segments.
+    /// Commit final + attente de la fusion des segments. En cas d'échec du commit, l'écriture
+    /// est abandonnée comme par [`IndexWriterHandle::abort`] (fichiers relâchés).
     pub fn finish(mut self) -> Result<()> {
-        self.writer.commit()?;
+        if let Err(e) = self.writer.commit() {
+            if let Err(abort) = self.abort() {
+                log::warn!("abandon de l'écriture après un commit en échec : {abort}");
+            }
+            return Err(e.into());
+        }
         self.writer.wait_merging_threads()?;
         self.reader.reload()?;
         Ok(())

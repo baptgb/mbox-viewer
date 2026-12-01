@@ -211,6 +211,22 @@ const CASES: &[(&str, &str, bool)] = &[
     ("🎉 fête", "any:fête", true),
     ("*", "ALL", true),
     ("”»", "ALL", false),
+    // --- annotations (tags, dossiers virtuels) : valeur non pliée ---
+    ("tag:Urgent", "tag:Urgent", false),
+    ("TAG:Urgent", "tag:Urgent", false),
+    ("tag:\"Client Atlas\"", "tag:\"Client Atlas\"", false),
+    ("-tag:x", "(and ALL (not tag:x))", false),
+    ("foo -tag:x", "(and any:foo (not tag:x))", false),
+    (
+        "folder:\"Factures 2026\" from:alice",
+        "(and folder:\"Factures 2026\" from:alice)",
+        false,
+    ),
+    ("folder:x has:attachment", "(and folder:x has:attachment)", false),
+    ("tag:a OR folder:b", "(or tag:a folder:b)", false),
+    ("tag:(a b)", "(and tag:a tag:b)", false),
+    ("tag:", "ALL", true),
+    ("folder:\"\"", "ALL", true),
 ];
 
 #[test]
@@ -457,6 +473,8 @@ const FUZZ_TOKENS: &[&str] = &[
     "is:",
     "in:",
     "thread:",
+    "tag:",
+    "folder:",
     "before:",
     "after:",
     "older_than:",
@@ -554,6 +572,34 @@ fn fuzz_never_panics_and_keeps_invariants() {
         // La forme lisible est toujours calculable.
         let _ = first.root.to_string();
     }
+}
+
+#[test]
+fn tag_and_folder_nodes_keep_raw_value_and_are_not_highlighted() {
+    assert_eq!(q("tag:Urgent").root, Node::Tag("Urgent".into()));
+    assert_eq!(
+        q("folder:\"  Factures 2026 \"").root,
+        Node::Folder("Factures 2026".into())
+    );
+    assert_eq!(
+        q("-folder:Archive").root,
+        Node::And(vec![
+            Node::MatchAll,
+            Node::Not(Box::new(Node::Folder("Archive".into())))
+        ])
+    );
+    let query = q("tag:\"Client Atlas\" budget folder:Factures");
+    assert_eq!(query.highlight_terms, vec!["budget".to_string()]);
+    assert!(query.warnings.is_empty());
+    let empty = q("tag:\"\"");
+    assert_eq!(empty.warnings, vec!["Valeur manquante pour tag: (ignoré)".to_string()]);
+}
+
+#[test]
+fn id_set_display_is_readable() {
+    assert_eq!(Node::IdSet(vec![3, 1, 2]).to_string(), "ids[3,1,2]");
+    assert_eq!(Node::IdSet(Vec::new()).to_string(), "ids[]");
+    assert_eq!(Node::Tag("a\"b".into()).to_string(), "tag:\"a\\\"b\"");
 }
 
 #[test]

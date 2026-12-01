@@ -306,14 +306,19 @@ impl Parser<'_> {
                     }
                 })
             }
-            Op::Thread => {
-                let id = value.raw().trim();
-                if id.is_empty() {
+            Op::Thread | Op::Tag | Op::Folder => {
+                let raw = value.raw().trim();
+                if raw.is_empty() {
                     self.warnings
-                        .push("Valeur manquante pour thread: (ignoré)".into());
+                        .push(format!("Valeur manquante pour {}: (ignoré)", op.name()));
                     return None;
                 }
-                Some(Node::Thread(id.to_string()))
+                let raw = raw.to_string();
+                Some(match op {
+                    Op::Tag => Node::Tag(raw),
+                    Op::Folder => Node::Folder(raw),
+                    _ => Node::Thread(raw),
+                })
             }
         }
     }

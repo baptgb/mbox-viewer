@@ -5,6 +5,8 @@ import { fold } from "./fold";
 
 export type SystemLabel = "inbox" | "starred" | "important" | "sent" | "drafts" | "unread" | "spam" | "trash";
 
+// Miroir des tables `UNREAD`, `STARRED`, `INBOX`, `SENT`, `DRAFTS`, `SPAM`, `TRASH`, `IMPORTANT` de
+// src-tauri/src/query/parser.rs (noms anglais et français des libellés Gmail), clés pliées.
 const SYSTEM: Record<string, SystemLabel> = {
   inbox: "inbox",
   "boite de reception": "inbox",
@@ -12,8 +14,10 @@ const SYSTEM: Record<string, SystemLabel> = {
   suivis: "starred",
   important: "important",
   sent: "sent",
+  envoyes: "sent",
   "messages envoyes": "sent",
   drafts: "drafts",
+  draft: "drafts",
   brouillons: "drafts",
   unread: "unread",
   "non lus": "unread",
@@ -24,8 +28,15 @@ const SYSTEM: Record<string, SystemLabel> = {
 
 const ORDER: SystemLabel[] = ["inbox", "starred", "important", "sent", "drafts", "unread", "spam", "trash"];
 
-/** Libellés techniques sans intérêt en puce dans la liste. */
-const HIDDEN_IN_ROW = new Set(["opened", "archived", "ouverts", "archives", "category personal", "categorie personnel"]);
+/** Libellés techniques de Gmail (état « ouvert ») : masqués partout. */
+const TECHNICAL = new Set(["opened", "ouverts"]);
+/** Libellés sans intérêt en puce dans la liste. */
+const HIDDEN_IN_ROW = new Set([...TECHNICAL, "archived", "archives", "category personal", "categorie personnel"]);
+
+/** Libellé purement technique (« Opened ») : jamais affiché. */
+export function isHiddenLabel(label: string): boolean {
+  return TECHNICAL.has(fold(label).trim());
+}
 
 export function systemLabel(label: string): SystemLabel | null {
   return SYSTEM[fold(label).trim()] ?? null;
@@ -42,9 +53,14 @@ export function sortLabels(labels: readonly LabelCount[]): LabelCount[] {
   });
 }
 
+/** Libellés de la barre latérale : ordre système puis alphabétique, sans les libellés techniques. */
+export function sidebarLabels(labels: readonly LabelCount[]): LabelCount[] {
+  return sortLabels(labels.filter((l) => !isHiddenLabel(l.label)));
+}
+
 /** Libellés à afficher en puce sur une ligne de la liste ou dans l'en-tête d'un message. */
 export function chipLabels(labels: readonly string[]): string[] {
-  return labels.filter((l) => !systemLabel(l) && !HIDDEN_IN_ROW.has(fold(l)));
+  return labels.filter((l) => !systemLabel(l) && !HIDDEN_IN_ROW.has(fold(l).trim()));
 }
 
 export function hasSystemLabel(labels: readonly string[], which: SystemLabel): boolean {

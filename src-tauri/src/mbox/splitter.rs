@@ -16,6 +16,11 @@
 //! devant elle (elle peut suivre un BOM UTF-8 ou du texte parasite en début de fichier) ;
 //! toutes les suivantes l'exigent.
 //!
+//! Messages démesurés (MBX-8) : seuls les [`MAX_MESSAGE_BYTES`] premiers octets d'un message
+//! sont conservés dans `bytes` (`offset`/`length` restent exacts) ; au-delà, la fin du message est
+//! cherchée sans accumuler ses octets (fenêtre glissante), la mémoire reste bornée.
+//! [`RawMessage::is_truncated`] le signale.
+//!
 //! Le fichier est lu par blocs dans un tampon (pas de mmap) : si le fichier rapetisse pendant
 //! la lecture (écrasé, synchronisé, volume débranché), l'itérateur renvoie une erreur
 //! d'entrée/sortie au lieu de tuer le processus (SIGBUS). La lecture s'arrête à la taille
@@ -36,6 +41,11 @@ const UTF8_BOM: &[u8] = b"\xEF\xBB\xBF";
 const ENVELOPE_LOOKAHEAD: usize = ENVELOPE_PREFIX.len() + MAX_ENVELOPE_LINE + 2;
 /// Taille d'une lecture dans le fichier.
 const DEFAULT_CHUNK_BYTES: usize = 4 * 1024 * 1024;
+/// Octets d'un message conservés au plus dans [`RawMessage::bytes`] (en-têtes et début du corps).
+pub const MAX_MESSAGE_BYTES: usize = 64 * 1024 * 1024;
+/// Octets conservés avant le point de reprise de la recherche d'enveloppe quand un message
+/// démesuré n'est plus accumulé (contexte de la ligne précédente et des en-têtes de partie).
+const SPILL_WINDOW: usize = 64 * 1024;
 
 /// Message brut tel que découpé dans le fichier.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -48,8 +58,15 @@ pub struct RawMessage {
     pub length: u64,
     /// Contenu de la ligne d'enveloppe après `From ` (sans fin de ligne), si présente.
     pub from_line: Option<String>,
-    /// Octets bruts du message (`file[offset..offset+length]`).
+    /// Octets bruts du message : `file[offset..offset+min(length, MAX_MESSAGE_BYTES)]`.
     pub bytes: Vec<u8>,
+}
+
+impl RawMessage {
+    /// `bytes` ne contient que le début du message (message de plus de [`MAX_MESSAGE_BYTES`]).
+    pub fn is_truncated(&self) -> bool {
+        (self.bytes.len() as u64) < self.length
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -75,6 +92,10 @@ pub struct MboxSplitter {
     /// Début, dans `buf`, des octets non encore consommés.
     pos: usize,
     chunk: usize,
+    /// Octets conservés au plus par message ([`MAX_MESSAGE_BYTES`]).
+    max_message: usize,
+    /// Fenêtre conservée pendant la recherche de la fin d'un message démesuré.
+    window: usize,
     state: State,
     next_index: u64,
     bytes_read: u64,
@@ -105,6 +126,8 @@ impl MboxSplitter {
             buf_base: 0,
             pos: 0,
             chunk: DEFAULT_CHUNK_BYTES,
+            max_message: MAX_MESSAGE_BYTES,
+            window: SPILL_WINDOW,
             state: State::Start,
             next_index: 0,
             bytes_read: 0,
@@ -115,6 +138,14 @@ impl MboxSplitter {
     #[cfg(test)]
     fn with_chunk_size(mut self, chunk: usize) -> Self {
         self.chunk = chunk.max(1);
+        self
+    }
+
+    /// Limites réduites des messages démesurés (tests).
+    #[cfg(test)]
+    fn with_message_limits(mut self, max_message: usize, window: usize) -> Self {
+        self.max_message = max_message;
+        self.window = window.max(4);
         self
     }
 
@@ -212,15 +243,36 @@ impl MboxSplitter {
         }
     }
 
-    /// Fin (relative à `pos`) du message qui commence en `pos`.
-    fn find_message_end(&mut self) -> Result<usize> {
+    /// Fin (relative à `pos` au retour) du message qui commence en `pos` à l'appel.
+    ///
+    /// Message démesuré : dès que plus de `max_message` octets sont en attente, leur début est
+    /// copié (`Some(head)`) puis le tampon n'en garde qu'une fenêtre avant le point de reprise
+    /// (`pos` avance) ; les frontières MIME déclarées dans `head` restent prises en compte.
+    fn find_message_end(&mut self) -> Result<(usize, Option<Vec<u8>>)> {
         let mut from = 1usize;
+        let mut head: Option<Vec<u8>> = None;
         loop {
-            match find_line_start_envelope(self.pending(), from, Some(0), self.complete()) {
-                Search::Found(p) => return Ok(p),
-                Search::Missing => return Ok(self.pending().len()),
+            let search = find_line_start_envelope_with(
+                self.pending(),
+                from,
+                Some(0),
+                self.complete(),
+                head.as_deref().unwrap_or_default(),
+            );
+            match search {
+                Search::Found(p) => return Ok((p, head)),
+                Search::Missing => return Ok((self.pending().len(), head)),
                 Search::Incomplete { resume } => {
                     from = resume;
+                    let oversized = head.is_some() || self.pending().len() > self.max_message;
+                    if oversized && resume > self.window.saturating_mul(2) {
+                        if head.is_none() {
+                            head = self.pending().get(..self.max_message).map(<[u8]>::to_vec);
+                        }
+                        let skip = resume - self.window;
+                        self.pos += skip;
+                        from -= skip;
+                    }
                     self.fill()?;
                 }
             }
@@ -238,13 +290,20 @@ impl MboxSplitter {
         if self.state == State::Done {
             return Ok(None);
         }
-        let end = self.find_message_end()?;
-        let bytes = self.pending().get(..end).unwrap_or_default().to_vec();
         let offset = self.buf_base + self.pos as u64;
+        let (end, head) = self.find_message_end()?;
+        let end_offset = self.buf_base + self.pos as u64 + end as u64;
+        let bytes = match head {
+            Some(head) => head,
+            None => {
+                let kept = end.min(self.max_message);
+                self.pending().get(..kept).unwrap_or_default().to_vec()
+            }
+        };
         let message = RawMessage {
             index: self.next_index,
             offset,
-            length: bytes.len() as u64,
+            length: end_offset - offset,
             from_line: envelope_line(&bytes),
             bytes,
         };
@@ -370,6 +429,18 @@ fn find_line_start_envelope(
     message_start: Option<usize>,
     complete: bool,
 ) -> Search {
+    find_line_start_envelope_with(data, from, message_start, complete, &[])
+}
+
+/// [`find_line_start_envelope`], où `declared` (début d'un message démesuré qui n'est plus dans
+/// `data`) compte aussi pour les déclarations `boundary=`.
+fn find_line_start_envelope_with(
+    data: &[u8],
+    from: usize,
+    message_start: Option<usize>,
+    complete: bool,
+    declared: &[u8],
+) -> Search {
     let finder = memmem::Finder::new(b"\nFrom ");
     // Le `\n` qui précède la ligne peut se trouver juste avant `from`.
     let mut search = from.saturating_sub(1);
@@ -400,7 +471,7 @@ fn find_line_start_envelope(
                 Some(start) => {
                     line_before_is_blank(data, newline)
                         && is_envelope_at(data, candidate)
-                        && !follows_mime_part_headers(data, start, newline)
+                        && !follows_mime_part_headers(data, start, newline, declared)
                 }
             };
         if accepted {
@@ -431,7 +502,12 @@ const MAX_PART_HEADER_LINES: usize = 64;
 /// (`--frontière`, non fermante, déclarée par `boundary=` dans le message commençant en
 /// `message_start`) et d'éventuels en-têtes de partie ? Alors ce qui suit est le contenu de
 /// la partie, pas une nouvelle enveloppe.
-fn follows_mime_part_headers(data: &[u8], message_start: usize, newline: usize) -> bool {
+fn follows_mime_part_headers(
+    data: &[u8],
+    message_start: usize,
+    newline: usize,
+    declared: &[u8],
+) -> bool {
     let Some(region) = data.get(message_start..newline) else {
         return false;
     };
@@ -450,7 +526,8 @@ fn follows_mime_part_headers(data: &[u8], message_start: usize, newline: usize) 
                 && !token.ends_with(b"--")
                 && !token.iter().any(u8::is_ascii_whitespace);
             return is_delimiter
-                && boundary_is_declared(region.get(..line_start).unwrap_or_default(), token);
+                && (boundary_is_declared(region.get(..line_start).unwrap_or_default(), token)
+                    || boundary_is_declared(declared, token));
         }
         let is_header = line.first().is_some_and(|b| *b == b' ' || *b == b'\t')
             || line.iter().position(|b| *b == b':').is_some_and(|colon| {
@@ -768,6 +845,75 @@ mod tests {
     }
 
     #[test]
+    fn oversized_messages_keep_their_head_and_exact_positions() {
+        const MAX: usize = 1_000;
+        const WINDOW: usize = 64;
+        let mut data = format!("{ENV_A}Subject: gros\n\n").into_bytes();
+        for i in 0..2_000 {
+            data.extend_from_slice(format!("ligne {i} du corps démesuré\n").as_bytes());
+        }
+        // Ligne `From ` sans ligne vide avant (pas une enveloppe), loin dans le message.
+        data.extend_from_slice(format!("From x Mon Jan  1 10:00:00 2024\n\n{ENV_B}Subject: b\n\nb\n").as_bytes());
+        data.extend_from_slice(format!("\n{ENV_A}Subject: c\n\n").as_bytes());
+        data.extend(std::iter::repeat_n(b'z', 5_000));
+        let expected = split_mbox_bytes(&data);
+        assert_eq!(expected.len(), 3);
+        let mut file = tempfile::NamedTempFile::new().expect("tempfile");
+        file.write_all(&data).expect("write");
+        file.flush().expect("flush");
+        for chunk in [5, 64, ENVELOPE_LOOKAHEAD + 7, 3_000, DEFAULT_CHUNK_BYTES] {
+            let messages: Vec<RawMessage> = MboxSplitter::open(file.path())
+                .expect("open")
+                .with_chunk_size(chunk)
+                .with_message_limits(MAX, WINDOW)
+                .collect::<Result<Vec<_>>>()
+                .expect("messages");
+            let positions: Vec<(u64, u64)> = messages.iter().map(|m| (m.offset, m.length)).collect();
+            assert_eq!(positions, expected, "bloc de {chunk} octets");
+            for m in &messages {
+                let start = m.offset as usize;
+                let kept = (m.length as usize).min(MAX);
+                assert_eq!(m.bytes, &data[start..start + kept], "bloc de {chunk} octets");
+                assert_eq!(m.is_truncated(), m.length as usize > MAX);
+            }
+            assert!(messages[0].is_truncated() && !messages[1].is_truncated());
+            assert!(messages[2].is_truncated());
+            assert_eq!(messages[0].from_line.as_deref(), Some(ENV_A[5..].trim_end()));
+        }
+    }
+
+    #[test]
+    fn oversized_message_keeps_mime_boundaries_declared_in_its_head() {
+        // Patch joint en clair après une frontière déclarée dans les en-têtes, très loin dans
+        // un message démesuré : la ligne `From ` qui suit les en-têtes de partie n'est pas une
+        // enveloppe, même quand la déclaration a quitté la fenêtre de recherche.
+        let mut data = format!(
+            "{ENV_A}Content-Type: multipart/mixed; boundary=\"XYZ\"\n\n--XYZ\nContent-Type: text/plain\n\n"
+        )
+        .into_bytes();
+        data.extend(std::iter::repeat_n(b'a', 10_000));
+        data.extend_from_slice(
+            format!("\n--XYZ\nContent-Type: text/x-patch\n\n{ENV_B}Subject: patch\n\n--XYZ--\n\n{ENV_B}Subject: b\n\nb\n")
+                .as_bytes(),
+        );
+        let expected = split_mbox_bytes(&data);
+        assert_eq!(expected.len(), 2);
+        let mut file = tempfile::NamedTempFile::new().expect("tempfile");
+        file.write_all(&data).expect("write");
+        file.flush().expect("flush");
+        for chunk in [7, 512] {
+            let positions: Vec<(u64, u64)> = MboxSplitter::open(file.path())
+                .expect("open")
+                .with_chunk_size(chunk)
+                .with_message_limits(500, 64)
+                .map(|m| m.map(|m| (m.offset, m.length)))
+                .collect::<Result<Vec<_>>>()
+                .expect("messages");
+            assert_eq!(positions, expected, "bloc de {chunk} octets");
+        }
+    }
+
+    #[test]
     fn long_leading_garbage_is_skipped_without_buffering_it() {
         let mut data = "parasite sans enveloppe\n".repeat(20_000).into_bytes();
         let garbage = data.len() as u64;
@@ -953,6 +1099,7 @@ mod tests {
             ("bom.mbox", 1),
             ("no-final-newline.mbox", 2),
             ("envelope-variants.mbox", 4),
+            ("thunderbird-expunged.mbox", 5),
             ("gmail-takeout-sample.mbox", 30),
         ];
         for (name, count) in expected {

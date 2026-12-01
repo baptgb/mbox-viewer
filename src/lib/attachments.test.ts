@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Attachment, InlineImage } from "../api/types";
-import { isDisplayedInline, safeFileName, visibleAttachments } from "./attachments";
+import { displayFileName, isDisplayedInline, safeFileName, visibleAttachments } from "./attachments";
 
 const att = (over: Partial<Attachment>): Attachment => ({
   index: 0,
@@ -64,5 +64,14 @@ describe("safeFileName", () => {
     const long = safeFileName(`${"é".repeat(300)}.pdf`, "f");
     expect(long.length).toBeLessThanOrEqual(200);
     expect(long.endsWith(".pdf")).toBe(true);
+  });
+});
+
+describe("displayFileName", () => {
+  it("remplace les caractères de contrôle et de direction (bidi)", () => {
+    expect(displayFileName("facture‮fdp.exe")).toBe("facture_fdp.exe");
+    expect(displayFileName("a\u0000b‏c⁦d")).toBe("a_b_c_d");
+    expect(displayFileName("  Rapport été.pdf ")).toBe("Rapport été.pdf");
+    expect(displayFileName(null)).toBe("");
   });
 });

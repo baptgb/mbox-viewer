@@ -32,6 +32,7 @@ Ne les modifiez pas à la main : changez le générateur puis régénérez (les 
 | `leading-garbage.mbox` | 2 | texte parasite avant la première enveloppe (ignoré) |
 | `bom.mbox` | 1 | BOM UTF-8 avant la première enveloppe (ignoré) |
 | `no-final-newline.mbox` | 2 | dernier message sans saut de ligne final |
+| `thunderbird-expunged.mbox` | 5 | dossier Thunderbird non compacté : `X-Mozilla-Status` avec le bit `0x0008` (messages 1 et 3, dont un en-tête en minuscules terminé par `\r`) → non indexés, ids 0, 2, 4 conservés ; `X-Mozilla-Status2` ignoré ; valeur non hexadécimale → conservé |
 | `envelope-variants.mbox` | 4 | enveloppes Gmail Takeout (`+0000` avant l'année), Thunderbird (`From - …`), `MAILER-DAEMON`, classique (`Sat Jan  3 01:05:34 1996`) ; aucun en-tête `Date` → date d'enveloppe |
 
 ## `gmail-takeout-sample.mbox` — échantillon réaliste (30 messages)

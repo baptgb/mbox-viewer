@@ -45,8 +45,9 @@ function click(el: Element, init: MouseEventInit = {}, type = "click"): MouseEve
 }
 
 describe("HtmlBody", () => {
-  it("ouvre les liens http(s)/mailto via l'API et bloque tout autre schéma et toute navigation", async () => {
+  it("ouvre les liens http(s) via l'API, copie les mailto: et bloque tout autre schéma et toute navigation", async () => {
     const open = vi.spyOn(mockApi, "openExternal").mockResolvedValue();
+    const copy = vi.spyOn(mockApi, "copyText").mockResolvedValue();
     const { frame, doc } = mountHtmlBody(
       `<a id="web" href="https://example.com/x"><span id="inner">lien</span></a>` +
         `<a id="js" href="javascript:alert(1)">js</a><a id="mail" href="mailto:a@b.c">mail</a>` +
@@ -64,8 +65,11 @@ describe("HtmlBody", () => {
     // clic du milieu
     expect(click(doc.getElementById("web") as Element, { button: 1 }, "auxclick").defaultPrevented).toBe(true);
 
-    await waitFor(() => expect(open).toHaveBeenCalledTimes(3));
-    expect(open.mock.calls.map((c) => c[0])).toEqual(["https://example.com/x", "mailto:a@b.c", "https://example.com/x"]);
+    await waitFor(() => expect(open).toHaveBeenCalledTimes(2));
+    expect(open.mock.calls.map((c) => c[0])).toEqual(["https://example.com/x", "https://example.com/x"]);
+    // mailto: → adresse copiée (archive en lecture seule) ; javascript: → toast
+    await waitFor(() => expect(copy).toHaveBeenCalledWith("a@b.c"));
+    expect(useStore.getState().toasts.some((x) => x.message === "Ce type de lien ne peut pas être ouvert depuis l'application.")).toBe(true);
   });
 
   it("relaie les raccourcis clavier pressés dans l'iframe vers la fenêtre", () => {
@@ -417,17 +421,42 @@ describe("pièces jointes", () => {
     expect(names).toEqual(["facture.pdf", "photo.jpg"]);
   });
 
-  it("« Enregistrer » ne propose qu'un nom de base assaini", async () => {
-    patchDetail((d) => ({
-      ...d,
-      attachments: [attachment({ index: 0, filename: "/Users/Shared/../../Applications/Utilities/x.command" })],
-    }));
-    const pick = vi.spyOn(mockApi, "pickSavePath").mockResolvedValue(null);
+  it("« Enregistrer » délègue le dialogue au backend et affiche le chemin écrit", async () => {
+    const save = vi.spyOn(mockApi, "saveAttachment").mockResolvedValue("/Users/camille/Downloads/x.command");
+    await initStore();
+    render(<MessageView />);
+    await openFirst("annecy has:attachment");
+    fireEvent.click(screen.getAllByRole("button", { name: /^Enregistrer… / })[0] as HTMLElement);
+    await waitFor(() => expect(save).toHaveBeenCalledWith(useStore.getState().activeMailboxId, useStore.getState().openId, 0));
+    await waitFor(() => expect(useStore.getState().toasts.slice(-1)[0]).toMatchObject({ kind: "success", message: "/Users/camille/Downloads/x.command" }));
+  });
+
+  it("« Enregistrer » annulé (null) : aucun toast", async () => {
+    vi.spyOn(mockApi, "saveAttachment").mockResolvedValue(null);
+    await initStore();
+    render(<MessageView />);
+    await openFirst("annecy has:attachment");
+    fireEvent.click(screen.getAllByRole("button", { name: /^Enregistrer… / })[0] as HTMLElement);
+    await act(async () => {});
+    expect(useStore.getState().toasts).toEqual([]);
+  });
+
+  it("une pièce jointe avec Content-ID mais is_inline=false est listée (facture style Apple Mail)", async () => {
+    await initStore();
+    render(<MessageView />);
+    await openFirst("subject:facture");
+    const att = useStore.getState().detail?.attachments[0];
+    expect(att?.content_id).not.toBeNull();
+    expect(att?.is_inline).toBe(false);
+    expect(screen.getAllByTestId("attachment").map((li) => li.textContent)).toEqual([expect.stringContaining("Facture_2024-118.pdf")]);
+  });
+
+  it("affiche le nom de pièce jointe assaini (contrôles et bidi remplacés)", async () => {
+    patchDetail((d) => ({ ...d, attachments: [attachment({ index: 0, filename: "facture\u202Efdp.exe" })] }));
     await initStore();
     render(<MessageView />);
     await openFirst("subject:migration");
-    fireEvent.click(screen.getByRole("button", { name: /^Enregistrer… / }));
-    await waitFor(() => expect(pick).toHaveBeenCalledWith("x.command"));
+    expect(screen.getByTestId("attachment").querySelector(".att-name")?.textContent).toBe("facture_fdp.exe");
   });
 });
 

@@ -152,3 +152,35 @@ export const ImageIcon = (p: IconProps) => (
     <path d="M14 11 10.5 7.5 4 13" />
   </Svg>
 );
+export const FolderIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M2 4.5a1 1 0 0 1 1-1h3.2l1.4 1.5H13a1 1 0 0 1 1 1V12a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1z" />
+  </Svg>
+);
+export const FolderPlusIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M2 4.5a1 1 0 0 1 1-1h3.2l1.4 1.5H13a1 1 0 0 1 1 1V12a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1z" />
+    <path d="M8 7.2v3.6M6.2 9h3.6" />
+  </Svg>
+);
+export const CopyIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <rect x="5.5" y="5.5" width="8" height="8" rx="1.5" />
+    <path d="M10.5 5.5V4a1.5 1.5 0 0 0-1.5-1.5H4A1.5 1.5 0 0 0 2.5 4v5A1.5 1.5 0 0 0 4 10.5h1.5" />
+  </Svg>
+);
+export const CheckIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M3.5 8.5 6.5 11.5 12.5 4.5" />
+  </Svg>
+);
+export const DashIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M4 8h8" />
+  </Svg>
+);
+export const ChevronRightIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M6 4l4 4-4 4" />
+  </Svg>
+);

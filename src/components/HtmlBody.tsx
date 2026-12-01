@@ -1,8 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { getApi, type InlineImage } from "../api";
+import type { InlineImage } from "../api";
 import { t } from "../i18n";
 import { createHeightTracker, measureContentHeight } from "../lib/autoHeight";
-import { externalUrl } from "../lib/linkify";
 import { buildSrcDoc, sanitizeEmailHtml } from "../lib/sanitize";
 import { useStore } from "../store";
 
@@ -33,8 +32,8 @@ function linkFromEvent(e: Event): Element | null {
  * ne peut s'exécuter dans l'iframe (DOMPurify + CSP `script-src 'none'` + sandbox).
  *
  * - `allow-same-origin` : la page parente mesure le contenu et pose ses écouteurs dans l'iframe.
- * - Liens : ouverts dans le navigateur / client mail par défaut (http, https, mailto uniquement),
- *   jamais dans l'iframe. Chromium (WebView2, mode navigateur) exécute les écouteurs posés par la
+ * - Liens : http(s) ouverts dans le navigateur par défaut, `mailto:` → adresse copiée (archive en
+ *   lecture seule), autres schémas refusés avec un toast ; jamais de navigation dans l'iframe. Chromium (WebView2, mode navigateur) exécute les écouteurs posés par la
  *   page parente : le clic est intercepté ici. WebKit (WKWebView, macOS) ne les exécute PAS dans
  *   un document sans scripts : le lien (`target=_blank`, `<base target>`) produit alors une demande
  *   de nouvelle fenêtre, d'où `allow-popups` (sans `allow-popups-to-escape-sandbox`), que le
@@ -92,16 +91,12 @@ export function HtmlBody({ html, inlineImages, allowRemote, onBlocked }: Props) 
       e.preventDefault();
       // Attribut brut, pas `.href` : une URL relative ou une ancre serait résolue contre l'URL de
       // l'application (http://tauri.localhost/ sous Windows) et ouverte dans le navigateur.
-      const url = externalUrl(link.getAttribute("href"));
-      if (!url) return;
-      void (async () => {
-        try {
-          await (await getApi()).openExternal(url);
-        } catch (err) {
-          useStore.getState().reportError(err);
-        }
-      })();
+      void useStore.getState().openLink(link.getAttribute("href"));
     };
+    // Liens mailto: : le clic copie l'adresse, l'infobulle l'annonce.
+    for (const a of Array.from(doc.querySelectorAll("a[href]"))) {
+      if (/^\s*mailto:/i.test(a.getAttribute("href") ?? "")) a.setAttribute("title", t("reader.mailtoHint"));
+    }
     doc.addEventListener("click", onLinkClick);
     doc.addEventListener("auxclick", onLinkClick);
 

@@ -35,11 +35,6 @@ export interface Api {
 
   /** Dialogue natif de sélection de fichiers .mbox ; [] si annulé. */
   pickMboxFiles(): Promise<string[]>;
-  /**
-   * Dialogue natif « Enregistrer sous », ouvert dans le dossier Téléchargements ; null si annulé.
-   * `defaultFileName` doit être un nom de base déjà assaini (voir `safeFileName`).
-   */
-  pickSavePath(defaultFileName: string): Promise<string | null>;
   /** Ouvre une URL http(s)/mailto dans le navigateur ou le client mail par défaut. */
   openExternal(url: string): Promise<void>;
 

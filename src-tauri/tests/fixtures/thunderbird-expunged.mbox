@@ -1,0 +1,39 @@
+From - Mon Jan 01 00:00:00 2024
+X-Mozilla-Status: 0001
+X-Mozilla-Status2: 00800008
+From: Gardé <garde@example.com>
+Subject: Conservé lu
+Message-ID: <tb-0@example.com>
+
+Zéro : conservé (X-Mozilla-Status2 n'est pas X-Mozilla-Status).
+
+From - Tue Jan 02 00:00:00 2024
+X-Mozilla-Status: 0009
+From: Supprimé <supprime@example.com>
+Subject: Supprimé lu
+Message-ID: <tb-1@example.com>
+
+Un : supprimé (expunged + lu), mot-clé fantomedisparu.
+
+From - Wed Jan 03 00:00:00 2024
+From: Sans statut <sans@example.com>
+Subject: Sans statut
+Message-ID: <tb-2@example.com>
+
+Deux : pas d'en-tête Mozilla, conservé.
+
+From - Thu Jan 04 00:00:00 2024
+x-mozilla-status:   0008
+From: Supprimé <supprime@example.com>
+Subject: Supprimé non lu
+Message-ID: <tb-3@example.com>
+
+Trois : supprimé (en-tête en minuscules), mot-clé fantomedisparu.
+
+From - Fri Jan 05 00:00:00 2024
+X-Mozilla-Status: zz08
+From: Invalide <invalide@example.com>
+Subject: Statut invalide
+Message-ID: <tb-4@example.com>
+
+Quatre : valeur illisible, conservé.

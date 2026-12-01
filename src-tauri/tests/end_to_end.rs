@@ -118,7 +118,13 @@ fn open_index_search_read_and_download_attachment() {
     let (_, bytes) = state.attachment(id, 2, 0).expect("attachment");
     assert!(bytes.starts_with(b"%PDF"));
     let dest = tmp.path().join("budget.pdf");
-    state.save_attachment(id, 2, 0, &dest).expect("save_attachment");
+    let written = state
+        .save_attachment(id, 2, 0, |name| {
+            assert_eq!(name, "budget-atlas-2024.pdf");
+            Some(dest.clone())
+        })
+        .expect("save_attachment");
+    assert_eq!(written.as_deref(), Some(dest.as_path()));
     assert_eq!(std::fs::read(&dest).expect("read"), bytes);
     let raw = state.raw_message(id, 2).expect("raw");
     assert!(raw.starts_with("From "));

@@ -27,6 +27,8 @@ pub(super) enum Op {
     Larger,
     Smaller,
     Thread,
+    Tag,
+    Folder,
 }
 
 impl Op {
@@ -51,6 +53,8 @@ impl Op {
             "larger" => Op::Larger,
             "smaller" => Op::Smaller,
             "thread" => Op::Thread,
+            "tag" => Op::Tag,
+            "folder" => Op::Folder,
             _ => return None,
         })
     }
@@ -69,6 +73,8 @@ impl Op {
             Op::Larger => "larger",
             Op::Smaller => "smaller",
             Op::Thread => "thread",
+            Op::Tag => "tag",
+            Op::Folder => "folder",
         }
     }
 }

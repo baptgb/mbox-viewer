@@ -78,7 +78,7 @@ export interface Suggestion {
   count: number;
 }
 
-export type IndexingPhase = "scanning" | "indexing" | "committing" | "done" | "cancelled" | "failed";
+export type IndexingPhase = "queued" | "scanning" | "indexing" | "committing" | "done" | "cancelled" | "failed";
 
 export interface IndexingProgress {
   mailbox_id: string;

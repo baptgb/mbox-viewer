@@ -4,9 +4,8 @@
 
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import { downloadDir, join } from "@tauri-apps/api/path";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
-import { open, save } from "@tauri-apps/plugin-dialog";
+import { open } from "@tauri-apps/plugin-dialog";
 import { writeText } from "@tauri-apps/plugin-clipboard-manager";
 import { openUrl } from "@tauri-apps/plugin-opener";
 
@@ -46,18 +45,6 @@ export const tauriApi: Api = {
     });
     if (!result) return [];
     return Array.isArray(result) ? result : [result];
-  },
-  async pickSavePath(defaultFileName) {
-    // Le dialogue s'ouvre dans le dossier du chemin par défaut : on le fixe nous-mêmes
-    // (Téléchargements) plutôt que de laisser un nom de fichier venu de l'email le choisir.
-    let defaultPath = defaultFileName;
-    try {
-      defaultPath = await join(await downloadDir(), defaultFileName);
-    } catch {
-      // dossier Téléchargements introuvable : le dialogue choisit son dossier par défaut
-    }
-    const result = await save({ defaultPath });
-    return result ?? null;
   },
   openExternal: (url) => openUrl(url),
 
