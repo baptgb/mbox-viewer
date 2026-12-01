@@ -124,6 +124,8 @@ const fr = {
   "reader.htmlTitle": "Contenu du message",
   "reader.sourceLoading": "Chargement de la source…",
   "reader.attachment": "Pièce jointe",
+  "reader.htmlTooLarge": "Ce message HTML est très volumineux ({size}) : sa version texte est affichée pour garder l'application réactive.",
+  "reader.showHtmlAnyway": "Afficher le HTML (peut être lent)",
 
   "welcome.title": "Ouvrez une archive mail",
   "welcome.body":
@@ -317,6 +319,8 @@ const en: Record<MessageKey, string> = {
   "reader.htmlTitle": "Message content",
   "reader.sourceLoading": "Loading original…",
   "reader.attachment": "Attachment",
+  "reader.htmlTooLarge": "This HTML message is very large ({size}): its text version is shown to keep the app responsive.",
+  "reader.showHtmlAnyway": "Show HTML (may be slow)",
 
   "welcome.title": "Open a mail archive",
   "welcome.body":

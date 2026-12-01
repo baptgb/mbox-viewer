@@ -4,8 +4,10 @@
 
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
+import { downloadDir, join } from "@tauri-apps/api/path";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { open, save } from "@tauri-apps/plugin-dialog";
+import { openUrl } from "@tauri-apps/plugin-opener";
 
 import type { Api } from "./index";
 import {
@@ -44,9 +46,18 @@ export const tauriApi: Api = {
     return Array.isArray(result) ? result : [result];
   },
   async pickSavePath(defaultFileName) {
-    const result = await save({ defaultPath: defaultFileName });
+    // Le dialogue s'ouvre dans le dossier du chemin par défaut : on le fixe nous-mêmes
+    // (Téléchargements) plutôt que de laisser un nom de fichier venu de l'email le choisir.
+    let defaultPath = defaultFileName;
+    try {
+      defaultPath = await join(await downloadDir(), defaultFileName);
+    } catch {
+      // dossier Téléchargements introuvable : le dialogue choisit son dossier par défaut
+    }
+    const result = await save({ defaultPath });
     return result ?? null;
   },
+  openExternal: (url) => openUrl(url),
 
   onIndexingProgress: (cb) => listen<IndexingProgress>(EVENTS.indexingProgress, (e) => cb(e.payload)),
   onMailboxUpdated: (cb) => listen<MailboxInfo>(EVENTS.mailboxUpdated, (e) => cb(e.payload)),
@@ -54,5 +65,13 @@ export const tauriApi: Api = {
   onDropFiles: (cb) =>
     getCurrentWebview().onDragDropEvent((event) => {
       if (event.payload.type === "drop") cb(event.payload.paths);
+    }),
+  // Le glisser-déposer natif de Tauri intercepte les fichiers : la page ne reçoit pas les
+  // événements HTML5 dragenter/dragleave, seul cet événement permet un retour visuel.
+  onDragHover: (cb) =>
+    getCurrentWebview().onDragDropEvent((event) => {
+      const type = event.payload.type;
+      if (type === "enter" || type === "over") cb(true);
+      else cb(false);
     }),
 };

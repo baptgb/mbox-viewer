@@ -40,6 +40,9 @@ interface Seed {
 
 const a = (name: string | null, address: string): Address => ({ name, address });
 
+/** Échappement de `html_escape::encode_text` (backend) : & < > uniquement. */
+const escapeText = (s: string): string => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
 const ME = a("Camille Martin", "camille.martin@gmail.com");
 const JULIEN = a("Julien Moreau", "julien.moreau@atelier-nord.fr");
 const SOPHIE = a("Sophie Bernard", "sophie.bernard@atelier-nord.fr");
@@ -485,7 +488,7 @@ Sophie`,
     subject: "Atlas : point budget (confidentiel)",
     hoursAgo: 18 * 24,
     labels: ["Inbox", "Opened", "Projets/Atlas", "Important", "Starred"],
-    text: "Ci-joint le budget prévisionnel 2027. Merci de ne pas le diffuser au-delà de l'équipe projet.",
+    text: "Ci-joint le budget prévisionnel 2027 (R&D comprise). Merci de ne pas le diffuser au-delà de l'équipe projet.",
     attachments: [{ filename: "Budget_Atlas_2027.xlsx", mime: XLSX, size: 45_056 }],
   },
   {
@@ -698,7 +701,8 @@ function build(seeds: Seed[], domain: string, now: number): MockMessage[] {
       to: s.to,
       cc: s.cc ?? [],
       subject: s.subject,
-      preview: body.replace(/\s+/g, " ").trim().slice(0, 160),
+      // comme le backend (html_escape::encode_text) : aperçu en texte brut échappé HTML
+      preview: escapeText(body.replace(/\s+/g, " ").trim().slice(0, 160)),
       snippet: null,
       has_attachment: listed.length > 0,
       attachment_count: listed.length,

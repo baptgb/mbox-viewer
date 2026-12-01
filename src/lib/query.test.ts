@@ -40,6 +40,18 @@ describe("buildAdvancedQuery", () => {
     );
   });
 
+  it("n'émet que des tailles entières (le parseur Rust refuse les décimales)", () => {
+    const size = (value: string, sizeUnit: "M" | "K" | "") => buildAdvancedQuery({ ...emptyCriteria(), size: value, sizeUnit });
+    expect(size("1.5", "M")).toBe("larger:1536K");
+    expect(size("1,5", "M")).toBe("larger:1536K");
+    expect(size("0.5", "K")).toBe("larger:512");
+    expect(size("1.3", "M")).toBe("larger:1363149");
+    expect(size("2", "M")).toBe("larger:2M");
+    expect(size("10", "")).toBe("larger:10");
+    expect(size("0.2", "")).toBe("larger:1");
+    for (const q of [size("1.5", "M"), size("1.3", "M"), size("0.5", "K")]) expect(q).toMatch(/^larger:\d+[KM]?$/);
+  });
+
   it("ignore les champs vides et les tailles invalides", () => {
     expect(buildAdvancedQuery({ ...emptyCriteria(), size: "abc", subject: "  " })).toBe("");
   });

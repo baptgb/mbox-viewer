@@ -191,8 +191,9 @@ function parseAge(v: string): number | null {
   return n * days * 86400;
 }
 
+/** Comme `parse_size` (src-tauri/src/query/values.rs) : entier, unité K/M/G, suffixe b/o optionnel. */
 function parseSize(v: string): number | null {
-  const m = /^(\d+(?:\.\d+)?)\s*([kmg]?)b?$/i.exec(v);
+  const m = /^(\d+)([kmg]?)[bo]?$/i.exec(v.trim());
   if (!m) return null;
   const mult = { "": 1, k: 1024, m: 1024 ** 2, g: 1024 ** 3 }[(m[2] ?? "").toLowerCase()] ?? 1;
   return Number(m[1]) * mult;

@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { getApi, type Address, type Attachment, type MessageDetail } from "../api";
 import { getLocale, t, tn } from "../i18n";
+import { safeFileName, visibleAttachments } from "../lib/attachments";
 import { formatAddress, formatFullDate, formatListDate, formatSize } from "../lib/format";
-import { highlightText } from "../lib/highlight";
+import { decodeEntities, highlightText } from "../lib/highlight";
 import { linkify } from "../lib/linkify";
 import { useStore } from "../store";
 import { Highlighted } from "./Highlighted";
@@ -59,10 +60,11 @@ function TextBody({ text, terms }: { text: string; terms: readonly string[] }) {
 function Attachments({ detail, mailboxId }: { detail: MessageDetail; mailboxId: string }) {
   const reportError = useStore((s) => s.reportError);
   const pushToast = useStore((s) => s.pushToast);
-  const list = detail.attachments.filter((a) => !a.is_inline || !a.content_id);
+  const list = visibleAttachments(detail);
   if (list.length === 0) return null;
   const locale = getLocale();
   const id = detail.summary.id;
+  const displayName = (a: Attachment) => a.filename?.trim() || `${t("reader.attachment")} ${a.index + 1}`;
 
   const open = async (a: Attachment) => {
     try {
@@ -74,7 +76,8 @@ function Attachments({ detail, mailboxId }: { detail: MessageDetail; mailboxId: 
   const save = async (a: Attachment) => {
     try {
       const api = await getApi();
-      const name = a.filename?.trim() || `${t("reader.attachment")} ${a.index + 1}`;
+      // Nom de base assaini : un nom venu de l'email ne doit pas choisir le dossier de destination.
+      const name = safeFileName(a.filename, `${t("reader.attachment")} ${a.index + 1}`);
       const dest = await api.pickSavePath(name);
       if (!dest) return;
       await api.saveAttachment(mailboxId, id, a.index, dest);
@@ -92,7 +95,7 @@ function Attachments({ detail, mailboxId }: { detail: MessageDetail; mailboxId: 
       </h3>
       <ul className="atts-list">
         {list.map((a) => {
-          const name = a.filename?.trim() || `${t("reader.attachment")} ${a.index + 1}`;
+          const name = displayName(a);
           return (
             <li key={a.index} className="att" data-testid="attachment">
               <span className="att-icon" aria-hidden="true">
@@ -167,7 +170,7 @@ function Thread({ detail }: { detail: MessageDetail }) {
                 }}
               >
                 <span className="thread-from">{from}</span>
-                <span className="thread-preview">{m.preview}</span>
+                <span className="thread-preview">{decodeEntities(m.preview)}</span>
                 <time className="thread-date" title={formatFullDate(m.date, locale)}>
                   {formatListDate(m.date, now, locale)}
                 </time>
@@ -180,6 +183,12 @@ function Thread({ detail }: { detail: MessageDetail }) {
   );
 }
 
+/**
+ * Au-delà de cette taille, le HTML n'est pas assaini automatiquement : DOMPurify travaille de
+ * façon synchrone sur le thread de l'interface (≈ 0,3 s par Mo), l'application gèlerait.
+ */
+export const HTML_AUTO_RENDER_LIMIT = 5 * 1024 * 1024;
+
 function MessageContent({ detail, mailboxId }: { detail: MessageDetail; mailboxId: string }) {
   const showRemoteDefault = useStore((s) => s.showRemoteImages);
   const setShowRemoteImages = useStore((s) => s.setShowRemoteImages);
@@ -187,10 +196,14 @@ function MessageContent({ detail, mailboxId }: { detail: MessageDetail; mailboxI
   const [allowRemote, setAllowRemote] = useState(showRemoteDefault);
   const [blocked, setBlocked] = useState(0);
   const [showSource, setShowSource] = useState(false);
+  const [forceHtml, setForceHtml] = useState(false);
   const onBlocked = useCallback((n: number) => setBlocked(n), []);
   const s = detail.summary;
   const locale = getLocale();
   const subject = s.subject.trim() || t("list.noSubject");
+  const html = detail.html_body;
+  const htmlTooLarge = !!html && html.length > HTML_AUTO_RENDER_LIMIT && !forceHtml;
+  const renderHtml = !!html && !htmlTooLarge;
 
   const rows: Array<[string, readonly Address[]]> = [
     [t("reader.from"), s.from],
@@ -237,7 +250,16 @@ function MessageContent({ detail, mailboxId }: { detail: MessageDetail; mailboxI
         <Source mailboxId={mailboxId} id={s.id} />
       ) : (
         <>
-          {!allowRemote && blocked > 0 && (
+          {htmlTooLarge && (
+            <div className="remote-banner" role="status" data-testid="large-html-banner">
+              <CodeIcon />
+              <span>{t("reader.htmlTooLarge", { size: formatSize(html.length, locale) })}</span>
+              <button type="button" className="btn" onClick={() => setForceHtml(true)} data-testid="show-large-html">
+                {t("reader.showHtmlAnyway")}
+              </button>
+            </div>
+          )}
+          {renderHtml && !allowRemote && blocked > 0 && (
             <div className="remote-banner" role="status" data-testid="remote-images-banner">
               <ImageIcon />
               <span>{tn("reader.remoteBlocked", blocked)}</span>
@@ -257,8 +279,8 @@ function MessageContent({ detail, mailboxId }: { detail: MessageDetail; mailboxI
             </div>
           )}
           <div className="msg-body">
-            {detail.html_body ? (
-              <HtmlBody html={detail.html_body} inlineImages={detail.inline_images} allowRemote={allowRemote} onBlocked={onBlocked} />
+            {renderHtml ? (
+              <HtmlBody html={html} inlineImages={detail.inline_images} allowRemote={allowRemote} onBlocked={onBlocked} />
             ) : detail.text_body?.trim() ? (
               <TextBody text={detail.text_body} terms={terms} />
             ) : (

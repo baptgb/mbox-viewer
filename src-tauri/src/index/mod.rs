@@ -155,6 +155,17 @@ pub fn compute_thread_id(parsed: &ParsedMessage, fallback_id: u64) -> String {
     format!("msg-{fallback_id}")
 }
 
+/// Avertissements du parseur suivis de ceux de la traduction, sans doublon.
+fn merge_warnings(parser: &[String], translator: &[String]) -> Vec<String> {
+    let mut out = parser.to_vec();
+    for w in translator {
+        if !out.contains(w) {
+            out.push(w.clone());
+        }
+    }
+    out
+}
+
 /// Index tantivy d'une mailbox (ouvert en lecture ; `writer()` pour écrire).
 pub struct MailboxIndex {
     index: Index,
@@ -260,7 +271,7 @@ impl MailboxIndex {
             total: total as u64,
             items,
             highlight_terms: query.highlight_terms.clone(),
-            warnings: query.warnings.clone(),
+            warnings: merge_warnings(&query.warnings, translator.warnings()),
             took_ms: u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX),
         })
     }
@@ -457,6 +468,18 @@ impl IndexWriterHandle {
         self.writer.commit()?;
         self.writer.wait_merging_threads()?;
         self.reader.reload()?;
+        Ok(())
+    }
+
+    /// Abandon (annulation, erreur) : annule les documents non commités puis **attend la fin
+    /// des fusions de segments**, qui sinon continuent après la destruction du writer en
+    /// gardant des fichiers ouverts/mappés. À appeler avant de supprimer le dossier d'index
+    /// (sous Windows, un fichier mappé ne peut pas être supprimé).
+    pub fn abort(mut self) -> Result<()> {
+        let rolled_back = self.writer.rollback();
+        let merged = self.writer.wait_merging_threads();
+        rolled_back?;
+        merged?;
         Ok(())
     }
 }

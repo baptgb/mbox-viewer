@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { resetMock } from "./api/mock";
+import { mockApi, resetMock } from "./api/mock";
 import { setLang } from "./i18n";
 import { resetStore, useStore } from "./store";
 
@@ -84,6 +84,53 @@ describe("store", () => {
   it("openPaths refuse les fichiers non .mbox", async () => {
     await s().openPaths(["/tmp/notes.txt"]);
     expect(s().toasts[s().toasts.length - 1]?.message).toBe("notes.txt n'est pas un fichier .mbox");
+  });
+
+  it("openPaths accepte les mêmes extensions que les dialogues (.mbx)", async () => {
+    await s().openPaths(["/tmp/Archive.mbx"]);
+    expect(s().toasts.some((x) => x.kind === "error")).toBe(false);
+    expect(s().mailboxes.some((m) => m.path === "/tmp/Archive.mbx")).toBe(true);
+    expect(s().mailboxes.find((m) => m.id === s().activeMailboxId)?.path).toBe("/tmp/Archive.mbx");
+  });
+
+  it("au démarrage, la mailbox ouverte au lancement (en indexation) est sélectionnée", async () => {
+    // dernière mailbox consultée lors de la session précédente
+    s().selectMailbox(s().activeMailboxId ?? "");
+    expect(JSON.parse(localStorage.getItem("mbox-viewer.prefs") ?? "{}").lastMailboxId).toBe(s().activeMailboxId);
+    // double-clic sur un .mbox : le backend l'enregistre et l'indexe avant que l'UI n'écoute
+    const launched = await mockApi.openMailbox("/Users/camille/Desktop/Lancement.mbox");
+    expect(launched.status).toBe("indexing");
+    resetStore();
+    await s().init();
+    expect(s().activeMailboxId).toBe(launched.id);
+  });
+
+  it("init n'écrase pas une mailbox ouverte pendant son exécution (open-files au lancement)", async () => {
+    resetStore();
+    const original = mockApi.listMailboxes.bind(mockApi);
+    let opened = "";
+    vi.spyOn(mockApi, "listMailboxes").mockImplementationOnce(async () => {
+      const list = await original();
+      // l'événement open-files libéré par list_mailboxes est traité avant la fin d'init
+      await s().openMailbox("/Users/camille/Desktop/Arrivee.mbox");
+      opened = s().activeMailboxId ?? "";
+      return list;
+    });
+    await s().init();
+    expect(opened).not.toBe("");
+    expect(s().activeMailboxId).toBe(opened);
+    expect(s().mailboxes.some((m) => m.id === opened)).toBe(true);
+    vi.restoreAllMocks();
+  });
+
+  it("chaque recherche a un nouvel identifiant, même à requête identique", async () => {
+    const before = s().searchGen;
+    await s().runSearch("");
+    const after = s().searchGen;
+    expect(after).toBeGreaterThan(before);
+    s().setSort("date_asc");
+    await vi.waitFor(() => expect(s().searchStatus).toBe("ready"));
+    expect(s().searchGen).toBeGreaterThan(after);
   });
 
   it("historique : 10 requêtes max, persistées", () => {

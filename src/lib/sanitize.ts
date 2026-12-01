@@ -5,6 +5,7 @@
 
 import DOMPurify from "dompurify";
 import type { InlineImage } from "../api/types";
+import { CONTENT_END_MARKUP } from "./autoHeight";
 
 export interface SanitizeOptions {
   inlineImages: readonly InlineImage[];
@@ -49,7 +50,8 @@ const REMOTE_URL = /^\s*(?:https?:)?\/\//i;
 const CSS_REMOTE_URL = /url\(\s*(['"]?)\s*(?:https?:)?\/\/[^)]*\)/gi;
 const CSS_IMPORT = /@import\s+[^;]+;?/gi;
 
-function normalizeCid(value: string): string {
+/** Content-ID normalisé (sans `cid:`, chevrons, encodage % ni casse) pour comparer les références. */
+export function normalizeCid(value: string): string {
   let v = value.trim();
   if (v.toLowerCase().startsWith("cid:")) v = v.slice(4);
   try {
@@ -81,7 +83,11 @@ export function sanitizeEmailHtml(raw: string, options: SanitizeOptions): Saniti
     return out;
   };
 
-  purify.addHook("afterSanitizeElements", (node) => {
+  // Le CSS des <style> est nettoyé AVANT les contrôles de DOMPurify (`uponSanitizeElement`) :
+  // la sonde mXSS de DOMPurify voit ainsi le texte final. Modifier le texte après validation
+  // permettrait de fabriquer un « </style> » (`<@import a;/style>` → `</style>`) qui, une fois
+  // resérialisé puis réanalysé dans le srcdoc, ferait sortir du <style> du HTML non assaini.
+  purify.addHook("uponSanitizeElement", (node) => {
     if (node.nodeName === "STYLE" && node.textContent) {
       node.textContent = cleanCss(node.textContent);
     }
@@ -118,6 +124,13 @@ export function sanitizeEmailHtml(raw: string, options: SanitizeOptions): Saniti
     FORBID_ATTR,
   });
 
+  // Défense en profondeur : aucun « < » ne doit subsister dans le texte d'un <style> (il ne peut
+  // servir qu'à refermer l'élément après resérialisation). `\3C ` est l'échappement CSS équivalent.
+  for (const style of Array.from(root.querySelectorAll("style"))) {
+    const css = style.textContent ?? "";
+    if (css.includes("<")) style.textContent = css.replace(/</g, "\\3C ");
+  }
+
   // Les <style> de l'en-tête sont conservés (mise en forme des newsletters) ; le reste du <head> non.
   const head = root.querySelector("head");
   const body = root.querySelector("body");
@@ -151,6 +164,6 @@ export function buildSrcDoc(sanitizedBody: string, options: { allowRemote: boole
   return (
     `<!doctype html><html><head><meta charset="utf-8">` +
     `<meta http-equiv="Content-Security-Policy" content="${csp}">` +
-    `<base target="_blank"><style>${BASE_CSS}</style></head><body>${sanitizedBody}</body></html>`
+    `<base target="_blank"><style>${BASE_CSS}</style></head><body>${sanitizedBody}${CONTENT_END_MARKUP}</body></html>`
   );
 }

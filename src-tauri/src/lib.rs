@@ -7,13 +7,22 @@ pub mod mbox;
 pub mod query;
 pub mod state;
 
-use std::path::PathBuf;
+use std::ffi::OsString;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use tauri::{AppHandle, Manager, RunEvent};
 
-use crate::commands::EVENT_OPEN_FILES;
+use crate::commands::{PendingOpenFiles, queue_open_files};
 use crate::state::{AppState, Emitter};
+
+/// Ancien identifiant de l'application (dossier de données des versions précédentes).
+const LEGACY_IDENTIFIER: &str = "com.mboxviewer.app";
+
+/// Verrou exclusif du dossier de données, gardé pendant toute la vie du processus.
+struct InstanceLock {
+    _file: std::fs::File,
+}
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -22,7 +31,12 @@ pub fn run() {
     } else {
         log::LevelFilter::Info
     };
-    let builder = tauri::Builder::default()
+    let builder = tauri::Builder::default();
+    // En premier : une seconde instance (double-clic sur un .mbox sous Windows) transmet ses
+    // arguments à la première puis se termine, avant d'initialiser quoi que ce soit.
+    #[cfg(desktop)]
+    let builder = builder.plugin(tauri_plugin_single_instance::init(on_second_instance));
+    let builder = builder
         .plugin(
             tauri_plugin_log::Builder::new()
                 .level(log_level)
@@ -33,21 +47,40 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_window_state::Builder::default().build())
+        .manage(PendingOpenFiles::default())
         .menu(menu::build)
         .on_menu_event(menu::on_event)
         .setup(|app| {
-            let data_dir = app.path().app_data_dir()?;
-            std::fs::create_dir_all(&data_dir)?;
+            // Données locales (index volumineux régénérables : pas dans le profil itinérant
+            // Windows `Roaming`).
+            let data_dir = app.path().app_local_data_dir()?;
+            // Garde-fou indépendant du plugin single-instance : deux processus sur le même
+            // dossier de données s'écraseraient le registre et les index. Échec → l'application
+            // s'arrête sans toucher au registre ni au dossier temporaire.
+            let lock = state::acquire_instance_lock(&data_dir)?;
+            app.manage(InstanceLock { _file: lock });
+            let mut legacy = vec![app.path().app_data_dir()?];
+            if let Ok(dir) = app.path().data_dir() {
+                legacy.push(dir.join(LEGACY_IDENTIFIER));
+            }
+            state::migrate_data_dir(&legacy, &data_dir);
             log::info!(
                 "Mbox Viewer {} — données : {}",
                 state::APP_VERSION,
                 data_dir.display()
             );
             let state = AppState::load(data_dir);
+            state.set_status_emitter(Arc::new(app.handle().clone()));
+            state.cleanup_orphan_indexes();
             state.cleanup_temp();
             app.manage(state.clone());
             // Windows / Linux : association de fichiers et « Ouvrir avec » passent par argv.
-            open_paths_now(app.handle(), &state, &mbox_args(std::env::args_os().skip(1)));
+            let cwd = std::env::current_dir().unwrap_or_default();
+            let paths = mbox_args(std::env::args_os().skip(1), &cwd);
+            open_paths_now(app.handle(), &state, &paths);
+            if let Some(pending) = app.try_state::<PendingOpenFiles>() {
+                queue_open_files(app.handle(), &pending, &paths);
+            }
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -74,6 +107,23 @@ pub fn run() {
     }
 }
 
+/// Une seconde instance a été lancée (association `.mbox` sous Windows, ligne de commande) :
+/// elle se termine aussitôt ; ses fichiers sont ouverts ici et la fenêtre passe au premier plan.
+#[cfg(desktop)]
+fn on_second_instance(app: &AppHandle, argv: Vec<String>, cwd: String) {
+    if let Some(window) = app.get_webview_window("main") {
+        let _ = window.unminimize();
+        let _ = window.show();
+        let _ = window.set_focus();
+    }
+    let paths = mbox_args(argv.into_iter().skip(1).map(OsString::from), Path::new(&cwd));
+    if paths.is_empty() {
+        return;
+    }
+    log::info!("ouverture demandée par une seconde instance : {paths:?}");
+    open_in_background(app, paths);
+}
+
 /// Événements du cycle de vie de l'application.
 fn on_run_event(app: &AppHandle, event: RunEvent) {
     match event {
@@ -88,15 +138,7 @@ fn on_run_event(app: &AppHandle, event: RunEvent) {
                 return;
             }
             log::info!("ouverture demandée par le système : {paths:?}");
-            // Enregistrement direct (l'interface n'écoute peut-être pas encore au lancement),
-            // puis notification du frontend qui sélectionnera la mailbox.
-            let app_handle = app.clone();
-            let to_open = paths.clone();
-            tauri::async_runtime::spawn_blocking(move || {
-                let state = app_handle.state::<AppState>();
-                open_paths_now(&app_handle, &state, &to_open);
-            });
-            emit_open_files(app, &paths);
+            open_in_background(app, paths);
         }
         RunEvent::Exit => log::info!("fermeture de l'application"),
         _ => {
@@ -105,9 +147,24 @@ fn on_run_event(app: &AppHandle, event: RunEvent) {
     }
 }
 
-/// Arguments de ligne de commande désignant des fichiers `.mbox` existants.
-fn mbox_args(args: impl Iterator<Item = std::ffi::OsString>) -> Vec<PathBuf> {
-    args.map(PathBuf::from)
+/// Enregistre (et indexe si besoin) les chemins hors du thread principal, puis notifie le
+/// frontend (`open-files`, différé jusqu'à ce qu'il écoute) qui sélectionnera la mailbox.
+fn open_in_background(app: &AppHandle, paths: Vec<PathBuf>) {
+    let handle = app.clone();
+    let to_open = paths.clone();
+    tauri::async_runtime::spawn_blocking(move || match handle.try_state::<AppState>() {
+        Some(state) => open_paths_now(&handle, &state, &to_open),
+        None => log::warn!("état non initialisé : ouverture laissée au frontend"),
+    });
+    if let Some(pending) = app.try_state::<PendingOpenFiles>() {
+        queue_open_files(app, &pending, &paths);
+    }
+}
+
+/// Arguments de ligne de commande désignant des fichiers `.mbox` existants, résolus par
+/// rapport à `cwd` (répertoire courant du processus qui les a reçus).
+fn mbox_args(args: impl Iterator<Item = OsString>, cwd: &Path) -> Vec<PathBuf> {
+    args.map(|arg| cwd.join(arg))
         .filter(|p| {
             p.extension()
                 .is_some_and(|ext| ext.eq_ignore_ascii_case("mbox"))
@@ -127,13 +184,19 @@ fn open_paths_now(app: &AppHandle, state: &AppState, paths: &[PathBuf]) {
     }
 }
 
-fn emit_open_files(app: &AppHandle, paths: &[PathBuf]) {
-    let payload: Vec<String> = paths
-        .iter()
-        .map(|p| p.to_string_lossy().into_owned())
-        .collect();
-    if let Err(e) = tauri::Emitter::emit(app, EVENT_OPEN_FILES, payload) {
-        log::warn!("émission de {EVENT_OPEN_FILES} impossible : {e}");
+/// Langue des textes natifs (menus, dialogues).
+pub(crate) mod locale {
+    /// Français si la langue préférée du système commence par « fr », anglais sinon : même
+    /// règle que le frontend (`detectLang(navigator.language)` dans `src/i18n.ts`).
+    /// `sys-locale` lit la préférence système (Windows : `GetUserDefaultLocaleName`, macOS :
+    /// `CFLocale`), contrairement à `LANG`, absente des applications lancées depuis
+    /// l'Explorateur ou le Finder.
+    pub fn is_french() -> bool {
+        is_french_locale(sys_locale::get_locale().as_deref())
+    }
+
+    pub fn is_french_locale(locale: Option<&str>) -> bool {
+        locale.is_some_and(|l| l.trim().to_ascii_lowercase().starts_with("fr"))
     }
 }
 
@@ -142,62 +205,131 @@ mod menu {
     use tauri::menu::{
         AboutMetadata, Menu, MenuBuilder, MenuEvent, MenuItemBuilder, SubmenuBuilder,
     };
-    use tauri::{AppHandle, Runtime};
+    use tauri::{AppHandle, Manager, Runtime};
     use tauri_plugin_dialog::DialogExt;
 
+    use crate::commands::{PendingOpenFiles, queue_open_files};
     use crate::state::APP_VERSION;
 
     pub const ID_OPEN: &str = "file-open";
+    /// Plein écran (hors macOS : l'élément prédéfini n'y est pas pris en charge).
+    #[cfg(not(target_os = "macos"))]
+    pub const ID_FULLSCREEN: &str = "view-fullscreen";
     const APP_NAME: &str = "Mbox Viewer";
 
-    /// Libellés selon la langue du système (français par défaut, anglais si détecté).
+    /// Libellés selon la langue du système (voir [`crate::locale`]).
     struct Labels {
         file: &'static str,
         open: &'static str,
+        close_window: &'static str,
+        quit: &'static str,
         edit: &'static str,
+        undo: &'static str,
+        redo: &'static str,
+        cut: &'static str,
+        copy: &'static str,
+        paste: &'static str,
+        select_all: &'static str,
         view: &'static str,
+        fullscreen: &'static str,
         window: &'static str,
+        minimize: &'static str,
+        maximize: &'static str,
         help: &'static str,
         about: &'static str,
+        about_comments: &'static str,
         dialog_title: &'static str,
+        #[cfg(target_os = "macos")]
+        services: &'static str,
+        #[cfg(target_os = "macos")]
+        hide: &'static str,
+        #[cfg(target_os = "macos")]
+        hide_others: &'static str,
+        #[cfg(target_os = "macos")]
+        show_all: &'static str,
+        #[cfg(target_os = "macos")]
+        bring_all_to_front: &'static str,
     }
 
     const FR: Labels = Labels {
         file: "Fichier",
         open: "Ouvrir…",
+        close_window: "Fermer la fenêtre",
+        quit: "Quitter Mbox Viewer",
         edit: "Édition",
+        undo: "Annuler",
+        redo: "Rétablir",
+        cut: "Couper",
+        copy: "Copier",
+        paste: "Coller",
+        select_all: "Tout sélectionner",
         view: "Affichage",
+        fullscreen: "Plein écran",
         window: "Fenêtre",
+        minimize: "Réduire",
+        maximize: "Agrandir",
         help: "Aide",
         about: "À propos de Mbox Viewer",
+        about_comments: "Ouvre, indexe et recherche des fichiers mbox.",
         dialog_title: "Ouvrir des fichiers mbox",
+        #[cfg(target_os = "macos")]
+        services: "Services",
+        #[cfg(target_os = "macos")]
+        hide: "Masquer Mbox Viewer",
+        #[cfg(target_os = "macos")]
+        hide_others: "Masquer les autres",
+        #[cfg(target_os = "macos")]
+        show_all: "Tout afficher",
+        #[cfg(target_os = "macos")]
+        bring_all_to_front: "Tout ramener au premier plan",
     };
 
     const EN: Labels = Labels {
         file: "File",
         open: "Open…",
+        close_window: "Close Window",
+        quit: "Quit Mbox Viewer",
         edit: "Edit",
+        undo: "Undo",
+        redo: "Redo",
+        cut: "Cut",
+        copy: "Copy",
+        paste: "Paste",
+        select_all: "Select All",
         view: "View",
+        fullscreen: "Full Screen",
         window: "Window",
+        minimize: "Minimize",
+        maximize: "Maximize",
         help: "Help",
         about: "About Mbox Viewer",
+        about_comments: "Opens, indexes and searches mbox files.",
         dialog_title: "Open mbox files",
+        #[cfg(target_os = "macos")]
+        services: "Services",
+        #[cfg(target_os = "macos")]
+        hide: "Hide Mbox Viewer",
+        #[cfg(target_os = "macos")]
+        hide_others: "Hide Others",
+        #[cfg(target_os = "macos")]
+        show_all: "Show All",
+        #[cfg(target_os = "macos")]
+        bring_all_to_front: "Bring All to Front",
     };
 
-    fn labels() -> &'static Labels {
-        let lang = ["LC_ALL", "LC_MESSAGES", "LANG"]
-            .iter()
-            .find_map(|k| std::env::var(k).ok().filter(|v| !v.is_empty()))
-            .unwrap_or_default()
-            .to_ascii_lowercase();
-        if lang.starts_with("en") { &EN } else { &FR }
+    fn labels_for(french: bool) -> &'static Labels {
+        if french { &FR } else { &EN }
     }
 
-    fn about_metadata() -> AboutMetadata<'static> {
+    fn labels() -> &'static Labels {
+        labels_for(crate::locale::is_french())
+    }
+
+    fn about_metadata(l: &Labels) -> AboutMetadata<'static> {
         AboutMetadata {
             name: Some(APP_NAME.to_string()),
             version: Some(APP_VERSION.to_string()),
-            comments: Some("Ouvre, indexe et recherche des fichiers mbox.".to_string()),
+            comments: Some(l.about_comments.to_string()),
             ..Default::default()
         }
     }
@@ -208,46 +340,59 @@ mod menu {
             .accelerator("CmdOrCtrl+O")
             .build(app)?;
 
-        let file = SubmenuBuilder::new(app, l.file).item(&open).separator();
-        #[cfg(target_os = "macos")]
-        let file = file.close_window();
+        let file = SubmenuBuilder::new(app, l.file)
+            .item(&open)
+            .separator()
+            .close_window_with_text(l.close_window);
         #[cfg(not(target_os = "macos"))]
-        let file = file.close_window().separator().quit();
+        let file = file.separator().quit_with_text(l.quit);
         let file = file.build()?;
 
         let edit = SubmenuBuilder::new(app, l.edit)
-            .undo()
-            .redo()
+            .undo_with_text(l.undo)
+            .redo_with_text(l.redo)
             .separator()
-            .cut()
-            .copy()
-            .paste()
-            .select_all()
+            .cut_with_text(l.cut)
+            .copy_with_text(l.copy)
+            .paste_with_text(l.paste)
+            .select_all_with_text(l.select_all)
             .build()?;
-        let view = SubmenuBuilder::new(app, l.view).fullscreen().build()?;
-        let window = SubmenuBuilder::new(app, l.window)
-            .minimize()
-            .maximize();
         #[cfg(target_os = "macos")]
-        let window = window.separator().bring_all_to_front();
+        let view = SubmenuBuilder::new(app, l.view)
+            .fullscreen_with_text(l.fullscreen)
+            .build()?;
+        #[cfg(not(target_os = "macos"))]
+        let view = {
+            let fullscreen = MenuItemBuilder::with_id(ID_FULLSCREEN, l.fullscreen)
+                .accelerator("F11")
+                .build(app)?;
+            SubmenuBuilder::new(app, l.view).item(&fullscreen).build()?
+        };
+        let window = SubmenuBuilder::new(app, l.window)
+            .minimize_with_text(l.minimize)
+            .maximize_with_text(l.maximize);
+        #[cfg(target_os = "macos")]
+        let window = window
+            .separator()
+            .bring_all_to_front_with_text(l.bring_all_to_front);
         let window = window.build()?;
         let help = SubmenuBuilder::new(app, l.help);
         #[cfg(not(target_os = "macos"))]
-        let help = help.about_with_text(l.about, Some(about_metadata()));
+        let help = help.about_with_text(l.about, Some(about_metadata(l)));
         let help = help.build()?;
 
         #[cfg(target_os = "macos")]
         {
             let app_menu = SubmenuBuilder::new(app, APP_NAME)
-                .about_with_text(l.about, Some(about_metadata()))
+                .about_with_text(l.about, Some(about_metadata(l)))
                 .separator()
-                .services()
+                .services_with_text(l.services)
                 .separator()
-                .hide()
-                .hide_others()
-                .show_all()
+                .hide_with_text(l.hide)
+                .hide_others_with_text(l.hide_others)
+                .show_all_with_text(l.show_all)
                 .separator()
-                .quit()
+                .quit_with_text(l.quit)
                 .build()?;
             window.set_as_windows_menu_for_nsapp()?;
             help.set_as_help_menu_for_nsapp()?;
@@ -264,6 +409,16 @@ mod menu {
     }
 
     pub fn on_event<R: Runtime>(app: &AppHandle<R>, event: MenuEvent) {
+        #[cfg(not(target_os = "macos"))]
+        if event.id() == ID_FULLSCREEN {
+            if let Some(window) = app.get_webview_window("main") {
+                let fullscreen = window.is_fullscreen().unwrap_or(false);
+                if let Err(e) = window.set_fullscreen(!fullscreen) {
+                    log::warn!("plein écran impossible : {e}");
+                }
+            }
+            return;
+        }
         if event.id() == ID_OPEN {
             let handle = app.clone();
             // Version non bloquante du dialogue (le gestionnaire tourne sur le thread principal).
@@ -272,21 +427,28 @@ mod menu {
                 .set_title(labels().dialog_title)
                 .add_filter("Mailbox", &["mbox", "mbx"])
                 .pick_files(move |picked| {
-                    let paths: Vec<String> = picked
+                    let paths: Vec<std::path::PathBuf> = picked
                         .unwrap_or_default()
                         .into_iter()
                         .filter_map(|p| p.into_path().ok())
-                        .map(|p| p.to_string_lossy().into_owned())
                         .collect();
-                    if paths.is_empty() {
-                        return;
-                    }
-                    if let Err(e) =
-                        tauri::Emitter::emit(&handle, crate::commands::EVENT_OPEN_FILES, paths)
-                    {
-                        log::warn!("émission de open-files impossible : {e}");
+                    if let Some(pending) = handle.try_state::<PendingOpenFiles>() {
+                        queue_open_files(&handle, &pending, &paths);
                     }
                 });
+        }
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use super::*;
+
+        #[test]
+        fn labels_follow_language() {
+            assert_eq!(labels_for(true).file, "Fichier");
+            assert_eq!(labels_for(true).undo, "Annuler");
+            assert_eq!(labels_for(false).file, "File");
+            assert_eq!(labels_for(false).fullscreen, "Full Screen");
         }
     }
 }
@@ -304,6 +466,7 @@ mod tests {
         for p in [&a, &b, &c] {
             std::fs::write(p, b"").expect("write");
         }
+        let elsewhere = tempfile::tempdir().expect("tempdir");
         let args = [
             a.clone().into_os_string(),
             "-psn_0_12345".into(),
@@ -311,6 +474,34 @@ mod tests {
             c.into_os_string(),
             tmp.path().join("absent.mbox").into_os_string(),
         ];
-        assert_eq!(mbox_args(args.into_iter()), vec![a, b]);
+        // Chemins absolus : le répertoire courant n'intervient pas.
+        assert_eq!(mbox_args(args.into_iter(), elsewhere.path()), vec![a, b]);
+    }
+
+    #[test]
+    fn mbox_args_resolves_relative_paths_against_cwd() {
+        let tmp = tempfile::tempdir().expect("tempdir");
+        std::fs::create_dir_all(tmp.path().join("sub")).expect("mkdir");
+        let rel = tmp.path().join("sub").join("Rel.MBOX");
+        std::fs::write(&rel, b"").expect("write");
+        let args: Vec<OsString> = vec![
+            "sub/Rel.MBOX".into(),
+            "sub/absent.mbox".into(),
+            "Rel.MBOX".into(), // n'existe pas relativement à `cwd`
+        ];
+        assert_eq!(mbox_args(args.into_iter(), tmp.path()), vec![tmp.path().join("sub/Rel.MBOX")]);
+        // Avec un autre répertoire courant, rien n'est retenu.
+        let other = tempfile::tempdir().expect("tempdir");
+        assert!(mbox_args(["sub/Rel.MBOX".into()].into_iter(), other.path()).is_empty());
+    }
+
+    #[test]
+    fn native_language_follows_frontend_rule() {
+        assert!(locale::is_french_locale(Some("fr-FR")));
+        assert!(locale::is_french_locale(Some("FR_ca")));
+        assert!(locale::is_french_locale(Some("fr")));
+        assert!(!locale::is_french_locale(Some("en-US")));
+        assert!(!locale::is_french_locale(Some("de-DE")));
+        assert!(!locale::is_french_locale(None));
     }
 }

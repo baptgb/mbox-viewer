@@ -65,5 +65,11 @@ describe("mockSearch", () => {
     expect(mockSearch(messages, "newer_than:1d", 0, 200, "date_desc", NOW).items.every((m) => (m.date ?? 0) > NOW / 1000 - 86400)).toBe(true);
     expect(mockSearch(messages, "larger:2M", 0, 200, "date_desc", NOW).items.every((m) => m.size > 2 * 1024 * 1024)).toBe(true);
     expect(subjects("before:2000/01/01")).toEqual([]);
+    // comme le parseur Rust : pas de décimales, condition ignorée avec un avertissement
+    const decimal = mockSearch(messages, "larger:1.5M", 0, 200, "date_desc", NOW);
+    expect(decimal.warnings.some((w) => w.includes("1.5M"))).toBe(true);
+    expect(decimal.total).toBe(messages.length);
+    expect(mockSearch(messages, "larger:1536K", 0, 200, "date_desc", NOW).items.every((m) => m.size > 1536 * 1024)).toBe(true);
+    expect(mockSearch(messages, "smaller:10MB", 0, 200, "date_desc", NOW).warnings).toEqual([]);
   });
 });

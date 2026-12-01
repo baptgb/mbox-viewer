@@ -5,7 +5,7 @@ use super::*;
 /// 2024-06-15T12:00:00Z, fuseau UTC+2.
 const CTX: ParseContext = ParseContext {
     now: 1_718_452_800,
-    tz_offset_secs: 7200,
+    zone: DateZone::Fixed(7200),
 };
 
 fn q(input: &str) -> Query {
@@ -64,7 +64,7 @@ const CASES: &[(&str, &str, bool)] = &[
     ("subject:(a to:z)", "(and subject:a to:z)", false),
     (
         "is:(unread starred)",
-        "(and label:Unread label:Starred)",
+        "(and (or label:Unread label:Non lus) (or label:Starred label:Suivis))",
         false,
     ),
     // --- has / is / in / thread ---
@@ -72,16 +72,32 @@ const CASES: &[(&str, &str, bool)] = &[
     ("HAS:Attachment", "has:attachment", false),
     ("has:nouserlabels", "ALL", true),
     ("has:drive", "ALL", true),
-    ("is:unread", "label:Unread", false),
-    ("is:read", "(and ALL (not label:Unread))", false),
-    ("is:starred", "label:Starred", false),
+    ("is:unread", "(or label:Unread label:Non lus)", false),
+    (
+        "is:read",
+        "(and ALL (not (or label:Unread label:Non lus)))",
+        false,
+    ),
+    ("is:starred", "(or label:Starred label:Suivis)", false),
     ("is:important", "label:Important", false),
     ("is:foo", "ALL", true),
-    ("in:inbox", "label:Inbox", false),
-    ("in:sent", "label:Sent", false),
-    ("in:drafts", "(or label:Drafts label:Draft)", false),
+    (
+        "in:inbox",
+        "(or label:Inbox label:Boîte de réception)",
+        false,
+    ),
+    (
+        "in:sent",
+        "(or label:Sent label:Envoyés label:Messages envoyés)",
+        false,
+    ),
+    (
+        "in:drafts",
+        "(or label:Drafts label:Draft label:Brouillons)",
+        false,
+    ),
     ("in:spam", "label:Spam", false),
-    ("in:trash", "label:Trash", false),
+    ("in:trash", "(or label:Trash label:Corbeille)", false),
     ("in:anywhere", "ALL", false),
     ("in:anywhere foo", "any:foo", false),
     ("in:Clients", "label:Clients", false),
@@ -157,7 +173,7 @@ const CASES: &[(&str, &str, bool)] = &[
     ("-from:x", "(and ALL (not from:x))", false),
     ("-\"a b\" c", "(and (not any:\"a b\") any:c)", false),
     ("a OR -b", "(or any:a (and ALL (not any:b)))", false),
-    ("-is:read", "label:Unread", false),
+    ("-is:read", "(or label:Unread label:Non lus)", false),
     ("-a -b", "(and ALL (not any:a) (not any:b))", false),
     (
         "-(-a -b)",
@@ -174,7 +190,7 @@ const CASES: &[(&str, &str, bool)] = &[
     ),
     (
         "from:alice -is:read larger:1M",
-        "(and from:alice label:Unread size>1048576)",
+        "(and from:alice (or label:Unread label:Non lus) size>1048576)",
         false,
     ),
     // --- cas tordus ---
@@ -289,11 +305,11 @@ fn ast_structure_and_terms() {
 fn timezone_is_applied_to_absolute_dates() {
     let utc = ParseContext {
         now: CTX.now,
-        tz_offset_secs: 0,
+        zone: DateZone::Fixed(0),
     };
     let west = ParseContext {
         now: CTX.now,
-        tz_offset_secs: -5 * 3600,
+        zone: DateZone::Fixed(-5 * 3600),
     };
     assert_eq!(
         parse_with("after:2024/01/01", &utc).root,

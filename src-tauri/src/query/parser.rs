@@ -225,24 +225,24 @@ impl Parser<'_> {
                 _ => self.unsupported(op, &value),
             },
             Op::Is => match value.raw().to_lowercase().as_str() {
-                "unread" => Some(label("Unread")),
-                "read" => Some(negate(label("Unread"))),
-                "starred" => Some(label("Starred")),
-                "important" => Some(label("Important")),
+                "unread" => Some(any_label(UNREAD)),
+                "read" => Some(negate(any_label(UNREAD))),
+                "starred" => Some(any_label(STARRED)),
+                "important" => Some(any_label(IMPORTANT)),
                 _ => self.unsupported(op, &value),
             },
             Op::In => match value.raw().to_lowercase().as_str() {
-                "inbox" => Some(label("Inbox")),
-                "sent" => Some(label("Sent")),
-                "drafts" | "draft" => Some(Node::Or(vec![label("Drafts"), label("Draft")])),
-                "spam" => Some(label("Spam")),
-                "trash" => Some(label("Trash")),
+                "inbox" => Some(any_label(INBOX)),
+                "sent" => Some(any_label(SENT)),
+                "drafts" | "draft" => Some(any_label(DRAFTS)),
+                "spam" => Some(any_label(SPAM)),
+                "trash" => Some(any_label(TRASH)),
                 "anywhere" => Some(Node::MatchAll),
                 // Gmail accepte `in:<libellé>` : traité comme `label:<libellé>`.
                 _ => self.text_node(TextField::Label, value),
             },
             Op::Before | Op::After => {
-                let Some(ts) = parse_date_start(value.raw(), self.ctx.tz_offset_secs) else {
+                let Some(ts) = parse_date_start(value.raw(), self.ctx.zone) else {
                     self.warnings.push(format!(
                         "Date invalide pour {}: : \"{}\"",
                         op.name(),
@@ -368,6 +368,26 @@ impl Parser<'_> {
         self.warnings.push(format!(
             "Terme ignoré (aucune lettre ni chiffre) : \"{raw}\""
         ));
+    }
+}
+
+// Libellés système Gmail tels qu'ils apparaissent dans `X-Gmail-Labels` selon la langue du
+// compte exporté (anglais, français). Miroir de `SYSTEM` dans `src/lib/labels.ts` : garder les
+// deux tables alignées. L'index compare les libellés entiers, casse et accents pliés.
+const UNREAD: &[&str] = &["Unread", "Non lus"];
+const STARRED: &[&str] = &["Starred", "Suivis"];
+const IMPORTANT: &[&str] = &["Important"];
+const INBOX: &[&str] = &["Inbox", "Boîte de réception"];
+const SENT: &[&str] = &["Sent", "Envoyés", "Messages envoyés"];
+const DRAFTS: &[&str] = &["Drafts", "Draft", "Brouillons"];
+const SPAM: &[&str] = &["Spam"];
+const TRASH: &[&str] = &["Trash", "Corbeille"];
+
+/// Un des libellés `names` (un seul → le libellé lui-même).
+fn any_label(names: &[&str]) -> Node {
+    match names {
+        [one] => label(one),
+        many => Node::Or(many.iter().map(|n| label(n)).collect()),
     }
 }
 

@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { getApi } from "../api";
 import { t } from "../i18n";
 import { useStore } from "../store";
 import { FolderOpenIcon, MailboxIcon } from "./Icons";
@@ -14,20 +15,29 @@ export function Welcome() {
   const recent = useStore((s) => s.recentPaths);
   const [dragging, setDragging] = useState(false);
 
+  // Survol par des fichiers : événements natifs (Tauri intercepte le glisser-déposer de fichiers,
+  // la page ne reçoit pas dragenter/dragleave). Le dépôt lui-même est géré par connectBackendEvents.
+  useEffect(() => {
+    let off: (() => void) | null = null;
+    let disposed = false;
+    void (async () => {
+      try {
+        const unsubscribe = await (await getApi()).onDragHover(setDragging);
+        if (disposed) unsubscribe();
+        else off = unsubscribe;
+      } catch {
+        // pas de retour visuel : le dépôt fonctionne quand même
+      }
+    })();
+    return () => {
+      disposed = true;
+      off?.();
+    };
+  }, []);
+
   return (
     <main className="welcome" data-testid="welcome">
-      <div
-        className={`welcome-drop${dragging ? " is-dragging" : ""}`}
-        onDragEnter={(e) => {
-          e.preventDefault();
-          setDragging(true);
-        }}
-        onDragOver={(e) => e.preventDefault()}
-        onDragLeave={(e) => {
-          if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDragging(false);
-        }}
-        onDrop={() => setDragging(false)}
-      >
+      <div className={`welcome-drop${dragging ? " is-dragging" : ""}`} data-testid="welcome-drop">
         <div className="welcome-art" aria-hidden="true">
           <span className="welcome-env welcome-env-1" />
           <span className="welcome-env welcome-env-2" />

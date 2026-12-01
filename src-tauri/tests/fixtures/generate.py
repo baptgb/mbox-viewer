@@ -252,6 +252,38 @@ Corps simple.
     )
     write("legacy-charsets.mbox", latin1)
 
+    def mime_word(text: str, charset: str, codec: str) -> str:
+        return f"=?{charset}?B?{base64.b64encode(text.encode(codec)).decode('ascii')}?="
+
+    def cjk_message(sender, when, msg_id, subject, name, charset, codec, body, cte) -> bytes:
+        return (
+            f"From {sender} {when}\n"
+            f"From: {mime_word(name, charset, codec)} <{sender}>\n"
+            "To: moi@example.net\n"
+            f"Subject: {mime_word(subject, charset, codec)}\n"
+            f"Message-ID: <{msg_id}>\n"
+            "MIME-Version: 1.0\n"
+            f"Content-Type: text/plain; charset={charset}\n"
+            f"Content-Transfer-Encoding: {cte}\n"
+            "\n"
+        ).encode("ascii") + body.encode(codec) + b"\n"
+
+    cjk = b"\n".join(
+        [
+            cjk_message("yamada@example.jp", "Mon Jun  3 08:00:00 2024", "iso2022jp-1@example.jp",
+                        "件名", "山田", "ISO-2022-JP", "iso2022_jp", "こんにちは、世界。", "7bit"),
+            cjk_message("wang@example.cn", "Mon Jun  3 09:00:00 2024", "gb2312-1@example.cn",
+                        "主题", "王伟", "GB2312", "gb2312", "你好世界", "8bit"),
+            cjk_message("sato@example.jp", "Mon Jun  3 10:00:00 2024", "sjis-1@example.jp",
+                        "お知らせ", "佐藤", "Shift_JIS", "shift_jis", "ありがとうございます", "8bit"),
+            cjk_message("kim@example.kr", "Mon Jun  3 11:00:00 2024", "euckr-1@example.kr",
+                        "안내", "김민수", "EUC-KR", "euc_kr", "안녕하세요", "8bit"),
+            cjk_message("chen@example.tw", "Mon Jun  3 12:00:00 2024", "big5-1@example.tw",
+                        "通知", "陳美玲", "Big5", "big5", "謝謝你的幫忙", "8bit"),
+        ]
+    )
+    write("cjk-charsets.mbox", cjk)
+
     write(
         "attachments.mbox",
         f"""From alice@example.com Mon Jul  1 10:00:00 2024

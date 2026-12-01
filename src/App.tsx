@@ -76,7 +76,9 @@ function MainPane() {
   if (!mailbox) {
     return <section className="main" />;
   }
-  if (mailbox.status !== "ready" && mailbox.status !== "stale") {
+  // `stale` : le backend n'a pas d'index ouvert pour un fichier modifié (recherche impossible) :
+  // on propose la réindexation au lieu d'une liste vide.
+  if (mailbox.status !== "ready") {
     return (
       <section className="main">
         <MailboxState mailbox={mailbox} />
@@ -100,11 +102,6 @@ export default function App() {
   const readerVisible = useStore((s) => s.readerVisible);
   const toggleReader = useStore((s) => s.toggleReader);
   const pickAndOpen = useStore((s) => s.pickAndOpen);
-  const staleMailbox = useStore((s) => {
-    const m = s.mailboxes.find((x) => x.id === s.activeMailboxId);
-    return m?.status === "stale" ? m : null;
-  });
-  const reindex = useStore((s) => s.reindexMailbox);
 
   useShortcuts();
 
@@ -172,14 +169,6 @@ export default function App() {
         <div className="workspace">
           <Sidebar />
           <div className="main-wrap">
-            {staleMailbox && (
-              <div className="stale-banner" role="status">
-                <span>{t("index.stale")}</span>
-                <button type="button" className="btn" onClick={() => void reindex(staleMailbox.id)}>
-                  {t("sidebar.reindex")}
-                </button>
-              </div>
-            )}
             <MainPane />
           </div>
         </div>

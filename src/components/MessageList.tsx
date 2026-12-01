@@ -1,9 +1,9 @@
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { memo, useEffect, useMemo, useRef } from "react";
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { MessageSummary, SortOrder } from "../api";
 import { getLocale, t, tn } from "../i18n";
 import { formatAddress, formatAddressList, formatFullDate, formatListDate, formatSize } from "../lib/format";
-import { highlightText, parseSnippet } from "../lib/highlight";
+import { decodeEntities, highlightText, parseSnippet } from "../lib/highlight";
 import { hasSystemLabel } from "../lib/labels";
 import { useStore } from "../store";
 import { Highlighted } from "./Highlighted";
@@ -41,7 +41,8 @@ const Row = memo(function Row({ m, selected, opened, terms, now, locale, start, 
   const subject = m.subject.trim() || t("list.noSubject");
   const subjectSegs = useMemo(() => highlightText(subject, terms), [subject, terms]);
   const excerpt = useMemo(
-    () => (m.snippet ? parseSnippet(m.snippet) : highlightText(m.preview, terms)),
+    // `preview` est échappé HTML (contrat) : décodé avant surlignage
+    () => (m.snippet ? parseSnippet(m.snippet) : highlightText(decodeEntities(m.preview), terms)),
     [m.snippet, m.preview, terms],
   );
   const sender = senderText(m);
@@ -133,6 +134,13 @@ function ListHeader() {
   );
 }
 
+/**
+ * Position de défilement mémorisée hors du composant : la liste est démontée quand un message
+ * s'ouvre en plein écran (volet de lecture masqué) et doit retrouver sa position à la fermeture.
+ * Clé = mailbox + recherche : une nouvelle recherche repart du haut.
+ */
+let scrollMemory: { key: string; top: number } | null = null;
+
 export function MessageList() {
   const results = useStore((s) => s.results);
   const total = useStore((s) => s.total);
@@ -147,13 +155,18 @@ export function MessageList() {
   const openMessage = useStore((s) => s.openMessage);
   const loadMore = useStore((s) => s.loadMore);
   const runSearch = useStore((s) => s.runSearch);
+  const searchGen = useStore((s) => s.searchGen);
+  const mailboxId = useStore((s) => s.activeMailboxId);
+  const memoryKey = `${mailboxId ?? ""}#${searchGen}`;
 
   const scrollRef = useRef<HTMLDivElement>(null);
+  const [restore] = useState(() => (scrollMemory && scrollMemory.key === memoryKey ? scrollMemory : null));
   const virtualizer = useVirtualizer({
     count: results.length,
     getScrollElement: () => scrollRef.current,
     estimateSize: () => ROW_HEIGHT,
     overscan: 12,
+    initialOffset: restore?.top ?? 0,
   });
   const virtualItems = virtualizer.getVirtualItems();
   const lastIndex = virtualItems.length ? (virtualItems[virtualItems.length - 1]?.index ?? -1) : -1;
@@ -163,17 +176,39 @@ export function MessageList() {
     if (lastIndex >= 0 && lastIndex >= results.length - 10 && results.length < total) void loadMore();
   }, [lastIndex, results.length, total, loadMore]);
 
-  // Garde la sélection visible (navigation clavier).
+  // Remontage (volet de lecture masqué, message refermé) : position de défilement restaurée.
+  const restoredRef = useRef(false);
+  useLayoutEffect(() => {
+    if (restoredRef.current || !scrollRef.current) return;
+    restoredRef.current = true;
+    if (restore && restore.key === memoryKey && restore.top > 0) virtualizer.scrollToOffset(restore.top);
+  });
+
+  // Garde la sélection visible quand ELLE change (navigation clavier, page suivante chargée
+  // par moveSelection) — pas quand des pages s'ajoutent pendant que l'utilisateur fait défiler.
+  const lastScrolledId = useRef<number | null>(null);
   useEffect(() => {
-    if (selectedId === null) return;
+    if (selectedId === null) {
+      lastScrolledId.current = null;
+      return;
+    }
+    if (selectedId === lastScrolledId.current) return;
     const index = results.findIndex((m) => m.id === selectedId);
-    if (index >= 0) virtualizer.scrollToIndex(index, { align: "auto" });
+    if (index < 0) return;
+    lastScrolledId.current = selectedId;
+    const el = scrollRef.current;
+    const top = index * ROW_HEIGHT;
+    if (el && top >= el.scrollTop && top + ROW_HEIGHT <= el.scrollTop + el.clientHeight) return;
+    virtualizer.scrollToIndex(index, { align: "auto" });
   }, [selectedId, results, virtualizer]);
 
-  // Nouvelle recherche → retour en haut.
+  // Nouvelle recherche (y compris tri modifié ou même requête relancée) → retour en haut.
+  const searchGenRef = useRef(searchGen);
   useEffect(() => {
-    scrollRef.current?.scrollTo({ top: 0 });
-  }, [activeQuery]);
+    if (searchGenRef.current === searchGen) return;
+    searchGenRef.current = searchGen;
+    if (scrollRef.current) virtualizer.scrollToOffset(0);
+  }, [searchGen, virtualizer]);
 
   // « maintenant » est recalculé à chaque nouveau jeu de résultats (dates relatives).
   const now = useMemo(() => new Date(), [results]);
@@ -213,6 +248,9 @@ export function MessageList() {
         aria-activedescendant={selectedId !== null ? `msg-${selectedId}` : undefined}
         aria-busy={status === "loading" || loadingMore}
         data-testid="message-list"
+        onScroll={(e) => {
+          scrollMemory = { key: memoryKey, top: e.currentTarget.scrollTop };
+        }}
       >
         <div className="list-inner" style={{ height: virtualizer.getTotalSize() + (loadingMore ? 36 : 0) }}>
           {virtualItems.map((vi) => {

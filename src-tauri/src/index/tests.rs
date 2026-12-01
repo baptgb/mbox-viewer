@@ -1197,3 +1197,356 @@ fn index_types_are_send_and_sync() {
     assert_send_sync::<MailboxIndex>();
     assert_send_sync::<IndexWriterHandle>();
 }
+
+// ---------------------------------------------------------------------------------------------
+// Fixtures mbox réelles (découpage + analyse + indexation), requêtes texte façon Gmail
+// ---------------------------------------------------------------------------------------------
+
+/// Indexe une liste de messages bruts (enveloppe incluse), `id` = position.
+fn index_raw_messages(messages: &[Vec<u8>]) -> (TempDir, MailboxIndex) {
+    let dir = TempDir::new().expect("tempdir");
+    let index = MailboxIndex::create(&dir.path().join("idx")).expect("create");
+    let writer = index.writer(WRITER_HEAP).expect("writer");
+    let mut offset = 0u64;
+    for (i, raw) in messages.iter().enumerate() {
+        let message = IndexedMessage {
+            id: i as u64,
+            offset,
+            length: raw.len() as u64,
+            parsed: crate::mbox::parse_message(raw),
+        };
+        writer.add(&message).expect("add");
+        offset += raw.len() as u64;
+    }
+    writer.finish().expect("finish");
+    (dir, index)
+}
+
+/// Indexe une fixture de `tests/fixtures`.
+fn index_fixture_file(name: &str) -> (TempDir, MailboxIndex) {
+    let path = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/fixtures")
+        .join(name);
+    let data = std::fs::read(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+    let messages: Vec<Vec<u8>> = crate::mbox::split_mbox_bytes(&data)
+        .into_iter()
+        .map(|(o, l)| data[o as usize..(o + l) as usize].to_vec())
+        .collect();
+    index_raw_messages(&messages)
+}
+
+/// Contexte déterministe (UTC, 2025-01-01).
+const QCTX: crate::query::ParseContext = crate::query::ParseContext {
+    now: 1_735_689_600,
+    zone: crate::query::DateZone::Fixed(0),
+};
+
+/// Recherche avec une requête texte (parseur réel).
+fn gmail(index: &MailboxIndex, input: &str) -> SearchResponse {
+    let query = crate::query::parse_with(input, &QCTX);
+    index
+        .search(&query, &opts(SortOrder::DateDesc))
+        .expect("search")
+}
+
+fn subjects(resp: &SearchResponse) -> Vec<String> {
+    let mut out: Vec<String> = resp.items.iter().map(|s| s.subject.clone()).collect();
+    out.sort();
+    out
+}
+
+#[test]
+fn cjk_fixture_is_searchable() {
+    let (_d, index) = index_fixture_file("cjk-charsets.mbox");
+    for (query, expected) in [
+        ("件名", 1),
+        ("你好世界", 1),
+        ("subject:主题", 1),
+        ("from:山田", 1),
+        ("안녕하세요", 1),
+        ("ありがとうございます", 1),
+    ] {
+        assert_eq!(gmail(&index, query).total, expected, "{query}");
+    }
+}
+
+#[test]
+fn unreferenced_inline_parts_are_real_attachments() {
+    let (_d, index) = index_fixture_file("attachments.mbox");
+    // « CV et lettre » (3 pièces jointes) + « Facture et logo inline » (facture.pdf, inline
+    // avec Content-ID mais non référencée par cid:).
+    assert_eq!(gmail(&index, "has:attachment").total, 2);
+    assert_eq!(
+        subjects(&gmail(&index, "filename:facture")),
+        vec!["Facture et logo inline".to_string()]
+    );
+    assert_eq!(gmail(&index, "filename:pdf").total, 2);
+    // Le logo est référencé par cid: dans le HTML : image inline, pas une pièce jointe.
+    assert_eq!(gmail(&index, "filename:logo").total, 0);
+}
+
+/// Indexe des messages construits à la main, avec un commit (donc un segment) tous les
+/// `per_segment` messages.
+fn index_parsed(messages: Vec<ParsedMessage>, per_segment: usize) -> (TempDir, MailboxIndex) {
+    let dir = TempDir::new().expect("tempdir");
+    let index = MailboxIndex::create(&dir.path().join("idx")).expect("create");
+    let mut writer = index.writer(WRITER_HEAP).expect("writer");
+    for (i, parsed) in messages.into_iter().enumerate() {
+        writer.add(&indexed(i as u64, parsed)).expect("add");
+        if (i + 1) % per_segment == 0 {
+            writer.commit().expect("commit");
+        }
+    }
+    writer.finish().expect("finish");
+    (dir, index)
+}
+
+/// 100 messages « Bonjour rappa0000 rappa0001 rappa0002 … » (300 termes `rappa…`, tous
+/// avant `rapport` dans l'ordre lexicographique) puis 100 messages « Voici le rapport final ».
+fn prefix_flood_messages() -> Vec<ParsedMessage> {
+    (0..200)
+        .map(|i| {
+            let body = if i < 100 {
+                format!(
+                    "Bonjour rappa{:04} rappa{:04} rappa{:04}",
+                    3 * i,
+                    3 * i + 1,
+                    3 * i + 2
+                )
+            } else {
+                "Voici le rapport final".to_string()
+            };
+            ParsedMessage {
+                subject: Some(format!("message {i}")),
+                date: Some(ts(2024, 1, 1) + i as i64),
+                text_body: Some(body),
+                ..Default::default()
+            }
+        })
+        .collect()
+}
+
+#[test]
+fn prefix_matches_every_term_even_beyond_the_highlight_cap() {
+    for per_segment in [1_000, 30] {
+        let (_d, index) = index_parsed(prefix_flood_messages(), per_segment);
+        assert_eq!(gmail(&index, "rapport").total, 100, "{per_segment}");
+        assert_eq!(gmail(&index, "rapp*").total, 200, "{per_segment}");
+        assert_eq!(gmail(&index, "body:rapp*").total, 200, "{per_segment}");
+        assert_eq!(gmail(&index, "-rapp*").total, 0, "{per_segment}");
+        assert_eq!(gmail(&index, "rapport -rapp*").total, 0, "{per_segment}");
+        assert_eq!(gmail(&index, "bonjour-rapp*").total, 100, "{per_segment}");
+        assert_eq!(gmail(&index, "le-rapp*").total, 100, "{per_segment}");
+        assert_eq!(gmail(&index, "rappo*").total, 100, "{per_segment}");
+    }
+}
+
+#[test]
+fn prefix_found_in_a_later_segment_only() {
+    // Premier segment : 300 termes `rappa…` ; le terme cible n'existe que dans le dernier.
+    let mut messages: Vec<ParsedMessage> = prefix_flood_messages().into_iter().take(100).collect();
+    messages.push(ParsedMessage {
+        subject: Some("cible".into()),
+        date: Some(ts(2024, 6, 1)),
+        text_body: Some("le rapport annuel".into()),
+        ..Default::default()
+    });
+    let (_d, index) = index_parsed(messages, 100);
+    assert_eq!(
+        subjects(&gmail(&index, "rappo*")),
+        vec!["cible".to_string()]
+    );
+    assert_eq!(gmail(&index, "rapp*").total, 101);
+}
+
+#[test]
+fn too_general_prefix_warns_about_partial_highlighting_only() {
+    let (_d, index) = index_parsed(prefix_flood_messages(), 1_000);
+    let resp = gmail(&index, "rapp*");
+    assert_eq!(resp.total, 200);
+    assert!(
+        resp.warnings
+            .iter()
+            .any(|w| w.contains("surlignage partiel")),
+        "{:?}",
+        resp.warnings
+    );
+    // Préfixe raisonnable : pas d'avertissement, extraits surlignés.
+    let resp = gmail(&index, "rappo*");
+    assert!(resp.warnings.is_empty(), "{:?}", resp.warnings);
+    assert!(
+        resp.items.iter().all(|s| s
+            .snippet
+            .as_deref()
+            .is_some_and(|x| x.contains("<b>rapport</b>"))),
+        "{:?}",
+        resp.items.first()
+    );
+}
+
+#[test]
+fn system_label_aliases_match_french_gmail_exports() {
+    let (_d, index) = index_fixture_file("gmail-takeout-sample.mbox");
+    assert_eq!(gmail(&index, "label:envoyés").total, 4);
+    assert_eq!(gmail(&index, "in:sent").total, 4);
+    assert_eq!(gmail(&index, "in:drafts").total, 1);
+    assert_eq!(gmail(&index, "in:inbox").total, 13);
+    assert_eq!(gmail(&index, "in:spam").total, 1);
+
+    let labelled = |labels: &[&str], subject: &str| ParsedMessage {
+        subject: Some(subject.into()),
+        date: Some(ts(2024, 1, 1)),
+        labels: labels.iter().map(|l| l.to_string()).collect(),
+        text_body: Some("x".into()),
+        ..Default::default()
+    };
+    let (_d2, fr) = index_parsed(
+        vec![
+            labelled(&["Envoyés"], "envoye"),
+            labelled(&["Non lus", "Boîte de réception"], "non lu"),
+            labelled(&["Messages envoyés", "Suivis"], "suivi"),
+            labelled(&["Corbeille"], "corbeille"),
+            labelled(&["Unread"], "unread"),
+        ],
+        100,
+    );
+    assert_eq!(subjects(&gmail(&fr, "in:sent")), vec!["envoye", "suivi"]);
+    assert_eq!(subjects(&gmail(&fr, "is:unread")), vec!["non lu", "unread"]);
+    assert_eq!(
+        subjects(&gmail(&fr, "is:read")),
+        vec!["corbeille", "envoye", "suivi"]
+    );
+    assert_eq!(subjects(&gmail(&fr, "is:starred")), vec!["suivi"]);
+    assert_eq!(subjects(&gmail(&fr, "in:inbox")), vec!["non lu"]);
+    assert_eq!(subjects(&gmail(&fr, "in:trash")), vec!["corbeille"]);
+}
+
+#[test]
+fn mbox_truncated_during_indexing_fails_cleanly() {
+    use std::io::Write;
+    use std::sync::atomic::AtomicBool;
+
+    use super::indexer::{IndexingPhase, IndexingProgress, index_mailbox};
+
+    let dir = TempDir::new().expect("tempdir");
+    let mbox = dir.path().join("a.mbox");
+    let mut file = std::fs::File::create(&mbox).expect("create");
+    for i in 0..5_000 {
+        write!(
+            file,
+            "From a@x Mon Jan  1 10:00:00 2024\nSubject: m{i}\n\n{}\n\n",
+            "texte ".repeat(100)
+        )
+        .expect("write");
+    }
+    file.flush().expect("flush");
+    let index_dir = dir.path().join("idx");
+    let mut phases: Vec<IndexingProgress> = Vec::new();
+    let mut truncated = false;
+    let result = index_mailbox("m", &mbox, &index_dir, &AtomicBool::new(false), &mut |p| {
+        if !truncated {
+            truncated = true;
+            file.set_len(1000).expect("troncature");
+        }
+        phases.push(p);
+    });
+    let error = result.expect_err("le fichier a rapetissé");
+    assert_eq!(error.kind(), "io");
+    let last = phases.last().expect("progression");
+    assert_eq!(last.phase, IndexingPhase::Failed);
+    assert!(
+        last.message
+            .as_deref()
+            .is_some_and(|m| m.contains("modifié")),
+        "{last:?}"
+    );
+    assert!(!index_dir.exists(), "index partiel supprimé");
+}
+
+#[test]
+fn labels_are_whole_values_with_gmail_slug_syntax() {
+    let (_d, index) = index_fixture_file("gmail-labels.mbox");
+    // « Projets, perso » est UN label : ni « perso » ni « projets » n'existent.
+    assert_eq!(gmail(&index, "label:perso").total, 0);
+    assert_eq!(gmail(&index, "label:projets").total, 0);
+    assert_eq!(gmail(&index, "label:\"Projets, perso\"").total, 1);
+    assert_eq!(gmail(&index, "label:projets-perso").total, 1);
+    assert_eq!(gmail(&index, "label:categorie-reseaux-sociaux").total, 1);
+
+    let (_d2, nested) = index_fixture_file("gmail-takeout-sample.mbox");
+    assert_eq!(gmail(&nested, "label:projets/atlas").total, 4);
+    assert_eq!(gmail(&nested, "label:projets-atlas").total, 4);
+    assert_eq!(gmail(&nested, "label:proj*").total, 4);
+}
+
+#[test]
+fn very_long_terms_are_searchable_and_never_match_everything() {
+    let sha = "0123456789abcdef".repeat(4);
+    let long_subject = "b".repeat(70);
+    let messages = vec![
+        ParsedMessage {
+            subject: Some(long_subject.clone()),
+            date: Some(ts(2024, 1, 1)),
+            text_body: Some(format!("empreinte {sha} fin")),
+            ..Default::default()
+        },
+        ParsedMessage {
+            subject: Some("zebra".into()),
+            date: Some(ts(2024, 1, 2)),
+            text_body: Some("autre".into()),
+            ..Default::default()
+        },
+        ParsedMessage {
+            subject: Some("tiers".into()),
+            date: Some(ts(2024, 1, 3)),
+            text_body: Some("rien".into()),
+            ..Default::default()
+        },
+    ];
+    let (_d, index) = index_parsed(messages, 100);
+    assert_eq!(gmail(&index, &sha).total, 1);
+    assert_eq!(gmail(&index, &format!("body:{sha}")).total, 1);
+    assert_eq!(gmail(&index, &format!("-body:{sha}")).total, 2);
+    assert_eq!(gmail(&index, &format!("subject:{long_subject}")).total, 1);
+    assert_eq!(
+        gmail(&index, &format!("body:{} OR zebra", "a".repeat(70))).total,
+        1
+    );
+    assert_eq!(gmail(&index, &"c".repeat(80)).total, 0);
+}
+
+#[test]
+fn attached_message_content_is_searchable() {
+    let raw = b"From a@x Mon Jan  1 10:00:00 2024\nSubject: forwarded\nContent-Type: multipart/mixed; boundary=b\n\n\
+                --b\nContent-Type: text/plain\n\nsee fwd\n--b\nContent-Type: message/rfc822\n\n\
+                Subject: Inner subject\nFrom: in@x.org\n\ninner body unique-inner-word\n--b--\n";
+    let (_d, index) = index_raw_messages(&[raw.to_vec()]);
+    assert_eq!(gmail(&index, "unique-inner-word").total, 1);
+    assert_eq!(gmail(&index, "body:inner").total, 1);
+    assert_eq!(gmail(&index, "filename:inner").total, 1);
+    let item = &gmail(&index, "unique-inner-word").items[0];
+    assert!(item.preview.starts_with("see fwd"), "{}", item.preview);
+}
+
+#[test]
+fn abort_discards_uncommitted_documents_and_releases_the_directory() {
+    let dir = TempDir::new().expect("tempdir");
+    let path = dir.path().join("idx");
+    let index = MailboxIndex::create(&path).expect("create");
+    let mut writer = index.writer(WRITER_HEAP).expect("writer");
+    for (i, parsed) in fixture_messages().into_iter().enumerate() {
+        writer.add(&indexed(i as u64, parsed)).expect("add");
+        if i % 3 == 2 {
+            writer.commit().expect("commit");
+        }
+    }
+    let committed = index.reader.searcher().num_docs();
+    writer
+        .add(&indexed(99, ParsedMessage::default()))
+        .expect("add");
+    writer.abort().expect("abort");
+    index.reload().expect("reload");
+    assert_eq!(index.reader.searcher().num_docs(), committed);
+    drop(index);
+    std::fs::remove_dir_all(&path).expect("dossier supprimable");
+}

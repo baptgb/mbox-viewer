@@ -15,6 +15,7 @@ import { pushHistory } from "./lib/query";
 import { isStringArray, loadJson, saveJson } from "./lib/storage";
 
 export const PAGE_SIZE = 50;
+export const MBOX_EXTENSION = /\.(mbox|mbx)$/i;
 const RECENT_MAX = 8;
 
 const KEY_PREFS = "mbox-viewer.prefs";
@@ -70,6 +71,8 @@ export interface AppState {
   query: string;
   /** Requête correspondant aux résultats affichés. */
   activeQuery: string;
+  /** Identifiant de la dernière recherche lancée (change à chaque runSearch, même requête identique). */
+  searchGen: number;
   sort: SortOrder;
   pageSize: number;
   results: MessageSummary[];
@@ -171,6 +174,7 @@ function initialData() {
     activeMailboxId: null as string | null,
     query: "",
     activeQuery: "",
+    searchGen: 0,
     sort: prefs.sort,
     pageSize: PAGE_SIZE,
     ...emptyResults,
@@ -191,9 +195,25 @@ export const useStore = create<AppState>()((set, get) => ({
       const api = await getApi();
       const mailboxes = await api.listMailboxes();
       const last = loadPrefs().lastMailboxId;
+      // Une mailbox déjà en cours d'indexation au chargement a été ouverte au lancement de
+      // l'application (double-clic sur un .mbox, argument de ligne de commande) : c'est elle que
+      // l'utilisateur veut voir, pas la dernière consultée. Les mailboxes restaurées du registre
+      // ne sont jamais en indexation (prêtes, obsolètes ou introuvables).
       const active =
-        mailboxes.find((m) => m.id === last) ?? mailboxes.find((m) => m.status === "ready") ?? mailboxes[0] ?? null;
-      set({ mailboxes, activeMailboxId: active?.id ?? null, initialized: true });
+        mailboxes.find((m) => m.status === "indexing") ??
+        mailboxes.find((m) => m.id === last) ??
+        mailboxes.find((m) => m.status === "ready") ??
+        mailboxes[0] ??
+        null;
+      // Une ouverture (`open-files` libéré par ce premier list_mailboxes) peut avoir abouti
+      // pendant l'attente : ne pas écraser la mailbox ajoutée ni la sélection qu'elle a faite.
+      const opened = get();
+      const merged = opened.mailboxes.reduce(upsert, mailboxes);
+      if (opened.activeMailboxId !== null) {
+        set({ mailboxes: merged, initialized: true });
+        return;
+      }
+      set({ mailboxes: merged, activeMailboxId: active?.id ?? null, initialized: true });
       if (active?.status === "ready") await get().runSearch();
     } catch (e) {
       set({ initialized: true });
@@ -227,7 +247,8 @@ export const useStore = create<AppState>()((set, get) => ({
 
   async openPaths(paths) {
     for (const path of paths) {
-      if (/\.mbox$/i.test(path.trim())) {
+      // mêmes extensions que les dialogues d'ouverture (menu natif et bouton Ouvrir)
+      if (MBOX_EXTENSION.test(path.trim())) {
         await get().openMailbox(path);
       } else {
         const name = path.split(/[\\/]/).pop() || path;
@@ -329,7 +350,7 @@ export const useStore = create<AppState>()((set, get) => ({
     if (!mailboxId) return;
     const q = (query ?? s.query).trim();
     const seq = ++searchSeq;
-    set({ searchStatus: "loading", searchError: null, activeQuery: q, loadingMore: false });
+    set({ searchStatus: "loading", searchError: null, activeQuery: q, loadingMore: false, searchGen: seq });
     try {
       const api = await getApi();
       const r = await api.search(mailboxId, q, 0, get().pageSize, get().sort);

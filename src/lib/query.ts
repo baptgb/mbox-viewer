@@ -62,6 +62,21 @@ function dateValue(iso: string): string | null {
   return m ? `${m[1]}/${m[2]}/${m[3]}` : null;
 }
 
+const UNIT_BYTES: Record<SizeUnit, number> = { "": 1, K: 1024, M: 1024 * 1024 };
+
+/**
+ * Taille pour `larger:`/`smaller:`. Le parseur Rust n'accepte que des entiers : une valeur
+ * décimale est convertie dans l'unité inférieure exacte (1.5M → 1536K, 0.5K → 512), sinon en octets.
+ */
+function sizeValue(size: number, unit: SizeUnit): string | null {
+  if (Number.isSafeInteger(size)) return `${size}${unit}`;
+  const bytes = Math.max(1, Math.round(size * UNIT_BYTES[unit]));
+  if (!Number.isSafeInteger(bytes)) return null;
+  if (bytes % UNIT_BYTES.M === 0) return `${bytes / UNIT_BYTES.M}M`;
+  if (bytes % UNIT_BYTES.K === 0) return `${bytes / UNIT_BYTES.K}K`;
+  return String(bytes);
+}
+
 /** Critères du formulaire « Recherche avancée » → requête texte (comme Gmail). */
 export function buildAdvancedQuery(c: AdvancedCriteria): string {
   const parts: string[] = [];
@@ -79,7 +94,8 @@ export function buildAdvancedQuery(c: AdvancedCriteria): string {
   if (c.hasAttachment) parts.push("has:attachment");
   const size = Number(c.size.trim().replace(",", "."));
   if (c.size.trim() && Number.isFinite(size) && size > 0) {
-    parts.push(`${c.sizeOp}:${String(size)}${c.sizeUnit}`);
+    const value = sizeValue(size, c.sizeUnit);
+    if (value) parts.push(`${c.sizeOp}:${value}`);
   }
   const after = dateValue(c.after);
   if (after) parts.push(`after:${after}`);

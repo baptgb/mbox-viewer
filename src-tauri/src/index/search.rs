@@ -9,8 +9,8 @@ use std::ops::Bound;
 
 use tantivy::Searcher;
 use tantivy::query::{
-    AllQuery, BooleanQuery, BoostQuery, EmptyQuery, Occur, PhrasePrefixQuery, PhraseQuery,
-    Query as TQuery, RangeQuery, TermQuery,
+    AllQuery, BooleanQuery, BoostQuery, EmptyQuery, InvertedIndexRangeQuery, Occur,
+    PhrasePrefixQuery, PhraseQuery, Query as TQuery, RangeQuery, TermQuery,
 };
 use tantivy::schema::{Field, IndexRecordOption};
 use tantivy::tokenizer::TextAnalyzer;
@@ -20,8 +20,12 @@ use super::tokenizers::{fold, label_analyzer, split_chunks, text_analyzer, token
 use crate::error::Result;
 use crate::query::{Node, Term as QTerm, TextField};
 
-/// Nombre maximal de termes produits par l'expansion d'un préfixe.
+/// Nombre maximal de termes d'un préfixe surlignés dans les extraits. N'affecte PAS les
+/// résultats : la correspondance d'un préfixe couvre tous les termes de tous les segments.
 pub const MAX_PREFIX_EXPANSIONS: usize = 200;
+/// Nombre maximal de complétions, par segment, du dernier terme d'une phrase préfixe
+/// (`PhrasePrefixQuery` alloue d'emblée ce nombre de listes : pas de mode illimité).
+pub const MAX_PHRASE_PREFIX_EXPANSIONS: usize = 10_000;
 
 type BoxQuery = Box<dyn TQuery>;
 
@@ -109,6 +113,8 @@ pub struct Translator<'a> {
     label: TextAnalyzer,
     /// Requêtes positives (hors négation) sur `body`, pour les extraits.
     body_queries: Vec<BoxQuery>,
+    /// Avertissements produits par la traduction (préfixe trop général…).
+    warnings: Vec<String>,
 }
 
 impl<'a> Translator<'a> {
@@ -119,6 +125,18 @@ impl<'a> Translator<'a> {
             text: text_analyzer(),
             label: label_analyzer(),
             body_queries: Vec::new(),
+            warnings: Vec::new(),
+        }
+    }
+
+    /// Avertissements de traduction (à joindre à ceux du parseur), dédoublonnés.
+    pub fn warnings(&self) -> &[String] {
+        &self.warnings
+    }
+
+    fn warn(&mut self, message: String) {
+        if !self.warnings.contains(&message) {
+            self.warnings.push(message);
         }
     }
 
@@ -230,7 +248,8 @@ impl<'a> Translator<'a> {
                 continue;
             };
             if target == self.fields.body && !negated {
-                self.body_queries.push(q.box_clone());
+                let highlight = self.highlight_query(target, term, &q)?;
+                self.body_queries.push(highlight);
             }
             let q: BoxQuery = if (boost - 1.0).abs() > f32::EPSILON {
                 Box::new(BoostQuery::new(q, boost))
@@ -240,6 +259,31 @@ impl<'a> Translator<'a> {
             clauses.push(q);
         }
         Ok(should(clauses))
+    }
+
+    /// Requête servant au surlignage d'un terme sur `body` : identique à `matching`, sauf pour un
+    /// préfixe d'un seul mot, remplacé par l'union (bornée) de ses termes, seule forme que le
+    /// générateur d'extraits sait surligner.
+    fn highlight_query(
+        &mut self,
+        field: Field,
+        term: &QTerm,
+        matching: &BoxQuery,
+    ) -> Result<BoxQuery> {
+        if let QTerm::Prefix(p) = term
+            && let [one] = tokens_of(&mut self.text, p).as_slice()
+        {
+            let (terms, truncated) =
+                self.collect_prefix_terms(field, one, MAX_PREFIX_EXPANSIONS)?;
+            if truncated {
+                self.warn(format!(
+                    "Préfixe « {p}* » très général : surlignage partiel des extraits"
+                ));
+            }
+            let clauses = terms.iter().map(|t| term_query(field, t)).collect();
+            return Ok(should(clauses).unwrap_or_else(|| Box::new(EmptyQuery)));
+        }
+        Ok(matching.box_clone())
     }
 
     fn field_query(&mut self, field: Field, kind: Kind, term: &QTerm) -> Result<Option<BoxQuery>> {
@@ -259,8 +303,8 @@ impl<'a> Translator<'a> {
                 let tokens = tokens_of(&mut self.text, p);
                 match tokens.as_slice() {
                     [] => Ok(None),
-                    [one] => self.expand_prefix(field, one).map(Some),
-                    many => Ok(Some(phrase_prefix(field, many))),
+                    [one] => Ok(Some(prefix_query(field, one))),
+                    many => self.phrase_prefix(field, many).map(Some),
                 }
             }
         }
@@ -288,9 +332,9 @@ impl<'a> Translator<'a> {
         let mut clauses = Vec::with_capacity(chunks.len());
         for (i, (full, parts)) in chunks.iter().enumerate() {
             if is_prefix && i == last {
-                let mut alternatives = vec![self.expand_prefix(field, full)?];
+                let mut alternatives = vec![prefix_query(field, full)];
                 if parts.len() > 1 {
-                    alternatives.push(phrase_prefix(field, parts));
+                    alternatives.push(self.phrase_prefix(field, parts)?);
                 }
                 clauses.extend(should(alternatives));
             } else if parts.len() == 1 {
@@ -307,50 +351,108 @@ impl<'a> Translator<'a> {
     fn label_field_query(&mut self, field: Field, term: &QTerm) -> Result<Option<BoxQuery>> {
         match term {
             QTerm::Word(w) | QTerm::Phrase(w) => {
-                let mut clauses = Vec::new();
+                // Le label entier, ou sa forme slug : syntaxe Gmail `label:reseaux-sociaux` pour
+                // « Réseaux sociaux », `label:projets-atlas` pour « Projets/Atlas ».
+                // (L'analyseur `label` émet les deux formes.)
+                let mut alternatives: Vec<BoxQuery> = Vec::new();
+                let mut seen = BTreeSet::new();
                 for token in tokens_of(&mut self.label, w) {
-                    // Syntaxe Gmail : `label:reseaux-sociaux` désigne « Réseaux sociaux ».
-                    let mut alternatives = vec![term_query(field, &token)];
-                    if token.contains('-') {
-                        alternatives.push(term_query(field, &token.replace('-', " ")));
+                    if seen.insert(token.clone()) {
+                        alternatives.push(term_query(field, &token));
                     }
-                    clauses.extend(should(alternatives));
                 }
-                Ok(must(clauses))
+                Ok(should(alternatives))
             }
             QTerm::Prefix(p) => {
                 let folded = fold(p.trim());
                 if folded.is_empty() {
                     return Ok(None);
                 }
-                self.expand_prefix(field, &folded).map(Some)
+                Ok(Some(prefix_query(field, &folded)))
             }
         }
     }
 
-    /// Expansion d'un préfixe via les dictionnaires de termes (au plus
-    /// `MAX_PREFIX_EXPANSIONS` termes) → union de `TermQuery` (surlignables dans les extraits).
-    fn expand_prefix(&self, field: Field, prefix: &str) -> Result<BoxQuery> {
+    /// Les `limit` premiers termes (ordre lexicographique, tous segments confondus) de `field`
+    /// commençant par `prefix`, et `true` s'il en existe davantage.
+    fn collect_prefix_terms(
+        &self,
+        field: Field,
+        prefix: &str,
+        limit: usize,
+    ) -> Result<(BTreeSet<String>, bool)> {
         let mut found: BTreeSet<String> = BTreeSet::new();
         let prefix_bytes = prefix.as_bytes();
-        'segments: for segment in self.searcher.segment_readers() {
+        for segment in self.searcher.segment_readers() {
             let inverted = segment.inverted_index(field)?;
             let mut stream = inverted.terms().range().ge(prefix_bytes).into_stream()?;
-            while stream.advance() {
+            let mut taken = 0usize;
+            // Au plus `limit + 1` termes par segment suffisent pour connaître les `limit`
+            // premiers de l'union et savoir si elle en contient plus.
+            while taken <= limit && stream.advance() {
                 let key = stream.key();
                 if !key.starts_with(prefix_bytes) {
                     break;
                 }
                 if let Ok(s) = std::str::from_utf8(key) {
                     found.insert(s.to_string());
-                    if found.len() >= MAX_PREFIX_EXPANSIONS {
-                        break 'segments;
-                    }
+                    taken += 1;
                 }
             }
         }
-        let clauses: Vec<BoxQuery> = found.iter().map(|t| term_query(field, t)).collect();
-        Ok(should(clauses).unwrap_or_else(|| Box::new(EmptyQuery)))
+        let truncated = found.len() > limit;
+        while found.len() > limit {
+            found.pop_last();
+        }
+        Ok((found, truncated))
+    }
+
+    /// Nombre maximal, sur l'ensemble des segments, de termes de `field` commençant par `prefix`
+    /// (compté jusqu'à `cap + 1`).
+    fn max_prefix_terms_per_segment(
+        &self,
+        field: Field,
+        prefix: &[u8],
+        cap: usize,
+    ) -> Result<usize> {
+        let mut max = 0usize;
+        for segment in self.searcher.segment_readers() {
+            let inverted = segment.inverted_index(field)?;
+            let mut stream = inverted.terms().range().ge(prefix).into_stream()?;
+            let mut count = 0usize;
+            while count <= cap && stream.advance() {
+                if !stream.key().starts_with(prefix) {
+                    break;
+                }
+                count += 1;
+            }
+            max = max.max(count);
+        }
+        Ok(max)
+    }
+
+    /// `PhrasePrefixQuery` (≥ 1 terme) dont le dernier terme est un préfixe. Le nombre de
+    /// complétions est ajusté au dictionnaire ; au-delà de `MAX_PHRASE_PREFIX_EXPANSIONS`,
+    /// les résultats peuvent être incomplets et un avertissement est émis.
+    fn phrase_prefix(&mut self, field: Field, tokens: &[String]) -> Result<BoxQuery> {
+        let last = tokens.last().map(String::as_bytes).unwrap_or_default();
+        let needed =
+            self.max_prefix_terms_per_segment(field, last, MAX_PHRASE_PREFIX_EXPANSIONS)?;
+        if needed > MAX_PHRASE_PREFIX_EXPANSIONS {
+            self.warn(format!(
+                "Préfixe « {}* » trop général dans une expression : résultats possiblement incomplets",
+                tokens.join(" ")
+            ));
+        }
+        let mut q = PhrasePrefixQuery::new(
+            tokens
+                .iter()
+                .map(|t| tantivy::Term::from_field_text(field, t))
+                .collect(),
+        );
+        let expansions = needed.clamp(1, MAX_PHRASE_PREFIX_EXPANSIONS);
+        q.set_max_expansions(u32::try_from(expansions).unwrap_or(u32::MAX));
+        Ok(Box::new(q))
     }
 
     fn date_range(&self, from: Option<i64>, to: Option<i64>) -> Option<BoxQuery> {
@@ -406,21 +508,40 @@ impl<'a> Translator<'a> {
     }
 }
 
-/// `PhrasePrefixQuery` (≥ 1 terme) dont le dernier terme est un préfixe.
-fn phrase_prefix(field: Field, tokens: &[String]) -> BoxQuery {
-    let mut q = PhrasePrefixQuery::new(
-        tokens
-            .iter()
-            .map(|t| tantivy::Term::from_field_text(field, t))
-            .collect(),
-    );
-    q.set_max_expansions(MAX_PREFIX_EXPANSIONS as u32);
-    Box::new(q)
+/// Tous les documents ayant, dans `field`, un terme commençant par `prefix` : intervalle
+/// `[prefix, successeur(prefix))` du dictionnaire de chaque segment, sans aucune troncature.
+fn prefix_query(field: Field, prefix: &str) -> BoxQuery {
+    let lower = Bound::Included(tantivy::Term::from_field_text(field, prefix));
+    let upper = prefix_successor(prefix.as_bytes()).map_or(Bound::Unbounded, |next| {
+        Bound::Excluded(tantivy::Term::from_field_bytes(field, &next))
+    });
+    Box::new(InvertedIndexRangeQuery::new(lower, upper))
+}
+
+/// Plus petite suite d'octets strictement supérieure à toutes celles qui commencent par
+/// `prefix` ; `None` si elle n'existe pas (préfixe vide ou uniquement composé de `0xFF`).
+fn prefix_successor(prefix: &[u8]) -> Option<Vec<u8>> {
+    let mut next = prefix.to_vec();
+    while let Some(last) = next.pop() {
+        if last < u8::MAX {
+            next.push(last + 1);
+            return Some(next);
+        }
+    }
+    None
 }
 
 #[cfg(test)]
 mod tests {
-    use super::normalize_id;
+    use super::{normalize_id, prefix_successor};
+
+    #[test]
+    fn prefix_successor_increments_last_byte() {
+        assert_eq!(prefix_successor(b"rapp"), Some(b"rapq".to_vec()));
+        assert_eq!(prefix_successor(b"a\xff\xff"), Some(b"b".to_vec()));
+        assert_eq!(prefix_successor(b"\xff"), None);
+        assert_eq!(prefix_successor(b""), None);
+    }
 
     #[test]
     fn normalize_id_strips_brackets_and_lowercases() {

@@ -133,6 +133,10 @@ pub fn build_document(f: &Fields, msg: &IndexedMessage) -> TantivyDocument {
 
     let body = p.text_body.as_deref().unwrap_or("");
     doc.add_text(f.body, body);
+    if let Some(attached) = p.attached_text.as_deref() {
+        // Messages joints : cherchables comme le corps, hors extraits et aperçu.
+        doc.add_text(f.body, attached);
+    }
     doc.add_text(f.body_stored, truncate_utf8(body, BODY_STORED_MAX_BYTES));
     doc.add_text(f.preview, make_preview(body));
 

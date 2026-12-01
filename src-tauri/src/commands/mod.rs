@@ -5,10 +5,11 @@
 //! `spawn_blocking` pour ne jamais bloquer le runtime IPC.
 
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, PoisonError};
 
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Runtime, State};
+use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
 use tauri_plugin_opener::OpenerExt;
 
 use crate::error::{AppError, Result};
@@ -66,6 +67,64 @@ impl<R: Runtime> Emitter for AppHandle<R> {
     }
 }
 
+/// Fichiers à ouvrir reçus du système (argv, seconde instance, `RunEvent::Opened`) avant que
+/// le frontend n'écoute `open-files`. Le frontend branche ses écouteurs puis appelle
+/// `list_mailboxes` : cet appel marque le frontend prêt et déclenche l'émission des chemins
+/// en attente ; ensuite, les nouveaux chemins sont émis immédiatement.
+#[derive(Debug, Default)]
+pub struct PendingOpenFiles {
+    inner: Mutex<PendingInner>,
+}
+
+#[derive(Debug, Default)]
+struct PendingInner {
+    frontend_ready: bool,
+    paths: Vec<String>,
+}
+
+impl PendingOpenFiles {
+    /// Ajoute des chemins ; retourne ceux à émettre tout de suite si le frontend est prêt.
+    pub fn push(&self, paths: Vec<String>) -> Option<Vec<String>> {
+        let mut inner = self.inner.lock().unwrap_or_else(PoisonError::into_inner);
+        if inner.frontend_ready {
+            return Some(paths);
+        }
+        for path in paths {
+            if !inner.paths.contains(&path) {
+                inner.paths.push(path);
+            }
+        }
+        None
+    }
+
+    /// Marque le frontend prêt et retourne (en les retirant) les chemins en attente.
+    pub fn mark_ready(&self) -> Vec<String> {
+        let mut inner = self.inner.lock().unwrap_or_else(PoisonError::into_inner);
+        inner.frontend_ready = true;
+        std::mem::take(&mut inner.paths)
+    }
+}
+
+/// Émet `open-files` (chemins en attente si le frontend n'écoute pas encore).
+pub fn queue_open_files<R: Runtime>(app: &AppHandle<R>, pending: &PendingOpenFiles, paths: &[PathBuf]) {
+    let payload: Vec<String> = paths
+        .iter()
+        .map(|p| p.to_string_lossy().into_owned())
+        .collect();
+    if payload.is_empty() {
+        return;
+    }
+    if let Some(now) = pending.push(payload) {
+        emit_open_files(app, now);
+    }
+}
+
+fn emit_open_files<R: Runtime>(app: &AppHandle<R>, paths: Vec<String>) {
+    if let Err(e) = tauri::Emitter::emit(app, EVENT_OPEN_FILES, paths) {
+        log::warn!("émission de {EVENT_OPEN_FILES} impossible : {e}");
+    }
+}
+
 /// Exécute `f` sur le pool de threads bloquants du runtime.
 async fn blocking<T, F>(f: F) -> Result<T>
 where
@@ -89,9 +148,20 @@ pub async fn open_mailbox(app: AppHandle, state: State<'_, AppState>, path: Stri
     blocking(move || state.open_mailbox(Path::new(&path), emitter)).await
 }
 
+/// Liste des mailboxes. Premier appel du frontend (écouteurs branchés) : les fichiers reçus
+/// du système avant son chargement sont alors émis via `open-files`.
 #[tauri::command]
-pub async fn list_mailboxes(state: State<'_, AppState>) -> Result<Vec<MailboxInfo>> {
-    Ok(state.list())
+pub async fn list_mailboxes(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    pending: State<'_, PendingOpenFiles>,
+) -> Result<Vec<MailboxInfo>> {
+    let list = state.list();
+    let paths = pending.mark_ready();
+    if !paths.is_empty() {
+        emit_open_files(&app, paths);
+    }
+    Ok(list)
 }
 
 /// Oublie la mailbox et supprime son index.
@@ -155,6 +225,8 @@ pub async fn save_attachment(
 }
 
 /// Écrit la pièce jointe dans un fichier temporaire et l'ouvre avec l'application par défaut.
+/// Types exécutables : refusés ; types à risque (archives, macros, HTML…) : confirmation
+/// par un dialogue natif (refus → rien n'est ouvert, pas d'erreur).
 #[tauri::command]
 pub async fn open_attachment(
     app: AppHandle,
@@ -165,7 +237,13 @@ pub async fn open_attachment(
 ) -> Result<()> {
     let state = state.inner().clone();
     blocking(move || {
-        let path = state.write_attachment_to_temp(&mailbox_id, id, attachment_index)?;
+        let confirm = |name: &str| confirm_risky_open(&app, name);
+        let Some(path) =
+            state.write_attachment_to_temp_confirmed(&mailbox_id, id, attachment_index, confirm)?
+        else {
+            log::info!("ouverture de la pièce jointe {attachment_index} du message {id} annulée");
+            return Ok(());
+        };
         app.opener()
             .open_path(path.to_string_lossy(), None::<&str>)
             .map_err(|e| AppError::Other(format!("ouverture de {} impossible : {e}", path.display())))
@@ -173,8 +251,62 @@ pub async fn open_attachment(
     .await
 }
 
+/// Demande confirmation avant d'ouvrir un fichier à risque (appel bloquant : hors thread
+/// principal uniquement).
+fn confirm_risky_open<R: Runtime>(app: &AppHandle<R>, name: &str) -> bool {
+    let (title, message, open, cancel) = if crate::locale::is_french() {
+        (
+            "Ouvrir la pièce jointe ?",
+            format!(
+                "« {name} » peut contenir du contenu actif (macros, scripts, fichiers \
+                 exécutables). Ne l'ouvrez que si vous faites confiance à l'expéditeur."
+            ),
+            "Ouvrir",
+            "Annuler",
+        )
+    } else {
+        (
+            "Open attachment?",
+            format!(
+                "“{name}” may contain active content (macros, scripts, executable files). \
+                 Only open it if you trust the sender."
+            ),
+            "Open",
+            "Cancel",
+        )
+    };
+    app.dialog()
+        .message(message)
+        .title(title)
+        .kind(MessageDialogKind::Warning)
+        .buttons(MessageDialogButtons::OkCancelCustom(
+            open.to_string(),
+            cancel.to_string(),
+        ))
+        .blocking_show()
+}
+
 #[tauri::command]
 pub async fn suggest_senders(state: State<'_, AppState>, mailbox_id: String, prefix: String) -> Result<Vec<Suggestion>> {
     let state = state.inner().clone();
     blocking(move || state.suggest(&mailbox_id, &prefix)).await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn pending_open_files_are_held_until_frontend_is_ready() {
+        let pending = PendingOpenFiles::default();
+        assert_eq!(pending.push(vec!["/a.mbox".into()]), None);
+        assert_eq!(pending.push(vec!["/b.mbox".into(), "/a.mbox".into()]), None);
+        assert_eq!(pending.mark_ready(), vec!["/a.mbox".to_string(), "/b.mbox".to_string()]);
+        // Ensuite : émission immédiate, plus rien en attente.
+        assert_eq!(
+            pending.push(vec!["/c.mbox".into()]),
+            Some(vec!["/c.mbox".to_string()])
+        );
+        assert!(pending.mark_ready().is_empty());
+    }
 }

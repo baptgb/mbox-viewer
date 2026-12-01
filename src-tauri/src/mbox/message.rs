@@ -12,6 +12,11 @@
 //! - Les adresses sont décodées (RFC 2047) ; `address` est en minuscules.
 //! - `attachments` liste, dans l'ordre d'apparition, toutes les parties non-corps
 //!   (pièces jointes et images inline avec `content_id`) ; `index` = position dans ce Vec.
+//!   Un message joint (`message/rfc822`) sans nom prend `<sujet>.eml` comme `filename`.
+//! - `attached_text` : texte cherchable des messages joints (transfert « en pièce jointe »,
+//!   rebonds) — sujet, adresses, corps, noms de leurs pièces jointes, récursivement et borné.
+//!   Il n'est pas affiché (`text_body` reste le corps du message lui-même) ; l'index le
+//!   cherche avec le corps.
 //!
 //! Précisions d'implémentation (compatibles avec le contrat) :
 //! - Identifiants (`message_id`, `in_reply_to`, `references`) sans chevrons `<>`.
@@ -21,12 +26,17 @@
 //! - `subject` vide ou blanc → `None`.
 //! - Un message sans aucun en-tête analysable garde son contenu (UTF-8 lossy) dans `text_body`
 //!   pour rester cherchable ; tous les autres champs restent vides.
-//! - `Attachment::is_inline` = `Content-Disposition: inline` (ou partie non principale d'un
-//!   `multipart/related`), ou `Content-ID` référencé par `cid:` dans le HTML.
+//! - `Attachment::is_inline` = image (`image/*`) dont le `Content-ID` est référencé par `cid:`
+//!   dans le HTML du corps (comparaison insensible à la casse, `%XX` décodés — RFC 2392), donc
+//!   affichée dans le corps. La disposition `inline` seule ne suffit pas : une partie non
+//!   référencée (photo « inline » d'Apple Mail dans un message texte, PDF d'un
+//!   `multipart/related`…) ou qui n'est pas une image reste une vraie pièce jointe.
 
 use std::borrow::Cow;
+use std::collections::HashSet;
 use std::sync::LazyLock;
 
+use mail_parser::decoders::charsets::Charset;
 use mail_parser::{
     AddressList, HeaderForm, HeaderName, MessageParser, MessagePart, MessageRef, PartId, PartKind,
 };
@@ -78,6 +88,8 @@ pub struct ParsedMessage {
     pub text_body: Option<String>,
     pub html_body: Option<String>,
     pub attachments: Vec<Attachment>,
+    /// Texte cherchable des messages joints (`message/rfc822`), non affiché.
+    pub attached_text: Option<String>,
     /// Tous les en-têtes, décodés, dans l'ordre du message.
     pub headers: Vec<Header>,
     /// Taille du message brut en octets.
@@ -91,6 +103,10 @@ const GMAIL_LABELS: &str = "X-Gmail-Labels";
 const GMAIL_THREAD_ID: &str = "X-GM-THRID";
 /// Taille maximale conservée comme `text_body` pour un message sans en-tête analysable.
 const MAX_DEGRADED_TEXT: usize = 1024 * 1024;
+/// Taille maximale (octets) de `attached_text`.
+const MAX_ATTACHED_TEXT: usize = 1024 * 1024;
+/// Profondeur maximale de messages joints explorés (message joint dans un message joint…).
+const MAX_ATTACHED_DEPTH: usize = 3;
 
 /// Retire un niveau de `>` devant les lignes `>From ` (mboxrd). Retourne `Borrowed` si rien à faire.
 pub fn unescape_mboxrd(raw: &[u8]) -> Cow<'_, [u8]> {
@@ -121,9 +137,8 @@ pub fn unescape_mboxrd(raw: &[u8]) -> Cow<'_, [u8]> {
 
 /// Analyse un message brut (enveloppe `From ` optionnelle en tête). Ne retourne jamais d'erreur.
 pub fn parse_message(raw: &[u8]) -> ParsedMessage {
-    let (envelope, content) = split_envelope(raw);
+    let (envelope, content) = prepare(raw);
     let envelope_date = envelope.and_then(envelope_timestamp);
-    let content = unescape_mboxrd(content);
     let mut parsed = ParsedMessage {
         size: raw.len() as u64,
         date: envelope_date,
@@ -132,13 +147,7 @@ pub fn parse_message(raw: &[u8]) -> ParsedMessage {
 
     let Some(message) = PARSER.parse(content.as_ref()) else {
         // Aucun en-tête ni ligne vide : on garde le texte (borné) pour qu'il reste cherchable.
-        let bounded = content
-            .get(..content.len().min(MAX_DEGRADED_TEXT))
-            .unwrap_or_default();
-        let text = String::from_utf8_lossy(bounded);
-        if !text.trim().is_empty() {
-            parsed.text_body = Some(normalize_newlines(text.into_owned()));
-        }
+        parsed.text_body = degraded_text(&content);
         return parsed;
     };
     let root = message.root();
@@ -183,31 +192,280 @@ pub fn parse_message(raw: &[u8]) -> ParsedMessage {
 
     let html = html_body(root);
     parsed.text_body = text_body(root, html.as_deref());
+    if parsed.headers.is_empty() && parsed.text_body.is_none() {
+        parsed.text_body = degraded_text(&content);
+    }
     parsed.attachments = collect_attachments(root, html.as_deref())
         .into_iter()
         .map(|(_, a)| a)
         .collect();
     parsed.html_body = html;
+    let mut attached = String::new();
+    collect_attached_text(root, 1, &mut attached);
+    if !attached.trim().is_empty() {
+        parsed.attached_text = Some(attached);
+    }
     parsed
+}
+
+/// Ajoute à `out` (borné à `MAX_ATTACHED_TEXT`) le texte des messages joints à `message`.
+fn collect_attached_text(message: MessageRef<'_>, depth: usize, out: &mut String) {
+    if depth > MAX_ATTACHED_DEPTH {
+        return;
+    }
+    for part in message.parts() {
+        if out.len() >= MAX_ATTACHED_TEXT {
+            return;
+        }
+        let Some(nested) = part.nested() else {
+            continue;
+        };
+        let mut pieces: Vec<String> = Vec::new();
+        pieces.extend(non_empty(nested.subject()));
+        for list in [nested.from(), nested.to(), nested.cc()] {
+            for a in addresses(list) {
+                pieces.extend(a.name);
+                pieces.extend(a.address);
+            }
+        }
+        let html = html_body(nested);
+        pieces.extend(text_body(nested, html.as_deref()));
+        pieces.extend(
+            collect_attachments(nested, html.as_deref())
+                .into_iter()
+                .filter_map(|(_, a)| a.filename),
+        );
+        for piece in pieces {
+            push_bounded(out, &piece);
+        }
+        collect_attached_text(nested, depth + 1, out);
+    }
+}
+
+fn push_bounded(out: &mut String, text: &str) {
+    if out.len() >= MAX_ATTACHED_TEXT {
+        return;
+    }
+    if !out.is_empty() {
+        out.push('\n');
+    }
+    let room = MAX_ATTACHED_TEXT.saturating_sub(out.len());
+    let mut end = text.len().min(room);
+    while end > 0 && !text.is_char_boundary(end) {
+        end -= 1;
+    }
+    out.push_str(text.get(..end).unwrap_or_default());
 }
 
 /// Décode la pièce jointe `index` (position dans `ParsedMessage::attachments`).
 pub fn attachment_bytes(raw: &[u8], index: usize) -> Result<(Attachment, Vec<u8>)> {
-    let (_, content) = split_envelope(raw);
-    let content = unescape_mboxrd(content);
-    let message = PARSER
-        .parse(content.as_ref())
-        .ok_or(AppError::AttachmentNotFound(index))?;
+    attachments_bytes(raw, &[index])
+        .pop()
+        .unwrap_or(Err(AppError::AttachmentNotFound(index)))
+}
+
+/// Décode plusieurs pièces jointes en **une seule** analyse du message (au lieu d'une analyse
+/// par appel à [`attachment_bytes`]). Un résultat par indice demandé, dans le même ordre.
+pub fn attachments_bytes(raw: &[u8], indices: &[usize]) -> Vec<Result<(Attachment, Vec<u8>)>> {
+    let (_, content) = prepare(raw);
+    let Some(message) = PARSER.parse(content.as_ref()) else {
+        return indices
+            .iter()
+            .map(|i| Err(AppError::AttachmentNotFound(*i)))
+            .collect();
+    };
     let root = message.root();
     let html = html_body(root);
-    let (part_id, attachment) = collect_attachments(root, html.as_deref())
-        .into_iter()
-        .nth(index)
-        .ok_or(AppError::AttachmentNotFound(index))?;
-    let part = message
-        .part(part_id)
-        .ok_or(AppError::AttachmentNotFound(index))?;
-    Ok((attachment, part.decoded().into_owned()))
+    let attachments = collect_attachments(root, html.as_deref());
+    indices
+        .iter()
+        .map(|&index| {
+            let (part_id, attachment) = attachments
+                .get(index)
+                .ok_or(AppError::AttachmentNotFound(index))?;
+            let part = message
+                .part(*part_id)
+                .ok_or(AppError::AttachmentNotFound(index))?;
+            Ok((attachment.clone(), part.decoded().into_owned()))
+        })
+        .collect()
+}
+
+/// Charset de repli des octets 8 bits non déclarés (sur-ensemble usuel d'ISO-8859-1).
+const FALLBACK_CHARSET: &[u8] = b"windows-1252";
+
+/// Décode `bytes` : UTF-8 s'il est valide, sinon `fallback` (windows-1252 par défaut).
+fn decode_8bit<'a>(bytes: Cow<'a, [u8]>, fallback: Option<Charset>) -> Cow<'a, str> {
+    let fallback = fallback.or_else(|| Charset::from_label(FALLBACK_CHARSET));
+    match bytes {
+        Cow::Borrowed(b) => match std::str::from_utf8(b) {
+            Ok(text) => Cow::Borrowed(text),
+            Err(_) => match fallback {
+                Some(charset) => Cow::Owned(charset.decode(b).into_owned()),
+                None => String::from_utf8_lossy(b),
+            },
+        },
+        Cow::Owned(v) => match String::from_utf8(v) {
+            Ok(text) => Cow::Owned(text),
+            Err(e) => {
+                let b = e.into_bytes();
+                Cow::Owned(match fallback {
+                    Some(charset) => charset.decode(&b).into_owned(),
+                    None => String::from_utf8_lossy(&b).into_owned(),
+                })
+            }
+        },
+    }
+}
+
+/// Charset déclaré fiable (connu, autre que US-ASCII, que des mailers mal configurés
+/// annoncent pour de l'UTF-8 ou du Latin-1).
+fn reliable_charset(label: Option<&str>) -> Option<Charset> {
+    let label = label?.trim().trim_matches('"');
+    let unreliable = label.is_empty()
+        || ["us-ascii", "ascii", "us_ascii", "ansi_x3.4-1968"]
+            .iter()
+            .any(|l| l.eq_ignore_ascii_case(label));
+    if unreliable {
+        return None;
+    }
+    Charset::from_label(label.as_bytes())
+}
+
+/// Texte d'une partie : charset déclaré s'il est fiable ; sinon (absent, US-ASCII, inconnu)
+/// UTF-8 si les octets en sont, windows-1252 à défaut.
+fn part_text<'m>(part: &MessagePart<'m>) -> Option<Cow<'m, str>> {
+    let label = part.content_type().and_then(|ct| ct.attribute("charset"));
+    if reliable_charset(label).is_some() || !part.is_text() {
+        return part.text();
+    }
+    Some(decode_8bit(part.decoded(), None))
+}
+
+/// Les lignes d'en-tête 8 bits brutes (hors RFC 2047) qui ne sont pas de l'UTF-8 valide sont
+/// converties depuis le charset de la partie racine s'il est fiable, sinon windows-1252.
+fn transcode_raw_headers(content: Cow<'_, [u8]>) -> Cow<'_, [u8]> {
+    let header_end = memmem::find(&content, b"\n\n")
+        .or_else(|| memmem::find(&content, b"\n\r\n"))
+        .map_or(content.len(), |i| i + 1);
+    let Some(headers) = content.get(..header_end) else {
+        return content;
+    };
+    if std::str::from_utf8(headers).is_ok() {
+        return content;
+    }
+    let fallback = root_charset(headers).filter(|c| *c != Charset::Utf8);
+    let mut fixed = Vec::with_capacity(content.len() + 64);
+    for line in headers.split_inclusive(|b| *b == b'\n') {
+        if std::str::from_utf8(line).is_ok() {
+            fixed.extend_from_slice(line);
+        } else {
+            fixed.extend_from_slice(decode_8bit(Cow::Borrowed(line), fallback).as_bytes());
+        }
+    }
+    fixed.extend_from_slice(content.get(header_end..).unwrap_or_default());
+    Cow::Owned(fixed)
+}
+
+/// `charset=` du `Content-Type` racine, s'il est fiable.
+fn root_charset(headers: &[u8]) -> Option<Charset> {
+    let lower = headers.to_ascii_lowercase();
+    let ct = memmem::find(&lower, b"\ncontent-type:")
+        .map(|i| i + 1)
+        .or_else(|| lower.starts_with(b"content-type:").then_some(0))?;
+    let rest = lower.get(ct..)?;
+    // Valeur de l'en-tête, lignes de continuation comprises.
+    let mut end = 0usize;
+    while let Some(nl) = rest.get(end..).and_then(|r| memchr::memchr(b'\n', r)) {
+        end += nl + 1;
+        if !rest.get(end).is_some_and(|b| *b == b' ' || *b == b'\t') {
+            break;
+        }
+    }
+    let value = rest.get(..end.max(1)).unwrap_or(rest);
+    let at = memmem::find(value, b"charset=")? + b"charset=".len();
+    let label: Vec<u8> = value
+        .get(at..)?
+        .iter()
+        .copied()
+        .skip_while(|b| *b == b'"')
+        .take_while(|b| !matches!(b, b'"' | b';') && !b.is_ascii_whitespace())
+        .collect();
+    reliable_charset(std::str::from_utf8(&label).ok())
+}
+
+/// Texte (UTF-8 lossy, borné) d'un message sans en-tête analysable ; `None` s'il est blanc.
+fn degraded_text(content: &[u8]) -> Option<String> {
+    let bounded = content
+        .get(..content.len().min(MAX_DEGRADED_TEXT))
+        .unwrap_or_default();
+    let text = String::from_utf8_lossy(bounded);
+    (!text.trim().is_empty()).then(|| normalize_newlines(text.into_owned()))
+}
+
+/// Ligne d'en-tête `nom: valeur` (nom sans espace ni contrôle, espaces tolérés avant `:`).
+fn is_header_line(line: &[u8]) -> bool {
+    let name_len = line
+        .iter()
+        .position(|b| *b == b':' || *b <= b' ' || *b == 0x7f)
+        .unwrap_or(line.len());
+    name_len > 0
+        && line
+            .get(name_len..)
+            .map(|rest| rest.trim_ascii_start())
+            .is_some_and(|rest| rest.starts_with(b":"))
+}
+
+/// Garantit une ligne vide entre les en-têtes et le corps : si le bloc d'en-têtes se termine
+/// par une ligne qui n'est ni un en-tête, ni une continuation, ni vide (corps collé aux
+/// en-têtes, frontière MIME juste après `Content-Type`), une ligne vide est insérée devant
+/// elle, sinon mail-parser jetterait ces lignes. Sans aucun en-tête, `content` est inchangé.
+fn ensure_header_separator(content: Cow<'_, [u8]>) -> Cow<'_, [u8]> {
+    let mut line_start = 0usize;
+    let mut seen_header = false;
+    let split_at = loop {
+        let Some(rest) = content.get(line_start..).filter(|r| !r.is_empty()) else {
+            return content;
+        };
+        let line_len = memchr::memchr(b'\n', rest).map_or(rest.len(), |i| i + 1);
+        let line = rest.get(..line_len).unwrap_or(rest);
+        let trimmed = line
+            .strip_suffix(b"\n")
+            .map(|l| l.strip_suffix(b"\r").unwrap_or(l))
+            .unwrap_or(line);
+        if trimmed.is_empty() {
+            return content;
+        }
+        let continuation = seen_header && matches!(trimmed.first(), Some(b' ' | b'\t'));
+        if !continuation && !is_header_line(trimmed) {
+            if !seen_header {
+                // Aucun en-tête : message dégradé, traité par le repli `degraded_text`.
+                return content;
+            }
+            break line_start;
+        }
+        seen_header = true;
+        line_start += line_len;
+    };
+    let newline: &[u8] = if memmem::find(&content, b"\r\n").is_some() {
+        b"\r\n"
+    } else {
+        b"\n"
+    };
+    let mut fixed = Vec::with_capacity(content.len() + 2);
+    fixed.extend_from_slice(content.get(..split_at).unwrap_or_default());
+    fixed.extend_from_slice(newline);
+    fixed.extend_from_slice(content.get(split_at..).unwrap_or_default());
+    Cow::Owned(fixed)
+}
+
+/// Enveloppe éventuelle et contenu prêt pour mail-parser (dé-échappement mboxrd, ligne vide
+/// en-têtes/corps garantie, en-têtes 8 bits convertis). Partagé par `parse_message` et
+/// `attachments_bytes` pour que les indices de pièces jointes coïncident.
+fn prepare(raw: &[u8]) -> (Option<&[u8]>, Cow<'_, [u8]>) {
+    let (envelope, content) = split_envelope(raw);
+    let content = transcode_raw_headers(ensure_header_separator(unescape_mboxrd(content)));
+    (envelope, content)
 }
 
 /// Sépare la ligne d'enveloppe (contenu après `From `, sans fin de ligne) du reste du message.
@@ -226,7 +484,8 @@ fn split_envelope(raw: &[u8]) -> (Option<&[u8]>, &[u8]) {
         ),
         None => (rest, &[][..]),
     };
-    (Some(line.strip_suffix(b"\r").unwrap_or(line)), content)
+    let line_len = line.iter().rposition(|b| *b != b'\r').map_or(0, |i| i + 1);
+    (Some(line.get(..line_len).unwrap_or_default()), content)
 }
 
 /// Valeur d'en-tête dépliée, mots encodés RFC 2047 décodés, espaces de bord retirés.
@@ -305,7 +564,7 @@ fn text_body(root: MessageRef<'_>, html: Option<&str>) -> Option<String> {
     let parts: Vec<Cow<'_, str>> = root
         .text_body()
         .filter(|p| matches!(p.kind(), PartKind::Text))
-        .filter_map(|p| p.text())
+        .filter_map(|p| part_text(&p))
         .collect();
     if parts.iter().any(|p| !p.trim().is_empty()) {
         return Some(normalize_newlines(parts.join("\n")));
@@ -317,6 +576,8 @@ fn text_body(root: MessageRef<'_>, html: Option<&str>) -> Option<String> {
 /// Parties non-corps du message racine, dans l'ordre du document (messages imbriqués :
 /// la partie `message/rfc822` elle-même, pas son contenu).
 fn collect_attachments(root: MessageRef<'_>, html: Option<&str>) -> Vec<(PartId, Attachment)> {
+    // Une seule passe sur le HTML (et non une recherche par partie : O(parties × HTML)).
+    let referenced = html.map(referenced_cids).unwrap_or_default();
     root.parts()
         .filter(|part| match part.kind() {
             PartKind::Multipart => false,
@@ -327,26 +588,119 @@ fn collect_attachments(root: MessageRef<'_>, html: Option<&str>) -> Vec<(PartId,
             PartKind::Binary | PartKind::InlineBinary | PartKind::Message(_) => true,
         })
         .enumerate()
-        .map(|(index, part)| (part.id(), describe_attachment(index, &part, html)))
+        .map(|(index, part)| (part.id(), describe_attachment(index, &part, &referenced)))
         .collect()
 }
 
-fn describe_attachment(index: usize, part: &MessagePart<'_>, html: Option<&str>) -> Attachment {
+fn describe_attachment(
+    index: usize,
+    part: &MessagePart<'_>,
+    referenced: &HashSet<String>,
+) -> Attachment {
     let content_id = non_empty(
         part.content_id()
             .map(|id| id.trim_matches(|c| c == '<' || c == '>')),
     );
-    let cid_referenced = content_id.as_deref().zip(html).is_some_and(|(id, html)| {
-        memmem::find(html.as_bytes(), format!("cid:{id}").as_bytes()).is_some()
+    let mime_type = mime_type(part);
+    let cid_referenced = content_id
+        .as_deref()
+        .is_some_and(|id| referenced.contains(&id.to_lowercase()));
+    let filename = non_empty(part.attachment_name()).or_else(|| {
+        let subject = part.nested().and_then(|m| non_empty(m.subject()))?;
+        // Nom de fichier par défaut d'un message joint : son sujet, sans séparateur de chemin.
+        let safe: String = subject
+            .chars()
+            .map(|c| {
+                if matches!(c, '/' | '\\') || c.is_control() {
+                    '_'
+                } else {
+                    c
+                }
+            })
+            .take(120)
+            .collect();
+        Some(format!("{safe}.eml"))
     });
     Attachment {
         index,
-        filename: non_empty(part.attachment_name()),
-        mime_type: mime_type(part),
+        filename,
+        is_inline: cid_referenced && mime_type.starts_with("image/"),
+        mime_type,
         size: part.decoded_len() as u64,
         content_id,
-        is_inline: part.is_inline() || cid_referenced,
     }
+}
+
+/// Caractères qui terminent une URL `cid:` dans du HTML/CSS.
+fn ends_cid(b: u8) -> bool {
+    b.is_ascii_whitespace() || matches!(b, b'"' | b'\'' | b'(' | b')' | b'<' | b'>' | b'\\')
+}
+
+/// Ensemble des `Content-ID` référencés par une URL `cid:` dans `html`, en minuscules ; chaque
+/// référence est ajoutée telle quelle et `%XX`-décodée (RFC 2392).
+fn referenced_cids(html: &str) -> HashSet<String> {
+    let bytes = html.as_bytes();
+    let mut out = HashSet::new();
+    let mut pos = 0usize;
+    while let Some(found) = bytes
+        .get(pos..)
+        .and_then(|rest| memchr::memchr2(b'c', b'C', rest))
+    {
+        let start = pos + found;
+        pos = start + 1;
+        let is_cid = bytes
+            .get(start..start + 4)
+            .is_some_and(|w| w.eq_ignore_ascii_case(b"cid:"));
+        if !is_cid {
+            continue;
+        }
+        let value_start = start + 4;
+        let rest = bytes.get(value_start..).unwrap_or_default();
+        let len = rest.iter().position(|b| ends_cid(*b)).unwrap_or(rest.len());
+        let value = rest.get(..len).unwrap_or_default();
+        pos = value_start + len;
+        if value.is_empty() {
+            continue;
+        }
+        let raw = String::from_utf8_lossy(value).to_lowercase();
+        let decoded = String::from_utf8_lossy(&percent_decode(value)).to_lowercase();
+        if decoded != raw {
+            out.insert(decoded);
+        }
+        out.insert(raw);
+    }
+    out
+}
+
+/// Décode les séquences `%XX` (les `%` mal formés sont conservés tels quels).
+fn percent_decode(input: &[u8]) -> Cow<'_, [u8]> {
+    if !input.contains(&b'%') {
+        return Cow::Borrowed(input);
+    }
+    let hex = |b: u8| {
+        char::from(b)
+            .to_digit(16)
+            .and_then(|d| u8::try_from(d).ok())
+    };
+    let mut out = Vec::with_capacity(input.len());
+    let mut i = 0usize;
+    while let Some(&b) = input.get(i) {
+        let pair = input
+            .get(i + 1)
+            .and_then(|h| hex(*h))
+            .zip(input.get(i + 2).and_then(|l| hex(*l)));
+        match pair {
+            Some((h, l)) if b == b'%' => {
+                out.push(h * 16 + l);
+                i += 3;
+            }
+            _ => {
+                out.push(b);
+                i += 1;
+            }
+        }
+    }
+    Cow::Owned(out)
 }
 
 fn mime_type(part: &MessagePart<'_>) -> String {
@@ -686,6 +1040,57 @@ mod tests {
     }
 
     #[test]
+    fn cjk_charsets_are_decoded() {
+        let m = parse_fixture("cjk-charsets.mbox");
+        assert_eq!(m.len(), 5);
+        let expected = [
+            ("件名", "山田", "こんにちは、世界。"),
+            ("主题", "王伟", "你好世界"),
+            ("お知らせ", "佐藤", "ありがとうございます"),
+            ("안내", "김민수", "안녕하세요"),
+            ("通知", "陳美玲", "謝謝你的幫忙"),
+        ];
+        for (msg, (subject, name, body)) in m.iter().zip(expected) {
+            assert_eq!(msg.subject.as_deref(), Some(subject));
+            assert_eq!(msg.from[0].name.as_deref(), Some(name));
+            let text = msg.text_body.as_deref().expect("corps");
+            assert_eq!(text.trim(), body);
+            for value in [subject, name, text] {
+                assert!(!value.contains(['\u{fffd}', '\u{1b}']), "{value:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn undeclared_or_mislabelled_8bit_text_falls_back_sensibly() {
+        // En-têtes 8 bits bruts : charset de la partie racine.
+        let m = parse_message(
+            b"Subject: raw8bit \xe9t\xe9 caf\xe9\nFrom: Ren\xe9 <r@x>\n\
+              Content-Type: text/plain; charset=iso-8859-1\nContent-Transfer-Encoding: 8bit\n\nr\xe9union\n",
+        );
+        assert_eq!(m.subject.as_deref(), Some("raw8bit été café"));
+        assert_eq!(m.from[0].name.as_deref(), Some("René"));
+        assert_eq!(m.text_body.as_deref(), Some("réunion\n"));
+        // Sans Content-Type : windows-1252 pour les en-têtes comme pour le corps.
+        let m = parse_message(b"Subject: \x93caf\xe9\x94\n\nr\xe9union caf\xe9 \x80\n");
+        assert_eq!(m.subject.as_deref(), Some("“café”"));
+        assert_eq!(m.text_body.as_deref(), Some("réunion café €\n"));
+        // US-ASCII annoncé mais octets UTF-8 : UTF-8.
+        let m = parse_message(
+            "Subject: x\nContent-Type: text/plain; charset=us-ascii\n\nréunion café\n".as_bytes(),
+        );
+        assert_eq!(m.text_body.as_deref(), Some("réunion café\n"));
+        // Mot encodé RFC 2047 et octets bruts sur la même ligne.
+        let m = parse_message(b"Subject: =?iso-8859-1?q?caf=E9?= et \xe9t\xe9\n\nb\n");
+        assert_eq!(m.subject.as_deref(), Some("café et été"));
+        // UTF-8 brut valide dans les en-têtes : inchangé.
+        let m = parse_message(
+            "Subject: déjà UTF-8\nContent-Type: text/plain; charset=iso-8859-1\n\nx\n".as_bytes(),
+        );
+        assert_eq!(m.subject.as_deref(), Some("déjà UTF-8"));
+    }
+
+    #[test]
     fn nested_multipart_bodies_and_attachments() {
         let m = &parse_fixture("multipart-nested.mbox")[0];
         let text = m.text_body.as_deref().expect("texte");
@@ -827,8 +1232,65 @@ mod tests {
         assert!(logo.is_inline, "image référencée par cid:");
         let invoice = &m.attachments[1];
         assert_eq!(invoice.filename.as_deref(), Some("facture.pdf"));
-        assert!(invoice.is_inline, "Content-Disposition: inline");
+        assert!(
+            !invoice.is_inline,
+            "Content-Disposition: inline mais non référencée par cid: → vraie pièce jointe"
+        );
         assert_eq!(invoice.content_id.as_deref(), Some("facture@example.com"));
+    }
+
+    #[test]
+    fn inline_disposition_with_content_id_in_text_only_message_is_an_attachment() {
+        // Apple Mail / iOS : photo envoyée « inline » avec Content-Id, message texte seul.
+        let raw = b"Content-Type: multipart/mixed; boundary=m1\n\n--m1\nContent-Type: text/plain\n\nVoici la photo.\n\
+                    --m1\nContent-Type: image/jpeg; name=IMG_0042.jpg\nContent-Disposition: inline; filename=IMG_0042.jpg\n\
+                    Content-Id: <5F2A-ABCD@example.com>\nContent-Transfer-Encoding: base64\n\n/9j/4AAQ\n--m1--\n";
+        let m = parse_message(raw);
+        assert_eq!(m.attachments.len(), 1);
+        assert_eq!(m.attachments[0].filename.as_deref(), Some("IMG_0042.jpg"));
+        assert_eq!(
+            m.attachments[0].content_id.as_deref(),
+            Some("5F2A-ABCD@example.com")
+        );
+        assert!(!m.attachments[0].is_inline);
+    }
+
+    #[test]
+    fn unreferenced_part_of_multipart_related_is_an_attachment() {
+        let raw = b"Content-Type: multipart/related; boundary=r\n\n--r\nContent-Type: text/html\n\n<p>Rapport</p>\n\
+                    --r\nContent-Type: application/pdf; name=report.pdf\nContent-ID: <report@x>\n\
+                    Content-Transfer-Encoding: base64\n\nJVBERi0xLjQK\n--r--\n";
+        let m = parse_message(raw);
+        assert_eq!(m.attachments.len(), 1);
+        assert_eq!(m.attachments[0].filename.as_deref(), Some("report.pdf"));
+        assert!(!m.attachments[0].is_inline);
+    }
+
+    #[test]
+    fn referenced_non_image_part_is_an_attachment() {
+        // Apple Mail : `<img apple-inline src="cid:…">` sur un PDF, que le navigateur n'affiche pas.
+        let raw = b"Content-Type: multipart/related; boundary=r\n\n--r\nContent-Type: text/html\n\n\
+                    <img apple-inline=\"yes\" src=\"cid:pdf-1@x\">\n\
+                    --r\nContent-Type: application/pdf; name=facture.pdf\nContent-Disposition: inline; filename=facture.pdf\n\
+                    Content-ID: <pdf-1@x>\nContent-Transfer-Encoding: base64\n\nJVBERi0xLjQK\n--r--\n";
+        let m = parse_message(raw);
+        assert_eq!(m.attachments.len(), 1);
+        assert!(!m.attachments[0].is_inline);
+    }
+
+    #[test]
+    fn cid_reference_is_case_insensitive_and_percent_decoded() {
+        let raw = b"Content-Type: multipart/related; boundary=r\n\n--r\nContent-Type: text/html\n\n\
+                    <img src=\"CID:Logo%40Example.com\"><div style=\"background:url(cid:bg@x)\"></div>\n\
+                    --r\nContent-Type: image/png\nContent-ID: <logo@example.com>\nContent-Transfer-Encoding: base64\n\niVBORw0KGgo=\n\
+                    --r\nContent-Type: image/gif\nContent-ID: <bg@x>\nContent-Transfer-Encoding: base64\n\nR0lGODlh\n--r--\n";
+        let m = parse_message(raw);
+        assert_eq!(m.attachments.len(), 2);
+        assert!(
+            m.attachments.iter().all(|a| a.is_inline),
+            "{:?}",
+            m.attachments
+        );
     }
 
     #[test]
@@ -853,6 +1315,65 @@ mod tests {
         assert_eq!(pdf.index, 1);
         assert!(bytes.starts_with(b"%PDF-1.4"));
         assert_eq!(parse_message(raw).attachments, vec![png, pdf]);
+    }
+
+    #[test]
+    fn attachments_bytes_parses_once_and_matches_single_calls() {
+        let raw = &fixture_messages("multipart-nested.mbox")[0];
+        let batch = attachments_bytes(raw, &[1, 0, 7]);
+        assert_eq!(batch.len(), 3);
+        let single: Vec<_> = [1, 0]
+            .iter()
+            .map(|i| attachment_bytes(raw, *i).expect("pièce jointe"))
+            .collect();
+        assert_eq!(batch[0].as_ref().expect("pdf"), &single[0]);
+        assert_eq!(batch[1].as_ref().expect("png"), &single[1]);
+        assert_eq!(
+            batch[2].as_ref().expect_err("hors bornes").kind(),
+            "attachment_not_found"
+        );
+        assert!(attachments_bytes(b"", &[0]).iter().all(Result::is_err));
+        assert!(attachments_bytes(raw, &[]).is_empty());
+    }
+
+    #[test]
+    fn many_inline_parts_are_described_in_linear_time() {
+        // 3 000 images à Content-ID + HTML de ~1 Mo : l'ancienne recherche par partie
+        // (O(parties × HTML)) prenait plusieurs secondes.
+        let parts = 3_000;
+        let mut raw = String::from(
+            "Content-Type: multipart/related; boundary=r\n\n--r\nContent-Type: text/html\n\n",
+        );
+        raw.push_str(&"<p>remplissage</p>".repeat(50_000));
+        for i in 0..parts {
+            raw.push_str(&format!("<img src=\"cid:img{i}@x\">"));
+        }
+        for i in 0..parts {
+            raw.push_str(&format!(
+                "\n--r\nContent-Type: image/gif\nContent-ID: <img{i}@x>\nContent-Transfer-Encoding: base64\n\nR0lGODlh"
+            ));
+        }
+        raw.push_str("\n--r--\n");
+        let started = std::time::Instant::now();
+        let m = parse_message(raw.as_bytes());
+        assert_eq!(m.attachments.len(), parts);
+        assert!(m.attachments.iter().all(|a| a.is_inline));
+        assert!(
+            started.elapsed() < std::time::Duration::from_secs(5),
+            "{:?}",
+            started.elapsed()
+        );
+    }
+
+    #[test]
+    fn referenced_cids_extraction() {
+        let set = referenced_cids("<img src=cid:a@x><img src='CID:B%40Y'> url(cid:c) cid: x");
+        for id in ["a@x", "b%40y", "b@y", "c"] {
+            assert!(set.contains(id), "{id} absent de {set:?}");
+        }
+        assert_eq!(set.len(), 4);
+        assert_eq!(percent_decode(b"%zz%4").as_ref(), b"%zz%4");
+        assert_eq!(percent_decode(b"%41%c3%a9").as_ref(), "Aé".as_bytes());
     }
 
     #[test]
@@ -882,6 +1403,33 @@ mod tests {
         assert_eq!(m.attachments[0].mime_type, "message/rfc822");
         let (_, bytes) = attachment_bytes(raw, 0).expect("message imbriqué");
         assert!(String::from_utf8_lossy(&bytes).contains("Subject: inner"));
+    }
+
+    #[test]
+    fn attached_message_content_is_searchable_but_not_displayed() {
+        let raw = b"Subject: forwarded\nContent-Type: multipart/mixed; boundary=b\n\n--b\nContent-Type: text/plain\n\nsee fwd\n\
+                    --b\nContent-Type: message/rfc822\n\nSubject: Inner subject\nFrom: Inner Person <in@x.org>\n\
+                    Content-Type: multipart/mixed; boundary=c\n\n--c\nContent-Type: text/plain\n\ninner body unique-inner-word\n\
+                    --c\nContent-Type: application/pdf; name=inner.pdf\nContent-Transfer-Encoding: base64\n\nJVBERi0xLjQK\n--c--\n\
+                    --b--\n";
+        let m = parse_message(raw);
+        assert_eq!(m.text_body.as_deref().map(str::trim), Some("see fwd"));
+        assert_eq!(m.attachments.len(), 1);
+        assert_eq!(
+            m.attachments[0].filename.as_deref(),
+            Some("Inner subject.eml")
+        );
+        let attached = m.attached_text.as_deref().expect("texte joint");
+        for word in [
+            "Inner subject",
+            "Inner Person",
+            "in@x.org",
+            "unique-inner-word",
+            "inner.pdf",
+        ] {
+            assert!(attached.contains(word), "{word} absent de {attached:?}");
+        }
+        assert_eq!(parse_message(b"Subject: x\n\nb\n").attached_text, None);
     }
 
     #[test]
@@ -922,6 +1470,61 @@ mod tests {
         assert_eq!(m.subject, None);
         assert!(m.headers.is_empty());
         assert_eq!(m.text_body.as_deref(), Some("juste du texte sans en-tete"));
+    }
+
+    #[test]
+    fn body_without_blank_line_after_headers_is_kept() {
+        let m = parse_message(
+            b"Subject: nb1\nFrom: a@x\nHello there, important searchable words\nSecond line\n\nThird paragraph\n",
+        );
+        assert_eq!(m.subject.as_deref(), Some("nb1"));
+        assert_eq!(m.from[0].address.as_deref(), Some("a@x"));
+        assert_eq!(
+            m.text_body.as_deref(),
+            Some("Hello there, important searchable words\nSecond line\n\nThird paragraph\n")
+        );
+        let crlf = parse_message(b"Subject: c\r\nX-A: 1\r\n  suite\r\nCorps direct\r\n");
+        assert_eq!(header(&crlf, "X-A"), Some("1 suite"));
+        assert_eq!(crlf.text_body.as_deref(), Some("Corps direct\n"));
+    }
+
+    #[test]
+    fn multipart_boundary_right_after_headers_is_parsed() {
+        let m = parse_message(
+            b"Subject: nb2\nContent-Type: multipart/mixed; boundary=x\n--x\nContent-Type: text/plain\n\npart text\n--x--\n",
+        );
+        assert_eq!(m.text_body.as_deref().map(str::trim), Some("part text"));
+        assert_eq!(
+            header(&m, "Content-Type"),
+            Some("multipart/mixed; boundary=x")
+        );
+        assert_eq!(m.headers.len(), 2);
+        let raw = b"Subject: a\nContent-Type: multipart/mixed; boundary=x\n--x\nContent-Type: text/plain\n\nt\n\
+                    --x\nContent-Type: application/pdf; name=a.pdf\nContent-Transfer-Encoding: base64\n\nJVBERi0xLjQK\n--x--\n";
+        let m = parse_message(raw);
+        assert_eq!(m.attachments.len(), 1);
+        let (attachment, bytes) = attachment_bytes(raw, 0).expect("pièce jointe");
+        assert_eq!(attachment, m.attachments[0]);
+        assert_eq!(bytes, b"%PDF-1.4\n");
+    }
+
+    #[test]
+    fn headerless_message_after_envelope_keeps_its_text() {
+        let m = parse_message(b"From a@x Mon Jan  1 10:00:00 2024\nHello body no header\nline2\n");
+        assert!(m.headers.is_empty());
+        assert_eq!(
+            m.text_body.as_deref(),
+            Some("Hello body no header\nline2\n")
+        );
+        assert_eq!(m.date, Some(utc(2024, 1, 1, 10, 0, 0)));
+    }
+
+    #[test]
+    fn obsolete_and_non_ascii_header_names_stay_headers() {
+        let m = parse_message("Subject : obs\nX-Été: v\nFrom: a@x\n\nb\n".as_bytes());
+        assert_eq!(m.subject.as_deref(), Some("obs"));
+        assert_eq!(m.from[0].address.as_deref(), Some("a@x"));
+        assert_eq!(m.text_body.as_deref(), Some("b\n"));
     }
 
     #[test]

@@ -28,7 +28,7 @@ Apple et signature Authenticode (pas de certificat disponible — voir §9).
 | **Tauri 2** (fenêtre, menus, dialogues natifs ; UI dans la webview système) | Electron (lourd, non natif), SwiftUI + WinUI (deux bases de code), Flutter/Qt (toolchains lourdes) | Binaire ~10 Mo, menus/dialogues/associations de fichiers natifs, build `.dmg` + `.exe` intégré, compilation croisée Windows depuis macOS possible (`cargo-xwin` + NSIS) |
 | **Rust** backend | Node côté backend | Parsing de Go de mbox en streaming et indexation multithread sans bloquer l'UI |
 | **tantivy 0.27** (moteur plein texte type Lucene, pur Rust) | SQLite FTS5 (C, moins bon ranking, pas de facettes), Meilisearch (serveur) | Index persistant sur disque, BM25, champs rapides pour tri par date et plages, facettes pour les labels, extraits surlignés, 100 % Rust (pas de C à cross-compiler) |
-| **mail-parser 1.0** (pur Rust) | mailparse | Décodage RFC 2047/2231, charsets, MIME imbriqué, HTML→texte intégré |
+| **mail-parser 1.0** (pur Rust, feature `full_encoding` : charsets CJK ISO-2022-JP, Shift_JIS, GB2312/GBK, Big5, EUC-KR) | mailparse | Décodage RFC 2047/2231, charsets, MIME imbriqué, HTML→texte intégré |
 | **React 19 + TS + Vite**, `zustand`, `@tanstack/react-virtual`, `dompurify` | Svelte | Écosystème maîtrisé, liste virtualisée indispensable pour 1 M de messages |
 
 Interprétation de « interface native » : fenêtre, barre de menus, raccourcis, dialogues de
@@ -66,7 +66,8 @@ src/
 2. Rust : `mailbox_id = blake3(chemin canonique)[..16]`. Dossier d'index :
    `app_data_dir/indexes/<id>/`. Si `meta.json` existe avec la même taille + mtime du fichier
    → statut `Ready` immédiat. Sinon → statut `Indexing`, job en arrière-plan.
-3. Job : `MboxSplitter` lit le fichier en streaming (mmap + `memchr`) et émet des
+3. Job : `MboxSplitter` lit le fichier en streaming (lecture bufferisée + `memchr`, sans mmap : un
+   fichier tronqué pendant la lecture donne une erreur, pas un SIGBUS) et émet des
    `RawMessage` ; les messages sont parsés par lots en parallèle (rayon) puis ajoutés à
    l'`IndexWriter` tantivy (heap 256 Mo, commit toutes les ~20 000 msgs). Événement
    `indexing-progress` au plus 10×/s. Un message illisible est compté dans `errors` et indexé
@@ -112,11 +113,11 @@ sinon le texte avec liens détectés. Pièces jointes : `save_attachment` (dialo
 | `attachment_names` | TEXT | tokenizer `filename`, STORED | `filename:` |
 | `has_attachment` | u64 0/1 | INDEXED, FAST | `has:attachment` |
 | `attachment_count`, `size` | u64 | STORED, FAST (`size` INDEXED) | `larger:`/`smaller:` |
-| `labels` | TEXT (tokenizer `label` : séparation sur virgules, casse/accents pliés) | STORED | `label:`, `is:`, `in:` |
+| `labels` | TEXT (tokenizer `label` : un label = un token, plus sa forme slug `a-b` ; casse/accents pliés) | STORED | `label:`, `is:`, `in:` |
 | `label_facet` | FACET `/label/<nom>` | | compteurs de la barre latérale |
 | `preview` | STORED uniquement | | 160 premiers caractères du corps |
 
-Tokenizer `text` : `SimpleTokenizer` → `RemoveLongFilter(64)` → `LowerCaser` →
+Tokenizer `text` : `SimpleTokenizer` → troncature des tokens à 64 octets → `LowerCaser` →
 `AsciiFoldingFilter` (« réunion » = « reunion »). Pas de stemming (précision type Gmail).
 Tokenizer `email` : découpe sur `[^a-z0-9@._-]` puis émet aussi les sous-tokens séparés par
 `.` `@` `_` `-`, plus le domaine. Tokenizer `filename` : découpe sur `[^alnum]` + le nom
@@ -137,7 +138,9 @@ value    := '(' or_expr ')' | '"' phrase '"' | word
 Opérateurs : `from: to: cc: bcc: subject: body: filename: label: has:attachment
 before: after: older_than: newer_than: larger: smaller: is:(unread|read|starred|important)
 in:(inbox|sent|drafts|spam|trash|anywhere) thread:`. `is:`/`in:` sont des alias de labels
-Gmail (`Unread`, `Starred`, `Inbox`, `Sent`…). Mot avec `*` final → préfixe. Dates acceptées :
+Gmail, noms anglais et français (`Unread`/`Non lus`, `Starred`/`Suivis`, `Inbox`/`Boîte de
+réception`, `Sent`/`Envoyés`/`Messages envoyés`…). Mot avec `*` final → préfixe (tous les termes
+correspondants, sans limite ; seul le surlignage des extraits est borné). Dates acceptées :
 `YYYY/MM/DD`, `YYYY-MM-DD`, `DD/MM/YYYY` (convention française, documentée dans l'aide),
 `YYYY/MM`, `YYYY` ; `older_than:`/`newer_than:` avec `d`, `w`, `m`, `y`. Tailles : `10M`,
 `500K`, `1G`, octets nus. Bornes de dates en fuseau local, `after:` inclusif, `before:`
@@ -194,7 +197,7 @@ compté, consultable (« Afficher la source » montre les octets bruts en UTF-8 
 
 - Rust : tests unitaires par module ; fixtures `src-tauri/tests/fixtures/*.mbox` couvrant
   mboxrd (`>From`), « From » en début de ligne dans un corps sans ligne vide avant, CRLF,
-  multipart imbriqué, RFC 2047 (UTF-8/ISO-8859-1, base64/QP), corps ISO-8859-1/Windows-1252,
+  multipart imbriqué, RFC 2047 (UTF-8/ISO-8859-1, base64/QP), corps ISO-8859-1/Windows-1252, charsets CJK (ISO-2022-JP, GB2312, Shift_JIS, EUC-KR, Big5),
   pièces jointes (nom RFC 2231), Date absente/invalide, Message-ID dupliqué, labels Gmail,
   message vide, octets non UTF-8, ligne géante. Générateur de mbox synthétique (100 k msgs)
   pour un test de performance `#[ignore]`.

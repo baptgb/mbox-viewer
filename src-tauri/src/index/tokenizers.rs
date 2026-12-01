@@ -1,17 +1,21 @@
 //! Tokenizers de l'index (spec §4).
 //!
-//! - `text` : `SimpleTokenizer` → `RemoveLongFilter(64)` → `LowerCaser` → `AsciiFoldingFilter`.
+//! - `text` : `SimpleTokenizer` → `TruncateLongFilter(64)` → `LowerCaser` → `AsciiFoldingFilter`.
+//!   Un token trop long est **tronqué** (et non supprimé), à l'indexation comme à la requête :
+//!   un hash ou un identifiant de 64 caractères et plus reste cherchable.
 //! - `email` : découpe en « morceaux » (adresses, mots du nom) puis émet le morceau entier, la
 //!   partie locale, le domaine et les sous-parties alphanumériques, en minuscules pliées.
 //! - `filename` : nom complet + sous-parties alphanumériques (dont l'extension).
-//! - `label` : découpe sur les virgules uniquement ; chaque label est UN token plié.
+//! - `label` : chaque valeur (un label) est UN token plié, sans découpe (un label peut contenir
+//!   une virgule) ; s'y ajoute sa forme « slug » (suites de non-alphanumériques → `-`) pour la
+//!   convention Gmail `label:projets-atlas` = `Projets/Atlas`.
 //!
 //! Les tokenizers custom ne sont pas persistés par tantivy : `register_all` doit être appelé à
 //! chaque ouverture/création d'index.
 
 use tantivy::tokenizer::{
-    AsciiFoldingFilter, LowerCaser, RawTokenizer, RemoveLongFilter, SimpleTokenizer, TextAnalyzer,
-    Token, TokenStream, Tokenizer, TokenizerManager,
+    AsciiFoldingFilter, LowerCaser, RawTokenizer, SimpleTokenizer, TextAnalyzer, Token,
+    TokenFilter, TokenStream, Tokenizer, TokenizerManager,
 };
 
 pub const TEXT_TOKENIZER: &str = "text";
@@ -34,7 +38,7 @@ pub fn register_all(manager: &TokenizerManager) {
 
 pub fn text_analyzer() -> TextAnalyzer {
     TextAnalyzer::builder(SimpleTokenizer::default())
-        .filter(RemoveLongFilter::limit(TEXT_TOKEN_MAX_LEN))
+        .filter(TruncateLongFilter::limit(TEXT_TOKEN_MAX_LEN))
         .filter(LowerCaser)
         .filter(AsciiFoldingFilter)
         .build()
@@ -42,7 +46,7 @@ pub fn text_analyzer() -> TextAnalyzer {
 
 pub fn email_analyzer() -> TextAnalyzer {
     TextAnalyzer::builder(EmailTokenizer)
-        .filter(RemoveLongFilter::limit(LONG_TOKEN_MAX_LEN))
+        .filter(TruncateLongFilter::limit(LONG_TOKEN_MAX_LEN))
         .filter(LowerCaser)
         .filter(AsciiFoldingFilter)
         .build()
@@ -50,7 +54,7 @@ pub fn email_analyzer() -> TextAnalyzer {
 
 pub fn filename_analyzer() -> TextAnalyzer {
     TextAnalyzer::builder(FilenameTokenizer)
-        .filter(RemoveLongFilter::limit(LONG_TOKEN_MAX_LEN))
+        .filter(TruncateLongFilter::limit(LONG_TOKEN_MAX_LEN))
         .filter(LowerCaser)
         .filter(AsciiFoldingFilter)
         .build()
@@ -58,10 +62,104 @@ pub fn filename_analyzer() -> TextAnalyzer {
 
 pub fn label_analyzer() -> TextAnalyzer {
     TextAnalyzer::builder(LabelTokenizer)
-        .filter(RemoveLongFilter::limit(LONG_TOKEN_MAX_LEN))
+        .filter(TruncateLongFilter::limit(LONG_TOKEN_MAX_LEN))
         .filter(LowerCaser)
         .filter(AsciiFoldingFilter)
         .build()
+}
+
+/// Tronque les tokens de plus de `limit` octets (sur une frontière de caractère) au lieu de
+/// les supprimer comme `RemoveLongFilter` : appliqué à l'indexation et à la requête, un terme
+/// très long reste cherchable au lieu de devenir « neutre ».
+#[derive(Clone, Copy, Debug)]
+pub struct TruncateLongFilter {
+    limit: usize,
+}
+
+impl TruncateLongFilter {
+    pub fn limit(limit: usize) -> Self {
+        TruncateLongFilter {
+            limit: limit.max(1),
+        }
+    }
+}
+
+impl TokenFilter for TruncateLongFilter {
+    type Tokenizer<T: Tokenizer> = TruncateLongWrapper<T>;
+
+    fn transform<T: Tokenizer>(self, tokenizer: T) -> TruncateLongWrapper<T> {
+        TruncateLongWrapper {
+            limit: self.limit,
+            inner: tokenizer,
+        }
+    }
+}
+
+#[derive(Clone)]
+pub struct TruncateLongWrapper<T: Tokenizer> {
+    limit: usize,
+    inner: T,
+}
+
+impl<T: Tokenizer> Tokenizer for TruncateLongWrapper<T> {
+    type TokenStream<'a> = TruncateLongStream<T::TokenStream<'a>>;
+
+    fn token_stream<'a>(&'a mut self, text: &'a str) -> Self::TokenStream<'a> {
+        TruncateLongStream {
+            limit: self.limit,
+            tail: self.inner.token_stream(text),
+        }
+    }
+}
+
+pub struct TruncateLongStream<S> {
+    limit: usize,
+    tail: S,
+}
+
+impl<S: TokenStream> TokenStream for TruncateLongStream<S> {
+    fn advance(&mut self) -> bool {
+        if !self.tail.advance() {
+            return false;
+        }
+        let limit = self.limit;
+        let text = &mut self.tail.token_mut().text;
+        if text.len() > limit {
+            let mut end = limit;
+            while end > 0 && !text.is_char_boundary(end) {
+                end -= 1;
+            }
+            text.truncate(end);
+        }
+        true
+    }
+
+    fn token(&self) -> &Token {
+        self.tail.token()
+    }
+
+    fn token_mut(&mut self) -> &mut Token {
+        self.tail.token_mut()
+    }
+}
+
+/// Forme « slug » d'un label : suites de caractères non alphanumériques remplacées par un seul
+/// `-`, sans `-` en bord (`Projets/Atlas` → `Projets-Atlas`).
+pub fn label_slug(label: &str) -> String {
+    let mut out = String::with_capacity(label.len());
+    let mut pending_dash = false;
+    for c in label.chars() {
+        if c.is_alphanumeric() {
+            if pending_dash && !out.is_empty() {
+                out.push('-');
+            }
+            pending_dash = false;
+            out.push(c);
+        } else {
+            pending_dash = true;
+        }
+    }
+    out
 }
 
 /// Minuscules + pliage ASCII d'une chaîne entière (sans découpe).
@@ -331,7 +429,8 @@ impl Tokenizer for FilenameTokenizer {
 // label
 // ---------------------------------------------------------------------------------------------
 
-/// Tokenizer des labels : découpe sur `,` uniquement, trim ; chaque label est un token.
+/// Tokenizer des labels : la valeur entière (trim) est un token, suivie de sa forme slug si
+/// elle diffère (même position : ce sont deux orthographes du même label).
 #[derive(Clone, Copy, Debug, Default)]
 pub struct LabelTokenizer;
 
@@ -339,18 +438,23 @@ impl Tokenizer for LabelTokenizer {
     type TokenStream<'a> = VecTokenStream;
 
     fn token_stream<'a>(&'a mut self, text: &'a str) -> VecTokenStream {
-        let mut tokens = Vec::new();
-        let mut offset = 0usize;
-        for piece in text.split(',') {
-            let lead = piece.len() - piece.trim_start().len();
-            let trimmed = piece.trim();
-            if !trimmed.is_empty() {
-                let start = offset + lead;
-                let range = start..start + trimmed.len();
-                let position = tokens.len();
-                tokens.push(make_token(text, &range, position));
-            }
-            offset += piece.len() + 1;
+        let lead = text.len() - text.trim_start().len();
+        let trimmed = text.trim();
+        if trimmed.is_empty() {
+            return VecTokenStream::new(Vec::new());
+        }
+        let range = lead..lead + trimmed.len();
+        let whole = make_token(text, &range, 0);
+        let slug = label_slug(trimmed);
+        let mut tokens = vec![whole];
+        if !slug.is_empty() && slug != trimmed {
+            tokens.push(Token {
+                offset_from: range.start,
+                offset_to: range.end,
+                position: 0,
+                text: slug,
+                position_length: 1,
+            });
         }
         VecTokenStream::new(tokens)
     }
@@ -379,12 +483,12 @@ mod tests {
     }
 
     #[test]
-    fn text_tokenizer_drops_long_tokens() {
+    fn text_tokenizer_truncates_long_tokens() {
         let mut a = text_analyzer();
         let long = "a".repeat(80);
         assert_eq!(
             tokens_of(&mut a, &format!("court {long} fin")),
-            vec!["court", "fin"]
+            vec!["court", &long[..TEXT_TOKEN_MAX_LEN], "fin"]
         );
     }
 
@@ -442,19 +546,34 @@ mod tests {
     }
 
     #[test]
-    fn label_tokenizer_splits_on_commas_only() {
+    fn label_tokenizer_keeps_the_whole_label_and_its_slug() {
         let mut a = label_analyzer();
         assert_eq!(
-            tokens_of(
-                &mut a,
-                "Catégorie: Réseaux sociaux, Important ,Boîte de réception"
-            ),
-            vec![
-                "categorie: reseaux sociaux",
-                "important",
-                "boite de reception"
-            ]
+            tokens_of(&mut a, " Catégorie: Réseaux sociaux "),
+            vec!["categorie: reseaux sociaux", "categorie-reseaux-sociaux"]
         );
+        assert_eq!(
+            tokens_of(&mut a, "Projets, perso"),
+            vec!["projets, perso", "projets-perso"]
+        );
+        assert_eq!(tokens_of(&mut a, "Inbox"), vec!["inbox"]);
+        assert!(tokens_of(&mut a, "  ").is_empty());
+        assert_eq!(label_slug("--Projets//Atlas--"), "Projets-Atlas");
+        assert_eq!(label_slug("/"), "");
+    }
+
+    #[test]
+    fn long_tokens_are_truncated_not_dropped() {
+        let mut a = text_analyzer();
+        let sha = "0123456789abcdef".repeat(4);
+        assert_eq!(
+            tokens_of(&mut a, &sha),
+            vec![sha[..TEXT_TOKEN_MAX_LEN].to_string()]
+        );
+        let long = format!("ok {}", "é".repeat(40));
+        let tokens = tokens_of(&mut a, &long);
+        assert_eq!(tokens.len(), 2);
+        assert!(tokens[1].chars().all(|c| c == 'e') && !tokens[1].is_empty());
     }
 
     #[test]

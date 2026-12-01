@@ -312,6 +312,10 @@ export const mockApi: Api = {
     return `/Users/camille/Downloads/${defaultFileName}`;
   },
 
+  async openExternal(url) {
+    if (typeof window !== "undefined") window.open(url, "_blank", "noopener");
+  },
+
   async onIndexingProgress(cb): Promise<Unsubscribe> {
     listeners.progress.add(cb);
     return () => listeners.progress.delete(cb);
@@ -325,6 +329,35 @@ export const mockApi: Api = {
   async onOpenFiles(cb): Promise<Unsubscribe> {
     listeners.openFiles.add(cb);
     return () => listeners.openFiles.delete(cb);
+  },
+
+  async onDragHover(cb): Promise<Unsubscribe> {
+    if (typeof window === "undefined") return () => {};
+    // compteur : dragenter/dragleave sont émis pour chaque élément survolé
+    let depth = 0;
+    const hasFiles = (e: DragEvent) => Array.from(e.dataTransfer?.types ?? []).includes("Files");
+    const enter = (e: DragEvent) => {
+      if (!hasFiles(e)) return;
+      depth++;
+      cb(true);
+    };
+    const leave = (e: DragEvent) => {
+      if (!hasFiles(e)) return;
+      depth = Math.max(0, depth - 1);
+      if (depth === 0) cb(false);
+    };
+    const drop = () => {
+      depth = 0;
+      cb(false);
+    };
+    window.addEventListener("dragenter", enter);
+    window.addEventListener("dragleave", leave);
+    window.addEventListener("drop", drop);
+    return () => {
+      window.removeEventListener("dragenter", enter);
+      window.removeEventListener("dragleave", leave);
+      window.removeEventListener("drop", drop);
+    };
   },
 
   async onDropFiles(cb): Promise<Unsubscribe> {

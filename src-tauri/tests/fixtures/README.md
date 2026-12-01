@@ -21,7 +21,8 @@ Ne les modifiez pas à la main : changez le générateur puis régénérez (les 
 | `multipart-nested.mbox` | 1 | `multipart/mixed` ⊃ `multipart/alternative` ⊃ (`text/plain` QP + `multipart/related` ⊃ (`text/html` + `image/png` `Content-ID` référencé par `cid:`)) + PDF en pièce jointe |
 | `rfc2047-subjects.mbox` | 3 | sujets UTF-8 base64, ISO-8859-1 QP, mots encodés adjacents ; noms d'expéditeur/destinataire encodés ; adresse en majuscules (→ minuscules) |
 | `legacy-charsets.mbox` | 2 | corps 8 bits `ISO-8859-1` puis `windows-1252` (`€`, `’`, `œ`) |
-| `attachments.mbox` | 2 | (1) noms RFC 2231 (`filename*=UTF-8''…` et continuation `filename*0*`/`filename*1*`), pièce jointe `text/plain` ; (2) HTML seul (texte dérivé du HTML), image inline `Content-ID` sans disposition, PDF `Content-Disposition: inline` avec `Content-ID` |
+| `cjk-charsets.mbox` | 5 | sujets et noms RFC 2047 B + corps en `ISO-2022-JP` (7 bits), `GB2312`, `Shift_JIS`, `EUC-KR`, `Big5` (8 bits) |
+| `attachments.mbox` | 2 | (1) noms RFC 2231 (`filename*=UTF-8''…` et continuation `filename*0*`/`filename*1*`), pièce jointe `text/plain` ; (2) HTML seul (texte dérivé du HTML), image inline `Content-ID` sans disposition, PDF `Content-Disposition: inline` avec `Content-ID` **non référencé** par `cid:` (donc vraie pièce jointe) |
 | `dates.mbox` | 3 | `Date` absente → date d'enveloppe ; `Date` invalide → date d'enveloppe (`date_raw` conservé) ; `Date` valide avec fuseau `+0100` prioritaire |
 | `duplicate-message-id.mbox` | 2 | deux messages avec le même `Message-ID` |
 | `gmail-labels.mbox` | 2 | `X-Gmail-Labels: Inbox,Important,Catégorie: Réseaux sociaux`, `X-GM-THRID` ; doublons, espaces, label vide, label cité contenant une virgule (`"Projets, perso"`) |

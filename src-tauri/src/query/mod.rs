@@ -75,23 +75,31 @@ pub struct Query {
     pub warnings: Vec<String>,
 }
 
+/// Fuseau dans lequel `before:` / `after:` interprètent minuit.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DateZone {
+    /// Décalage fixe en secondes (heure locale − UTC, ex. +3600 pour UTC+1).
+    Fixed(i32),
+    /// Fuseau de la machine : le décalage est celui **en vigueur à la date demandée**
+    /// (heure d'été / d'hiver), pas celui d'aujourd'hui.
+    Local,
+}
+
 /// Contexte de résolution des dates relatives et locales.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ParseContext {
     /// Instant courant (secondes Unix UTC) pour `older_than:` / `newer_than:`.
     pub now: i64,
-    /// Décalage du fuseau local en secondes (ex. +3600 pour UTC+1) pour `before:` / `after:`.
-    pub tz_offset_secs: i32,
+    /// Fuseau des bornes de `before:` / `after:`.
+    pub zone: DateZone,
 }
 
 impl ParseContext {
     /// Contexte basé sur l'horloge et le fuseau local de la machine.
     pub fn local() -> Self {
-        let now = chrono::Utc::now().timestamp();
-        let tz_offset_secs = chrono::Local::now().offset().local_minus_utc();
         ParseContext {
-            now,
-            tz_offset_secs,
+            now: chrono::Utc::now().timestamp(),
+            zone: DateZone::Local,
         }
     }
 }

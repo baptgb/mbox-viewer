@@ -58,3 +58,43 @@ describe("buildSrcDoc", () => {
     expect(buildSrcDoc("<p>x</p>", { allowRemote: true })).toContain("img-src data: https: http:");
   });
 });
+
+describe("sanitizeEmailHtml — CSS modifié après validation (mXSS)", () => {
+  const payload = (where: "head" | "body") => {
+    const style =
+      "<style>p{}<@import a;/style><@import a;img src=x onerror=alert(1)><@import a;link rel=preconnect href=https://t.example>" +
+      "<@import a;form><@import a;input name=password><@import a;iframe src=https://t.example><@import a;base href=https://t.example/></style>";
+    return where === "head"
+      ? `<html><head>${style}</head><body>b</body></html>`
+      : `<html><head></head><body>${style}b</body></html>`;
+  };
+
+  for (const where of ["head", "body"] as const) {
+    it(`un « </style> » fabriqué par le nettoyage CSS ne fait pas sortir du <style> (${where})`, () => {
+      const { html } = sanitizeEmailHtml(payload(where), { inlineImages: [], allowRemote: false });
+      expect(html).not.toMatch(/onerror|<link|<form|<input|<iframe|<base/i);
+      const doc = new DOMParser().parseFromString(buildSrcDoc(html, { allowRemote: false }), "text/html");
+      expect(doc.querySelector("img[onerror], link, form, input, iframe, base[href]")).toBeNull();
+      expect(doc.body.textContent).toContain("b");
+      // aucun <style> ne contient de « < » (seul le CSS de base subsiste éventuellement)
+      for (const s of Array.from(doc.querySelectorAll("style"))) expect(s.textContent).not.toContain("<");
+    });
+  }
+
+  it("neutralise tout « < » restant dans le texte d'un <style>", () => {
+    const { html } = sanitizeEmailHtml(`<style>p::after{content:"a < b"}</style><p>t</p>`, { inlineImages: [], allowRemote: false });
+    expect(html).toContain('content:"a \\3C  b"');
+    expect(html).not.toMatch(/<style>[^<]*<[^/]/);
+  });
+
+  it("un style légitime avec @import et url() distante reste nettoyé normalement", () => {
+    const r = sanitizeEmailHtml(
+      `<html><head><style>@import url(https://f.example/a.css); p{background:url(https://x.example/a.png)}</style></head><body>t</body></html>`,
+      { inlineImages: [], allowRemote: false },
+    );
+    expect(r.html).toContain("<style>");
+    expect(r.html).toContain("p{background:none}");
+    expect(r.html).not.toContain("example");
+    expect(r.blockedRemote).toBe(2);
+  });
+});

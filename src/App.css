@@ -309,17 +309,3 @@ kbd {
 .main-wrap > .main {
   flex: 1;
 }
-.stale-banner {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 6px 12px 6px 16px;
-  background: var(--warn-soft);
-  color: var(--text);
-  border-left: 1px solid var(--border);
-  border-bottom: 1px solid var(--border);
-  font-size: var(--fs-s);
-}
-.stale-banner span {
-  flex: 1;
-}

@@ -46,3 +46,17 @@ export function linkify(text: string): TextPart[] {
   pushText(text.slice(last));
   return parts;
 }
+
+const EXTERNAL_PROTOCOLS = new Set(["http:", "https:", "mailto:"]);
+
+/** URL absolue à ouvrir dans le navigateur / client mail par défaut ; null pour tout autre schéma. */
+export function externalUrl(href: string | null | undefined): string | null {
+  if (!href) return null;
+  let url: URL;
+  try {
+    url = new URL(href);
+  } catch {
+    return null;
+  }
+  return EXTERNAL_PROTOCOLS.has(url.protocol) ? url.href : null;
+}

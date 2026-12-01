@@ -5,8 +5,12 @@
 //! - `From 1234567890123456789@xxx Mon Jan 01 00:00:00 +0000 2024` (Gmail Takeout) ;
 //! - `From - Mon Jan 01 00:00:00 2024` (Thunderbird) ;
 //! - `From MAILER-DAEMON Fri Jul  8 12:08:34 2011` ;
-//! - fuseau numérique ou alphabétique avant/après l'année, jour de semaine absent,
-//!   heure sans secondes, expéditeur vide.
+//! - fuseau numérique (`+0200`, `+05:30`) ou alphabétique (`UTC`, `GMT+01:00`) avant/après
+//!   l'année, commentaire final (`(PDT)`), jour de semaine absent, noms de jour et de mois
+//!   complets, heure sans secondes, expéditeur vide ;
+//! - expéditeur entre guillemets contenant des espaces (`"Jean Pierre de la Fontaine"`, DN
+//!   Exchange cité par readpst), de longueur quelconque (bornée par `MAX_ENVELOPE_LINE`) ;
+//! - date au format RFC 2822 (`Mon, 01 Jan 2024 00:00:00 +0000`).
 //!
 //! Tout est borné : aucune allocation, aucune panique sur une entrée arbitraire.
 
@@ -16,10 +20,11 @@ use chrono::NaiveDate;
 /// pas considérée comme une enveloppe (évite de valider des lignes géantes de corps).
 pub(crate) const MAX_ENVELOPE_LINE: usize = 1024;
 
-/// Nombre maximal de jetons que peut occuper l'expéditeur (adresses avec espaces citées).
+/// Nombre maximal de jetons que peut occuper un expéditeur **non cité** (au-delà, la ligne
+/// ressemble davantage à une phrase de corps qu'à une enveloppe).
 const MAX_SENDER_TOKENS: usize = 3;
 
-/// Nombre maximal de jetons à analyser sur une ligne d'enveloppe.
+/// Nombre maximal de jetons à analyser après l'expéditeur.
 const MAX_TOKENS: usize = 12;
 
 /// Date d'enveloppe décomposée.
@@ -65,24 +70,56 @@ fn parse_envelope_rest(rest: &[u8]) -> Option<AscTime> {
     if rest.len() > MAX_ENVELOPE_LINE {
         return None;
     }
-    let rest = rest.strip_suffix(b"\r").unwrap_or(rest);
+    let rest_len = rest.iter().rposition(|b| *b != b'\r').map_or(0, |i| i + 1);
+    let rest = rest.get(..rest_len).unwrap_or_default();
+    // Expéditeur cité (`"Jean Pierre" …`, DN Exchange) : il s'étend jusqu'au guillemet fermant,
+    // espaces compris ; la date suit immédiatement.
+    let trimmed = rest.trim_ascii_start();
+    if let Some(quoted) = trimmed.strip_prefix(b"\"")
+        && let Some(close) = memchr::memchr(b'"', quoted)
+        && let Some(after) = quoted.get(close + 1..)
+        && after.first().is_some_and(|b| *b == b' ' || *b == b'\t')
+    {
+        let mut tokens: [&[u8]; MAX_TOKENS] = [&[]; MAX_TOKENS];
+        let tokens = tokenize(after, &mut tokens)?;
+        return parse_date_tokens(tokens);
+    }
     let mut tokens: [&[u8]; MAX_TOKENS] = [&[]; MAX_TOKENS];
+    let tokens = tokenize(rest, &mut tokens)?;
+    // L'expéditeur occupe 0 à MAX_SENDER_TOKENS jetons ; la date suit immédiatement.
+    (0..=MAX_SENDER_TOKENS.min(tokens.len()))
+        .find_map(|start| parse_date_tokens(tokens.get(start..)?))
+}
+
+/// Découpe `line` en jetons (espaces/tabulations) dans `slots` ; `None` s'il y en a trop.
+fn tokenize<'a, 'b>(
+    line: &'a [u8],
+    slots: &'b mut [&'a [u8]; MAX_TOKENS],
+) -> Option<&'b [&'a [u8]]> {
     let mut count = 0usize;
-    for token in rest
+    for token in line
         .split(|b| *b == b' ' || *b == b'\t')
         .filter(|t| !t.is_empty())
     {
-        if count == MAX_TOKENS {
-            return None;
-        }
-        if let Some(slot) = tokens.get_mut(count) {
-            *slot = token;
-        }
+        *slots.get_mut(count)? = token;
         count += 1;
     }
-    let tokens = tokens.get(..count)?;
-    // L'expéditeur occupe 0 à MAX_SENDER_TOKENS jetons ; la date suit immédiatement.
-    (0..=MAX_SENDER_TOKENS.min(count)).find_map(|start| parse_asctime(tokens.get(start..)?))
+    slots.get(..count)
+}
+
+/// Date d'enveloppe (asctime ou RFC 2822), commentaire final `(…)` toléré.
+fn parse_date_tokens(tokens: &[&[u8]]) -> Option<AscTime> {
+    let tokens = strip_trailing_comment(tokens)?;
+    parse_asctime(tokens).or_else(|| parse_rfc2822(tokens))
+}
+
+/// Retire un commentaire final entre parenthèses (`(PDT)`, `(heure de Paris)`).
+fn strip_trailing_comment<'a, 'b>(tokens: &'b [&'a [u8]]) -> Option<&'b [&'a [u8]]> {
+    if !tokens.last().is_some_and(|t| t.ends_with(b")")) {
+        return Some(tokens);
+    }
+    let open = tokens.iter().rposition(|t| t.starts_with(b"("))?;
+    tokens.get(..open)
 }
 
 /// Analyse `[jour-semaine] mois jour hh:mm[:ss] [fuseau] année [fuseau]`, jetons exacts.
@@ -94,7 +131,51 @@ fn parse_asctime(tokens: &[&[u8]]) -> Option<AscTime> {
     let month = month_number(tokens.get(idx)?)?;
     let day = parse_number(tokens.get(idx + 1)?, 1, 2).filter(|d| (1..=31).contains(d))?;
     let (hour, minute, second) = parse_time(tokens.get(idx + 2)?)?;
-    let tail = tokens.get(idx + 3..)?;
+    let (year, offset_secs) = parse_year_and_zone(tokens.get(idx + 3..)?)?;
+    Some(AscTime {
+        year,
+        month,
+        day,
+        hour,
+        minute,
+        second,
+        offset_secs,
+    })
+}
+
+/// Analyse `[jour-semaine,] jour mois année hh:mm[:ss] [fuseau]` (RFC 2822).
+fn parse_rfc2822(tokens: &[&[u8]]) -> Option<AscTime> {
+    let mut idx = 0usize;
+    if tokens.first().is_some_and(|t| is_weekday(t)) {
+        idx += 1;
+    }
+    let day = parse_number(tokens.get(idx)?, 1, 2).filter(|d| (1..=31).contains(d))?;
+    let month = month_number(tokens.get(idx + 1)?)?;
+    let year_token = tokens.get(idx + 2)?;
+    let (hour, minute, second) = parse_time(tokens.get(idx + 3)?)?;
+    let mut tail: [&[u8]; MAX_TOKENS] = [&[]; MAX_TOKENS];
+    *tail.first_mut()? = year_token;
+    let zone = tokens.get(idx + 4..)?;
+    if zone.len() > 1 {
+        return None;
+    }
+    for (slot, token) in tail.iter_mut().skip(1).zip(zone) {
+        *slot = token;
+    }
+    let (year, offset_secs) = parse_year_and_zone(tail.get(..1 + zone.len())?)?;
+    Some(AscTime {
+        year,
+        month,
+        day,
+        hour,
+        minute,
+        second,
+        offset_secs,
+    })
+}
+
+/// Fin de date : l'année (4 chiffres) et au plus deux fuseaux, dans n'importe quel ordre.
+fn parse_year_and_zone(tail: &[&[u8]]) -> Option<(i32, i64)> {
     if tail.is_empty() || tail.len() > 3 {
         return None;
     }
@@ -114,33 +195,50 @@ fn parse_asctime(tokens: &[&[u8]]) -> Option<AscTime> {
         }
     }
     let year = year.filter(|y| (1900..=2999).contains(y))?;
-    Some(AscTime {
-        year: i32::try_from(year).ok()?,
-        month,
-        day,
-        hour,
-        minute,
-        second,
-        offset_secs,
-    })
+    Some((i32::try_from(year).ok()?, offset_secs))
 }
 
+/// Jour de la semaine en anglais, abrégé ou complet, virgule finale tolérée.
 fn is_weekday(token: &[u8]) -> bool {
+    const DAYS: [&[u8]; 7] = [
+        b"monday",
+        b"tuesday",
+        b"wednesday",
+        b"thursday",
+        b"friday",
+        b"saturday",
+        b"sunday",
+    ];
     let token = token.strip_suffix(b",").unwrap_or(token);
-    const DAYS: [&[u8]; 7] = [b"mon", b"tue", b"wed", b"thu", b"fri", b"sat", b"sun"];
-    token.len() == 3 && DAYS.iter().any(|d| d.eq_ignore_ascii_case(token))
+    DAYS.iter().any(|d| matches_name(d, token))
 }
 
+/// Mois en anglais, abrégé (3 lettres) ou complet.
 fn month_number(token: &[u8]) -> Option<u32> {
     const MONTHS: [&[u8]; 12] = [
-        b"jan", b"feb", b"mar", b"apr", b"may", b"jun", b"jul", b"aug", b"sep", b"oct", b"nov",
-        b"dec",
+        b"january",
+        b"february",
+        b"march",
+        b"april",
+        b"may",
+        b"june",
+        b"july",
+        b"august",
+        b"september",
+        b"october",
+        b"november",
+        b"december",
     ];
-    if token.len() != 3 {
-        return None;
-    }
-    let pos = MONTHS.iter().position(|m| m.eq_ignore_ascii_case(token))?;
+    let pos = MONTHS.iter().position(|m| matches_name(m, token))?;
     u32::try_from(pos + 1).ok()
+}
+
+/// `token` = les 3 premières lettres de `full`, ou `full` entier (insensible à la casse).
+fn matches_name(full: &[u8], token: &[u8]) -> bool {
+    (token.len() == 3 || token.len() == full.len())
+        && full
+            .get(..token.len())
+            .is_some_and(|prefix| prefix.eq_ignore_ascii_case(token))
 }
 
 /// Nombre décimal de `min_len` à `max_len` chiffres ASCII.
@@ -170,24 +268,38 @@ fn parse_time(token: &[u8]) -> Option<(u32, u32, u32)> {
     Some((hour, minute, second))
 }
 
-/// Fuseau : `+hhmm`/`-hhmm` → `Some(Some(décalage))` ; abréviation alphabétique (`UTC`, `CEST`)
+/// Fuseau : `+hhmm`/`-hhmm`/`+hh:mm`, éventuellement précédé de `GMT`/`UTC`
+/// (`GMT+01:00`) → `Some(Some(décalage))` ; abréviation alphabétique seule (`UTC`, `CEST`)
 /// → `Some(None)` (ignorée, on suppose UTC) ; autre chose → `None` (pas une enveloppe).
 fn parse_zone(token: &[u8]) -> Option<Option<i64>> {
-    match token.split_first() {
-        Some((sign @ (b'+' | b'-'), digits)) if digits.len() == 4 => {
-            let value = parse_number(digits, 4, 4)?;
-            let (hours, minutes) = (value / 100, value % 100);
-            if hours > 23 || minutes > 59 {
-                return None;
-            }
-            let secs = i64::from(hours * 3600 + minutes * 60);
-            Some(Some(if *sign == b'-' { -secs } else { secs }))
-        }
-        _ if (1..=5).contains(&token.len()) && token.iter().all(u8::is_ascii_alphabetic) => {
-            Some(None)
-        }
-        _ => None,
+    if (1..=5).contains(&token.len()) && token.iter().all(u8::is_ascii_alphabetic) {
+        return Some(None);
     }
+    let numeric = [b"gmt".as_slice(), b"utc"]
+        .iter()
+        .find_map(|p| {
+            token
+                .get(..p.len())
+                .filter(|head| head.eq_ignore_ascii_case(p))
+                .and_then(|_| token.get(p.len()..))
+        })
+        .unwrap_or(token);
+    let (sign, digits) = numeric.split_first()?;
+    if !matches!(sign, b'+' | b'-') {
+        return None;
+    }
+    let (hours, minutes) = match digits {
+        [h1, h2, b':', m1, m2] | [h1, h2, m1, m2] => (
+            parse_number(&[*h1, *h2], 2, 2)?,
+            parse_number(&[*m1, *m2], 2, 2)?,
+        ),
+        _ => return None,
+    };
+    if hours > 23 || minutes > 59 {
+        return None;
+    }
+    let secs = i64::from(hours * 3600 + minutes * 60);
+    Some(Some(if *sign == b'-' { -secs } else { secs }))
 }
 
 #[cfg(test)]
@@ -266,6 +378,58 @@ mod tests {
     }
 
     #[test]
+    fn quoted_sender_with_spaces_is_accepted() {
+        assert_eq!(
+            envelope_date("\"Jean Pierre de la Fontaine\" Mon Jan  1 10:00:00 2024"),
+            Some(ts(2024, 1, 1, 10, 0, 0))
+        );
+        assert_eq!(
+            envelope_date(
+                "\"/O=EXCHANGELABS/OU=EXCHANGE ADMINISTRATIVE GROUP (FYDIBOHF23SPDLT)/CN=RECIPIENTS/CN=ABC\" Mon Jan  1 10:00:00 2024"
+            ),
+            Some(ts(2024, 1, 1, 10, 0, 0))
+        );
+        assert_eq!(
+            envelope_date("\"John Smith\" Mon Jan  1 10:00:00 2024"),
+            Some(ts(2024, 1, 1, 10, 0, 0))
+        );
+    }
+
+    #[test]
+    fn rfc2822_dates_and_zone_variants() {
+        let cases = [
+            (
+                "a@x Mon, 01 Jan 2024 00:00:00 +0000",
+                ts(2024, 1, 1, 0, 0, 0),
+            ),
+            ("a@x 1 Jan 2024 10:00 +0100", ts(2024, 1, 1, 9, 0, 0)),
+            (
+                "a@x Mon Jan  1 10:00:00 2024 +05:30",
+                ts(2024, 1, 1, 4, 30, 0),
+            ),
+            (
+                "a@x Mon Jan  1 10:00:00 GMT+01:00 2024",
+                ts(2024, 1, 1, 9, 0, 0),
+            ),
+            (
+                "a@x Mon Jan  1 10:00:00 2024 -0700 (PDT)",
+                ts(2024, 1, 1, 17, 0, 0),
+            ),
+            (
+                "a@x Mon Jan  1 10:00:00 2024 (heure de Paris)",
+                ts(2024, 1, 1, 10, 0, 0),
+            ),
+            (
+                "a@x Monday January  1 10:00:00 2024",
+                ts(2024, 1, 1, 10, 0, 0),
+            ),
+        ];
+        for (line, expected) in cases {
+            assert_eq!(envelope_date(line), Some(expected), "{line}");
+        }
+    }
+
+    #[test]
     fn body_lines_are_rejected() {
         for line in [
             "here on, everything is different.",
@@ -277,6 +441,11 @@ mod tests {
             "x@y Mon Jan 01 24:00:00 2024",
             "x@y Mon Jan 01 00:00:00 1800",
             "x@y Mon Jan 01 00:00:00 2024 and some more words here",
+            "\"a b c d e\" words then Mon Jan 01 00:00:00 2024",
+            "x@y Mon Jan 01 00:00:00 2024 (unclosed",
+            "x@y Mon Jan 01 00:00:00 2024 +5:30",
+            "x@y Mon Janu 01 00:00:00 2024",
+            "x@y Mon, 01 Jan 2024 00:00:00 +0000 extra",
             "",
         ] {
             assert!(
