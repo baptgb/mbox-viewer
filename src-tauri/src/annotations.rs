@@ -13,8 +13,9 @@ use serde::{Deserialize, Serialize};
 
 use crate::error::{AppError, Result};
 use crate::index::MessageSummary;
-use crate::query::Node;
-use crate::state::write_json_atomic;
+use crate::mbox::ParsedMessage;
+use crate::query::{AnnotationOperator, Node, rename_annotation_term};
+use crate::state::write_atomic;
 
 /// Nombre de couleurs de la palette (index `0..16`), identique à `TAG_COLORS` côté TS.
 pub const TAG_COLOR_COUNT: u8 = 16;
@@ -55,18 +56,71 @@ pub struct AnnotationsView {
 }
 
 /// Longueur maximale (octets) d'un Message-ID utilisé comme clé (limite de ligne RFC 5322) :
-/// au-delà, la clé `seq:<id>` est utilisée (un terme d'index est borné à ~64 Ko).
+/// au-delà, la clé de contenu `h:` est utilisée (un terme d'index est borné à ~64 Ko).
 pub const MAX_MESSAGE_ID_KEY_BYTES: usize = 998;
 
-/// Clé stable d'un message : `mid:<message_id>` si présent, sinon `seq:<id>`.
-pub fn message_key(message_id: Option<&str>, id: u64) -> String {
-    match message_id
+/// Préfixe des clés tirées du Message-ID.
+pub const MESSAGE_ID_KEY_PREFIX: &str = "mid:";
+/// Préfixe des clés tirées du contenu (message sans Message-ID exploitable).
+pub const CONTENT_KEY_PREFIX: &str = "h:";
+/// Préfixe des clés de position `seq:<id>` écrites par la v0.2.0 (migrées en `h:`).
+pub const LEGACY_POSITION_KEY_PREFIX: &str = "seq:";
+/// Préfixe donné à une clé `seq:` qui n'a pas pu être migrée sans risque d'attribution à un
+/// autre message (fichier modifié depuis) : conservée dans le fichier, jamais résolue.
+pub const ORPHAN_KEY_PREFIX: &str = "orphan:";
+
+/// Clé stable d'un message : `mid:<message_id en minuscules ASCII>` si présent (≤
+/// [`MAX_MESSAGE_ID_KEY_BYTES`] octets), sinon [`content_key`]. Ne dépend jamais de la position
+/// du message dans le fichier (ANN-R1) : ajout en tête, suppression ou compaction ne déplacent
+/// pas les annotations sur un autre message.
+pub fn message_key(parsed: &ParsedMessage) -> String {
+    match parsed
+        .message_id
+        .as_deref()
         .map(str::trim)
         .filter(|m| !m.is_empty() && m.len() <= MAX_MESSAGE_ID_KEY_BYTES)
     {
-        Some(mid) => format!("mid:{}", mid.to_ascii_lowercase()),
-        None => format!("seq:{id}"),
+        Some(mid) => format!("{MESSAGE_ID_KEY_PREFIX}{}", mid.to_ascii_lowercase()),
+        None => content_key(parsed),
     }
+}
+
+/// Clé `h:<32 hex>` : empreinte BLAKE3 du contenu décodé qui ne change pas quand le fichier est
+/// réordonné, compacté ou que ses en-têtes d'état sont réécrits (`X-Mozilla-Status`, `Status`,
+/// enveloppe `From `, labels) : en-tête `Date` brut, sujet, expéditeurs et destinataires
+/// (`From`, `To`, `Cc`), corps texte et HTML (sans `\r` : fins de ligne indifférentes), nom,
+/// type et taille des pièces jointes. Deux messages de contenu identique partagent leur clé,
+/// donc leurs annotations (comme des Message-ID dupliqués).
+pub fn content_key(parsed: &ParsedMessage) -> String {
+    let mut hasher = blake3::Hasher::new();
+    let mut field = |tag: u8, bytes: &[u8]| {
+        hasher.update(&[tag]);
+        hasher.update(&(bytes.len() as u64).to_le_bytes());
+        hasher.update(bytes);
+    };
+    field(b'd', parsed.date_raw.as_deref().unwrap_or_default().trim().as_bytes());
+    field(b's', parsed.subject.as_deref().unwrap_or_default().as_bytes());
+    for (tag, list) in [(b'f', &parsed.from), (b't', &parsed.to), (b'c', &parsed.cc)] {
+        for address in list {
+            field(tag, address.name.as_deref().unwrap_or_default().as_bytes());
+            field(tag, address.address.as_deref().unwrap_or_default().as_bytes());
+        }
+    }
+    for (tag, body) in [(b'x', &parsed.text_body), (b'h', &parsed.html_body)] {
+        let body = body.as_deref().unwrap_or_default();
+        let stripped: Vec<u8> = body.bytes().filter(|b| *b != b'\r').collect();
+        field(tag, &stripped);
+    }
+    for attachment in &parsed.attachments {
+        field(b'a', attachment.filename.as_deref().unwrap_or_default().as_bytes());
+        field(b'm', attachment.mime_type.as_bytes());
+        field(b'z', &attachment.size.to_le_bytes());
+    }
+    let hex = hasher.finalize().to_hex();
+    format!(
+        "{CONTENT_KEY_PREFIX}{}",
+        hex.as_str().get(..32).unwrap_or(hex.as_str())
+    )
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -74,6 +128,10 @@ pub fn message_key(message_id: Option<&str>, id: u64) -> String {
 
 /// Sous-dossier de `app_local_data_dir` contenant un fichier `<mailbox_id>.json` par mailbox.
 pub const ANNOTATIONS_DIR: &str = "annotations";
+/// Sous-dossier de [`ANNOTATIONS_DIR`] où `remove_mailbox` met de côté le fichier d'une mailbox
+/// retirée (`<mailbox_id>.<taille>.<mtime>.json`, signature du fichier mbox au retrait) ; repris
+/// si un fichier de même signature est rouvert (ANN-R2).
+pub const REMOVED_ANNOTATIONS_DIR: &str = "removed";
 
 /// Tag persisté (ordre du fichier = ordre de création).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -254,13 +312,27 @@ struct Resolution {
 }
 
 impl Resolution {
-    fn insert(&mut self, id: u64, key: String) {
-        let ids = self.key_ids.entry(key.clone()).or_default();
-        if !ids.contains(&id) {
-            ids.push(id);
-            ids.sort_unstable();
+    /// Ajoute les paires `(id, clé)` retenues par `keep`. Linéaire (SEC2-3) : les ids sont
+    /// empilés puis chaque liste touchée est triée et dédoublonnée une seule fois, même si des
+    /// centaines de milliers de messages partagent une clé (Message-ID dupliqué).
+    fn extend(&mut self, pairs: Vec<(u64, String)>, keep: impl Fn(&str) -> bool) {
+        let mut touched: HashSet<String> = HashSet::new();
+        for (id, key) in pairs {
+            if !keep(&key) {
+                continue;
+            }
+            self.key_ids.entry(key.clone()).or_default().push(id);
+            if !touched.contains(&key) {
+                touched.insert(key.clone());
+            }
+            self.id_key.insert(id, key);
         }
-        self.id_key.insert(id, key);
+        for key in touched {
+            if let Some(ids) = self.key_ids.get_mut(&key) {
+                ids.sort_unstable();
+                ids.dedup();
+            }
+        }
     }
 
     fn remove_key(&mut self, key: &str) {
@@ -373,26 +445,61 @@ impl AnnotationStore {
         self.data.messages.keys().cloned().collect()
     }
 
+    /// Clés de position héritées de la v0.2.0 (`seq:<id>`) et leur `id`, à migrer.
+    pub fn legacy_position_keys(&self) -> Vec<(String, u64)> {
+        self.data
+            .messages
+            .keys()
+            .filter_map(|key| {
+                let id = key.strip_prefix(LEGACY_POSITION_KEY_PREFIX)?.parse().ok()?;
+                Some((key.clone(), id))
+            })
+            .collect()
+    }
+
+    /// Date de dernière modification du fichier (secondes Unix), s'il existe.
+    pub fn file_mtime(&self) -> Option<i64> {
+        crate::state::file_signature(&self.path)
+            .ok()
+            .map(|(_, mtime)| mtime)
+    }
+
+    /// Renomme des clés (migration) en une seule écriture ; les annotations d'une clé renommée
+    /// sont fusionnées avec celles déjà présentes sous la clé cible. La résolution est oubliée
+    /// (reconstruite au prochain accès).
+    pub fn rename_keys(&mut self, renames: &[(String, String)]) -> Result<()> {
+        let mut next = self.data.clone();
+        for (from, to) in renames {
+            if from == to {
+                continue;
+            }
+            let Some(refs) = next.messages.remove(from) else {
+                continue;
+            };
+            let target = next.messages.entry(to.clone()).or_default();
+            target.tags.extend(refs.tags);
+            target.folders.extend(refs.folders);
+        }
+        next.sanitize();
+        self.commit(next)?;
+        self.resolution = None;
+        Ok(())
+    }
+
     /// Remplace la résolution par `pairs` (`(id, clé)` issus de l'index) ; les clés non
     /// annotées sont ignorées.
     pub fn set_resolution(&mut self, pairs: Vec<(u64, String)>) {
         let mut resolution = Resolution::default();
-        for (id, key) in pairs {
-            if self.data.messages.contains_key(&key) {
-                resolution.insert(id, key);
-            }
-        }
+        resolution.extend(pairs, |key| self.data.messages.contains_key(key));
         self.resolution = Some(resolution);
     }
 
     /// Ajoute des correspondances (clés nouvellement annotées) à la résolution courante.
     pub fn extend_resolution(&mut self, pairs: Vec<(u64, String)>) {
-        let resolution = self.resolution.get_or_insert_with(Resolution::default);
-        for (id, key) in pairs {
-            if self.data.messages.contains_key(&key) {
-                resolution.insert(id, key);
-            }
-        }
+        let messages = &self.data.messages;
+        self.resolution
+            .get_or_insert_with(Resolution::default)
+            .extend(pairs, |key| messages.contains_key(key));
     }
 
     /// Oublie la résolution (index retiré ou remplacé).
@@ -570,6 +677,14 @@ impl AnnotationStore {
 
     /// Écrit `next` puis l'adopte (rien ne change si l'écriture échoue).
     fn commit(&mut self, next: AnnotationsFile) -> Result<()> {
+        self.write_file(&next)?;
+        self.data = next;
+        Ok(())
+    }
+
+    /// Écrit `file` atomiquement, en JSON compact (R4 : fichier deux fois plus petit que
+    /// indenté, réécrit à chaque modification). Refusé si le fichier existant n'a pas pu être lu.
+    fn write_file(&self, file: &AnnotationsFile) -> Result<()> {
         if let Some(e) = &self.load_error {
             return Err(AppError::Other(format!(
                 "annotations illisibles ({e}) : modification refusée pour ne pas écraser {}",
@@ -579,9 +694,75 @@ impl AnnotationStore {
         if let Some(parent) = self.path.parent() {
             std::fs::create_dir_all(parent)?;
         }
-        write_json_atomic(&self.path, &next)?;
-        self.data = next;
+        write_atomic(&self.path, &serde_json::to_vec(file)?)
+    }
+
+    /// Modifie en place les listes de tags et de dossiers (sans toucher aux messages), écrit le
+    /// fichier, et restaure les listes si l'écriture échoue (pas de copie du store entier, R4).
+    fn edit_lists(
+        &mut self,
+        edit: impl FnOnce(&mut Vec<StoredTag>, &mut Vec<StoredFolder>),
+    ) -> Result<()> {
+        let saved = (self.data.tags.clone(), self.data.folders.clone());
+        edit(&mut self.data.tags, &mut self.data.folders);
+        if let Err(e) = self.write_file(&self.data) {
+            (self.data.tags, self.data.folders) = saved;
+            return Err(e);
+        }
         Ok(())
+    }
+
+    /// Modifie en place les annotations des clés `keys` (`edit` reçoit des annotations vides
+    /// pour une clé non annotée), écrit le fichier, et retourne `(clés nouvellement annotées,
+    /// clés vidées)`. Seules les clés modifiées sont sauvegardées et restaurées si l'écriture
+    /// échoue : pas de copie du store entier à chaque clic (R4). Rien n'est écrit si rien ne
+    /// change.
+    fn edit_messages(
+        &mut self,
+        keys: &[String],
+        mut edit: impl FnMut(&mut MessageRefs),
+    ) -> Result<(Vec<String>, Vec<String>)> {
+        let mut saved: Vec<(String, Option<MessageRefs>)> = Vec::new();
+        let mut seen: HashSet<&str> = HashSet::new();
+        let (mut added, mut emptied) = (Vec::new(), Vec::new());
+        for key in keys {
+            if !seen.insert(key.as_str()) {
+                continue;
+            }
+            let before = self.data.messages.get(key).cloned();
+            let mut refs = before.clone().unwrap_or_default();
+            edit(&mut refs);
+            let unchanged = match &before {
+                Some(before) => *before == refs,
+                None => refs.is_empty(),
+            };
+            if unchanged {
+                continue;
+            }
+            if refs.is_empty() {
+                self.data.messages.remove(key);
+                emptied.push(key.clone());
+            } else {
+                if before.is_none() {
+                    added.push(key.clone());
+                }
+                self.data.messages.insert(key.clone(), refs);
+            }
+            saved.push((key.clone(), before));
+        }
+        if saved.is_empty() {
+            return Ok((added, emptied));
+        }
+        if let Err(e) = self.write_file(&self.data) {
+            for (key, before) in saved {
+                match before {
+                    Some(refs) => self.data.messages.insert(key, refs),
+                    None => self.data.messages.remove(&key),
+                };
+            }
+            return Err(e);
+        }
+        Ok((added, emptied))
     }
 
     fn tag_index(&self, tag_id: &str) -> Result<usize> {
@@ -636,14 +817,13 @@ impl AnnotationStore {
         let color = validate_color(color)?;
         self.check_unique_tag(&name, None)?;
         let id = new_id("t", |id| self.data.tags.iter().any(|t| t.id == id));
-        let mut next = self.data.clone();
-        next.tags.push(StoredTag {
+        let tag = StoredTag {
             id: id.clone(),
             name,
             color,
             created_at: chrono::Utc::now().timestamp(),
-        });
-        self.commit(next)?;
+        };
+        self.edit_lists(|tags, _| tags.push(tag))?;
         Ok(id)
     }
 
@@ -660,16 +840,17 @@ impl AnnotationStore {
         if let Some(name) = &name {
             self.check_unique_tag(name, Some(tag_id))?;
         }
-        let mut next = self.data.clone();
-        if let Some(tag) = next.tags.get_mut(index) {
-            if let Some(name) = name {
-                tag.name = name;
+        self.edit_lists(|tags, folders| {
+            if let Some(tag) = tags.get_mut(index) {
+                if let Some(name) = name {
+                    let old = std::mem::replace(&mut tag.name, name);
+                    rename_in_folder_queries(folders, AnnotationOperator::Tag, &old, &tag.name);
+                }
+                if let Some(color) = color {
+                    tag.color = color;
+                }
             }
-            if let Some(color) = color {
-                tag.color = color;
-            }
-        }
-        self.commit(next)
+        })
     }
 
     /// Supprime un tag et le retire de tous les messages.
@@ -691,8 +872,7 @@ impl AnnotationStore {
         let name = validate_name(name)?;
         self.check_unique_folder(&name, None)?;
         let id = new_id("f", |id| self.data.folders.iter().any(|f| f.id == id));
-        let mut next = self.data.clone();
-        next.folders.push(StoredFolder {
+        let folder = StoredFolder {
             id: id.clone(),
             name,
             query: query
@@ -700,8 +880,8 @@ impl AnnotationStore {
                 .filter(|q| !q.is_empty())
                 .map(str::to_string),
             created_at: chrono::Utc::now().timestamp(),
-        });
-        self.commit(next)?;
+        };
+        self.edit_lists(|_, folders| folders.push(folder))?;
         Ok(id)
     }
 
@@ -709,11 +889,12 @@ impl AnnotationStore {
         let index = self.folder_index(folder_id)?;
         let name = validate_name(name)?;
         self.check_unique_folder(&name, Some(folder_id))?;
-        let mut next = self.data.clone();
-        if let Some(folder) = next.folders.get_mut(index) {
-            folder.name = name;
-        }
-        self.commit(next)
+        self.edit_lists(|_, folders| {
+            if let Some(folder) = folders.get_mut(index) {
+                let old = std::mem::replace(&mut folder.name, name.clone());
+                rename_in_folder_queries(folders, AnnotationOperator::Folder, &old, &name);
+            }
+        })
     }
 
     /// Supprime un dossier et le retire de tous les messages.
@@ -742,59 +923,34 @@ impl AnnotationStore {
             self.tag_index(tag)?;
         }
         let rank = rank_of(self.data.tags.iter().map(|t| t.id.as_str()));
-        let mut next = self.data.clone();
-        let mut added_keys = Vec::new();
-        for key in keys {
-            let existed = next.messages.contains_key(key);
-            if !existed && add.is_empty() {
-                continue;
-            }
-            let refs = next.messages.entry(key.clone()).or_default();
+        let (added, emptied) = self.edit_messages(keys, |refs| {
             refs.tags.extend(add.iter().cloned());
             refs.tags.retain(|t| !remove.contains(t));
             normalize_refs(&mut refs.tags, &rank);
-            if !existed && !refs.is_empty() {
-                added_keys.push(key.clone());
-            }
-        }
-        let emptied = drop_empty(&mut next);
-        self.commit(next)?;
+        })?;
         self.forget_keys(&emptied);
-        Ok(added_keys)
+        Ok(added)
     }
 
     /// Ajoute les clés `keys` au dossier (idempotent). Retourne les clés nouvellement annotées.
     pub fn add_to_folder(&mut self, folder_id: &str, keys: &[String]) -> Result<Vec<String>> {
         self.folder_index(folder_id)?;
         let rank = rank_of(self.data.folders.iter().map(|f| f.id.as_str()));
-        let mut next = self.data.clone();
-        let mut added_keys = Vec::new();
-        for key in keys {
-            let existed = next.messages.contains_key(key);
-            let refs = next.messages.entry(key.clone()).or_default();
+        let (added, _) = self.edit_messages(keys, |refs| {
             if !refs.folders.iter().any(|f| f == folder_id) {
                 refs.folders.push(folder_id.to_string());
                 normalize_refs(&mut refs.folders, &rank);
             }
-            if !existed {
-                added_keys.push(key.clone());
-            }
-        }
-        self.commit(next)?;
-        Ok(added_keys)
+        })?;
+        Ok(added)
     }
 
     /// Retire les clés `keys` du dossier (idempotent).
     pub fn remove_from_folder(&mut self, folder_id: &str, keys: &[String]) -> Result<()> {
         self.folder_index(folder_id)?;
-        let mut next = self.data.clone();
-        for key in keys {
-            if let Some(refs) = next.messages.get_mut(key) {
-                refs.folders.retain(|f| f != folder_id);
-            }
-        }
-        let emptied = drop_empty(&mut next);
-        self.commit(next)?;
+        let (_, emptied) = self.edit_messages(keys, |refs| {
+            refs.folders.retain(|f| f != folder_id);
+        })?;
         self.forget_keys(&emptied);
         Ok(())
     }
@@ -804,6 +960,28 @@ impl AnnotationStore {
             for key in keys {
                 resolution.remove_key(key);
             }
+        }
+    }
+}
+
+/// Réécrit, dans les requêtes mémorisées des dossiers, les termes `tag:`/`folder:` qui
+/// désignent `old` (renommé en `new`), pour que « Relancer la recherche d'origine » reste juste.
+fn rename_in_folder_queries(
+    folders: &mut [StoredFolder],
+    operator: AnnotationOperator,
+    old: &str,
+    new: &str,
+) {
+    if old == new {
+        return;
+    }
+    for folder in folders {
+        if let Some(rewritten) = folder
+            .query
+            .as_deref()
+            .and_then(|query| rename_annotation_term(query, operator, old, new))
+        {
+            folder.query = Some(rewritten);
         }
     }
 }
@@ -963,6 +1141,49 @@ mod tests {
         assert!(s.update_tag(&a, Some("beta"), None).is_err());
         assert!(s.update_tag("t_nope", Some("x"), None).is_err());
         assert_eq!(store(&dir).data(), s.data());
+    }
+
+    #[test]
+    fn renaming_rewrites_the_stored_queries_of_folders() {
+        // R3 : « Relancer la recherche d'origine » doit rester juste après un renommage.
+        let dir = tempfile::tempdir().expect("tmp");
+        let mut s = store(&dir);
+        let t = s.create_tag("Traité", 0).expect("tag");
+        let docs = s.create_folder("Docs", None).expect("docs");
+        let todo = s.create_folder("A faire", Some("-tag:Traité from:x")).expect("todo");
+        let mixed = s
+            .create_folder("Mixte", Some("(tag:\"traité\" OR folder:Docs) subject:\"tag:Traité\""))
+            .expect("mixed");
+        let other = s.create_folder("Autre", Some("tag:Traitement")).expect("other");
+        let query_of = |s: &AnnotationStore, id: &str| {
+            s.data()
+                .folders
+                .iter()
+                .find(|f| f.id == id)
+                .and_then(|f| f.query.clone())
+        };
+
+        s.update_tag(&t, None, Some(3)).expect("couleur seule");
+        assert_eq!(query_of(&s, &todo).as_deref(), Some("-tag:Traité from:x"));
+        s.update_tag(&t, Some("Fait"), None).expect("rename tag");
+        assert_eq!(query_of(&s, &todo).as_deref(), Some("-tag:\"Fait\" from:x"));
+        assert_eq!(
+            query_of(&s, &mixed).as_deref(),
+            Some("(tag:\"Fait\" OR folder:Docs) subject:\"tag:Traité\"")
+        );
+        assert_eq!(query_of(&s, &other).as_deref(), Some("tag:Traitement"));
+        assert_eq!(query_of(&s, &docs), None);
+
+        s.rename_folder(&docs, "Documents 2026").expect("rename folder");
+        assert_eq!(
+            query_of(&s, &mixed).as_deref(),
+            Some("(tag:\"Fait\" OR folder:\"Documents 2026\") subject:\"tag:Traité\"")
+        );
+        // Persisté dans la même écriture ; la vue renvoyée au frontend suit.
+        assert_eq!(store(&dir).data(), s.data());
+        let view = s.view("m");
+        let todo_view = view.folders.iter().find(|f| f.id == todo).expect("todo");
+        assert_eq!(todo_view.query.as_deref(), Some("-tag:\"Fait\" from:x"));
     }
 
     #[test]
@@ -1148,6 +1369,24 @@ mod tests {
     }
 
     #[test]
+    fn resolving_many_duplicate_message_ids_is_linear() {
+        // SEC2-3 : 100 000 messages partageant un Message-ID (mbox forgé, envoi en masse).
+        let dir = tempfile::tempdir().expect("tmp");
+        let mut s = store(&dir);
+        let t = s.create_tag("T", 0).expect("t");
+        s.set_tags(&keys(&["mid:dup"]), std::slice::from_ref(&t), &[])
+            .expect("tag");
+        let pairs: Vec<(u64, String)> = (0..100_000u64).map(|id| (id, "mid:dup".into())).collect();
+        let start = std::time::Instant::now();
+        s.set_resolution(pairs.clone());
+        s.extend_resolution(pairs);
+        let elapsed = start.elapsed();
+        assert!(elapsed < std::time::Duration::from_secs(2), "{elapsed:?}");
+        assert_eq!(s.view("m").tags[0].count, 100_000);
+        assert_eq!(s.ids_with_tag(&t).len(), 100_000);
+    }
+
+    #[test]
     fn resolve_query_replaces_tags_and_folders_by_id_sets() {
         let dir = tempfile::tempdir().expect("tmp");
         let mut s = store(&dir);
@@ -1263,6 +1502,57 @@ mod tests {
     }
 
     #[test]
+    fn file_is_compact_and_unchanged_assignments_are_not_rewritten() {
+        // R4 : JSON compact ; une assignation sans effet ne réécrit pas le fichier.
+        let dir = tempfile::tempdir().expect("tmp");
+        let mut s = store(&dir);
+        let t = s.create_tag("T", 0).expect("t");
+        let f = s.create_folder("F", None).expect("f");
+        s.set_tags(&keys(&["mid:a", "mid:b"]), std::slice::from_ref(&t), &[])
+            .expect("tags");
+        s.add_to_folder(&f, &keys(&["mid:a"])).expect("folder");
+        let bytes = std::fs::read(s.path()).expect("read");
+        assert!(!bytes.contains(&b'\n'), "JSON compact attendu");
+        assert_eq!(store(&dir).data(), s.data());
+        std::fs::remove_file(s.path()).expect("rm");
+        s.set_tags(&keys(&["mid:a"]), std::slice::from_ref(&t), &[])
+            .expect("déjà taggé");
+        s.add_to_folder(&f, &keys(&["mid:a"])).expect("déjà dans le dossier");
+        s.remove_from_folder(&f, &keys(&["mid:zz"])).expect("absent");
+        assert!(!s.path().exists(), "aucune écriture pour une assignation sans effet");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn failed_assignment_write_restores_only_the_touched_keys() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = tempfile::tempdir().expect("tmp");
+        let mut s = store(&dir);
+        let t = s.create_tag("T", 0).expect("t");
+        let f = s.create_folder("F", None).expect("f");
+        s.set_tags(&keys(&["mid:a", "mid:b"]), std::slice::from_ref(&t), &[])
+            .expect("tags");
+        s.set_resolution(vec![(1, "mid:a".into()), (2, "mid:b".into())]);
+        let before = s.data().clone();
+        let parent = s.path().parent().expect("parent").to_path_buf();
+        std::fs::set_permissions(&parent, std::fs::Permissions::from_mode(0o555)).expect("chmod");
+        let writable = std::fs::File::create(parent.join("probe")).is_ok();
+        if !writable {
+            assert!(s.set_tags(&keys(&["mid:a", "mid:new"]), &[], std::slice::from_ref(&t)).is_err());
+            assert!(s.add_to_folder(&f, &keys(&["mid:b", "mid:c"])).is_err());
+            assert!(s.remove_from_folder(&f, &keys(&["mid:b"])).is_ok(), "sans effet : pas d'écriture");
+            assert!(s.create_tag("U", 2).is_err());
+            assert!(s.update_tag(&t, Some("Renommé"), Some(4)).is_err());
+            assert!(s.create_folder("G", Some("tag:T")).is_err());
+            assert!(s.rename_folder(&f, "F2").is_err());
+            assert_eq!(s.data(), &before);
+            assert_eq!(s.ids_with_tag(&t), vec![1, 2]);
+        }
+        std::fs::set_permissions(&parent, std::fs::Permissions::from_mode(0o755)).expect("chmod");
+        assert_eq!(store(&dir).data(), &before);
+    }
+
+    #[test]
     fn generated_ids_are_unique_and_prefixed() {
         let mut seen = HashSet::new();
         for _ in 0..2_000 {
@@ -1287,15 +1577,114 @@ mod tests {
         s.delete_file().expect("again");
     }
 
+    fn parsed(message_id: Option<&str>, subject: &str, body: &str) -> ParsedMessage {
+        ParsedMessage {
+            message_id: message_id.map(str::to_string),
+            subject: Some(subject.to_string()),
+            date_raw: Some("Mon, 1 Jan 2024 00:00:00 +0000".into()),
+            from: vec![crate::mbox::Address {
+                name: Some("Alice".into()),
+                address: Some("a@b.c".into()),
+            }],
+            text_body: Some(body.to_string()),
+            ..ParsedMessage::default()
+        }
+    }
+
     #[test]
     fn message_key_prefers_message_id() {
-        assert_eq!(message_key(Some(" ABC@x.fr "), 7), "mid:abc@x.fr");
-        assert_eq!(message_key(Some(""), 7), "seq:7");
-        assert_eq!(message_key(None, 7), "seq:7");
+        let key = |mid: Option<&str>| message_key(&parsed(mid, "S", "corps"));
+        assert_eq!(key(Some(" ABC@x.fr ")), "mid:abc@x.fr");
         // Casse ASCII seulement : la clé est identique à celle indexée (champ `message_key`).
-        assert_eq!(message_key(Some("<Ab@X>"), 1), "mid:<ab@x>");
-        assert_eq!(message_key(Some("   "), 3), "seq:3");
+        assert_eq!(key(Some("<Ab@X>")), "mid:<ab@x>");
+        // Sans Message-ID exploitable : clé de contenu, quelle que soit la raison.
+        let content = content_key(&parsed(None, "S", "corps"));
+        assert!(content.starts_with("h:") && content.len() == 34, "{content}");
+        assert!(content[2..].bytes().all(|b| b.is_ascii_hexdigit()));
         let huge = "a".repeat(MAX_MESSAGE_ID_KEY_BYTES + 1);
-        assert_eq!(message_key(Some(&huge), 4), "seq:4");
+        for absent in [None, Some(""), Some("   "), Some(huge.as_str())] {
+            assert_eq!(key(absent), content, "{absent:?}");
+        }
+    }
+
+    #[test]
+    fn content_key_ignores_position_status_headers_and_line_endings() {
+        // ANN-R1 : la clé ne dépend ni de la position, ni des en-têtes réécrits par les clients.
+        let base = parsed(None, "Brouillon A", "ligne 1\nligne 2\n");
+        let key = content_key(&base);
+        let mut rewritten = base.clone();
+        rewritten.size += 40;
+        rewritten.headers.push(crate::mbox::Header {
+            name: "X-Mozilla-Status".into(),
+            value: "0001".into(),
+        });
+        rewritten.labels.push("Lus".into());
+        rewritten.date = Some(1);
+        rewritten.text_body = Some("ligne 1\r\nligne 2\r\n".into());
+        assert_eq!(content_key(&rewritten), key);
+        // Contenu différent : clé différente.
+        for other in [
+            parsed(None, "Brouillon B", "ligne 1\nligne 2\n"),
+            parsed(None, "Brouillon A", "ligne 1\nautre\n"),
+            ParsedMessage {
+                date_raw: Some("Tue, 2 Jan 2024 00:00:00 +0000".into()),
+                ..base.clone()
+            },
+            ParsedMessage {
+                to: vec![crate::mbox::Address {
+                    name: None,
+                    address: Some("x@y.z".into()),
+                }],
+                ..base.clone()
+            },
+        ] {
+            assert_ne!(content_key(&other), key);
+        }
+        // Champs adjacents non confondus (« ab » + « c » ≠ « a » + « bc »).
+        let a = ParsedMessage {
+            subject: Some("ab".into()),
+            text_body: Some("c".into()),
+            ..ParsedMessage::default()
+        };
+        let b = ParsedMessage {
+            subject: Some("a".into()),
+            text_body: Some("bc".into()),
+            ..ParsedMessage::default()
+        };
+        assert_ne!(content_key(&a), content_key(&b));
+    }
+
+    #[test]
+    fn rename_keys_merges_into_existing_targets() {
+        let dir = tempfile::tempdir().expect("tmp");
+        let mut s = store(&dir);
+        let t1 = s.create_tag("T1", 0).expect("t1");
+        let t2 = s.create_tag("T2", 1).expect("t2");
+        let f = s.create_folder("F", None).expect("f");
+        s.set_tags(&keys(&["seq:1"]), std::slice::from_ref(&t2), &[])
+            .expect("seq1");
+        s.add_to_folder(&f, &keys(&["seq:1", "seq:7"])).expect("seq");
+        s.set_tags(&keys(&["h:aa"]), std::slice::from_ref(&t1), &[])
+            .expect("h");
+        s.set_tags(&keys(&["seq:x", "mid:seq:3"]), std::slice::from_ref(&t1), &[])
+            .expect("autres");
+        let mut legacy = s.legacy_position_keys();
+        legacy.sort();
+        assert_eq!(legacy, vec![("seq:1".to_string(), 1), ("seq:7".to_string(), 7)]);
+        s.set_resolution(vec![(1, "seq:1".into())]);
+        s.rename_keys(&[
+            ("seq:1".into(), "h:aa".into()),
+            ("seq:7".into(), "orphan:seq:7".into()),
+        ])
+        .expect("rename");
+        assert!(!s.is_resolved(), "résolution à reconstruire");
+        let data = s.data();
+        assert!(!data.messages.contains_key("seq:1"));
+        assert_eq!(data.messages["h:aa"].tags, vec![t1.clone(), t2.clone()]);
+        assert_eq!(data.messages["h:aa"].folders, vec![f.clone()]);
+        assert_eq!(data.messages["orphan:seq:7"].folders, vec![f.clone()]);
+        assert!(s.legacy_position_keys().is_empty());
+        assert_eq!(store(&dir).data(), s.data());
+        assert!(s.file_mtime().is_some());
     }
 }

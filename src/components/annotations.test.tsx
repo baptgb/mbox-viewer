@@ -6,6 +6,8 @@ import type { IndexingProgress, MailboxInfo } from "../api";
 import { setLang } from "../i18n";
 import { connectBackendEvents, resetStore, useStore } from "../store";
 import { ContextMenu } from "./ContextMenu";
+import { MailboxState } from "./MailboxState";
+import { Sidebar } from "./Sidebar";
 import { MessageList } from "./MessageList";
 import { MessageView } from "./MessageView";
 import { TagPicker } from "./TagPicker";
@@ -609,5 +611,156 @@ describe("Aide", () => {
     const table = within(screen.getByTestId("help-dialog")).getByRole("table");
     expect(table).toHaveTextContent('tag:"Client Atlas"');
     expect(table).toHaveTextContent("folder:Voyages");
+  });
+});
+
+describe("Revue v0.2 : dialogues, menus et erreurs", () => {
+  it("« Nouveau dossier… » depuis un tag de la barre latérale propose un nom accepté tel quel", async () => {
+    await renderApp();
+    fireEvent.click(sidebarItem("tag", "À traiter"));
+    await waitFor(() => expect(useStore.getState().activeQuery).toBe('tag:"À traiter"'));
+    await waitFor(() => expect(screen.getByTestId("save-to-folder")).toBeInTheDocument());
+    const total = useStore.getState().total;
+    fireEvent.click(screen.getByTestId("save-to-folder"));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Nouveau dossier…" }));
+    const dialog = await screen.findByTestId("name-dialog");
+    expect(within(dialog).getByTestId("name-input")).toHaveValue("À traiter");
+    fireEvent.click(within(dialog).getByTestId("name-submit"));
+    await waitFor(() => expect(screen.queryByTestId("name-dialog")).toBeNull());
+    expect(ann().folders.find((f) => f.name === "À traiter")).toMatchObject({ count: total, query: 'tag:"À traiter"' });
+  });
+
+  it("erreurs de validation traduites dans l'interface anglaise", async () => {
+    setLang("en");
+    await renderApp();
+    fireEvent.click(screen.getByTestId("new-tag"));
+    fireEvent.change(screen.getByTestId("tag-name-input"), { target: { value: "client atlas" } });
+    fireEvent.submit(screen.getByTestId("tag-form"));
+    expect(await screen.findByRole("alert")).toHaveTextContent("A tag named “client atlas” already exists");
+    fireEvent.change(screen.getByTestId("tag-name-input"), { target: { value: 'a"b' } });
+    fireEvent.submit(screen.getByTestId("tag-form"));
+    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("The name cannot contain quotation marks"));
+  });
+
+  it("dialogue modal : Tab boucle dans le dialogue, Échap ferme même si le focus en est sorti", async () => {
+    await renderApp();
+    act(() => useStore.getState().openDialog({ kind: "new-tag", ids: [] }));
+    const dialog = await screen.findByTestId("name-dialog");
+    const input = within(dialog).getByTestId("name-input");
+    expect(input).toHaveFocus();
+    fireEvent.change(input, { target: { value: "X" } });
+    const submit = within(dialog).getByTestId("name-submit");
+    submit.focus();
+    fireEvent.keyDown(submit, { key: "Tab" });
+    expect(input).toHaveFocus();
+    fireEvent.keyDown(input, { key: "Tab", shiftKey: true });
+    expect(submit).toHaveFocus();
+    // focus perdu (clic sur une zone non focalisable) : Tab revient dans le dialogue
+    (document.activeElement as HTMLElement).blur();
+    fireEvent.keyDown(document.body, { key: "Tab" });
+    expect(dialog.contains(document.activeElement)).toBe(true);
+    // aucun raccourci global derrière le modal, Échap le ferme
+    (document.activeElement as HTMLElement).blur();
+    const before = useStore.getState().selectedId;
+    fireEvent.keyDown(document.body, { key: "j" });
+    expect(useStore.getState().selectedId).toBe(before);
+    fireEvent.keyDown(document.body, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByTestId("name-dialog")).toBeNull());
+  });
+
+  it("création réussie mais assignation en échec : un nouvel essai n'assigne que", async () => {
+    await renderApp();
+    const create = vi.spyOn(mockApi, "createTag");
+    const assign = vi
+      .spyOn(mockApi, "setMessageTags")
+      .mockRejectedValueOnce({ kind: "index", message: "index: la mailbox « Boîte » n'est pas prête (stale)" });
+    const id = rowId(0);
+    act(() => useStore.getState().openDialog({ kind: "new-tag", ids: [id] }));
+    const dialog = await screen.findByTestId("name-dialog");
+    fireEvent.change(within(dialog).getByTestId("name-input"), { target: { value: "Relance" } });
+    fireEvent.click(within(dialog).getByTestId("name-submit"));
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent(
+      "« Relance » a été créé, mais n'a pas pu être appliqué : La boîte mail « Boîte » n'est pas prête",
+    );
+    expect(within(dialog).getByTestId("name-input")).toHaveAttribute("readonly");
+    expect(within(dialog).getByTestId("name-submit")).toHaveTextContent("Réessayer");
+    fireEvent.click(within(dialog).getByTestId("name-submit"));
+    await waitFor(() => expect(screen.queryByTestId("name-dialog")).toBeNull());
+    expect(create).toHaveBeenCalledTimes(1);
+    expect(assign).toHaveBeenCalledTimes(2);
+    expect(useStore.getState().results.find((m) => m.id === id)?.tag_ids).toContain(tagId("Relance"));
+  });
+
+  it("menu contextuel d'une ligne au clavier : Maj+F10, touche Menu, contextmenu sur la liste", async () => {
+    await renderApp();
+    const list = screen.getByTestId("message-list");
+    list.focus();
+    fireEvent.keyDown(list, { key: "j" });
+    await waitFor(() => expect(useStore.getState().detailStatus).toBe("ready"));
+    const id = useStore.getState().selectedId;
+    expect(id).not.toBeNull();
+    fireEvent.keyDown(list, { key: "F10", shiftKey: true });
+    const menu = screen.getByRole("menu", { name: "Actions pour 1 message" });
+    expect(menu.contains(document.activeElement)).toBe(true);
+    fireEvent.keyDown(menu, { key: "Escape" });
+    expect(screen.queryByTestId("context-menu")).toBeNull();
+    expect(list).toHaveFocus();
+    fireEvent.keyDown(list, { key: "ContextMenu" });
+    expect(screen.getByTestId("context-menu")).toBeInTheDocument();
+    fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
+    // contextmenu clavier natif (cible = la liste focalisée) : menu de la ligne, menu natif empêché
+    const ev = new MouseEvent("contextmenu", { bubbles: true, cancelable: true });
+    act(() => {
+      list.dispatchEvent(ev);
+    });
+    expect(ev.defaultPrevented).toBe(true);
+    fireEvent.click(within(screen.getByRole("menu")).getByRole("menuitem", { name: "Ajouter au dossier" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Voyages" }));
+    await waitFor(() => expect(useStore.getState().results.find((m) => m.id === id)?.folder_ids).toContain(folderId("Voyages")));
+    // le sélecteur de tags (t) rend lui aussi le focus à la liste
+    list.focus();
+    fireEvent.keyDown(list, { key: "t" });
+    expect(screen.getByTestId("tag-picker-input")).toHaveFocus();
+    fireEvent.keyDown(screen.getByTestId("tag-picker-input"), { key: "Escape" });
+    expect(screen.queryByTestId("tag-picker")).toBeNull();
+    expect(list).toHaveFocus();
+  });
+
+  it("les menus et le sélecteur de tags se ferment quand on fait défiler derrière eux", async () => {
+    await renderApp();
+    fireEvent.contextMenu(rowEl(0), { clientX: 100, clientY: 100 });
+    const menu = screen.getByTestId("context-menu");
+    fireEvent.wheel(within(menu).getAllByRole("menuitem")[0] as HTMLElement);
+    expect(screen.getByTestId("context-menu")).toBeInTheDocument();
+    fireEvent.wheel(screen.getByTestId("message-list"));
+    expect(screen.queryByTestId("context-menu")).toBeNull();
+    act(() => useStore.getState().openTagPicker({ ids: [rowId(0)], x: 100, y: 100 }));
+    fireEvent.wheel(screen.getByTestId("tag-picker-input"));
+    expect(screen.getByTestId("tag-picker")).toBeInTheDocument();
+    fireEvent.wheel(screen.getByTestId("message-list"));
+    expect(screen.queryByTestId("tag-picker")).toBeNull();
+  });
+});
+
+describe("Mailbox obsolète : motif réel affiché", () => {
+  it("format d'index, indexation incomplète, index illisible, fichier modifié", async () => {
+    await initStore();
+    const base = useStore.getState().mailboxes[0] as MailboxInfo;
+    const cases: Array<[string, RegExp, string]> = [
+      ["Format d'index obsolète", /version précédente/, "Index à reconstruire"],
+      ["Indexation incomplète", /ne s'est pas terminée/, "Index à reconstruire"],
+      ["Index illisible", /illisible/, "Index à reconstruire"],
+      ["Fichier modifié depuis l'indexation", /Le fichier a été modifié/, "Fichier modifié"],
+    ];
+    for (const [message, panel, badge] of cases) {
+      const mb: MailboxInfo = { ...base, status: "stale", status_message: message };
+      const view = render(<MailboxState mailbox={mb} />);
+      expect(screen.getByTestId("mailbox-state")).toHaveTextContent(panel);
+      view.unmount();
+      act(() => useStore.setState({ mailboxes: [mb] }));
+      const side = render(<Sidebar />);
+      expect(screen.getByText(badge)).toBeInTheDocument();
+      side.unmount();
+    }
   });
 });

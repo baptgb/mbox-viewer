@@ -607,3 +607,51 @@ fn local_context_parse_does_not_panic() {
     let query = parse("from:alice newer_than:2d");
     assert!(query.warnings.is_empty());
 }
+
+#[test]
+fn renaming_annotation_terms_rewrites_only_matching_operator_values() {
+    use AnnotationOperator::{Folder, Tag};
+    let rename = |q: &str, op, old: &str, new: &str| rename_annotation_term(q, op, old, new);
+    // Mot, phrase, négation, casse, parenthèses : seule la valeur change.
+    assert_eq!(
+        rename("-tag:Traité from:x", Tag, "traité", "Fait").as_deref(),
+        Some("-tag:\"Fait\" from:x")
+    );
+    assert_eq!(
+        rename("(TAG:\"traité \" OR folder:Traité) subject:\"tag:Traité\"", Tag, "Traité", "À voir")
+            .as_deref(),
+        Some("(TAG:\"À voir\" OR folder:Traité) subject:\"tag:Traité\"")
+    );
+    assert_eq!(
+        rename("(tag:Traité)|tag:«Traité» tag:“Traité”", Tag, "Traité", "Fait").as_deref(),
+        Some("(tag:\"Fait\")|tag:\"Fait\" tag:\"Fait\"")
+    );
+    // Guillemets non fermés : la phrase court jusqu'à la fin (comme le lexer).
+    assert_eq!(
+        rename("from:a tag:\"Traité", Tag, "Traité", "Fait").as_deref(),
+        Some("from:a tag:\"Fait\"")
+    );
+    assert_eq!(
+        rename("folder:Docs tag:Docs", Folder, "docs", "Documents 2026").as_deref(),
+        Some("folder:\"Documents 2026\" tag:Docs")
+    );
+    // Rien à réécrire : autre nom, valeur d'un autre opérateur, mot contenant `tag:`, valeur vide.
+    for untouched in [
+        "tag:Traitement",
+        "from:tag:Traité",
+        "foo:tag:Traité",
+        "\"tag:Traité\"",
+        "tag: Traité",
+        "tag:",
+        "",
+    ] {
+        assert_eq!(rename(untouched, Tag, "Traité", "Fait"), None, "{untouched}");
+    }
+    // La requête réécrite désigne bien le nouveau nom.
+    let rewritten = rename("-tag:Traité", Tag, "Traité", "Fait").expect("rewritten");
+    assert_eq!(q(&rewritten).root.to_string(), "(and ALL (not tag:Fait))");
+    assert_eq!(
+        rename("--tag:Traité", Tag, "Traité", "Fait").as_deref(),
+        Some("--tag:\"Fait\"")
+    );
+}

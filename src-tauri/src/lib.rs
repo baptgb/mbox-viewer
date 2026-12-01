@@ -469,21 +469,26 @@ mod menu {
         }
         if event.id() == ID_OPEN {
             let handle = app.clone();
-            // Version non bloquante du dialogue (le gestionnaire tourne sur le thread principal).
-            app.dialog()
+            // Version non bloquante du dialogue (le gestionnaire tourne sur le thread principal),
+            // rattachée à la fenêtre principale (feuille modale sous macOS).
+            let mut dialog = app
+                .dialog()
                 .file()
                 .set_title(labels().dialog_title)
-                .add_filter("Mailbox", &["mbox", "mbx"])
-                .pick_files(move |picked| {
-                    let paths: Vec<std::path::PathBuf> = picked
-                        .unwrap_or_default()
-                        .into_iter()
-                        .filter_map(|p| p.into_path().ok())
-                        .collect();
-                    if let Some(pending) = handle.try_state::<PendingOpenFiles>() {
-                        queue_open_files(&handle, &pending, &paths);
-                    }
-                });
+                .add_filter("Mailbox", &["mbox", "mbx"]);
+            if let Some(window) = app.get_webview_window(crate::MAIN_WINDOW) {
+                dialog = dialog.set_parent(&window);
+            }
+            dialog.pick_files(move |picked| {
+                let paths: Vec<std::path::PathBuf> = picked
+                    .unwrap_or_default()
+                    .into_iter()
+                    .filter_map(|p| p.into_path().ok())
+                    .collect();
+                if let Some(pending) = handle.try_state::<PendingOpenFiles>() {
+                    queue_open_files(&handle, &pending, &paths);
+                }
+            });
         }
     }
 
@@ -564,6 +569,47 @@ mod tests {
             .expect("windows")
             .iter()
             .any(|w| w == MAIN_WINDOW));
+    }
+
+    #[test]
+    fn webview_permissions_are_least_privilege() {
+        // SEC2-4 : la webview n'utilise que `open` (dialog), `openUrl` http(s) (opener) et
+        // `writeText` (presse-papiers) ; « Enregistrer sous » et les confirmations sont ouverts
+        // côté Rust, qui n'a pas besoin de permission.
+        let capability: serde_json::Value =
+            serde_json::from_str(include_str!("../capabilities/default.json")).expect("capability");
+        let permissions = capability["permissions"].as_array().expect("permissions");
+        let identifiers: Vec<&str> = permissions
+            .iter()
+            .filter_map(|p| p.as_str().or_else(|| p["identifier"].as_str()))
+            .collect();
+        for forbidden in [
+            "opener:default",
+            "opener:allow-reveal-item-in-dir",
+            "opener:allow-open-path",
+            "opener:allow-default-urls",
+            "dialog:default",
+            "dialog:allow-save",
+            "dialog:allow-message",
+            "clipboard-manager:default",
+            "clipboard-manager:allow-read-text",
+        ] {
+            assert!(!identifiers.contains(&forbidden), "{forbidden}");
+        }
+        assert!(identifiers.contains(&"dialog:allow-open"));
+        assert!(identifiers.contains(&"clipboard-manager:allow-write-text"));
+        let open_url = permissions
+            .iter()
+            .find(|p| p["identifier"] == "opener:allow-open-url")
+            .expect("opener:allow-open-url avec portée");
+        let mut urls: Vec<&str> = open_url["allow"]
+            .as_array()
+            .expect("allow")
+            .iter()
+            .filter_map(|u| u["url"].as_str())
+            .collect();
+        urls.sort_unstable();
+        assert_eq!(urls, vec!["http://*", "https://*"]);
     }
 
     #[test]

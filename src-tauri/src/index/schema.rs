@@ -20,8 +20,10 @@ use crate::error::{AppError, Result};
 /// - 1 : v0.1 (implicite : `mailbox-meta.json` sans `index_format`) ;
 /// - 2 : champ `message_key` (couche d'annotations) ;
 /// - 3 : messages supprimés de Thunderbird (`X-Mozilla-Status` & 0x0008) non indexés ; message
-///   de plus de `mbox::MAX_MESSAGE_BYTES` indexé sur son début, avec sa taille réelle.
-pub const INDEX_FORMAT_VERSION: u32 = 3;
+///   de plus de `mbox::MAX_MESSAGE_BYTES` indexé sur son début, avec sa taille réelle ;
+/// - 4 : `message_key` d'un message sans Message-ID = empreinte du contenu (`h:`) au lieu de
+///   sa position (`seq:`), qui changeait quand le fichier était modifié (ANN-R1).
+pub const INDEX_FORMAT_VERSION: u32 = 4;
 
 pub const F_ID: &str = "id";
 pub const F_OFFSET: &str = "offset";

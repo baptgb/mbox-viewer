@@ -130,6 +130,12 @@ export interface MessageDetail {
   attachments: Attachment[];
   inline_images: InlineImage[];
   thread: MessageSummary[];
+  /**
+   * Message de plus de 64 Mio : en-têtes, corps et images inline ne proviennent que de son début
+   * (à signaler dans le volet). `attachments` est lu sur le message entier jusqu'à 256 Mio.
+   * Toujours envoyé par le backend ; absent = `false` (mock).
+   */
+  truncated?: boolean;
 }
 
 /** Noms des événements émis par le backend (tauri `emit`). */

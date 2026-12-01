@@ -8,8 +8,14 @@
   "permissions": [
     "core:default",
     "core:window:allow-set-title",
-    "opener:default",
-    "dialog:default",
+    {
+      "identifier": "opener:allow-open-url",
+      "allow": [
+        { "url": "http://*" },
+        { "url": "https://*" }
+      ]
+    },
+    "dialog:allow-open",
     "log:default",
     "clipboard-manager:allow-write-text"
   ]

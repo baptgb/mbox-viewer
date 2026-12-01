@@ -149,6 +149,10 @@ export function HelpDialog() {
               <kbd>t</kbd>
             </dt>
             <dd>{t("help.sc.tags")}</dd>
+            <dt>
+              <kbd>⇧</kbd> <kbd>F10</kbd>
+            </dt>
+            <dd>{t("help.sc.menu")}</dd>
           </dl>
         </div>
       </div>

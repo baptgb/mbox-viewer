@@ -6,7 +6,7 @@ import type { FolderInfo, TagInfo } from "../api";
 import { dropTargetProps, useDnd } from "../dnd";
 import { getLocale, t } from "../i18n";
 import { activeFolderId, folderTerm, nameKey, nextTagColor, sortByName, tagColor, tagTerm } from "../lib/annotations";
-import { toAppError } from "../lib/errors";
+import { errorMessage } from "../lib/errors";
 import { splitTerms } from "../lib/query";
 import { useStore } from "../store";
 import { ColorGrid, colorName } from "./ColorGrid";
@@ -49,7 +49,7 @@ function InlineNameForm({ kind, initialName = "", initialColor = 0, withColor, o
     try {
       await onSubmit(name, color);
     } catch (err) {
-      setError(toAppError(err).message);
+      setError(errorMessage(err));
       setBusy(false);
     }
   };

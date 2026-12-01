@@ -6,6 +6,7 @@ import { getLocale, t, tn } from "../i18n";
 import { activeFolderId, proposedFolderName, sortByName, tagColor, tagState } from "../lib/annotations";
 import { formatAddress, formatAddressList, formatFullDate, formatListDate, formatSize } from "../lib/format";
 import { decodeEntities, highlightText, parseSnippet } from "../lib/highlight";
+import { isEditableTarget } from "../lib/focus";
 import { hasSystemLabel } from "../lib/labels";
 import { useStore } from "../store";
 import { Highlighted } from "./Highlighted";
@@ -143,7 +144,7 @@ function SaveToFolder() {
         key: "new",
         label: t("menu.newFolder"),
         testId: "save-folder-new",
-        onSelect: () => s.openDialog({ kind: "new-folder", ids: [], query, fromSearch: true, name: proposedFolderName(query) }),
+        onSelect: () => s.openDialog({ kind: "new-folder", ids: [], query, fromSearch: true, name: proposedFolderName(query, annotations.folders) }),
       },
     ];
   };
@@ -409,6 +410,39 @@ export function MessageList() {
     },
     [],
   );
+  // Menu contextuel au clavier (Maj+F10, touche Menu) : les lignes ne sont pas focalisables
+  // (aria-activedescendant), le menu vise donc la ligne sélectionnée, ouvert sous elle.
+  const openSelectionMenu = useMemo(
+    () => () => {
+      const st = useStore.getState();
+      const id = st.selectedId;
+      if (id === null || !st.results.some((m) => m.id === id)) return false;
+      const row = document.getElementById(`msg-${id}`);
+      const r = (row ?? scrollRef.current)?.getBoundingClientRect();
+      setMenu({
+        x: r ? r.left + 24 : window.innerWidth / 2,
+        y: r ? (row ? r.bottom + 2 : r.top + 24) : window.innerHeight / 3,
+        rowId: id,
+        ids: st.targetIds(id),
+      });
+      return true;
+    },
+    [],
+  );
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const isMenuKey = e.key === "ContextMenu" || (e.key === "F10" && e.shiftKey);
+      if (!isMenuKey || e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey) return;
+      const st = useStore.getState();
+      if (st.helpOpen || st.dialog || isEditableTarget(e.target)) return;
+      // ailleurs (barre latérale…), le menu de l'élément focalisé garde la main
+      const inList = e.target instanceof Node && scrollRef.current?.contains(e.target);
+      if (!inList && e.target !== document.body) return;
+      if (openSelectionMenu()) e.preventDefault();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [openSelectionMenu]);
   const onPointerDown = useMemo(
     () => (id: number, e: PointerEvent) => {
       if (e.button !== 0 || e.pointerType === "touch") return;
@@ -457,6 +491,12 @@ export function MessageList() {
         aria-multiselectable="true"
         aria-busy={status === "loading" || loadingMore}
         data-testid="message-list"
+        onContextMenu={(e) => {
+          // contextmenu clavier natif : il vise l'élément focalisé, la liste elle-même
+          if (e.target !== e.currentTarget || e.defaultPrevented) return;
+          e.preventDefault();
+          openSelectionMenu();
+        }}
         onScroll={(e) => {
           scrollMemory = { key: memoryKey, top: e.currentTarget.scrollTop };
         }}

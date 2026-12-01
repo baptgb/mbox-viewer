@@ -11,7 +11,7 @@
 //! - un deux-points sans opérateur connu reste dans le mot (`http://x`, `12:30`) ; si le
 //!   préfixe ressemble à un opérateur (lettres uniquement), un avertissement est émis.
 
-use super::{TextField, Warnings};
+use super::{AnnotationOperator, TextField, Warnings};
 
 /// Opérateur reconnu (`champ:`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -206,4 +206,101 @@ pub(super) fn tokenize(input: &str, warnings: &mut Warnings) -> Vec<Token> {
         i += 1;
     }
     tokens
+}
+
+/// Voir [`super::rename_annotation_term`]. Parcours identique à [`tokenize`] (mêmes délimiteurs,
+/// phrases et valeurs d'opérateurs), mais qui garde la position des valeurs à remplacer.
+pub(super) fn rename_annotation_term(
+    input: &str,
+    operator: AnnotationOperator,
+    old: &str,
+    new: &str,
+) -> Option<String> {
+    let wanted_op = match operator {
+        AnnotationOperator::Tag => Op::Tag,
+        AnnotationOperator::Folder => Op::Folder,
+    };
+    let wanted = old.trim().to_lowercase();
+    let chars: Vec<char> = input.chars().collect();
+    let len = chars.len();
+    // Plages `[début, fin)` (en caractères) des valeurs à remplacer.
+    let mut spans: Vec<(usize, usize)> = Vec::new();
+    let mut i = 0;
+    while i < len {
+        let c = chars[i];
+        if c.is_whitespace() || is_delimiter(c) && !OPEN_QUOTES.contains(&c) {
+            i += 1;
+            continue;
+        }
+        if OPEN_QUOTES.contains(&c) {
+            i = phrase_end(&chars, i);
+            continue;
+        }
+        // Mot (éventuellement `champ:` suivi immédiatement de sa valeur).
+        let start = i;
+        let mut field: Option<Op> = None;
+        while i < len && !is_delimiter(chars[i]) {
+            if chars[i] == ':' {
+                let name: String = chars[start..i].iter().collect();
+                let name = name.trim_start_matches('-').to_lowercase();
+                field = Op::from_name(&name);
+                i += 1;
+                break;
+            }
+            i += 1;
+        }
+        let Some(op) = field else {
+            // Mot sans opérateur reconnu : un deux-points éventuel reste dans le mot.
+            while i < len && !is_delimiter(chars[i]) {
+                i += 1;
+            }
+            continue;
+        };
+        // Valeur : phrase, ou mot lu tel quel (deux-points compris) jusqu'au délimiteur.
+        let value_start = i;
+        let (value, value_end) = match chars.get(i) {
+            Some(q) if OPEN_QUOTES.contains(q) => {
+                let end = phrase_end(&chars, i);
+                let close = if end > i + 1 && end <= len && CLOSE_QUOTES.contains(&chars[end - 1]) {
+                    end - 1
+                } else {
+                    end
+                };
+                (chars[i + 1..close.max(i + 1)].iter().collect::<String>(), end)
+            }
+            _ => {
+                while i < len && !is_delimiter(chars[i]) {
+                    i += 1;
+                }
+                (chars[value_start..i].iter().collect::<String>(), i)
+            }
+        };
+        i = value_end;
+        if op == wanted_op && !value.trim().is_empty() && value.trim().to_lowercase() == wanted {
+            spans.push((value_start, value_end));
+        }
+    }
+    if spans.is_empty() {
+        return None;
+    }
+    let mut out = String::with_capacity(input.len() + new.len() + 2);
+    let mut last = 0;
+    for (start, end) in spans {
+        out.extend(&chars[last..start]);
+        out.push('"');
+        out.push_str(new.trim());
+        out.push('"');
+        last = end;
+    }
+    out.extend(&chars[last..]);
+    Some(out)
+}
+
+/// Position qui suit la phrase ouverte en `open` (guillemet fermant compris ; fin de la
+/// requête si elle n'est pas fermée).
+fn phrase_end(chars: &[char], open: usize) -> usize {
+    chars[open + 1..]
+        .iter()
+        .position(|ch| CLOSE_QUOTES.contains(ch))
+        .map_or(chars.len(), |p| open + 1 + p + 1)
 }

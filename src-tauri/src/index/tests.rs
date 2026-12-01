@@ -1599,31 +1599,28 @@ fn unresolved_tag_or_folder_is_a_clear_error() {
 }
 
 #[test]
-fn message_keys_use_message_id_or_sequence() {
+fn message_keys_use_message_id_or_content() {
     let (_d, index) = fixture();
     let pairs = index.keys_for_ids(&[4, 0, 999, 7, 0]).expect("keys");
-    assert_eq!(
-        pairs,
-        vec![
-            (0, "mid:<m0@example.com>".to_string()),
-            (4, "seq:4".to_string()),
-            (7, "mid:<m7@example.com>".to_string()),
-        ]
-    );
+    assert_eq!(pairs.len(), 3);
+    assert_eq!(pairs[0], (0, "mid:<m0@example.com>".to_string()));
+    assert_eq!(pairs[2], (7, "mid:<m7@example.com>".to_string()));
+    // Message 4 sans Message-ID : clé de contenu, indépendante de sa position.
+    let (id, content) = pairs[1].clone();
+    assert_eq!(id, 4);
+    assert!(content.starts_with("h:"), "{content}");
     assert!(index.keys_for_ids(&[]).expect("empty").is_empty());
-    // Résolution inverse : clés connues (casse déjà pliée), clé inconnue ignorée.
+    // Résolution inverse : clés connues (casse déjà pliée), clé inconnue ignorée ; les clés de
+    // position de la v0.2.0 ne sont plus indexées.
     let back = index
         .ids_for_keys(&[
             "mid:<m7@example.com>".to_string(),
-            "seq:4".to_string(),
+            content.clone(),
             "mid:<absent@x>".to_string(),
-            "seq:999".to_string(),
+            "seq:4".to_string(),
         ])
         .expect("ids");
-    assert_eq!(
-        back,
-        vec![(4, "seq:4".to_string()), (7, "mid:<m7@example.com>".to_string())]
-    );
+    assert_eq!(back, vec![(4, content), (7, "mid:<m7@example.com>".to_string())]);
     assert!(index.ids_for_keys(&[]).expect("empty").is_empty());
 }
 
@@ -1684,5 +1681,8 @@ fn keys_matching_beyond_page_limit() {
     };
     assert_eq!(all.len(), 450);
     assert_eq!(all[2], (2, "mid:<m2@bulk.example>".to_string()));
-    assert_eq!(all[3], (3, "seq:3".to_string()));
+    assert_eq!(all[3].0, 3);
+    assert!(all[3].1.starts_with("h:"), "{:?}", all[3]);
+    // Sujets distincts : clés de contenu distinctes.
+    assert_ne!(all[3].1, all[5].1);
 }

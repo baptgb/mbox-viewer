@@ -68,13 +68,22 @@ pub fn classify_new_window(url: &Url, app_origin: Option<&Url>) -> NewWindowActi
 }
 
 /// Adresse(s) d'une URL `mailto:` : partie avant `?`, `%XX` décodés, sans caractère de
-/// contrôle ni espaces de bord. `None` si vide ou démesurée.
+/// contrôle (Cc), de mise en forme invisible (Cf : contrôles bidirectionnels, largeur nulle,
+/// BOM) ni séparateur de ligne ou de paragraphe (U+2028/U+2029), sans espaces de bord.
+/// `None` si vide ou démesurée.
 pub fn mailto_address(url: &Url) -> Option<String> {
     if url.scheme() != "mailto" {
         return None;
     }
     let decoded = crate::state::percent_decode(url.path());
-    let cleaned: String = decoded.chars().filter(|c| !c.is_control()).collect();
+    let cleaned: String = decoded
+        .chars()
+        .filter(|&c| {
+            !c.is_control()
+                && !crate::state::is_invisible_format_char(c)
+                && !matches!(c, '\u{2028}' | '\u{2029}')
+        })
+        .collect();
     let address = cleaned.trim();
     (!address.is_empty() && address.len() <= MAX_MAILTO_BYTES).then(|| address.to_string())
 }
@@ -218,5 +227,24 @@ mod tests {
             NewWindowAction::Mailto("a@x.fr".to_string())
         );
         assert_eq!(mailto_address(&url("https://x.fr/")), None);
+        // SEC2-2 : contrôles bidirectionnels, séparateurs de ligne/paragraphe et caractères de
+        // largeur nulle retirés (adresse affichée inversée, texte copié différent du texte vu).
+        assert_eq!(
+            classify("mailto:%E2%80%AEmoc.live@nhoj"),
+            NewWindowAction::Mailto("moc.live@nhoj".to_string())
+        );
+        assert_eq!(
+            classify("mailto:a@x.fr%E2%80%A8curl%20evil"),
+            NewWindowAction::Mailto("a@x.frcurl evil".to_string())
+        );
+        assert_eq!(
+            classify("mailto:a@x.fr%E2%80%8B%E2%80%8B"),
+            NewWindowAction::Mailto("a@x.fr".to_string())
+        );
+        assert_eq!(
+            classify("mailto:a@x.fr%E2%80%A9%E2%81%A6%EF%BB%BF"),
+            NewWindowAction::Mailto("a@x.fr".to_string())
+        );
+        assert_eq!(classify("mailto:%E2%80%8B%E2%80%AE"), NewWindowAction::Deny);
     }
 }

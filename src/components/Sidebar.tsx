@@ -3,6 +3,7 @@ import type { IndexingProgress, MailboxInfo } from "../api";
 import { getLocale, t, tn } from "../i18n";
 import { formatSize } from "../lib/format";
 import { labelHue, sidebarLabels, systemLabel, type SystemLabel } from "../lib/labels";
+import { staleReason } from "../lib/mailbox";
 import { addTermToQuery, labelTerm, splitTerms } from "../lib/query";
 import { useStore } from "../store";
 import {
@@ -90,13 +91,16 @@ function MailboxStatusLine({ m }: { m: MailboxInfo }) {
     }
     case "missing":
     case "stale":
-    case "error":
+    case "error": {
+      // `stale` : fichier modifié, ou index à reconstruire alors que le fichier n'a pas changé
+      const reason = staleReason(m);
       return (
         <span className={`mb-status mb-status-${m.status}`} title={m.status_message ?? undefined}>
           <WarningIcon size={12} />
-          {t(`sidebar.status.${m.status}`)}
+          {reason !== null && reason !== "modified" ? t("sidebar.status.rebuild") : t(`sidebar.status.${m.status}`)}
         </span>
       );
+    }
     default:
       // réindexation d'un fichier inchangé : la mailbox reste consultable, progression affichée
       if (m.progress && isQueued(m.progress)) {

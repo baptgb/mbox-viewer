@@ -52,7 +52,8 @@ Les fichiers `.mbox` sont associés à l'application : un double-clic les ouvre.
   extension. Copiez ce fichier en le renommant, par exemple `Boîte.mbox`, puis ouvrez la copie.
 - Pendant l'indexation, une barre de progression s'affiche ; l'indexation peut être annulée.
 - **Raccourcis** : `/` rechercher, `j`/`k` ou `↓`/`↑` message suivant/précédent, `Entrée`
-  ouvrir, `Échap` fermer, `?` aide, `t` tags de la sélection, `⌘A` / `Ctrl+A` sélectionner les messages chargés,
+  ouvrir, `Échap` fermer, `?` aide, `t` tags de la sélection, `Maj+F10` (ou touche Menu) menu
+  contextuel de la sélection, `⌘A` / `Ctrl+A` sélectionner les messages chargés,
   `⌘`/`Ctrl`+clic et `Maj`+clic pour une sélection multiple.
 - **Adresses et liens** : survolez une adresse (en-têtes, fil, corps) puis cliquez sur
   **Copier**. Les liens `http(s)` s'ouvrent dans le navigateur par défaut ; un lien `mailto:`

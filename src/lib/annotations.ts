@@ -85,6 +85,15 @@ export function queryUses(query: string, kind: AnnotationKind, name: string): bo
   return renameTermInQuery(query, kind, name, name) !== null;
 }
 
+/**
+ * Vrai si la requête contient un opérateur `kind:` quelconque, y compris négatif, entre
+ * parenthèses ou dans un OR. Large par construction (un faux positif ne coûte qu'une recherche) :
+ * sert à savoir si une mutation de tags ou de dossiers peut changer les résultats affichés.
+ */
+export function queryMentions(query: string, kind: AnnotationKind): boolean {
+  return new RegExp(`(?:^|[\\s(\\-])${kind}:`, "i").test(query);
+}
+
 /** État d'une case « tag » pour les messages `ids` : tous (true), certains ("mixed"), aucun (false). */
 export function tagState(
   tagId: string,
@@ -103,7 +112,24 @@ export function tagState(
   return withTag === seen ? true : "mixed";
 }
 
-/** Adresse(s) d'un lien `mailto:` (sans paramètres), décodée ; null si ce n'est pas un mailto. */
+/** Longueur maximale d'une adresse copiée, en octets UTF-8 (comme `links::mailto_address`). */
+export const MAX_ADDRESS_BYTES = 2048;
+
+/** Caractères de contrôle, de format (bidi, largeur nulle…) et séparateurs de ligne/paragraphe Unicode. */
+const INVISIBLE = /[\p{Cc}\p{Cf}\u2028\u2029]/gu;
+
+/**
+ * Adresse prête à copier : sans caractère de contrôle ni invisible (un CR/LF collé dans un
+ * terminal exécuterait la suite), espaces de bord retirés ; null si vide ou de plus de
+ * {@link MAX_ADDRESS_BYTES} octets. Même règle que le backend pour `mailto-requested`.
+ */
+export function cleanAddress(raw: string): string | null {
+  const out = raw.replace(INVISIBLE, "").trim();
+  if (!out || new TextEncoder().encode(out).length > MAX_ADDRESS_BYTES) return null;
+  return out;
+}
+
+/** Adresse(s) d'un lien `mailto:` (sans paramètres), décodée et assainie ; null si ce n'est pas un mailto. */
 export function mailtoAddress(href: string | null | undefined): string | null {
   if (!href || !/^mailto:/i.test(href)) return null;
   const raw = href.slice("mailto:".length).split("?")[0] ?? "";
@@ -113,8 +139,7 @@ export function mailtoAddress(href: string | null | undefined): string | null {
   } catch {
     // séquence % invalide : adresse brute
   }
-  const out = decoded.trim();
-  return out || null;
+  return cleanAddress(decoded);
 }
 
 export type TagColor = (typeof TAG_COLORS)[number];
@@ -142,7 +167,30 @@ export function sortByName<T extends { name: string }>(list: readonly T[], local
   return [...list].sort((a, b) => collator.compare(a.name, b.name));
 }
 
-/** Nom proposé pour un dossier créé depuis une recherche : la requête, bornée à 60 caractères. */
-export function proposedFolderName(query: string): string {
-  return Array.from(query.trim()).slice(0, 60).join("").trim();
+const MAX_NAME_CHARS = 60;
+/** Guillemets refusés dans un nom de tag ou de dossier (contrat : le nom doit pouvoir s'écrire `tag:"…"`). */
+const NAME_QUOTES = /["“”«»„]/g;
+
+/** Nom débarrassé de ce que le backend refuse : guillemets, contrôles, espaces multiples ; ≤ 60 caractères. */
+function sanitizeName(raw: string): string {
+  const clean = raw.replace(NAME_QUOTES, "").replace(/\s+/g, " ").replace(INVISIBLE, "").trim();
+  return Array.from(clean).slice(0, MAX_NAME_CHARS).join("").trim();
+}
+
+/** `tag:"Nom"`, `label:Nom`… : la valeur d'une requête réduite à un seul terme positif. */
+const SINGLE_VALUE_TERM = /^(?:tag|label|folder):(?:"([^"]*)"?|([^"\s]+))$/i;
+
+/**
+ * Nom proposé pour un dossier créé depuis une recherche. Requête d'un seul terme `tag:` /
+ * `label:` / `folder:` → sa valeur (« À traiter »), sauf si un dossier porte déjà ce nom ;
+ * sinon la requête elle-même, sans guillemets ni caractères refusés par le backend.
+ */
+export function proposedFolderName(query: string, folders: ReadonlyArray<{ name: string }> = []): string {
+  const terms = splitTerms(query.trim());
+  const m = terms.length === 1 ? SINGLE_VALUE_TERM.exec(terms[0] ?? "") : null;
+  if (m) {
+    const value = sanitizeName(m[1] ?? m[2] ?? "");
+    if (value && !folders.some((f) => nameKey(f.name) === nameKey(value))) return value;
+  }
+  return sanitizeName(query);
 }

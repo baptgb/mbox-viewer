@@ -1,7 +1,7 @@
 // Menu contextuel HTML (pas de menu natif) : identique sur macOS et Windows, cases à cocher
 // colorées, sous-menus. Clavier : ↑/↓, Début/Fin, → ouvre un sous-menu, ← le ferme, Entrée/Espace
-// active, Échap ferme. Fermeture au clic extérieur, au redimensionnement et à la perte de focus de
-// la fenêtre. Toujours positionné dans la fenêtre.
+// active, Échap ferme. Fermeture au clic extérieur, au défilement (molette, pavé tactile) hors du
+// menu, au redimensionnement et à la perte de focus de la fenêtre. Toujours positionné dans la fenêtre.
 
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
@@ -43,18 +43,24 @@ export function ContextMenu({ x, y, entries, label, onClose, testId = "context-m
   const rootRef = useRef<HTMLDivElement>(null);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
+  // capturé au premier rendu : l'effet de MenuPanel (enfant, exécuté avant celui-ci) a déjà
+  // déplacé le focus dans le menu
+  const [previous] = useState(() => document.activeElement);
 
   useEffect(() => {
-    const previous = document.activeElement;
     const close = () => onCloseRef.current();
-    const onDown = (e: MouseEvent) => {
+    // `wheel` plutôt que `scroll` : un défilement programmatique (ligne ramenée dans la vue à
+    // l'ouverture) ne doit pas fermer le menu ; le défilement interne du panneau est ignoré.
+    const onDown = (e: Event) => {
       if (!(e.target instanceof Node) || !rootRef.current?.contains(e.target)) close();
     };
     document.addEventListener("mousedown", onDown, true);
+    document.addEventListener("wheel", onDown, { capture: true, passive: true });
     window.addEventListener("resize", close);
     window.addEventListener("blur", close);
     return () => {
       document.removeEventListener("mousedown", onDown, true);
+      document.removeEventListener("wheel", onDown, { capture: true });
       window.removeEventListener("resize", close);
       window.removeEventListener("blur", close);
       // focus rendu à l'élément d'origine, sauf si un autre élément l'a pris entre-temps (dialogue)
@@ -62,7 +68,7 @@ export function ContextMenu({ x, y, entries, label, onClose, testId = "context-m
       const lost = !active || active === document.body || rootRef.current?.contains(active);
       if (lost && previous instanceof HTMLElement && previous.isConnected) previous.focus({ preventScroll: true });
     };
-  }, []);
+  }, [previous]);
 
   return createPortal(
     <div ref={rootRef} className="ctx-root" data-testid={testId}>

@@ -3,18 +3,65 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { t, tn } from "../i18n";
 import { nextTagColor } from "../lib/annotations";
-import { toAppError } from "../lib/errors";
+import { errorMessage } from "../lib/errors";
 import { useStore, type DialogRequest } from "../store";
 import { ColorGrid } from "./ColorGrid";
 import "./Annotations.css";
 
+/** Éléments atteignables au clavier dans `root`, dans l'ordre du document. */
+function tabbables(root: HTMLElement): HTMLElement[] {
+  return Array.from(root.querySelectorAll<HTMLElement>("button, input, select, textarea, a[href], [tabindex]")).filter(
+    (el) => el.tabIndex >= 0 && !el.hasAttribute("disabled"),
+  );
+}
+
 function Modal({ title, onClose, children, testId }: { title: string; onClose(): void; children: ReactNode; testId: string }) {
   const ref = useRef<HTMLDivElement>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
   useEffect(() => {
     const previous = document.activeElement;
     const first = ref.current?.querySelector<HTMLElement>("input, [data-autofocus]");
     first?.focus();
+    // Modal : écouté au niveau du document (phase de capture), pour que le clavier reste dans le
+    // dialogue même si le focus en est sorti (clic sur une zone non focalisable) : Tab boucle sur
+    // ses éléments, Échap le ferme, et aucun raccourci global ne s'exécute derrière lui.
+    const onKey = (e: KeyboardEvent) => {
+      const dlg = ref.current;
+      if (!dlg) return;
+      if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopPropagation();
+        onCloseRef.current();
+        return;
+      }
+      const active = document.activeElement;
+      const inside = active instanceof Node && dlg.contains(active);
+      if (e.key === "Tab") {
+        const items = tabbables(dlg);
+        const head = items[0];
+        const tail = items[items.length - 1];
+        if (!head || !tail) {
+          e.preventDefault();
+          return;
+        }
+        if (!inside) {
+          e.preventDefault();
+          (e.shiftKey ? tail : head).focus();
+        } else if (e.shiftKey && active === head) {
+          e.preventDefault();
+          tail.focus();
+        } else if (!e.shiftKey && active === tail) {
+          e.preventDefault();
+          head.focus();
+        }
+        return;
+      }
+      if (!inside) e.stopPropagation();
+    };
+    document.addEventListener("keydown", onKey, true);
     return () => {
+      document.removeEventListener("keydown", onKey, true);
       if (previous instanceof HTMLElement && previous.isConnected) previous.focus({ preventScroll: true });
     };
   }, []);
@@ -27,13 +74,8 @@ function Modal({ title, onClose, children, testId }: { title: string; onClose():
         aria-modal="true"
         aria-labelledby="dlg-title"
         data-testid={testId}
-        onKeyDown={(e) => {
-          e.stopPropagation();
-          if (e.key === "Escape") {
-            e.preventDefault();
-            onClose();
-          }
-        }}
+        // le dialogue capte le clavier : pas de raccourci global pendant la saisie
+        onKeyDown={(e) => e.stopPropagation()}
       >
         <h2 id="dlg-title" className="dlg-title">
           {title}
@@ -53,6 +95,9 @@ function NameDialog({ request }: { request: Extract<DialogRequest, { kind: "new-
   const [color, setColor] = useState(() => nextTagColor(annotations));
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // Tag ou dossier déjà créé alors que son application a échoué (mailbox devenue indisponible,
+  // plafond dépassé…) : un nouvel essai ne refait que l'application, sans recréer (« existe déjà »).
+  const [created, setCreated] = useState<{ id: string; name: string } | null>(null);
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -60,23 +105,26 @@ function NameDialog({ request }: { request: Extract<DialogRequest, { kind: "new-
     setBusy(true);
     setError(null);
     const s = useStore.getState();
+    let target = created;
     try {
+      if (!target) {
+        const item = request.kind === "new-tag" ? await s.createTag(name, color) : await s.createFolder(name, request.fromSearch ? request.query : null);
+        target = { id: item.id, name: item.name };
+        setCreated(target);
+      }
       if (request.kind === "new-tag") {
-        const tag = await s.createTag(name, color);
-        if (request.ids.length) await s.setTags(request.ids, [tag.id], []);
-      } else {
-        const folder = await s.createFolder(name, request.fromSearch ? request.query : null);
-        if (request.fromSearch && request.query !== null) {
-          await s.addSearchToFolder(folder.id, request.query);
-          s.pushToast("success", t("toast.searchSaved", { name: folder.name }));
-        } else if (request.ids.length) {
-          await s.addToFolder(folder.id, request.ids);
-          s.pushToast("success", tn("toast.addedToFolder", request.ids.length, { name: folder.name }));
-        }
+        if (request.ids.length) await s.setTags(request.ids, [target.id], []);
+      } else if (request.fromSearch && request.query !== null) {
+        await s.addSearchToFolder(target.id, request.query);
+        s.pushToast("success", t("toast.searchSaved", { name: target.name }));
+      } else if (request.ids.length) {
+        await s.addToFolder(target.id, request.ids);
+        s.pushToast("success", tn("toast.addedToFolder", request.ids.length, { name: target.name }));
       }
       close();
     } catch (err) {
-      setError(toAppError(err).message);
+      const message = errorMessage(err);
+      setError(target ? t("dialog.createdNotApplied", { name: target.name, message }) : message);
       setBusy(false);
     }
   };
@@ -99,6 +147,7 @@ function NameDialog({ request }: { request: Extract<DialogRequest, { kind: "new-
             maxLength={60}
             autoComplete="off"
             spellCheck={false}
+            readOnly={created !== null}
             onChange={(e) => {
               setName(e.target.value);
               setError(null);
@@ -108,7 +157,7 @@ function NameDialog({ request }: { request: Extract<DialogRequest, { kind: "new-
             data-testid="name-input"
           />
         </label>
-        {isTag && (
+        {isTag && !created && (
           <div className="dlg-field">
             <span>{t("dialog.color")}</span>
             <ColorGrid value={color} onChange={setColor} label={t("dialog.color")} />
@@ -125,7 +174,7 @@ function NameDialog({ request }: { request: Extract<DialogRequest, { kind: "new-
             {t("dialog.cancel")}
           </button>
           <button type="submit" className="btn btn-primary" disabled={!name.trim() || busy} data-testid="name-submit">
-            {t("dialog.create")}
+            {created ? t("dialog.retry") : t("dialog.create")}
           </button>
         </div>
       </form>

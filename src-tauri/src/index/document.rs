@@ -108,7 +108,7 @@ pub fn build_document(f: &Fields, msg: &IndexedMessage) -> TantivyDocument {
     }
     doc.add_text(
         f.message_key,
-        crate::annotations::message_key(p.message_id.as_deref(), msg.id),
+        crate::annotations::message_key(p),
     );
     doc.add_text(f.thread_id, compute_thread_id(p, msg.id));
     doc.add_i64(f.date, p.date.unwrap_or(0));

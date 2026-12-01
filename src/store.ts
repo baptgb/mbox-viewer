@@ -14,19 +14,23 @@ import {
 } from "./api";
 import { t } from "./i18n";
 import {
-  activeFolderId,
+  cleanAddress,
   mailtoAddress,
+  queryMentions,
   queryUses,
   removeTermFromQuery,
   renameTermInQuery,
   type AnnotationKind,
 } from "./lib/annotations";
-import { toAppError } from "./lib/errors";
+import { errorMessage, toAppError } from "./lib/errors";
 import { hasExplicitScheme, httpUrl } from "./lib/linkify";
+import { needsAutoRebuild } from "./lib/mailbox";
 import { pushHistory } from "./lib/query";
 import { isStringArray, loadJson, saveJson } from "./lib/storage";
 
 export const PAGE_SIZE = 50;
+/** Plafond de `limit` appliqué par la commande `search` (contrat). */
+const MAX_SEARCH_LIMIT = 200;
 export const MBOX_EXTENSION = /\.(mbox|mbx)$/i;
 const RECENT_MAX = 8;
 
@@ -201,6 +205,8 @@ let searchSeq = 0;
 let detailSeq = 0;
 let toastSeq = 0;
 let annotationsSeq = 0;
+/** Mailboxes dont la reconstruction automatique a été demandée et n'a pas encore répondu. */
+const autoRebuilding = new Set<string>();
 
 function savePrefs(s: Pick<AppState, "readerVisible" | "sort" | "showRemoteImages" | "activeMailboxId">) {
   const prefs: Prefs = {
@@ -303,6 +309,7 @@ export const useStore = create<AppState>()((set, get) => ({
       }
       set({ mailboxes: merged, activeMailboxId: active?.id ?? null, initialized: true });
       if (active?.status === "ready") await get().runSearch();
+      else if (active) autoRebuild(active);
     } catch (e) {
       set({ initialized: true });
       get().reportError(e);
@@ -329,6 +336,9 @@ export const useStore = create<AppState>()((set, get) => ({
       return;
     }
     if (m.id === s.activeMailboxId && m.status === "ready" && prev?.status !== "ready") {
+      // nouvel index : les clés d'annotations sont résolues à nouveau (messages ajoutés ou
+      // disparus), les compteurs de la barre latérale aussi
+      void s.loadAnnotations();
       void s.runSearch();
     }
   },
@@ -376,6 +386,7 @@ export const useStore = create<AppState>()((set, get) => ({
     savePrefs(get());
     const mb = get().mailboxes.find((m) => m.id === id);
     if (mb?.status === "ready") void get().runSearch();
+    else if (mb) autoRebuild(mb);
   },
 
   async removeMailbox(id) {
@@ -671,6 +682,7 @@ export const useStore = create<AppState>()((set, get) => ({
     if (!view) return;
     const wanted = new Set(ids);
     set((s) => patchSummaries(s, (m) => (wanted.has(m.id) ? { ...m, tag_ids: withIds(m.tag_ids, add, remove) } : m)));
+    if (queryMentions(get().activeQuery, "tag")) await refreshActiveSearch();
   },
 
   async addToFolder(folderId, ids) {
@@ -679,6 +691,7 @@ export const useStore = create<AppState>()((set, get) => ({
     if (!view) return;
     const wanted = new Set(ids);
     set((s) => patchSummaries(s, (m) => (wanted.has(m.id) ? { ...m, folder_ids: withIds(m.folder_ids, [folderId], []) } : m)));
+    if (queryMentions(get().activeQuery, "folder")) await refreshActiveSearch();
   },
 
   async removeFromFolder(folderId, ids) {
@@ -687,20 +700,8 @@ export const useStore = create<AppState>()((set, get) => ({
     if (!view) return;
     const wanted = new Set(ids);
     set((s) => patchSummaries(s, (m) => (wanted.has(m.id) ? { ...m, folder_ids: withIds(m.folder_ids, [], [folderId]) } : m)));
-    // la vue courante est ce dossier : les messages retirés n'y correspondent plus
-    const s = get();
-    if (activeFolderId(s.activeQuery, view) === folderId) {
-      const removed = s.results.filter((m) => wanted.has(m.id)).length;
-      const results = s.results.filter((m) => !wanted.has(m.id));
-      const selectedId = s.selectedId !== null && wanted.has(s.selectedId) ? null : s.selectedId;
-      set({
-        results,
-        total: Math.max(0, s.total - removed),
-        selectedId,
-        selectedIds: s.selectedIds.filter((x) => !wanted.has(x)),
-        anchorId: selectedId,
-      });
-    }
+    // vue `folder:` (seule ou composée) : les messages retirés peuvent ne plus y correspondre
+    if (queryMentions(get().activeQuery, "folder")) await refreshActiveSearch();
   },
 
   async addSearchToFolder(folderId, query) {
@@ -710,6 +711,7 @@ export const useStore = create<AppState>()((set, get) => ({
     if (query.trim() === get().activeQuery) {
       set((s) => patchSummaries(s, (m) => ({ ...m, folder_ids: withIds(m.folder_ids, [folderId], []) })));
     }
+    if (queryMentions(get().activeQuery, "folder")) await refreshActiveSearch();
   },
 
   async guard(p) {
@@ -739,7 +741,8 @@ export const useStore = create<AppState>()((set, get) => ({
   },
 
   async copyAddress(address) {
-    const value = address.trim();
+    // toute provenance (en-têtes, corps, mailto-requested) : pas de CR/LF ni d'invisible copié
+    const value = cleanAddress(address);
     if (!value) return;
     try {
       await (await getApi()).copyText(value);
@@ -794,7 +797,7 @@ export const useStore = create<AppState>()((set, get) => ({
 
   reportError(e) {
     const err = toAppError(e);
-    get().pushToast("error", err.message, t(`error.${err.kind}`));
+    get().pushToast("error", errorMessage(err), t(`error.${err.kind}`));
   },
 }));
 
@@ -812,6 +815,20 @@ export async function connectBackendEvents(): Promise<() => void> {
   return () => {
     for (const off of offs) off();
   };
+}
+
+/**
+ * Index inutilisable alors que le fichier n'a pas changé (format d'une version précédente,
+ * indexation interrompue) : la reconstruction est lancée à l'ouverture, sans attendre un clic.
+ * Un fichier réellement modifié attend « Réindexer ».
+ */
+function autoRebuild(m: MailboxInfo) {
+  if (!needsAutoRebuild(m) || autoRebuilding.has(m.id)) return;
+  autoRebuilding.add(m.id);
+  void useStore
+    .getState()
+    .reindexMailbox(m.id)
+    .finally(() => autoRebuilding.delete(m.id));
 }
 
 /**
@@ -835,6 +852,52 @@ async function mutateAnnotations(
   return view;
 }
 
+/**
+ * Relance en place la requête active après une mutation qui peut y faire entrer ou sortir des
+ * messages (tag retiré en vue `tag:`, ajout au dossier en vue `-folder:`…). Sans cela, la page
+ * suivante, demandée à l'offset `results.length` d'un ensemble qui a changé, sauterait des
+ * messages, et les lignes qui ne correspondent plus resteraient affichées. Recharge au moins
+ * autant de lignes qu'affichées, sans passer par l'état « loading » (ni clignotement, ni perte du
+ * défilement) ; la sélection est conservée pour les messages toujours présents. `searchSeq`
+ * invalide un `loadMore` en vol.
+ */
+async function refreshActiveSearch(): Promise<void> {
+  const s = useStore.getState();
+  const mailboxId = s.activeMailboxId;
+  if (!mailboxId || s.searchStatus !== "ready") return;
+  const { activeQuery: query, sort } = s;
+  const want = Math.max(s.pageSize, s.results.length);
+  const seq = ++searchSeq;
+  // le loadMore invalidé ne remettra pas ce drapeau à false lui-même
+  useStore.setState({ loadingMore: false });
+  try {
+    const api = await getApi();
+    let r = await api.search(mailboxId, query, 0, Math.min(want, MAX_SEARCH_LIMIT), sort);
+    const items = [...r.items];
+    while (items.length < want && items.length < r.total && r.items.length > 0) {
+      if (seq !== searchSeq) return;
+      r = await api.search(mailboxId, query, items.length, Math.min(want - items.length, MAX_SEARCH_LIMIT), sort);
+      items.push(...r.items);
+    }
+    if (seq !== searchSeq) return;
+    const present = new Set<number>();
+    const results = items.filter((m) => !present.has(m.id) && present.add(m.id));
+    const keep = (id: number | null) => (id !== null && present.has(id) ? id : null);
+    useStore.setState((cur) => ({
+      results,
+      total: r.total,
+      highlightTerms: r.highlight_terms,
+      warnings: r.warnings,
+      selectedId: keep(cur.selectedId),
+      selectedIds: cur.selectedIds.filter((id) => present.has(id)),
+      anchorId: keep(cur.anchorId),
+    }));
+  } catch (e) {
+    if (seq !== searchSeq) return;
+    useStore.getState().reportError(e);
+  }
+}
+
 /** Un tag ou dossier renommé : la requête courante qui le cite est réécrite et relancée. */
 function followRename(kind: AnnotationKind, oldName: string, newName: string) {
   const s = useStore.getState();
@@ -850,6 +913,7 @@ function followDelete(kind: AnnotationKind, name: string) {
 
 /** Réinitialise le store (tests). */
 export function resetStore() {
+  autoRebuilding.clear();
   searchSeq++;
   detailSeq++;
   annotationsSeq++;

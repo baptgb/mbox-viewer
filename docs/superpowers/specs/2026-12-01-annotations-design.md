@@ -27,7 +27,7 @@ tags globaux inter-mailboxes.
 |---|---|---|
 | Portée | Dossiers et tags **par mailbox** | Un dossier = ensemble de messages d'un fichier ; simple et prévisible |
 | Persistance | `app_data_dir/annotations/<mailbox_id>.json`, écriture atomique, versionné | Indépendant de l'index (qui peut être reconstruit) |
-| Clé de message | `mid:<Message-ID normalisé>` si présent, sinon `seq:<id>` | Survit à une réindexation si le fichier a changé ; les doublons de Message-ID partagent leurs annotations (accepté) |
+| Clé de message | `mid:<Message-ID normalisé>` si présent, sinon `h:<empreinte du contenu>` (la position `seq:<id>` de la v0.2.0 suivait la place dans le fichier, pas le message : migrée) | Survit à une réindexation si le fichier a changé (ajout, suppression, compaction) ; les doublons de Message-ID ou de contenu partagent leurs annotations (accepté) |
 | Résolution clé → id | À l'ouverture (mailbox `ready`), `message_id` devient un champ **indexé** de tantivy ; une recherche par terme par clé ; cache en mémoire mis à jour incrémentalement | O(N annotés) à l'ouverture, instantané ensuite |
 | Recherche | Nouveaux opérateurs `tag:"Nom"` et `folder:"Nom"` (combinables, négation OK) ; l'AST porte `Tag(String)` / `Folder(String)`, résolus par la couche état en `IdSet(Vec<u64>)` que l'index traduit en `TermSetQuery` sur `id` | Zéro re-indexation quand on tague ; dossiers de 100 k messages restent rapides |
 | Dossier depuis une recherche | Commande serveur qui exécute la requête pour **tous** les ids (plafond 500 000) et les ajoute | Pas limité à la page chargée |

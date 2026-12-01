@@ -440,7 +440,8 @@ test.describe("Annotations : tags et dossiers", () => {
     await page.getByTestId("save-to-folder").click();
     await page.getByRole("menuitem", { name: "Nouveau dossier…" }).click();
     const dialog = page.getByTestId("name-dialog");
-    await expect(dialog.getByTestId("name-input")).toHaveValue("label:Factures");
+    // requête d'un seul terme : son libellé est proposé comme nom
+    await expect(dialog.getByTestId("name-input")).toHaveValue("Factures");
     await expect(dialog).toContainText("Les 5 résultats");
     await dialog.getByTestId("name-input").fill("Comptabilité");
     await dialog.getByTestId("name-submit").click();
@@ -523,6 +524,64 @@ test.describe("Annotations : tags et dossiers", () => {
     await page.keyboard.press("Escape");
     await expect(page.getByTestId("selection-count")).toHaveCount(0);
     await expect(page.getByTestId("message-view")).toBeVisible();
+  });
+
+  test("vue d'un tag : nom de dossier proposé accepté, retrait du tag au clavier (Maj+F10)", async ({ page }) => {
+    await gotoApp(page);
+    await sidebarTag(page, "À traiter").click();
+    await expect(page.getByTestId("search-input")).toHaveValue('tag:"À traiter"');
+    const count = await rows(page).count();
+    expect(count).toBeGreaterThan(1);
+    await expect(page.getByTestId("result-count")).toHaveText(`${count} résultats`);
+
+    await page.getByTestId("save-to-folder").click();
+    await page.getByRole("menuitem", { name: "Nouveau dossier…" }).click();
+    const dialog = page.getByTestId("name-dialog");
+    await expect(dialog.getByTestId("name-input")).toHaveValue("À traiter");
+    await dialog.getByTestId("name-submit").click();
+    await expect(dialog).toHaveCount(0);
+    await expect(sidebarFolder(page, "À traiter")).toContainText(String(count));
+
+    // clavier seul : sélection, menu contextuel de la ligne, retrait du tag
+    const list = page.getByTestId("message-list");
+    await list.focus();
+    await page.keyboard.press("j");
+    const first = await rows(page).first().getAttribute("data-id");
+    await page.keyboard.press("Shift+F10");
+    const menu = page.getByRole("menu", { name: "Actions pour 1 message" });
+    await expect(menu).toBeVisible();
+    await expect(menu).toBeFocused();
+    await page.keyboard.press("ArrowDown"); // « Tags »
+    await page.keyboard.press("ArrowRight");
+    await expect(page.getByRole("menuitemcheckbox", { name: "À traiter" })).toBeFocused();
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Escape");
+    await expect(page.getByTestId("context-menu")).toHaveCount(0);
+    await expect(list).toBeFocused();
+    // la ligne retirée quitte la vue, le compteur suit celui de la barre latérale
+    await expect(page.getByTestId("result-count")).toHaveText(`${count - 1} résultats`);
+    await expect(page.locator(`[data-testid="message-row"][data-id="${first}"]`)).toHaveCount(0);
+    await expect(sidebarTag(page, "À traiter")).toContainText(String(count - 1));
+  });
+
+  test("dialogue « Nouveau tag » : Tab reste dans le dialogue, Échap le ferme", async ({ page }) => {
+    await gotoApp(page);
+    await rows(page).nth(1).click({ button: "right" });
+    const menu = page.getByTestId("context-menu");
+    await menu.getByRole("menuitem", { name: "Tags" }).click();
+    await menu.getByRole("menuitem", { name: "Nouveau tag…" }).click();
+    const dialog = page.getByTestId("name-dialog");
+    await expect(dialog.getByTestId("name-input")).toBeFocused();
+    await page.keyboard.type("X");
+    for (let i = 0; i < 6; i++) {
+      await page.keyboard.press("Tab");
+      expect(await page.evaluate(() => document.activeElement?.closest("[data-testid=name-dialog]") !== null)).toBe(true);
+    }
+    await page.keyboard.press("Shift+Tab");
+    expect(await page.evaluate(() => document.activeElement?.closest("[data-testid=name-dialog]") !== null)).toBe(true);
+    await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
   });
 
   test("copier une adresse depuis le volet de lecture", async ({ page, context }) => {

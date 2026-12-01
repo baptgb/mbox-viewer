@@ -113,6 +113,27 @@ impl ParseContext {
     }
 }
 
+/// Opérateur de la couche d'annotations désignant un nom (`tag:` ou `folder:`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AnnotationOperator {
+    Tag,
+    Folder,
+}
+
+/// Réécrit les termes `tag:<old>` / `folder:<old>` (selon `operator` ; casse et espaces de bord
+/// ignorés, comme la résolution des noms) en `tag:"<new>"` / `folder:"<new>"`, en suivant les
+/// règles du lexer (phrases, valeurs d'autres opérateurs, négation et parenthèses conservées).
+/// `None` si aucun terme ne désigne `old`. Sert à garder valides les requêtes mémorisées des
+/// dossiers quand un tag ou un dossier est renommé.
+pub fn rename_annotation_term(
+    query: &str,
+    operator: AnnotationOperator,
+    old: &str,
+    new: &str,
+) -> Option<String> {
+    lexer::rename_annotation_term(query, operator, old, new)
+}
+
 /// Analyse `input` avec le contexte local (horloge + fuseau de la machine).
 pub fn parse(input: &str) -> Query {
     parse_with(input, &ParseContext::local())

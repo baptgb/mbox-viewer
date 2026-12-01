@@ -1,8 +1,16 @@
 import type { MailboxInfo } from "../api";
-import { t } from "../i18n";
+import { t, type MessageKey } from "../i18n";
+import { staleReason, type StaleReason } from "../lib/mailbox";
 import { useStore } from "../store";
 import { WarningIcon } from "./Icons";
 import "./MailboxState.css";
+
+const STALE_TEXT: Record<StaleReason, MessageKey> = {
+  modified: "index.stale",
+  format: "index.staleFormat",
+  incomplete: "index.staleIncomplete",
+  unreadable: "index.staleUnreadable",
+};
 
 /** Panneau affiché à la place de la liste quand la mailbox active n'est pas consultable. */
 export function MailboxState({ mailbox }: { mailbox: MailboxInfo }) {
@@ -40,7 +48,7 @@ export function MailboxState({ mailbox }: { mailbox: MailboxInfo }) {
     mailbox.status === "missing"
       ? t("index.missing", { path: mailbox.path })
       : mailbox.status === "stale"
-        ? t("index.stale")
+        ? t(STALE_TEXT[staleReason(mailbox) ?? "modified"])
         : mailbox.status_message
           ? t("index.error", { message: mailbox.status_message })
           : t("index.errorUnknown");

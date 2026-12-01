@@ -257,6 +257,21 @@ fn push_bounded(out: &mut String, text: &str) {
     out.push_str(text.get(..end).unwrap_or_default());
 }
 
+/// Pièces jointes du message (mêmes positions et descriptions que
+/// `ParsedMessage::attachments`), sans extraire les corps texte et HTML affichables.
+pub fn list_attachments(raw: &[u8]) -> Vec<Attachment> {
+    let (_, content) = prepare(raw);
+    let Some(message) = PARSER.parse(content.as_ref()) else {
+        return Vec::new();
+    };
+    let root = message.root();
+    let html = html_body(root);
+    collect_attachments(root, html.as_deref())
+        .into_iter()
+        .map(|(_, a)| a)
+        .collect()
+}
+
 /// Décode la pièce jointe `index` (position dans `ParsedMessage::attachments`).
 pub fn attachment_bytes(raw: &[u8], index: usize) -> Result<(Attachment, Vec<u8>)> {
     attachments_bytes(raw, &[index])

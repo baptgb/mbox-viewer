@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use serde::{Deserialize, Serialize};
-use tauri::{AppHandle, Manager, Runtime, State};
+use tauri::{AppHandle, Manager, Runtime, State, WebviewWindow};
 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
 use tauri_plugin_opener::OpenerExt;
 
@@ -44,6 +44,11 @@ pub struct MessageDetail {
     pub inline_images: Vec<InlineImage>,
     /// Autres messages du même fil (date croissante), le message courant inclus.
     pub thread: Vec<MessageSummary>,
+    /// Message de plus de `mbox::MAX_MESSAGE_BYTES` (64 Mio) : en-têtes, corps et images inline
+    /// ne proviennent que de son début (l'UI le signale). `attachments` est lu sur le message
+    /// entier tant qu'il ne dépasse pas `state::MAX_ATTACHMENT_SCAN_BYTES`.
+    #[serde(default)]
+    pub truncated: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -212,10 +217,12 @@ pub async fn get_raw_message(state: State<'_, AppState>, mailbox_id: String, id:
 
 /// Enregistre une pièce jointe : dialogue natif « Enregistrer sous » ouvert ici (dossier
 /// Téléchargements, nom assaini), jamais un chemin fourni par la webview (SEC-10).
-/// Retourne le chemin écrit, ou `None` si l'utilisateur annule.
+/// Retourne le chemin écrit, ou `None` si l'utilisateur annule. Le dialogue est rattaché à la
+/// fenêtre appelante (feuille modale sous macOS, fenêtre propriétaire sous Windows).
 #[tauri::command]
 pub async fn save_attachment(
     app: AppHandle,
+    window: WebviewWindow,
     state: State<'_, AppState>,
     mailbox_id: String,
     id: u64,
@@ -223,15 +230,20 @@ pub async fn save_attachment(
 ) -> Result<Option<String>> {
     let state = state.inner().clone();
     blocking(move || {
-        let choose = |name: &str| ask_save_path(&app, name);
+        let choose = |name: &str| ask_save_path(&app, &window, name);
         let written = state.save_attachment(&mailbox_id, id, attachment_index, choose)?;
         Ok(written.map(|path| path.to_string_lossy().into_owned()))
     })
     .await
 }
 
-/// Dialogue natif « Enregistrer sous » (appel bloquant : hors thread principal uniquement).
-fn ask_save_path<R: Runtime>(app: &AppHandle<R>, file_name: &str) -> Option<PathBuf> {
+/// Dialogue natif « Enregistrer sous », modal pour `parent` (appel bloquant : hors thread
+/// principal uniquement).
+fn ask_save_path<R: Runtime>(
+    app: &AppHandle<R>,
+    parent: &WebviewWindow<R>,
+    file_name: &str,
+) -> Option<PathBuf> {
     let title = if crate::locale::is_french() {
         "Enregistrer la pièce jointe"
     } else {
@@ -240,6 +252,7 @@ fn ask_save_path<R: Runtime>(app: &AppHandle<R>, file_name: &str) -> Option<Path
     let mut dialog = app
         .dialog()
         .file()
+        .set_parent(parent)
         .set_title(title)
         .set_file_name(file_name)
         .set_can_create_directories(true);
@@ -263,6 +276,7 @@ fn ask_save_path<R: Runtime>(app: &AppHandle<R>, file_name: &str) -> Option<Path
 #[tauri::command]
 pub async fn open_attachment(
     app: AppHandle,
+    window: WebviewWindow,
     state: State<'_, AppState>,
     mailbox_id: String,
     id: u64,
@@ -270,7 +284,7 @@ pub async fn open_attachment(
 ) -> Result<()> {
     let state = state.inner().clone();
     blocking(move || {
-        let confirm = |name: &str| confirm_risky_open(&app, name);
+        let confirm = |name: &str| confirm_risky_open(&app, &window, name);
         let Some(path) =
             state.write_attachment_to_temp_confirmed(&mailbox_id, id, attachment_index, confirm)?
         else {
@@ -284,9 +298,9 @@ pub async fn open_attachment(
     .await
 }
 
-/// Demande confirmation avant d'ouvrir un fichier à risque (appel bloquant : hors thread
-/// principal uniquement).
-fn confirm_risky_open<R: Runtime>(app: &AppHandle<R>, name: &str) -> bool {
+/// Demande confirmation avant d'ouvrir un fichier à risque, dialogue modal pour `parent`
+/// (appel bloquant : hors thread principal uniquement).
+fn confirm_risky_open<R: Runtime>(app: &AppHandle<R>, parent: &WebviewWindow<R>, name: &str) -> bool {
     let (title, message, open, cancel) = if crate::locale::is_french() {
         (
             "Ouvrir la pièce jointe ?",
@@ -310,6 +324,7 @@ fn confirm_risky_open<R: Runtime>(app: &AppHandle<R>, name: &str) -> bool {
     };
     app.dialog()
         .message(message)
+        .parent(parent)
         .title(title)
         .kind(MessageDialogKind::Warning)
         .buttons(MessageDialogButtons::OkCancelCustom(
