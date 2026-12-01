@@ -32,8 +32,10 @@ if [[ "$TARGET" == "win" || "$TARGET" == "all" ]]; then
   command -v cargo-xwin >/dev/null || { echo "cargo-xwin manquant : cargo install cargo-xwin"; exit 1; }
   command -v makensis >/dev/null || { echo "NSIS manquant : brew install nsis"; exit 1; }
   npm run tauri build -- --runner cargo-xwin --target x86_64-pc-windows-msvc --bundles nsis
-  cp -f src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/*.exe release/
+  VERSION="$(node -p "require('./src-tauri/tauri.conf.json').version")"
+  cp -f "src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/Mbox Viewer_${VERSION}_x64-setup.exe" release/
 fi
 
+(cd release && shasum -a 256 *.dmg *.exe > SHA256SUMS.txt 2>/dev/null || true)
 echo "✔ Livrables :"
 ls -la release/
