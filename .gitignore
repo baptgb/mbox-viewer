@@ -29,3 +29,4 @@ playwright-report/
 src-tauri/target/
 src-tauri/gen/schemas/
 .playwright-mcp/
+e2e/generated/
