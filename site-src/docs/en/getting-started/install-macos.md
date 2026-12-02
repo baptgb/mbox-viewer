@@ -8,6 +8,7 @@ related:
   - getting-started/open-your-first-mbox
   - getting-started/where-your-data-lives
   - getting-started/install-windows
+  - getting-started/install-linux
   - mcp/claude-desktop
 faq:
   - q: Which versions of macOS does Mbox Viewer support?

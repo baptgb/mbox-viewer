@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Where your data lives | Mbox Viewer</title>
-<meta name="description" content="Mbox Viewer writes its indexes, imports, tags and logs to two folders. This page gives their paths on macOS and Windows and says what to back up.">
+<meta name="description" content="Mbox Viewer writes its indexes, imports, tags and logs to two folders. This page gives their paths on macOS, Windows and Linux and says what to back up.">
 <link rel="canonical" href="https://baptgb.github.io/mbox-viewer/docs/getting-started/where-your-data-lives.html">
 <link rel="alternate" hreflang="en" href="https://baptgb.github.io/mbox-viewer/docs/getting-started/where-your-data-lives.html">
 <link rel="alternate" hreflang="fr" href="https://baptgb.github.io/mbox-viewer/fr/docs/getting-started/where-your-data-lives.html">
@@ -12,7 +12,7 @@
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Mbox Viewer">
 <meta property="og:title" content="Where your data lives">
-<meta property="og:description" content="Mbox Viewer writes its indexes, imports, tags and logs to two folders. This page gives their paths on macOS and Windows and says what to back up.">
+<meta property="og:description" content="Mbox Viewer writes its indexes, imports, tags and logs to two folders. This page gives their paths on macOS, Windows and Linux and says what to back up.">
 <meta property="og:url" content="https://baptgb.github.io/mbox-viewer/docs/getting-started/where-your-data-lives.html">
 <meta property="og:image" content="https://baptgb.github.io/mbox-viewer/screenshots/main.png">
 <meta property="og:image:width" content="2560">
@@ -22,7 +22,7 @@
 <meta property="og:locale:alternate" content="fr_FR">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Where your data lives">
-<meta name="twitter:description" content="Mbox Viewer writes its indexes, imports, tags and logs to two folders. This page gives their paths on macOS and Windows and says what to back up.">
+<meta name="twitter:description" content="Mbox Viewer writes its indexes, imports, tags and logs to two folders. This page gives their paths on macOS, Windows and Linux and says what to back up.">
 <meta name="twitter:image" content="https://baptgb.github.io/mbox-viewer/screenshots/main.png">
 <meta name="twitter:image:alt" content="Mbox Viewer showing an inbox with a message open">
 <meta name="theme-color" content="#f4f7fb" media="(prefers-color-scheme: light)">
@@ -36,7 +36,7 @@
   "@context": "https://schema.org",
   "@type": "TechArticle",
   "headline": "Where your data lives",
-  "description": "Mbox Viewer writes its indexes, imports, tags and logs to two folders. This page gives their paths on macOS and Windows and says what to back up.",
+  "description": "Mbox Viewer writes its indexes, imports, tags and logs to two folders. This page gives their paths on macOS, Windows and Linux and says what to back up.",
   "inLanguage": "en",
   "datePublished": "2026-12-02",
   "dateModified": "2026-12-02",
@@ -111,7 +111,7 @@
       "name": "Where are my tags and virtual folders stored?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "They are in the annotations folder of the app data folder. Each mailbox has its own <mailbox id>.json file. On macOS that is ~/Library/Application Support/com.mboxviewer.viewer/annotations/, and on Windows it is %LOCALAPPDATA%\\com.mboxviewer.viewer\\annotations\\."
+        "text": "They are in the annotations folder of the app data folder. Each mailbox has its own <mailbox id>.json file. On macOS that is ~/Library/Application Support/com.mboxviewer.viewer/annotations/. On Windows it is %LOCALAPPDATA%\\com.mboxviewer.viewer\\annotations\\, and on Linux it is ~/.local/share/com.mboxviewer.viewer/annotations/."
       }
     },
     {
@@ -151,7 +151,7 @@
       "name": "Where are the log files?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "On macOS they are in ~/Library/Logs/com.mboxviewer.viewer/. On Windows they are in %LOCALAPPDATA%\\com.mboxviewer.viewer\\logs\\. The same folder holds the MCP audit log, which is named mcp-audit.jsonl."
+        "text": "On macOS they are in ~/Library/Logs/com.mboxviewer.viewer/. On Windows they are in %LOCALAPPDATA%\\com.mboxviewer.viewer\\logs\\, and on Linux they are in ~/.local/share/com.mboxviewer.viewer/logs/. The same folder holds the MCP audit log, which is named mcp-audit.jsonl."
       }
     },
     {
@@ -175,7 +175,7 @@
       "name": "Where do opened attachments go?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "An attachment you open is written to mbox-viewer-attachments in the system temporary folder and opened with the default app. Mbox Viewer deletes that folder at its next launch."
+        "text": "An attachment you open is written to a temporary folder and opened with the default app. On macOS and Windows that folder is mbox-viewer-attachments in your temporary folder, and on Linux it is a private folder of your account under $XDG_RUNTIME_DIR. Mbox Viewer deletes it at its next launch."
       }
     },
     {
@@ -224,6 +224,7 @@
       <ul aria-labelledby="nav-getting-started">
         <li><a href="../../docs/getting-started/install-macos.html">Install Mbox Viewer on macOS</a></li>
         <li><a href="../../docs/getting-started/install-windows.html">Install Mbox Viewer on Windows</a></li>
+        <li><a href="../../docs/getting-started/install-linux.html">Install Mbox Viewer on Linux</a></li>
         <li><a href="../../docs/getting-started/open-your-first-mbox.html">Open your first mbox</a></li>
         <li><a href="../../docs/getting-started/export-from-gmail.html">Export your mail from Gmail with Takeout</a></li>
         <li><a href="../../docs/getting-started/export-from-thunderbird.html">Export from Thunderbird</a></li>
@@ -296,6 +297,7 @@
         <li><a href="../../docs/about/limits.html">Limits and known issues</a></li>
         <li><a href="../../docs/about/changelog.html">Changelog and releases</a></li>
         <li><a href="../../docs/about/build-from-source.html">Build from source</a></li>
+        <li><a href="../../docs/about/command-line.html">Command line</a></li>
       </ul>
     </div>
   </nav>
@@ -311,37 +313,50 @@
 <p>Mbox Viewer keeps its indexes, imported copies, tags, virtual folders and settings in one app data
 folder, and its logs in one logs folder. On macOS these are <code>~/Library/Application Support/com.mboxviewer.viewer/</code>
 and <code>~/Library/Logs/com.mboxviewer.viewer/</code>. On Windows both are under
-<code>%LOCALAPPDATA%\com.mboxviewer.viewer\</code>. Your <code>.mbox</code>, <code>.eml</code> and <code>.emlx</code> files stay where you put
+<code>%LOCALAPPDATA%\com.mboxviewer.viewer\</code>, and on Linux both are under
+<code>~/.local/share/com.mboxviewer.viewer/</code>. Your <code>.mbox</code>, <code>.eml</code> and <code>.emlx</code> files stay where you put
 them and are never modified.</p>
 <h2 id="which-folders-does-mbox-viewer-use">Which folders does Mbox Viewer use?</h2>
-<div class="table-scroll doc-table" tabindex="0" role="region" aria-label="What, macOS, Windows">
+<div class="table-scroll doc-table" tabindex="0" role="region" aria-label="What, macOS, Windows, Linux">
 <table>
 <thead>
 <tr>
 <th>What</th>
 <th>macOS</th>
 <th>Windows</th>
+<th>Linux</th>
 </tr>
 </thead>
 <tbody><tr>
 <td>App data folder</td>
 <td><code>~/Library/Application Support/com.mboxviewer.viewer/</code></td>
 <td><code>%LOCALAPPDATA%\com.mboxviewer.viewer\</code></td>
+<td><code>~/.local/share/com.mboxviewer.viewer/</code></td>
 </tr>
 <tr>
 <td>Logs folder</td>
 <td><code>~/Library/Logs/com.mboxviewer.viewer/</code></td>
 <td><code>%LOCALAPPDATA%\com.mboxviewer.viewer\logs\</code></td>
+<td><code>~/.local/share/com.mboxviewer.viewer/logs/</code></td>
 </tr>
 <tr>
 <td>Opened attachments (temporary)</td>
 <td><code>mbox-viewer-attachments/</code> in the system temporary folder</td>
 <td><code>%TEMP%\mbox-viewer-attachments\</code></td>
+<td><code>$XDG_RUNTIME_DIR/com.mboxviewer.viewer/attachments/</code></td>
 </tr>
 </tbody></table>
 </div>
 <p>On Windows the data sits in the local profile rather than the roaming one, because the indexes are
-large and can be rebuilt on any computer.</p>
+large and can be rebuilt on any computer. On Linux the app follows the XDG convention. When
+<code>XDG_DATA_HOME</code> is set, the app data folder is <code>$XDG_DATA_HOME/com.mboxviewer.viewer/</code>. The size
+and position of the window go to a third folder, <code>~/.config/com.mboxviewer.viewer/</code>, or to
+<code>$XDG_CONFIG_HOME/com.mboxviewer.viewer/</code> when that variable is set.
+<code>$XDG_RUNTIME_DIR</code> is usually <code>/run/user/&lt;your user id&gt;</code>. It is a folder that only your account can
+read, and the system empties it when you log out. Without it, opened attachments go to
+<code>~/.cache/com.mboxviewer.viewer/attachments/</code>. Other accounts on the computer cannot read the
+attachments you open. On Linux the app data folder also holds the storage of the web view that
+draws the interface. The AppImage and the <code>.deb</code> package share the same folders.</p>
 <h2 id="what-is-inside-the-app-data-folder">What is inside the app data folder?</h2>
 <div class="table-scroll doc-table" tabindex="0" role="region" aria-label="File or folder, Contents, Can be rebuilt?">
 <table>
@@ -397,7 +412,7 @@ large and can be rebuilt on any computer.</p>
 <p>The mailbox id is derived from the full path of the mbox file, or of the <code>.eml</code> file, <code>.emlx</code> file
 or folder that was imported. That is why a file opened at a new location gets a new index. Its tags and folders follow it when the size and modification date
 still match.</p>
-<p>On macOS, <code>settings.json</code> is readable and writable by your account only. It holds the MCP access
+<p>On macOS and Linux, <code>settings.json</code> is readable and writable by your account only. It holds the MCP access
 token in clear text, so treat it like a password file.</p>
 <h2 id="what-is-inside-the-logs-folder">What is inside the logs folder?</h2>
 <div class="table-scroll doc-table" tabindex="0" role="region" aria-label="File, Contents">
@@ -427,7 +442,7 @@ token in clear text, so treat it like a password file.</p>
 </tbody></table>
 </div>
 <p><strong>Show audit log</strong> in the <strong>MCP server (AI agents)</strong> section of Settings shows the audit log in
-Finder or File Explorer. An agent reads only what <a href="../../docs/mcp/overview.html">the MCP server</a> shares with it.</p>
+Finder, File Explorer or the file manager of your Linux desktop. An agent reads only what <a href="../../docs/mcp/overview.html">the MCP server</a> shares with it.</p>
 <aside class="doc-callout doc-callout-warning" role="note">
 <p><strong>Warning:</strong> The audit log records every request, but any program running under your account can
 edit it. It is a record for you and does not prove that nobody changed it.</p>
@@ -465,6 +480,10 @@ Message-ID of each message, so they survive a reindex.</p>
 <td>Windows</td>
 <td>Uninstall from <strong>Settings › Apps</strong>, then delete <code>%LOCALAPPDATA%\com.mboxviewer.viewer\</code></td>
 </tr>
+<tr>
+<td>Linux</td>
+<td>Run <code>sudo apt remove mbox-viewer</code> or delete the AppImage file, then delete <code>~/.local/share/com.mboxviewer.viewer/</code>, <code>~/.config/com.mboxviewer.viewer/</code> and <code>~/.cache/com.mboxviewer.viewer/</code> if it exists</td>
+</tr>
 </tbody></table>
 </div>
 <p>If you connected an AI client, also remove the <code>mbox-viewer</code> entry from its configuration, or the
@@ -479,7 +498,7 @@ Mbox Viewer extension from Claude Desktop. Your <code>.mbox</code> files are not
       </details>
       <details>
         <summary>Where are my tags and virtual folders stored?</summary>
-        <div class="faq-answer"><p>They are in the <code>annotations</code> folder of the app data folder. Each mailbox has its own <code>&lt;mailbox id&gt;.json</code> file. On macOS that is <code>~/Library/Application Support/com.mboxviewer.viewer/annotations/</code>, and on Windows it is <code>%LOCALAPPDATA%\com.mboxviewer.viewer\annotations\</code>.</p></div>
+        <div class="faq-answer"><p>They are in the <code>annotations</code> folder of the app data folder. Each mailbox has its own <code>&lt;mailbox id&gt;.json</code> file. On macOS that is <code>~/Library/Application Support/com.mboxviewer.viewer/annotations/</code>. On Windows it is <code>%LOCALAPPDATA%\com.mboxviewer.viewer\annotations\</code>, and on Linux it is <code>~/.local/share/com.mboxviewer.viewer/annotations/</code>.</p></div>
       </details>
       <details>
         <summary>What should I back up?</summary>
@@ -499,7 +518,7 @@ Mbox Viewer extension from Claude Desktop. Your <code>.mbox</code> files are not
       </details>
       <details>
         <summary>Where are the log files?</summary>
-        <div class="faq-answer"><p>On macOS they are in <code>~/Library/Logs/com.mboxviewer.viewer/</code>. On Windows they are in <code>%LOCALAPPDATA%\com.mboxviewer.viewer\logs\</code>. The same folder holds the MCP audit log, which is named <code>mcp-audit.jsonl</code>.</p></div>
+        <div class="faq-answer"><p>On macOS they are in <code>~/Library/Logs/com.mboxviewer.viewer/</code>. On Windows they are in <code>%LOCALAPPDATA%\com.mboxviewer.viewer\logs\</code>, and on Linux they are in <code>~/.local/share/com.mboxviewer.viewer/logs/</code>. The same folder holds the MCP audit log, which is named <code>mcp-audit.jsonl</code>.</p></div>
       </details>
       <details>
         <summary>Do the logs contain my emails?</summary>
@@ -511,7 +530,7 @@ Mbox Viewer extension from Claude Desktop. Your <code>.mbox</code> files are not
       </details>
       <details>
         <summary>Where do opened attachments go?</summary>
-        <div class="faq-answer"><p>An attachment you open is written to <code>mbox-viewer-attachments</code> in the system temporary folder and opened with the default app. Mbox Viewer deletes that folder at its next launch.</p></div>
+        <div class="faq-answer"><p>An attachment you open is written to a temporary folder and opened with the default app. On macOS and Windows that folder is <code>mbox-viewer-attachments</code> in your temporary folder, and on Linux it is a private folder of your account under <code>$XDG_RUNTIME_DIR</code>. Mbox Viewer deletes it at its next launch.</p></div>
       </details>
       <details>
         <summary>Can I move the app data folder to another disk?</summary>
@@ -524,6 +543,7 @@ Mbox Viewer extension from Claude Desktop. Your <code>.mbox</code> files are not
       <ul>
         <li><a href="../../docs/getting-started/install-macos.html">Install Mbox Viewer on macOS</a><span>Install Mbox Viewer on macOS 10.15 or later from the .dmg, then clear the Gatekeeper warning on first launch with one Terminal command.</span></li>
         <li><a href="../../docs/getting-started/install-windows.html">Install Mbox Viewer on Windows</a><span>Install Mbox Viewer on Windows 10 or 11 (x64) without administrator rights, and get past the SmartScreen warning that the unsigned installer triggers.</span></li>
+        <li><a href="../../docs/getting-started/install-linux.html">Install Mbox Viewer on Linux</a><span>Install Mbox Viewer on Linux (x86_64) from the AppImage or the .deb package, make the AppImage executable and find where the app keeps its data.</span></li>
         <li><a href="../../docs/getting-started/open-your-first-mbox.html">Open your first mbox</a><span>Open an .mbox file in Mbox Viewer, follow the one-time indexing, and learn what the sidebar shows when the mailbox is ready to search.</span></li>
         <li><a href="../../docs/getting-started/open-eml-files-and-folders.html">Open .eml files and folders</a><span>Open a single .eml or Apple Mail .emlx file, or a whole folder of them. Mbox Viewer imports the messages into an mbox copy and indexes it.</span></li>
         <li><a href="../../docs/sort-and-classify/tags.html">Tag messages</a><span>Tag messages in Mbox Viewer with a name and one of 16 colors, then find them with tag:&quot;Name&quot;. The mbox file is never modified.</span></li>
@@ -547,7 +567,7 @@ Mbox Viewer extension from Claude Desktop. Your <code>.mbox</code> files are not
       <li><a href="https://github.com/baptgb/mbox-viewer/blob/main/LICENSE">MIT license</a></li>
       <li><a href="../../fr/docs/getting-started/where-your-data-lives.html" hreflang="fr" lang="fr">Version française</a></li>
     </ul>
-    <p>Mbox Viewer <span data-version>0.5.0</span> is free and open source.</p>
+    <p>Mbox Viewer <span data-version>0.5.1</span> is free and open source.</p>
   </div>
 </footer>
 <script src="../../docs/docs.js" defer></script>

@@ -8,6 +8,7 @@ related:
   - mcp/overview
   - mcp/claude-desktop
   - mcp/permissions
+  - getting-started/install-linux
 faq:
   - q: Quel fichier Cursor lit-il pour les serveurs MCP ?
     a: >-
@@ -48,6 +49,10 @@ faq:
       Oui. La première installation et un changement de jeton demandent de redémarrer le client.
       Les autres changements faits dans Mbox Viewer, comme cocher une boîte mail, atteignent les
       outils dès la requête suivante.
+  - q: Quel chemin d'exécutable faut-il donner sous Linux ?
+    a: >-
+      Donnez `/usr/bin/mbox-viewer` pour le paquet `.deb`. Pour l'AppImage, donnez le chemin du
+      fichier `.AppImage` lui-même, que **Copier pour les autres clients** écrit déjà pour vous.
   - q: Puis-je lancer le serveur à la main pour le tester ?
     a: >-
       Oui. Exécutez dans un terminal la commande que donne **Copier pour les autres clients**. Le
@@ -100,7 +105,8 @@ Sur macOS, le résultat ressemble à ceci :
 ```
 
 Sous Windows, le JSON copié double déjà les barres obliques inverses du chemin, comme l'exige le
-format JSON.
+format JSON. Sous Linux, le chemin est `/usr/bin/mbox-viewer` pour le paquet `.deb`, ou celui du
+fichier AppImage.
 
 ## Comment configurer un autre client stdio ?
 
@@ -108,7 +114,7 @@ Donnez les trois valeurs au client dans son propre format de configuration.
 
 | Champ | Valeur |
 |---|---|
-| Commande | Le chemin de l'exécutable. Sur macOS, c'est en général `/Applications/Mbox Viewer.app/Contents/MacOS/mbox-viewer`. |
+| Commande | Le chemin de l'exécutable. Sur macOS, c'est en général `/Applications/Mbox Viewer.app/Contents/MacOS/mbox-viewer`. Sous Linux, c'est `/usr/bin/mbox-viewer` pour le paquet `.deb`, ou le fichier `.AppImage`. |
 | Arguments | `--mcp` |
 | Variable d'environnement | `MBOX_VIEWER_MCP_TOKEN`, qui contient le jeton |
 | Transport | stdio |
@@ -118,6 +124,13 @@ valeurs. Sur macOS, elle a cette forme :
 
 ```sh
 MBOX_VIEWER_MCP_TOKEN=<token> '/Applications/Mbox Viewer.app/Contents/MacOS/mbox-viewer' --mcp
+```
+
+Sous Linux, la commande a la même forme, avec le chemin de votre installation :
+
+```sh
+MBOX_VIEWER_MCP_TOKEN=<token> '/usr/bin/mbox-viewer' --mcp
+MBOX_VIEWER_MCP_TOKEN=<token> '/home/alex/Applications/mbox-viewer.AppImage' --mcp
 ```
 
 Sous Windows, la commande copiée est écrite pour `cmd.exe` :
@@ -176,4 +189,8 @@ fenêtre Paramètres affiche son chemin et vous prévient dans les cas suivants.
 - Sous Windows, un chemin qui contient `"`, `%`, `$` ou un accent grave ne peut pas être écrit sans
   risque dans une ligne de commande. Seul **Copier pour Claude Desktop** reste disponible, et son
   JSON fonctionne dans Cursor comme dans la plupart des clients.
+- Sous Linux, une AppImage tourne depuis un point de montage temporaire qui change à chaque
+  lancement. La configuration copiée désigne donc le fichier `.AppImage` : gardez ce fichier à un
+  emplacement fixe. Une AppImage dont le nom contient la version casse la configuration quand une
+  mise à jour la remplace, sauf si vous lui donnez un nom fixe comme `mbox-viewer.AppImage`.
 - Si vous déplacez ou réinstallez l'application ailleurs, copiez de nouveau la configuration.

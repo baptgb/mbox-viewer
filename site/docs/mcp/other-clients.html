@@ -164,6 +164,14 @@
     },
     {
       "@type": "Question",
+      "name": "Which executable path do I give on Linux?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Give /usr/bin/mbox-viewer for the .deb package. For the AppImage, give the path of the .AppImage file itself, which Copy for other clients already writes for you."
+      }
+    },
+    {
+      "@type": "Question",
       "name": "Can I run the server by hand to test it?",
       "acceptedAnswer": {
         "@type": "Answer",
@@ -208,6 +216,7 @@
       <ul aria-labelledby="nav-getting-started">
         <li><a href="../../docs/getting-started/install-macos.html">Install Mbox Viewer on macOS</a></li>
         <li><a href="../../docs/getting-started/install-windows.html">Install Mbox Viewer on Windows</a></li>
+        <li><a href="../../docs/getting-started/install-linux.html">Install Mbox Viewer on Linux</a></li>
         <li><a href="../../docs/getting-started/open-your-first-mbox.html">Open your first mbox</a></li>
         <li><a href="../../docs/getting-started/export-from-gmail.html">Export your mail from Gmail with Takeout</a></li>
         <li><a href="../../docs/getting-started/export-from-thunderbird.html">Export from Thunderbird</a></li>
@@ -280,6 +289,7 @@
         <li><a href="../../docs/about/limits.html">Limits and known issues</a></li>
         <li><a href="../../docs/about/changelog.html">Changelog and releases</a></li>
         <li><a href="../../docs/about/build-from-source.html">Build from source</a></li>
+        <li><a href="../../docs/about/command-line.html">Command line</a></li>
       </ul>
     </div>
   </nav>
@@ -349,7 +359,8 @@ add the <code>mbox-viewer</code> entry inside it and keep the servers already th
   }
 }
 </code></pre>
-<p>On Windows the copied JSON already doubles the backslashes of the path, as JSON requires.</p>
+<p>On Windows the copied JSON already doubles the backslashes of the path, as JSON requires. On Linux
+the path is <code>/usr/bin/mbox-viewer</code> for the <code>.deb</code> package, or the path of the AppImage file.</p>
 <h2 id="how-do-i-set-up-another-stdio-client">How do I set up another stdio client?</h2>
 <p>Give the client the three values in its own configuration format.</p>
 <div class="table-scroll doc-table" tabindex="0" role="region" aria-label="Field, Value">
@@ -362,7 +373,7 @@ add the <code>mbox-viewer</code> entry inside it and keep the servers already th
 </thead>
 <tbody><tr>
 <td>Command</td>
-<td>The path of the executable. On macOS it is usually <code>/Applications/Mbox Viewer.app/Contents/MacOS/mbox-viewer</code>.</td>
+<td>The path of the executable. On macOS it is usually <code>/Applications/Mbox Viewer.app/Contents/MacOS/mbox-viewer</code>. On Linux it is <code>/usr/bin/mbox-viewer</code> for the <code>.deb</code> package, or the <code>.AppImage</code> file.</td>
 </tr>
 <tr>
 <td>Arguments</td>
@@ -380,6 +391,10 @@ add the <code>mbox-viewer</code> entry inside it and keep the servers already th
 </div>
 <p><strong>Copy for other clients</strong> gives a command line with all three values. On macOS it has this shape:</p>
 <pre tabindex="0"><code class="language-sh">MBOX_VIEWER_MCP_TOKEN=&lt;token&gt; &#39;/Applications/Mbox Viewer.app/Contents/MacOS/mbox-viewer&#39; --mcp
+</code></pre>
+<p>On Linux the command has the same shape, with the path of your installation:</p>
+<pre tabindex="0"><code class="language-sh">MBOX_VIEWER_MCP_TOKEN=&lt;token&gt; &#39;/usr/bin/mbox-viewer&#39; --mcp
+MBOX_VIEWER_MCP_TOKEN=&lt;token&gt; &#39;/home/alex/Applications/mbox-viewer.AppImage&#39; --mcp
 </code></pre>
 <p>On Windows the copied command is written for <code>cmd.exe</code>:</p>
 <pre tabindex="0"><code class="language-bat">set &quot;MBOX_VIEWER_MCP_TOKEN=&lt;token&gt;&quot; &amp;&amp; &quot;&lt;path to mbox-viewer.exe&gt;&quot; --mcp
@@ -439,6 +454,10 @@ again.</li>
 <li>On Windows, a path that contains <code>&quot;</code>, <code>%</code>, <code>$</code> or a backtick cannot be quoted safely for a
 command line. Only <strong>Copy for Claude Desktop</strong> stays available, and its JSON works in Cursor and
 in most clients.</li>
+<li>On Linux, an AppImage runs from a temporary mount point that changes at each launch. The copied
+configuration names the <code>.AppImage</code> file instead, so keep that file at a fixed path. An AppImage
+whose name contains the version breaks the configuration when an update replaces it, unless you
+give the file a fixed name such as <code>mbox-viewer.AppImage</code>.</li>
 <li>If you move or reinstall the app elsewhere, copy the configuration again.</li>
 </ul>
       </div>
@@ -478,6 +497,10 @@ in most clients.</li>
         <div class="faq-answer"><p>Yes. The first setup and a token change need a client restart. Other changes in Mbox Viewer, such as ticking a mailbox, reach the tools on the next request.</p></div>
       </details>
       <details>
+        <summary>Which executable path do I give on Linux?</summary>
+        <div class="faq-answer"><p>Give <code>/usr/bin/mbox-viewer</code> for the <code>.deb</code> package. For the AppImage, give the path of the <code>.AppImage</code> file itself, which <strong>Copy for other clients</strong> already writes for you.</p></div>
+      </details>
+      <details>
         <summary>Can I run the server by hand to test it?</summary>
         <div class="faq-answer"><p>Yes. Run the command from <strong>Copy for other clients</strong> in a terminal. The server then waits for MCP messages on its standard input, and it ends when that input closes.</p></div>
       </details>
@@ -489,6 +512,7 @@ in most clients.</li>
         <li><a href="../../docs/mcp/overview.html">What the MCP server does</a><span>Mbox Viewer includes a local MCP server that lets Claude Desktop, Claude Code, Cursor or another AI agent search the mailboxes you choose.</span></li>
         <li><a href="../../docs/mcp/claude-desktop.html">Set up Claude Desktop</a><span>Connect Claude Desktop to Mbox Viewer in three steps. Export the .mcpb extension from Settings, install it with a double-click and paste the token.</span></li>
         <li><a href="../../docs/mcp/permissions.html">Permissions and the security model</a><span>The MCP server shares only the mailboxes you tick, stays read-only unless you allow changes and saves attachments only into one folder you choose.</span></li>
+        <li><a href="../../docs/getting-started/install-linux.html">Install Mbox Viewer on Linux</a><span>Install Mbox Viewer on Linux (x86_64) from the AppImage or the .deb package, make the AppImage executable and find where the app keeps its data.</span></li>
       </ul>
     </section>
     <footer class="doc-meta">
@@ -508,7 +532,7 @@ in most clients.</li>
       <li><a href="https://github.com/baptgb/mbox-viewer/blob/main/LICENSE">MIT license</a></li>
       <li><a href="../../fr/docs/mcp/other-clients.html" hreflang="fr" lang="fr">Version française</a></li>
     </ul>
-    <p>Mbox Viewer <span data-version>0.5.0</span> is free and open source.</p>
+    <p>Mbox Viewer <span data-version>0.5.1</span> is free and open source.</p>
   </div>
 </footer>
 <script src="../../docs/docs.js" defer></script>

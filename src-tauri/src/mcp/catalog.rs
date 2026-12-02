@@ -39,26 +39,48 @@ pub struct Registry {
     entries: Vec<MailboxMeta>,
 }
 
+/// Why `mailboxes.json` could not be loaded ([`Registry::try_load`]).
+#[derive(Debug, thiserror::Error)]
+pub enum RegistryError {
+    /// The data directory or the registry file exists but cannot be read.
+    #[error("cannot read {path}: {source}")]
+    Unreadable {
+        path: PathBuf,
+        source: std::io::Error,
+    },
+    /// The registry file is not valid JSON for a list of mailboxes.
+    #[error("{path} is corrupt: {source}")]
+    Corrupt {
+        path: PathBuf,
+        source: serde_json::Error,
+    },
+}
+
 impl Registry {
     /// Parses `mailboxes.json`; missing, unreadable or corrupt → empty (fail closed).
     pub fn load(data_dir: &Path) -> Self {
+        Self::try_load(data_dir).unwrap_or_else(|e| {
+            log::warn!("{e}");
+            Registry::default()
+        })
+    }
+
+    /// Parses `mailboxes.json`, telling a registry that does not exist yet (no data directory or
+    /// no registry file: no mailbox) from one that cannot be read or parsed (command line mode).
+    pub fn try_load(data_dir: &Path) -> Result<Self, RegistryError> {
         let path = data_dir.join(REGISTRY_FILE);
         let entries: Vec<MailboxMeta> = match std::fs::read(&path) {
-            Ok(bytes) => serde_json::from_slice(&bytes).unwrap_or_else(|e| {
-                log::warn!("{} unreadable: {e}", path.display());
-                Vec::new()
-            }),
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Vec::new(),
-            Err(e) => {
-                log::warn!("cannot read {}: {e}", path.display());
-                Vec::new()
-            }
+            Ok(bytes) => serde_json::from_slice(&bytes)
+                .map_err(|source| RegistryError::Corrupt { path, source })?,
+            // Windows reports a data "directory" that is a file as a missing path.
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound && !data_dir.is_file() => Vec::new(),
+            Err(source) => return Err(RegistryError::Unreadable { path, source }),
         };
         let entries = entries
             .into_iter()
             .filter(|meta| is_valid_mailbox_id(&meta.id))
             .collect();
-        Registry { entries }
+        Ok(Registry { entries })
     }
 
     pub fn get(&self, id: &str) -> Option<&MailboxMeta> {
@@ -260,5 +282,43 @@ impl ReadyMailbox {
 
     pub fn annotations_path(&self) -> PathBuf {
         AnnotationStore::path_for(&self.data_dir, &self.meta.id)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn try_load_tells_a_missing_registry_from_an_unreadable_one() {
+        let tmp = tempfile::tempdir().expect("tmp");
+        // No data directory yet (app never started): no mailbox.
+        let missing = tmp.path().join("never-created");
+        assert!(Registry::try_load(&missing).expect("missing dir").entries().is_empty());
+        // Data directory without a registry: no mailbox.
+        assert!(Registry::try_load(tmp.path()).expect("empty dir").entries().is_empty());
+        // Corrupt registry: an error (`load` keeps failing closed to an empty list).
+        std::fs::write(tmp.path().join(REGISTRY_FILE), b"{ not json").expect("write");
+        assert!(matches!(Registry::try_load(tmp.path()), Err(RegistryError::Corrupt { .. })));
+        assert!(Registry::load(tmp.path()).entries().is_empty());
+        // A data "directory" that is a file.
+        let file = tmp.path().join("file");
+        std::fs::write(&file, b"x").expect("write");
+        assert!(matches!(Registry::try_load(&file), Err(RegistryError::Unreadable { .. })));
+    }
+
+    #[test]
+    fn try_load_keeps_well_formed_ids_only() {
+        let tmp = tempfile::tempdir().expect("tmp");
+        let registry = serde_json::json!([
+            { "id": "0123456789abcdef", "path": "/tmp/a.mbox", "size_bytes": 1, "modified_at": 1,
+              "message_count": 1, "error_count": 0, "indexed_at": 1, "app_version": "0.5.0" },
+            { "id": "../escape", "path": "/tmp/b.mbox", "size_bytes": 1, "modified_at": 1,
+              "message_count": 1, "error_count": 0, "indexed_at": 1, "app_version": "0.5.0" }
+        ]);
+        std::fs::write(tmp.path().join(REGISTRY_FILE), registry.to_string()).expect("write");
+        let loaded = Registry::try_load(tmp.path()).expect("registry");
+        let ids: Vec<&str> = loaded.entries().iter().map(|m| m.id.as_str()).collect();
+        assert_eq!(ids, ["0123456789abcdef"]);
     }
 }

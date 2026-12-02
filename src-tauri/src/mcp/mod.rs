@@ -50,7 +50,8 @@ pub enum ExecutableWarning {
 pub struct McpConfigSnippets {
     /// How the Claude Desktop bundle (.mcpb) is obtained: always `"export"` from the app.
     pub bundle_hint: String,
-    /// Canonical absolute path of the running executable.
+    /// Canonical absolute path of the running executable, or of the AppImage file it runs from
+    /// on Linux ([`snippets::client_executable`]).
     pub executable: String,
     /// `["--mcp"]` (the token goes in the environment, see [`snippets::TOKEN_ENV`]).
     pub args: Vec<String>,

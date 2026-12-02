@@ -8,6 +8,7 @@ related:
   - getting-started/open-your-first-mbox
   - getting-started/where-your-data-lives
   - getting-started/install-macos
+  - getting-started/install-linux
   - mcp/claude-desktop
 faq:
   - q: Quelles versions de Windows sont prises en charge ?

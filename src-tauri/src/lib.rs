@@ -1,6 +1,7 @@
 //! Tauri assembly point: plugins, state, native menu, system events, commands.
 
 pub mod annotations;
+pub mod cli;
 pub mod commands;
 pub mod error;
 pub mod import;
@@ -296,6 +297,102 @@ pub(crate) mod menu {
     #[cfg(not(target_os = "macos"))]
     pub const ID_FULLSCREEN: &str = "view-fullscreen";
     const APP_NAME: &str = "Mbox Viewer";
+    /// Linux custom items standing for the muda predefined items that GTK 3 skips (Close
+    /// window, Quit, Minimize, Maximize), handled by [`on_event`].
+    #[cfg(any(target_os = "linux", test))]
+    pub const ID_CLOSE_WINDOW: &str = "file-close-window";
+    #[cfg(any(target_os = "linux", test))]
+    pub const ID_QUIT: &str = "app-quit";
+    #[cfg(any(target_os = "linux", test))]
+    pub const ID_MINIMIZE: &str = "window-minimize";
+    #[cfg(any(target_os = "linux", test))]
+    pub const ID_MAXIMIZE: &str = "window-maximize";
+
+    /// What a Linux custom window item does.
+    #[cfg(any(target_os = "linux", test))]
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    enum GtkAction {
+        CloseWindow,
+        Quit,
+        Minimize,
+        ToggleMaximize,
+    }
+
+    /// A custom menu item: id, label and accelerator.
+    #[cfg(any(target_os = "linux", test))]
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    struct CustomItem {
+        id: &'static str,
+        label: &'static str,
+        accelerator: Option<&'static str>,
+    }
+
+    /// Linux items: the end of the File menu (Close window, Quit) and the Window menu.
+    #[cfg(any(target_os = "linux", test))]
+    struct GtkItems {
+        file: [CustomItem; 2],
+        window: [CustomItem; 2],
+    }
+
+    /// muda documents `close_window`, `quit`, `minimize` and `maximize` as unsupported on GTK 3
+    /// and skips them, so Linux builds these items itself.
+    #[cfg(any(target_os = "linux", test))]
+    fn gtk_items(l: &Labels) -> GtkItems {
+        let item = |id, label, accelerator| CustomItem { id, label, accelerator };
+        GtkItems {
+            file: [
+                item(ID_CLOSE_WINDOW, l.close_window, Some("CmdOrCtrl+W")),
+                item(ID_QUIT, l.quit, Some("CmdOrCtrl+Q")),
+            ],
+            window: [item(ID_MINIMIZE, l.minimize, None), item(ID_MAXIMIZE, l.maximize, None)],
+        }
+    }
+
+    #[cfg(any(target_os = "linux", test))]
+    fn gtk_action(id: &str) -> Option<GtkAction> {
+        match id {
+            ID_CLOSE_WINDOW => Some(GtkAction::CloseWindow),
+            ID_QUIT => Some(GtkAction::Quit),
+            ID_MINIMIZE => Some(GtkAction::Minimize),
+            ID_MAXIMIZE => Some(GtkAction::ToggleMaximize),
+            _ => None,
+        }
+    }
+
+    #[cfg(target_os = "linux")]
+    fn custom_item<R: Runtime>(
+        app: &AppHandle<R>,
+        item: &CustomItem,
+    ) -> tauri::Result<tauri::menu::MenuItem<R>> {
+        let builder = MenuItemBuilder::with_id(item.id, item.label);
+        match item.accelerator {
+            Some(accelerator) => builder.accelerator(accelerator).build(app),
+            None => builder.build(app),
+        }
+    }
+
+    #[cfg(target_os = "linux")]
+    fn run_gtk_action<R: Runtime>(app: &AppHandle<R>, action: GtkAction) {
+        if action == GtkAction::Quit {
+            app.exit(0);
+            return;
+        }
+        let Some(window) = app.get_webview_window(crate::MAIN_WINDOW) else {
+            return;
+        };
+        let result = match action {
+            GtkAction::CloseWindow => window.close(),
+            GtkAction::Minimize => window.minimize(),
+            GtkAction::ToggleMaximize => match window.is_maximized() {
+                Ok(true) => window.unmaximize(),
+                _ => window.maximize(),
+            },
+            GtkAction::Quit => Ok(()),
+        };
+        if let Err(e) = result {
+            log::warn!("menu action {action:?} failed: {e}");
+        }
+    }
 
     /// Labels according to the system language (see [`crate::locale`]).
     struct Labels {
@@ -466,9 +563,20 @@ pub(crate) mod menu {
         let file = SubmenuBuilder::new(app, l.file).item(&open).item(&open_folder);
         #[cfg(not(target_os = "macos"))]
         let file = file.item(&settings);
-        let file = file.separator().close_window_with_text(l.close_window);
-        #[cfg(not(target_os = "macos"))]
+        let file = file.separator();
+        #[cfg(not(target_os = "linux"))]
+        let file = file.close_window_with_text(l.close_window);
+        #[cfg(not(any(target_os = "macos", target_os = "linux")))]
         let file = file.separator().quit_with_text(l.quit);
+        #[cfg(target_os = "linux")]
+        let GtkItems {
+            file: [close_window, quit],
+            window: [minimize, maximize],
+        } = gtk_items(l);
+        #[cfg(target_os = "linux")]
+        let (close_window, quit) = (custom_item(app, &close_window)?, custom_item(app, &quit)?);
+        #[cfg(target_os = "linux")]
+        let file = file.item(&close_window).separator().item(&quit);
         let file = file.build()?;
 
         let edit = SubmenuBuilder::new(app, l.edit)
@@ -491,9 +599,15 @@ pub(crate) mod menu {
                 .build(app)?;
             SubmenuBuilder::new(app, l.view).item(&fullscreen).build()?
         };
-        let window = SubmenuBuilder::new(app, l.window)
+        let window = SubmenuBuilder::new(app, l.window);
+        #[cfg(not(target_os = "linux"))]
+        let window = window
             .minimize_with_text(l.minimize)
             .maximize_with_text(l.maximize);
+        #[cfg(target_os = "linux")]
+        let (minimize, maximize) = (custom_item(app, &minimize)?, custom_item(app, &maximize)?);
+        #[cfg(target_os = "linux")]
+        let window = window.item(&minimize).item(&maximize);
         #[cfg(target_os = "macos")]
         let window = window
             .separator()
@@ -534,6 +648,11 @@ pub(crate) mod menu {
     }
 
     pub fn on_event<R: Runtime>(app: &AppHandle<R>, event: MenuEvent) {
+        #[cfg(target_os = "linux")]
+        if let Some(action) = gtk_action(event.id().0.as_str()) {
+            run_gtk_action(app, action);
+            return;
+        }
         if event.id() == ID_SETTINGS {
             if let Err(e) = tauri::Emitter::emit_to(app, crate::MAIN_WINDOW, EVENT_OPEN_SETTINGS, ()) {
                 log::warn!("cannot emit {EVENT_OPEN_SETTINGS}: {e}");
@@ -605,6 +724,34 @@ pub(crate) mod menu {
             assert_eq!(labels_for(Lang::Fr).open_folder, "Ouvrir un dossier…");
             assert_ne!(ID_OPEN_FOLDER, ID_OPEN);
             assert_eq!(OPEN_FOLDER_ACCELERATOR, "CmdOrCtrl+Shift+O");
+        }
+
+        #[test]
+        fn gtk_menus_replace_the_items_gtk_3_skips() {
+            for lang in [Lang::En, Lang::Fr] {
+                let l = labels_for(lang);
+                let items = gtk_items(l);
+                let file: Vec<(&str, &str, Option<&str>)> =
+                    items.file.iter().map(|i| (i.id, i.label, i.accelerator)).collect();
+                assert_eq!(
+                    file,
+                    [
+                        (ID_CLOSE_WINDOW, l.close_window, Some("CmdOrCtrl+W")),
+                        (ID_QUIT, l.quit, Some("CmdOrCtrl+Q")),
+                    ]
+                );
+                // The Window menu is never empty, and every item has a label and an action.
+                assert!(!items.window.is_empty());
+                for item in items.file.iter().chain(&items.window) {
+                    assert!(!item.label.is_empty());
+                    assert!(gtk_action(item.id).is_some(), "{}", item.id);
+                }
+            }
+            assert_eq!(gtk_action(ID_QUIT), Some(GtkAction::Quit));
+            assert_eq!(gtk_action(ID_MAXIMIZE), Some(GtkAction::ToggleMaximize));
+            for other in [ID_OPEN, ID_OPEN_FOLDER, ID_SETTINGS] {
+                assert_eq!(gtk_action(other), None);
+            }
         }
 
         #[test]

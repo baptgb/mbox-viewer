@@ -435,7 +435,7 @@ fn json_len(value: &Value) -> usize {
 }
 
 /// Last-resort overall cap (a tool already bounds its own output): drops the bulkiest field.
-fn fit_response(mut value: Value) -> Value {
+pub(crate) fn fit_response(mut value: Value) -> Value {
     if json_len(&value) <= MAX_RESPONSE_CHARS {
         return value;
     }
@@ -543,22 +543,46 @@ fn search_messages(ctx: &Ctx, settings: &Settings, registry: &Registry, args: &A
         }
     };
     let mailbox = open_allowed(ctx, settings, registry, args)?;
+    let offset = usize::try_from(offset).unwrap_or(0);
+    let limit = usize::try_from(limit).unwrap_or(1);
+    search_view(&mailbox, query, offset, limit, sort, true)
+}
+
+/// `search_messages` result for a ready mailbox (also the command line `--search`). A `limit`
+/// above the per-call cap of the index is served in several index searches. `fit` applies the
+/// MCP response budget ([`MAX_RESPONSE_CHARS`]); without it every requested item is kept (each
+/// one still bounded to [`MAX_ITEM_CHARS`]).
+pub(crate) fn search_view(
+    mailbox: &ReadyMailbox,
+    query: &str,
+    offset: usize,
+    limit: usize,
+    sort: SortOrder,
+    fit: bool,
+) -> Result<Value, ToolError> {
     let mut parsed = crate::query::parse(query);
     // Only the keys named by the query are resolved, then the page: never the whole file.
     let mut store = mailbox.annotations_for_query(&parsed.root);
     let annotation_warnings = store.resolve_query(&mut parsed.root);
-    let offset = usize::try_from(offset).unwrap_or(0);
-    let limit = usize::try_from(limit).unwrap_or(1);
-    let opts = SearchOptions {
-        offset,
-        limit,
-        sort,
-        with_snippets: true,
+    let search = |skip: usize, wanted: usize| {
+        let opts = SearchOptions {
+            offset: offset.saturating_add(skip),
+            limit: wanted,
+            sort,
+            with_snippets: true,
+        };
+        mailbox.index.search(&parsed, &opts).map_err(|e| internal("search", e))
     };
-    let mut response = mailbox
-        .index
-        .search(&parsed, &opts)
-        .map_err(|e| internal("search", e))?;
+    let mut wanted = limit.min(crate::index::MAX_SEARCH_LIMIT);
+    let mut response = search(0, wanted)?;
+    let mut got = response.items.len();
+    while got == wanted && response.items.len() < limit {
+        let fetched = response.items.len();
+        wanted = (limit - fetched).min(crate::index::MAX_SEARCH_LIMIT);
+        let chunk = search(fetched, wanted)?;
+        got = chunk.items.len();
+        response.items.extend(chunk.items);
+    }
     for warning in annotation_warnings {
         crate::query::push_warning(&mut response.warnings, warning);
     }
@@ -584,7 +608,7 @@ fn search_messages(ctx: &Ctx, settings: &Settings, registry: &Registry, args: &A
         "limit": limit,
         "items": items,
     });
-    let removed = shrink_array(&mut value, "items");
+    let removed = if fit { shrink_array(&mut value, "items") } else { 0 };
     let returned = value["items"].as_array().map_or(0, Vec::len);
     let next = offset.saturating_add(returned);
     value["next_offset"] = if (next as u64) < response.total { json!(next) } else { Value::Null };
@@ -727,7 +751,13 @@ fn get_message(ctx: &Ctx, settings: &Settings, registry: &Registry, args: &Args<
     let id = args.id("id")?;
     let max_chars = args.clamped("max_chars", MESSAGE_MAX_CHARS, MESSAGE_MIN_CHARS, MESSAGE_MAX_CHARS)?;
     let mailbox = open_allowed(ctx, settings, registry, args)?;
-    let view = message_view(&mailbox, id, usize::try_from(max_chars).unwrap_or(20_000))?;
+    message_json(&mailbox, id, max_chars)
+}
+
+/// `get_message` result for a ready mailbox (also the command line `--message`), before the
+/// overall response cap ([`fit_response`]).
+pub(crate) fn message_json(mailbox: &ReadyMailbox, id: u64, max_chars: u64) -> Result<Value, ToolError> {
+    let view = message_view(mailbox, id, usize::try_from(max_chars).unwrap_or(20_000))?;
     let mut json = view.json;
     json.insert("max_chars".into(), json!(max_chars));
     put(&mut json, "text", json!(view.text));
@@ -738,6 +768,11 @@ fn get_thread(ctx: &Ctx, settings: &Settings, registry: &Registry, args: &Args<'
     let id = args.id("id")?;
     let limit = args.clamped("limit", THREAD_DEFAULT_LIMIT, 1, THREAD_MAX_LIMIT)?;
     let mailbox = open_allowed(ctx, settings, registry, args)?;
+    thread_view(&mailbox, id, limit)
+}
+
+/// `get_thread` result for a ready mailbox (also the command line `--thread`).
+pub(crate) fn thread_view(mailbox: &ReadyMailbox, id: u64, limit: u64) -> Result<Value, ToolError> {
     let summary = mailbox
         .index
         .summary(id)
@@ -821,31 +856,45 @@ fn mailbox_thread_id(thread: &[MessageSummary], id: u64) -> String {
 
 fn list_labels(ctx: &Ctx, settings: &Settings, registry: &Registry, args: &Args<'_>) -> Result<Value, ToolError> {
     let mailbox = open_allowed(ctx, settings, registry, args)?;
+    labels_view(&mailbox, super::sanitize::MAX_LABELS)
+}
+
+/// `list_labels` result for a ready mailbox with at most `max` labels (MCP: [`MAX_LABELS`], a
+/// token budget; the command line `--labels` lists every label).
+///
+/// [`MAX_LABELS`]: super::sanitize::MAX_LABELS
+pub(crate) fn labels_view(mailbox: &ReadyMailbox, max: usize) -> Result<Value, ToolError> {
     let counts = mailbox.index.label_counts().map_err(|e| internal("labels", e))?;
     let mut h = Hygiene::default();
     let labels: Vec<Value> = counts
         .iter()
-        .take(super::sanitize::MAX_LABELS)
+        .take(max)
         .map(|l| json!({ "name": h.line(&l.label, MAX_HEADER_CHARS), "count": l.count }))
         .collect();
     let mut value = json!({ "labels": labels });
-    if counts.len() > super::sanitize::MAX_LABELS {
-        value["labels_more"] = json!(counts.len() - super::sanitize::MAX_LABELS);
+    if counts.len() > max {
+        value["labels_more"] = json!(counts.len() - max);
     }
     Ok(value)
 }
 
 fn list_tags_and_folders(ctx: &Ctx, settings: &Settings, registry: &Registry, args: &Args<'_>) -> Result<Value, ToolError> {
     let mailbox = open_allowed(ctx, settings, registry, args)?;
+    Ok(tags_and_folders_view(&mailbox))
+}
+
+/// `list_tags_and_folders` result for a ready mailbox (also the command line
+/// `--tags-and-folders`).
+pub(crate) fn tags_and_folders_view(mailbox: &ReadyMailbox) -> Value {
     let store = mailbox.annotations();
     if store.is_unavailable() {
-        return Ok(json!({
+        return json!({
             "tags": [],
             "folders": [],
             "unavailable": true,
             "hint": "The tags and folders of this mailbox cannot be read. Ask the user to open the \
                      mailbox in Mbox Viewer."
-        }));
+        });
     }
     let view = store.view(&mailbox.meta.id);
     let mut h = Hygiene::default();
@@ -866,7 +915,7 @@ fn list_tags_and_folders(ctx: &Ctx, settings: &Settings, registry: &Registry, ar
             Value::Object(item)
         })
         .collect();
-    Ok(json!({ "tags": tags, "folders": folders }))
+    json!({ "tags": tags, "folders": folders })
 }
 
 fn suggest_senders(ctx: &Ctx, settings: &Settings, registry: &Registry, args: &Args<'_>) -> Result<Value, ToolError> {

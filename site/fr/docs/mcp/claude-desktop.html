@@ -172,6 +172,14 @@
     },
     {
       "@type": "Question",
+      "name": "L'extension Claude Desktop fonctionne-t-elle sous Linux ?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Oui, avec une version de Claude Desktop qui tourne sous Linux. Exportez l'extension depuis l'application, ou téléchargez Mbox Viewer_<version>_linux.mcpb, dont le serveur a besoin des bibliothèques WebKitGTK 4.1 sur l'ordinateur."
+      }
+    },
+    {
+      "@type": "Question",
       "name": "Comment empêcher Claude de lire mon courrier ?",
       "acceptedAnswer": {
         "@type": "Answer",
@@ -216,6 +224,7 @@
       <ul aria-labelledby="nav-getting-started">
         <li><a href="../../../fr/docs/getting-started/install-macos.html">Installer Mbox Viewer sur macOS</a></li>
         <li><a href="../../../fr/docs/getting-started/install-windows.html">Installer Mbox Viewer sur Windows</a></li>
+        <li><a href="../../../fr/docs/getting-started/install-linux.html">Installer Mbox Viewer sur Linux</a></li>
         <li><a href="../../../fr/docs/getting-started/open-your-first-mbox.html">Ouvrir votre premier fichier mbox</a></li>
         <li><a href="../../../fr/docs/getting-started/export-from-gmail.html">Exporter vos e-mails Gmail avec Google Takeout</a></li>
         <li><a href="../../../fr/docs/getting-started/export-from-thunderbird.html">Exporter depuis Thunderbird</a></li>
@@ -288,6 +297,7 @@
         <li><a href="../../../fr/docs/about/limits.html">Limites et problèmes connus</a></li>
         <li><a href="../../../fr/docs/about/changelog.html">Journal des modifications et versions</a></li>
         <li><a href="../../../fr/docs/about/build-from-source.html">Compiler depuis les sources</a></li>
+        <li><a href="../../../fr/docs/about/command-line.html">Ligne de commande</a></li>
       </ul>
     </div>
   </nav>
@@ -310,14 +320,16 @@ configuration à modifier.</p>
 version 0.4.1 l&#39;export de l&#39;extension. Sur macOS, l&#39;application doit se trouver dans le dossier
 Applications (la page <a href="../../../fr/docs/getting-started/install-macos.html">Installer sur macOS</a> explique
 pourquoi).</li>
-<li>Claude Desktop doit être installé sur le même ordinateur.</li>
+<li>Claude Desktop doit être installé sur le même ordinateur. Sous Linux, l&#39;extension fonctionne
+avec une version de Claude Desktop qui tourne sous Linux, et <a href="../../../fr/docs/mcp/claude-code.html">Claude Code</a>
+reste l&#39;autre solution.</li>
 <li>Au moins une boîte mail doit être ouverte dans Mbox Viewer et entièrement indexée. Le serveur
 n&#39;indexe jamais un fichier lui-même.</li>
 </ul>
 <h2 id="etape-1-activer-le-serveur-mcp">Étape 1 : activer le serveur MCP</h2>
 <ol>
 <li>Ouvrez les <strong>Paramètres</strong> avec le bouton en forme de roue dentée de la barre d&#39;outils. Le
-raccourci est <code>⌘,</code> sur macOS et <code>Ctrl+,</code> sur Windows.</li>
+raccourci est <code>⌘,</code> sur macOS et <code>Ctrl+,</code> sur Windows et Linux.</li>
 <li>Dans la section <strong>Serveur MCP (agents IA)</strong>, cochez <strong>Activer le serveur MCP</strong>. L&#39;application
 crée un jeton d&#39;accès aléatoire de 64 caractères hexadécimaux.</li>
 <li>Sous <strong>Boîtes mail visibles par l&#39;agent</strong>, cochez chaque boîte mail dans laquelle Claude a le
@@ -354,9 +366,38 @@ les factures reçues en 2024 ou de résumer un fil de discussion.</p>
 <h2 id="peut-on-telecharger-l-extension-au-lieu-de-l-exporter">Peut-on télécharger l&#39;extension au lieu de l&#39;exporter ?</h2>
 <p>Oui. Chaque version publiée sur la
 <a href="https://github.com/baptgb/mbox-viewer/releases">page des versions</a> propose un fichier par
-système. Le fichier pour macOS s&#39;appelle <code>Mbox Viewer_&lt;version&gt;_macos.mcpb</code> et celui pour Windows
-<code>Mbox Viewer_&lt;version&gt;_windows.mcpb</code>. Prenez celui qui correspond à la version installée de
-l&#39;application, puis suivez les étapes 2 et 3.</p>
+système :</p>
+<div class="table-scroll doc-table" tabindex="0" role="region" aria-label="Système, Fichier">
+<table>
+<thead>
+<tr>
+<th>Système</th>
+<th>Fichier</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>macOS</td>
+<td><code>Mbox Viewer_&lt;version&gt;_macos.mcpb</code></td>
+</tr>
+<tr>
+<td>Windows</td>
+<td><code>Mbox Viewer_&lt;version&gt;_windows.mcpb</code></td>
+</tr>
+<tr>
+<td>Linux</td>
+<td><code>Mbox Viewer_&lt;version&gt;_linux.mcpb</code></td>
+</tr>
+</tbody></table>
+</div>
+<p>Prenez celui qui correspond à la version installée de l&#39;application, puis suivez les étapes 2
+et 3. Le fichier Linux contient l&#39;exécutable <code>mbox-viewer</code> seul, qui a besoin des bibliothèques
+WebKitGTK 4.1 sur l&#39;ordinateur (<code>libwebkit2gtk-4.1-0</code> sur Debian et Ubuntu). Le paquet <code>.deb</code> les
+installe. Si vous n&#39;avez que l&#39;AppImage, installez-les ou exportez l&#39;extension depuis
+l&#39;application, qui copie alors le fichier AppImage dans l&#39;extension. Cette extension pèse à peu
+près autant que l&#39;AppImage, soit environ 100 Mo, et le serveur la monte avec FUSE 2 chaque fois que
+Claude Desktop le lance. Sans FUSE 2, le serveur ne peut pas démarrer : installez donc la
+bibliothèque FUSE 2 décrite dans <a href="../../../fr/docs/getting-started/install-linux.html">Installer sur Linux</a> avant
+l&#39;export.</p>
 <aside class="doc-callout doc-callout-warning" role="note">
 <p><strong>Attention :</strong> un fichier téléchargé sur macOS porte l&#39;attribut de quarantaine du téléchargement,
 et macOS peut refuser de lancer le serveur qu&#39;il contient. Un fichier exporté depuis
@@ -375,8 +416,8 @@ l&#39;Explorateur.</li>
 <li>Ajoutez la clé <code>mcpServers</code> au premier niveau du fichier et gardez les clés déjà présentes. Si
 le fichier est vide, collez le texte copié tel quel.</li>
 <li>Enregistrez le fichier et quittez complètement Claude avant de le rouvrir. Sur macOS, utilisez
-<code>⌘Q</code>. Sur Windows, passez par <strong>File › Exit</strong> ou par l&#39;icône de la zone de notification, car
-fermer la fenêtre ne suffit pas.</li>
+<code>⌘Q</code>. Sur Windows et Linux, passez par <strong>File › Exit</strong> ou par l&#39;icône de la zone de notification,
+car fermer la fenêtre ne suffit pas.</li>
 </ol>
 <div class="table-scroll doc-table" tabindex="0" role="region" aria-label="Système, Fichier de configuration">
 <table>
@@ -393,6 +434,10 @@ fermer la fenêtre ne suffit pas.</li>
 <tr>
 <td>Windows</td>
 <td><code>%APPDATA%\Claude\claude_desktop_config.json</code></td>
+</tr>
+<tr>
+<td>Linux</td>
+<td><code>~/.config/Claude/claude_desktop_config.json</code></td>
 </tr>
 </tbody></table>
 </div>
@@ -412,6 +457,12 @@ fermer la fenêtre ne suffit pas.</li>
 </code></pre>
 <p>Sur Windows, le texte copié double déjà les barres obliques inverses du chemin, comme l&#39;exige le
 format JSON.</p>
+<p>Sous Linux, <code>command</code> contient <code>/usr/bin/mbox-viewer</code> pour le paquet <code>.deb</code>. Pour l&#39;AppImage, c&#39;est le
+chemin du fichier <code>.AppImage</code> : <strong>Copier pour Claude Desktop</strong> écrit ce chemin, alors même que
+l&#39;application tourne depuis un point de montage temporaire. Gardez l&#39;AppImage à un emplacement
+fixe, car la déplacer ou la renommer casse la configuration. L&#39;AppImage a besoin de FUSE 2 à chaque
+lancement du serveur. Sans FUSE 2, ajoutez <code>&quot;APPIMAGE_EXTRACT_AND_RUN&quot;: &quot;1&quot;</code> dans le bloc <code>env</code>, à
+côté du jeton : le serveur se décompresse alors dans un dossier temporaire.</p>
 <h2 id="que-peut-faire-claude-avec-mes-boites-mail">Que peut faire Claude avec mes boîtes mail ?</h2>
 <p>Claude cherche dans les boîtes mail partagées avec les mêmes opérateurs que l&#39;application. Il lit
 les messages et les fils de discussion, et il liste les libellés, les tags et les dossiers. Il ne
@@ -469,6 +520,10 @@ besoin.</p>
         <div class="faq-answer"><p>Sur macOS, les journaux se trouvent dans <code>~/Library/Logs/Claude/</code>, et sur Windows dans <code>%APPDATA%\Claude\logs\</code>. L&#39;extension écrit dans un fichier dont le nom contient Mbox Viewer.</p></div>
       </details>
       <details>
+        <summary>L'extension Claude Desktop fonctionne-t-elle sous Linux ?</summary>
+        <div class="faq-answer"><p>Oui, avec une version de Claude Desktop qui tourne sous Linux. Exportez l&#39;extension depuis l&#39;application, ou téléchargez <code>Mbox Viewer_&lt;version&gt;_linux.mcpb</code>, dont le serveur a besoin des bibliothèques WebKitGTK 4.1 sur l&#39;ordinateur.</p></div>
+      </details>
+      <details>
         <summary>Comment empêcher Claude de lire mon courrier ?</summary>
         <div class="faq-answer"><p>Décochez les boîtes mail ou décochez <strong>Activer le serveur MCP</strong> dans les Paramètres. Le changement s&#39;applique dès la requête suivante de l&#39;agent. Le jeton est conservé et rallumer le serveur ne demande aucune modification dans Claude Desktop.</p></div>
       </details>
@@ -481,6 +536,7 @@ besoin.</p>
         <li><a href="../../../fr/docs/mcp/permissions.html">Autorisations et modèle de sécurité</a><span>Le serveur MCP ne partage que les boîtes mail cochées, reste en lecture seule sauf autorisation et n'enregistre de pièces jointes que dans un dossier choisi.</span></li>
         <li><a href="../../../fr/docs/mcp/tools.html">Référence des outils</a><span>Le serveur MCP de Mbox Viewer propose 13 outils. Cette page donne leurs paramètres, leurs limites, leurs codes d'erreur et indique lesquels écrivent.</span></li>
         <li><a href="../../../fr/docs/getting-started/install-macos.html">Installer Mbox Viewer sur macOS</a><span>Installez Mbox Viewer sur macOS 10.15 ou plus récent depuis le .dmg, puis levez l'alerte de Gatekeeper au premier lancement avec une commande.</span></li>
+        <li><a href="../../../fr/docs/getting-started/install-linux.html">Installer Mbox Viewer sur Linux</a><span>Installez Mbox Viewer sur Linux (x86_64) avec l'AppImage ou le paquet .deb, rendez l'AppImage exécutable et trouvez où l'application range ses données.</span></li>
       </ul>
     </section>
     <footer class="doc-meta">
@@ -500,7 +556,7 @@ besoin.</p>
       <li><a href="https://github.com/baptgb/mbox-viewer/blob/main/LICENSE">Licence MIT</a></li>
       <li><a href="../../../docs/mcp/claude-desktop.html" hreflang="en" lang="en">English version</a></li>
     </ul>
-    <p>Mbox Viewer <span data-version>0.5.0</span> est gratuit et open source.</p>
+    <p>Mbox Viewer <span data-version>0.5.1</span> est gratuit et open source.</p>
   </div>
 </footer>
 <script src="../../../docs/docs.js" defer></script>

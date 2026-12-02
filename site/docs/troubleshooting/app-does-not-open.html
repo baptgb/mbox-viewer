@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>The app does not open | Mbox Viewer</title>
-<meta name="description" content="Mbox Viewer is unsigned, so macOS and Windows block its first launch. This page lists each launch symptom and the exact fix for it.">
+<meta name="description" content="Mbox Viewer is unsigned, so macOS and Windows block its first launch, and the Linux AppImage needs FUSE. This page gives the fix for each symptom.">
 <link rel="canonical" href="https://baptgb.github.io/mbox-viewer/docs/troubleshooting/app-does-not-open.html">
 <link rel="alternate" hreflang="en" href="https://baptgb.github.io/mbox-viewer/docs/troubleshooting/app-does-not-open.html">
 <link rel="alternate" hreflang="fr" href="https://baptgb.github.io/mbox-viewer/fr/docs/troubleshooting/app-does-not-open.html">
@@ -12,7 +12,7 @@
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Mbox Viewer">
 <meta property="og:title" content="The app does not open">
-<meta property="og:description" content="Mbox Viewer is unsigned, so macOS and Windows block its first launch. This page lists each launch symptom and the exact fix for it.">
+<meta property="og:description" content="Mbox Viewer is unsigned, so macOS and Windows block its first launch, and the Linux AppImage needs FUSE. This page gives the fix for each symptom.">
 <meta property="og:url" content="https://baptgb.github.io/mbox-viewer/docs/troubleshooting/app-does-not-open.html">
 <meta property="og:image" content="https://baptgb.github.io/mbox-viewer/screenshots/main.png">
 <meta property="og:image:width" content="2560">
@@ -22,7 +22,7 @@
 <meta property="og:locale:alternate" content="fr_FR">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="The app does not open">
-<meta name="twitter:description" content="Mbox Viewer is unsigned, so macOS and Windows block its first launch. This page lists each launch symptom and the exact fix for it.">
+<meta name="twitter:description" content="Mbox Viewer is unsigned, so macOS and Windows block its first launch, and the Linux AppImage needs FUSE. This page gives the fix for each symptom.">
 <meta name="twitter:image" content="https://baptgb.github.io/mbox-viewer/screenshots/main.png">
 <meta name="twitter:image:alt" content="Mbox Viewer showing an inbox with a message open">
 <meta name="theme-color" content="#f4f7fb" media="(prefers-color-scheme: light)">
@@ -36,7 +36,7 @@
   "@context": "https://schema.org",
   "@type": "TechArticle",
   "headline": "The app does not open",
-  "description": "Mbox Viewer is unsigned, so macOS and Windows block its first launch. This page lists each launch symptom and the exact fix for it.",
+  "description": "Mbox Viewer is unsigned, so macOS and Windows block its first launch, and the Linux AppImage needs FUSE. This page gives the fix for each symptom.",
   "inLanguage": "en",
   "datePublished": "2026-12-02",
   "dateModified": "2026-12-02",
@@ -135,7 +135,23 @@
       "name": "Which systems can run Mbox Viewer?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Mbox Viewer runs on macOS 10.15 Catalina or later, on Intel and Apple Silicon Macs. It also runs on Windows 10 and Windows 11 in their x64 editions. There is no Linux installer."
+        "text": "Mbox Viewer runs on macOS 10.15 Catalina or later, on Intel and Apple Silicon Macs. It also runs on Windows 10 and Windows 11 in their x64 editions, and on x86_64 Linux distributions with glibc 2.35 or later, such as Ubuntu 22.04 and Debian 12."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Why does the Linux AppImage not start?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "The AppImage is either not executable or missing FUSE 2. Run chmod +x on the file, then install libfuse2 (libfuse2t64 on Ubuntu 24.04), or start it with --appimage-extract-and-run."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Why is the window blank on Linux?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Some graphics drivers fail with the GPU renderer of WebKitGTK. Start the app with the variable WEBKIT_DISABLE_DMABUF_RENDERER=1. The command WEBKIT_DISABLE_DMABUF_RENDERER=1 mbox-viewer does it for the .deb package."
       }
     },
     {
@@ -151,7 +167,7 @@
       "name": "Where is the log file of the app?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "The log file is Mbox Viewer.log in the logs folder. That folder is ~/Library/Logs/com.mboxviewer.viewer/ on macOS and %LOCALAPPDATA%\\com.mboxviewer.viewer\\logs\\ on Windows."
+        "text": "The log file is Mbox Viewer.log in the logs folder. That folder is ~/Library/Logs/com.mboxviewer.viewer/ on macOS, %LOCALAPPDATA%\\com.mboxviewer.viewer\\logs\\ on Windows and ~/.local/share/com.mboxviewer.viewer/logs/ on Linux."
       }
     },
     {
@@ -208,6 +224,7 @@
       <ul aria-labelledby="nav-getting-started">
         <li><a href="../../docs/getting-started/install-macos.html">Install Mbox Viewer on macOS</a></li>
         <li><a href="../../docs/getting-started/install-windows.html">Install Mbox Viewer on Windows</a></li>
+        <li><a href="../../docs/getting-started/install-linux.html">Install Mbox Viewer on Linux</a></li>
         <li><a href="../../docs/getting-started/open-your-first-mbox.html">Open your first mbox</a></li>
         <li><a href="../../docs/getting-started/export-from-gmail.html">Export your mail from Gmail with Takeout</a></li>
         <li><a href="../../docs/getting-started/export-from-thunderbird.html">Export from Thunderbird</a></li>
@@ -280,6 +297,7 @@
         <li><a href="../../docs/about/limits.html">Limits and known issues</a></li>
         <li><a href="../../docs/about/changelog.html">Changelog and releases</a></li>
         <li><a href="../../docs/about/build-from-source.html">Build from source</a></li>
+        <li><a href="../../docs/about/command-line.html">Command line</a></li>
       </ul>
     </div>
   </nav>
@@ -289,13 +307,14 @@
       <h1>The app does not open</h1>
       <nav class="doc-toc" aria-labelledby="toc-title">
         <p class="doc-toc-title" id="toc-title">On this page</p>
-        <ol><li><a href="#which-symptom-do-i-see">Which symptom do I see?</a></li><li><a href="#how-do-i-fix-is-damaged-on-macos">How do I fix &quot;is damaged&quot; on macOS?</a></li><li><a href="#how-do-i-allow-the-app-without-terminal-on-macos">How do I allow the app without Terminal on macOS?</a></li><li><a href="#how-do-i-get-past-smartscreen-on-windows">How do I get past SmartScreen on Windows?</a></li><li><a href="#why-does-a-second-launch-do-nothing">Why does a second launch do nothing?</a></li><li><a href="#which-files-does-the-app-open">Which files does the app open?</a></li><li><a href="#where-do-i-find-the-log-file">Where do I find the log file?</a></li><li><a href="#what-if-the-app-still-does-not-start">What if the app still does not start?</a></li><li><a href="#faq">Frequently asked questions</a></li><li><a href="#related">Related pages</a></li></ol>
+        <ol><li><a href="#which-symptom-do-i-see">Which symptom do I see?</a></li><li><a href="#how-do-i-fix-is-damaged-on-macos">How do I fix &quot;is damaged&quot; on macOS?</a></li><li><a href="#how-do-i-allow-the-app-without-terminal-on-macos">How do I allow the app without Terminal on macOS?</a></li><li><a href="#how-do-i-get-past-smartscreen-on-windows">How do I get past SmartScreen on Windows?</a></li><li><a href="#how-do-i-start-the-appimage-on-linux">How do I start the AppImage on Linux?</a></li><li><a href="#why-does-a-second-launch-do-nothing">Why does a second launch do nothing?</a></li><li><a href="#which-files-does-the-app-open">Which files does the app open?</a></li><li><a href="#where-do-i-find-the-log-file">Where do I find the log file?</a></li><li><a href="#what-if-the-app-still-does-not-start">What if the app still does not start?</a></li><li><a href="#faq">Frequently asked questions</a></li><li><a href="#related">Related pages</a></li></ol>
       </nav>
       <div class="doc-content">
 <p>When Mbox Viewer does not start, the cause is almost always the operating system. The app is not
 signed with an Apple Developer ID or a Windows Authenticode certificate, so macOS Gatekeeper and
 Windows SmartScreen block its first launch until you allow it once. On Windows the app also needs
-the WebView2 runtime to draw its window. Find your symptom in the table below and apply the fix.
+the WebView2 runtime to draw its window. On Linux, the AppImage must be made executable and needs
+FUSE 2. Find your symptom in the table below and apply the fix.
 Later launches work normally.</p>
 <h2 id="which-symptom-do-i-see">Which symptom do I see?</h2>
 <div class="table-scroll doc-table" tabindex="0" role="region" aria-label="Symptom, Cause, Fix">
@@ -326,6 +345,31 @@ Later launches work normally.</p>
 <td>The Windows installer stops while it downloads a component.</td>
 <td>The WebView2 runtime is missing and the computer is offline.</td>
 <td>Connect to the Internet and run the installer again.</td>
+</tr>
+<tr>
+<td>A double-click on the Linux AppImage does nothing.</td>
+<td>The downloaded file is not executable.</td>
+<td>Run <code>chmod +x</code> on the file, as shown below.</td>
+</tr>
+<tr>
+<td>The AppImage stops with a message about <code>libfuse.so.2</code> or FUSE.</td>
+<td>The distribution has no FUSE 2 library.</td>
+<td>Install the FUSE 2 package, or use <code>--appimage-extract-and-run</code>.</td>
+</tr>
+<tr>
+<td>The AppImage stops with <code>version &#39;GLIBC_2.35&#39; not found</code>.</td>
+<td>The distribution is older than Ubuntu 22.04 or Debian 12, so its glibc is too old.</td>
+<td>Upgrade to a release with glibc 2.35 or later, or build the app from source.</td>
+</tr>
+<tr>
+<td>The <code>.deb</code> package does not install because <code>libwebkit2gtk-4.1-0</code> is missing.</td>
+<td>The distribution is too old, or the package was installed with <code>dpkg -i</code>.</td>
+<td>Use <code>sudo apt install</code> on Ubuntu 22.04, Debian 12 or later.</td>
+</tr>
+<tr>
+<td>The window opens but stays blank on Linux.</td>
+<td>The graphics driver fails with the GPU renderer of WebKitGTK.</td>
+<td>Start the app with <code>WEBKIT_DISABLE_DMABUF_RENDERER=1</code>.</td>
 </tr>
 <tr>
 <td>A second launch shows nothing new.</td>
@@ -367,15 +411,57 @@ for no administrator rights.</p>
 and most Windows 10 installations already have it. When it is missing, the installer downloads
 it, so the computer needs an Internet connection during that step. If the installer failed
 offline, connect the computer and run the installer again.</p>
+<h2 id="how-do-i-start-the-appimage-on-linux">How do I start the AppImage on Linux?</h2>
+<p>A downloaded AppImage is not executable. Make it executable once, then start it:</p>
+<pre tabindex="0"><code class="language-sh">chmod +x ~/Applications/&quot;Mbox Viewer_&lt;version&gt;_amd64.AppImage&quot;
+~/Applications/&quot;Mbox Viewer_&lt;version&gt;_amd64.AppImage&quot;
+</code></pre>
+<p>An AppImage mounts itself with FUSE 2. When the terminal shows a message such as
+<code>dlopen(): error loading libfuse.so.2</code>, install the FUSE 2 library of your distribution:</p>
+<div class="table-scroll doc-table" tabindex="0" role="region" aria-label="Distribution, Command">
+<table>
+<thead>
+<tr>
+<th>Distribution</th>
+<th>Command</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Ubuntu 24.04 or later</td>
+<td><code>sudo apt install libfuse2t64</code></td>
+</tr>
+<tr>
+<td>Ubuntu 22.04, Debian 12, Linux Mint 21</td>
+<td><code>sudo apt install libfuse2</code></td>
+</tr>
+<tr>
+<td>Fedora</td>
+<td><code>sudo dnf install fuse-libs</code></td>
+</tr>
+<tr>
+<td>Arch Linux</td>
+<td><code>sudo pacman -S fuse2</code></td>
+</tr>
+</tbody></table>
+</div>
+<p>When you cannot install packages, add <code>--appimage-extract-and-run</code> after the file name. The
+AppImage then unpacks itself into a temporary folder at each launch and needs no FUSE.</p>
+<p>If the window opens but stays white or grey, the graphics driver fails with the GPU renderer of
+WebKitGTK. This happens with some NVIDIA drivers. Start the app with this variable set:</p>
+<pre tabindex="0"><code class="language-sh">WEBKIT_DISABLE_DMABUF_RENDERER=1 ~/Applications/&quot;Mbox Viewer_&lt;version&gt;_amd64.AppImage&quot;
+</code></pre>
+<p>With the <code>.deb</code> package, run <code>WEBKIT_DISABLE_DMABUF_RENDERER=1 mbox-viewer</code> instead.
+<a href="../../docs/getting-started/install-linux.html">Install on Linux</a> covers both files in detail.</p>
 <h2 id="why-does-a-second-launch-do-nothing">Why does a second launch do nothing?</h2>
 <p>Mbox Viewer runs as a single copy. When you start it while it is already running, the new process
 brings the existing window to the front, passes it any <code>.mbox</code> file you double-clicked, and quits.
-Check the windows behind the active one. You can also click the app icon in the Dock on macOS or in
-the taskbar on Windows.</p>
+Check the windows behind the active one. You can also click the app icon in the Dock on macOS, in
+the taskbar on Windows or in the dock or panel of your Linux desktop.</p>
 <p>A second safeguard protects the data folder. The app takes a lock on the <code>.lock</code> file of its data
 folder at startup. If another Mbox Viewer process still holds that lock, the app stops before it
 reads anything, and the log contains &quot;is already used by another instance of Mbox Viewer&quot;. Quit
-every Mbox Viewer process in Activity Monitor or Task Manager, then start the app again.</p>
+every Mbox Viewer process in Activity Monitor, Task Manager or the system monitor of Linux, then
+start the app again.</p>
 <h2 id="which-files-does-the-app-open">Which files does the app open?</h2>
 <p>The app opens files with the <code>.mbox</code> or <code>.mbx</code> extension. A double-click works for <code>.mbox</code> files
 on both systems because the installer associates that extension with Mbox Viewer. The app also
@@ -389,32 +475,37 @@ and <a href="../../docs/getting-started/open-your-first-mbox.html">Open your fir
 <h2 id="where-do-i-find-the-log-file">Where do I find the log file?</h2>
 <p>The app writes <code>Mbox Viewer.log</code> in its logs folder. The first line of each session gives the app
 version and the data folder. It reads like <code>Mbox Viewer 0.4.1, data: …</code>.</p>
-<div class="table-scroll doc-table" tabindex="0" role="region" aria-label="What, macOS, Windows">
+<div class="table-scroll doc-table" tabindex="0" role="region" aria-label="What, macOS, Windows, Linux">
 <table>
 <thead>
 <tr>
 <th>What</th>
 <th>macOS</th>
 <th>Windows</th>
+<th>Linux</th>
 </tr>
 </thead>
 <tbody><tr>
 <td>Logs folder</td>
 <td><code>~/Library/Logs/com.mboxviewer.viewer/</code></td>
 <td><code>%LOCALAPPDATA%\com.mboxviewer.viewer\logs\</code></td>
+<td><code>~/.local/share/com.mboxviewer.viewer/logs/</code></td>
 </tr>
 <tr>
 <td>Data folder</td>
 <td><code>~/Library/Application Support/com.mboxviewer.viewer/</code></td>
 <td><code>%LOCALAPPDATA%\com.mboxviewer.viewer\</code></td>
+<td><code>~/.local/share/com.mboxviewer.viewer/</code></td>
 </tr>
 </tbody></table>
 </div>
 <p>To open the logs folder on macOS, choose <strong>Go › Go to Folder…</strong> in Finder and paste the path. On
-Windows, paste the path into the address bar of File Explorer.</p>
+Windows, paste the path into the address bar of File Explorer. On Linux, press <code>Ctrl+L</code> in the file
+manager and paste the path. The <code>.local</code> folder is hidden, and <code>Ctrl+H</code> shows hidden folders.</p>
 <h2 id="what-if-the-app-still-does-not-start">What if the app still does not start?</h2>
-<p>Check that your system is supported. Mbox Viewer needs macOS 10.15 Catalina or later, or Windows 10
-or 11 in an x64 edition. If your system qualifies and the fixes above did not help, open an issue
+<p>Check that your system is supported. Mbox Viewer needs macOS 10.15 Catalina or later, Windows 10
+or 11 in an x64 edition, or an x86_64 Linux distribution with glibc 2.35 or later. On Linux, starting
+the app from a terminal shows its error messages directly. If your system qualifies and the fixes above did not help, open an issue
 as described in <a href="../../docs/troubleshooting/report-a-problem.html">Report a problem</a>. Attach the last lines of
 <code>Mbox Viewer.log</code>, and never attach your mail files.</p>
       </div>
@@ -439,7 +530,15 @@ as described in <a href="../../docs/troubleshooting/report-a-problem.html">Repor
       </details>
       <details>
         <summary>Which systems can run Mbox Viewer?</summary>
-        <div class="faq-answer"><p>Mbox Viewer runs on macOS 10.15 Catalina or later, on Intel and Apple Silicon Macs. It also runs on Windows 10 and Windows 11 in their x64 editions. There is no Linux installer.</p></div>
+        <div class="faq-answer"><p>Mbox Viewer runs on macOS 10.15 Catalina or later, on Intel and Apple Silicon Macs. It also runs on Windows 10 and Windows 11 in their x64 editions, and on x86_64 Linux distributions with glibc 2.35 or later, such as Ubuntu 22.04 and Debian 12.</p></div>
+      </details>
+      <details>
+        <summary>Why does the Linux AppImage not start?</summary>
+        <div class="faq-answer"><p>The AppImage is either not executable or missing FUSE 2. Run <code>chmod +x</code> on the file, then install <code>libfuse2</code> (<code>libfuse2t64</code> on Ubuntu 24.04), or start it with <code>--appimage-extract-and-run</code>.</p></div>
+      </details>
+      <details>
+        <summary>Why is the window blank on Linux?</summary>
+        <div class="faq-answer"><p>Some graphics drivers fail with the GPU renderer of WebKitGTK. Start the app with the variable <code>WEBKIT_DISABLE_DMABUF_RENDERER=1</code>. The command <code>WEBKIT_DISABLE_DMABUF_RENDERER=1 mbox-viewer</code> does it for the <code>.deb</code> package.</p></div>
       </details>
       <details>
         <summary>Why does a double-click on my mail file not open Mbox Viewer?</summary>
@@ -447,7 +546,7 @@ as described in <a href="../../docs/troubleshooting/report-a-problem.html">Repor
       </details>
       <details>
         <summary>Where is the log file of the app?</summary>
-        <div class="faq-answer"><p>The log file is <code>Mbox Viewer.log</code> in the logs folder. That folder is <code>~/Library/Logs/com.mboxviewer.viewer/</code> on macOS and <code>%LOCALAPPDATA%\com.mboxviewer.viewer\logs\</code> on Windows.</p></div>
+        <div class="faq-answer"><p>The log file is <code>Mbox Viewer.log</code> in the logs folder. That folder is <code>~/Library/Logs/com.mboxviewer.viewer/</code> on macOS, <code>%LOCALAPPDATA%\com.mboxviewer.viewer\logs\</code> on Windows and <code>~/.local/share/com.mboxviewer.viewer/logs/</code> on Linux.</p></div>
       </details>
       <details>
         <summary>Does reinstalling the app delete my tags and folders?</summary>
@@ -464,6 +563,7 @@ as described in <a href="../../docs/troubleshooting/report-a-problem.html">Repor
       <ul>
         <li><a href="../../docs/getting-started/install-macos.html">Install Mbox Viewer on macOS</a><span>Install Mbox Viewer on macOS 10.15 or later from the .dmg, then clear the Gatekeeper warning on first launch with one Terminal command.</span></li>
         <li><a href="../../docs/getting-started/install-windows.html">Install Mbox Viewer on Windows</a><span>Install Mbox Viewer on Windows 10 or 11 (x64) without administrator rights, and get past the SmartScreen warning that the unsigned installer triggers.</span></li>
+        <li><a href="../../docs/getting-started/install-linux.html">Install Mbox Viewer on Linux</a><span>Install Mbox Viewer on Linux (x86_64) from the AppImage or the .deb package, make the AppImage executable and find where the app keeps its data.</span></li>
         <li><a href="../../docs/getting-started/open-your-first-mbox.html">Open your first mbox</a><span>Open an .mbox file in Mbox Viewer, follow the one-time indexing, and learn what the sidebar shows when the mailbox is ready to search.</span></li>
         <li><a href="../../docs/troubleshooting/report-a-problem.html">Report a problem</a><span>Report a bug in Mbox Viewer on GitHub with the version, the system, the steps and the right log lines. Ask questions in GitHub Discussions.</span></li>
       </ul>
@@ -485,7 +585,7 @@ as described in <a href="../../docs/troubleshooting/report-a-problem.html">Repor
       <li><a href="https://github.com/baptgb/mbox-viewer/blob/main/LICENSE">MIT license</a></li>
       <li><a href="../../fr/docs/troubleshooting/app-does-not-open.html" hreflang="fr" lang="fr">Version française</a></li>
     </ul>
-    <p>Mbox Viewer <span data-version>0.5.0</span> is free and open source.</p>
+    <p>Mbox Viewer <span data-version>0.5.1</span> is free and open source.</p>
   </div>
 </footer>
 <script src="../../docs/docs.js" defer></script>

@@ -38,8 +38,9 @@ faq:
   - q: Where does Mbox Viewer put the attachments I open?
     a: >-
       Mbox Viewer writes them to a `mbox-viewer-attachments` folder in the system temporary folder.
-      On Windows that is `%TEMP%\mbox-viewer-attachments\`. The app deletes this folder the next
-      time it starts.
+      On Windows that is `%TEMP%\mbox-viewer-attachments\`. On Linux the app uses
+      `$XDG_RUNTIME_DIR/com.mboxviewer.viewer/attachments/`, which only your account can read. The
+      app deletes this folder the next time it starts.
   - q: Why is an image in the body missing from the attachment list?
     a: >-
       An image that the HTML body displays through a `cid:` reference is shown in the body and left
@@ -86,6 +87,7 @@ If you open the same attachment again, Mbox Viewer reuses the copy it already wr
 |---|---|
 | macOS | `mbox-viewer-attachments` in the system temporary folder |
 | Windows | `%TEMP%\mbox-viewer-attachments\` |
+| Linux | `$XDG_RUNTIME_DIR/com.mboxviewer.viewer/attachments/`, a folder that only your account can read |
 
 Mbox Viewer deletes this folder each time it starts, so do not keep files there. Use **Save…** for
 a file you want to keep.

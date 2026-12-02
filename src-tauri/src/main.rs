@@ -5,7 +5,15 @@ fn main() {
     // `mbox-viewer --mcp` (token in MBOX_VIEWER_MCP_TOKEN): MCP server on stdio, dispatched
     // before anything of Tauri (no window, no single-instance plugin, no WebView2, no log
     // plugin writing to stdout).
-    let args: Vec<String> = std::env::args().collect();
+    // `std::env::args` would panic on a non-Unicode file name (Linux file association): the
+    // dispatch reads `argv[1]` only, and the app reads its paths with `args_os`.
+    let args = match mbox_viewer_lib::cli::process_args(std::env::args_os().collect()) {
+        mbox_viewer_lib::cli::ProcessArgs::App => return mbox_viewer_lib::run(),
+        mbox_viewer_lib::cli::ProcessArgs::Command(args) => args,
+        mbox_viewer_lib::cli::ProcessArgs::NotUnicode { flag } => {
+            std::process::exit(mbox_viewer_lib::cli::not_unicode(&flag))
+        }
+    };
     // `mbox-viewer --export-mcpb <path>`: writes the Claude Desktop extension bundle of this
     // executable, prints its path and exits (CI, scripts/package.sh); no window either.
     if let Some(parsed) = mbox_viewer_lib::mcp::bundle::parse_export_args(&args) {
@@ -17,6 +25,14 @@ fn main() {
     match mbox_viewer_lib::mcp::parse_args(&args) {
         Some(Ok(options)) => std::process::exit(mbox_viewer_lib::mcp::run_stdio(options)),
         Some(Err(message)) => std::process::exit(mbox_viewer_lib::mcp::startup_error(&message)),
+        None => {}
+    }
+    // `mbox-viewer --list-mailboxes`, `--search`, `--message`, …: read-only command line on the
+    // data of the app, usable while the app runs; no window either. Any other `--` flag in
+    // `argv[1]` is a usage error rather than an app start.
+    match mbox_viewer_lib::cli::parse_args(&args) {
+        Some(Ok(invocation)) => std::process::exit(mbox_viewer_lib::cli::run(&invocation)),
+        Some(Err(error)) => std::process::exit(mbox_viewer_lib::cli::usage_error(&error)),
         None => mbox_viewer_lib::run(),
     }
 }

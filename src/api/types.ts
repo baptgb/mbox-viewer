@@ -170,7 +170,8 @@ export interface McpConfigSnippets {
 
 /**
  * `translocated`: macOS App Translocation (path changes after a reboot); `removable_volume`: run from
- * a mounted disk image (gone on eject); `dev_build`: development build; `unquotable_path` (Windows):
+ * a mounted disk image or an external disk (`/Volumes/`, or `/media/` and `/run/media/` on Linux: gone
+ * on eject); `dev_build`: development build; `unquotable_path` (Windows):
  * the path contains `"`, `%`, `$` or a backtick, so the command snippets are empty (the JSON stays valid).
  */
 export type McpExecutableWarning = "translocated" | "removable_volume" | "dev_build" | "unquotable_path";

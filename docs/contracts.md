@@ -11,6 +11,7 @@
 | Index | `src-tauri/src/index/mod.rs`, `indexer.rs` | `MailboxIndex`, `IndexWriterHandle`, `SearchOptions`, `MessageSummary`, `SearchResponse`, `index_mailbox`, `IndexingProgress` |
 | State | `src-tauri/src/state.rs` | `AppState`, `MailboxInfo`, `MailboxMeta`, `MailboxStatus` |
 | Commands | `src-tauri/src/commands/mod.rs` | Tauri commands + `MessageDetail` |
+| Command line | `src-tauri/src/cli/` | `parse_args`, `Invocation`, `Command`, `run`, `execute`, exit codes (v0.5.1, "Command line") |
 | Front | `src/api/types.ts`, `src/api/index.ts` | TS mirror of the DTOs + `Api` interface |
 
 The `todo!()` bodies are to be replaced; **signatures, serde field names and documented semantics
@@ -33,7 +34,7 @@ in `docs/messages.md`, which is authoritative for their exact wording.
 | `get_message` | `mailboxId, id` | `MessageDetail` | Rereads the message from the mbox file (at most its first 64 MiB). `text_body` / `html_body` cut at 8 MiB, ended by the marker `[… content truncated …]` (text: after an empty line; HTML: final `<p>` paragraph, with no partial tag). Message larger than 64 MiB: `truncated: true` (the UI shows it); `attachments` (and `summary.attachment_*`) read from the whole message if it is at most 256 MiB (`state::MAX_ATTACHMENT_SCAN_BYTES`), otherwise from its first 64 MiB. |
 | `get_raw_message` | `mailboxId, id` | `string` | Lossy UTF-8. |
 | `save_attachment` | `mailboxId, id, attachmentIndex` | `string \| null` | Native "Save As" dialog opened on the Rust side (Downloads folder, sanitized name); `null` if cancelled, otherwise the written path. File marked as "downloaded" (macOS quarantine / Windows Mark-of-the-Web). See v0.2 below. |
-| `open_attachment` | `mailboxId, id, attachmentIndex` | (none) | Temporary file marked as "downloaded" + `tauri_plugin_opener::open_path`. Executables / disk images refused (error); archives, macro-enabled documents, HTML/SVG: native confirmation dialog (declined → resolves without error, nothing is opened). |
+| `open_attachment` | `mailboxId, id, attachmentIndex` | (none) | Temporary file marked as "downloaded" + `tauri_plugin_opener::open_path`. Root: `<temp>/mbox-viewer-attachments` on macOS and Windows (per-user temporary folders); on Linux (v0.5.1) `$XDG_RUNTIME_DIR/com.mboxviewer.viewer/attachments` when it names an absolute existing directory, else `dirs::cache_dir()/com.mboxviewer.viewer/attachments`, else `<temp>/mbox-viewer-attachments-<uid>`. On Unix the root and each `<mailbox>-<id>-<index>[-<n>]` folder are created with mode 0700 and must be real directories owned by the user (a symlink or a folder of another account is refused, extra permissions are removed); the file is written through an exclusive (`O_EXCL`) temporary file with mode 0600, then renamed. Executables / disk images refused (error); archives, macro-enabled documents, HTML/SVG: native confirmation dialog (declined → resolves without error, nothing is opened). |
 | `suggest_senders` | `mailboxId, prefix` | `Suggestion[]` | ≤ 10 results. |
 | `get_settings` | (none) | `Settings` | See "i18n layer (v0.3)". |
 | `set_settings` | `settings` | `Settings` | Persists, rebuilds the native menu; write failure → `io` error, previous settings kept. See "i18n layer (v0.3)". |
@@ -191,8 +192,12 @@ UI translates. Codes are listed in `docs/messages.md`.
 - Commands: `get_settings()` → `Settings`; `set_settings(settings)` → `Settings` (persists, rebuilds
   the native menu in the new language immediately, drives the language of native dialogs).
 - Event `open-settings` (no payload): emitted when the user picks "Preferences…" (macOS app
-  menu, Cmd+,) or "Settings…" (Windows, File menu, Ctrl+,) in the native menu. Sent to the
-  `main` window (`emit_to`), received by a global `listen` too.
+  menu, Cmd+,) or "Settings…" (Windows and Linux, File menu, Ctrl+,) in the native menu. Sent to
+  the `main` window (`emit_to`), received by a global `listen` too.
+- Linux native menu (v0.5.1): muda skips the predefined Close Window, Quit, Minimize and Maximize
+  items on GTK 3, so Linux builds custom items handled by `menu::on_event`: `file-close-window`
+  (Ctrl+W, closes the main window), `app-quit` (Ctrl+Q, `app.exit(0)`), `window-minimize` and
+  `window-maximize` (toggles), with the same labels as the predefined items elsewhere.
 - Resolution of `"system"`: French when the OS locale starts with `fr`, English otherwise, on
   both sides (`sys-locale` in Rust, `navigator.language` in the webview).
 - Mock: stored in `localStorage`.
@@ -257,7 +262,11 @@ Spec: `docs/superpowers/specs/2026-12-02-mcp-server-design.md`. Backend: `src-ta
 - `mcp_config_snippets()` → `McpConfigSnippets { executable, args, claude_desktop_json,
   claude_code_command, generic_command, executable_warning }`; error (`other`, no code) while no
   token exists yet:
-  - `executable`: canonical `current_exe()`; `args`: `["--mcp"]` (the token travels in the
+  - `executable`: canonical `current_exe()`, except on Linux inside an AppImage (v0.5.1): the
+    executable then lies under the mount point `APPDIR`, which changes on every launch, so
+    `executable` is the AppImage file named by `APPIMAGE` (`snippets::client_executable`; both
+    variables absolute, `current_exe()` under `APPDIR`, the file exists). `export_mcp_bundle` and
+    `--export-mcpb` copy that same file. `args`: `["--mcp"]` (the token travels in the
     environment variable `MBOX_VIEWER_MCP_TOKEN`, never in argv).
   - `claude_desktop_json`: complete pretty-printed document built with `serde_json`
     `{"mcpServers": {"mbox-viewer": {"command": "<exe>", "args": ["--mcp"], "env":
@@ -265,14 +274,14 @@ Spec: `docs/superpowers/specs/2026-12-02-mcp-server-design.md`. Backend: `src-ta
     never quoted (spawned without a shell).
   - `claude_code_command`: `claude mcp add --scope user mbox-viewer -e MBOX_VIEWER_MCP_TOKEN=<t> --
     <quoted exe> --mcp`.
-  - `generic_command`: macOS `MBOX_VIEWER_MCP_TOKEN=<t> <quoted exe> --mcp`; Windows
+  - `generic_command`: macOS and Linux `MBOX_VIEWER_MCP_TOKEN=<t> <quoted exe> --mcp`; Windows
     `set "MBOX_VIEWER_MCP_TOKEN=<t>" && <quoted exe> --mcp` (cmd.exe).
-  - Quoting: POSIX single quotes on macOS (`'` written `'\''`); double quotes on Windows. A Windows
+  - Quoting: POSIX single quotes on macOS and Linux (`'` written `'\''`); double quotes on Windows. A Windows
     path containing `"`, `%`, `$` or a backtick cannot be quoted for both cmd.exe and PowerShell:
     both command strings are then empty.
   - `executable_warning: "translocated" | "removable_volume" | "dev_build" | "unquotable_path" |
     null`: path under `/AppTranslocation/` (changes after a reboot), under `/Volumes/` (disk image
-    or external disk, gone on eject), development build, or the Windows quoting case above. The UI shows a warning
+    or external disk, gone on eject) or, on Linux, under `/media/` or `/run/media/` (removable media), development build, or the Windows quoting case above. The UI shows a warning
     above the copy buttons (for example "Move Mbox Viewer to the Applications folder, open it from
     there, then copy the configuration."). `translocated` and `removable_volume` also disable the
     extension export (v0.4.1, the backend refuses it with `bundle_temporary_location`);
@@ -295,7 +304,9 @@ Spec: `docs/superpowers/specs/2026-12-02-mcp-server-design.md`. Backend: `src-ta
 - Directories, computed like tauri 2.13 `path/desktop.rs` for the identifier
   `com.mboxviewer.viewer` (`mcp::paths::IDENTIFIER`, tested against `tauri.conf.json`): data
   `dirs::data_local_dir()/<id>`; logs `~/Library/Logs/<id>` (macOS) or
-  `dirs::data_local_dir()/<id>/logs` (Windows).
+  `dirs::data_local_dir()/<id>/logs` (Windows and Linux). On Linux `dirs::data_local_dir()` is
+  `$XDG_DATA_HOME` when it is absolute, else `~/.local/share` (`mcp::paths::logs_dir_in`, tested
+  per system with `HostOs`).
 - stdout carries only JSON-RPC (rmcp, current-thread tokio runtime). Diagnostics go to
   `<logs dir>/mcp-server.log` (info level, never bodies, snippets, argv or the token); stdin EOF
   ends the process cleanly.
@@ -462,9 +473,12 @@ the token declared as a sensitive `user_config` field). The token is never embed
   version, server.type `binary`, entry_point `server/mbox-viewer` (`.exe` on Windows),
   mcp_config.command `${__dirname}/server/mbox-viewer` with a `win32` platform override, args
   `["--mcp"]`, env `MBOX_VIEWER_MCP_TOKEN` = `${user_config.token}`, user_config.token (string,
-  sensitive, required), compatibility.platforms `["darwin"]` or `["win32"]`, tools list, license MIT,
+  sensitive, required), compatibility.platforms `["darwin"]`, `["win32"]` or `["linux"]` (v0.5.1,
+  `BundlePlatform::Linux`, same entry point and command as macOS), tools list, license MIT,
   homepage and documentation URLs, icon `icon.png`.
-- Release assets: `Mbox Viewer_<version>_macos.mcpb` and `Mbox Viewer_<version>_windows.mcpb`,
+- Release assets: `Mbox Viewer_<version>_macos.mcpb`, `Mbox Viewer_<version>_windows.mcpb` and
+  `Mbox Viewer_<version>_linux.mcpb` (v0.5.1, exported on ubuntu-22.04 from the plain release
+  executable, which needs the WebKitGTK 4.1 runtime libraries where it runs),
   built by `release.yml` with `--export-mcpb` and attached next to the installers.
 
 ## Mail sources (v0.5)
@@ -576,3 +590,86 @@ Spec: `src-tauri/src/import/mod.rs` (module doc). Codes: `docs/messages.md`, "Op
 - MCP server: `list_mailboxes` items carry `kind`. Messages of an imported source are read from
   its import, whose signature must match `mailbox-meta.json`; a message file source must keep its
   size and mtime, and a folder must still exist.
+
+## Command line (v0.5.1)
+
+Spec: `src-tauri/src/cli/mod.rs` (module doc). `main` dispatches to `cli::parse_args` / `cli::run`
+after `--export-mcpb` and `--mcp` and before anything of Tauri, so no window, no single-instance
+plugin and no WebView2 start, and the command works while the app runs. `main` reads
+`std::env::args_os` and sorts it with `cli::process_args` from `argv[1]` only: a missing,
+non-Unicode or non-`--` `argv[1]` starts the app (Linux file names are arbitrary bytes, passed by
+the `.desktop` entry through `%F`); a `--` flag followed by a non-Unicode argument is an error of
+that flag (`cli::not_unicode`: `--mcp` and `--export-mcpb` keep their prefix and exit code 2, the
+CLI commands give a usage error), never a panic.
+
+- Grammar: the command flag is `argv[1]`. Its positional arguments and options follow in any
+  order, `--` ends the options, and an option with a value accepts `--name value` and
+  `--name=value`. A first argument that does not start with `--` starts the app (file paths).
+  Any other `--` flag in `argv[1]` is a usage error, so a typo never opens a window.
+
+| Command | Positional arguments | Options | JSON result (`--json`) |
+|---|---|---|---|
+| `--list-mailboxes` | | `--json` | `{ mailboxes: [list_mailboxes item] }` for every registered mailbox (no MCP sharing filter, no `hint`) |
+| `--search` | `<mailbox>`, then the query words joined with spaces (none = every message; at most 2000 characters like the MCP `query`, a longer one is a usage error) | `--limit` (1..1000, default 50), `--offset` (0..10000), `--sort` (`date_desc` default, `date_asc`, `relevance`), `--json` | the `search_messages` result: `{ total, offset, limit, next_offset, items, warnings? }`, every item kept (no 120000-character response cap, each item still bounded to 30000) |
+| `--message` | `<mailbox> <id>` | `--max-chars` (1000..20000, default 20000), `--json` | the `get_message` result |
+| `--thread` | `<mailbox> <id>` | `--json` | the `get_thread` result with `limit` 50 (a window around the message; the text output tells how to move it) |
+| `--labels` | `<mailbox>` | `--json` | the `list_labels` result with every label (no 100-label cap and no response cap, so no `labels_more`) |
+| `--tags-and-folders` | `<mailbox>` | `--json` | the `list_tags_and_folders` result; an unreadable annotations file is an error (exit 1, both modes), so `unavailable` and its `hint` never appear |
+| `--help`, `--version` | | | (text only: the usage, or `mbox-viewer <version>`) |
+
+- Debug builds also accept `--data-dir <path>` on every data command (integration tests). An
+  option given twice, an option of another command, two commands, a missing or extra argument
+  and an out-of-range number are usage errors. Numbers are refused outside their range rather
+  than clamped.
+- `<mailbox>` resolves to the mailbox with that exact id. Otherwise it resolves to the only
+  mailbox whose name (`list_mailboxes` `name`) equals it, case-insensitive. Failing that, it
+  resolves to the only mailbox whose name starts with it. Names and the argument are compared in
+  NFC, then lowercase (a decomposed file name matches a composed argument). Several matches give a
+  usage error that lists the id, name, kind and path of each candidate.
+- The command line reads the data directory of the app (`mcp::paths`) through the read-only
+  catalog of the MCP server (`mcp::catalog`). The results are built by the MCP read tools
+  (`mcp::tools::search_view`, `message_json`, `thread_view`, `labels_view`,
+  `tags_and_folders_view`, `mailbox_item`), so the sanitising rules and bounds are the MCP ones,
+  except the token-budget caps named in the table (`labels_view` takes its cap as a parameter).
+  There is no token. The command line never indexes. It never writes the registry, the settings,
+  the annotations or the logs, never takes the instance lock and never appends to the audit log.
+  A missing data directory or registry means no mailbox. A registry that cannot be read or
+  parsed is an error (`mcp::catalog::Registry::try_load`; `Registry::load` keeps failing closed).
+- Text output is UTF-8 without colours. Tables have a header line, one record per line, columns
+  separated by two spaces and a fixed column order. `--list-mailboxes` prints `ID NAME KIND STATUS
+  MESSAGES FIRST LAST PATH`. `--search` prints `ID DATE FROM SUBJECT`, then the line
+  `Messages <first> to <last> of <total>.` with the next offset when there is one. `--labels`
+  prints `LABEL COUNT`. `--tags-and-folders` prints `KIND NAME COUNT DETAIL`, tags first. A message
+  prints header lines (`Id`, `Date`, `From`, `To`, `Cc`, `Subject`, `Message-ID`, `Labels`, `Tags`,
+  `Folders`, `Flags`), its attachments, a blank line and the text. A thread prints one block per
+  message in date order. When the thread view omits messages, its first line adds `Run --thread
+with the first or last id shown to see the earlier or later messages.` Search warnings go to
+stderr as `mbox-viewer: warning: <code>: <message>` in text and JSON mode (the JSON document also
+lists them in `warnings`). Every stderr write ignores its failure (no `eprintln!`, which panics on
+a closed pipe).
+- Errors go to stderr as `mbox-viewer: <text>`, and stdout stays empty. The texts of
+  `docs/messages.md` are used where they exist: `mailbox not found: <arg>`,
+  `message not found: <id>` and `mailbox_not_ready: mailbox "<name>" is not ready (<status>)`,
+  with the status of `list_mailboxes`. An unreadable annotations file gives `the tags and folders
+  of mailbox "<name>" cannot be read. Open the mailbox in Mbox Viewer to repair them.` Arguments
+  echoed in a usage error are cut at 60 characters, with control characters and invisible format
+  characters (bidi overrides and isolates, zero-width characters: `sanitize::is_smuggling_char`)
+  replaced by `?`.
+
+| Exit code | Meaning |
+|---|---|
+| 0 | Success (also when stdout is closed early by the reader). |
+| 1 | The mailbox or the message was not found, or the mailbox is not ready, or its index or its annotations file cannot be read. |
+| 2 | Usage error, including an ambiguous mailbox name prefix. |
+| 3 | The data directory cannot be located or read, or `mailboxes.json` is corrupt. |
+| 4 | The output cannot be written (other than a closed pipe, which is 0). |
+
+- Windows release builds use the GUI subsystem. Like `--mcp`, the command line attaches to the
+  console of its parent before writing. An interactive cmd.exe neither waits for a GUI program nor
+  sets `%ERRORLEVEL%` to its exit code, and PowerShell waits only when the output is piped or
+  redirected; a redirection alone does not make interactive cmd.exe wait. Batch files and POSIX
+  shells wait. The documented forms are `start "" /wait "<exe>" <args> > out.json` then
+  `echo %ERRORLEVEL%` in cmd.exe, and `Start-Process -FilePath $exe -ArgumentList ... -NoNewWindow
+  -Wait -PassThru -RedirectStandardOutput out.json` then `$p.ExitCode` in PowerShell (Windows
+  PowerShell 5.1 re-encodes a pipe or a `>` redirection with the console code page unless
+  `[Console]::OutputEncoding` is UTF-8).

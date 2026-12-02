@@ -1,12 +1,13 @@
 ---
 title: Where your data lives
-description: Mbox Viewer writes its indexes, imports, tags and logs to two folders. This page gives their paths on macOS and Windows and says what to back up.
+description: Mbox Viewer writes its indexes, imports, tags and logs to two folders. This page gives their paths on macOS, Windows and Linux and says what to back up.
 section: getting-started
 order: 8
 updated: 2026-12-02
 related:
   - getting-started/install-macos
   - getting-started/install-windows
+  - getting-started/install-linux
   - getting-started/open-your-first-mbox
   - getting-started/open-eml-files-and-folders
   - sort-and-classify/tags
@@ -19,8 +20,9 @@ faq:
       written to the app data folder instead.
   - q: Where are my tags and virtual folders stored?
     a: >-
-      They are in the `annotations` folder of the app data folder. Each mailbox has its own `<mailbox id>.json` file. On macOS that is `~/Library/Application Support/com.mboxviewer.viewer/annotations/`,
-      and on Windows it is `%LOCALAPPDATA%\com.mboxviewer.viewer\annotations\`.
+      They are in the `annotations` folder of the app data folder. Each mailbox has its own `<mailbox id>.json` file. On macOS that is `~/Library/Application Support/com.mboxviewer.viewer/annotations/`.
+      On Windows it is `%LOCALAPPDATA%\com.mboxviewer.viewer\annotations\`, and on Linux it is
+      `~/.local/share/com.mboxviewer.viewer/annotations/`.
   - q: What should I back up?
     a: >-
       Back up the `annotations` folder, and `settings.json` if you want to keep your preferences.
@@ -41,7 +43,8 @@ faq:
   - q: Where are the log files?
     a: >-
       On macOS they are in `~/Library/Logs/com.mboxviewer.viewer/`. On Windows they are in
-      `%LOCALAPPDATA%\com.mboxviewer.viewer\logs\`. The same folder holds the MCP audit log, which is named `mcp-audit.jsonl`.
+      `%LOCALAPPDATA%\com.mboxviewer.viewer\logs\`, and on Linux they are in
+      `~/.local/share/com.mboxviewer.viewer/logs/`. The same folder holds the MCP audit log, which is named `mcp-audit.jsonl`.
   - q: Do the logs contain my emails?
     a: >-
       No. The MCP audit log records the time, the tool, the mailbox and a summary of the arguments
@@ -53,8 +56,10 @@ faq:
       Mbox Viewer recognises the file by its size and modification date.
   - q: Where do opened attachments go?
     a: >-
-      An attachment you open is written to `mbox-viewer-attachments` in the system temporary folder
-      and opened with the default app. Mbox Viewer deletes that folder at its next launch.
+      An attachment you open is written to a temporary folder and opened with the default app. On
+      macOS and Windows that folder is `mbox-viewer-attachments` in your temporary folder, and on
+      Linux it is a private folder of your account under `$XDG_RUNTIME_DIR`. Mbox Viewer deletes it
+      at its next launch.
   - q: Can I move the app data folder to another disk?
     a: >-
       No. Mbox Viewer always uses the location shown in the tables on this page. You can keep your
@@ -64,19 +69,28 @@ faq:
 Mbox Viewer keeps its indexes, imported copies, tags, virtual folders and settings in one app data
 folder, and its logs in one logs folder. On macOS these are `~/Library/Application Support/com.mboxviewer.viewer/`
 and `~/Library/Logs/com.mboxviewer.viewer/`. On Windows both are under
-`%LOCALAPPDATA%\com.mboxviewer.viewer\`. Your `.mbox`, `.eml` and `.emlx` files stay where you put
+`%LOCALAPPDATA%\com.mboxviewer.viewer\`, and on Linux both are under
+`~/.local/share/com.mboxviewer.viewer/`. Your `.mbox`, `.eml` and `.emlx` files stay where you put
 them and are never modified.
 
 ## Which folders does Mbox Viewer use?
 
-| What | macOS | Windows |
-|---|---|---|
-| App data folder | `~/Library/Application Support/com.mboxviewer.viewer/` | `%LOCALAPPDATA%\com.mboxviewer.viewer\` |
-| Logs folder | `~/Library/Logs/com.mboxviewer.viewer/` | `%LOCALAPPDATA%\com.mboxviewer.viewer\logs\` |
-| Opened attachments (temporary) | `mbox-viewer-attachments/` in the system temporary folder | `%TEMP%\mbox-viewer-attachments\` |
+| What | macOS | Windows | Linux |
+|---|---|---|---|
+| App data folder | `~/Library/Application Support/com.mboxviewer.viewer/` | `%LOCALAPPDATA%\com.mboxviewer.viewer\` | `~/.local/share/com.mboxviewer.viewer/` |
+| Logs folder | `~/Library/Logs/com.mboxviewer.viewer/` | `%LOCALAPPDATA%\com.mboxviewer.viewer\logs\` | `~/.local/share/com.mboxviewer.viewer/logs/` |
+| Opened attachments (temporary) | `mbox-viewer-attachments/` in the system temporary folder | `%TEMP%\mbox-viewer-attachments\` | `$XDG_RUNTIME_DIR/com.mboxviewer.viewer/attachments/` |
 
 On Windows the data sits in the local profile rather than the roaming one, because the indexes are
-large and can be rebuilt on any computer.
+large and can be rebuilt on any computer. On Linux the app follows the XDG convention. When
+`XDG_DATA_HOME` is set, the app data folder is `$XDG_DATA_HOME/com.mboxviewer.viewer/`. The size
+and position of the window go to a third folder, `~/.config/com.mboxviewer.viewer/`, or to
+`$XDG_CONFIG_HOME/com.mboxviewer.viewer/` when that variable is set.
+`$XDG_RUNTIME_DIR` is usually `/run/user/<your user id>`. It is a folder that only your account can
+read, and the system empties it when you log out. Without it, opened attachments go to
+`~/.cache/com.mboxviewer.viewer/attachments/`. Other accounts on the computer cannot read the
+attachments you open. On Linux the app data folder also holds the storage of the web view that
+draws the interface. The AppImage and the `.deb` package share the same folders.
 
 ## What is inside the app data folder?
 
@@ -95,7 +109,7 @@ The mailbox id is derived from the full path of the mbox file, or of the `.eml` 
 or folder that was imported. That is why a file opened at a new location gets a new index. Its tags and folders follow it when the size and modification date
 still match.
 
-On macOS, `settings.json` is readable and writable by your account only. It holds the MCP access
+On macOS and Linux, `settings.json` is readable and writable by your account only. It holds the MCP access
 token in clear text, so treat it like a password file.
 
 ## What is inside the logs folder?
@@ -108,7 +122,7 @@ token in clear text, so treat it like a password file.
 | `mcp-audit.1.jsonl` | The previous audit log, kept when the current one reaches 10 MiB |
 
 **Show audit log** in the **MCP server (AI agents)** section of Settings shows the audit log in
-Finder or File Explorer. An agent reads only what [the MCP server](/docs/mcp/overview) shares with it.
+Finder, File Explorer or the file manager of your Linux desktop. An agent reads only what [the MCP server](/docs/mcp/overview) shares with it.
 
 > Warning: The audit log records every request, but any program running under your account can
 > edit it. It is a record for you and does not prove that nobody changed it.
@@ -139,6 +153,7 @@ Message-ID of each message, so they survive a reindex.
 |---|---|
 | macOS | Delete `/Applications/Mbox Viewer.app`, then the app data folder and the logs folder |
 | Windows | Uninstall from **Settings › Apps**, then delete `%LOCALAPPDATA%\com.mboxviewer.viewer\` |
+| Linux | Run `sudo apt remove mbox-viewer` or delete the AppImage file, then delete `~/.local/share/com.mboxviewer.viewer/`, `~/.config/com.mboxviewer.viewer/` and `~/.cache/com.mboxviewer.viewer/` if it exists |
 
 If you connected an AI client, also remove the `mbox-viewer` entry from its configuration, or the
 Mbox Viewer extension from Claude Desktop. Your `.mbox` files are not touched by any of these steps.

@@ -1,12 +1,13 @@
 ---
 title: The app does not open
-description: Mbox Viewer is unsigned, so macOS and Windows block its first launch. This page lists each launch symptom and the exact fix for it.
+description: Mbox Viewer is unsigned, so macOS and Windows block its first launch, and the Linux AppImage needs FUSE. This page gives the fix for each symptom.
 section: troubleshooting
 order: 1
 updated: 2026-12-02
 related:
   - getting-started/install-macos
   - getting-started/install-windows
+  - getting-started/install-linux
   - getting-started/open-your-first-mbox
   - troubleshooting/report-a-problem
 faq:
@@ -32,7 +33,18 @@ faq:
   - q: Which systems can run Mbox Viewer?
     a: >-
       Mbox Viewer runs on macOS 10.15 Catalina or later, on Intel and Apple Silicon Macs. It also
-      runs on Windows 10 and Windows 11 in their x64 editions. There is no Linux installer.
+      runs on Windows 10 and Windows 11 in their x64 editions, and on x86_64 Linux distributions
+      with glibc 2.35 or later, such as Ubuntu 22.04 and Debian 12.
+  - q: Why does the Linux AppImage not start?
+    a: >-
+      The AppImage is either not executable or missing FUSE 2. Run `chmod +x` on the file, then
+      install `libfuse2` (`libfuse2t64` on Ubuntu 24.04), or start it with
+      `--appimage-extract-and-run`.
+  - q: Why is the window blank on Linux?
+    a: >-
+      Some graphics drivers fail with the GPU renderer of WebKitGTK. Start the app with the
+      variable `WEBKIT_DISABLE_DMABUF_RENDERER=1`. The command
+      `WEBKIT_DISABLE_DMABUF_RENDERER=1 mbox-viewer` does it for the `.deb` package.
   - q: Why does a double-click on my mail file not open Mbox Viewer?
     a: >-
       The app is associated with the `.mbox` extension only. A Thunderbird folder file or the
@@ -41,8 +53,9 @@ faq:
   - q: Where is the log file of the app?
     a: >-
       The log file is `Mbox Viewer.log` in the logs folder. That folder is
-      `~/Library/Logs/com.mboxviewer.viewer/` on macOS and
-      `%LOCALAPPDATA%\com.mboxviewer.viewer\logs\` on Windows.
+      `~/Library/Logs/com.mboxviewer.viewer/` on macOS,
+      `%LOCALAPPDATA%\com.mboxviewer.viewer\logs\` on Windows and
+      `~/.local/share/com.mboxviewer.viewer/logs/` on Linux.
   - q: Does reinstalling the app delete my tags and folders?
     a: >-
       No. Reinstalling replaces the app only. The indexes, the settings, the tags and the virtual
@@ -57,7 +70,8 @@ faq:
 When Mbox Viewer does not start, the cause is almost always the operating system. The app is not
 signed with an Apple Developer ID or a Windows Authenticode certificate, so macOS Gatekeeper and
 Windows SmartScreen block its first launch until you allow it once. On Windows the app also needs
-the WebView2 runtime to draw its window. Find your symptom in the table below and apply the fix.
+the WebView2 runtime to draw its window. On Linux, the AppImage must be made executable and needs
+FUSE 2. Find your symptom in the table below and apply the fix.
 Later launches work normally.
 
 ## Which symptom do I see?
@@ -68,6 +82,11 @@ Later launches work normally.
 | macOS refuses to open the app from an unidentified developer. | Gatekeeper blocks unsigned apps on their first launch. | Allow the app once with one of the methods below. |
 | Windows shows "Windows protected your PC" when you run the installer. | The installer has no Authenticode signature. | Click **More info**, then **Run anyway**. |
 | The Windows installer stops while it downloads a component. | The WebView2 runtime is missing and the computer is offline. | Connect to the Internet and run the installer again. |
+| A double-click on the Linux AppImage does nothing. | The downloaded file is not executable. | Run `chmod +x` on the file, as shown below. |
+| The AppImage stops with a message about `libfuse.so.2` or FUSE. | The distribution has no FUSE 2 library. | Install the FUSE 2 package, or use `--appimage-extract-and-run`. |
+| The AppImage stops with `version 'GLIBC_2.35' not found`. | The distribution is older than Ubuntu 22.04 or Debian 12, so its glibc is too old. | Upgrade to a release with glibc 2.35 or later, or build the app from source. |
+| The `.deb` package does not install because `libwebkit2gtk-4.1-0` is missing. | The distribution is too old, or the package was installed with `dpkg -i`. | Use `sudo apt install` on Ubuntu 22.04, Debian 12 or later. |
+| The window opens but stays blank on Linux. | The graphics driver fails with the GPU renderer of WebKitGTK. | Start the app with `WEBKIT_DISABLE_DMABUF_RENDERER=1`. |
 | A second launch shows nothing new. | Mbox Viewer is already running. | Switch to the open window. |
 | A double-click on a mail file opens another program. | The file has no `.mbox` extension. | Rename a copy of the file to `Name.mbox`. |
 
@@ -107,17 +126,50 @@ and most Windows 10 installations already have it. When it is missing, the insta
 it, so the computer needs an Internet connection during that step. If the installer failed
 offline, connect the computer and run the installer again.
 
+## How do I start the AppImage on Linux?
+
+A downloaded AppImage is not executable. Make it executable once, then start it:
+
+```sh
+chmod +x ~/Applications/"Mbox Viewer_<version>_amd64.AppImage"
+~/Applications/"Mbox Viewer_<version>_amd64.AppImage"
+```
+
+An AppImage mounts itself with FUSE 2. When the terminal shows a message such as
+`dlopen(): error loading libfuse.so.2`, install the FUSE 2 library of your distribution:
+
+| Distribution | Command |
+|---|---|
+| Ubuntu 24.04 or later | `sudo apt install libfuse2t64` |
+| Ubuntu 22.04, Debian 12, Linux Mint 21 | `sudo apt install libfuse2` |
+| Fedora | `sudo dnf install fuse-libs` |
+| Arch Linux | `sudo pacman -S fuse2` |
+
+When you cannot install packages, add `--appimage-extract-and-run` after the file name. The
+AppImage then unpacks itself into a temporary folder at each launch and needs no FUSE.
+
+If the window opens but stays white or grey, the graphics driver fails with the GPU renderer of
+WebKitGTK. This happens with some NVIDIA drivers. Start the app with this variable set:
+
+```sh
+WEBKIT_DISABLE_DMABUF_RENDERER=1 ~/Applications/"Mbox Viewer_<version>_amd64.AppImage"
+```
+
+With the `.deb` package, run `WEBKIT_DISABLE_DMABUF_RENDERER=1 mbox-viewer` instead.
+[Install on Linux](/docs/getting-started/install-linux) covers both files in detail.
+
 ## Why does a second launch do nothing?
 
 Mbox Viewer runs as a single copy. When you start it while it is already running, the new process
 brings the existing window to the front, passes it any `.mbox` file you double-clicked, and quits.
-Check the windows behind the active one. You can also click the app icon in the Dock on macOS or in
-the taskbar on Windows.
+Check the windows behind the active one. You can also click the app icon in the Dock on macOS, in
+the taskbar on Windows or in the dock or panel of your Linux desktop.
 
 A second safeguard protects the data folder. The app takes a lock on the `.lock` file of its data
 folder at startup. If another Mbox Viewer process still holds that lock, the app stops before it
 reads anything, and the log contains "is already used by another instance of Mbox Viewer". Quit
-every Mbox Viewer process in Activity Monitor or Task Manager, then start the app again.
+every Mbox Viewer process in Activity Monitor, Task Manager or the system monitor of Linux, then
+start the app again.
 
 ## Which files does the app open?
 
@@ -137,17 +189,19 @@ and [Open your first mbox](/docs/getting-started/open-your-first-mbox) give the 
 The app writes `Mbox Viewer.log` in its logs folder. The first line of each session gives the app
 version and the data folder. It reads like `Mbox Viewer 0.4.1, data: …`.
 
-| What | macOS | Windows |
-|---|---|---|
-| Logs folder | `~/Library/Logs/com.mboxviewer.viewer/` | `%LOCALAPPDATA%\com.mboxviewer.viewer\logs\` |
-| Data folder | `~/Library/Application Support/com.mboxviewer.viewer/` | `%LOCALAPPDATA%\com.mboxviewer.viewer\` |
+| What | macOS | Windows | Linux |
+|---|---|---|---|
+| Logs folder | `~/Library/Logs/com.mboxviewer.viewer/` | `%LOCALAPPDATA%\com.mboxviewer.viewer\logs\` | `~/.local/share/com.mboxviewer.viewer/logs/` |
+| Data folder | `~/Library/Application Support/com.mboxviewer.viewer/` | `%LOCALAPPDATA%\com.mboxviewer.viewer\` | `~/.local/share/com.mboxviewer.viewer/` |
 
 To open the logs folder on macOS, choose **Go › Go to Folder…** in Finder and paste the path. On
-Windows, paste the path into the address bar of File Explorer.
+Windows, paste the path into the address bar of File Explorer. On Linux, press `Ctrl+L` in the file
+manager and paste the path. The `.local` folder is hidden, and `Ctrl+H` shows hidden folders.
 
 ## What if the app still does not start?
 
-Check that your system is supported. Mbox Viewer needs macOS 10.15 Catalina or later, or Windows 10
-or 11 in an x64 edition. If your system qualifies and the fixes above did not help, open an issue
+Check that your system is supported. Mbox Viewer needs macOS 10.15 Catalina or later, Windows 10
+or 11 in an x64 edition, or an x86_64 Linux distribution with glibc 2.35 or later. On Linux, starting
+the app from a terminal shows its error messages directly. If your system qualifies and the fixes above did not help, open an issue
 as described in [Report a problem](/docs/troubleshooting/report-a-problem). Attach the last lines of
 `Mbox Viewer.log`, and never attach your mail files.

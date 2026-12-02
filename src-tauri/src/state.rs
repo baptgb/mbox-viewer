@@ -79,6 +79,12 @@ pub(crate) const STAGING_SUFFIX: &str = ".staging";
 /// Suffix of the old index while it is being replaced.
 const OLD_SUFFIX: &str = ".old";
 const TEMP_SUBDIR: &str = "mbox-viewer-attachments";
+/// Folder of the application under the per-user Linux roots (the Tauri identifier).
+#[cfg(any(target_os = "linux", test))]
+const APP_DIR_NAME: &str = "com.mboxviewer.viewer";
+/// Attempts at a free temporary name in [`write_atomic_with`] (a leftover of a crashed process
+/// or a planted entry is skipped).
+const TMP_ATTEMPTS: u64 = 16;
 /// Maximum number of directories tried to write an attachment to open.
 const TEMP_SLOTS: usize = 32;
 /// Application written into the macOS quarantine attribute.
@@ -518,7 +524,7 @@ impl AppState {
         AppState {
             data_dir,
             mailboxes: Arc::new(Mutex::new(HashMap::new())),
-            temp_dir: std::env::temp_dir().join(TEMP_SUBDIR),
+            temp_dir: default_attachments_root(),
             job_locks: Arc::new(Mutex::new(HashMap::new())),
             status_emitter: Arc::new(OnceLock::new()),
             registry_loaded: Arc::new(AtomicBool::new(false)),
@@ -733,7 +739,7 @@ impl AppState {
     /// Directory where the attachments opened with the default application are written.
     pub fn attachments_temp_dir(&self) -> PathBuf {
         if self.temp_dir.as_os_str().is_empty() {
-            std::env::temp_dir().join(TEMP_SUBDIR)
+            default_attachments_root()
         } else {
             self.temp_dir.clone()
         }
@@ -1658,13 +1664,17 @@ impl AppState {
             .filter(char::is_ascii_alphanumeric)
             .collect();
         let base = format!("{safe_id}-{id}-{attachment_index}");
+        // The root and each folder are private to the user and never symlinks: nobody else can
+        // read the attachment, plant a file or swap it before the default application opens it.
+        let root = self.attachments_temp_dir();
+        ensure_private_dir(&root)?;
         for slot in 0..TEMP_SLOTS {
             let dir_name = if slot == 0 {
                 base.clone()
             } else {
                 format!("{base}-{slot}")
             };
-            let dir = self.attachments_temp_dir().join(dir_name);
+            let dir = root.join(dir_name);
             let path = dir.join(&name);
             match same_content(&path, &bytes) {
                 Ok(Some(true)) => return Ok(Some(path)),
@@ -1675,8 +1685,8 @@ impl AppState {
                     continue;
                 }
             }
-            std::fs::create_dir_all(&dir)?;
-            write_atomic_with(&path, &bytes, mark_downloaded_best_effort)?;
+            ensure_private_dir(&dir)?;
+            write_private_atomic_with(&path, &bytes, mark_downloaded_best_effort)?;
             return Ok(Some(path));
         }
         Err(AppError::Other(format!(
@@ -2673,25 +2683,73 @@ pub fn write_atomic(path: &Path, bytes: &[u8]) -> Result<()> {
 /// [`write_atomic`] with `before_rename(temporary file)` called right before the `rename`: an
 /// attribute set at that moment (quarantine…) is present as soon as `path` exists.
 /// The temporary name is unique (process + counter): concurrent writes to the same destination
-/// do not step on each other.
+/// do not step on each other. The temporary file is created exclusively (`O_EXCL`): an entry
+/// already at that name, such as a planted symlink, is skipped and never written through.
 pub fn write_atomic_with(
     path: &Path,
     bytes: &[u8],
     before_rename: impl FnOnce(&Path) -> Result<()>,
 ) -> Result<()> {
+    write_atomic_mode(path, bytes, None, before_rename)
+}
+
+/// [`write_atomic_with`] with a file readable and writable by its owner only (mode 0600 from its
+/// creation on Unix; the user profile protects it on Windows).
+pub(crate) fn write_private_atomic_with(
+    path: &Path,
+    bytes: &[u8],
+    before_rename: impl FnOnce(&Path) -> Result<()>,
+) -> Result<()> {
+    write_atomic_mode(path, bytes, Some(0o600), before_rename)
+}
+
+/// Temporary sibling of `path` used by the atomic writes: `.<name>.<pid>.<counter>.tmp`.
+fn temp_sibling(path: &Path, counter: u64) -> Result<PathBuf> {
     let file_name = path
         .file_name()
         .ok_or_else(|| AppError::Other(format!("invalid path: {}", path.display())))?;
     let mut tmp_name = std::ffi::OsString::from(".");
     tmp_name.push(file_name);
-    tmp_name.push(format!(
-        ".{}.{}.tmp",
-        std::process::id(),
-        TMP_COUNTER.fetch_add(1, Ordering::Relaxed)
-    ));
-    let tmp = path.with_file_name(tmp_name);
+    tmp_name.push(format!(".{}.{counter}.tmp", std::process::id()));
+    Ok(path.with_file_name(tmp_name))
+}
+
+/// Creates a new temporary sibling of `path` (never an existing entry), with `mode` on Unix
+/// (default 0666 minus the umask).
+fn create_temp_sibling(path: &Path, mode: Option<u32>) -> Result<(PathBuf, std::fs::File)> {
+    for _ in 0..TMP_ATTEMPTS {
+        let tmp = temp_sibling(path, TMP_COUNTER.fetch_add(1, Ordering::Relaxed))?;
+        let mut options = std::fs::OpenOptions::new();
+        options.write(true).create_new(true);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::OpenOptionsExt;
+            options.mode(mode.unwrap_or(0o666));
+        }
+        #[cfg(not(unix))]
+        let _ = mode;
+        match options.open(&tmp) {
+            Ok(file) => return Ok((tmp, file)),
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {
+                log::warn!("{} already exists: trying another name", tmp.display());
+            }
+            Err(e) => return Err(e.into()),
+        }
+    }
+    Err(AppError::Other(format!(
+        "cannot create a temporary file next to {}",
+        path.display()
+    )))
+}
+
+fn write_atomic_mode(
+    path: &Path,
+    bytes: &[u8],
+    mode: Option<u32>,
+    before_rename: impl FnOnce(&Path) -> Result<()>,
+) -> Result<()> {
+    let (tmp, mut file) = create_temp_sibling(path, mode)?;
     let result = (|| -> Result<()> {
-        let mut file = std::fs::File::create(&tmp)?;
         file.write_all(bytes)?;
         file.sync_all()?;
         drop(file);
@@ -2703,6 +2761,78 @@ pub fn write_atomic_with(
         let _ = std::fs::remove_file(&tmp);
     }
     result
+}
+
+/// Default root of the attachments opened with the default application. macOS and Windows: a
+/// folder in the temporary directory, which is per-user there. Linux, where `/tmp` is shared by
+/// every account: see [`linux_attachments_root`].
+fn default_attachments_root() -> PathBuf {
+    #[cfg(target_os = "linux")]
+    {
+        // SAFETY: geteuid has no precondition and cannot fail.
+        let uid = unsafe { libc::geteuid() };
+        linux_attachments_root(
+            std::env::var_os("XDG_RUNTIME_DIR"),
+            dirs::cache_dir(),
+            &std::env::temp_dir(),
+            uid,
+        )
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        std::env::temp_dir().join(TEMP_SUBDIR)
+    }
+}
+
+/// Linux root of the opened attachments, private to the user: `$XDG_RUNTIME_DIR/<identifier>/
+/// attachments` (a tmpfs folder of the user, mode 0700) when the variable names an absolute
+/// existing directory, else `<cache directory>/<identifier>/attachments`, else a folder named
+/// after the user id in the temporary directory. [`ensure_private_dir`] checks the root on use.
+#[cfg(any(target_os = "linux", test))]
+fn linux_attachments_root(
+    runtime_dir: Option<std::ffi::OsString>,
+    cache_dir: Option<PathBuf>,
+    temp_dir: &Path,
+    uid: u32,
+) -> PathBuf {
+    let runtime = runtime_dir
+        .map(PathBuf::from)
+        .filter(|dir| dir.is_absolute() && dir.is_dir());
+    match runtime.or(cache_dir) {
+        Some(base) => base.join(APP_DIR_NAME).join("attachments"),
+        None => temp_dir.join(format!("{TEMP_SUBDIR}-{uid}")),
+    }
+}
+
+/// Creates `dir` and its missing parents. On Unix the folders created get mode 0700, and `dir`
+/// must then be a real directory (not a symlink) owned by the current user; group and other
+/// permissions on it are removed. Anything else is refused, so that a folder planted by another
+/// account in a shared location is never used.
+fn ensure_private_dir(dir: &Path) -> Result<()> {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::{DirBuilderExt, MetadataExt, PermissionsExt};
+        std::fs::DirBuilder::new()
+            .recursive(true)
+            .mode(0o700)
+            .create(dir)?;
+        let meta = std::fs::symlink_metadata(dir)?;
+        // SAFETY: geteuid has no precondition and cannot fail.
+        let uid = unsafe { libc::geteuid() };
+        if !meta.file_type().is_dir() || meta.uid() != uid {
+            return Err(AppError::Other(format!(
+                "{} is not a private folder of the current user, so attachments cannot be opened \
+                 safely. Delete it and try again.",
+                dir.display()
+            )));
+        }
+        if meta.mode() & 0o077 != 0 {
+            std::fs::set_permissions(dir, std::fs::Permissions::from_mode(0o700))?;
+        }
+    }
+    #[cfg(not(unix))]
+    std::fs::create_dir_all(dir)?;
+    Ok(())
 }
 
 /// Marks `path` as downloaded from the Internet, as mail clients do: `com.apple.quarantine`
@@ -5815,6 +5945,100 @@ mod tests {
             .collect();
         assert_eq!(remaining, vec![ready.id.clone()]);
         assert_eq!(state.list().pop().map(|m| m.status), Some(MailboxStatus::Ready));
+    }
+
+    #[test]
+    fn linux_attachment_root_is_per_user() {
+        let temp = PathBuf::from("/tmp");
+        let cache = Some(PathBuf::from("/home/ann/.cache"));
+        let runtime = tempfile::tempdir().expect("tmp");
+        // $XDG_RUNTIME_DIR wins when it is an absolute existing directory.
+        assert_eq!(
+            linux_attachments_root(Some(runtime.path().into()), cache.clone(), &temp, 1000),
+            runtime.path().join(APP_DIR_NAME).join("attachments")
+        );
+        // A relative or missing runtime directory falls back to the cache directory.
+        for bad in ["relative/run", "/nonexistent/run/user/1000", ""] {
+            assert_eq!(
+                linux_attachments_root(Some(bad.into()), cache.clone(), &temp, 1000),
+                PathBuf::from("/home/ann/.cache").join(APP_DIR_NAME).join("attachments"),
+                "{bad}"
+            );
+        }
+        // Last resort: a per-user name in the shared temporary directory (checked on use).
+        assert_eq!(
+            linux_attachments_root(None, None, &temp, 1000),
+            PathBuf::from("/tmp/mbox-viewer-attachments-1000")
+        );
+        assert_ne!(linux_attachments_root(None, None, &temp, 1000), temp.join(TEMP_SUBDIR));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn private_directories_are_owner_only_and_never_symlinks() {
+        use std::os::unix::fs::PermissionsExt;
+        let tmp = tempfile::tempdir().expect("tmp");
+        let mode = |p: &Path| std::fs::symlink_metadata(p).expect("meta").permissions().mode() & 0o777;
+        let fresh = tmp.path().join("a").join("b");
+        ensure_private_dir(&fresh).expect("create");
+        assert_eq!(mode(&fresh), 0o700);
+        // An existing folder of the user with group or other bits is tightened.
+        let loose = tmp.path().join("loose");
+        std::fs::create_dir(&loose).expect("mkdir");
+        std::fs::set_permissions(&loose, std::fs::Permissions::from_mode(0o777)).expect("chmod");
+        ensure_private_dir(&loose).expect("tighten");
+        assert_eq!(mode(&loose), 0o700);
+        // A symlink planted at the folder name is refused, even when it points to a directory.
+        let target = tmp.path().join("target");
+        std::fs::create_dir(&target).expect("mkdir");
+        let link = tmp.path().join("link");
+        std::os::unix::fs::symlink(&target, &link).expect("symlink");
+        assert!(ensure_private_dir(&link).is_err());
+        // A file at the folder name is refused.
+        let file = tmp.path().join("file");
+        std::fs::write(&file, b"x").expect("write");
+        assert!(ensure_private_dir(&file).is_err());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn atomic_writes_never_follow_a_planted_temporary_name() {
+        use std::os::unix::fs::PermissionsExt;
+        let tmp = tempfile::tempdir().expect("tmp");
+        let victim = tmp.path().join("victim");
+        std::fs::write(&victim, b"keep").expect("write");
+        let dest = tmp.path().join("out.txt");
+        // Symlinks at the next temporary names: the write must skip them, not write through.
+        let next = TMP_COUNTER.load(Ordering::Relaxed);
+        for counter in next..next + 4 {
+            std::os::unix::fs::symlink(&victim, temp_sibling(&dest, counter).expect("name"))
+                .expect("plant");
+        }
+        write_private_atomic_with(&dest, b"new", |_| Ok(())).expect("write");
+        assert_eq!(std::fs::read(&victim).expect("read"), b"keep");
+        assert_eq!(std::fs::read(&dest).expect("read"), b"new");
+        assert_eq!(std::fs::metadata(&dest).expect("meta").permissions().mode() & 0o777, 0o600);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn opened_attachments_are_private_to_the_user() {
+        use std::os::unix::fs::PermissionsExt;
+        let env = env();
+        let path = copy_fixture(&env, "gmail-takeout-sample.mbox");
+        let (ready, _) = open_ready(&env, &path);
+        let temp = env.state.write_attachment_to_temp(&ready.id, 2, 0).expect("temp");
+        let mode = |p: &Path| std::fs::metadata(p).expect("meta").permissions().mode() & 0o777;
+        assert_eq!(mode(&temp), 0o600);
+        assert_eq!(mode(temp.parent().expect("dir")), 0o700);
+        assert_eq!(mode(&env.state.attachments_temp_dir()), 0o700);
+        // A root replaced by a symlink is refused rather than written through.
+        env.state.cleanup_temp();
+        let elsewhere = env.work.join("elsewhere");
+        std::fs::create_dir(&elsewhere).expect("mkdir");
+        std::os::unix::fs::symlink(&elsewhere, env.state.attachments_temp_dir()).expect("plant");
+        assert!(env.state.write_attachment_to_temp(&ready.id, 2, 0).is_err());
+        assert_eq!(std::fs::read_dir(&elsewhere).expect("ls").count(), 0);
     }
 
     fn write_synthetic(path: &Path, n: usize) {

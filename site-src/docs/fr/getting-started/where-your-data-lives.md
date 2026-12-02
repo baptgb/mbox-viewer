@@ -1,12 +1,13 @@
 ---
 title: Où sont stockées vos données
-description: Mbox Viewer range ses index, ses imports, ses tags et ses journaux dans deux dossiers. Cette page dit où ils sont sur macOS et Windows et quoi sauvegarder.
+description: Mbox Viewer range ses index, ses imports et ses tags dans un dossier et ses journaux dans un autre. Cette page dit où ils sont sur macOS, Windows et Linux.
 section: getting-started
 order: 8
 updated: 2026-12-02
 related:
   - getting-started/install-macos
   - getting-started/install-windows
+  - getting-started/install-linux
   - getting-started/open-your-first-mbox
   - getting-started/open-eml-files-and-folders
   - sort-and-classify/tags
@@ -23,7 +24,8 @@ faq:
       Ils se trouvent dans le dossier `annotations` du dossier de données, avec un fichier
       `<identifiant de boîte>.json` par boîte mail. Sur macOS, il s'agit de
       `~/Library/Application Support/com.mboxviewer.viewer/annotations/`. Sous Windows, c'est
-      `%LOCALAPPDATA%\com.mboxviewer.viewer\annotations\`.
+      `%LOCALAPPDATA%\com.mboxviewer.viewer\annotations\`. Sous Linux, c'est
+      `~/.local/share/com.mboxviewer.viewer/annotations/`.
   - q: Que dois-je sauvegarder ?
     a: >-
       Sauvegardez le dossier `annotations`, ainsi que `settings.json` si vous voulez garder vos
@@ -47,7 +49,8 @@ faq:
   - q: Où se trouvent les fichiers journaux ?
     a: >-
       Sur macOS, ils se trouvent dans `~/Library/Logs/com.mboxviewer.viewer/`. Sous Windows, ils
-      sont dans `%LOCALAPPDATA%\com.mboxviewer.viewer\logs\`. Le même dossier contient le journal
+      sont dans `%LOCALAPPDATA%\com.mboxviewer.viewer\logs\`, et sous Linux dans
+      `~/.local/share/com.mboxviewer.viewer/logs/`. Le même dossier contient le journal
       d'audit MCP, qui s'appelle `mcp-audit.jsonl`.
   - q: Les journaux contiennent-ils mes e-mails ?
     a: >-
@@ -60,9 +63,10 @@ faq:
       fichier. Mbox Viewer reconnaît le fichier à sa taille et à sa date de modification.
   - q: Où vont les pièces jointes que j'ouvre ?
     a: >-
-      Une pièce jointe ouverte est écrite dans `mbox-viewer-attachments`, dans le dossier temporaire
-      du système, puis ouverte avec l'application par défaut. Mbox Viewer supprime ce dossier au
-      lancement suivant.
+      Une pièce jointe ouverte est écrite dans un dossier temporaire, puis ouverte avec
+      l'application par défaut. Sur macOS et Windows, ce dossier est `mbox-viewer-attachments` dans
+      votre dossier temporaire, et sous Linux c'est un dossier privé de votre compte dans
+      `$XDG_RUNTIME_DIR`. Mbox Viewer le supprime au lancement suivant.
   - q: Puis-je déplacer le dossier de données sur un autre disque ?
     a: >-
       Non. Mbox Viewer utilise toujours les emplacements indiqués dans les tableaux de cette page.
@@ -73,19 +77,30 @@ faq:
 Mbox Viewer range ses index, ses copies importées, ses tags, ses dossiers virtuels et ses réglages
 dans un dossier de données, et ses journaux dans un dossier de journaux. Sur macOS, il s'agit de
 `~/Library/Application Support/com.mboxviewer.viewer/` et de `~/Library/Logs/com.mboxviewer.viewer/`.
-Sous Windows, les deux se trouvent sous `%LOCALAPPDATA%\com.mboxviewer.viewer\`. Vos fichiers
+Sous Windows, les deux se trouvent sous `%LOCALAPPDATA%\com.mboxviewer.viewer\`, et sous Linux
+sous `~/.local/share/com.mboxviewer.viewer/`. Vos fichiers
 `.mbox`, `.eml` et `.emlx` restent là où vous les avez mis et ne sont jamais modifiés.
 
 ## Quels dossiers Mbox Viewer utilise-t-il ?
 
-| Contenu | macOS | Windows |
-|---|---|---|
-| Dossier de données | `~/Library/Application Support/com.mboxviewer.viewer/` | `%LOCALAPPDATA%\com.mboxviewer.viewer\` |
-| Dossier des journaux | `~/Library/Logs/com.mboxviewer.viewer/` | `%LOCALAPPDATA%\com.mboxviewer.viewer\logs\` |
-| Pièces jointes ouvertes (temporaires) | `mbox-viewer-attachments/` dans le dossier temporaire du système | `%TEMP%\mbox-viewer-attachments\` |
+| Contenu | macOS | Windows | Linux |
+|---|---|---|---|
+| Dossier de données | `~/Library/Application Support/com.mboxviewer.viewer/` | `%LOCALAPPDATA%\com.mboxviewer.viewer\` | `~/.local/share/com.mboxviewer.viewer/` |
+| Dossier des journaux | `~/Library/Logs/com.mboxviewer.viewer/` | `%LOCALAPPDATA%\com.mboxviewer.viewer\logs\` | `~/.local/share/com.mboxviewer.viewer/logs/` |
+| Pièces jointes ouvertes (temporaires) | `mbox-viewer-attachments/` dans le dossier temporaire du système | `%TEMP%\mbox-viewer-attachments\` | `$XDG_RUNTIME_DIR/com.mboxviewer.viewer/attachments/` |
 
 Sous Windows, les données se trouvent dans le profil local et non dans le profil itinérant. Les
-index sont en effet volumineux et peuvent être reconstruits sur n'importe quel ordinateur.
+index sont en effet volumineux et peuvent être reconstruits sur n'importe quel ordinateur. Sous
+Linux, l'application suit la convention XDG. Si `XDG_DATA_HOME` est définie, le dossier de
+données devient `$XDG_DATA_HOME/com.mboxviewer.viewer/`. La taille et la position de la fenêtre
+vont dans un troisième dossier, `~/.config/com.mboxviewer.viewer/`, ou dans
+`$XDG_CONFIG_HOME/com.mboxviewer.viewer/` si cette variable est définie. `$XDG_RUNTIME_DIR` vaut
+en général `/run/user/<votre identifiant>`. Seul votre compte peut lire ce dossier, et le système
+le vide à la fermeture de votre session. S'il manque, les pièces jointes ouvertes vont dans
+`~/.cache/com.mboxviewer.viewer/attachments/`. Les autres comptes de l'ordinateur ne peuvent pas
+lire les pièces jointes que vous ouvrez. Sous Linux, le dossier de données contient aussi le
+stockage de la vue web qui affiche l'interface. L'AppImage et le paquet `.deb` partagent les mêmes
+dossiers.
 
 ## Que contient le dossier de données ?
 
@@ -105,7 +120,7 @@ L'identifiant de boîte est calculé à partir du chemin complet du fichier mbox
 fichier ouvert à un nouvel emplacement reçoit un nouvel index. Ses tags et ses dossiers le suivent
 tant que la taille et la date de modification correspondent.
 
-Sur macOS, `settings.json` n'est lisible et modifiable que par votre compte. Il contient le jeton
+Sur macOS et Linux, `settings.json` n'est lisible et modifiable que par votre compte. Il contient le jeton
 d'accès MCP en clair. Protégez-le donc comme un fichier de mots de passe.
 
 ## Que contient le dossier des journaux ?
@@ -118,7 +133,8 @@ d'accès MCP en clair. Protégez-le donc comme un fichier de mots de passe.
 | `mcp-audit.1.jsonl` | Le journal d'audit précédent, conservé quand le journal en cours atteint 10 Mio |
 
 Le bouton **Afficher le journal d'audit**, dans la section **Serveur MCP (agents IA)** des
-**Paramètres**, montre le journal d'audit dans le Finder ou dans l'Explorateur de fichiers. La page
+**Paramètres**, montre le journal d'audit dans le Finder, dans l'Explorateur de fichiers ou dans le gestionnaire de
+fichiers de votre bureau Linux. La page
 [À quoi sert le serveur MCP](/docs/mcp/overview) explique ce qu'un agent peut lire.
 
 > Attention : Le journal d'audit enregistre chaque requête, mais tout programme qui s'exécute sous
@@ -154,6 +170,7 @@ réindexation.
 |---|---|
 | macOS | Supprimez `/Applications/Mbox Viewer.app`, puis le dossier de données et le dossier des journaux. |
 | Windows | Désinstallez l'application depuis **Paramètres › Applications**, puis supprimez `%LOCALAPPDATA%\com.mboxviewer.viewer\`. |
+| Linux | Lancez `sudo apt remove mbox-viewer` ou supprimez le fichier AppImage, puis supprimez `~/.local/share/com.mboxviewer.viewer/`, `~/.config/com.mboxviewer.viewer/` et `~/.cache/com.mboxviewer.viewer/` s'il existe. |
 
 Si vous avez connecté un client IA, retirez aussi l'entrée `mbox-viewer` de sa configuration, ou
 l'extension Mbox Viewer de Claude Desktop. Aucune de ces étapes ne touche à vos fichiers `.mbox`.

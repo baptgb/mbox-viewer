@@ -9,12 +9,17 @@
 //!   (`--scope user`: available in every project, not only the current directory).
 //! - `generic_command`: the command line that runs the server with the token in its environment.
 //!
-//! Quoting: POSIX single quotes on macOS (`'` written `'\''`; double quotes would expand `$`
-//! and backticks); double quotes on Windows, where a path containing `"`, `%`, `$` or a
-//! backtick cannot be quoted safely for both cmd.exe and PowerShell: the command strings are
+//! Quoting: POSIX single quotes on macOS and Linux (`'` written `'\''`; double quotes would
+//! expand `$` and backticks); double quotes on Windows, where a path containing `"`, `%`, `$` or
+//! a backtick cannot be quoted safely for both cmd.exe and PowerShell: the command strings are
 //! then empty and `executable_warning` is `unquotable_path`.
+//!
+//! Executable: [`client_executable`], the canonical running executable, except inside an
+//! AppImage (Linux), whose executable lives under a mount point that changes on every launch:
+//! clients then run the AppImage file itself ([`appimage_file`]).
 
-use std::path::Path;
+use std::ffi::OsStr;
+use std::path::{Path, PathBuf};
 
 use super::{ExecutableWarning, McpConfigSnippets};
 
@@ -40,6 +45,34 @@ impl Platform {
     }
 }
 
+/// The AppImage file to run instead of `exe`, when `exe` runs from inside a mounted AppImage:
+/// the AppImage runtime sets `APPDIR` (the mount point, under the temporary folder) and
+/// `APPIMAGE` (the absolute path of the AppImage file). Both must be absolute and `exe` must lie
+/// under `APPDIR`, so that stray variables never redirect an installed package.
+pub fn appimage_file(exe: &Path, appdir: Option<&OsStr>, appimage: Option<&OsStr>) -> Option<PathBuf> {
+    let appdir = Path::new(appdir?);
+    let appimage = Path::new(appimage?);
+    (appdir.is_absolute() && appimage.is_absolute() && exe.starts_with(appdir))
+        .then(|| appimage.to_path_buf())
+}
+
+/// Path a client runs to start this installation's server: the canonical running executable, or
+/// on Linux the AppImage file it was launched from ([`appimage_file`]).
+pub fn client_executable() -> std::io::Result<PathBuf> {
+    let exe = std::env::current_exe()?;
+    #[cfg(target_os = "linux")]
+    {
+        let appdir = std::env::var_os("APPDIR");
+        let appimage = std::env::var_os("APPIMAGE");
+        if let Some(image) = appimage_file(&exe, appdir.as_deref(), appimage.as_deref())
+            .filter(|image| image.is_file())
+        {
+            return Ok(crate::state::canonical_path(&image).unwrap_or(image));
+        }
+    }
+    Ok(crate::state::canonical_path(&exe).unwrap_or(exe))
+}
+
 /// `'…'` with every `'` written `'\''`.
 pub fn posix_quote(s: &str) -> String {
     format!("'{}'", s.replace('\'', r"'\''"))
@@ -59,7 +92,8 @@ pub fn executable_warning(exe: &str, platform: Platform, dev_build: bool) -> Opt
         if exe.contains("/AppTranslocation/") {
             return Some(ExecutableWarning::Translocated);
         }
-        if exe.starts_with("/Volumes/") {
+        // macOS mounted volumes; Linux removable media mounted by udisks.
+        if ["/Volumes/", "/media/", "/run/media/"].iter().any(|root| exe.starts_with(root)) {
             return Some(ExecutableWarning::RemovableVolume);
         }
     }
@@ -173,6 +207,45 @@ mod tests {
         }
     }
 
+    /// Inside an AppImage the executable runs from a mount point that changes on every launch:
+    /// clients must run the AppImage file itself, which passes `--mcp` to the executable.
+    #[test]
+    fn an_appimage_is_run_through_its_file() {
+        let mount = "/tmp/.mount_MboxViXy12Ab";
+        let exe = Path::new("/tmp/.mount_MboxViXy12Ab/usr/bin/mbox-viewer");
+        let image = "/home/ana/Applications/Mbox Viewer_0.5.1_amd64.AppImage";
+        let os = |s: &'static str| Some(std::ffi::OsStr::new(s));
+        assert_eq!(appimage_file(exe, os(mount), os(image)), Some(PathBuf::from(image)));
+        // A trailing separator on APPDIR changes nothing.
+        assert_eq!(
+            appimage_file(exe, os("/tmp/.mount_MboxViXy12Ab/"), os(image)),
+            Some(PathBuf::from(image))
+        );
+        // Not an AppImage launch: an installed package, stray variables, relative or empty paths.
+        let installed = Path::new("/usr/bin/mbox-viewer");
+        assert_eq!(appimage_file(installed, os(mount), os(image)), None);
+        assert_eq!(appimage_file(installed, None, os(image)), None);
+        assert_eq!(appimage_file(exe, None, os(image)), None);
+        assert_eq!(appimage_file(exe, os(mount), None), None);
+        assert_eq!(appimage_file(exe, os(mount), os("Mbox.AppImage")), None);
+        assert_eq!(appimage_file(exe, os(""), os(image)), None);
+        assert_eq!(appimage_file(exe, os("tmp/.mount_MboxViXy12Ab"), os(image)), None);
+        assert_eq!(appimage_file(Path::new("/tmp/.mount_MboxViXy12Abc/usr/bin/mbox-viewer"), os(mount), os(image)), None);
+
+        // The snippets of the AppImage file quote it like any POSIX path, without a warning.
+        let s = build(Path::new(image), TOKEN, Platform::Posix, false);
+        assert_eq!(s.executable, image);
+        assert_eq!(s.executable_warning, None);
+        assert_eq!(
+            s.generic_command,
+            format!("MBOX_VIEWER_MCP_TOKEN={TOKEN} '/home/ana/Applications/Mbox Viewer_0.5.1_amd64.AppImage' --mcp")
+        );
+        // An installed package keeps the path of its executable.
+        let s = build(installed, TOKEN, Platform::Posix, false);
+        assert_eq!(s.executable, "/usr/bin/mbox-viewer");
+        assert_eq!(s.executable_warning, None);
+    }
+
     #[test]
     fn short_lived_locations_are_flagged() {
         let w = |exe: &str| executable_warning(exe, Platform::Posix, false);
@@ -181,6 +254,12 @@ mod tests {
             Some(ExecutableWarning::Translocated)
         );
         assert_eq!(w("/Volumes/Mbox Viewer/Mbox Viewer.app/Contents/MacOS/mbox-viewer"), Some(ExecutableWarning::RemovableVolume));
+        // Linux removable media (udisks mount points): an AppImage on a USB stick.
+        assert_eq!(w("/media/ann/USB/Mbox Viewer_0.5.1_amd64.AppImage"), Some(ExecutableWarning::RemovableVolume));
+        assert_eq!(w("/run/media/ann/USB/Mbox Viewer_0.5.1_amd64.AppImage"), Some(ExecutableWarning::RemovableVolume));
+        assert_eq!(w("/home/ann/Applications/Mbox Viewer_0.5.1_amd64.AppImage"), None);
+        assert_eq!(w("/home/ann/media/Mbox Viewer.AppImage"), None);
+        assert_eq!(w("/usr/bin/mbox-viewer"), None);
         assert_eq!(w("/Users/me/src/mbox-viewer/src-tauri/target/debug/mbox-viewer"), Some(ExecutableWarning::DevBuild));
         assert_eq!(executable_warning("/Applications/x", Platform::Posix, true), Some(ExecutableWarning::DevBuild));
         assert_eq!(w("/Applications/Mbox Viewer.app/Contents/MacOS/mbox-viewer"), None);

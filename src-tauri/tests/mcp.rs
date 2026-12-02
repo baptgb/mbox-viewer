@@ -342,14 +342,16 @@ fn missing_token_exits_2_without_writing_to_stdout() {
 /// the Claude Desktop JSON spawned without a shell (command, args, env), the generic command
 /// through `sh -c`, and the Claude Code command splits into the expected argv. The executable
 /// path holds a space and a single quote to exercise the quoting. No `--data-dir`: the server
-/// finds the data through HOME, like an installed copy.
-#[cfg(target_os = "macos")]
+/// finds the data through HOME, like an installed copy (Linux: `~/.local/share`, the XDG default
+/// once the environment is cleared).
+#[cfg(any(target_os = "macos", target_os = "linux"))]
 #[tokio::test]
 async fn copied_snippets_start_a_working_server() {
     use mbox_viewer_lib::mcp::paths::IDENTIFIER;
     use mbox_viewer_lib::mcp::snippets::{self, Platform};
 
-    let env = env_with(|root| root.join("home/Library/Application Support").join(IDENTIFIER));
+    let base = if cfg!(target_os = "macos") { "home/Library/Application Support" } else { "home/.local/share" };
+    let env = env_with(|root| root.join(base).join(IDENTIFIER));
     env.write_policy(|_| {});
     let home = env._tmp.path().join("home");
     let dir = env._tmp.path().join("Mbox Viewer's copy");

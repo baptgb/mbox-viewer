@@ -164,6 +164,14 @@
     },
     {
       "@type": "Question",
+      "name": "Quel chemin d'exécutable faut-il donner sous Linux ?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Donnez /usr/bin/mbox-viewer pour le paquet .deb. Pour l'AppImage, donnez le chemin du fichier .AppImage lui-même, que Copier pour les autres clients écrit déjà pour vous."
+      }
+    },
+    {
+      "@type": "Question",
       "name": "Puis-je lancer le serveur à la main pour le tester ?",
       "acceptedAnswer": {
         "@type": "Answer",
@@ -208,6 +216,7 @@
       <ul aria-labelledby="nav-getting-started">
         <li><a href="../../../fr/docs/getting-started/install-macos.html">Installer Mbox Viewer sur macOS</a></li>
         <li><a href="../../../fr/docs/getting-started/install-windows.html">Installer Mbox Viewer sur Windows</a></li>
+        <li><a href="../../../fr/docs/getting-started/install-linux.html">Installer Mbox Viewer sur Linux</a></li>
         <li><a href="../../../fr/docs/getting-started/open-your-first-mbox.html">Ouvrir votre premier fichier mbox</a></li>
         <li><a href="../../../fr/docs/getting-started/export-from-gmail.html">Exporter vos e-mails Gmail avec Google Takeout</a></li>
         <li><a href="../../../fr/docs/getting-started/export-from-thunderbird.html">Exporter depuis Thunderbird</a></li>
@@ -280,6 +289,7 @@
         <li><a href="../../../fr/docs/about/limits.html">Limites et problèmes connus</a></li>
         <li><a href="../../../fr/docs/about/changelog.html">Journal des modifications et versions</a></li>
         <li><a href="../../../fr/docs/about/build-from-source.html">Compiler depuis les sources</a></li>
+        <li><a href="../../../fr/docs/about/command-line.html">Ligne de commande</a></li>
       </ul>
     </div>
   </nav>
@@ -352,7 +362,8 @@ présents.</li>
 }
 </code></pre>
 <p>Sous Windows, le JSON copié double déjà les barres obliques inverses du chemin, comme l&#39;exige le
-format JSON.</p>
+format JSON. Sous Linux, le chemin est <code>/usr/bin/mbox-viewer</code> pour le paquet <code>.deb</code>, ou celui du
+fichier AppImage.</p>
 <h2 id="comment-configurer-un-autre-client-stdio">Comment configurer un autre client stdio ?</h2>
 <p>Donnez les trois valeurs au client dans son propre format de configuration.</p>
 <div class="table-scroll doc-table" tabindex="0" role="region" aria-label="Champ, Valeur">
@@ -365,7 +376,7 @@ format JSON.</p>
 </thead>
 <tbody><tr>
 <td>Commande</td>
-<td>Le chemin de l&#39;exécutable. Sur macOS, c&#39;est en général <code>/Applications/Mbox Viewer.app/Contents/MacOS/mbox-viewer</code>.</td>
+<td>Le chemin de l&#39;exécutable. Sur macOS, c&#39;est en général <code>/Applications/Mbox Viewer.app/Contents/MacOS/mbox-viewer</code>. Sous Linux, c&#39;est <code>/usr/bin/mbox-viewer</code> pour le paquet <code>.deb</code>, ou le fichier <code>.AppImage</code>.</td>
 </tr>
 <tr>
 <td>Arguments</td>
@@ -384,6 +395,10 @@ format JSON.</p>
 <p>Le bouton <strong>Copier pour les autres clients</strong> donne une ligne de commande qui contient les trois
 valeurs. Sur macOS, elle a cette forme :</p>
 <pre tabindex="0"><code class="language-sh">MBOX_VIEWER_MCP_TOKEN=&lt;token&gt; &#39;/Applications/Mbox Viewer.app/Contents/MacOS/mbox-viewer&#39; --mcp
+</code></pre>
+<p>Sous Linux, la commande a la même forme, avec le chemin de votre installation :</p>
+<pre tabindex="0"><code class="language-sh">MBOX_VIEWER_MCP_TOKEN=&lt;token&gt; &#39;/usr/bin/mbox-viewer&#39; --mcp
+MBOX_VIEWER_MCP_TOKEN=&lt;token&gt; &#39;/home/alex/Applications/mbox-viewer.AppImage&#39; --mcp
 </code></pre>
 <p>Sous Windows, la commande copiée est écrite pour <code>cmd.exe</code> :</p>
 <pre tabindex="0"><code class="language-bat">set &quot;MBOX_VIEWER_MCP_TOKEN=&lt;token&gt;&quot; &amp;&amp; &quot;&lt;path to mbox-viewer.exe&gt;&quot; --mcp
@@ -446,6 +461,10 @@ ouvrez-le depuis ce dossier et copiez de nouveau la configuration.</li>
 <li>Sous Windows, un chemin qui contient <code>&quot;</code>, <code>%</code>, <code>$</code> ou un accent grave ne peut pas être écrit sans
 risque dans une ligne de commande. Seul <strong>Copier pour Claude Desktop</strong> reste disponible, et son
 JSON fonctionne dans Cursor comme dans la plupart des clients.</li>
+<li>Sous Linux, une AppImage tourne depuis un point de montage temporaire qui change à chaque
+lancement. La configuration copiée désigne donc le fichier <code>.AppImage</code> : gardez ce fichier à un
+emplacement fixe. Une AppImage dont le nom contient la version casse la configuration quand une
+mise à jour la remplace, sauf si vous lui donnez un nom fixe comme <code>mbox-viewer.AppImage</code>.</li>
 <li>Si vous déplacez ou réinstallez l&#39;application ailleurs, copiez de nouveau la configuration.</li>
 </ul>
       </div>
@@ -485,6 +504,10 @@ JSON fonctionne dans Cursor comme dans la plupart des clients.</li>
         <div class="faq-answer"><p>Oui. La première installation et un changement de jeton demandent de redémarrer le client. Les autres changements faits dans Mbox Viewer, comme cocher une boîte mail, atteignent les outils dès la requête suivante.</p></div>
       </details>
       <details>
+        <summary>Quel chemin d'exécutable faut-il donner sous Linux ?</summary>
+        <div class="faq-answer"><p>Donnez <code>/usr/bin/mbox-viewer</code> pour le paquet <code>.deb</code>. Pour l&#39;AppImage, donnez le chemin du fichier <code>.AppImage</code> lui-même, que <strong>Copier pour les autres clients</strong> écrit déjà pour vous.</p></div>
+      </details>
+      <details>
         <summary>Puis-je lancer le serveur à la main pour le tester ?</summary>
         <div class="faq-answer"><p>Oui. Exécutez dans un terminal la commande que donne <strong>Copier pour les autres clients</strong>. Le serveur attend alors des messages MCP sur son entrée standard et s&#39;arrête quand cette entrée se ferme.</p></div>
       </details>
@@ -496,6 +519,7 @@ JSON fonctionne dans Cursor comme dans la plupart des clients.</li>
         <li><a href="../../../fr/docs/mcp/overview.html">À quoi sert le serveur MCP</a><span>Le serveur MCP local de Mbox Viewer permet à Claude Desktop, Claude Code, Cursor ou un autre agent IA de chercher dans les boîtes mail que vous choisissez.</span></li>
         <li><a href="../../../fr/docs/mcp/claude-desktop.html">Configurer Claude Desktop avec Mbox Viewer</a><span>Branchez Claude Desktop sur Mbox Viewer en trois étapes. Exportez l'extension .mcpb, installez-la d'un double-clic et collez le jeton d'accès.</span></li>
         <li><a href="../../../fr/docs/mcp/permissions.html">Autorisations et modèle de sécurité</a><span>Le serveur MCP ne partage que les boîtes mail cochées, reste en lecture seule sauf autorisation et n'enregistre de pièces jointes que dans un dossier choisi.</span></li>
+        <li><a href="../../../fr/docs/getting-started/install-linux.html">Installer Mbox Viewer sur Linux</a><span>Installez Mbox Viewer sur Linux (x86_64) avec l'AppImage ou le paquet .deb, rendez l'AppImage exécutable et trouvez où l'application range ses données.</span></li>
       </ul>
     </section>
     <footer class="doc-meta">
@@ -515,7 +539,7 @@ JSON fonctionne dans Cursor comme dans la plupart des clients.</li>
       <li><a href="https://github.com/baptgb/mbox-viewer/blob/main/LICENSE">Licence MIT</a></li>
       <li><a href="../../../docs/mcp/other-clients.html" hreflang="en" lang="en">English version</a></li>
     </ul>
-    <p>Mbox Viewer <span data-version>0.5.0</span> est gratuit et open source.</p>
+    <p>Mbox Viewer <span data-version>0.5.1</span> est gratuit et open source.</p>
   </div>
 </footer>
 <script src="../../../docs/docs.js" defer></script>

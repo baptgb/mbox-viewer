@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Mbox Viewer: the AI-ready mbox search for macOS and Windows</title>
-<meta name="description" content="AI-ready mbox viewer for macOS and Windows. Open, search and sort mbox files, and let Claude or any MCP agent search them. It is free, open source and local.">
+<title>Mbox Viewer: the AI-ready mbox search for Mac, Windows and Linux</title>
+<meta name="description" content="AI-ready mbox viewer for macOS, Windows and Linux. Open, search and sort mbox files, and let Claude or any MCP agent search them. It is free and open source.">
 <link rel="canonical" href="https://baptgb.github.io/mbox-viewer/">
 <link rel="alternate" hreflang="en" href="https://baptgb.github.io/mbox-viewer/">
 <link rel="alternate" hreflang="fr" href="https://baptgb.github.io/mbox-viewer/fr/">
@@ -16,8 +16,8 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Mbox Viewer">
-<meta property="og:title" content="Mbox Viewer: the AI-ready mbox search for macOS and Windows">
-<meta property="og:description" content="AI-ready mbox viewer for macOS and Windows. Open, search and sort mbox files, and let Claude or any MCP agent search them. It is free, open source and local.">
+<meta property="og:title" content="Mbox Viewer: the AI-ready mbox search for Mac, Windows and Linux">
+<meta property="og:description" content="AI-ready mbox viewer for macOS, Windows and Linux. Open, search and sort mbox files, and let Claude or any MCP agent search them. It is free and open source.">
 <meta property="og:url" content="https://baptgb.github.io/mbox-viewer/">
 <meta property="og:image" content="https://baptgb.github.io/mbox-viewer/screenshots/main.png">
 <meta property="og:image:width" content="2560">
@@ -26,8 +26,8 @@
 <meta property="og:locale" content="en_US">
 <meta property="og:locale:alternate" content="fr_FR">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Mbox Viewer: the AI-ready mbox search for macOS and Windows">
-<meta name="twitter:description" content="AI-ready mbox viewer for macOS and Windows. Open, search and sort mbox files, and let Claude or any MCP agent search them. It is free, open source and local.">
+<meta name="twitter:title" content="Mbox Viewer: the AI-ready mbox search for Mac, Windows and Linux">
+<meta name="twitter:description" content="AI-ready mbox viewer for macOS, Windows and Linux. Open, search and sort mbox files, and let Claude or any MCP agent search them. It is free and open source.">
 <meta name="twitter:image" content="https://baptgb.github.io/mbox-viewer/screenshots/main.png">
 <meta name="twitter:image:alt" content="Mbox Viewer showing an inbox with a message open">
 <link rel="stylesheet" href="style.css">
@@ -37,6 +37,9 @@
 .site-nav a { white-space: nowrap; }
 @media (max-width: 859px) { .site-nav { gap: 14px; } }
 @media (max-width: 419px) { .site-header .wrap { gap: 12px; } .site-header .brand span { display: none; } }
+/* Three install cards (macOS, Windows, Linux) side by side on wide screens. */
+@media (min-width: 1100px) { .install { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.install pre { white-space: pre-wrap; overflow-wrap: anywhere; }
 </style>
 <script type="application/ld+json" id="ld-app">
 {
@@ -45,9 +48,9 @@
   "name": "Mbox Viewer",
   "description": "Desktop app that opens, searches and sorts mbox files. Everything stays on your computer.",
   "url": "https://baptgb.github.io/mbox-viewer/",
-  "operatingSystem": "macOS, Windows",
+  "operatingSystem": "macOS, Windows, Linux",
   "applicationCategory": "UtilitiesApplication",
-  "softwareVersion": "0.5.0",
+  "softwareVersion": "0.5.1",
   "downloadUrl": "https://github.com/baptgb/mbox-viewer/releases/latest",
   "license": "https://github.com/baptgb/mbox-viewer/blob/main/LICENSE",
   "inLanguage": ["en", "fr"],
@@ -68,11 +71,13 @@
   "mainEntity": [
     {"@type": "Question", "name": "Is Mbox Viewer free?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. It is free and open source under the MIT license. There is no paid version, no account and no advertising. The source code is on GitHub."}},
     {"@type": "Question", "name": "Does it modify my mbox file?", "acceptedAnswer": {"@type": "Answer", "text": "No. The mbox file is opened read-only and is never modified. The search index, tags and virtual folders are stored separately. If the file changes, the app offers to reindex it."}},
-    {"@type": "Question", "name": "Where is my data stored?", "acceptedAnswer": {"@type": "Answer", "text": "Your data stays on your computer. Mbox Viewer stores it in ~/Library/Application Support/com.mboxviewer.viewer/ on macOS and in %LOCALAPPDATA%\\com.mboxviewer.viewer\\ on Windows. Tags and folders are in the annotations subfolder. Back it up if you care about them, because indexes can be rebuilt but annotations cannot."}},
+    {"@type": "Question", "name": "Where is my data stored?", "acceptedAnswer": {"@type": "Answer", "text": "Your data stays on your computer. Mbox Viewer stores it in ~/Library/Application Support/com.mboxviewer.viewer/ on macOS, in %LOCALAPPDATA%\\com.mboxviewer.viewer\\ on Windows and in ~/.local/share/com.mboxviewer.viewer/ on Linux. Tags and folders are in the annotations subfolder. Back it up if you care about them, because indexes can be rebuilt but annotations cannot."}},
+    {"@type": "Question", "name": "Does it run on Linux?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. Since version 0.5.1, each release offers an AppImage and a .deb package for x86_64 Linux. The .deb package needs WebKitGTK 4.1, which apt installs on Ubuntu 22.04, Debian 12 or later. Make the AppImage executable with chmod +x before the first launch. The Linux files are not signed, so compare them with the SHA256SUMS.txt file of the release."}},
     {"@type": "Question", "name": "Does it send anything over the Internet?", "acceptedAnswer": {"@type": "Answer", "text": "No. The app has no account, no telemetry and no update check, and makes no network connection of its own. Remote images in emails are blocked unless you choose to show them, and links open in your browser only when you click them."}},
     {"@type": "Question", "name": "How do I open my Gmail archive?", "acceptedAnswer": {"@type": "Answer", "text": "Export your mail with Google Takeout, then open the .mbox file it contains. Go to takeout.google.com, select only Mail and export. Extract the downloaded archive, which contains one .mbox file (for example All mail Including Spam and Trash.mbox), and open that file with Mbox Viewer. Gmail labels are kept and searchable with label:, is: and in:."}},
     {"@type": "Question", "name": "Can it handle large files?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. Mbox Viewer indexes a multi-GB Gmail Takeout export once and shows a progress bar that you can cancel. The index is kept, so reopening an already indexed mbox is instant."}},
     {"@type": "Question", "name": "Which languages does it support?", "acceptedAnswer": {"@type": "Answer", "text": "Mbox Viewer is available in English and French. The app follows the system language by default. When you pick English or Français in Settings, the whole interface switches at once, and so do the menus and dialogs."}},
+    {"@type": "Question", "name": "Is there a command line?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. Since version 0.5.1, the app executable lists your indexed mailboxes with --list-mailboxes, searches one with --search and prints a message with --message or a thread with --thread. Add --json for scripts. The command line is read-only and reads the indexes the app built, so open and index each mailbox in the app first."}},
     {"@type": "Question", "name": "Can an AI agent use it?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. Since version 0.4.0, Mbox Viewer includes a local MCP server for Claude Desktop, Claude Code, Cursor or any MCP client. It is off by default. Turn it on in the MCP server (AI agents) section of Settings and tick the mailboxes the agent may see. For Claude Desktop, click Export the Claude Desktop extension (or download the .mcpb bundle for your platform from the release page), double-click the file and paste the access token that Copy token gives you. Other clients use a configuration that you copy from the same section. The agent can search and read those mailboxes, and tag or file messages only if you allow changes. Every call is logged. What the agent reads goes to its model provider, so share only what you are willing to send."}}
   ]
 }
@@ -103,7 +108,7 @@
   <section class="hero" aria-labelledby="title">
     <div class="wrap">
       <h1 id="title">Open, search and sort your mbox files.</h1>
-      <p class="lede">Mbox Viewer is a free, open source, AI-ready desktop app for macOS and Windows that opens, searches and sorts mbox files from Gmail Takeout, Thunderbird or Apple Mail. It indexes each file once, needs no account and keeps your mail on your computer. Your AI agent can search it too, on your own machine.</p>
+      <p class="lede">Mbox Viewer is a free, open source, AI-ready desktop app for macOS, Windows and Linux that opens, searches and sorts mbox files from Gmail Takeout, Thunderbird or Apple Mail. It indexes each file once, needs no account and keeps your mail on your computer. Your AI agent can search it too, on your own machine.</p>
       <div class="downloads">
         <a class="btn btn-primary" id="dl-mac" href="https://github.com/baptgb/mbox-viewer/releases/latest">
           Download for macOS
@@ -113,8 +118,12 @@
           Download for Windows
           <small>.exe, Windows 10 and 11 (x64)</small>
         </a>
+        <a class="btn btn-secondary" id="dl-linux" href="https://github.com/baptgb/mbox-viewer/releases/latest">
+          Download for Linux
+          <small>.AppImage or .deb, x86_64</small>
+        </a>
       </div>
-      <p class="release-note">Version <span id="version" data-version>0.4.1</span> is released under the MIT license. <a href="https://github.com/baptgb/mbox-viewer/releases">All releases and checksums</a></p>
+      <p class="release-note">Version <span id="version" data-version>0.5.1</span> is released under the MIT license. <a href="https://github.com/baptgb/mbox-viewer/releases">All releases and checksums</a></p>
     </div>
   </section>
 
@@ -274,7 +283,7 @@
             <li>Double-click the <code>.mcpb</code> file: Claude Desktop shows its install dialog. Click Install.</li>
             <li>Click <strong>Copy token</strong> in Mbox Viewer and paste the token into the form Claude Desktop shows. You do not edit any file.</li>
           </ol>
-          <p class="agent-note">Release bundles are named <code>Mbox Viewer_&lt;version&gt;_macos.mcpb</code> and <code>Mbox Viewer_&lt;version&gt;_windows.mcpb</code>: take the one that matches your installed version.</p>
+          <p class="agent-note">Release bundles are named <code>Mbox Viewer_&lt;version&gt;_macos.mcpb</code>, <code>Mbox Viewer_&lt;version&gt;_windows.mcpb</code> and <code>Mbox Viewer_&lt;version&gt;_linux.mcpb</code>. Take the one that matches your installed version.</p>
           <p class="snippet-label">Alternative: the Claude Desktop configuration file</p>
           <p class="snippet-hint">In Claude Desktop, open Settings › Desktop App › Extensions › Manage › Local MCP Server › Edit Config. Add <code>mcpServers</code> as a top-level key next to the keys already in the file (Copy for Claude Desktop fills in the path and token), then fully quit and reopen Claude.</p>
           <pre tabindex="0" aria-label="Claude Desktop configuration"><code>{
@@ -288,7 +297,7 @@
 }</code></pre>
           <p class="snippet-label">Claude Code (Copy for Claude Code)</p>
           <pre tabindex="0" aria-label="Claude Code command"><code>claude mcp add --scope user mbox-viewer -e MBOX_VIEWER_MCP_TOKEN=&lt;token&gt; -- '&lt;path to mbox-viewer&gt;' --mcp</code></pre>
-          <p class="agent-note">Cursor reads the same JSON from <code>~/.cursor/mcp.json</code>. The <a href="docs/mcp/other-clients.html">Cursor and other clients guide</a> gives the configuration file locations and the Windows paths, and <a href="docs/troubleshooting/mcp.html">MCP problems</a> lists the troubleshooting steps.</p>
+          <p class="agent-note">Cursor reads the same JSON from <code>~/.cursor/mcp.json</code>. The <a href="docs/mcp/other-clients.html">Cursor and other clients guide</a> gives the configuration file locations and the Windows and Linux paths, and <a href="docs/troubleshooting/mcp.html">MCP problems</a> lists the troubleshooting steps.</p>
         </article>
 
         <article class="card tools-card">
@@ -363,11 +372,11 @@
 
   <section class="block" id="install" aria-labelledby="install-title">
     <div class="wrap">
-      <p class="eyebrow">macOS and Windows</p>
+      <p class="eyebrow">macOS, Windows and Linux</p>
       <h2 id="install-title">Install</h2>
       <div class="callout" role="note">
         <span class="callout-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.9 2.4 17.5A2 2 0 0 0 4.1 20.5h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4.5"/><path d="M12 17h.01"/></svg></span>
-        <p><strong>Warning:</strong> these builds are not signed with an Apple Developer ID or a Windows certificate, so both systems warn you the first time you open the app.</p>
+        <p><strong>Warning:</strong> these builds are not signed with an Apple Developer ID, a Windows certificate or a GPG key. macOS and Windows warn you the first time you open the app. On Linux, compare your download with <code>SHA256SUMS.txt</code>.</p>
       </div>
       <div class="install">
         <article class="card install-card">
@@ -390,6 +399,17 @@
             <li>If the WebView2 runtime is missing (it is already present on Windows 11 and most Windows 10 installs), the installer downloads it, which needs an Internet connection.</li>
           </ol>
         </article>
+        <article class="card install-card">
+          <h3>Linux</h3>
+          <p class="install-meta"><code>.AppImage</code> or <code>.deb</code> package, x86_64</p>
+          <ol>
+            <li>On Debian, Ubuntu 22.04 or later and their derivatives, install the package. apt adds WebKitGTK 4.1 if it is missing:
+              <pre><code>sudo apt install "./Mbox Viewer_&lt;version&gt;_amd64.deb"</code></pre></li>
+            <li>On any other distribution, make the AppImage executable, then open it:
+              <pre><code>chmod +x "Mbox Viewer_&lt;version&gt;_amd64.AppImage"</code></pre>
+              If it asks for <code>libfuse.so.2</code>, install the FUSE 2 package (<code>libfuse2</code>, or <code>libfuse2t64</code> on Ubuntu 24.04). <a href="docs/getting-started/install-linux.html">Install on Linux</a> gives the details.</li>
+          </ol>
+        </article>
       </div>
     </div>
   </section>
@@ -409,7 +429,11 @@
         </details>
         <details>
           <summary>Where is my data stored?</summary>
-          <p>Your data stays on your computer. Mbox Viewer stores it in <code>~/Library/Application Support/com.mboxviewer.viewer/</code> on macOS and in <code>%LOCALAPPDATA%\com.mboxviewer.viewer\</code> on Windows. Tags and folders are in the <code>annotations</code> subfolder. Back it up if you care about them, because indexes can be rebuilt but annotations cannot.</p>
+          <p>Your data stays on your computer. Mbox Viewer stores it in <code>~/Library/Application Support/com.mboxviewer.viewer/</code> on macOS, in <code>%LOCALAPPDATA%\com.mboxviewer.viewer\</code> on Windows and in <code>~/.local/share/com.mboxviewer.viewer/</code> on Linux. Tags and folders are in the <code>annotations</code> subfolder. Back it up if you care about them, because indexes can be rebuilt but annotations cannot.</p>
+        </details>
+        <details>
+          <summary>Does it run on Linux?</summary>
+          <p>Yes. Since version 0.5.1, each release offers an AppImage and a <code>.deb</code> package for x86_64 Linux. The <code>.deb</code> package needs WebKitGTK 4.1, which apt installs on Ubuntu 22.04, Debian 12 or later. Make the AppImage executable with <code>chmod +x</code> before the first launch. The Linux files are not signed, so compare them with the <code>SHA256SUMS.txt</code> file of the release. <a href="docs/getting-started/install-linux.html">Install on Linux</a></p>
         </details>
         <details>
           <summary>Does it send anything over the Internet?</summary>
@@ -428,6 +452,10 @@
           <p>Mbox Viewer is available in English and French. The app follows the system language by default. When you pick English or Français in Settings, the whole interface switches at once, and so do the menus and dialogs.</p>
         </details>
         <details>
+          <summary>Is there a command line?</summary>
+          <p>Yes. Since version 0.5.1, the app executable lists your indexed mailboxes with <code>--list-mailboxes</code>, searches one with <code>--search</code> and prints a message with <code>--message</code> or a thread with <code>--thread</code>. Add <code>--json</code> for scripts. The command line is read-only and reads the indexes the app built, so open and index each mailbox in the app first. <a href="docs/about/command-line.html">Command line reference</a></p>
+        </details>
+        <details>
           <summary>Can an AI agent use it?</summary>
           <p>Yes. Since version 0.4.0, Mbox Viewer includes a local MCP server for Claude Desktop, Claude Code, Cursor or any MCP client. It is off by default. Turn it on in the MCP server (AI agents) section of Settings and tick the mailboxes the agent may see. For Claude Desktop, click Export the Claude Desktop extension (or download the .mcpb bundle for your platform from the release page), double-click the file and paste the access token that Copy token gives you. Other clients use a configuration that you copy from the same section. The agent can search and read those mailboxes, and tag or file messages only if you allow changes. Every call is logged. What the agent reads goes to its model provider, so share only what you are willing to send. <a href="#agent">How to set it up</a></p>
         </details>
@@ -442,6 +470,7 @@
       <p class="section-intro">The documentation explains each task step by step, and every page ends with answers to the questions people ask most often. <a href="docs/">Browse the documentation</a></p>
       <ul class="doc-cards">
         <li><a href="docs/getting-started/install-macos.html">Install on macOS</a><p>Install the <code>.dmg</code>, then clear the Gatekeeper warning on the first launch.</p></li>
+        <li><a href="docs/getting-started/install-linux.html">Install on Linux</a><p>Install the <code>.deb</code> package, or make the AppImage executable and add FUSE 2 if it is missing.</p></li>
         <li><a href="docs/search/operators.html">Operators reference</a><p>Every search operator is listed with an example, and the page explains how OR, the minus sign and parentheses combine them.</p></li>
         <li><a href="docs/sort-and-classify/tags.html">Tags</a><p>Create a tag with one of 16 colors and apply it from the context menu.</p></li>
         <li><a href="docs/mcp/claude-desktop.html">Set up Claude Desktop</a><p>Export the <code>.mcpb</code> extension, install it with a double-click and paste the token.</p></li>
@@ -460,7 +489,7 @@
       <li><a href="https://github.com/baptgb/mbox-viewer/blob/main/LICENSE">MIT license</a></li>
       <li><a href="fr/" hreflang="fr" lang="fr">Version française</a></li>
     </ul>
-    <p>Mbox Viewer <span data-version>0.4.1</span> is free and open source.</p>
+    <p>Mbox Viewer <span data-version>0.5.1</span> is free and open source.</p>
   </div>
 </footer>
 <script src="main.js" defer></script>

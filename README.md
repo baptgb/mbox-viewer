@@ -1,6 +1,6 @@
 # Mbox Viewer
 
-[![Platform: macOS | Windows](https://img.shields.io/badge/platform-macOS%20%7C%20Windows-blue)](#works-on)
+[![Platform: macOS | Windows | Linux](https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux-blue)](#works-on)
 [![Latest release](https://img.shields.io/github/v/release/baptgb/mbox-viewer?include_prereleases)](https://github.com/baptgb/mbox-viewer/releases)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![MCP server built in](https://img.shields.io/badge/MCP%20server-built%20in-8b5cf6)](#use-it-from-an-ai-agent-mcp)
@@ -11,12 +11,13 @@ Everything else is out of scope on purpose: no sending, no accounts, no sync, no
 It is also the mbox tool built for AI agents. A local MCP server lets Claude Desktop, Claude Code
 or any MCP client search and read the mailboxes you choose, and nothing leaves your computer.
 
-A desktop app for macOS and Windows. It indexes `.mbox` archives on your computer (including
+A desktop app for macOS, Windows and Linux. It indexes `.mbox` archives on your computer (including
 multi-GB Gmail Takeout exports) and gives you instant, Gmail-style search over them. It also opens
 single `.eml` files, Apple Mail `.emlx` files and folders of them. Your mail files are never
 modified.
 
-**Works on:** macOS 10.15+ (Intel and Apple Silicon) and Windows 10/11 (x64).
+**Works on:** macOS 10.15+ (Intel and Apple Silicon), Windows 10/11 (x64) and Linux (x86_64,
+AppImage or `.deb`).
 **Website:** [baptgb.github.io/mbox-viewer](https://baptgb.github.io/mbox-viewer/)
 **Download:** [GitHub Releases](https://github.com/baptgb/mbox-viewer/releases).
 
@@ -52,15 +53,17 @@ any server and does not store anything outside your computer.
 |---|---|---|
 | macOS | 10.15 Catalina or later, Intel and Apple Silicon (universal binary) | `Mbox Viewer_<version>_universal.dmg` |
 | Windows | 10 and 11, x64 | `Mbox Viewer_<version>_x64-setup.exe` |
+| Linux | x86_64 distributions with glibc 2.35 or later: Ubuntu 22.04+, Debian 12+, Linux Mint 21+, Fedora 36+, openSUSE Tumbleweed (not RHEL 9, Debian 11 or Ubuntu 20.04) | `Mbox Viewer_<version>_amd64.AppImage` or `Mbox Viewer_<version>_amd64.deb` |
 
-Both installers are attached to each release on the
+All installers are attached to each release on the
 [GitHub Releases page](https://github.com/baptgb/mbox-viewer/releases), with a `SHA256SUMS.txt`
-file.
+file that covers the files of every platform (written by the release workflow).
 
 ## Install
 
-The builds are **not signed** with an Apple Developer ID or a Windows Authenticode certificate,
-so both systems warn you on first launch.
+The builds are **not signed** with an Apple Developer ID, a Windows Authenticode certificate or a
+GPG key. macOS and Windows warn you on first launch; on Linux, check the download against
+`SHA256SUMS.txt`.
 
 ### macOS
 
@@ -85,7 +88,41 @@ so both systems warn you on first launch.
 3. The **WebView2** runtime (already present on Windows 11 and most Windows 10 installs) is
    downloaded by the installer if it is missing: an Internet connection is needed in that case.
 
-On both systems, `.mbox` files are associated with the app: double-click one to open it.
+### Linux
+
+Two files are offered for x86_64. Both use the same data folder, so you can switch between them.
+
+- **`.deb` package** (Debian, Ubuntu 22.04+, Linux Mint 21+ and derivatives): install it with apt,
+  which also installs its dependencies, WebKitGTK 4.1 (`libwebkit2gtk-4.1-0`), GTK 3 and
+  `xdg-utils`:
+  ```sh
+  sudo apt install "./Mbox Viewer_<version>_amd64.deb"
+  ```
+  The app goes to `/usr/bin/mbox-viewer` with a menu entry. `dpkg -i` does not fetch the
+  dependencies: run `sudo apt install -f` afterwards if you used it. Uninstall with
+  `sudo apt remove mbox-viewer`.
+- **AppImage** (any x86_64 distribution with glibc 2.35 or later; an older system stops with
+  `version 'GLIBC_2.35' not found`): move it to a permanent folder such as `~/Applications`, make
+  it executable, then open it:
+  ```sh
+  chmod +x ~/Applications/"Mbox Viewer_<version>_amd64.AppImage"
+  ```
+  (or tick **Allow executing file as program** in the file properties). It needs FUSE 2: if it
+  stops with a message about `libfuse.so.2`, install `libfuse2` (`libfuse2t64` on Ubuntu 24.04,
+  `fuse-libs` on Fedora, `fuse2` on Arch), or start it with `--appimage-extract-and-run`. AI agent
+  configurations point to the AppImage file itself: give it a fixed name such as
+  `mbox-viewer.AppImage` so that an update does not break them.
+- If the window stays blank (some NVIDIA drivers), start the app with
+  `WEBKIT_DISABLE_DMABUF_RENDERER=1`.
+
+The Linux files are not signed. Check them with
+`sha256sum --ignore-missing -c SHA256SUMS.txt` in the download folder, before renaming them (with
+no file of a listed name, the command ends with `no file was verified`).
+[Install on Linux](https://baptgb.github.io/mbox-viewer/docs/getting-started/install-linux.html)
+gives the details.
+
+On macOS and Windows, and on Linux with the `.deb` package, `.mbox` files are associated with the
+app: double-click one to open it.
 
 ## Open an mbox
 
@@ -255,8 +292,10 @@ updating Mbox Viewer, export and install the extension again so that both run th
 
 You can also download the bundle for your platform from the
 [release page](https://github.com/baptgb/mbox-viewer/releases): each release has
-`Mbox Viewer_<version>_macos.mcpb` and `Mbox Viewer_<version>_windows.mcpb`, built by CI next to
-the installers. Take the one that matches the version of your installed app, then follow steps 2
+`Mbox Viewer_<version>_macos.mcpb`, `Mbox Viewer_<version>_windows.mcpb` and
+`Mbox Viewer_<version>_linux.mcpb`, built by CI next to the installers (the Linux bundle runs the
+plain executable, which needs the WebKitGTK 4.1 libraries; the `.deb` package installs them).
+Take the one that matches the version of your installed app, then follow steps 2
 and 3. On macOS, a downloaded bundle carries the quarantine flag of the download, which can make
 macOS refuse to run the server (see [Troubleshooting](#troubleshooting)); a bundle exported from
 the app has no such flag.
@@ -268,6 +307,7 @@ editor:
 
 - macOS: `~/Library/Application Support/Claude/claude_desktop_config.json`
 - Windows: `%APPDATA%\Claude\claude_desktop_config.json`
+- Linux (Claude Desktop builds for Linux): `~/.config/Claude/claude_desktop_config.json`
 
 `mcpServers` is a **top-level key** of that file: add it next to the keys already there (Claude
 Desktop keeps its own preferences in the same file), never inside another key, and do not
@@ -309,7 +349,9 @@ closing the window is not enough) and open it again. Use one method or the other
 servers would show up.
 
 On macOS the executable is usually `/Applications/Mbox Viewer.app/Contents/MacOS/mbox-viewer`. On
-Windows the copied snippet already doubles the backslashes of the path, as JSON requires.
+Windows the copied snippet already doubles the backslashes of the path, as JSON requires. On Linux
+it is `/usr/bin/mbox-viewer` for the `.deb` package, or the `.AppImage` file itself: the app runs
+from a temporary mount point, so the copied configuration names the AppImage file instead.
 
 ### Claude Code
 
@@ -441,10 +483,43 @@ Client logs: Claude Desktop writes the server's messages to
 after **Mbox Viewer** in the same folder). Claude Code shows them under
 `/mcp` and with `claude --debug`.
 
+## Command line
+
+Version 0.5.1 and later can list, search and read the mailboxes indexed by the app from a
+terminal. The command line is the app executable started with a command flag: it opens no window,
+needs no token, works while the app is open and only reads (it never indexes, so open and index
+each mailbox in the app first).
+
+```sh
+mbox-viewer --list-mailboxes
+mbox-viewer --search "All mail" 'from:olivia has:attachment' --limit 10 --json
+mbox-viewer --message "All mail" 1834217
+mbox-viewer --thread "All mail" 1834217
+mbox-viewer --labels "All mail"
+mbox-viewer --tags-and-folders "All mail"
+```
+
+`<mailbox>` is the id printed by `--list-mailboxes`, the mailbox name or the start of it (case
+does not matter). `--search` takes `--limit` (1 to 1000, default 50), `--offset` and `--sort`
+(`date_desc`, `date_asc` or `relevance`), and `--message` takes `--max-chars`. `--json` prints
+the same JSON as the matching [MCP tool](#tools), without the token budget caps of MCP for
+`--search` pages and `--labels`. Exit codes: 0 success, 1 mailbox or message not found, mailbox
+not ready or unreadable, 2 wrong arguments, 3 unreadable data folder, 4 output that cannot be
+written. `--help` prints the usage and `--version` the version. On Windows the executable is a
+windowed program: in `cmd.exe`, run it with
+`start "" /wait "%LOCALAPPDATA%\Mbox Viewer\mbox-viewer.exe" ...` to wait for it and get
+`%ERRORLEVEL%`, and in PowerShell use `Start-Process -Wait -PassThru -NoNewWindow
+-RedirectStandardOutput` (the reference page gives both forms).
+
+The executable is `/Applications/Mbox Viewer.app/Contents/MacOS/mbox-viewer` on macOS,
+`%LOCALAPPDATA%\Mbox Viewer\mbox-viewer.exe` on Windows (default installation folder), and
+`/usr/bin/mbox-viewer` or the AppImage file on Linux. Every flag, the JSON shapes and the exit codes are listed in the
+[command line reference](https://baptgb.github.io/mbox-viewer/docs/about/command-line.html).
+
 ## Settings and language
 
 Open **Settings** with the gear button in the top bar, **Mbox Viewer › Preferences…** (`⌘,`) on
-macOS, or **File › Settings…** (`Ctrl+,`) on Windows. Settings hold the interface language, two
+macOS, or **File › Settings…** (`Ctrl+,`) on Windows and Linux. Settings hold the interface language, two
 reading preferences (reading pane, remote images) and the
 [MCP server](#use-it-from-an-ai-agent-mcp) section.
 
@@ -487,15 +562,16 @@ the native menus and dialogs, and is remembered in `settings.json`.
 
 ## Data locations
 
-| What | macOS | Windows |
-|---|---|---|
-| Mailbox registry and indexes | `~/Library/Application Support/com.mboxviewer.viewer/` | `%LOCALAPPDATA%\com.mboxviewer.viewer\` |
-| Tags and virtual folders | same folder, `annotations/` | same folder, `annotations\` |
-| Imported `.eml` / `.emlx` files and folders | same folder, `imports/<mailbox id>.mbox` | same folder, `imports\<mailbox id>.mbox` |
-| Settings (language, MCP server) | same folder, `settings.json` | same folder, `settings.json` |
-| Logs | `~/Library/Logs/com.mboxviewer.viewer/` | `%LOCALAPPDATA%\com.mboxviewer.viewer\logs\` |
-| MCP audit log | logs folder, `mcp-audit.jsonl` | logs folder, `mcp-audit.jsonl` |
-| Opened attachments (temporary) | system temporary folder, `mbox-viewer-attachments/` | `%TEMP%\mbox-viewer-attachments\` |
+| What | macOS | Windows | Linux |
+|---|---|---|---|
+| Mailbox registry and indexes | `~/Library/Application Support/com.mboxviewer.viewer/` | `%LOCALAPPDATA%\com.mboxviewer.viewer\` | `~/.local/share/com.mboxviewer.viewer/` (`$XDG_DATA_HOME/com.mboxviewer.viewer/` when set) |
+| Tags and virtual folders | same folder, `annotations/` | same folder, `annotations\` | same folder, `annotations/` |
+| Imported `.eml` / `.emlx` files and folders | same folder, `imports/<mailbox id>.mbox` | same folder, `imports\<mailbox id>.mbox` | same folder, `imports/<mailbox id>.mbox` |
+| Settings (language, MCP server) | same folder, `settings.json` | same folder, `settings.json` | same folder, `settings.json` |
+| Logs | `~/Library/Logs/com.mboxviewer.viewer/` | `%LOCALAPPDATA%\com.mboxviewer.viewer\logs\` | `~/.local/share/com.mboxviewer.viewer/logs/` |
+| MCP audit log | logs folder, `mcp-audit.jsonl` | logs folder, `mcp-audit.jsonl` | logs folder, `mcp-audit.jsonl` |
+| Window size and position | app data folder, `.window-state.json` | `%APPDATA%\com.mboxviewer.viewer\.window-state.json` | `~/.config/com.mboxviewer.viewer/.window-state.json` (`$XDG_CONFIG_HOME` when set) |
+| Opened attachments (temporary) | system temporary folder, `mbox-viewer-attachments/` | `%TEMP%\mbox-viewer-attachments\` | `$XDG_RUNTIME_DIR/com.mboxviewer.viewer/attachments/`, private to your account (`~/.cache/com.mboxviewer.viewer/attachments/` without `XDG_RUNTIME_DIR`) |
 
 `.mbox`, `.eml` and `.emlx` files are never modified. Indexes can always be rebuilt (a new version
 of the app may rebuild them on first launch), and imported copies too, as long as their source
@@ -506,7 +582,10 @@ the same file is opened again.
 
 **Uninstall**: on macOS, delete `/Applications/Mbox Viewer.app`, then the folders above. On
 Windows, use **Settings › Apps › Mbox Viewer › Uninstall**, then delete
-`%LOCALAPPDATA%\com.mboxviewer.viewer\`.
+`%LOCALAPPDATA%\com.mboxviewer.viewer\` and `%APPDATA%\com.mboxviewer.viewer\`. On Linux, run
+`sudo apt remove mbox-viewer` or delete the AppImage, then delete
+`~/.local/share/com.mboxviewer.viewer/` (it also holds the web view storage),
+`~/.config/com.mboxviewer.viewer/` and `~/.cache/com.mboxviewer.viewer/` if it exists.
 
 ## Build from source
 
@@ -520,6 +599,18 @@ Vite (`src/`). Design notes: [design spec](docs/superpowers/specs/2026-12-01-mbo
 **Prerequisites**: Node 22, Rust stable (through `rustup`), the
 [Tauri 2 system prerequisites](https://tauri.app/start/prerequisites/), then `npm install`.
 
+**Linux prerequisites** (Debian, Ubuntu 22.04+ and derivatives; the release workflow installs
+these packages too):
+
+```sh
+sudo apt install libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev libssl-dev \
+  libayatana-appindicator3-dev librsvg2-dev patchelf xdg-utils
+```
+
+On Fedora, install `webkit2gtk4.1-devel openssl-devel libxdo-devel librsvg2-devel
+libappindicator-gtk3-devel` with the C development tools. On Arch, install `webkit2gtk-4.1
+base-devel openssl xdotool librsvg libappindicator-gtk3`.
+
 | What | Command |
 |---|---|
 | App in development mode | `npm run tauri dev` |
@@ -529,11 +620,13 @@ Vite (`src/`). Design notes: [design spec](docs/superpowers/specs/2026-12-01-mbo
 | E2E tests (Playwright, mock mode) | `npm run e2e` |
 | macOS installer (universal) | `npm run tauri build -- --target universal-apple-darwin` |
 | Windows installer (cross-compiled from macOS) | `npm run tauri build -- --runner cargo-xwin --target x86_64-pc-windows-msvc --bundles nsis` |
+| Linux AppImage and `.deb` (on Linux only) | `npm run tauri build -- --bundles appimage,deb` |
 
 ### Installers from macOS: `scripts/package.sh`
 
 `scripts/package.sh [mac|win|all]` builds the installers and copies them to `release/`, with a
-`SHA256SUMS.txt` file:
+`SHA256SUMS.txt` file of the local files (the release carries its own, written by the release
+workflow over every platform):
 
 - **macOS**: universal `.app` (`aarch64` + `x86_64`), then a `.dmg` built with `hdiutil`, and the
   Claude Desktop bundle `Mbox Viewer_<version>_macos.mcpb` (written by the universal binary with
@@ -542,17 +635,24 @@ Vite (`src/`). Design notes: [design spec](docs/superpowers/specs/2026-12-01-mbo
   `rustup target add x86_64-pc-windows-msvc`, `cargo install cargo-xwin`,
   `brew install nsis llvm` (with `/opt/homebrew/opt/llvm/bin` on the `PATH`). The Windows
   bundle is skipped: the Windows executable cannot run on macOS to export it (CI builds it).
+- **Linux**: `scripts/package.sh linux` builds nothing and prints a reminder. The `.AppImage`,
+  the `.deb` and `Mbox Viewer_<version>_linux.mcpb` are built by the release workflow on Ubuntu.
 
 ### GitHub Actions
 
 - [`ci.yml`](.github/workflows/ci.yml): on every push to `main` and every pull request, on
-  macOS: frontend build, `cargo test`, `cargo clippy -D warnings`, `tsc` and `vitest`.
+  macOS: frontend build, `cargo test`, `cargo clippy -D warnings`, `tsc` and `vitest`. A second
+  job runs `cargo test` and `cargo clippy -D warnings` on Ubuntu 22.04.
 - [`release.yml`](.github/workflows/release.yml): on a `vX.Y.Z` tag, builds the universal macOS
-  `.dmg` and the Windows NSIS `.exe` on native runners and attaches them to the GitHub release
-  of that tag (created as a draft if needed), together with the Claude Desktop bundles
-  `Mbox Viewer_<version>_macos.mcpb` and `Mbox Viewer_<version>_windows.mcpb` (exported by the
-  freshly built executable with `--export-mcpb`). Started by hand, it only uploads the installers
-  and bundles as workflow artifacts. `scripts/package.sh` builds the same installers on a Mac.
+  `.dmg`, the Windows NSIS `.exe` and the Linux `.AppImage` and `.deb` (on Ubuntu 22.04, so that
+  they run on distributions of that generation and later) on native runners and attaches them to
+  the GitHub release of that tag (created as a draft if needed), together with the Claude Desktop
+  bundles `Mbox Viewer_<version>_macos.mcpb`, `Mbox Viewer_<version>_windows.mcpb` and
+  `Mbox Viewer_<version>_linux.mcpb` (exported by the freshly built executable with
+  `--export-mcpb`). A last job writes `SHA256SUMS.txt` over every release asset and attaches it to
+  the release. Started by hand, it only uploads the installers, bundles and checksums as workflow
+  artifacts. `scripts/package.sh` builds the macOS and Windows installers on a Mac; the Linux packages are
+  built by this workflow only.
 
 ## License
 

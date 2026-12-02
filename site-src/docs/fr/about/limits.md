@@ -35,8 +35,9 @@ faq:
       tenir compte de la casse, et il ne peut pas contenir de guillemets.
   - q: Mbox Viewer fonctionne-t-il sous Linux ?
     a: >-
-      Non. Les versions publiées contiennent seulement un installateur macOS et un installateur
-      Windows x64. La compilation sous Linux n'est ni documentée ni testée.
+      Oui. Depuis la version 0.5.1, chaque version publiée propose une AppImage et un paquet
+      `.deb` pour x86_64. Il n'existe pas de version ARM pour Linux, et les fichiers Linux ne sont
+      pas signés.
   - q: Mbox Viewer peut-il envoyer des e-mails ou y répondre ?
     a: >-
       Non. Mbox Viewer ouvre, cherche et classe des fichiers mbox. Il n'envoie pas de courrier, ne
@@ -47,8 +48,8 @@ faq:
       s'exportent pas, et il faut donc sauvegarder le dossier `annotations` pour les conserver.
   - q: Pourquoi l'application n'est-elle pas signée ?
     a: >-
-      Les versions publiées n'ont ni Developer ID d'Apple ni certificat Authenticode de Windows.
-      macOS et Windows affichent donc un avertissement au premier lancement, et les pages
+      Les versions publiées n'ont ni Developer ID d'Apple ni certificat Authenticode de Windows,
+      et les fichiers Linux ne portent aucune signature GPG. macOS et Windows affichent donc un avertissement au premier lancement, et les pages
       d'installation expliquent comment autoriser l'application une fois.
 ---
 
@@ -63,7 +64,8 @@ la façon de les contourner.
 L'application ouvre, cherche et classe les fichiers `.mbox` et `.mbx`. Elle importe aussi dans une
 copie mbox les fichiers `.eml` et `.emlx` et les dossiers qui en contiennent, comme l'explique la
 page [Ouvrir des fichiers .eml et des dossiers](/docs/getting-started/open-eml-files-and-folders). Elle fonctionne sur
-macOS 10.15 Catalina ou plus récent et sur Windows 10 et 11 en version x64. L'interface existe en
+macOS 10.15 Catalina ou plus récent, sur Windows 10 et 11 en version x64 et sur Linux x86_64 avec
+WebKitGTK 4.1. L'interface existe en
 anglais et en français.
 
 Ces fonctions sont volontairement exclues :
@@ -136,6 +138,8 @@ plage de chaque paramètre.
 |---|---|
 | macOS dit que l'application « est endommagée » au premier lancement. | Lancez `xattr -cr "/Applications/Mbox Viewer.app"` dans le Terminal. |
 | SmartScreen bloque l'installateur sur Windows. | Cliquez sur **Informations complémentaires**, puis sur **Exécuter quand même**. |
+| L'AppImage Linux ne démarre pas, ou réclame `libfuse.so.2`. | Lancez `chmod +x` sur le fichier et installez la bibliothèque FUSE 2, comme le montre [Installer sur Linux](/docs/getting-started/install-linux). |
+| Sous Linux, une AppImage tourne depuis un point de montage temporaire. | Gardez le fichier `.AppImage` à un emplacement fixe. Les agents IA lancent ce fichier. |
 | Sur macOS, une application lancée depuis l'image disque ou depuis Téléchargements tourne depuis un chemin temporaire. | Déplacez-la dans Applications avant de configurer un agent IA. |
 | Sur Windows, un chemin qui contient `"`, `%`, `$` ou un accent grave ne peut pas être écrit dans une ligne de commande. | Utilisez **Exporter l'extension Claude Desktop** ou **Copier pour Claude Desktop**, ou installez l'application dans un autre dossier. |
 | Dans PowerShell, le script `claude.ps1` installé par npm pour Claude Code peut avaler le `--`. | Lancez la commande copiée depuis `cmd.exe`. |

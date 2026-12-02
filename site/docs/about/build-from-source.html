@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Build from source | Mbox Viewer</title>
-<meta name="description" content="Build Mbox Viewer from its source code with Node 22, Rust and Tauri 2, run the tests, and produce the macOS and Windows installers.">
+<meta name="description" content="Build Mbox Viewer from its source code with Node 22, Rust and Tauri 2, run the tests, and produce the macOS, Windows and Linux installers.">
 <link rel="canonical" href="https://baptgb.github.io/mbox-viewer/docs/about/build-from-source.html">
 <link rel="alternate" hreflang="en" href="https://baptgb.github.io/mbox-viewer/docs/about/build-from-source.html">
 <link rel="alternate" hreflang="fr" href="https://baptgb.github.io/mbox-viewer/fr/docs/about/build-from-source.html">
@@ -12,7 +12,7 @@
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Mbox Viewer">
 <meta property="og:title" content="Build from source">
-<meta property="og:description" content="Build Mbox Viewer from its source code with Node 22, Rust and Tauri 2, run the tests, and produce the macOS and Windows installers.">
+<meta property="og:description" content="Build Mbox Viewer from its source code with Node 22, Rust and Tauri 2, run the tests, and produce the macOS, Windows and Linux installers.">
 <meta property="og:url" content="https://baptgb.github.io/mbox-viewer/docs/about/build-from-source.html">
 <meta property="og:image" content="https://baptgb.github.io/mbox-viewer/screenshots/main.png">
 <meta property="og:image:width" content="2560">
@@ -22,7 +22,7 @@
 <meta property="og:locale:alternate" content="fr_FR">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Build from source">
-<meta name="twitter:description" content="Build Mbox Viewer from its source code with Node 22, Rust and Tauri 2, run the tests, and produce the macOS and Windows installers.">
+<meta name="twitter:description" content="Build Mbox Viewer from its source code with Node 22, Rust and Tauri 2, run the tests, and produce the macOS, Windows and Linux installers.">
 <meta name="twitter:image" content="https://baptgb.github.io/mbox-viewer/screenshots/main.png">
 <meta name="twitter:image:alt" content="Mbox Viewer showing an inbox with a message open">
 <meta name="theme-color" content="#f4f7fb" media="(prefers-color-scheme: light)">
@@ -36,7 +36,7 @@
   "@context": "https://schema.org",
   "@type": "TechArticle",
   "headline": "Build from source",
-  "description": "Build Mbox Viewer from its source code with Node 22, Rust and Tauri 2, run the tests, and produce the macOS and Windows installers.",
+  "description": "Build Mbox Viewer from its source code with Node 22, Rust and Tauri 2, run the tests, and produce the macOS, Windows and Linux installers.",
   "inLanguage": "en",
   "datePublished": "2026-12-02",
   "dateModified": "2026-12-02",
@@ -140,10 +140,18 @@
     },
     {
       "@type": "Question",
+      "name": "Which packages do I need to build on Linux?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "On Debian and Ubuntu you need libwebkit2gtk-4.1-dev, build-essential, libssl-dev, libxdo-dev, librsvg2-dev and libayatana-appindicator3-dev. The AppImage bundler also needs patchelf, file and xdg-utils."
+      }
+    },
+    {
+      "@type": "Question",
       "name": "Is a build from source signed?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "No. A local build is not signed with an Apple Developer ID or an Authenticode certificate, like the official releases. macOS and Windows warn on its first launch."
+        "text": "No. A local build is not signed with an Apple Developer ID or an Authenticode certificate, like the official releases. macOS and Windows warn on its first launch, and a Linux build carries no signature either."
       }
     },
     {
@@ -208,6 +216,7 @@
       <ul aria-labelledby="nav-getting-started">
         <li><a href="../../docs/getting-started/install-macos.html">Install Mbox Viewer on macOS</a></li>
         <li><a href="../../docs/getting-started/install-windows.html">Install Mbox Viewer on Windows</a></li>
+        <li><a href="../../docs/getting-started/install-linux.html">Install Mbox Viewer on Linux</a></li>
         <li><a href="../../docs/getting-started/open-your-first-mbox.html">Open your first mbox</a></li>
         <li><a href="../../docs/getting-started/export-from-gmail.html">Export your mail from Gmail with Takeout</a></li>
         <li><a href="../../docs/getting-started/export-from-thunderbird.html">Export from Thunderbird</a></li>
@@ -280,6 +289,7 @@
         <li><a href="../../docs/about/limits.html">Limits and known issues</a></li>
         <li><a href="../../docs/about/changelog.html">Changelog and releases</a></li>
         <li><a href="../../docs/about/build-from-source.html" aria-current="page">Build from source</a></li>
+        <li><a href="../../docs/about/command-line.html">Command line</a></li>
       </ul>
     </div>
   </nav>
@@ -289,10 +299,10 @@
       <h1>Build from source</h1>
       <nav class="doc-toc" aria-labelledby="toc-title">
         <p class="doc-toc-title" id="toc-title">On this page</p>
-        <ol><li><a href="#what-is-the-stack">What is the stack?</a></li><li><a href="#what-do-i-install-first">What do I install first?</a></li><li><a href="#which-commands-do-i-run">Which commands do I run?</a></li><li><a href="#how-do-i-build-the-installers">How do I build the installers?</a></li><li><a href="#how-are-the-official-releases-built">How are the official releases built?</a></li><li><a href="#where-do-i-start-reading-the-code">Where do I start reading the code?</a></li><li><a href="#faq">Frequently asked questions</a></li><li><a href="#related">Related pages</a></li></ol>
+        <ol><li><a href="#what-is-the-stack">What is the stack?</a></li><li><a href="#what-do-i-install-first">What do I install first?</a></li><li><a href="#what-do-i-install-on-linux">What do I install on Linux?</a></li><li><a href="#which-commands-do-i-run">Which commands do I run?</a></li><li><a href="#how-do-i-build-the-installers">How do I build the installers?</a></li><li><a href="#how-are-the-official-releases-built">How are the official releases built?</a></li><li><a href="#where-do-i-start-reading-the-code">Where do I start reading the code?</a></li><li><a href="#faq">Frequently asked questions</a></li><li><a href="#related">Related pages</a></li></ol>
       </nav>
       <div class="doc-content">
-<p>Mbox Viewer is open source under the MIT license, and you can build it on macOS or Windows. You need
+<p>Mbox Viewer is open source under the MIT license, and you can build it on macOS, Windows or Linux. You need
 Node 22, Rust through <code>rustup</code> and the system prerequisites of Tauri 2. Clone the repository, run
 <code>npm install</code>, then start the app with <code>npm run tauri dev</code>. The commands below also run the tests
 and produce the same installers as the official releases.</p>
@@ -335,13 +345,56 @@ and produce the same installers as the official releases.</p>
 <li>Install Rust stable through <a href="https://rustup.rs">rustup</a>.</li>
 <li>Install the <a href="https://tauri.app/start/prerequisites/">Tauri 2 system prerequisites</a> for your
 system. On macOS they include the Xcode command line tools, and on Windows they include the
-Microsoft C++ build tools and WebView2.</li>
+Microsoft C++ build tools and WebView2. On Linux they include WebKitGTK 4.1 and its development
+files, as the next section shows.</li>
 <li>Clone the repository and install the JavaScript dependencies:</li>
 </ol>
 <pre tabindex="0"><code class="language-sh">git clone https://github.com/baptgb/mbox-viewer.git
 cd mbox-viewer
 npm install
 </code></pre>
+<h2 id="what-do-i-install-on-linux">What do I install on Linux?</h2>
+<p>On Debian, Ubuntu 22.04 or later and their derivatives, install these packages, which the release
+workflow also installs:</p>
+<pre tabindex="0"><code class="language-sh">sudo apt update
+sudo apt install libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev libssl-dev \
+  libayatana-appindicator3-dev librsvg2-dev patchelf xdg-utils
+</code></pre>
+<div class="table-scroll doc-table" tabindex="0" role="region" aria-label="Package, Why the build needs it">
+<table>
+<thead>
+<tr>
+<th>Package</th>
+<th>Why the build needs it</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>libwebkit2gtk-4.1-dev</code></td>
+<td>It provides WebKitGTK 4.1 and GTK 3. They draw the interface.</td>
+</tr>
+<tr>
+<td><code>build-essential</code>, <code>libssl-dev</code>, <code>libxdo-dev</code></td>
+<td>They compile and link the Rust crates.</td>
+</tr>
+<tr>
+<td><code>librsvg2-dev</code>, <code>libayatana-appindicator3-dev</code></td>
+<td>Tauri links them for icons and the tray.</td>
+</tr>
+<tr>
+<td><code>patchelf</code>, <code>file</code></td>
+<td>The AppImage bundler uses them to adjust the bundled libraries.</td>
+</tr>
+<tr>
+<td><code>xdg-utils</code></td>
+<td>The AppImage bundles <code>xdg-open</code>, which opens links and attachments.</td>
+</tr>
+</tbody></table>
+</div>
+<p>On Fedora, install <code>webkit2gtk4.1-devel</code>, <code>openssl-devel</code>, <code>libxdo-devel</code>, <code>librsvg2-devel</code> and
+<code>libappindicator-gtk3-devel</code> with the C development tools. On Arch Linux, install <code>webkit2gtk-4.1</code>,
+<code>base-devel</code>, <code>openssl</code>, <code>xdotool</code>, <code>librsvg</code> and <code>libappindicator-gtk3</code>. The
+<a href="https://tauri.app/start/prerequisites/">Tauri 2 prerequisites</a> list the packages for other
+distributions.</p>
 <h2 id="which-commands-do-i-run">Which commands do I run?</h2>
 <p>Run every command from the repository root.</p>
 <div class="table-scroll doc-table" tabindex="0" role="region" aria-label="Task, Command">
@@ -409,10 +462,17 @@ run the command again.</p>
 <td>Windows NSIS installer, cross-compiled from macOS</td>
 <td><code>npm run tauri build -- --runner cargo-xwin --target x86_64-pc-windows-msvc --bundles nsis</code></td>
 </tr>
+<tr>
+<td>Linux AppImage and <code>.deb</code> package, built on Linux</td>
+<td><code>npm run tauri build -- --bundles appimage,deb</code></td>
+</tr>
 </tbody></table>
 </div>
+<p>On Linux, the build writes the AppImage to <code>src-tauri/target/release/bundle/appimage/</code> and the
+<code>.deb</code> package to <code>src-tauri/target/release/bundle/deb/</code>. The Linux packages cannot be built on a Mac, and
+<code>scripts/package.sh linux</code> only prints a reminder to use the release workflow.</p>
 <p>On a Mac, <code>scripts/package.sh [mac|win|all]</code> builds the installers, copies them to <code>release/</code> and
-writes a <code>SHA256SUMS.txt</code> file. Each target works as follows:</p>
+writes a <code>SHA256SUMS.txt</code> file for the local files. Each target works as follows:</p>
 <ul>
 <li>The <code>mac</code> target builds the universal <code>.app</code> and then a <code>.dmg</code> with <code>hdiutil</code>. It also exports the
 Claude Desktop bundle <code>Mbox Viewer_&lt;version&gt;_macos.mcpb</code> with the <code>--export-mcpb</code> option. It needs
@@ -441,16 +501,17 @@ allow the app once.</p>
 <tbody><tr>
 <td><code>ci.yml</code></td>
 <td>Every push to <code>main</code> and every pull request</td>
-<td>It builds the interface and runs <code>cargo test</code>, <code>cargo clippy</code>, <code>tsc</code> and <code>vitest</code> on macOS.</td>
+<td>It builds the interface and runs <code>cargo test</code>, <code>cargo clippy</code>, <code>tsc</code> and <code>vitest</code> on macOS. A second job runs the Rust tests and <code>cargo clippy</code> on Ubuntu 22.04.</td>
 </tr>
 <tr>
 <td><code>release.yml</code></td>
 <td>A <code>vX.Y.Z</code> tag</td>
-<td>It builds the <code>.dmg</code> and the <code>.exe</code> on native runners and attaches them to the GitHub release with both <code>.mcpb</code> bundles.</td>
+<td>It builds the <code>.dmg</code>, the <code>.exe</code>, the AppImage and the <code>.deb</code> package on native runners and attaches them to the GitHub release with the three <code>.mcpb</code> bundles. A last job then writes <code>SHA256SUMS.txt</code> over every file of the release and attaches it too.</td>
 </tr>
 </tbody></table>
 </div>
-<p>Each release also carries a <code>SHA256SUMS.txt</code> file, so you can compare your download with the
+<p>The Linux packages are built on Ubuntu 22.04, the oldest supported runner, so they need glibc 2.35
+or later and run on distributions from that generation onward. Each release also carries a <code>SHA256SUMS.txt</code> file, so you can compare your download with the
 published checksums.</p>
 <h2 id="where-do-i-start-reading-the-code">Where do I start reading the code?</h2>
 <p>The design notes live in the <code>docs/</code> folder of the repository:</p>
@@ -512,8 +573,12 @@ issue or a discussion first. To choose between the two, read
         <div class="faq-answer"><p>Yes. The project builds the Windows installer on macOS through cross-compilation with <code>cargo-xwin</code>, NSIS and LLVM. The Windows <code>.mcpb</code> bundle is skipped in that case, because the Windows executable cannot run on macOS to export it.</p></div>
       </details>
       <details>
+        <summary>Which packages do I need to build on Linux?</summary>
+        <div class="faq-answer"><p>On Debian and Ubuntu you need <code>libwebkit2gtk-4.1-dev</code>, <code>build-essential</code>, <code>libssl-dev</code>, <code>libxdo-dev</code>, <code>librsvg2-dev</code> and <code>libayatana-appindicator3-dev</code>. The AppImage bundler also needs <code>patchelf</code>, <code>file</code> and <code>xdg-utils</code>.</p></div>
+      </details>
+      <details>
         <summary>Is a build from source signed?</summary>
-        <div class="faq-answer"><p>No. A local build is not signed with an Apple Developer ID or an Authenticode certificate, like the official releases. macOS and Windows warn on its first launch.</p></div>
+        <div class="faq-answer"><p>No. A local build is not signed with an Apple Developer ID or an Authenticode certificate, like the official releases. macOS and Windows warn on its first launch, and a Linux build carries no signature either.</p></div>
       </details>
       <details>
         <summary>Under which license is the source code published?</summary>
@@ -536,6 +601,7 @@ issue or a discussion first. To choose between the two, read
         <li><a href="../../docs/about/limits.html">Limits and known issues</a><span>Mbox Viewer 0.5.0 parses the first 64 MiB of a message and adds up to 500,000 results to a folder. This page lists every limit and the known issues.</span></li>
         <li><a href="../../docs/getting-started/install-macos.html">Install Mbox Viewer on macOS</a><span>Install Mbox Viewer on macOS 10.15 or later from the .dmg, then clear the Gatekeeper warning on first launch with one Terminal command.</span></li>
         <li><a href="../../docs/getting-started/install-windows.html">Install Mbox Viewer on Windows</a><span>Install Mbox Viewer on Windows 10 or 11 (x64) without administrator rights, and get past the SmartScreen warning that the unsigned installer triggers.</span></li>
+        <li><a href="../../docs/getting-started/install-linux.html">Install Mbox Viewer on Linux</a><span>Install Mbox Viewer on Linux (x86_64) from the AppImage or the .deb package, make the AppImage executable and find where the app keeps its data.</span></li>
       </ul>
     </section>
     <footer class="doc-meta">
@@ -555,7 +621,7 @@ issue or a discussion first. To choose between the two, read
       <li><a href="https://github.com/baptgb/mbox-viewer/blob/main/LICENSE">MIT license</a></li>
       <li><a href="../../fr/docs/about/build-from-source.html" hreflang="fr" lang="fr">Version française</a></li>
     </ul>
-    <p>Mbox Viewer <span data-version>0.5.0</span> is free and open source.</p>
+    <p>Mbox Viewer <span data-version>0.5.1</span> is free and open source.</p>
   </div>
 </footer>
 <script src="../../docs/docs.js" defer></script>

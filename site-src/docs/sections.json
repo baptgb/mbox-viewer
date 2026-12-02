@@ -4,8 +4,8 @@
     "order": 1,
     "title": { "en": "Getting started", "fr": "Premiers pas" },
     "description": {
-      "en": "These pages explain how to install the app, export your mail to an mbox file and open it. They also cover .eml files and folders.",
-      "fr": "Ces pages expliquent comment installer l'application, exporter votre courrier dans un fichier mbox et l'ouvrir. Elles traitent aussi des fichiers .eml et des dossiers."
+      "en": "These pages explain how to install the app on macOS, Windows or Linux, export your mail to an mbox file and open it. They also cover .eml files and folders.",
+      "fr": "Ces pages expliquent comment installer l'application sur macOS, Windows ou Linux, exporter votre courrier dans un fichier mbox et l'ouvrir. Elles traitent aussi des fichiers .eml et des dossiers."
     }
   },
   {
@@ -67,8 +67,8 @@
     "order": 8,
     "title": { "en": "About", "fr": "À propos" },
     "description": {
-      "en": "These pages describe privacy, known limits, the changelog and how to build the app from source.",
-      "fr": "Ces pages décrivent la confidentialité, les limites connues, le journal des modifications et la compilation depuis les sources."
+      "en": "These pages describe privacy, known limits, the changelog and the command line. They also explain how to build the app from source.",
+      "fr": "Ces pages décrivent la confidentialité, les limites connues, le journal des modifications et la ligne de commande. Elles expliquent aussi la compilation depuis les sources."
     }
   }
 ]

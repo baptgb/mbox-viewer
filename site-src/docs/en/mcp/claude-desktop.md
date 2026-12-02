@@ -9,6 +9,7 @@ related:
   - mcp/permissions
   - mcp/tools
   - getting-started/install-macos
+  - getting-started/install-linux
 screenshots:
   - file: settings-mcp.png
     alt: Mbox Viewer Settings dialog with Enable the MCP server ticked, one mailbox shared and the Export the Claude Desktop extension button
@@ -56,6 +57,11 @@ faq:
     a: >-
       On macOS the logs are in `~/Library/Logs/Claude/`, and on Windows they are in
       `%APPDATA%\Claude\logs\`. The extension writes to a file whose name contains Mbox Viewer.
+  - q: Does the Claude Desktop extension work on Linux?
+    a: >-
+      Yes, with a Claude Desktop build that runs on Linux. Export the extension from the app, or
+      download `Mbox Viewer_<version>_linux.mcpb`, whose server needs the WebKitGTK 4.1 libraries
+      on the computer.
   - q: How do I stop Claude from reading my mail?
     a: >-
       Untick the mailboxes or turn off **Enable the MCP server** in Settings. The change applies on
@@ -72,14 +78,16 @@ read the mailboxes you shared, and no configuration file needs editing.
 - You need Mbox Viewer 0.4.1 or later. Version 0.4.0 added the MCP server, and version 0.4.1
   added the extension export. On macOS the app must sit in the Applications folder
   ([Install on macOS](/docs/getting-started/install-macos) explains why).
-- Claude Desktop must be installed on the same computer.
+- Claude Desktop must be installed on the same computer. On Linux, the extension works with a
+  Claude Desktop build that runs on Linux, and [Claude Code](/docs/mcp/claude-code) is the other
+  option there.
 - At least one mailbox must be open in Mbox Viewer and fully indexed. The server never indexes a
   file itself.
 
 ## Step 1: turn on the MCP server
 
 1. Open **Settings** with the gear button in the top bar. You can also press `⌘,` on macOS or
-   `Ctrl+,` on Windows.
+   `Ctrl+,` on Windows and Linux.
 2. In the **MCP server (AI agents)** section, tick **Enable the MCP server**. The app creates a
    random access token of 64 hexadecimal characters.
 3. Under **Mailboxes the agent may see**, tick each mailbox that Claude may search. Nothing is
@@ -117,9 +125,22 @@ instance, or to summarize a thread.
 ## Can I download the extension instead of exporting it?
 
 Yes. Each release on the [releases page](https://github.com/baptgb/mbox-viewer/releases) has one
-bundle per platform. The macOS file is `Mbox Viewer_<version>_macos.mcpb` and the Windows file is
-`Mbox Viewer_<version>_windows.mcpb`. Take the one that matches the version of your installed app,
-then follow steps 2 and 3.
+bundle per platform:
+
+| System | Bundle |
+|---|---|
+| macOS | `Mbox Viewer_<version>_macos.mcpb` |
+| Windows | `Mbox Viewer_<version>_windows.mcpb` |
+| Linux | `Mbox Viewer_<version>_linux.mcpb` |
+
+Take the one that matches the version of your installed app, then follow steps 2 and 3. The Linux
+bundle holds the plain `mbox-viewer` executable, which needs the WebKitGTK 4.1 libraries on the
+computer (`libwebkit2gtk-4.1-0` on Debian and Ubuntu). The `.deb` package installs them. With the
+AppImage only, install them or export the extension from the app, which then copies the AppImage
+file into the bundle. That bundle weighs about as much as the AppImage, roughly 100 MB, and the
+server mounts it with FUSE 2 each time Claude Desktop starts it. Without FUSE 2 the server cannot
+start, so install the FUSE 2 library described in
+[Install on Linux](/docs/getting-started/install-linux) before you export it.
 
 > Warning: A bundle downloaded on macOS carries the quarantine flag of the download, and macOS
 > can refuse to run the server inside it. A bundle exported from the app has no such flag, so the
@@ -137,12 +158,14 @@ shows two servers when both are set up.
 3. Add the `mcpServers` key at the top level of the file and keep the keys already there. If the
    file is empty, paste the copied text as it is.
 4. Save the file and quit Claude completely before you open it again. On macOS press `⌘Q`. On
-   Windows use **File › Exit** or the tray icon, because closing the window is not enough.
+   Windows and Linux use **File › Exit** or the tray icon, because closing the window is not
+   enough.
 
 | System | Configuration file |
 |---|---|
 | macOS | `~/Library/Application Support/Claude/claude_desktop_config.json` |
 | Windows | `%APPDATA%\Claude\claude_desktop_config.json` |
+| Linux | `~/.config/Claude/claude_desktop_config.json` |
 
 A file that already holds preferences looks like this after the change:
 
@@ -162,6 +185,13 @@ A file that already holds preferences looks like this after the change:
 ```
 
 On Windows the copied text already doubles the backslashes of the path, as JSON requires.
+
+On Linux, `command` is `/usr/bin/mbox-viewer` for the `.deb` package. For the AppImage, it is the
+path of the `.AppImage` file, and **Copy for Claude Desktop** writes that path even though the app
+runs from a temporary mount point. Keep the AppImage at a fixed path, because moving or renaming it
+breaks the configuration. The AppImage needs FUSE 2 at each server start. Without FUSE 2, add
+`"APPIMAGE_EXTRACT_AND_RUN": "1"` to the `env` block next to the token, so that the server unpacks
+itself into a temporary folder instead.
 
 ## What can Claude do with my mailboxes?
 

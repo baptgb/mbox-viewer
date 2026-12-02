@@ -41,8 +41,9 @@ faq:
   - q: Où Mbox Viewer place-t-il les pièces jointes que j'ouvre ?
     a: >-
       Mbox Viewer les écrit dans un dossier `mbox-viewer-attachments` du dossier temporaire du
-      système. Sous Windows, ce dossier est `%TEMP%\mbox-viewer-attachments\`. L'application vide ce
-      dossier à son lancement suivant.
+      système. Sous Windows, ce dossier est `%TEMP%\mbox-viewer-attachments\`. Sous Linux,
+      l'application utilise `$XDG_RUNTIME_DIR/com.mboxviewer.viewer/attachments/`, que seul votre
+      compte peut lire. L'application vide ce dossier à son lancement suivant.
   - q: Pourquoi une image du message n'apparaît-elle pas dans la liste des pièces jointes ?
     a: >-
       Une image que le corps HTML affiche par une référence `cid:` apparaît dans le corps et pas
@@ -90,6 +91,7 @@ Si vous rouvrez la même pièce jointe, Mbox Viewer réutilise la copie qu'il a 
 |---|---|
 | macOS | `mbox-viewer-attachments` dans le dossier temporaire du système |
 | Windows | `%TEMP%\mbox-viewer-attachments\` |
+| Linux | `$XDG_RUNTIME_DIR/com.mboxviewer.viewer/attachments/`, un dossier que seul votre compte peut lire |
 
 Mbox Viewer vide ce dossier à chaque lancement. N'y gardez donc aucun fichier et utilisez
 **Enregistrer…** pour un fichier que vous voulez conserver.

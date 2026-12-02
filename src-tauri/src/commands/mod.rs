@@ -525,8 +525,7 @@ pub async fn mcp_config_snippets(state: State<'_, AppState>) -> Result<McpConfig
         .filter(|t| crate::settings::is_valid_mcp_token(t))
         .ok_or_else(|| AppError::Other("the MCP server has no token: enable it first".into()))?;
     blocking(move || {
-        let exe = std::env::current_exe()?;
-        let exe = crate::state::canonical_path(&exe).unwrap_or(exe);
+        let exe = crate::mcp::snippets::client_executable()?;
         Ok(crate::mcp::snippets::build(
             &exe,
             &token,
@@ -573,8 +572,7 @@ pub async fn export_mcp_bundle(
         return Err(AppError::coded(ErrorCode::McpDisabled, []));
     }
     blocking(move || {
-        let exe = std::env::current_exe()?;
-        let exe = crate::state::canonical_path(&exe).unwrap_or(exe);
+        let exe = crate::mcp::snippets::client_executable()?;
         if let Some(refused) = bundle::location_error(&exe, crate::mcp::snippets::Platform::current()) {
             return Err(refused);
         }

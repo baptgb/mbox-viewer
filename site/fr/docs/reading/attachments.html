@@ -151,7 +151,7 @@
       "name": "Où Mbox Viewer place-t-il les pièces jointes que j'ouvre ?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Mbox Viewer les écrit dans un dossier mbox-viewer-attachments du dossier temporaire du système. Sous Windows, ce dossier est %TEMP%\\mbox-viewer-attachments\\. L'application vide ce dossier à son lancement suivant."
+        "text": "Mbox Viewer les écrit dans un dossier mbox-viewer-attachments du dossier temporaire du système. Sous Windows, ce dossier est %TEMP%\\mbox-viewer-attachments\\. Sous Linux, l'application utilise $XDG_RUNTIME_DIR/com.mboxviewer.viewer/attachments/, que seul votre compte peut lire. L'application vide ce dossier à son lancement suivant."
       }
     },
     {
@@ -208,6 +208,7 @@
       <ul aria-labelledby="nav-getting-started">
         <li><a href="../../../fr/docs/getting-started/install-macos.html">Installer Mbox Viewer sur macOS</a></li>
         <li><a href="../../../fr/docs/getting-started/install-windows.html">Installer Mbox Viewer sur Windows</a></li>
+        <li><a href="../../../fr/docs/getting-started/install-linux.html">Installer Mbox Viewer sur Linux</a></li>
         <li><a href="../../../fr/docs/getting-started/open-your-first-mbox.html">Ouvrir votre premier fichier mbox</a></li>
         <li><a href="../../../fr/docs/getting-started/export-from-gmail.html">Exporter vos e-mails Gmail avec Google Takeout</a></li>
         <li><a href="../../../fr/docs/getting-started/export-from-thunderbird.html">Exporter depuis Thunderbird</a></li>
@@ -280,6 +281,7 @@
         <li><a href="../../../fr/docs/about/limits.html">Limites et problèmes connus</a></li>
         <li><a href="../../../fr/docs/about/changelog.html">Journal des modifications et versions</a></li>
         <li><a href="../../../fr/docs/about/build-from-source.html">Compiler depuis les sources</a></li>
+        <li><a href="../../../fr/docs/about/command-line.html">Ligne de commande</a></li>
       </ul>
     </div>
   </nav>
@@ -331,6 +333,10 @@ macOS reçoit l&#39;attribut de quarantaine et Windows reçoit la marque Mark-of
 <tr>
 <td>Windows</td>
 <td><code>%TEMP%\mbox-viewer-attachments\</code></td>
+</tr>
+<tr>
+<td>Linux</td>
+<td><code>$XDG_RUNTIME_DIR/com.mboxviewer.viewer/attachments/</code>, un dossier que seul votre compte peut lire</td>
 </tr>
 </tbody></table>
 </div>
@@ -462,7 +468,7 @@ agent, consultez <a href="../../../fr/docs/mcp/claude-desktop.html">Configurer C
       </details>
       <details>
         <summary>Où Mbox Viewer place-t-il les pièces jointes que j'ouvre ?</summary>
-        <div class="faq-answer"><p>Mbox Viewer les écrit dans un dossier <code>mbox-viewer-attachments</code> du dossier temporaire du système. Sous Windows, ce dossier est <code>%TEMP%\mbox-viewer-attachments\</code>. L&#39;application vide ce dossier à son lancement suivant.</p></div>
+        <div class="faq-answer"><p>Mbox Viewer les écrit dans un dossier <code>mbox-viewer-attachments</code> du dossier temporaire du système. Sous Windows, ce dossier est <code>%TEMP%\mbox-viewer-attachments\</code>. Sous Linux, l&#39;application utilise <code>$XDG_RUNTIME_DIR/com.mboxviewer.viewer/attachments/</code>, que seul votre compte peut lire. L&#39;application vide ce dossier à son lancement suivant.</p></div>
       </details>
       <details>
         <summary>Pourquoi une image du message n'apparaît-elle pas dans la liste des pièces jointes ?</summary>
@@ -498,7 +504,7 @@ agent, consultez <a href="../../../fr/docs/mcp/claude-desktop.html">Configurer C
       <li><a href="https://github.com/baptgb/mbox-viewer/blob/main/LICENSE">Licence MIT</a></li>
       <li><a href="../../../docs/reading/attachments.html" hreflang="en" lang="en">English version</a></li>
     </ul>
-    <p>Mbox Viewer <span data-version>0.5.0</span> est gratuit et open source.</p>
+    <p>Mbox Viewer <span data-version>0.5.1</span> est gratuit et open source.</p>
   </div>
 </footer>
 <script src="../../../docs/docs.js" defer></script>

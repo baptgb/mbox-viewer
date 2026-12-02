@@ -3,9 +3,12 @@
 //!
 //! - data: `dirs::data_local_dir()/<identifier>` (`app_local_data_dir`);
 //! - logs, macOS: `dirs::home_dir()/Library/Logs/<identifier>` (`app_log_dir`);
-//! - logs, elsewhere: `dirs::data_local_dir()/<identifier>/logs`.
+//! - logs, elsewhere (Windows, Linux): `dirs::data_local_dir()/<identifier>/logs`.
 //!
-//! `dirs` uses the Known Folder API on Windows (never `%LOCALAPPDATA%` or `$HOME` directly).
+//! `dirs` uses the Known Folder API on Windows (never `%LOCALAPPDATA%` or `$HOME` directly) and
+//! the XDG data directory on Linux (`$XDG_DATA_HOME` when it is absolute, else
+//! `~/.local/share`), so the Linux data lives in `~/.local/share/com.mboxviewer.viewer` and its
+//! logs in the `logs` folder inside it.
 
 use std::path::{Path, PathBuf};
 
@@ -18,18 +21,53 @@ pub const AUDIT_FILE: &str = "mcp-audit.jsonl";
 /// File name of the diagnostic log of the MCP server (separate from the app log and rotation).
 pub const SERVER_LOG_FILE: &str = "mcp-server.log";
 
+/// Desktop system whose directory rules apply.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum HostOs {
+    MacOs,
+    Windows,
+    Linux,
+}
+
+impl HostOs {
+    /// The system the crate is compiled for (other Unix systems follow the Linux rules, as Tauri
+    /// does).
+    pub fn current() -> Self {
+        if cfg!(target_os = "macos") {
+            HostOs::MacOs
+        } else if cfg!(windows) {
+            HostOs::Windows
+        } else {
+            HostOs::Linux
+        }
+    }
+}
+
+/// App local data directory inside the base folder `data_local` (`dirs::data_local_dir()`).
+pub fn data_dir_in(data_local: Option<PathBuf>) -> Option<PathBuf> {
+    data_local.map(|dir| dir.join(IDENTIFIER))
+}
+
+/// App logs directory of `os`, from the home directory and the base folder `data_local`.
+pub fn logs_dir_in(os: HostOs, home: Option<PathBuf>, data_local: Option<PathBuf>) -> Option<PathBuf> {
+    match os {
+        HostOs::MacOs => home.map(|home| home.join("Library/Logs").join(IDENTIFIER)),
+        HostOs::Windows | HostOs::Linux => data_dir_in(data_local).map(|dir| dir.join("logs")),
+    }
+}
+
 /// App local data directory (`app_local_data_dir` of Tauri).
 pub fn default_data_dir() -> Option<PathBuf> {
-    dirs::data_local_dir().map(|dir| dir.join(IDENTIFIER))
+    data_dir_in(dirs::data_local_dir())
 }
 
 /// App logs directory (`app_log_dir` of Tauri).
 pub fn default_logs_dir() -> Option<PathBuf> {
-    #[cfg(target_os = "macos")]
-    let dir = dirs::home_dir().map(|home| home.join("Library/Logs").join(IDENTIFIER));
-    #[cfg(not(target_os = "macos"))]
-    let dir = dirs::data_local_dir().map(|dir| dir.join(IDENTIFIER).join("logs"));
-    dir
+    let os = HostOs::current();
+    match os {
+        HostOs::MacOs => logs_dir_in(os, dirs::home_dir(), None),
+        HostOs::Windows | HostOs::Linux => logs_dir_in(os, None, dirs::data_local_dir()),
+    }
 }
 
 /// Directories used by one MCP server process.
@@ -91,5 +129,61 @@ mod tests {
         let overridden = Dirs::resolve(Some(Path::new("/tmp/x"))).expect("dirs");
         assert_eq!(overridden.logs, Path::new("/tmp/x").join("logs"));
         assert_eq!(overridden.audit_file(), Path::new("/tmp/x").join("logs").join(AUDIT_FILE));
+    }
+
+    #[test]
+    fn host_os_is_the_compiled_target() {
+        #[cfg(target_os = "macos")]
+        assert_eq!(HostOs::current(), HostOs::MacOs);
+        #[cfg(windows)]
+        assert_eq!(HostOs::current(), HostOs::Windows);
+        #[cfg(target_os = "linux")]
+        assert_eq!(HostOs::current(), HostOs::Linux);
+    }
+
+    /// Tauri's `app_local_data_dir` and `app_log_dir` on every desktop system, with the base
+    /// folders `dirs` would return there (Linux: `$XDG_DATA_HOME`, else `~/.local/share`).
+    #[test]
+    fn directories_per_system() {
+        let home = PathBuf::from("/home/ana");
+        let xdg = home.join(".local/share");
+        let data = data_dir_in(Some(xdg.clone())).expect("data");
+        assert_eq!(data, PathBuf::from("/home/ana/.local/share/com.mboxviewer.viewer"));
+        assert_eq!(
+            logs_dir_in(HostOs::Linux, Some(home.clone()), Some(xdg.clone())),
+            Some(PathBuf::from("/home/ana/.local/share/com.mboxviewer.viewer/logs"))
+        );
+        // A custom XDG_DATA_HOME moves both, the home directory plays no part.
+        let custom = PathBuf::from("/data/xdg");
+        assert_eq!(
+            logs_dir_in(HostOs::Linux, None, Some(custom.clone())),
+            Some(custom.join(IDENTIFIER).join("logs"))
+        );
+        assert_eq!(
+            logs_dir_in(HostOs::MacOs, Some(PathBuf::from("/Users/ana")), Some(xdg.clone())),
+            Some(PathBuf::from("/Users/ana/Library/Logs/com.mboxviewer.viewer"))
+        );
+        let local = PathBuf::from(r"C:\Users\ana\AppData\Local");
+        assert_eq!(
+            logs_dir_in(HostOs::Windows, Some(home.clone()), Some(local.clone())),
+            Some(local.join(IDENTIFIER).join("logs"))
+        );
+        assert_eq!(logs_dir_in(HostOs::Linux, Some(home), None), None);
+        assert_eq!(logs_dir_in(HostOs::MacOs, None, Some(xdg)), None);
+        assert_eq!(data_dir_in(None), None);
+    }
+
+    /// On Linux, the base folder is the XDG data directory, as Tauri resolves it: the defaults
+    /// are checked against the environment without changing it.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn linux_directories_follow_xdg() {
+        let base = std::env::var_os("XDG_DATA_HOME")
+            .map(PathBuf::from)
+            .filter(|dir| dir.is_absolute())
+            .or_else(|| dirs::home_dir().map(|home| home.join(".local/share")))
+            .expect("base");
+        assert_eq!(default_data_dir(), Some(base.join(IDENTIFIER)));
+        assert_eq!(default_logs_dir(), Some(base.join(IDENTIFIER).join("logs")));
     }
 }

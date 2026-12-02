@@ -9,7 +9,7 @@
     "fr": "Mbox Viewer affichant une boîte de réception avec un message ouvert"
   },
   "llms": {
-    "summary": "Mbox Viewer is a free, open source desktop app for macOS and Windows that opens, searches and sorts mbox files on your computer. It also imports .eml files, Apple Mail .emlx files and folders of them into an mbox copy. It never modifies your mail files, sends nothing over the Internet and includes a local MCP server that AI agents can use.",
+    "summary": "Mbox Viewer is a free, open source desktop app for macOS, Windows and Linux that opens, searches and sorts mbox files on your computer. It also imports .eml files, Apple Mail .emlx files and folders of them into an mbox copy. It never modifies your mail files, sends nothing over the Internet and includes a local MCP server that AI agents can use.",
     "details": "The documentation below covers installation, opening archives from Gmail Takeout, Thunderbird and Apple Mail, opening .eml files and folders, the search operators, tags and virtual folders, the reading pane, the MCP server for AI agents, settings and troubleshooting. Each page ends with a list of frequently asked questions. A French version of every page lives under /fr/docs/."
   },
   "strings": {
@@ -43,7 +43,7 @@
       "hubTitle": "Mbox Viewer documentation",
       "hubTitleTag": "Mbox Viewer documentation",
       "hubDescription": "These guides explain how to install Mbox Viewer, open and search mbox files, sort messages and connect an AI agent over MCP.",
-      "hubIntro": "This documentation explains how to install Mbox Viewer on macOS and Windows and how to open an mbox file. It also shows how to search the archive, sort messages with tags and virtual folders, and connect an AI agent through the local MCP server. Every page ends with answers to the questions people ask most often.",
+      "hubIntro": "This documentation explains how to install Mbox Viewer on macOS, Windows and Linux and how to open an mbox file. It also shows how to search the archive, sort messages with tags and virtual folders, and connect an AI agent through the local MCP server. Every page ends with answers to the questions people ask most often.",
       "titleSuffix": " | Mbox Viewer",
       "months": ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
     },
@@ -77,7 +77,7 @@
       "hubTitle": "Documentation de Mbox Viewer",
       "hubTitleTag": "Documentation de Mbox Viewer",
       "hubDescription": "Ces guides expliquent comment installer Mbox Viewer, ouvrir et fouiller vos fichiers mbox, classer vos messages et brancher un agent IA par MCP.",
-      "hubIntro": "Cette documentation explique comment installer Mbox Viewer sur macOS et Windows, puis comment ouvrir un fichier mbox. Elle montre aussi comment chercher dans l'archive, classer les messages avec des tags et des dossiers virtuels, et brancher un agent IA sur le serveur MCP local. Chaque page se termine par les réponses aux questions les plus fréquentes.",
+      "hubIntro": "Cette documentation explique comment installer Mbox Viewer sur macOS, Windows et Linux, puis comment ouvrir un fichier mbox. Elle montre aussi comment chercher dans l'archive, classer les messages avec des tags et des dossiers virtuels, et brancher un agent IA sur le serveur MCP local. Chaque page se termine par les réponses aux questions les plus fréquentes.",
       "titleSuffix": " | Mbox Viewer",
       "months": ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"]
     }

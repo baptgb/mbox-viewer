@@ -143,7 +143,7 @@
       "name": "Does Mbox Viewer support Linux?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "No. The releases contain a macOS installer and a Windows x64 installer only. Building from source on Linux is not documented or tested."
+        "text": "Yes. Since version 0.5.1, each release offers an AppImage and a .deb package for x86_64. There is no ARM build for Linux, and the Linux files are not signed."
       }
     },
     {
@@ -167,7 +167,7 @@
       "name": "Why is the app not signed?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "The builds have no Apple Developer ID and no Windows Authenticode certificate. macOS and Windows therefore warn on the first launch, and the install pages explain how to allow the app once."
+        "text": "The builds have no Apple Developer ID and no Windows Authenticode certificate, and the Linux files carry no GPG signature. macOS and Windows therefore warn on the first launch, and the install pages explain how to allow the app once."
       }
     }
   ]
@@ -208,6 +208,7 @@
       <ul aria-labelledby="nav-getting-started">
         <li><a href="../../docs/getting-started/install-macos.html">Install Mbox Viewer on macOS</a></li>
         <li><a href="../../docs/getting-started/install-windows.html">Install Mbox Viewer on Windows</a></li>
+        <li><a href="../../docs/getting-started/install-linux.html">Install Mbox Viewer on Linux</a></li>
         <li><a href="../../docs/getting-started/open-your-first-mbox.html">Open your first mbox</a></li>
         <li><a href="../../docs/getting-started/export-from-gmail.html">Export your mail from Gmail with Takeout</a></li>
         <li><a href="../../docs/getting-started/export-from-thunderbird.html">Export from Thunderbird</a></li>
@@ -280,6 +281,7 @@
         <li><a href="../../docs/about/limits.html" aria-current="page">Limits and known issues</a></li>
         <li><a href="../../docs/about/changelog.html">Changelog and releases</a></li>
         <li><a href="../../docs/about/build-from-source.html">Build from source</a></li>
+        <li><a href="../../docs/about/command-line.html">Command line</a></li>
       </ul>
     </div>
   </nav>
@@ -299,8 +301,8 @@ issues and their workarounds.</p>
 <h2 id="what-can-mbox-viewer-do-and-what-is-out-of-scope">What can Mbox Viewer do, and what is out of scope?</h2>
 <p>The app opens, searches and sorts <code>.mbox</code> and <code>.mbx</code> files. It also imports <code>.eml</code> and <code>.emlx</code>
 files and folders of them into an mbox copy, as described in
-<a href="../../docs/getting-started/open-eml-files-and-folders.html">Open .eml files and folders</a>. It runs on macOS 10.15 Catalina or later
-and on Windows 10 and 11 in their x64 editions. The interface is available in English and French.</p>
+<a href="../../docs/getting-started/open-eml-files-and-folders.html">Open .eml files and folders</a>. It runs on macOS 10.15 Catalina or later,
+on Windows 10 and 11 in their x64 editions and on x86_64 Linux with WebKitGTK 4.1. The interface is available in English and French.</p>
 <p>Some features are out of scope on purpose. Mbox Viewer does not:</p>
 <ul>
 <li>send, reply to or forward mail;</li>
@@ -477,6 +479,14 @@ parameter range.</p>
 <td>Click <strong>More info</strong>, then <strong>Run anyway</strong>.</td>
 </tr>
 <tr>
+<td>The Linux AppImage does not start, or asks for <code>libfuse.so.2</code>.</td>
+<td>Run <code>chmod +x</code> on the file and install the FUSE 2 library, as <a href="../../docs/getting-started/install-linux.html">Install on Linux</a> shows.</td>
+</tr>
+<tr>
+<td>An AppImage runs from a temporary mount point on Linux.</td>
+<td>Keep the <code>.AppImage</code> file at a fixed path. AI agents start that file.</td>
+</tr>
+<tr>
 <td>An app started from the disk image or from Downloads runs from a temporary path on macOS.</td>
 <td>Move it to Applications before you configure an AI agent.</td>
 </tr>
@@ -541,7 +551,7 @@ limit that blocks your work, describe your case in a discussion.
       </details>
       <details>
         <summary>Does Mbox Viewer support Linux?</summary>
-        <div class="faq-answer"><p>No. The releases contain a macOS installer and a Windows x64 installer only. Building from source on Linux is not documented or tested.</p></div>
+        <div class="faq-answer"><p>Yes. Since version 0.5.1, each release offers an AppImage and a <code>.deb</code> package for x86_64. There is no ARM build for Linux, and the Linux files are not signed.</p></div>
       </details>
       <details>
         <summary>Can Mbox Viewer send or reply to emails?</summary>
@@ -553,7 +563,7 @@ limit that blocks your work, describe your case in a discussion.
       </details>
       <details>
         <summary>Why is the app not signed?</summary>
-        <div class="faq-answer"><p>The builds have no Apple Developer ID and no Windows Authenticode certificate. macOS and Windows therefore warn on the first launch, and the install pages explain how to allow the app once.</p></div>
+        <div class="faq-answer"><p>The builds have no Apple Developer ID and no Windows Authenticode certificate, and the Linux files carry no GPG signature. macOS and Windows therefore warn on the first launch, and the install pages explain how to allow the app once.</p></div>
       </details>
       </div>
     </section>
@@ -583,7 +593,7 @@ limit that blocks your work, describe your case in a discussion.
       <li><a href="https://github.com/baptgb/mbox-viewer/blob/main/LICENSE">MIT license</a></li>
       <li><a href="../../fr/docs/about/limits.html" hreflang="fr" lang="fr">Version française</a></li>
     </ul>
-    <p>Mbox Viewer <span data-version>0.5.0</span> is free and open source.</p>
+    <p>Mbox Viewer <span data-version>0.5.1</span> is free and open source.</p>
   </div>
 </footer>
 <script src="../../docs/docs.js" defer></script>

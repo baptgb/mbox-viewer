@@ -139,10 +139,10 @@ function shellQuote(s: string): string {
   return `'${s.replace(/'/g, "'\\''")}'`;
 }
 
-/** Backend rule (macOS) for `McpConfigSnippets.executable_warning`. */
+/** Backend rule (macOS and Linux) for `McpConfigSnippets.executable_warning`. */
 function executableWarning(exe: string): McpExecutableWarning | null {
   if (exe.includes("/AppTranslocation/")) return "translocated";
-  if (exe.startsWith("/Volumes/")) return "removable_volume";
+  if (["/Volumes/", "/media/", "/run/media/"].some((root) => exe.startsWith(root))) return "removable_volume";
   return null;
 }
 

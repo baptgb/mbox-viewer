@@ -151,7 +151,7 @@
       "name": "Where does Mbox Viewer put the attachments I open?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Mbox Viewer writes them to a mbox-viewer-attachments folder in the system temporary folder. On Windows that is %TEMP%\\mbox-viewer-attachments\\. The app deletes this folder the next time it starts."
+        "text": "Mbox Viewer writes them to a mbox-viewer-attachments folder in the system temporary folder. On Windows that is %TEMP%\\mbox-viewer-attachments\\. On Linux the app uses $XDG_RUNTIME_DIR/com.mboxviewer.viewer/attachments/, which only your account can read. The app deletes this folder the next time it starts."
       }
     },
     {
@@ -208,6 +208,7 @@
       <ul aria-labelledby="nav-getting-started">
         <li><a href="../../docs/getting-started/install-macos.html">Install Mbox Viewer on macOS</a></li>
         <li><a href="../../docs/getting-started/install-windows.html">Install Mbox Viewer on Windows</a></li>
+        <li><a href="../../docs/getting-started/install-linux.html">Install Mbox Viewer on Linux</a></li>
         <li><a href="../../docs/getting-started/open-your-first-mbox.html">Open your first mbox</a></li>
         <li><a href="../../docs/getting-started/export-from-gmail.html">Export your mail from Gmail with Takeout</a></li>
         <li><a href="../../docs/getting-started/export-from-thunderbird.html">Export from Thunderbird</a></li>
@@ -280,6 +281,7 @@
         <li><a href="../../docs/about/limits.html">Limits and known issues</a></li>
         <li><a href="../../docs/about/changelog.html">Changelog and releases</a></li>
         <li><a href="../../docs/about/build-from-source.html">Build from source</a></li>
+        <li><a href="../../docs/about/command-line.html">Command line</a></li>
       </ul>
     </div>
   </nav>
@@ -330,6 +332,10 @@ quarantine attribute and Windows gets the Mark-of-the-Web.</li>
 <tr>
 <td>Windows</td>
 <td><code>%TEMP%\mbox-viewer-attachments\</code></td>
+</tr>
+<tr>
+<td>Linux</td>
+<td><code>$XDG_RUNTIME_DIR/com.mboxviewer.viewer/attachments/</code>, a folder that only your account can read</td>
 </tr>
 </tbody></table>
 </div>
@@ -458,7 +464,7 @@ write one attachment into the <strong>Export directory for attachments</strong> 
       </details>
       <details>
         <summary>Where does Mbox Viewer put the attachments I open?</summary>
-        <div class="faq-answer"><p>Mbox Viewer writes them to a <code>mbox-viewer-attachments</code> folder in the system temporary folder. On Windows that is <code>%TEMP%\mbox-viewer-attachments\</code>. The app deletes this folder the next time it starts.</p></div>
+        <div class="faq-answer"><p>Mbox Viewer writes them to a <code>mbox-viewer-attachments</code> folder in the system temporary folder. On Windows that is <code>%TEMP%\mbox-viewer-attachments\</code>. On Linux the app uses <code>$XDG_RUNTIME_DIR/com.mboxviewer.viewer/attachments/</code>, which only your account can read. The app deletes this folder the next time it starts.</p></div>
       </details>
       <details>
         <summary>Why is an image in the body missing from the attachment list?</summary>
@@ -494,7 +500,7 @@ write one attachment into the <strong>Export directory for attachments</strong> 
       <li><a href="https://github.com/baptgb/mbox-viewer/blob/main/LICENSE">MIT license</a></li>
       <li><a href="../../fr/docs/reading/attachments.html" hreflang="fr" lang="fr">Version française</a></li>
     </ul>
-    <p>Mbox Viewer <span data-version>0.5.0</span> is free and open source.</p>
+    <p>Mbox Viewer <span data-version>0.5.1</span> is free and open source.</p>
   </div>
 </footer>
 <script src="../../docs/docs.js" defer></script>

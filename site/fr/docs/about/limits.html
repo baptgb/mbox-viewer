@@ -143,7 +143,7 @@
       "name": "Mbox Viewer fonctionne-t-il sous Linux ?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Non. Les versions publiées contiennent seulement un installateur macOS et un installateur Windows x64. La compilation sous Linux n'est ni documentée ni testée."
+        "text": "Oui. Depuis la version 0.5.1, chaque version publiée propose une AppImage et un paquet .deb pour x86_64. Il n'existe pas de version ARM pour Linux, et les fichiers Linux ne sont pas signés."
       }
     },
     {
@@ -167,7 +167,7 @@
       "name": "Pourquoi l'application n'est-elle pas signée ?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Les versions publiées n'ont ni Developer ID d'Apple ni certificat Authenticode de Windows. macOS et Windows affichent donc un avertissement au premier lancement, et les pages d'installation expliquent comment autoriser l'application une fois."
+        "text": "Les versions publiées n'ont ni Developer ID d'Apple ni certificat Authenticode de Windows, et les fichiers Linux ne portent aucune signature GPG. macOS et Windows affichent donc un avertissement au premier lancement, et les pages d'installation expliquent comment autoriser l'application une fois."
       }
     }
   ]
@@ -208,6 +208,7 @@
       <ul aria-labelledby="nav-getting-started">
         <li><a href="../../../fr/docs/getting-started/install-macos.html">Installer Mbox Viewer sur macOS</a></li>
         <li><a href="../../../fr/docs/getting-started/install-windows.html">Installer Mbox Viewer sur Windows</a></li>
+        <li><a href="../../../fr/docs/getting-started/install-linux.html">Installer Mbox Viewer sur Linux</a></li>
         <li><a href="../../../fr/docs/getting-started/open-your-first-mbox.html">Ouvrir votre premier fichier mbox</a></li>
         <li><a href="../../../fr/docs/getting-started/export-from-gmail.html">Exporter vos e-mails Gmail avec Google Takeout</a></li>
         <li><a href="../../../fr/docs/getting-started/export-from-thunderbird.html">Exporter depuis Thunderbird</a></li>
@@ -280,6 +281,7 @@
         <li><a href="../../../fr/docs/about/limits.html" aria-current="page">Limites et problèmes connus</a></li>
         <li><a href="../../../fr/docs/about/changelog.html">Journal des modifications et versions</a></li>
         <li><a href="../../../fr/docs/about/build-from-source.html">Compiler depuis les sources</a></li>
+        <li><a href="../../../fr/docs/about/command-line.html">Ligne de commande</a></li>
       </ul>
     </div>
   </nav>
@@ -301,7 +303,8 @@ la façon de les contourner.</p>
 <p>L&#39;application ouvre, cherche et classe les fichiers <code>.mbox</code> et <code>.mbx</code>. Elle importe aussi dans une
 copie mbox les fichiers <code>.eml</code> et <code>.emlx</code> et les dossiers qui en contiennent, comme l&#39;explique la
 page <a href="../../../fr/docs/getting-started/open-eml-files-and-folders.html">Ouvrir des fichiers .eml et des dossiers</a>. Elle fonctionne sur
-macOS 10.15 Catalina ou plus récent et sur Windows 10 et 11 en version x64. L&#39;interface existe en
+macOS 10.15 Catalina ou plus récent, sur Windows 10 et 11 en version x64 et sur Linux x86_64 avec
+WebKitGTK 4.1. L&#39;interface existe en
 anglais et en français.</p>
 <p>Ces fonctions sont volontairement exclues :</p>
 <ul>
@@ -483,6 +486,14 @@ plage de chaque paramètre.</p>
 <td>Cliquez sur <strong>Informations complémentaires</strong>, puis sur <strong>Exécuter quand même</strong>.</td>
 </tr>
 <tr>
+<td>L&#39;AppImage Linux ne démarre pas, ou réclame <code>libfuse.so.2</code>.</td>
+<td>Lancez <code>chmod +x</code> sur le fichier et installez la bibliothèque FUSE 2, comme le montre <a href="../../../fr/docs/getting-started/install-linux.html">Installer sur Linux</a>.</td>
+</tr>
+<tr>
+<td>Sous Linux, une AppImage tourne depuis un point de montage temporaire.</td>
+<td>Gardez le fichier <code>.AppImage</code> à un emplacement fixe. Les agents IA lancent ce fichier.</td>
+</tr>
+<tr>
 <td>Sur macOS, une application lancée depuis l&#39;image disque ou depuis Téléchargements tourne depuis un chemin temporaire.</td>
 <td>Déplacez-la dans Applications avant de configurer un agent IA.</td>
 </tr>
@@ -547,7 +558,7 @@ une limite bloque votre travail, décrivez votre cas dans une discussion. La pag
       </details>
       <details>
         <summary>Mbox Viewer fonctionne-t-il sous Linux ?</summary>
-        <div class="faq-answer"><p>Non. Les versions publiées contiennent seulement un installateur macOS et un installateur Windows x64. La compilation sous Linux n&#39;est ni documentée ni testée.</p></div>
+        <div class="faq-answer"><p>Oui. Depuis la version 0.5.1, chaque version publiée propose une AppImage et un paquet <code>.deb</code> pour x86_64. Il n&#39;existe pas de version ARM pour Linux, et les fichiers Linux ne sont pas signés.</p></div>
       </details>
       <details>
         <summary>Mbox Viewer peut-il envoyer des e-mails ou y répondre ?</summary>
@@ -559,7 +570,7 @@ une limite bloque votre travail, décrivez votre cas dans une discussion. La pag
       </details>
       <details>
         <summary>Pourquoi l'application n'est-elle pas signée ?</summary>
-        <div class="faq-answer"><p>Les versions publiées n&#39;ont ni Developer ID d&#39;Apple ni certificat Authenticode de Windows. macOS et Windows affichent donc un avertissement au premier lancement, et les pages d&#39;installation expliquent comment autoriser l&#39;application une fois.</p></div>
+        <div class="faq-answer"><p>Les versions publiées n&#39;ont ni Developer ID d&#39;Apple ni certificat Authenticode de Windows, et les fichiers Linux ne portent aucune signature GPG. macOS et Windows affichent donc un avertissement au premier lancement, et les pages d&#39;installation expliquent comment autoriser l&#39;application une fois.</p></div>
       </details>
       </div>
     </section>
@@ -589,7 +600,7 @@ une limite bloque votre travail, décrivez votre cas dans une discussion. La pag
       <li><a href="https://github.com/baptgb/mbox-viewer/blob/main/LICENSE">Licence MIT</a></li>
       <li><a href="../../../docs/about/limits.html" hreflang="en" lang="en">English version</a></li>
     </ul>
-    <p>Mbox Viewer <span data-version>0.5.0</span> est gratuit et open source.</p>
+    <p>Mbox Viewer <span data-version>0.5.1</span> est gratuit et open source.</p>
   </div>
 </footer>
 <script src="../../../docs/docs.js" defer></script>

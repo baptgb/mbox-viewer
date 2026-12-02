@@ -110,8 +110,8 @@ impl ErrorCode {
             ErrorCode::BundleTemporaryLocation => (
                 "bundle_temporary_location",
                 "Mbox Viewer is running from a quarantined download, a disk image or an external \
-                 disk: move it to the Applications folder and open it from there before \
-                 exporting the Claude Desktop extension",
+                 disk: move it to the Applications folder (on Linux, to a folder in your home \
+                 folder) and open it from there before exporting the Claude Desktop extension",
             ),
             ErrorCode::NoMailFilesInFolder => (
                 "no_mail_files_in_folder",

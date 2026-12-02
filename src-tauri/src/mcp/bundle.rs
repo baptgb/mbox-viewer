@@ -61,11 +61,12 @@ const COMMAND: &str = "${__dirname}/server/mbox-viewer";
 const COMMAND_WIN32: &str = "${__dirname}/server/mbox-viewer.exe";
 const TOKEN_PLACEHOLDER: &str = "${user_config.token}";
 
-/// Platform a bundle is built for (the app ships for macOS and Windows only).
+/// Platform a bundle is built for (the app ships for macOS, Windows and Linux).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum BundlePlatform {
     Darwin,
     Win32,
+    Linux,
 }
 
 impl BundlePlatform {
@@ -73,6 +74,8 @@ impl BundlePlatform {
     pub fn current() -> Self {
         if cfg!(windows) {
             BundlePlatform::Win32
+        } else if cfg!(target_os = "linux") {
+            BundlePlatform::Linux
         } else {
             BundlePlatform::Darwin
         }
@@ -83,13 +86,14 @@ impl BundlePlatform {
         match self {
             BundlePlatform::Darwin => "darwin",
             BundlePlatform::Win32 => "win32",
+            BundlePlatform::Linux => "linux",
         }
     }
 
     /// Zip entry of the server executable (`server.entry_point`).
     pub fn server_entry(self) -> &'static str {
         match self {
-            BundlePlatform::Darwin => "server/mbox-viewer",
+            BundlePlatform::Darwin | BundlePlatform::Linux => "server/mbox-viewer",
             BundlePlatform::Win32 => "server/mbox-viewer.exe",
         }
     }
@@ -281,7 +285,8 @@ pub fn manifest_json(version: &str, platform: BundlePlatform) -> String {
 
 /// `Some(bundle_temporary_location)` when `exe` runs from a location the export refuses:
 /// translocated by Gatekeeper or on a mounted volume (a disk image or an external disk: the path
-/// cannot tell them apart; the message names both). Development builds and
+/// cannot tell them apart; the message names both), or on Linux removable media (`/media/`,
+/// `/run/media/`). Development builds and
 /// Windows paths that cannot be quoted in a command line are fine inside a bundle.
 pub fn location_error(exe: &Path, platform: snippets::Platform) -> Option<AppError> {
     let exe = exe.to_string_lossy();
@@ -314,12 +319,13 @@ pub fn parse_export_args(args: &[String]) -> Option<std::result::Result<PathBuf,
     })
 }
 
-/// CLI mode: writes the bundle of the running executable to `dest`, prints its absolute path on
-/// stdout. Returns the exit code (0, or 2 with a message on stderr).
+/// CLI mode: writes the bundle of the running executable to `dest` (the AppImage file when it
+/// runs from one, see [`snippets::client_executable`]), prints its absolute path on stdout.
+/// Returns the exit code (0, or 2 with a message on stderr).
 pub fn run_export(dest: &Path) -> i32 {
     super::attach_parent_console();
-    let exe = match std::env::current_exe() {
-        Ok(exe) => crate::state::canonical_path(&exe).unwrap_or(exe),
+    let exe = match snippets::client_executable() {
+        Ok(exe) => exe,
         Err(e) => return export_error(&format!("cannot locate the running executable: {e}")),
     };
     match write_bundle(dest, &exe, env!("CARGO_PKG_VERSION"), BundlePlatform::current()) {
@@ -613,7 +619,7 @@ mod tests {
 
     #[test]
     fn manifest_follows_the_contract() {
-        for platform in [BundlePlatform::Darwin, BundlePlatform::Win32] {
+        for platform in [BundlePlatform::Darwin, BundlePlatform::Win32, BundlePlatform::Linux] {
             let m = manifest(platform);
             assert_eq!(
                 keys(&m),
@@ -671,6 +677,68 @@ mod tests {
         assert_eq!(BundlePlatform::Darwin.name(), "darwin");
         assert_eq!(BundlePlatform::Win32.name(), "win32");
         assert_eq!(BundlePlatform::Win32.server_entry(), "server/mbox-viewer.exe");
+        assert_eq!(BundlePlatform::Linux.name(), "linux");
+        assert_eq!(BundlePlatform::Linux.server_entry(), "server/mbox-viewer");
+    }
+
+    #[test]
+    fn the_linux_manifest_runs_the_bare_executable() {
+        // Linux takes the default command (no override), like macOS, and declares only itself.
+        let m = manifest(BundlePlatform::Linux);
+        assert_eq!(m["server"]["entry_point"], "server/mbox-viewer");
+        assert_eq!(m["server"]["mcp_config"]["command"], "${__dirname}/server/mbox-viewer");
+        assert_eq!(m["compatibility"]["platforms"], json!(["linux"]));
+        let current = BundlePlatform::current();
+        #[cfg(target_os = "linux")]
+        assert_eq!(current, BundlePlatform::Linux);
+        #[cfg(target_os = "macos")]
+        assert_eq!(current, BundlePlatform::Darwin);
+        #[cfg(windows)]
+        assert_eq!(current, BundlePlatform::Win32);
+        let _ = current;
+    }
+
+    /// Linux packages (v0.5.1): the AppImage and the .deb are built next to the macOS and
+    /// Windows bundles, the `.mbox` association is shared, and the .deb does not repeat the
+    /// WebKitGTK and GTK dependencies that the Tauri CLI always adds (`libwebkit2gtk-4.1-0`,
+    /// `libgtk-3-0`).
+    #[test]
+    fn linux_packages_are_configured() {
+        let conf: Value =
+            serde_json::from_str(include_str!("../../tauri.conf.json")).expect("tauri.conf.json");
+        let bundle = &conf["bundle"];
+        let targets: Vec<&str> = bundle["targets"]
+            .as_array()
+            .expect("targets")
+            .iter()
+            .filter_map(Value::as_str)
+            .collect();
+        for target in ["app", "dmg", "nsis", "appimage", "deb"] {
+            assert!(targets.contains(&target), "{target} missing from {targets:?}");
+        }
+        assert!(bundle["category"].as_str().is_some_and(|c| !c.is_empty()));
+        assert!(bundle["shortDescription"].as_str().is_some_and(|d| !d.is_empty()));
+        assert!(bundle["longDescription"].as_str().is_some_and(|d| !d.is_empty()));
+        let association = &bundle["fileAssociations"][0];
+        assert_eq!(association["ext"], json!(["mbox"]));
+        assert_eq!(association["mimeType"], "application/mbox");
+        let deb = &bundle["linux"]["deb"];
+        assert_eq!(deb["section"], "mail");
+        let depends: Vec<&str> = deb["depends"]
+            .as_array()
+            .expect("deb depends")
+            .iter()
+            .filter_map(Value::as_str)
+            .collect();
+        assert!(depends.contains(&"xdg-utils"), "{depends:?}");
+        for added_by_tauri in ["libwebkit2gtk-4.1-0", "libgtk-3-0"] {
+            assert!(!depends.contains(&added_by_tauri), "{added_by_tauri} would be listed twice");
+        }
+        // The PNG icons the Linux bundlers install exist.
+        for icon in bundle["icon"].as_array().expect("icons").iter().filter_map(Value::as_str) {
+            let path = Path::new(env!("CARGO_MANIFEST_DIR")).join(icon);
+            assert!(path.is_file(), "{}", path.display());
+        }
     }
 
     #[test]
@@ -736,7 +804,7 @@ mod tests {
         let (exe, bytes) = fake_exe(tmp.path());
         let out = tmp.path().join("out");
         std::fs::create_dir(&out).expect("out");
-        for platform in [BundlePlatform::Darwin, BundlePlatform::Win32] {
+        for platform in [BundlePlatform::Darwin, BundlePlatform::Win32, BundlePlatform::Linux] {
             let dest = out.join(format!("{}.mcpb", platform.name()));
             let report = write_bundle(&dest, &exe, VERSION, platform).expect("written");
             assert_eq!(report.path, crate::state::canonical_path(&dest).expect("canonical"));
@@ -758,7 +826,7 @@ mod tests {
             assert_eq!(String::from_utf8_lossy(manifest), manifest_json(VERSION, platform));
         }
         // No temporary file left behind.
-        assert_eq!(dir_names(&out), vec!["darwin.mcpb".to_string(), "win32.mcpb".to_string()]);
+        assert_eq!(dir_names(&out), sorted(&["darwin.mcpb", "linux.mcpb", "win32.mcpb"]));
     }
 
     #[test]

@@ -66,6 +66,13 @@
     },
     {
       "@type": "TechArticle",
+      "headline": "Install Mbox Viewer on Linux",
+      "description": "Install Mbox Viewer on Linux (x86_64) from the AppImage or the .deb package, make the AppImage executable and find where the app keeps its data.",
+      "url": "https://baptgb.github.io/mbox-viewer/docs/getting-started/install-linux.html",
+      "dateModified": "2026-12-02"
+    },
+    {
+      "@type": "TechArticle",
       "headline": "Open your first mbox",
       "description": "Open an .mbox file in Mbox Viewer, follow the one-time indexing, and learn what the sidebar shows when the mailbox is ready to search.",
       "url": "https://baptgb.github.io/mbox-viewer/docs/getting-started/open-your-first-mbox.html",
@@ -102,7 +109,7 @@
     {
       "@type": "TechArticle",
       "headline": "Where your data lives",
-      "description": "Mbox Viewer writes its indexes, imports, tags and logs to two folders. This page gives their paths on macOS and Windows and says what to back up.",
+      "description": "Mbox Viewer writes its indexes, imports, tags and logs to two folders. This page gives their paths on macOS, Windows and Linux and says what to back up.",
       "url": "https://baptgb.github.io/mbox-viewer/docs/getting-started/where-your-data-lives.html",
       "dateModified": "2026-12-02"
     },
@@ -263,7 +270,7 @@
     {
       "@type": "TechArticle",
       "headline": "The app does not open",
-      "description": "Mbox Viewer is unsigned, so macOS and Windows block its first launch. This page lists each launch symptom and the exact fix for it.",
+      "description": "Mbox Viewer is unsigned, so macOS and Windows block its first launch, and the Linux AppImage needs FUSE. This page gives the fix for each symptom.",
       "url": "https://baptgb.github.io/mbox-viewer/docs/troubleshooting/app-does-not-open.html",
       "dateModified": "2026-12-02"
     },
@@ -319,8 +326,15 @@
     {
       "@type": "TechArticle",
       "headline": "Build from source",
-      "description": "Build Mbox Viewer from its source code with Node 22, Rust and Tauri 2, run the tests, and produce the macOS and Windows installers.",
+      "description": "Build Mbox Viewer from its source code with Node 22, Rust and Tauri 2, run the tests, and produce the macOS, Windows and Linux installers.",
       "url": "https://baptgb.github.io/mbox-viewer/docs/about/build-from-source.html",
+      "dateModified": "2026-12-02"
+    },
+    {
+      "@type": "TechArticle",
+      "headline": "Command line",
+      "description": "List and search the mailboxes indexed by Mbox Viewer from a terminal, read a message or a thread and print JSON. This page documents every flag and exit code.",
+      "url": "https://baptgb.github.io/mbox-viewer/docs/about/command-line.html",
       "dateModified": "2026-12-02"
     }
   ]
@@ -381,6 +395,7 @@
       <ul aria-labelledby="nav-getting-started">
         <li><a href="../docs/getting-started/install-macos.html">Install Mbox Viewer on macOS</a></li>
         <li><a href="../docs/getting-started/install-windows.html">Install Mbox Viewer on Windows</a></li>
+        <li><a href="../docs/getting-started/install-linux.html">Install Mbox Viewer on Linux</a></li>
         <li><a href="../docs/getting-started/open-your-first-mbox.html">Open your first mbox</a></li>
         <li><a href="../docs/getting-started/export-from-gmail.html">Export your mail from Gmail with Takeout</a></li>
         <li><a href="../docs/getting-started/export-from-thunderbird.html">Export from Thunderbird</a></li>
@@ -453,6 +468,7 @@
         <li><a href="../docs/about/limits.html">Limits and known issues</a></li>
         <li><a href="../docs/about/changelog.html">Changelog and releases</a></li>
         <li><a href="../docs/about/build-from-source.html">Build from source</a></li>
+        <li><a href="../docs/about/command-line.html">Command line</a></li>
       </ul>
     </div>
   </nav>
@@ -460,19 +476,20 @@
     <nav class="breadcrumbs" aria-label="Breadcrumb"><ol><li><a href="../">Home</a></li><li aria-current="page">Documentation</li></ol></nav>
     <article class="doc-article doc-hub">
       <h1>Mbox Viewer documentation</h1>
-      <p class="doc-lede">This documentation explains how to install Mbox Viewer on macOS and Windows and how to open an mbox file. It also shows how to search the archive, sort messages with tags and virtual folders, and connect an AI agent through the local MCP server. Every page ends with answers to the questions people ask most often.</p>
+      <p class="doc-lede">This documentation explains how to install Mbox Viewer on macOS, Windows and Linux and how to open an mbox file. It also shows how to search the archive, sort messages with tags and virtual folders, and connect an AI agent through the local MCP server. Every page ends with answers to the questions people ask most often.</p>
       <section class="doc-hub-section" aria-labelledby="getting-started">
         <h2 id="getting-started">Getting started</h2>
-        <p>These pages explain how to install the app, export your mail to an mbox file and open it. They also cover .eml files and folders.</p>
+        <p>These pages explain how to install the app on macOS, Windows or Linux, export your mail to an mbox file and open it. They also cover .eml files and folders.</p>
         <ul class="doc-cards">
           <li><a href="../docs/getting-started/install-macos.html">Install Mbox Viewer on macOS</a><p>Install Mbox Viewer on macOS 10.15 or later from the .dmg, then clear the Gatekeeper warning on first launch with one Terminal command.</p></li>
           <li><a href="../docs/getting-started/install-windows.html">Install Mbox Viewer on Windows</a><p>Install Mbox Viewer on Windows 10 or 11 (x64) without administrator rights, and get past the SmartScreen warning that the unsigned installer triggers.</p></li>
+          <li><a href="../docs/getting-started/install-linux.html">Install Mbox Viewer on Linux</a><p>Install Mbox Viewer on Linux (x86_64) from the AppImage or the .deb package, make the AppImage executable and find where the app keeps its data.</p></li>
           <li><a href="../docs/getting-started/open-your-first-mbox.html">Open your first mbox</a><p>Open an .mbox file in Mbox Viewer, follow the one-time indexing, and learn what the sidebar shows when the mailbox is ready to search.</p></li>
           <li><a href="../docs/getting-started/export-from-gmail.html">Export your mail from Gmail with Takeout</a><p>Export your Gmail mail as an mbox file with Google Takeout, then open it in Mbox Viewer with its labels, read status, stars and threads.</p></li>
           <li><a href="../docs/getting-started/export-from-thunderbird.html">Export from Thunderbird</a><p>Find the mbox file of a Thunderbird folder in your profile, copy it, add the .mbox extension and open the copy in Mbox Viewer.</p></li>
           <li><a href="../docs/getting-started/export-from-apple-mail.html">Export from Apple Mail</a><p>Export a mailbox from Apple Mail and open its mbox file in Mbox Viewer, or open the .emlx files that Mail keeps for each message directly.</p></li>
           <li><a href="../docs/getting-started/open-eml-files-and-folders.html">Open .eml files and folders</a><p>Open a single .eml or Apple Mail .emlx file, or a whole folder of them. Mbox Viewer imports the messages into an mbox copy and indexes it.</p></li>
-          <li><a href="../docs/getting-started/where-your-data-lives.html">Where your data lives</a><p>Mbox Viewer writes its indexes, imports, tags and logs to two folders. This page gives their paths on macOS and Windows and says what to back up.</p></li>
+          <li><a href="../docs/getting-started/where-your-data-lives.html">Where your data lives</a><p>Mbox Viewer writes its indexes, imports, tags and logs to two folders. This page gives their paths on macOS, Windows and Linux and says what to back up.</p></li>
         </ul>
       </section>
       <section class="doc-hub-section" aria-labelledby="search">
@@ -531,7 +548,7 @@
         <h2 id="troubleshooting">Troubleshooting</h2>
         <p>These pages help when the app does not start, indexing fails or an agent cannot connect.</p>
         <ul class="doc-cards">
-          <li><a href="../docs/troubleshooting/app-does-not-open.html">The app does not open</a><p>Mbox Viewer is unsigned, so macOS and Windows block its first launch. This page lists each launch symptom and the exact fix for it.</p></li>
+          <li><a href="../docs/troubleshooting/app-does-not-open.html">The app does not open</a><p>Mbox Viewer is unsigned, so macOS and Windows block its first launch, and the Linux AppImage needs FUSE. This page gives the fix for each symptom.</p></li>
           <li><a href="../docs/troubleshooting/indexing.html">Indexing problems</a><p>Fix a mailbox stuck in Queued, marked File changed, File not found or Index needs rebuilding, or indexed with fewer messages than expected.</p></li>
           <li><a href="../docs/troubleshooting/search-finds-nothing.html">Search finds nothing</a><p>Find out why a search in Mbox Viewer returns no result or too few, and how to fix the query, the dates, the word forms or the selected mailbox.</p></li>
           <li><a href="../docs/troubleshooting/mcp.html">MCP problems</a><p>Fix an AI agent that cannot reach Mbox Viewer. Each error code of the MCP server is listed with its cause, its fix and the log to read.</p></li>
@@ -540,12 +557,13 @@
       </section>
       <section class="doc-hub-section" aria-labelledby="about">
         <h2 id="about">About</h2>
-        <p>These pages describe privacy, known limits, the changelog and how to build the app from source.</p>
+        <p>These pages describe privacy, known limits, the changelog and the command line. They also explain how to build the app from source.</p>
         <ul class="doc-cards">
           <li><a href="../docs/about/privacy.html">Privacy and offline use</a><p>Mbox Viewer works offline and keeps your mail on your computer. See what it stores, what it blocks and what an AI agent can read.</p></li>
           <li><a href="../docs/about/limits.html">Limits and known issues</a><p>Mbox Viewer 0.5.0 parses the first 64 MiB of a message and adds up to 500,000 results to a folder. This page lists every limit and the known issues.</p></li>
           <li><a href="../docs/about/changelog.html">Changelog and releases</a><p>Find the changelog and the installers of Mbox Viewer, see what each version changed, and install a new version without losing your tags.</p></li>
-          <li><a href="../docs/about/build-from-source.html">Build from source</a><p>Build Mbox Viewer from its source code with Node 22, Rust and Tauri 2, run the tests, and produce the macOS and Windows installers.</p></li>
+          <li><a href="../docs/about/build-from-source.html">Build from source</a><p>Build Mbox Viewer from its source code with Node 22, Rust and Tauri 2, run the tests, and produce the macOS, Windows and Linux installers.</p></li>
+          <li><a href="../docs/about/command-line.html">Command line</a><p>List and search the mailboxes indexed by Mbox Viewer from a terminal, read a message or a thread and print JSON. This page documents every flag and exit code.</p></li>
         </ul>
       </section>
     </article>
@@ -561,7 +579,7 @@
       <li><a href="https://github.com/baptgb/mbox-viewer/blob/main/LICENSE">MIT license</a></li>
       <li><a href="../fr/docs/" hreflang="fr" lang="fr">Version française</a></li>
     </ul>
-    <p>Mbox Viewer <span data-version>0.5.0</span> is free and open source.</p>
+    <p>Mbox Viewer <span data-version>0.5.1</span> is free and open source.</p>
   </div>
 </footer>
 <script src="../docs/docs.js" defer></script>

@@ -7,6 +7,7 @@ updated: 2026-12-02
 related:
   - getting-started/install-macos
   - getting-started/install-windows
+  - getting-started/install-linux
   - getting-started/where-your-data-lives
   - about/limits
 faq:
@@ -17,9 +18,8 @@ faq:
       Changes, Fixes et Good to know. Le fichier est rédigé en anglais.
   - q: Quelle est la dernière version de Mbox Viewer ?
     a: >-
-      La dernière version est la 0.5.0. Elle a été publiée le 2 décembre 2026. Elle ouvre les
-      fichiers `.eml`, les fichiers `.emlx` d'Apple Mail et les dossiers qui en contiennent, et
-      cette documentation la décrit.
+      La dernière version est la 0.5.1. Elle a été publiée le 2 décembre 2026. Elle ajoute des
+      paquets Linux et une ligne de commande en lecture seule, et cette documentation la décrit.
   - q: Mbox Viewer me prévient-il quand une mise à jour sort ?
     a: >-
       Non. L'application ne vérifie pas les mises à jour et n'ouvre aucune connexion réseau
@@ -44,6 +44,11 @@ faq:
       nouveau depuis **Paramètres › Serveur MCP (agents IA)**, puis ouvrez le nouveau fichier. Si
       Claude Desktop redemande le jeton, cliquez sur **Copier le jeton** dans Mbox Viewer et
       collez-le.
+  - q: Quelle version a ajouté Linux et la ligne de commande ?
+    a: >-
+      C'est la version 0.5.1. Chaque version publiée propose désormais une AppImage et un paquet
+      `.deb` pour Linux x86_64, et l'exécutable liste les boîtes mail indexées et y cherche depuis un
+      terminal.
   - q: Quelle version a ajouté la prise en charge des fichiers .eml et des dossiers ?
     a: >-
       C'est la version 0.5.0. Depuis cette version, Mbox Viewer importe un fichier `.eml` ou `.emlx`
@@ -63,19 +68,20 @@ Le journal des modifications de Mbox Viewer est le fichier
 [CHANGELOG.md](https://github.com/baptgb/mbox-viewer/blob/main/CHANGELOG.md) du dépôt GitHub. Il
 est rédigé en anglais. La [page des versions](https://github.com/baptgb/mbox-viewer/releases) propose
 les installateurs de chaque version. Cette page résume les versions publiées et explique comment
-suivre et installer les suivantes. La documentation décrit la version 0.5.0.
+suivre et installer les suivantes. La documentation décrit la version 0.5.1.
 
 ## Où trouver le journal des modifications et les téléchargements ?
 
 | Ressource | Adresse | Contenu |
 |---|---|---|
 | Journal des modifications | [CHANGELOG.md](https://github.com/baptgb/mbox-viewer/blob/main/CHANGELOG.md) | Il décrit chaque changement depuis la 0.2.0 sous les titres New, Changes, Fixes et Good to know. |
-| Versions | [github.com/baptgb/mbox-viewer/releases](https://github.com/baptgb/mbox-viewer/releases) | Chaque version propose le `.dmg` pour macOS et le `-setup.exe` pour Windows. Depuis la 0.4.1, elle propose aussi un paquet `.mcpb` pour macOS et un autre pour Windows. |
+| Versions | [github.com/baptgb/mbox-viewer/releases](https://github.com/baptgb/mbox-viewer/releases) | Chaque version propose le `.dmg` pour macOS et le `-setup.exe` pour Windows. Depuis la 0.4.1, elle propose aussi un paquet `.mcpb` pour macOS et un autre pour Windows. Depuis la 0.5.1, elle ajoute l'`.AppImage` et le paquet `.deb` pour Linux, ainsi qu'un paquet `.mcpb` pour Linux. |
 
 ## Qu'est-ce qui a changé dans chaque version ?
 
 | Version | Date | Principaux changements |
 |---|---|---|
+| 0.5.1 | 2 décembre 2026 | Linux rejoint macOS et Windows avec une AppImage et un paquet `.deb`. Une [ligne de commande](/docs/about/command-line) en lecture seule liste les boîtes mail indexées, y cherche et affiche messages, fils, libellés, tags et dossiers, en texte ou en JSON. |
 | 0.5.0 | 2 décembre 2026 | L'application ouvre les fichiers `.eml`, les fichiers `.emlx` d'Apple Mail et les dossiers qui en contiennent. Elle les importe dans une copie mbox rangée dans son dossier de données, puis indexe cette copie. |
 | 0.4.1 | 2 décembre 2026 | Les Paramètres exportent une extension Claude Desktop sous forme de paquet `.mcpb`. Chaque version publiée joint un paquet pour macOS et un pour Windows. |
 | 0.4.0 | 2 décembre 2026 | Un serveur MCP local permet aux agents IA de chercher dans les boîtes mail que vous partagez. Il est désactivé par défaut et consigne chaque appel dans un journal d'audit. |
@@ -96,14 +102,16 @@ chaque nouvelle version. Vous pouvez aussi consulter la page des versions de tem
 
 1. Téléchargez l'installateur de votre système sur la page des versions.
 2. Sur macOS, ouvrez le `.dmg` et faites glisser Mbox Viewer dans Applications pour remplacer
-   l'ancienne copie. Sur Windows, lancez le fichier `-setup.exe`.
+   l'ancienne copie. Sur Windows, lancez le fichier `-setup.exe`. Sous Linux, installez le nouveau paquet `.deb`
+   avec apt, ou remplacez le fichier AppImage et rendez-le exécutable.
 3. Ouvrez l'application. Une boîte mail dont le format d'index a changé affiche
    **Index à reconstruire**, et l'application la réindexe dès que vous l'ouvrez.
 4. Si vous utilisez l'extension Claude Desktop, exportez-la de nouveau depuis
    **Paramètres › Serveur MCP (agents IA)** et ouvrez le nouveau fichier `.mcpb`.
 
-Les pages [Installer Mbox Viewer sur macOS](/docs/getting-started/install-macos) et
-[Installer Mbox Viewer sur Windows](/docs/getting-started/install-windows) détaillent le premier lancement
+Les pages [Installer Mbox Viewer sur macOS](/docs/getting-started/install-macos),
+[Installer Mbox Viewer sur Windows](/docs/getting-started/install-windows) et
+[Installer Mbox Viewer sur Linux](/docs/getting-started/install-linux) détaillent le premier lancement
 d'une version non signée.
 
 ## Que conserve une mise à jour ?
@@ -112,4 +120,4 @@ Une mise à jour remplace le programme et ne touche pas à vos données. Les deu
 l'application gardent les index, les tags, les dossiers virtuels, les réglages et les journaux.
 Les tags et les dossiers sont rattachés au Message-ID de chaque message, si bien qu'ils survivent à
 la reconstruction de l'index. La page [Où sont stockées vos données](/docs/getting-started/where-your-data-lives)
-donne les chemins sur macOS et sur Windows.
+donne les chemins sur macOS, sur Windows et sous Linux.

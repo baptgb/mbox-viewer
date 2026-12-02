@@ -111,7 +111,7 @@
       "name": "Quelle est la dernière version de Mbox Viewer ?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "La dernière version est la 0.5.0. Elle a été publiée le 2 décembre 2026. Elle ouvre les fichiers .eml, les fichiers .emlx d'Apple Mail et les dossiers qui en contiennent, et cette documentation la décrit."
+        "text": "La dernière version est la 0.5.1. Elle a été publiée le 2 décembre 2026. Elle ajoute des paquets Linux et une ligne de commande en lecture seule, et cette documentation la décrit."
       }
     },
     {
@@ -152,6 +152,14 @@
       "acceptedAnswer": {
         "@type": "Answer",
         "text": "Oui. Le paquet .mcpb contient une copie de l'exécutable de l'application. Exportez-le de nouveau depuis Paramètres › Serveur MCP (agents IA), puis ouvrez le nouveau fichier. Si Claude Desktop redemande le jeton, cliquez sur Copier le jeton dans Mbox Viewer et collez-le."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Quelle version a ajouté Linux et la ligne de commande ?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "C'est la version 0.5.1. Chaque version publiée propose désormais une AppImage et un paquet .deb pour Linux x86_64, et l'exécutable liste les boîtes mail indexées et y cherche depuis un terminal."
       }
     },
     {
@@ -216,6 +224,7 @@
       <ul aria-labelledby="nav-getting-started">
         <li><a href="../../../fr/docs/getting-started/install-macos.html">Installer Mbox Viewer sur macOS</a></li>
         <li><a href="../../../fr/docs/getting-started/install-windows.html">Installer Mbox Viewer sur Windows</a></li>
+        <li><a href="../../../fr/docs/getting-started/install-linux.html">Installer Mbox Viewer sur Linux</a></li>
         <li><a href="../../../fr/docs/getting-started/open-your-first-mbox.html">Ouvrir votre premier fichier mbox</a></li>
         <li><a href="../../../fr/docs/getting-started/export-from-gmail.html">Exporter vos e-mails Gmail avec Google Takeout</a></li>
         <li><a href="../../../fr/docs/getting-started/export-from-thunderbird.html">Exporter depuis Thunderbird</a></li>
@@ -288,6 +297,7 @@
         <li><a href="../../../fr/docs/about/limits.html">Limites et problèmes connus</a></li>
         <li><a href="../../../fr/docs/about/changelog.html" aria-current="page">Journal des modifications et versions</a></li>
         <li><a href="../../../fr/docs/about/build-from-source.html">Compiler depuis les sources</a></li>
+        <li><a href="../../../fr/docs/about/command-line.html">Ligne de commande</a></li>
       </ul>
     </div>
   </nav>
@@ -304,7 +314,7 @@
 <a href="https://github.com/baptgb/mbox-viewer/blob/main/CHANGELOG.md">CHANGELOG.md</a> du dépôt GitHub. Il
 est rédigé en anglais. La <a href="https://github.com/baptgb/mbox-viewer/releases">page des versions</a> propose
 les installateurs de chaque version. Cette page résume les versions publiées et explique comment
-suivre et installer les suivantes. La documentation décrit la version 0.5.0.</p>
+suivre et installer les suivantes. La documentation décrit la version 0.5.1.</p>
 <h2 id="ou-trouver-le-journal-des-modifications-et-les-telechargements">Où trouver le journal des modifications et les téléchargements ?</h2>
 <div class="table-scroll doc-table" tabindex="0" role="region" aria-label="Ressource, Adresse, Contenu">
 <table>
@@ -323,7 +333,7 @@ suivre et installer les suivantes. La documentation décrit la version 0.5.0.</p
 <tr>
 <td>Versions</td>
 <td><a href="https://github.com/baptgb/mbox-viewer/releases">github.com/baptgb/mbox-viewer/releases</a></td>
-<td>Chaque version propose le <code>.dmg</code> pour macOS et le <code>-setup.exe</code> pour Windows. Depuis la 0.4.1, elle propose aussi un paquet <code>.mcpb</code> pour macOS et un autre pour Windows.</td>
+<td>Chaque version propose le <code>.dmg</code> pour macOS et le <code>-setup.exe</code> pour Windows. Depuis la 0.4.1, elle propose aussi un paquet <code>.mcpb</code> pour macOS et un autre pour Windows. Depuis la 0.5.1, elle ajoute l&#39;<code>.AppImage</code> et le paquet <code>.deb</code> pour Linux, ainsi qu&#39;un paquet <code>.mcpb</code> pour Linux.</td>
 </tr>
 </tbody></table>
 </div>
@@ -338,6 +348,11 @@ suivre et installer les suivantes. La documentation décrit la version 0.5.0.</p
 </tr>
 </thead>
 <tbody><tr>
+<td>0.5.1</td>
+<td>2 décembre 2026</td>
+<td>Linux rejoint macOS et Windows avec une AppImage et un paquet <code>.deb</code>. Une <a href="../../../fr/docs/about/command-line.html">ligne de commande</a> en lecture seule liste les boîtes mail indexées, y cherche et affiche messages, fils, libellés, tags et dossiers, en texte ou en JSON.</td>
+</tr>
+<tr>
 <td>0.5.0</td>
 <td>2 décembre 2026</td>
 <td>L&#39;application ouvre les fichiers <code>.eml</code>, les fichiers <code>.emlx</code> d&#39;Apple Mail et les dossiers qui en contiennent. Elle les importe dans une copie mbox rangée dans son dossier de données, puis indexe cette copie.</td>
@@ -379,21 +394,23 @@ chaque nouvelle version. Vous pouvez aussi consulter la page des versions de tem
 <ol>
 <li>Téléchargez l&#39;installateur de votre système sur la page des versions.</li>
 <li>Sur macOS, ouvrez le <code>.dmg</code> et faites glisser Mbox Viewer dans Applications pour remplacer
-l&#39;ancienne copie. Sur Windows, lancez le fichier <code>-setup.exe</code>.</li>
+l&#39;ancienne copie. Sur Windows, lancez le fichier <code>-setup.exe</code>. Sous Linux, installez le nouveau paquet <code>.deb</code>
+avec apt, ou remplacez le fichier AppImage et rendez-le exécutable.</li>
 <li>Ouvrez l&#39;application. Une boîte mail dont le format d&#39;index a changé affiche
 <strong>Index à reconstruire</strong>, et l&#39;application la réindexe dès que vous l&#39;ouvrez.</li>
 <li>Si vous utilisez l&#39;extension Claude Desktop, exportez-la de nouveau depuis
 <strong>Paramètres › Serveur MCP (agents IA)</strong> et ouvrez le nouveau fichier <code>.mcpb</code>.</li>
 </ol>
-<p>Les pages <a href="../../../fr/docs/getting-started/install-macos.html">Installer Mbox Viewer sur macOS</a> et
-<a href="../../../fr/docs/getting-started/install-windows.html">Installer Mbox Viewer sur Windows</a> détaillent le premier lancement
+<p>Les pages <a href="../../../fr/docs/getting-started/install-macos.html">Installer Mbox Viewer sur macOS</a>,
+<a href="../../../fr/docs/getting-started/install-windows.html">Installer Mbox Viewer sur Windows</a> et
+<a href="../../../fr/docs/getting-started/install-linux.html">Installer Mbox Viewer sur Linux</a> détaillent le premier lancement
 d&#39;une version non signée.</p>
 <h2 id="que-conserve-une-mise-a-jour">Que conserve une mise à jour ?</h2>
 <p>Une mise à jour remplace le programme et ne touche pas à vos données. Les deux dossiers de
 l&#39;application gardent les index, les tags, les dossiers virtuels, les réglages et les journaux.
 Les tags et les dossiers sont rattachés au Message-ID de chaque message, si bien qu&#39;ils survivent à
 la reconstruction de l&#39;index. La page <a href="../../../fr/docs/getting-started/where-your-data-lives.html">Où sont stockées vos données</a>
-donne les chemins sur macOS et sur Windows.</p>
+donne les chemins sur macOS, sur Windows et sous Linux.</p>
       </div>
     <section class="doc-faq" aria-labelledby="faq">
       <h2 id="faq">Questions fréquentes</h2>
@@ -404,7 +421,7 @@ donne les chemins sur macOS et sur Windows.</p>
       </details>
       <details>
         <summary>Quelle est la dernière version de Mbox Viewer ?</summary>
-        <div class="faq-answer"><p>La dernière version est la 0.5.0. Elle a été publiée le 2 décembre 2026. Elle ouvre les fichiers <code>.eml</code>, les fichiers <code>.emlx</code> d&#39;Apple Mail et les dossiers qui en contiennent, et cette documentation la décrit.</p></div>
+        <div class="faq-answer"><p>La dernière version est la 0.5.1. Elle a été publiée le 2 décembre 2026. Elle ajoute des paquets Linux et une ligne de commande en lecture seule, et cette documentation la décrit.</p></div>
       </details>
       <details>
         <summary>Mbox Viewer me prévient-il quand une mise à jour sort ?</summary>
@@ -427,6 +444,10 @@ donne les chemins sur macOS et sur Windows.</p>
         <div class="faq-answer"><p>Oui. Le paquet <code>.mcpb</code> contient une copie de l&#39;exécutable de l&#39;application. Exportez-le de nouveau depuis <strong>Paramètres › Serveur MCP (agents IA)</strong>, puis ouvrez le nouveau fichier. Si Claude Desktop redemande le jeton, cliquez sur <strong>Copier le jeton</strong> dans Mbox Viewer et collez-le.</p></div>
       </details>
       <details>
+        <summary>Quelle version a ajouté Linux et la ligne de commande ?</summary>
+        <div class="faq-answer"><p>C&#39;est la version 0.5.1. Chaque version publiée propose désormais une AppImage et un paquet <code>.deb</code> pour Linux x86_64, et l&#39;exécutable liste les boîtes mail indexées et y cherche depuis un terminal.</p></div>
+      </details>
+      <details>
         <summary>Quelle version a ajouté la prise en charge des fichiers .eml et des dossiers ?</summary>
         <div class="faq-answer"><p>C&#39;est la version 0.5.0. Depuis cette version, Mbox Viewer importe un fichier <code>.eml</code> ou <code>.emlx</code> isolé, ou un dossier qui en contient, dans une copie mbox qu&#39;il indexe comme n&#39;importe quel fichier mbox.</p></div>
       </details>
@@ -445,7 +466,8 @@ donne les chemins sur macOS et sur Windows.</p>
       <ul>
         <li><a href="../../../fr/docs/getting-started/install-macos.html">Installer Mbox Viewer sur macOS</a><span>Installez Mbox Viewer sur macOS 10.15 ou plus récent depuis le .dmg, puis levez l'alerte de Gatekeeper au premier lancement avec une commande.</span></li>
         <li><a href="../../../fr/docs/getting-started/install-windows.html">Installer Mbox Viewer sur Windows</a><span>Installez Mbox Viewer sur Windows 10 ou 11 (x64) sans droits d'administrateur et passez l'alerte SmartScreen que déclenche l'installateur non signé.</span></li>
-        <li><a href="../../../fr/docs/getting-started/where-your-data-lives.html">Où sont stockées vos données</a><span>Mbox Viewer range ses index, ses imports, ses tags et ses journaux dans deux dossiers. Cette page dit où ils sont sur macOS et Windows et quoi sauvegarder.</span></li>
+        <li><a href="../../../fr/docs/getting-started/install-linux.html">Installer Mbox Viewer sur Linux</a><span>Installez Mbox Viewer sur Linux (x86_64) avec l'AppImage ou le paquet .deb, rendez l'AppImage exécutable et trouvez où l'application range ses données.</span></li>
+        <li><a href="../../../fr/docs/getting-started/where-your-data-lives.html">Où sont stockées vos données</a><span>Mbox Viewer range ses index, ses imports et ses tags dans un dossier et ses journaux dans un autre. Cette page dit où ils sont sur macOS, Windows et Linux.</span></li>
         <li><a href="../../../fr/docs/about/limits.html">Limites et problèmes connus</a><span>Cette page réunit les limites de taille de Mbox Viewer 0.5.0 et les problèmes connus sur macOS, sur Windows et avec les agents IA.</span></li>
       </ul>
     </section>
@@ -466,7 +488,7 @@ donne les chemins sur macOS et sur Windows.</p>
       <li><a href="https://github.com/baptgb/mbox-viewer/blob/main/LICENSE">Licence MIT</a></li>
       <li><a href="../../../docs/about/changelog.html" hreflang="en" lang="en">English version</a></li>
     </ul>
-    <p>Mbox Viewer <span data-version>0.5.0</span> est gratuit et open source.</p>
+    <p>Mbox Viewer <span data-version>0.5.1</span> est gratuit et open source.</p>
   </div>
 </footer>
 <script src="../../../docs/docs.js" defer></script>

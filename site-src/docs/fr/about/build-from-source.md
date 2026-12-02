@@ -1,6 +1,6 @@
 ---
 title: Compiler depuis les sources
-description: Compilez Mbox Viewer depuis son code source avec Node 22, Rust et Tauri 2, lancez les tests et produisez les installateurs macOS et Windows.
+description: Compilez Mbox Viewer depuis son code source avec Node 22, Rust et Tauri 2, lancez les tests et produisez les installateurs macOS, Windows et Linux.
 section: about
 order: 4
 updated: 2026-12-02
@@ -9,6 +9,7 @@ related:
   - about/limits
   - getting-started/install-macos
   - getting-started/install-windows
+  - getting-started/install-linux
 faq:
   - q: De quoi ai-je besoin pour compiler Mbox Viewer ?
     a: >-
@@ -31,11 +32,17 @@ faq:
       Oui. Le projet peut compiler l'installateur Windows sur macOS par compilation croisée. Il
       utilise pour cela `cargo-xwin`, NSIS et LLVM. Le paquet `.mcpb` pour Windows est alors sauté, car
       l'exécutable Windows ne peut pas tourner sur macOS pour l'exporter.
+  - q: Quels paquets faut-il pour compiler sous Linux ?
+    a: >-
+      Sur Debian et Ubuntu, il faut `libwebkit2gtk-4.1-dev`, `build-essential`, `libssl-dev`,
+      `libxdo-dev`, `librsvg2-dev` et `libayatana-appindicator3-dev`. L'outil qui produit l'AppImage
+      demande aussi `patchelf`, `file` et `xdg-utils`.
   - q: Une version compilée depuis les sources est-elle signée ?
     a: >-
       Non. Une compilation locale n'est signée ni avec un Developer ID d'Apple ni avec un
       certificat Authenticode, pas plus que les versions officielles. macOS et Windows affichent
-      un avertissement au premier lancement.
+      un avertissement au premier lancement, et une compilation Linux ne porte pas non plus de
+      signature.
   - q: Sous quelle licence le code source est-il publié ?
     a: >-
       Le code source est publié sous licence MIT. Vous pouvez le lire, le modifier et le
@@ -50,8 +57,8 @@ faq:
       `site-src/docs/` selon les règles de rédaction, puis écrit le HTML dans `site/`.
 ---
 
-Mbox Viewer est un logiciel libre sous licence MIT, et vous pouvez le compiler sur macOS ou sur
-Windows. Il vous faut Node 22, Rust installé avec `rustup` et les prérequis système de Tauri 2.
+Mbox Viewer est un logiciel libre sous licence MIT, et vous pouvez le compiler sur macOS, sur
+Windows ou sur Linux. Il vous faut Node 22, Rust installé avec `rustup` et les prérequis système de Tauri 2.
 Clonez le dépôt, lancez `npm install`, puis démarrez l'application avec `npm run tauri dev`. Les
 commandes ci-dessous lancent aussi les tests et produisent les mêmes installateurs que les
 versions officielles.
@@ -73,7 +80,8 @@ La crate Rust utilise l'édition 2024 et demande Rust 1.94 ou plus récent.
 2. Installez Rust stable avec [rustup](https://rustup.rs).
 3. Installez les [prérequis système de Tauri 2](https://tauri.app/start/prerequisites/) pour
    votre système. Sur macOS, ils comprennent les outils en ligne de commande de Xcode. Sur
-   Windows, ils comprennent les Microsoft C++ Build Tools et WebView2.
+   Windows, ils comprennent les Microsoft C++ Build Tools et WebView2. Sous Linux, ils comprennent
+   WebKitGTK 4.1 et ses fichiers de développement. La section suivante donne la liste des paquets.
 4. Clonez le dépôt et installez les dépendances JavaScript :
 
 ```sh
@@ -81,6 +89,31 @@ git clone https://github.com/baptgb/mbox-viewer.git
 cd mbox-viewer
 npm install
 ```
+
+## Que faut-il installer sous Linux ?
+
+Sur Debian, Ubuntu 22.04 ou plus récent et leurs dérivées, installez ces paquets, que le workflow
+de publication installe aussi :
+
+```sh
+sudo apt update
+sudo apt install libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev libssl-dev \
+  libayatana-appindicator3-dev librsvg2-dev patchelf xdg-utils
+```
+
+| Paquet | Rôle pour la compilation |
+|---|---|
+| `libwebkit2gtk-4.1-dev` | Il fournit WebKitGTK 4.1 et GTK 3. Ces bibliothèques dessinent l'interface. |
+| `build-essential`, `libssl-dev`, `libxdo-dev` | Ils servent à compiler et à lier les crates Rust. |
+| `librsvg2-dev`, `libayatana-appindicator3-dev` | Tauri les lie pour les icônes et la zone de notification. |
+| `patchelf`, `file` | L'outil qui produit l'AppImage s'en sert pour ajuster les bibliothèques embarquées. |
+| `xdg-utils` | L'AppImage embarque `xdg-open`, qui ouvre les liens et les pièces jointes. |
+
+Sur Fedora, installez `webkit2gtk4.1-devel`, `openssl-devel`, `libxdo-devel`, `librsvg2-devel` et
+`libappindicator-gtk3-devel` avec les outils de développement C. Sur Arch Linux, installez
+`webkit2gtk-4.1`, `base-devel`, `openssl`, `xdotool`, `librsvg` et `libappindicator-gtk3`. Les
+[prérequis de Tauri 2](https://tauri.app/start/prerequisites/) donnent les paquets des autres
+distributions.
 
 ## Quelles commandes lancer ?
 
@@ -107,9 +140,15 @@ processus, puis relancez la commande.
 | Application macOS universelle pour Intel et Apple Silicon | `npm run tauri build -- --target universal-apple-darwin` |
 | Installateur NSIS pour Windows, compilé sur Windows | `npm run tauri build` |
 | Installateur NSIS pour Windows, compilé depuis macOS | `npm run tauri build -- --runner cargo-xwin --target x86_64-pc-windows-msvc --bundles nsis` |
+| AppImage et paquet `.deb` pour Linux, compilés sous Linux | `npm run tauri build -- --bundles appimage,deb` |
+
+Sous Linux, la compilation écrit l'AppImage dans `src-tauri/target/release/bundle/appimage/` et le
+paquet `.deb` dans `src-tauri/target/release/bundle/deb/`. Les paquets Linux ne peuvent pas être
+construits sur un Mac, et `scripts/package.sh linux` se contente de rappeler qu'il faut passer par
+le workflow de publication.
 
 Sur un Mac, `scripts/package.sh [mac|win|all]` produit les installateurs, les copie dans
-`release/` et écrit un fichier `SHA256SUMS.txt`. Chaque cible fonctionne ainsi :
+`release/` et écrit un fichier `SHA256SUMS.txt` pour les fichiers locaux. Chaque cible fonctionne ainsi :
 
 - La cible `mac` crée l'application `.app` universelle. Elle en fait ensuite un `.dmg` avec
   `hdiutil` et exporte aussi le paquet Claude Desktop `Mbox Viewer_<version>_macos.mcpb` avec l'option
@@ -131,10 +170,13 @@ Deux workflows GitHub Actions construisent le projet :
 
 | Workflow | Déclencheur | Ce qu'il fait |
 |---|---|---|
-| `ci.yml` | Chaque push sur `main` et chaque pull request | Il compile l'interface, puis exécute `cargo test`, `cargo clippy`, `tsc` et `vitest` sur macOS. |
-| `release.yml` | Un tag `vX.Y.Z` | Il construit le `.dmg` et le `.exe` sur des machines natives et les joint à la version GitHub avec les deux paquets `.mcpb`. |
+| `ci.yml` | Chaque push sur `main` et chaque pull request | Il compile l'interface, puis exécute `cargo test`, `cargo clippy`, `tsc` et `vitest` sur macOS. Une seconde tâche exécute les tests Rust et `cargo clippy` sur Ubuntu 22.04. |
+| `release.yml` | Un tag `vX.Y.Z` | Il construit le `.dmg`, le `.exe`, l'AppImage et le paquet `.deb` sur des machines natives et les joint à la version GitHub avec les trois paquets `.mcpb`. Une dernière tâche écrit ensuite `SHA256SUMS.txt` pour tous les fichiers de la version et le joint aussi. |
 
-Chaque version contient aussi un fichier `SHA256SUMS.txt`, qui vous permet de comparer votre
+Les paquets Linux sont construits sur Ubuntu 22.04, la plus ancienne machine proposée : ils
+demandent donc la glibc 2.35 ou plus récente et fonctionnent sur les distributions de cette
+génération et des suivantes. Chaque version contient
+aussi un fichier `SHA256SUMS.txt`, qui vous permet de comparer votre
 téléchargement avec les sommes de contrôle publiées.
 
 ## Par où commencer la lecture du code ?

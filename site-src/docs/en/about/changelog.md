@@ -7,6 +7,7 @@ updated: 2026-12-02
 related:
   - getting-started/install-macos
   - getting-started/install-windows
+  - getting-started/install-linux
   - getting-started/where-your-data-lives
   - about/limits
 faq:
@@ -17,8 +18,8 @@ faq:
       Good to know.
   - q: What is the latest version of Mbox Viewer?
     a: >-
-      The latest version is 0.5.0. It was released on 2 December 2026. It opens `.eml` files, Apple
-      Mail `.emlx` files and folders of them, and this documentation describes that version.
+      The latest version is 0.5.1. It was released on 2 December 2026. It adds Linux packages and
+      a read-only command line, and this documentation describes that version.
   - q: Does Mbox Viewer tell me when an update is available?
     a: >-
       No. The app has no update check and makes no network connection of its own. Watch the
@@ -41,6 +42,10 @@ faq:
       Yes. The `.mcpb` bundle holds a copy of the app executable, so export it again from
       **Settings › MCP server (AI agents)** and open the new file. If Claude Desktop asks for the
       token, click **Copy token** in Mbox Viewer and paste it.
+  - q: Which version added Linux and the command line?
+    a: >-
+      Version 0.5.1 added both. Each release now offers an AppImage and a `.deb` package for x86_64
+      Linux, and the executable lists and searches indexed mailboxes from a terminal.
   - q: Which version added support for .eml files and folders?
     a: >-
       Version 0.5.0 added it. Mbox Viewer now imports a single `.eml` or `.emlx` file or a whole
@@ -59,19 +64,20 @@ The changelog of Mbox Viewer is the file
 [CHANGELOG.md](https://github.com/baptgb/mbox-viewer/blob/main/CHANGELOG.md) in the GitHub
 repository. The [releases page](https://github.com/baptgb/mbox-viewer/releases) holds the
 installers of each version. This page summarises each release and explains how to follow and
-install new ones. The documentation describes version 0.5.0.
+install new ones. The documentation describes version 0.5.1.
 
 ## Where are the changelog and the downloads?
 
 | Resource | Address | What it contains |
 |---|---|---|
 | Changelog | [CHANGELOG.md](https://github.com/baptgb/mbox-viewer/blob/main/CHANGELOG.md) | It describes every change since 0.2.0 under the headings New, Changes, Fixes and Good to know. |
-| Releases | [github.com/baptgb/mbox-viewer/releases](https://github.com/baptgb/mbox-viewer/releases) | Each release offers the macOS `.dmg` and the Windows `-setup.exe`. From 0.4.1 it also offers a `.mcpb` bundle for macOS and one for Windows. |
+| Releases | [github.com/baptgb/mbox-viewer/releases](https://github.com/baptgb/mbox-viewer/releases) | Each release offers the macOS `.dmg` and the Windows `-setup.exe`. From 0.4.1 it also offers a `.mcpb` bundle for macOS and one for Windows. From 0.5.1 it adds the Linux `.AppImage`, the `.deb` package and a Linux `.mcpb` bundle. |
 
 ## What changed in each version?
 
 | Version | Date | Main changes |
 |---|---|---|
+| 0.5.1 | 2 December 2026 | Linux joins macOS and Windows with an AppImage and a `.deb` package. A read-only [command line](/docs/about/command-line) lists and searches the indexed mailboxes and prints messages, threads, labels, tags and folders, as text or JSON. |
 | 0.5.0 | 2 December 2026 | The app opens `.eml` files, Apple Mail `.emlx` files and folders of them. It imports them into an mbox copy in its data folder and indexes that copy. |
 | 0.4.1 | 2 December 2026 | The Settings dialog exports a Claude Desktop extension as a `.mcpb` bundle. Each release attaches a bundle for macOS and one for Windows. |
 | 0.4.0 | 2 December 2026 | A local MCP server lets AI agents search the mailboxes you share. It is off by default and writes every call to an audit log. |
@@ -92,14 +98,16 @@ published. You can also open the releases page from time to time.
 
 1. Download the installer for your system from the releases page.
 2. On macOS, open the `.dmg` and drag Mbox Viewer into Applications to replace the old copy. On
-   Windows, run the `-setup.exe` file.
+   Windows, run the `-setup.exe` file. On Linux, install the new `.deb` package with apt, or
+   replace the AppImage file and make it executable.
 3. Open the app. A mailbox whose index format changed shows **Index needs rebuilding**, and the
    app indexes it again when you open it.
 4. If you use the Claude Desktop extension, export it again from **Settings › MCP server (AI
    agents)** and open the new `.mcpb` file.
 
-[Install on macOS](/docs/getting-started/install-macos) and
-[Install on Windows](/docs/getting-started/install-windows) describe the first launch of an
+[Install on macOS](/docs/getting-started/install-macos),
+[Install on Windows](/docs/getting-started/install-windows) and
+[Install on Linux](/docs/getting-started/install-linux) describe the first launch of an
 unsigned build in detail.
 
 ## What is kept when I update?
@@ -107,5 +115,5 @@ unsigned build in detail.
 An update replaces the program and leaves your data alone. The two folders of the app keep the
 indexes, the tags, the virtual folders, the settings and the logs. Tags and folders are tied to the Message-ID of
 each message, so they survive a rebuild of the index.
-[Where your data lives](/docs/getting-started/where-your-data-lives) gives the paths on macOS and
-Windows.
+[Where your data lives](/docs/getting-started/where-your-data-lives) gives the paths on macOS,
+Windows and Linux.

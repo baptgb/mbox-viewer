@@ -2,8 +2,10 @@
 # Builds the macOS (universal .dmg) and Windows (NSIS .exe installer, cross-compiled with
 # cargo-xwin) deliverables from macOS, then copies them to ./release/. The macOS build also
 # exports the Claude Desktop bundle (.mcpb) with `--export-mcpb`; the Windows bundle needs the
-# Windows executable to run, so it is only built by the release workflow.
-# Usage: scripts/package.sh [mac|win|all]   (default: all)
+# Windows executable to run, so it is only built by the release workflow. The Linux packages
+# (.AppImage, .deb) and the Linux bundle cannot be built on macOS: the release workflow
+# (.github/workflows/release.yml) builds them on an Ubuntu runner.
+# Usage: scripts/package.sh [mac|win|linux|all]   (default: all; linux only prints a note)
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -44,6 +46,16 @@ if [[ "$TARGET" == "win" || "$TARGET" == "all" ]]; then
   echo "      macOS to export it. The release workflow builds Mbox Viewer_${VERSION}_windows.mcpb."
 fi
 
+if [[ "$TARGET" == "all" || "$TARGET" == "linux" ]]; then
+  VERSION="$(node -p "require('./src-tauri/tauri.conf.json').version")"
+  echo "Note: the Linux packages (.AppImage, .deb) and Mbox Viewer_${VERSION}_linux.mcpb are not"
+  echo "      built on macOS. The release workflow builds them on ubuntu-22.04 (push a tag, or"
+  echo "      start it from the Actions tab to get them as workflow artifacts)."
+fi
+
+# Checksums of the local files only, for a local check. The release workflow attaches the
+# SHA256SUMS.txt of every release asset (all platforms, with the asset names), so do not upload
+# this one to a release.
 (cd release && shasum -a 256 *.dmg *.exe *.mcpb > SHA256SUMS.txt 2>/dev/null || true)
 echo "✔ Deliverables:"
 ls -la release/
