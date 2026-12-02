@@ -105,7 +105,7 @@ const Row = memo(function Row({ m, selected, opened, terms, now, locale, start, 
           </span>
           {excerpt.length > 0 && (
             <span className="row-snippet">
-              <span className="row-sep"> — </span>
+              <span className="row-sep"> · </span>
               <Highlighted segments={excerpt} />
             </span>
           )}

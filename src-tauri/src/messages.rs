@@ -1,0 +1,449 @@
+//! Stable codes and English texts of the user-facing backend messages (errors and search
+//! warnings). Single table: `docs/messages.md` is authoritative and a test checks that every code
+//! and template below matches it exactly.
+//!
+//! A message is a template with named `{param}` placeholders; the params travel to the frontend
+//! (as strings) together with the code, so that the UI can translate them, and the English text
+//! rendered here is kept for logs and as a fallback.
+
+use std::collections::BTreeMap;
+
+/// Named parameters of a message (all values are strings).
+pub type Params = BTreeMap<String, String>;
+
+/// Builds [`Params`] from `(name, value)` pairs.
+pub fn params<const N: usize>(pairs: [(&str, String); N]) -> Params {
+    pairs
+        .into_iter()
+        .map(|(name, value)| (name.to_string(), value))
+        .collect()
+}
+
+/// Codes of the user-facing errors (`AppError::Coded`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum ErrorCode {
+    NameEmpty,
+    NameTooLong,
+    NameControlChars,
+    NameQuotes,
+    TagExists,
+    FolderExists,
+    InvalidColor,
+    TagNotFound,
+    FolderNotFound,
+    FolderCap,
+    MailboxNotReady,
+    AttachmentOpenDeclined,
+    IndexingStartFailed,
+}
+
+impl ErrorCode {
+    pub const ALL: [ErrorCode; 13] = [
+        ErrorCode::NameEmpty,
+        ErrorCode::NameTooLong,
+        ErrorCode::NameControlChars,
+        ErrorCode::NameQuotes,
+        ErrorCode::TagExists,
+        ErrorCode::FolderExists,
+        ErrorCode::InvalidColor,
+        ErrorCode::TagNotFound,
+        ErrorCode::FolderNotFound,
+        ErrorCode::FolderCap,
+        ErrorCode::MailboxNotReady,
+        ErrorCode::AttachmentOpenDeclined,
+        ErrorCode::IndexingStartFailed,
+    ];
+
+    /// `(code, English template)`: the table of `docs/messages.md`, section "Annotations".
+    fn spec(self) -> (&'static str, &'static str) {
+        match self {
+            ErrorCode::NameEmpty => ("name_empty", "The name cannot be empty"),
+            ErrorCode::NameTooLong => ("name_too_long", "The name cannot exceed {max} characters"),
+            ErrorCode::NameControlChars => {
+                ("name_control_chars", "The name cannot contain control characters")
+            }
+            ErrorCode::NameQuotes => ("name_quotes", "The name cannot contain quotation marks"),
+            ErrorCode::TagExists => ("tag_exists", "A tag named \"{name}\" already exists"),
+            ErrorCode::FolderExists => ("folder_exists", "A folder named \"{name}\" already exists"),
+            ErrorCode::InvalidColor => {
+                ("invalid_color", "Invalid color: {color} (expected 0 to {max})")
+            }
+            ErrorCode::TagNotFound => ("tag_not_found", "Tag not found: {id}"),
+            ErrorCode::FolderNotFound => ("folder_not_found", "Folder not found: {id}"),
+            ErrorCode::FolderCap => {
+                ("folder_cap", "Too many results ({count}) for a folder (max {max})")
+            }
+            ErrorCode::MailboxNotReady => {
+                ("mailbox_not_ready", "mailbox \"{name}\" is not ready ({status})")
+            }
+            ErrorCode::AttachmentOpenDeclined => {
+                ("attachment_open_declined", "attachment opening not confirmed")
+            }
+            ErrorCode::IndexingStartFailed => {
+                ("indexing_start_failed", "indexing could not start: {error}")
+            }
+        }
+    }
+
+    /// Stable code sent to the frontend.
+    pub fn as_str(self) -> &'static str {
+        self.spec().0
+    }
+
+    /// English template, with `{param}` placeholders.
+    pub fn template(self) -> &'static str {
+        self.spec().1
+    }
+
+    /// `AppError` kind of the error (`kind` field): `index` for a mailbox that is not ready,
+    /// `other` for the rest.
+    pub fn kind(self) -> &'static str {
+        match self {
+            ErrorCode::MailboxNotReady => "index",
+            _ => "other",
+        }
+    }
+
+    /// English text. The folder cap numbers are shown with digit grouping (params stay plain
+    /// digits).
+    pub fn render(self, params: &Params) -> String {
+        render(self.template(), params, |name, value| match (self, name) {
+            (ErrorCode::FolderCap, "count" | "max") => match value.parse::<u64>() {
+                Ok(n) => group_thousands(n),
+                Err(_) => value.to_string(),
+            },
+            _ => value.to_string(),
+        })
+    }
+}
+
+/// Codes of the search warnings (`query::Warning`). [`WarningCode::Other`] carries a free
+/// English message instead of a template.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum WarningCode {
+    UnknownTag,
+    UnknownFolder,
+    UnclosedParen,
+    UnclosedBrace,
+    UnclosedQuotes,
+    StrayCloseParen,
+    StrayCloseBrace,
+    NestingTooDeep,
+    OrMissingLeft,
+    OrMissingRight,
+    InvalidDate,
+    InvalidDuration,
+    InvalidSize,
+    UnknownOperator,
+    MissingValue,
+    UnsupportedValue,
+    PrefixHighlightLimited,
+    Other,
+}
+
+impl WarningCode {
+    pub const ALL: [WarningCode; 18] = [
+        WarningCode::UnknownTag,
+        WarningCode::UnknownFolder,
+        WarningCode::UnclosedParen,
+        WarningCode::UnclosedBrace,
+        WarningCode::UnclosedQuotes,
+        WarningCode::StrayCloseParen,
+        WarningCode::StrayCloseBrace,
+        WarningCode::NestingTooDeep,
+        WarningCode::OrMissingLeft,
+        WarningCode::OrMissingRight,
+        WarningCode::InvalidDate,
+        WarningCode::InvalidDuration,
+        WarningCode::InvalidSize,
+        WarningCode::UnknownOperator,
+        WarningCode::MissingValue,
+        WarningCode::UnsupportedValue,
+        WarningCode::PrefixHighlightLimited,
+        WarningCode::Other,
+    ];
+
+    /// `(code, English template)`: the table of `docs/messages.md`, section "Search warnings".
+    /// The template of `other` is the message itself.
+    fn spec(self) -> (&'static str, &'static str) {
+        match self {
+            WarningCode::UnknownTag => ("unknown_tag", "Unknown tag: \"{name}\""),
+            WarningCode::UnknownFolder => ("unknown_folder", "Unknown folder: \"{name}\""),
+            WarningCode::UnclosedParen => ("unclosed_paren", "Unclosed parenthesis"),
+            WarningCode::UnclosedBrace => ("unclosed_brace", "Unclosed brace"),
+            WarningCode::UnclosedQuotes => (
+                "unclosed_quotes",
+                "Unclosed quotation marks (phrase runs to the end of the query)",
+            ),
+            WarningCode::StrayCloseParen => (
+                "stray_close_paren",
+                "Closing parenthesis without an opening one (ignored)",
+            ),
+            WarningCode::StrayCloseBrace => (
+                "stray_close_brace",
+                "Closing brace without an opening one (ignored)",
+            ),
+            WarningCode::NestingTooDeep => (
+                "nesting_too_deep",
+                "Nesting too deep: groups flattened beyond {max} levels",
+            ),
+            WarningCode::OrMissingLeft => ("or_missing_left", "OR without a left operand (ignored)"),
+            WarningCode::OrMissingRight => {
+                ("or_missing_right", "OR without a right operand (ignored)")
+            }
+            WarningCode::InvalidDate => ("invalid_date", "Invalid date for {op}: \"{value}\""),
+            WarningCode::InvalidDuration => {
+                ("invalid_duration", "Invalid duration for {op}: \"{value}\"")
+            }
+            WarningCode::InvalidSize => ("invalid_size", "Invalid size for {op}: \"{value}\""),
+            WarningCode::UnknownOperator => {
+                ("unknown_operator", "Unknown operator \"{op}:\" (searched as text)")
+            }
+            WarningCode::MissingValue => ("missing_value", "Missing value for {op}: (ignored)"),
+            WarningCode::UnsupportedValue => (
+                "unsupported_value",
+                "Unsupported value for {op}: \"{value}\" (ignored)",
+            ),
+            WarningCode::PrefixHighlightLimited => (
+                "prefix_highlight_limited",
+                "Highlighting of \"{term}*\" is limited to the most frequent matches",
+            ),
+            WarningCode::Other => ("other", ""),
+        }
+    }
+
+    /// Stable code sent to the frontend.
+    pub fn as_str(self) -> &'static str {
+        self.spec().0
+    }
+
+    /// English template, with `{param}` placeholders (empty for `other`).
+    pub fn template(self) -> &'static str {
+        self.spec().1
+    }
+
+    /// English text.
+    pub fn render(self, params: &Params) -> String {
+        render(self.template(), params, |_, value| value.to_string())
+    }
+}
+
+/// Replaces every `{name}` of `template` with `format(name, params[name])`; a placeholder
+/// without a param is kept as is (never panics).
+fn render(template: &str, params: &Params, format: impl Fn(&str, &str) -> String) -> String {
+    let mut out = String::with_capacity(template.len() + 16);
+    let mut rest = template;
+    while let Some(open) = rest.find('{') {
+        out.push_str(&rest[..open]);
+        let after = &rest[open + 1..];
+        match after.find('}') {
+            Some(close) => {
+                let name = &after[..close];
+                match params.get(name) {
+                    Some(value) => out.push_str(&format(name, value)),
+                    None => {
+                        out.push('{');
+                        out.push_str(name);
+                        out.push('}');
+                    }
+                }
+                rest = &after[close + 1..];
+            }
+            None => {
+                out.push_str(&rest[open..]);
+                rest = "";
+            }
+        }
+    }
+    out.push_str(rest);
+    out
+}
+
+/// Placeholders (`{name}`) of a template, in order.
+#[cfg(test)]
+fn placeholders(template: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut rest = template;
+    while let Some(open) = rest.find('{') {
+        let after = &rest[open + 1..];
+        let Some(close) = after.find('}') else { break };
+        out.push(after[..close].to_string());
+        rest = &after[close + 1..];
+    }
+    out
+}
+
+/// `1234567` → `1 234 567` (grouping by thousands, space separator).
+pub fn group_thousands(n: u64) -> String {
+    let digits = n.to_string();
+    let mut out = String::with_capacity(digits.len() + digits.len() / 3);
+    for (i, c) in digits.chars().enumerate() {
+        if i > 0 && (digits.len() - i).is_multiple_of(3) {
+            out.push(' ');
+        }
+        out.push(c);
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const MESSAGES_MD: &str = include_str!("../../docs/messages.md");
+
+    /// `(code, message)` rows of the tables of `docs/messages.md` whose code and message are
+    /// both written between backquotes.
+    fn documented_rows() -> Vec<(String, String)> {
+        MESSAGES_MD
+            .lines()
+            .filter(|l| l.starts_with('|'))
+            .filter_map(|line| {
+                let cells: Vec<&str> = line.split('|').map(str::trim).collect();
+                // ["", situation, code, params, message, ""]
+                if cells.len() != 6 {
+                    return None;
+                }
+                let unquote = |s: &str| {
+                    s.strip_prefix('`')
+                        .and_then(|s| s.strip_suffix('`'))
+                        .map(str::to_string)
+                };
+                Some((unquote(cells[2])?, unquote(cells[4])?))
+            })
+            .collect()
+    }
+
+    #[test]
+    fn error_codes_and_templates_match_docs() {
+        let rows = documented_rows();
+        for code in ErrorCode::ALL {
+            assert!(
+                rows.iter()
+                    .any(|(c, m)| c == code.as_str() && m == code.template()),
+                "{code:?} ({}: {:?}) not documented as is in docs/messages.md",
+                code.as_str(),
+                code.template()
+            );
+        }
+    }
+
+    #[test]
+    fn warning_codes_and_templates_match_docs() {
+        let rows = documented_rows();
+        for code in WarningCode::ALL {
+            if code == WarningCode::Other {
+                continue;
+            }
+            assert!(
+                rows.iter()
+                    .any(|(c, m)| c == code.as_str() && m == code.template()),
+                "{code:?} ({}: {:?}) not documented as is in docs/messages.md",
+                code.as_str(),
+                code.template()
+            );
+        }
+    }
+
+    #[test]
+    fn every_documented_code_is_known() {
+        let known: Vec<&str> = ErrorCode::ALL
+            .iter()
+            .map(|c| c.as_str())
+            .chain(WarningCode::ALL.iter().map(|c| c.as_str()))
+            .collect();
+        for (code, message) in documented_rows() {
+            assert!(known.contains(&code.as_str()), "{code}: {message}");
+        }
+    }
+
+    #[test]
+    fn codes_are_unique() {
+        let mut codes: Vec<&str> = ErrorCode::ALL.iter().map(|c| c.as_str()).collect();
+        codes.extend(WarningCode::ALL.iter().map(|c| c.as_str()));
+        let count = codes.len();
+        codes.sort_unstable();
+        codes.dedup();
+        assert_eq!(codes.len(), count);
+    }
+
+    #[test]
+    fn render_substitutes_named_params() {
+        assert_eq!(
+            ErrorCode::InvalidColor.render(&params([
+                ("color", "16".to_string()),
+                ("max", "15".to_string())
+            ])),
+            "Invalid color: 16 (expected 0 to 15)"
+        );
+        assert_eq!(
+            WarningCode::InvalidDate.render(&params([
+                ("op", "before".to_string()),
+                ("value", "yesterday".to_string())
+            ])),
+            "Invalid date for before: \"yesterday\""
+        );
+        assert_eq!(
+            ErrorCode::NameEmpty.render(&Params::new()),
+            "The name cannot be empty"
+        );
+    }
+
+    #[test]
+    fn render_keeps_unknown_placeholders_and_braces_in_values() {
+        assert_eq!(
+            ErrorCode::TagNotFound.render(&Params::new()),
+            "Tag not found: {id}"
+        );
+        // A value containing braces is not rendered again.
+        assert_eq!(
+            ErrorCode::TagExists.render(&params([("name", "{name}".to_string())])),
+            "A tag named \"{name}\" already exists"
+        );
+        assert_eq!(render("a {b", &Params::new(), |_, v| v.to_string()), "a {b");
+    }
+
+    #[test]
+    fn folder_cap_groups_digits_in_text_only() {
+        let p = params([("count", "612345".to_string()), ("max", "500000".to_string())]);
+        assert_eq!(
+            ErrorCode::FolderCap.render(&p),
+            "Too many results (612 345) for a folder (max 500 000)"
+        );
+        assert_eq!(p["count"], "612345");
+    }
+
+    #[test]
+    fn templates_only_use_documented_param_names() {
+        let names = [
+            "max", "name", "color", "id", "count", "status", "error", "op", "value", "term",
+        ];
+        for template in ErrorCode::ALL
+            .iter()
+            .map(|c| c.template())
+            .chain(WarningCode::ALL.iter().map(|c| c.template()))
+        {
+            for p in placeholders(template) {
+                assert!(names.contains(&p.as_str()), "{template}: {p}");
+            }
+        }
+    }
+
+    #[test]
+    fn mailbox_not_ready_is_an_index_error() {
+        assert_eq!(ErrorCode::MailboxNotReady.kind(), "index");
+        for code in ErrorCode::ALL {
+            if code != ErrorCode::MailboxNotReady {
+                assert_eq!(code.kind(), "other", "{code:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn thousands_grouping() {
+        assert_eq!(group_thousands(0), "0");
+        assert_eq!(group_thousands(999), "999");
+        assert_eq!(group_thousands(500_000), "500 000");
+        assert_eq!(group_thousands(1_234_567), "1 234 567");
+    }
+}

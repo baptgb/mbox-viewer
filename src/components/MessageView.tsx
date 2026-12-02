@@ -3,6 +3,7 @@ import { getApi, type Address, type Attachment, type MessageDetail, type Message
 import { getLocale, t, tn } from "../i18n";
 import { folderTerm, sortByName, tagColor } from "../lib/annotations";
 import { displayFileName, visibleAttachments } from "../lib/attachments";
+import { errorMessage } from "../lib/errors";
 import { formatAddress, formatFullDate, formatListDate, formatSize } from "../lib/format";
 import { decodeEntities, highlightText } from "../lib/highlight";
 import { linkify } from "../lib/linkify";
@@ -152,7 +153,7 @@ function Source({ mailboxId, id }: { mailboxId: string; id: number }) {
         const text = await (await getApi()).getRawMessage(mailboxId, id);
         if (!cancelled) setRaw(text);
       } catch (e) {
-        if (!cancelled) setError(typeof e === "object" && e && "message" in e ? String((e as { message: unknown }).message) : String(e));
+        if (!cancelled) setError(errorMessage(e));
       }
     })();
     return () => {

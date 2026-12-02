@@ -830,13 +830,16 @@ fn response_carries_query_metadata() {
     let query = Query {
         root: any("beach"),
         highlight_terms: vec!["beach".into()],
-        warnings: vec!["unknown operator".into()],
+        warnings: vec![crate::query::Warning::other("unknown operator")],
     };
     let resp = index
         .search(&query, &SearchOptions::default())
         .expect("search");
     assert_eq!(resp.highlight_terms, vec!["beach".to_string()]);
-    assert_eq!(resp.warnings, vec!["unknown operator".to_string()]);
+    assert_eq!(
+        resp.warnings,
+        vec![crate::query::Warning::other("unknown operator")]
+    );
     assert!(resp.took_ms < 10_000);
 }
 
@@ -1365,12 +1368,13 @@ fn too_general_prefix_warns_about_partial_highlighting_only() {
     let (_d, index) = index_parsed(prefix_flood_messages(), 1_000);
     let resp = gmail(&index, "rep*");
     assert_eq!(resp.total, 200);
-    assert!(
-        resp.warnings
-            .iter()
-            .any(|w| w.contains("partially highlighted")),
-        "{:?}",
-        resp.warnings
+    assert_eq!(
+        serde_json::to_value(&resp.warnings).expect("json"),
+        serde_json::json!([{
+            "code": "prefix_highlight_limited",
+            "params": { "term": "rep" },
+            "message": "Highlighting of \"rep*\" is limited to the most frequent matches"
+        }])
     );
     // Reasonable prefix: no warning, highlighted snippets.
     let resp = gmail(&index, "repo*");

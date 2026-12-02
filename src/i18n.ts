@@ -1,6 +1,11 @@
-// UI strings, English and French. Language detected from navigator.language ("fr*" → French,
+// UI strings, English and French. The language comes from the user setting (`Settings.language`,
+// applied by the store through `setLang`); "system" follows navigator.language ("fr*" → French,
 // anything else → English). No visible string may be hard-coded in the components.
 // English is the reference catalog: it defines the keys, the French catalog must match them.
+// Backend codes (docs/messages.md) are translated through the keys `error.<code>`,
+// `warning.<code>` and `stale.<reason>`.
+
+import type { Language } from "./api/types";
 
 const en = {
   "app.name": "Mbox Viewer",
@@ -92,10 +97,13 @@ const en = {
   "index.hint": "Search becomes available as soon as indexing finishes. Opening this file again will be instant.",
   "index.cancel": "Cancel",
   "index.missing": "The file can't be found: {path}. Move it back to this location or remove the mailbox.",
-  "index.stale": "The file has changed since it was last indexed. Reindex it to search the current version.",
-  "index.staleFormat": "The index was built by an earlier version of the app and must be rebuilt.",
-  "index.staleIncomplete": "The previous indexing did not finish. Reindex the file to search it.",
-  "index.staleUnreadable": "The index of this file cannot be read. Reindex the file to search it.",
+  "stale.modified": "The file has changed since it was last indexed. Reindex it to search the current version.",
+  "stale.old_format": "The index was built by an earlier version of the app and must be rebuilt.",
+  "stale.incomplete": "The previous indexing did not finish. Reindex the file to search it.",
+  "stale.unreadable_index": "The index of this file cannot be read. Reindex the file to search it.",
+  "stale.cancelled": "Indexing was cancelled before it finished. Reindex the file to search it.",
+  "stale.missing": "The file can't be found. Move it back to its original location or remove the mailbox.",
+  "stale.internal": "Indexing stopped because of an internal error. Try reindexing the file.",
   "index.error": "Indexing failed: {message}",
   "index.errorUnknown": "Indexing failed.",
 
@@ -147,15 +155,15 @@ const en = {
   "toast.cancelled": "Indexing of “{name}” cancelled",
   "toast.dismiss": "Dismiss notification",
 
-  "error.io": "File read error",
-  "error.mailbox_not_found": "Mailbox not found",
-  "error.message_not_found": "Message not found",
-  "error.attachment_not_found": "Attachment not found",
-  "error.invalid_query": "Invalid query",
-  "error.index": "Index error",
-  "error.parse": "Unreadable message",
-  "error.cancelled": "Operation cancelled",
-  "error.other": "Error",
+  "errorKind.io": "File read error",
+  "errorKind.mailbox_not_found": "Mailbox not found",
+  "errorKind.message_not_found": "Message not found",
+  "errorKind.attachment_not_found": "Attachment not found",
+  "errorKind.invalid_query": "Invalid query",
+  "errorKind.index": "Index error",
+  "errorKind.parse": "Unreadable message",
+  "errorKind.cancelled": "Operation cancelled",
+  "errorKind.other": "Error",
 
   "help.title": "Search operators",
   "help.intro":
@@ -300,17 +308,50 @@ const en = {
   "help.sc.menu": "Context menu of the selection (or the Menu key)",
   "help.click": "click",
   "error.annotationsChanged": "The mailbox changed during the operation: try again.",
-  "error.nameEmpty": "The name cannot be empty",
-  "error.nameTooLong": "The name cannot exceed {max} characters",
-  "error.nameControl": "The name cannot contain control characters",
-  "error.nameQuotes": "The name cannot contain quotation marks",
-  "error.tagExists": "A tag named “{name}” already exists",
-  "error.folderExists": "A folder named “{name}” already exists",
-  "error.invalidColor": "Invalid color: {color} (expected 0 to {max})",
-  "error.tagNotFound": "Tag not found: {id}",
-  "error.folderNotFound": "Folder not found: {id}",
-  "error.folderCap": "Too many results ({count}) for a folder (max {max})",
-  "error.notReady": "The mailbox “{name}” is not ready: wait for indexing to finish or reindex it.",
+  "error.name_empty": "The name cannot be empty",
+  "error.name_too_long": "The name cannot exceed {max} characters",
+  "error.name_control_chars": "The name cannot contain control characters",
+  "error.name_quotes": "The name cannot contain quotation marks",
+  "error.tag_exists": "A tag named “{name}” already exists",
+  "error.folder_exists": "A folder named “{name}” already exists",
+  "error.invalid_color": "Invalid color: {color} (expected 0 to {max})",
+  "error.tag_not_found": "Tag not found: {id}",
+  "error.folder_not_found": "Folder not found: {id}",
+  "error.folder_cap": "Too many results ({count}) for a folder (max {max})",
+  "error.mailbox_not_ready": "The mailbox “{name}” is not ready: wait for indexing to finish or reindex it.",
+  "error.attachment_open_declined": "The attachment was not opened.",
+  "error.indexing_start_failed": "Indexing could not start: {error}",
+
+  "warning.unknown_tag": "Unknown tag: “{name}”",
+  "warning.unknown_folder": "Unknown folder: “{name}”",
+  "warning.unclosed_paren": "Unclosed parenthesis",
+  "warning.unclosed_brace": "Unclosed brace",
+  "warning.unclosed_quotes": "Unclosed quotation marks (the phrase runs to the end of the query)",
+  "warning.stray_close_paren": "Closing parenthesis without an opening one (ignored)",
+  "warning.stray_close_brace": "Closing brace without an opening one (ignored)",
+  "warning.nesting_too_deep": "Nesting too deep: groups flattened beyond {max} levels",
+  "warning.or_missing_left": "OR without a left operand (ignored)",
+  "warning.or_missing_right": "OR without a right operand (ignored)",
+  "warning.invalid_date": "Invalid date for {op}: “{value}”",
+  "warning.invalid_duration": "Invalid duration for {op}: “{value}”",
+  "warning.invalid_size": "Invalid size for {op}: “{value}”",
+  "warning.unknown_operator": "Unknown operator “{op}:” (searched as text)",
+  "warning.missing_value": "Missing value for {op}: (ignored)",
+  "warning.unsupported_value": "Unsupported value for {op}: “{value}” (ignored)",
+  "warning.prefix_highlight_limited": "Highlighting of “{term}*” is limited to the most frequent matches",
+
+  "toolbar.settings": "Settings",
+  "settings.title": "Settings",
+  "settings.close": "Close",
+  "settings.language": "Language",
+  "settings.languageHint": "Applies right away to the whole app, menus included.",
+  "settings.languageSystem": "System default ({language})",
+  "settings.lang.en": "English",
+  "settings.lang.fr": "Français",
+  "settings.reading": "Reading",
+  "settings.readerVisible": "Show the reading pane",
+  "settings.remoteImages": "Always show remote images",
+  "settings.remoteImagesHint": "Remote images can tell the sender that you opened the message.",
 
   "units.enter": "Enter",
   "units.escape": "Esc",
@@ -408,10 +449,13 @@ const fr: Record<MessageKey, string> = {
   "index.hint": "La recherche sera disponible dès la fin de l'indexation. Les prochaines ouvertures seront instantanées.",
   "index.cancel": "Annuler",
   "index.missing": "Le fichier est introuvable : {path}. Replacez-le à cet emplacement ou retirez la boîte mail.",
-  "index.stale": "Le fichier a été modifié depuis la dernière indexation. Réindexez-le pour rechercher dans la version actuelle.",
-  "index.staleFormat": "L'index a été créé par une version précédente de l'application et doit être reconstruit.",
-  "index.staleIncomplete": "L'indexation précédente ne s'est pas terminée. Réindexez le fichier pour y rechercher.",
-  "index.staleUnreadable": "L'index de ce fichier est illisible. Réindexez le fichier pour y rechercher.",
+  "stale.modified": "Le fichier a été modifié depuis la dernière indexation. Réindexez-le pour rechercher dans la version actuelle.",
+  "stale.old_format": "L'index a été créé par une version précédente de l'application et doit être reconstruit.",
+  "stale.incomplete": "L'indexation précédente ne s'est pas terminée. Réindexez le fichier pour y rechercher.",
+  "stale.unreadable_index": "L'index de ce fichier est illisible. Réindexez le fichier pour y rechercher.",
+  "stale.cancelled": "L'indexation a été annulée avant la fin. Réindexez le fichier pour y rechercher.",
+  "stale.missing": "Le fichier est introuvable. Replacez-le à son emplacement d'origine ou retirez la boîte mail.",
+  "stale.internal": "L'indexation s'est interrompue à cause d'une erreur interne. Essayez de réindexer le fichier.",
   "index.error": "L'indexation a échoué : {message}",
   "index.errorUnknown": "L'indexation a échoué.",
 
@@ -463,15 +507,15 @@ const fr: Record<MessageKey, string> = {
   "toast.cancelled": "Indexation de « {name} » annulée",
   "toast.dismiss": "Fermer la notification",
 
-  "error.io": "Erreur de lecture du fichier",
-  "error.mailbox_not_found": "Boîte mail introuvable",
-  "error.message_not_found": "Message introuvable",
-  "error.attachment_not_found": "Pièce jointe introuvable",
-  "error.invalid_query": "Requête invalide",
-  "error.index": "Erreur d'index",
-  "error.parse": "Message illisible",
-  "error.cancelled": "Opération annulée",
-  "error.other": "Erreur",
+  "errorKind.io": "Erreur de lecture du fichier",
+  "errorKind.mailbox_not_found": "Boîte mail introuvable",
+  "errorKind.message_not_found": "Message introuvable",
+  "errorKind.attachment_not_found": "Pièce jointe introuvable",
+  "errorKind.invalid_query": "Requête invalide",
+  "errorKind.index": "Erreur d'index",
+  "errorKind.parse": "Message illisible",
+  "errorKind.cancelled": "Opération annulée",
+  "errorKind.other": "Erreur",
 
   "help.title": "Opérateurs de recherche",
   "help.intro":
@@ -616,17 +660,50 @@ const fr: Record<MessageKey, string> = {
   "help.sc.menu": "Menu contextuel de la sélection (ou touche Menu)",
   "help.click": "clic",
   "error.annotationsChanged": "La boîte mail a changé pendant l'opération : réessayez.",
-  "error.nameEmpty": "Le nom ne peut pas être vide",
-  "error.nameTooLong": "Le nom ne doit pas dépasser {max} caractères",
-  "error.nameControl": "Le nom ne peut pas contenir de caractère de contrôle",
-  "error.nameQuotes": "Le nom ne peut pas contenir de guillemets",
-  "error.tagExists": "Un tag nommé « {name} » existe déjà",
-  "error.folderExists": "Un dossier nommé « {name} » existe déjà",
-  "error.invalidColor": "Couleur invalide : {color} (attendu : 0 à {max})",
-  "error.tagNotFound": "Tag introuvable : {id}",
-  "error.folderNotFound": "Dossier introuvable : {id}",
-  "error.folderCap": "Trop de résultats ({count}) pour un dossier (max {max})",
-  "error.notReady": "La boîte mail « {name} » n'est pas prête : attendez la fin de l'indexation ou réindexez-la.",
+  "error.name_empty": "Le nom ne peut pas être vide",
+  "error.name_too_long": "Le nom ne doit pas dépasser {max} caractères",
+  "error.name_control_chars": "Le nom ne peut pas contenir de caractère de contrôle",
+  "error.name_quotes": "Le nom ne peut pas contenir de guillemets",
+  "error.tag_exists": "Un tag nommé « {name} » existe déjà",
+  "error.folder_exists": "Un dossier nommé « {name} » existe déjà",
+  "error.invalid_color": "Couleur invalide : {color} (attendu : 0 à {max})",
+  "error.tag_not_found": "Tag introuvable : {id}",
+  "error.folder_not_found": "Dossier introuvable : {id}",
+  "error.folder_cap": "Trop de résultats ({count}) pour un dossier (max {max})",
+  "error.mailbox_not_ready": "La boîte mail « {name} » n'est pas prête : attendez la fin de l'indexation ou réindexez-la.",
+  "error.attachment_open_declined": "La pièce jointe n'a pas été ouverte.",
+  "error.indexing_start_failed": "L'indexation n'a pas pu démarrer : {error}",
+
+  "warning.unknown_tag": "Tag inconnu : « {name} »",
+  "warning.unknown_folder": "Dossier inconnu : « {name} »",
+  "warning.unclosed_paren": "Parenthèse non fermée",
+  "warning.unclosed_brace": "Accolade non fermée",
+  "warning.unclosed_quotes": "Guillemets non fermés (l'expression court jusqu'à la fin de la requête)",
+  "warning.stray_close_paren": "Parenthèse fermante sans parenthèse ouvrante (ignorée)",
+  "warning.stray_close_brace": "Accolade fermante sans accolade ouvrante (ignorée)",
+  "warning.nesting_too_deep": "Imbrication trop profonde : groupes aplatis au-delà de {max} niveaux",
+  "warning.or_missing_left": "OR sans opérande à gauche (ignoré)",
+  "warning.or_missing_right": "OR sans opérande à droite (ignoré)",
+  "warning.invalid_date": "Date invalide pour {op} : « {value} »",
+  "warning.invalid_duration": "Durée invalide pour {op} : « {value} »",
+  "warning.invalid_size": "Taille invalide pour {op} : « {value} »",
+  "warning.unknown_operator": "Opérateur inconnu « {op}: » (recherché comme texte)",
+  "warning.missing_value": "Valeur manquante après {op}: (opérateur ignoré)",
+  "warning.unsupported_value": "Valeur non prise en charge pour {op} : « {value} » (ignorée)",
+  "warning.prefix_highlight_limited": "Le surlignage de « {term}* » est limité aux correspondances les plus fréquentes",
+
+  "toolbar.settings": "Paramètres",
+  "settings.title": "Paramètres",
+  "settings.close": "Fermer",
+  "settings.language": "Langue",
+  "settings.languageHint": "S'applique immédiatement à toute l'application, menus compris.",
+  "settings.languageSystem": "Langue du système ({language})",
+  "settings.lang.en": "English",
+  "settings.lang.fr": "Français",
+  "settings.reading": "Lecture",
+  "settings.readerVisible": "Afficher le volet de lecture",
+  "settings.remoteImages": "Toujours afficher les images distantes",
+  "settings.remoteImagesHint": "Les images distantes peuvent signaler à l'expéditeur que vous avez ouvert le message.",
 
   "units.enter": "Entrée",
   "units.escape": "Échap",
@@ -647,8 +724,24 @@ function navigatorLanguage(): string | undefined {
   return typeof navigator !== "undefined" ? navigator.language : undefined;
 }
 
-let lang: Lang = detectLang(navigatorLanguage());
-let intlLocale: string = navigatorLanguage() && detectLang(navigatorLanguage()) === lang ? (navigatorLanguage() ?? lang) : lang;
+/** Resolves the language setting: "system" follows the OS language (`navigator.language`). */
+export function resolveLanguage(language: Language, systemLanguage: string | undefined = navigatorLanguage()): Lang {
+  return language === "system" ? detectLang(systemLanguage) : language;
+}
+
+/** Language of the OS, used by "system" and shown next to it in the settings. */
+export function systemLang(): Lang {
+  return detectLang(navigatorLanguage());
+}
+
+/** Intl locale for `next`: the system tag when it is in that language (keeps the region), else the language. */
+export function localeFor(next: Lang, systemLanguage: string | undefined = navigatorLanguage()): string {
+  const primary = systemLanguage?.split(/[-_]/)[0]?.toLowerCase();
+  return systemLanguage && primary === next ? systemLanguage : next;
+}
+
+let lang: Lang = systemLang();
+let intlLocale: string = localeFor(lang);
 
 export function getLang(): Lang {
   return lang;
@@ -659,7 +752,10 @@ export function getLocale(): string {
   return intlLocale;
 }
 
-/** Changes the language (tests; the app follows the system language). */
+/**
+ * Changes the language used by `t` (the store calls it when the setting changes, then re-renders
+ * the UI) and the `lang` attribute of the document.
+ */
 export function setLang(next: Lang, locale: string = next) {
   lang = next;
   intlLocale = locale;
@@ -685,6 +781,15 @@ function interpolate(template: string, params?: Params): string {
 
 export function t(key: MessageKey, params?: Params): string {
   return interpolate(MESSAGES[lang][key] ?? MESSAGES.en[key] ?? key, params);
+}
+
+function isMessageKey(key: string): key is MessageKey {
+  return Object.prototype.hasOwnProperty.call(MESSAGES.en, key);
+}
+
+/** Translation of a key built at runtime (backend codes); null when the catalog has no such key. */
+export function translate(key: string, params?: Params): string | null {
+  return isMessageKey(key) ? t(key, params) : null;
 }
 
 /** Plural: uses `${base}_one` / `${base}_other` according to Intl.PluralRules, with `{count}`. */

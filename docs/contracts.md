@@ -4,7 +4,7 @@
 
 | Layer | File | Role |
 |---|---|---|
-| Errors | `src-tauri/src/error.rs` | `AppError` → `{kind, message}` |
+| Errors | `src-tauri/src/error.rs`, `messages.rs` | `AppError` → `{kind, message, code, params}`; codes and English templates |
 | mbox | `src-tauri/src/mbox/splitter.rs`, `message.rs` | `MboxSplitter`, `RawMessage`, `ParsedMessage`, `parse_message`, `attachment_bytes`, `attachments_bytes` (several attachments in a single parse) |
 | Query | `src-tauri/src/query/mod.rs` | `parse`, `parse_with`, AST `Node`/`Term`/`TextField`, `Query` |
 | Index | `src-tauri/src/index/mod.rs`, `indexer.rs` | `MailboxIndex`, `IndexWriterHandle`, `SearchOptions`, `MessageSummary`, `SearchResponse`, `index_mailbox`, `IndexingProgress` |
@@ -23,7 +23,7 @@ in `docs/messages.md`, which is authoritative for their exact wording.
 | Command | Parameters | Returns | Notes |
 |---|---|---|---|
 | `open_mailbox` | `path` | `MailboxInfo` | Registers the mailbox, starts indexing if the index is missing or outdated; returns immediately (status `indexing` or `ready`). Opening the same path twice = same `id`, no double indexing. |
-| `list_mailboxes` | (none) | `MailboxInfo[]` | Restores `mailboxes.json` at startup; missing files → `missing`, modified files → `stale`. The reason for a `stale` status is in `status_message` (`MSG_*` constants of `state.rs`, read by `src/lib/mailbox.ts`: do not reword them without updating that file, see `docs/messages.md`): `File modified since indexing` (reindexing on the user's initiative), `Index format outdated` and `Indexing incomplete` (file unchanged: the frontend starts `reindex_mailbox` as soon as the mailbox is opened), `Index unreadable`. The frontend calls it **after** attaching its listeners: the first call releases the `open-files` received before (argv, second instance, Finder open at launch). |
+| `list_mailboxes` | (none) | `MailboxInfo[]` | Restores `mailboxes.json` at startup; missing files → `missing`, modified files → `stale`. The reason for a `stale` status is in `status_reason` (English text in `status_message`, `MSG_*` constants of `state.rs`, see `docs/messages.md`; `src/lib/mailbox.ts` reads the reason only): `modified` (reindexing on the user's initiative), `old_format` and `incomplete` (file unchanged: the frontend starts `reindex_mailbox` as soon as the mailbox is opened), `unreadable_index`. The frontend calls it **after** attaching its listeners: the first call releases the `open-files` received before (argv, second instance, Finder open at launch). |
 | `remove_mailbox` | `mailboxId` | (none) | Cancels the running indexing, deletes the index and the persisted entry. The annotations file is set aside (see "Persistence"), not deleted. |
 | `reindex_mailbox` | `mailboxId` | `MailboxInfo` | Rebuilds the index (in a separate directory). File unchanged: the mailbox stays `ready` and browsable with `progress` filled in until the swap; during the final swap (a few ms), commands that read the index or the annotations wait for the new index instead of failing; cancellation/failure → the old index is kept. Otherwise status `indexing`. |
 | `cancel_indexing` | `mailboxId` | (none) | Idempotent. |
@@ -33,8 +33,11 @@ in `docs/messages.md`, which is authoritative for their exact wording.
 | `save_attachment` | `mailboxId, id, attachmentIndex` | `string \| null` | Native "Save As" dialog opened on the Rust side (Downloads folder, sanitized name); `null` if cancelled, otherwise the written path. File marked as "downloaded" (macOS quarantine / Windows Mark-of-the-Web). See v0.2 below. |
 | `open_attachment` | `mailboxId, id, attachmentIndex` | (none) | Temporary file marked as "downloaded" + `tauri_plugin_opener::open_path`. Executables / disk images refused (error); archives, macro-enabled documents, HTML/SVG: native confirmation dialog (declined → resolves without error, nothing is opened). |
 | `suggest_senders` | `mailboxId, prefix` | `Suggestion[]` | ≤ 10 results. |
+| `get_settings` | (none) | `Settings` | See "i18n layer (v0.3)". |
+| `set_settings` | `settings` | `Settings` | Persists, rebuilds the native menu; write failure → `io` error, previous settings kept. See "i18n layer (v0.3)". |
 
-Error: the `invoke` promise is rejected with `AppError` (`{kind, message}`).
+Error: the `invoke` promise is rejected with `AppError` (`{kind, message, code, params}`, see
+"Structured errors" below).
 
 ## Backend → frontend events
 
@@ -42,6 +45,7 @@ Error: the `invoke` promise is rejected with `AppError` (`{kind, message}`).
 |---|---|---|
 | `indexing-progress` | `IndexingProgress` | ≤ 10×/s during indexing, then the final phase. Phase `queued`: at most 2 concurrent indexing jobs (`state::MAX_CONCURRENT_INDEXING`), the next ones wait and start in arrival order (cancellable through `cancel_indexing` / `remove_mailbox`); the UI shows "Queued". |
 | `mailbox-updated` | `MailboxInfo` | status change (ready/error/cancelled/removed…), including a modified (`stale`) or vanished (`missing`) file detected while rereading a message |
+| `open-settings` | (none, `null`) | "Preferences…" / "Settings…" item of the native menu (see "i18n layer (v0.3)") |
 | `open-files` | `string[]` | File › Open menu (after the native dialog on the Rust side), `.mbox` association (macOS `RunEvent::Opened`, Windows argv at launch or from a second instance, single-instance plugin), deferred until the first `list_mailboxes` |
 
 Drag and drop uses the native webview event (`onDragDropEvent`), not a custom event.
@@ -84,9 +88,9 @@ the same rules, error messages, warnings and sort orders.
 
 ### Commands (all return the up-to-date `AnnotationsView`; `AppError` errors)
 
-The error messages below (English, exact wording in `docs/messages.md`) are recognised and translated by
-the UI (`src/lib/errors.ts::errorMessage`, anchored patterns): any rewording on the Rust or mock side must
-be carried over there.
+The error messages below (English, exact wording in `docs/messages.md`) carry a stable `code` and `params`
+("i18n layer (v0.3)" below); the UI translates them by code (`src/lib/errors.ts::errorMessage`, keys
+`error.<code>` of `src/i18n.ts`) and never matches the English text.
 
 | Command | JS parameters | Rules |
 |---|---|---|
@@ -177,11 +181,13 @@ UI translates. Codes are listed in `docs/messages.md`.
 ### Settings
 
 - `Settings { language: "system" | "en" | "fr" }` (Rust `settings::Settings`, TS `Settings`),
-  persisted in `app_local_data_dir/settings.json` (atomic write, missing file = defaults).
+  persisted in `app_local_data_dir/settings.json` (atomic write, missing file = defaults,
+  corrupt file = defaults and a warning in the log), loaded into `AppState` at startup.
 - Commands: `get_settings()` → `Settings`; `set_settings(settings)` → `Settings` (persists, rebuilds
   the native menu in the new language immediately, drives the language of native dialogs).
 - Event `open-settings` (no payload): emitted when the user picks "Preferences…" (macOS app
-  menu, Cmd+,) or "Settings…" (Windows, File menu, Ctrl+,) in the native menu.
+  menu, Cmd+,) or "Settings…" (Windows, File menu, Ctrl+,) in the native menu. Sent to the
+  `main` window (`emit_to`), received by a global `listen` too.
 - Resolution of `"system"`: French when the OS locale starts with `fr`, English otherwise, on
   both sides (`sys-locale` in Rust, `navigator.language` in the webview).
 - Mock: stored in `localStorage`.
@@ -190,14 +196,21 @@ UI translates. Codes are listed in `docs/messages.md`.
 
 `AppError` serialises as `{ kind, message, code, params }`: `code` is a stable string for
 user-facing errors (`docs/messages.md`, column "code"), `null` otherwise; `params` is an object of
-string values. `kind` and `message` keep their meaning (message in English).
+string values (always present, `{}` when there is none). `kind` and `message` keep their meaning
+(message in English). The message of a coded error (`AppError::Coded`) is the bare template of
+its code, with no kind prefix (`mailbox_not_ready`: kind `index`, message
+`mailbox "<name>" is not ready (<status>)`). Numeric params are plain digits (`folder_cap`:
+`count`, `max`); the English message groups them, the UI formats them for its locale.
+The UI translates through `error.<code>` and shows the English `message` when `code` is `null` or
+unknown to its catalog; it never pattern-matches English text.
 
 ### Structured search warnings
 
 `SearchResponse.warnings` becomes `Warning[]` with `Warning { code, params, message }`. Every
 warning site in `query/` and `index/` gets a code (`docs/messages.md`); a warning without a
-dedicated code uses `code = "other"` with its English `message`. Deduplication is by `(code,
-params)`.
+dedicated code uses `code = "other"` with its English `message` (and empty `params`).
+Deduplication is by `(code, params)`; for `other`, the message is part of the key, so distinct
+free texts are all kept.
 
 ### Mailbox status reason
 

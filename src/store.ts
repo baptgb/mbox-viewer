@@ -6,13 +6,16 @@ import {
   type AnnotationsView,
   type FolderInfo,
   type IndexingProgress,
+  type Language,
   type MailboxInfo,
   type MessageDetail,
   type MessageSummary,
+  type Settings,
   type SortOrder,
   type TagInfo,
+  type Warning,
 } from "./api";
-import { t } from "./i18n";
+import { getLang, localeFor, resolveLanguage, setLang, t, type Lang } from "./i18n";
 import {
   cleanAddress,
   mailtoAddress,
@@ -109,7 +112,8 @@ export interface AppState {
   results: MessageSummary[];
   total: number;
   highlightTerms: string[];
-  warnings: string[];
+  /** Query warnings of the displayed results (translated by code when shown). */
+  warnings: Warning[];
   tookMs: number;
   searchStatus: SearchStatus;
   searchError: string | null;
@@ -131,6 +135,12 @@ export interface AppState {
   history: string[];
   recentPaths: string[];
   helpOpen: boolean;
+
+  /** Persisted user settings (`get_settings` / `set_settings`). */
+  settings: Settings;
+  /** Language the UI is rendered in (`settings.language` resolved); components re-render when it changes. */
+  lang: Lang;
+  settingsOpen: boolean;
 
   /** Tags and folders of the active mailbox (null until they are loaded). */
   annotations: AnnotationsView | null;
@@ -196,6 +206,11 @@ export interface AppState {
   toggleReader(): void;
   setShowRemoteImages(v: boolean): void;
   setHelpOpen(open: boolean): void;
+  /** Loads the settings through the API and applies the language (startup, before the UI renders). */
+  loadSettings(): Promise<void>;
+  /** Applies the language at once, then stores it through the API (restored on failure). */
+  setLanguage(language: Language): Promise<void>;
+  setSettingsOpen(open: boolean): void;
   pushToast(kind: ToastKind, message: string, title?: string | null): number;
   dismissToast(id: number): void;
   reportError(e: unknown): void;
@@ -205,6 +220,22 @@ let searchSeq = 0;
 let detailSeq = 0;
 let toastSeq = 0;
 let annotationsSeq = 0;
+let settingsSeq = 0;
+
+const LANGUAGES: readonly Language[] = ["system", "en", "fr"];
+const DEFAULT_SETTINGS: Settings = { language: "system" };
+
+/** Settings received from the backend, with any unknown value replaced by its default. */
+function normalizeSettings(v: Settings): Settings {
+  return { language: LANGUAGES.includes(v.language) ? v.language : DEFAULT_SETTINGS.language };
+}
+
+/** Switches `t`, the Intl locale and `<html lang>` to the language of `settings`; returns it. */
+function applyLanguage(settings: Settings): Lang {
+  const lang = resolveLanguage(settings.language);
+  setLang(lang, localeFor(lang));
+  return lang;
+}
 /** Mailboxes whose automatic rebuild was requested and has not answered yet. */
 const autoRebuilding = new Set<string>();
 
@@ -230,7 +261,7 @@ const emptyResults = {
   results: [] as MessageSummary[],
   total: 0,
   highlightTerms: [] as string[],
-  warnings: [] as string[],
+  warnings: [] as Warning[],
   tookMs: 0,
   searchStatus: "idle" as SearchStatus,
   searchError: null as string | null,
@@ -262,6 +293,9 @@ function initialData() {
     history: loadJson<string[]>(KEY_HISTORY, [], isStringArray).slice(0, 10),
     recentPaths: loadJson<string[]>(KEY_RECENT, [], isStringArray).slice(0, RECENT_MAX),
     helpOpen: false,
+    settings: { ...DEFAULT_SETTINGS } as Settings,
+    lang: getLang(),
+    settingsOpen: false,
     annotations: null as AnnotationsView | null,
     dialog: null as DialogRequest | null,
     tagPicker: null as TagPickerRequest | null,
@@ -472,8 +506,7 @@ export const useStore = create<AppState>()((set, get) => ({
       });
     } catch (e) {
       if (seq !== searchSeq) return;
-      const err = toAppError(e);
-      set({ searchStatus: "error", searchError: err.message, results: [], total: 0, warnings: [] });
+      set({ searchStatus: "error", searchError: errorMessage(e), results: [], total: 0, warnings: [] });
     }
   },
 
@@ -560,7 +593,7 @@ export const useStore = create<AppState>()((set, get) => ({
       set({ detail, detailStatus: "ready" });
     } catch (e) {
       if (seq !== detailSeq) return;
-      set({ detail: null, detailStatus: "error", detailError: toAppError(e).message });
+      set({ detail: null, detailStatus: "error", detailError: errorMessage(e) });
     }
   },
 
@@ -785,6 +818,41 @@ export const useStore = create<AppState>()((set, get) => ({
     set({ helpOpen: open });
   },
 
+  async loadSettings() {
+    try {
+      const api = await getApi();
+      const settings = normalizeSettings(await api.getSettings());
+      set({ settings, lang: applyLanguage(settings) });
+    } catch (e) {
+      set({ lang: applyLanguage(get().settings) });
+      get().reportError(e);
+    }
+  },
+
+  async setLanguage(language) {
+    const previous = get().settings;
+    if (previous.language === language) return;
+    const next: Settings = { ...previous, language };
+    const seq = ++settingsSeq;
+    set({ settings: next, lang: applyLanguage(next) });
+    try {
+      const api = await getApi();
+      const stored = normalizeSettings(await api.setSettings(next));
+      if (seq !== settingsSeq) return;
+      set({ settings: stored, lang: applyLanguage(stored) });
+    } catch (e) {
+      if (seq !== settingsSeq) return;
+      set({ settings: previous, lang: applyLanguage(previous) });
+      get().reportError(e);
+    }
+  },
+
+  setSettingsOpen(open) {
+    // a single modal at a time: the panel replaces the help, the tag picker or another dialog
+    if (open) set({ settingsOpen: true, helpOpen: false, tagPicker: null, dialog: null });
+    else set({ settingsOpen: false });
+  },
+
   pushToast(kind, message, title = null) {
     const id = ++toastSeq;
     set((s) => ({ toasts: [...s.toasts.slice(-4), { id, kind, title, message }] }));
@@ -797,9 +865,14 @@ export const useStore = create<AppState>()((set, get) => ({
 
   reportError(e) {
     const err = toAppError(e);
-    get().pushToast("error", errorMessage(err), t(`error.${err.kind}`));
+    get().pushToast("error", errorMessage(err), t(`errorKind.${err.kind}`));
   },
 }));
+
+/** Current interface language; a component calling it re-renders when the language changes. */
+export function useLang(): Lang {
+  return useStore((s) => s.lang);
+}
 
 /** Connects the backend events to the store. Returns the unsubscribe function. */
 export async function connectBackendEvents(): Promise<() => void> {
@@ -811,6 +884,7 @@ export async function connectBackendEvents(): Promise<() => void> {
     api.onOpenFiles((paths) => void useStore.getState().openPaths(paths)),
     api.onDropFiles((paths) => void useStore.getState().openPaths(paths)),
     api.onMailtoRequested((address) => void useStore.getState().copyAddress(address)),
+    api.onOpenSettings(() => useStore.getState().setSettingsOpen(true)),
   ]);
   return () => {
     for (const off of offs) off();

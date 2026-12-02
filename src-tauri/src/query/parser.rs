@@ -26,7 +26,8 @@ use std::vec::IntoIter;
 
 use super::lexer::{Op, Token};
 use super::values::{parse_date_start, parse_relative_secs, parse_size};
-use super::{Node, ParseContext, Term, TextField, Warnings};
+use super::{Node, ParseContext, Term, TextField, Warning, Warnings};
+use crate::messages::WarningCode;
 
 const MAX_DEPTH: usize = 32;
 
@@ -96,8 +97,12 @@ impl Parser<'_> {
             match self.tokens.peek() {
                 None => {
                     match group {
-                        Some(Group::Paren) => self.warnings.push("Unclosed parenthesis".into()),
-                        Some(Group::Brace) => self.warnings.push("Unclosed brace".into()),
+                        Some(Group::Paren) => {
+                            self.warnings.push(Warning::new(WarningCode::UnclosedParen, []));
+                        }
+                        Some(Group::Brace) => {
+                            self.warnings.push(Warning::new(WarningCode::UnclosedBrace, []));
+                        }
                         None => {}
                     }
                     break;
@@ -107,12 +112,12 @@ impl Parser<'_> {
                         self.tokens.next();
                         break;
                     }
-                    let msg = if matches!(tok, Token::RParen) {
-                        "Closing parenthesis without an opening one (ignored)"
+                    let code = if matches!(tok, Token::RParen) {
+                        WarningCode::StrayCloseParen
                     } else {
-                        "Closing brace without an opening one (ignored)"
+                        WarningCode::StrayCloseBrace
                     };
-                    self.warnings.push(msg.into());
+                    self.warnings.push(Warning::new(code, []));
                     self.tokens.next();
                 }
                 Some(_) => items.extend(self.parse_or(op)),
@@ -129,7 +134,7 @@ impl Parser<'_> {
             while self.next_is(|t| *t == Token::Or) {
                 self.tokens.next();
             }
-            self.warnings.push("OR without a left operand (ignored)".into());
+            self.warnings.push(Warning::new(WarningCode::OrMissingLeft, []));
         }
         let mut alternatives = Vec::new();
         alternatives.extend(self.parse_unary(op));
@@ -142,7 +147,7 @@ impl Parser<'_> {
                 .peek()
                 .is_none_or(|t| matches!(t, Token::RParen | Token::RBrace))
             {
-                self.warnings.push("OR without a right operand (ignored)".into());
+                self.warnings.push(Warning::new(WarningCode::OrMissingRight, []));
                 break;
             }
             alternatives.extend(self.parse_unary(op));
@@ -191,8 +196,7 @@ impl Parser<'_> {
                 self.parse_group(op, Group::Brace)
             }
             _ => {
-                self.warnings
-                    .push(format!("Missing value for {}: (ignored)", op.name()));
+                self.missing_value(op);
                 None
             }
         }
@@ -201,8 +205,9 @@ impl Parser<'_> {
     /// The opening token is already consumed.
     fn parse_group(&mut self, op: Op, group: Group) -> Option<Node> {
         if self.depth >= MAX_DEPTH {
-            self.warnings.push(format!(
-                "Nesting too deep: groups flattened beyond {MAX_DEPTH} levels"
+            self.warnings.push(Warning::new(
+                WarningCode::NestingTooDeep,
+                [("max", MAX_DEPTH.to_string())],
             ));
             return None;
         }
@@ -218,8 +223,9 @@ impl Parser<'_> {
             Op::Has => match value.raw().to_lowercase().as_str() {
                 "attachment" => Some(Node::HasAttachment),
                 "nouserlabels" => {
-                    self.warnings
-                        .push("has:nouserlabels is not supported (ignored)".into());
+                    self.warnings.push(Warning::other(
+                        "has:nouserlabels is not supported (ignored)",
+                    ));
                     None
                 }
                 _ => self.unsupported(op, &value),
@@ -243,11 +249,7 @@ impl Parser<'_> {
             },
             Op::Before | Op::After => {
                 let Some(ts) = parse_date_start(value.raw(), self.ctx.zone) else {
-                    self.warnings.push(format!(
-                        "Invalid date for {}: \"{}\"",
-                        op.name(),
-                        value.raw()
-                    ));
+                    self.invalid_value(WarningCode::InvalidDate, op, &value);
                     return None;
                 };
                 Some(if op == Op::After {
@@ -266,11 +268,7 @@ impl Parser<'_> {
                 let Some(ts) =
                     parse_relative_secs(value.raw()).and_then(|d| self.ctx.now.checked_sub(d))
                 else {
-                    self.warnings.push(format!(
-                        "Invalid duration for {}: \"{}\"",
-                        op.name(),
-                        value.raw()
-                    ));
+                    self.invalid_value(WarningCode::InvalidDuration, op, &value);
                     return None;
                 };
                 Some(if op == Op::NewerThan {
@@ -287,11 +285,7 @@ impl Parser<'_> {
             }
             Op::Larger | Op::Smaller => {
                 let Some(bytes) = parse_size(value.raw()) else {
-                    self.warnings.push(format!(
-                        "Invalid size for {}: \"{}\"",
-                        op.name(),
-                        value.raw()
-                    ));
+                    self.invalid_value(WarningCode::InvalidSize, op, &value);
                     return None;
                 };
                 Some(if op == Op::Larger {
@@ -309,8 +303,7 @@ impl Parser<'_> {
             Op::Thread | Op::Tag | Op::Folder => {
                 let raw = value.raw().trim();
                 if raw.is_empty() {
-                    self.warnings
-                        .push(format!("Missing value for {}: (ignored)", op.name()));
+                    self.missing_value(op);
                     return None;
                 }
                 let raw = raw.to_string();
@@ -324,12 +317,23 @@ impl Parser<'_> {
     }
 
     fn unsupported(&mut self, op: Op, value: &Value) -> Option<Node> {
-        self.warnings.push(format!(
-            "Unsupported value for {}: \"{}\" (ignored)",
-            op.name(),
-            value.raw()
-        ));
+        self.invalid_value(WarningCode::UnsupportedValue, op, value);
         None
+    }
+
+    /// Warning `code` (`{op}` + `{value}` params) about the value of an operator.
+    fn invalid_value(&mut self, code: WarningCode, op: Op, value: &Value) {
+        self.warnings.push(Warning::new(
+            code,
+            [("op", op.name().to_string()), ("value", value.raw().to_string())],
+        ));
+    }
+
+    fn missing_value(&mut self, op: Op) {
+        self.warnings.push(Warning::new(
+            WarningCode::MissingValue,
+            [("op", op.name().to_string())],
+        ));
     }
 
     fn text_node(&mut self, field: TextField, value: Value) -> Option<Node> {
@@ -370,9 +374,9 @@ impl Parser<'_> {
     }
 
     fn ignored_term(&mut self, raw: &str) {
-        self.warnings.push(format!(
+        self.warnings.push(Warning::other(format!(
             "Term ignored (no letter or digit): \"{raw}\""
-        ));
+        )));
     }
 }
 

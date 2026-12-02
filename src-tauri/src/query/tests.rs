@@ -12,6 +12,39 @@ fn q(input: &str) -> Query {
     parse_with(input, &CTX)
 }
 
+/// English messages of the warnings, joined (readable assertions).
+fn messages(warnings: &[Warning]) -> String {
+    warnings
+        .iter()
+        .map(Warning::to_string)
+        .collect::<Vec<_>>()
+        .join(" | ")
+}
+
+/// `(code, params, message)` of the single warning of `input`.
+fn single_warning(input: &str) -> (String, Params, String) {
+    let w = q(input).warnings;
+    assert_eq!(w.len(), 1, "{input:?}: {w:?}");
+    let w = &w[0];
+    (
+        w.code.clone(),
+        w.params
+            .iter()
+            .map(|(k, v)| (k.clone(), v.clone()))
+            .collect(),
+        w.message.clone(),
+    )
+}
+
+type Params = Vec<(String, String)>;
+
+fn p(pairs: &[(&str, &str)]) -> Params {
+    pairs
+        .iter()
+        .map(|(k, v)| (k.to_string(), v.to_string()))
+        .collect()
+}
+
 /// (input, expected AST in readable form, warning expected?)
 const CASES: &[(&str, &str, bool)] = &[
     // --- empty / free text ---
@@ -372,21 +405,141 @@ fn highlight_terms_are_positive_text_terms_in_order() {
 #[test]
 fn warnings_are_english_and_specific() {
     let w = q("before:yesterday").warnings;
-    assert_eq!(w, vec!["Invalid date for before: \"yesterday\"".to_string()]);
-    let w = q("foo:bar").warnings.join(" | ");
+    assert_eq!(
+        w,
+        vec![Warning::new(
+            crate::messages::WarningCode::InvalidDate,
+            [("op", "before".to_string()), ("value", "yesterday".to_string())]
+        )]
+    );
+    assert_eq!(w[0].message, "Invalid date for before: \"yesterday\"");
+    let w = messages(&q("foo:bar").warnings);
     assert!(w.contains("foo:"), "{w}");
-    let w = q("from:").warnings.join(" | ");
+    let w = messages(&q("from:").warnings);
     assert!(w.contains("from:"), "{w}");
-    let w = q("larger:abc").warnings.join(" | ");
+    let w = messages(&q("larger:abc").warnings);
     assert!(w.contains("larger:") && w.contains("abc"), "{w}");
-    let w = q("\"abc").warnings.join(" | ");
+    let w = messages(&q("\"abc").warnings);
     assert!(w.to_lowercase().contains("quotation marks"), "{w}");
-    let w = q("(abc").warnings.join(" | ");
+    let w = messages(&q("(abc").warnings);
     assert!(w.to_lowercase().contains("parenthesis"), "{w}");
     // Identical warnings are not repeated.
     assert_eq!(q("foo:a bar:b baz:c").warnings.len(), 3);
     assert_eq!(q("foo:a foo:b").warnings.len(), 1);
     assert_eq!(q("x:a x:a").warnings.len(), 1);
+}
+
+#[test]
+fn every_warning_site_has_its_code_params_and_text() {
+    let cases: Vec<(&str, &str, Params, &str)> = vec![
+        ("(abc", "unclosed_paren", p(&[]), "Unclosed parenthesis"),
+        ("is:{unread", "unclosed_brace", p(&[]), "Unclosed brace"),
+        (
+            "\"abc",
+            "unclosed_quotes",
+            p(&[]),
+            "Unclosed quotation marks (phrase runs to the end of the query)",
+        ),
+        (
+            "abc)",
+            "stray_close_paren",
+            p(&[]),
+            "Closing parenthesis without an opening one (ignored)",
+        ),
+        (
+            "abc}",
+            "stray_close_brace",
+            p(&[]),
+            "Closing brace without an opening one (ignored)",
+        ),
+        ("OR abc", "or_missing_left", p(&[]), "OR without a left operand (ignored)"),
+        ("abc OR", "or_missing_right", p(&[]), "OR without a right operand (ignored)"),
+        (
+            "after:2024/13/45",
+            "invalid_date",
+            p(&[("op", "after"), ("value", "2024/13/45")]),
+            "Invalid date for after: \"2024/13/45\"",
+        ),
+        (
+            "older_than:soon",
+            "invalid_duration",
+            p(&[("op", "older_than"), ("value", "soon")]),
+            "Invalid duration for older_than: \"soon\"",
+        ),
+        (
+            "smaller:big",
+            "invalid_size",
+            p(&[("op", "smaller"), ("value", "big")]),
+            "Invalid size for smaller: \"big\"",
+        ),
+        (
+            "foo:bar",
+            "unknown_operator",
+            p(&[("op", "foo")]),
+            "Unknown operator \"foo:\" (searched as text)",
+        ),
+        ("from:", "missing_value", p(&[("op", "from")]), "Missing value for from: (ignored)"),
+        ("thread:\"\"", "missing_value", p(&[("op", "thread")]), "Missing value for thread: (ignored)"),
+        (
+            "is:muted",
+            "unsupported_value",
+            p(&[("op", "is"), ("value", "muted")]),
+            "Unsupported value for is: \"muted\" (ignored)",
+        ),
+        (
+            "has:nouserlabels",
+            "other",
+            p(&[]),
+            "has:nouserlabels is not supported (ignored)",
+        ),
+        (
+            "subject:!!!",
+            "other",
+            p(&[]),
+            "Term ignored (no letter or digit): \"!!!\"",
+        ),
+    ];
+    for (input, code, params, message) in cases {
+        assert_eq!(
+            single_warning(input),
+            (code.to_string(), params, message.to_string()),
+            "{input:?}"
+        );
+    }
+    let deep = format!("{}a{}", "(".repeat(40), ")".repeat(40));
+    let w = q(&deep).warnings;
+    assert!(
+        w.iter().any(|w| w.code == "nesting_too_deep"
+            && w.params.get("max").map(String::as_str) == Some("32")
+            && w.message == "Nesting too deep: groups flattened beyond 32 levels"),
+        "{w:?}"
+    );
+}
+
+#[test]
+fn warnings_are_deduplicated_by_code_and_params() {
+    // Same code, other params: two warnings.
+    let w = q("before:x before:y").warnings;
+    assert_eq!(w.len(), 2, "{w:?}");
+    // Same code and params: one warning.
+    assert_eq!(q("before:x after:y before:x").warnings.len(), 2);
+    // Two `other` warnings with different texts are both kept.
+    let w = q("has:nouserlabels subject:!!!").warnings;
+    assert_eq!(w.len(), 2, "{w:?}");
+    assert!(w.iter().all(|w| w.code == "other" && w.params.is_empty()));
+}
+
+#[test]
+fn warning_serialises_code_params_and_message() {
+    let w = q("larger:abc").warnings;
+    assert_eq!(
+        serde_json::to_value(&w).expect("json"),
+        serde_json::json!([{
+            "code": "invalid_size",
+            "params": { "op": "larger", "value": "abc" },
+            "message": "Invalid size for larger: \"abc\""
+        }])
+    );
 }
 
 #[test]
@@ -593,7 +746,11 @@ fn tag_and_folder_nodes_keep_raw_value_and_are_not_highlighted() {
     assert_eq!(query.highlight_terms, vec!["budget".to_string()]);
     assert!(query.warnings.is_empty());
     let empty = q("tag:\"\"");
-    assert_eq!(empty.warnings, vec!["Missing value for tag: (ignored)".to_string()]);
+    assert_eq!(
+        messages(&empty.warnings),
+        "Missing value for tag: (ignored)".to_string()
+    );
+    assert_eq!(empty.warnings[0].code, "missing_value");
 }
 
 #[test]

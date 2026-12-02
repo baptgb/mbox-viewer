@@ -1,5 +1,5 @@
-import type { AppError } from "../api/types";
-import { t, type MessageKey } from "../i18n";
+import type { AppError, Warning } from "../api/types";
+import { translate } from "../i18n";
 
 const KINDS: ReadonlySet<string> = new Set([
   "io",
@@ -13,54 +13,53 @@ const KINDS: ReadonlySet<string> = new Set([
   "other",
 ]);
 
+/** Params rendered as numbers (digit grouping of the current locale); the others stay text. */
+const NUMERIC_PARAMS: ReadonlySet<string> = new Set(["count", "max"]);
+
+function stringParams(v: unknown): Record<string, string> {
+  const out: Record<string, string> = {};
+  if (typeof v !== "object" || v === null || Array.isArray(v)) return out;
+  for (const [k, x] of Object.entries(v)) if (typeof x === "string") out[k] = x;
+  return out;
+}
+
 /** Normalizes any rejected value (backend AppError, JS Error, string…) into an AppError. */
 export function toAppError(e: unknown): AppError {
   if (typeof e === "object" && e !== null) {
-    const o = e as { kind?: unknown; message?: unknown };
+    const o = e as { kind?: unknown; message?: unknown; code?: unknown; params?: unknown };
     if (typeof o.kind === "string" && typeof o.message === "string") {
-      return { kind: (KINDS.has(o.kind) ? o.kind : "other") as AppError["kind"], message: o.message };
+      return {
+        kind: (KINDS.has(o.kind) ? o.kind : "other") as AppError["kind"],
+        message: o.message,
+        code: typeof o.code === "string" ? o.code : null,
+        params: stringParams(o.params),
+      };
     }
-    if (e instanceof Error) return { kind: "other", message: e.message };
+    if (e instanceof Error) return { kind: "other", message: e.message, code: null, params: {} };
   }
-  if (typeof e === "string") return { kind: "other", message: e };
-  return { kind: "other", message: String(e) };
+  if (typeof e === "string") return { kind: "other", message: e, code: null, params: {} };
+  return { kind: "other", message: String(e), code: null, params: {} };
 }
 
-type Params = Record<string, string | number>;
-
-/** Number written with thousands separators by the backend ("612 345") → value. */
-function grouped(text: string | undefined): number {
-  return Number((text ?? "").replace(/\D/g, ""));
+function displayParams(params: Record<string, string>): Record<string, string | number> {
+  const out: Record<string, string | number> = {};
+  for (const [k, v] of Object.entries(params)) out[k] = NUMERIC_PARAMS.has(k) && /^\d+$/.test(v) ? Number(v) : v;
+  return out;
 }
 
-/**
- * Error messages of the annotations contract (always in English on the backend and mock side, see
- * docs/messages.md) → i18n key. Order does not matter: the patterns are anchored and disjoint.
- */
-const KNOWN: ReadonlyArray<readonly [RegExp, MessageKey, (m: RegExpExecArray) => Params]> = [
-  [/^The name cannot be empty$/, "error.nameEmpty", () => ({})],
-  [/^The name cannot exceed (\d+) characters$/, "error.nameTooLong", (m) => ({ max: Number(m[1]) })],
-  [/^The name cannot contain control characters$/, "error.nameControl", () => ({})],
-  [/^The name cannot contain quotation marks$/, "error.nameQuotes", () => ({})],
-  [/^A tag named "(.*)" already exists$/s, "error.tagExists", (m) => ({ name: m[1] ?? "" })],
-  [/^A folder named "(.*)" already exists$/s, "error.folderExists", (m) => ({ name: m[1] ?? "" })],
-  [/^Invalid color: (\d+) \(expected 0 to (\d+)\)$/, "error.invalidColor", (m) => ({ color: m[1] ?? "", max: m[2] ?? "" })],
-  [/^Tag not found: (.*)$/s, "error.tagNotFound", (m) => ({ id: m[1] ?? "" })],
-  [/^Folder not found: (.*)$/s, "error.folderNotFound", (m) => ({ id: m[1] ?? "" })],
-  [
-    /^Too many results \(([^)]+)\) for a folder \(max ([^)]+)\)$/,
-    "error.folderCap",
-    (m) => ({ count: grouped(m[1]), max: grouped(m[2]) }),
-  ],
-  [/^(?:index: )?mailbox "(.*)" is not ready \(\w+\)$/s, "error.notReady", (m) => ({ name: m[1] ?? "" })],
-];
+/** `prefix.<code>` translated with its params, or null (no code, or a code the catalog does not know). */
+function byCode(prefix: "error" | "warning", code: string | null, params: Record<string, string>): string | null {
+  if (!code) return null;
+  return translate(`${prefix}.${code}`, displayParams(params));
+}
 
-/** Error text to display: translated for the known contract messages, otherwise the raw message. */
+/** Error text to display: translated through `error.<code>` (docs/messages.md), else the English message. */
 export function errorMessage(e: unknown): string {
-  const { message } = toAppError(e);
-  for (const [re, key, params] of KNOWN) {
-    const m = re.exec(message);
-    if (m) return t(key, params(m));
-  }
-  return message;
+  const err = toAppError(e);
+  return byCode("error", err.code, err.params) ?? err.message;
+}
+
+/** Search warning chip: translated through `warning.<code>`, else the English message (`other`). */
+export function warningMessage(w: Warning): string {
+  return byCode("warning", w.code, w.params) ?? w.message;
 }

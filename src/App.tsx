@@ -2,18 +2,19 @@ import { useEffect } from "react";
 import { DragGhost } from "./components/AnnotationBits";
 import { AnnotationDialogs } from "./components/AnnotationDialogs";
 import { HelpDialog } from "./components/HelpDialog";
-import { FolderOpenIcon, MailboxIcon, PaneIcon } from "./components/Icons";
+import { FolderOpenIcon, GearIcon, MailboxIcon, PaneIcon } from "./components/Icons";
 import { MailboxState } from "./components/MailboxState";
 import { MessageList } from "./components/MessageList";
 import { MessageView } from "./components/MessageView";
 import { SearchBar } from "./components/SearchBar";
+import { SettingsDialog } from "./components/SettingsDialog";
 import { Sidebar } from "./components/Sidebar";
 import { TagPicker } from "./components/TagPicker";
 import { Toasts } from "./components/Toasts";
 import { Welcome } from "./components/Welcome";
 import { isMac, t } from "./i18n";
 import { focusSearchInput, isEditableTarget } from "./lib/focus";
-import { connectBackendEvents, useStore, type AppState } from "./store";
+import { connectBackendEvents, useLang, useStore, type AppState } from "./store";
 import "./App.css";
 
 /** Opens the tag picker on the selection, below the current row (or centered). */
@@ -134,7 +135,11 @@ export default function App() {
   const readerVisible = useStore((s) => s.readerVisible);
   const toggleReader = useStore((s) => s.toggleReader);
   const pickAndOpen = useStore((s) => s.pickAndOpen);
+  const setSettingsOpen = useStore((s) => s.setSettingsOpen);
 
+  // Subscribes the whole tree to the interface language: a change re-renders every component,
+  // whose `t()` calls then read the new language.
+  useLang();
   useShortcuts();
 
   useEffect(() => {
@@ -192,6 +197,16 @@ export default function App() {
             <FolderOpenIcon />
             {t("toolbar.open")}
           </button>
+          <button
+            type="button"
+            className="icon-btn"
+            onClick={() => setSettingsOpen(true)}
+            aria-label={t("toolbar.settings")}
+            title={t("toolbar.settings")}
+            data-testid="settings-button"
+          >
+            <GearIcon />
+          </button>
         </div>
       </header>
 
@@ -210,6 +225,7 @@ export default function App() {
 
       <Toasts />
       <HelpDialog />
+      <SettingsDialog />
       <AnnotationDialogs />
       <TagPicker />
       <DragGhost />

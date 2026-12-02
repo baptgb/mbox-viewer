@@ -49,6 +49,39 @@ describe("mock: annotations", () => {
     await expect(mockApi.createTag(id, "é".repeat(60), 2)).resolves.toBeTruthy();
   });
 
+  it("errors carry the code and params of docs/messages.md", async () => {
+    const id = await mainId();
+    const err = (code: string, params: Record<string, string>, message: string) => ({ kind: "other", code, params, message });
+    await expect(mockApi.createTag(id, "  ", 0)).rejects.toEqual(err("name_empty", {}, "The name cannot be empty"));
+    await expect(mockApi.createTag(id, "x".repeat(61), 0)).rejects.toEqual(
+      err("name_too_long", { max: "60" }, "The name cannot exceed 60 characters"),
+    );
+    await expect(mockApi.createTag(id, "a\u0007b", 0)).rejects.toEqual(
+      err("name_control_chars", {}, "The name cannot contain control characters"),
+    );
+    await expect(mockApi.createTag(id, 'Say "yes"', 0)).rejects.toEqual(err("name_quotes", {}, "The name cannot contain quotation marks"));
+    await expect(mockApi.createTag(id, "client atlas", 0)).rejects.toEqual(
+      err("tag_exists", { name: "client atlas" }, 'A tag named "client atlas" already exists'),
+    );
+    await expect(mockApi.createFolder(id, "TRIPS", null)).rejects.toEqual(
+      err("folder_exists", { name: "TRIPS" }, 'A folder named "TRIPS" already exists'),
+    );
+    await expect(mockApi.createTag(id, "Ok", 16)).rejects.toEqual(
+      err("invalid_color", { color: "16", max: "15" }, "Invalid color: 16 (expected 0 to 15)"),
+    );
+    await expect(mockApi.updateTag(id, "t_absent", { color: 1 })).rejects.toEqual(
+      err("tag_not_found", { id: "t_absent" }, "Tag not found: t_absent"),
+    );
+    await expect(mockApi.renameFolder(id, "f_absent", "x")).rejects.toEqual(
+      err("folder_not_found", { id: "f_absent" }, "Folder not found: f_absent"),
+    );
+    const ann = new MockAnnotations(() => 600_000);
+    const fid = ann.createFolder("Big", null);
+    expect(() => ann.addSearchResults(fid, Array.from({ length: 500_001 }, (_, i) => i))).toThrow(
+      expect.objectContaining({ code: "folder_cap", params: { count: "500001", max: "500000" } }),
+    );
+  });
+
   it("updateTag: missing fields unchanged; renaming with a case change is allowed", async () => {
     const id = await mainId();
     const tag = (await mockApi.getAnnotations(id)).tags.find((t) => t.name === "Client Atlas");
@@ -146,7 +179,9 @@ describe("mock: annotations", () => {
     const tag = v.tags.find((x) => x.name === "Draft")?.id ?? "";
     await expect(mockApi.setMessageTags(info.id, [0], [tag], [])).rejects.toMatchObject({
       kind: "index",
-      message: 'index: mailbox "Projects 2019" is not ready (indexing)',
+      message: 'mailbox "Projects 2019" is not ready (indexing)',
+      code: "mailbox_not_ready",
+      params: { name: "Projects 2019", status: "indexing" },
     });
     const f = await mockApi.createFolder(info.id, "Later", null);
     const fid = f.folders[0]?.id ?? "";
@@ -194,9 +229,9 @@ describe("mockSearch: tag: / folder:", () => {
     const r = mockSearch(messages, "tag:nonexistent", 0, 10, "date_desc", NOW, ann);
     expect(r.total).toBe(0);
     // same text as `AnnotationStore::resolve_query` (Rust), without duplicates
-    expect(r.warnings).toEqual(['Unknown tag: "nonexistent"']);
+    expect(r.warnings).toEqual([{ code: "unknown_tag", params: { name: "nonexistent" }, message: 'Unknown tag: "nonexistent"' }]);
     const f = mockSearch(messages, "folder:zz OR folder:zz", 0, 10, "date_desc", NOW, ann);
-    expect(f.warnings).toEqual(['Unknown folder: "zz"']);
+    expect(f.warnings).toEqual([{ code: "unknown_folder", params: { name: "zz" }, message: 'Unknown folder: "zz"' }]);
     expect(mockSearch(messages, "tag:urgent", 0, 10, "date_desc", NOW, ann).highlight_terms).toEqual([]);
   });
 

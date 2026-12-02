@@ -17,7 +17,8 @@ use tantivy::tokenizer::TextAnalyzer;
 use super::schema::Fields;
 use super::tokenizers::{fold, label_analyzer, split_chunks, text_analyzer, tokens_of};
 use crate::error::{AppError, Result};
-use crate::query::{Node, Term as QTerm, TextField};
+use crate::messages::WarningCode;
+use crate::query::{Node, Term as QTerm, TextField, Warning, push_warning};
 
 /// Maximum number of terms of a prefix highlighted in snippets. Does NOT affect the results:
 /// a prefix match covers every term of every segment.
@@ -113,7 +114,7 @@ pub struct Translator<'a> {
     /// Positive (non-negated) queries on `body`, for snippets.
     body_queries: Vec<BoxQuery>,
     /// Warnings produced by the translation (prefix too broad…).
-    warnings: Vec<String>,
+    warnings: Vec<Warning>,
 }
 
 impl<'a> Translator<'a> {
@@ -129,14 +130,12 @@ impl<'a> Translator<'a> {
     }
 
     /// Translation warnings (to be merged with the parser's), deduplicated.
-    pub fn warnings(&self) -> &[String] {
+    pub fn warnings(&self) -> &[Warning] {
         &self.warnings
     }
 
-    fn warn(&mut self, message: String) {
-        if !self.warnings.contains(&message) {
-            self.warnings.push(message);
-        }
+    fn warn(&mut self, warning: Warning) {
+        push_warning(&mut self.warnings, warning);
     }
 
     /// Translates the root; `AllQuery` if the query is neutral.
@@ -286,8 +285,9 @@ impl<'a> Translator<'a> {
             let (terms, truncated) =
                 self.collect_prefix_terms(field, one, MAX_PREFIX_EXPANSIONS)?;
             if truncated {
-                self.warn(format!(
-                    "Very broad prefix \"{p}*\": snippets partially highlighted"
+                self.warn(Warning::new(
+                    WarningCode::PrefixHighlightLimited,
+                    [("term", p.clone())],
                 ));
             }
             let clauses = terms.iter().map(|t| term_query(field, t)).collect();
@@ -449,10 +449,10 @@ impl<'a> Translator<'a> {
         let needed =
             self.max_prefix_terms_per_segment(field, last, MAX_PHRASE_PREFIX_EXPANSIONS)?;
         if needed > MAX_PHRASE_PREFIX_EXPANSIONS {
-            self.warn(format!(
+            self.warn(Warning::other(format!(
                 "Prefix \"{}*\" too broad in a phrase: results may be incomplete",
                 tokens.join(" ")
-            ));
+            )));
         }
         let mut q = PhrasePrefixQuery::new(
             tokens

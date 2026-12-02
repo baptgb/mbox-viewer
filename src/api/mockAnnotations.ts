@@ -1,7 +1,9 @@
 // Annotations for the mock mode (tags, virtual folders), in memory, per mailbox. Reproduces the
-// contract rules (docs/contracts.md, annotations layer): AppError {kind: "other"} errors.
+// contract rules (docs/contracts.md, annotations layer): AppError {kind: "other"} errors with the
+// codes and params of docs/messages.md.
 
-import type { AnnotationsView, AppError, FolderInfo, TagInfo } from "./types";
+import { codedError } from "./mockMessages";
+import type { AnnotationsView, FolderInfo, TagInfo } from "./types";
 import { TAG_COLORS } from "./types";
 
 export const MAX_NAME_LEN = 60;
@@ -31,10 +33,6 @@ export interface AnnotationResolver {
 // `char::is_control` (Rust): Unicode category Cc.
 const CONTROL = /\p{Cc}/u;
 const QUOTES = /["“”«»„]/;
-
-function other(message: string): AppError {
-  return { kind: "other", message };
-}
 
 function key(name: string): string {
   return name.trim().toLowerCase();
@@ -170,11 +168,11 @@ export class MockAnnotations implements AnnotationResolver {
   /** Same rules and messages as `annotations::validate_name` (Rust). */
   private validName(name: string): string {
     const trimmed = name.trim();
-    if (!trimmed) throw other("The name cannot be empty");
-    if (Array.from(trimmed).length > MAX_NAME_LEN) throw other(`The name cannot exceed ${MAX_NAME_LEN} characters`);
-    if (CONTROL.test(trimmed)) throw other("The name cannot contain control characters");
+    if (!trimmed) throw codedError("other", "name_empty");
+    if (Array.from(trimmed).length > MAX_NAME_LEN) throw codedError("other", "name_too_long", { max: String(MAX_NAME_LEN) });
+    if (CONTROL.test(trimmed)) throw codedError("other", "name_control_chars");
     // the name must be writable as `tag:"…"` / `folder:"…"` in a query
-    if (QUOTES.test(trimmed)) throw other("The name cannot contain quotation marks");
+    if (QUOTES.test(trimmed)) throw codedError("other", "name_quotes");
     return trimmed;
   }
 
@@ -182,27 +180,27 @@ export class MockAnnotations implements AnnotationResolver {
   private checkUnique(name: string, kind: "tag" | "folder", existing: Iterable<{ id: string; name: string }>, selfId?: string): void {
     for (const item of existing) {
       if (item.id !== selfId && key(item.name) === key(name)) {
-        throw other(kind === "tag" ? `A tag named "${name}" already exists` : `A folder named "${name}" already exists`);
+        throw codedError("other", kind === "tag" ? "tag_exists" : "folder_exists", { name });
       }
     }
   }
 
   private validColor(color: number): number {
     if (!Number.isInteger(color) || color < 0 || color >= TAG_COLORS.length) {
-      throw other(`Invalid color: ${color} (expected 0 to ${TAG_COLORS.length - 1})`);
+      throw codedError("other", "invalid_color", { color: String(color), max: String(TAG_COLORS.length - 1) });
     }
     return color;
   }
 
   private tag(id: string): StoredTag {
     const t = this.tags.get(id);
-    if (!t) throw other(`Tag not found: ${id}`);
+    if (!t) throw codedError("other", "tag_not_found", { id });
     return t;
   }
 
   private folder(id: string): StoredFolder {
     const f = this.folders.get(id);
-    if (!f) throw other(`Folder not found: ${id}`);
+    if (!f) throw codedError("other", "folder_not_found", { id });
     return f;
   }
 
@@ -305,7 +303,12 @@ export class MockAnnotations implements AnnotationResolver {
   addSearchResults(folderId: string, ids: readonly number[]): void {
     this.folder(folderId);
     if (ids.length > FOLDER_ADD_CAP) {
-      throw other(`Too many results (${groupThousands(ids.length)}) for a folder (max ${groupThousands(FOLDER_ADD_CAP)})`);
+      throw codedError(
+        "other",
+        "folder_cap",
+        { count: String(ids.length), max: String(FOLDER_ADD_CAP) },
+        { count: groupThousands(ids.length), max: groupThousands(FOLDER_ADD_CAP) },
+      );
     }
     this.addToFolder(folderId, ids);
   }

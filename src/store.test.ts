@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { mockApi, resetMock } from "./api/mock";
-import { setLang } from "./i18n";
-import { resetStore, useStore } from "./store";
+import type { StatusReason } from "./api/types";
+import { getLang, getLocale, setLang, t } from "./i18n";
+import { connectBackendEvents, resetStore, useStore } from "./store";
 
 const s = () => useStore.getState();
 
@@ -162,6 +163,31 @@ describe("store", () => {
     expect(s().activeMailboxId).toBeNull();
     expect(s().results).toHaveLength(0);
   });
+
+  it("search and message errors are translated through their code", async () => {
+    const notReady = {
+      kind: "index",
+      message: 'mailbox "Archive" is not ready (stale)',
+      code: "mailbox_not_ready",
+      params: { name: "Archive", status: "stale" },
+    };
+    setLang("fr");
+    const search = vi.spyOn(mockApi, "search").mockRejectedValueOnce(notReady);
+    const getMessage = vi.spyOn(mockApi, "getMessage").mockRejectedValueOnce(notReady);
+    try {
+      await s().runSearch("x");
+      expect(s().searchError).toBe(t("error.mailbox_not_ready", { name: "Archive" }));
+      await s().openMessage(0);
+      expect(s().detailError).toBe(t("error.mailbox_not_ready", { name: "Archive" }));
+      // no code: the English message as is
+      search.mockRejectedValueOnce({ kind: "io", message: "I/O: denied", code: null, params: {} });
+      await s().runSearch("y");
+      expect(s().searchError).toBe("I/O: denied");
+    } finally {
+      search.mockRestore();
+      getMessage.mockRestore();
+    }
+  });
 });
 
 describe("store: tag:/folder: views after an annotation mutation", () => {
@@ -281,16 +307,18 @@ describe("store: mailbox lifecycle", () => {
     if (!mb) throw new Error("active mailbox expected");
     return mb;
   };
-  const markStale = (message: string) =>
+  const markStale = (reason: StatusReason, message: string) =>
     useStore.setState((st) => ({
-      mailboxes: st.mailboxes.map((m) => (m.id === st.activeMailboxId ? { ...m, status: "stale" as const, status_message: message } : m)),
+      mailboxes: st.mailboxes.map((m) =>
+        m.id === st.activeMailboxId ? { ...m, status: "stale" as const, status_reason: reason, status_message: message } : m,
+      ),
     }));
 
   it("the active mailbox becomes ready again after indexing: tag and folder counters reloaded", async () => {
     const mb = active();
     const spy = vi.spyOn(mockApi, "getAnnotations");
-    s().applyMailboxUpdate({ ...mb, status: "stale", status_message: "File modified since indexing" });
-    s().applyMailboxUpdate({ ...mb, status: "indexing", status_message: null });
+    s().applyMailboxUpdate({ ...mb, status: "stale", status_reason: "modified", status_message: "File modified since indexing" });
+    s().applyMailboxUpdate({ ...mb, status: "indexing", status_reason: null, status_message: null });
     expect(spy).not.toHaveBeenCalled();
     s().applyMailboxUpdate({ ...mb, status: "ready" });
     await vi.waitFor(() => expect(spy).toHaveBeenCalledWith(mb.id));
@@ -300,7 +328,7 @@ describe("store: mailbox lifecycle", () => {
   it("index in an earlier format or incomplete indexing (unchanged file): rebuilt on opening", async () => {
     const id = active().id;
     const spy = vi.spyOn(mockApi, "reindexMailbox");
-    markStale("Index format outdated");
+    markStale("old_format", "Index format outdated");
     s().selectMailbox(id);
     s().selectMailbox(id); // no second request while the first one is pending
     await vi.waitFor(() => expect(active().status).not.toBe("stale"));
@@ -308,14 +336,14 @@ describe("store: mailbox lifecycle", () => {
     expect(spy).toHaveBeenCalledWith(id);
 
     spy.mockClear();
-    markStale("Indexing incomplete");
+    markStale("incomplete", "Indexing incomplete");
     s().selectMailbox(id);
     await vi.waitFor(() => expect(active().status).not.toBe("stale"));
     expect(spy).toHaveBeenCalledTimes(1);
 
     // file really changed: reindexing stays up to the user
     spy.mockClear();
-    markStale("File modified since indexing");
+    markStale("modified", "File modified since indexing");
     s().selectMailbox(id);
     await Promise.resolve();
     await Promise.resolve();
@@ -326,11 +354,91 @@ describe("store: mailbox lifecycle", () => {
 
   it("at startup, a mailbox restored with an outdated index is rebuilt", async () => {
     const mb = active();
-    vi.spyOn(mockApi, "listMailboxes").mockResolvedValue([{ ...mb, status: "stale", status_message: "Index format outdated" }]);
+    vi.spyOn(mockApi, "listMailboxes").mockResolvedValue([
+      { ...mb, status: "stale", status_reason: "old_format", status_message: "Index format outdated" },
+    ]);
     const spy = vi.spyOn(mockApi, "reindexMailbox");
     resetStore();
     await s().init();
     await vi.waitFor(() => expect(spy).toHaveBeenCalledWith(mb.id));
     vi.restoreAllMocks();
+  });
+});
+
+describe("store: settings and language", () => {
+  beforeEach(() => {
+    setLang("en");
+    resetMock();
+    resetStore();
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+    setLang("en");
+  });
+
+  it("loadSettings reads the stored setting and applies the language before the UI renders", async () => {
+    window.localStorage.setItem("mbox-viewer.settings", JSON.stringify({ language: "fr" }));
+    await s().loadSettings();
+    expect(s().settings).toEqual({ language: "fr" });
+    expect(s().lang).toBe("fr");
+    expect(getLang()).toBe("fr");
+    expect(document.documentElement.lang).toBe("fr");
+    expect(t("search.placeholder")).toBe("Rechercher dans les messages");
+  });
+
+  it("loadSettings: \"system\" resolves with navigator.language", async () => {
+    vi.spyOn(navigator, "language", "get").mockReturnValue("fr-CA");
+    await s().loadSettings();
+    expect(s().settings).toEqual({ language: "system" });
+    expect(s().lang).toBe("fr");
+    expect(getLocale()).toBe("fr-CA");
+  });
+
+  it("loadSettings failure: defaults kept, no crash", async () => {
+    vi.spyOn(mockApi, "getSettings").mockRejectedValue({ kind: "io", message: "I/O: denied", code: null, params: {} });
+    await s().loadSettings();
+    expect(s().settings).toEqual({ language: "system" });
+    expect(s().lang).toBe("en");
+  });
+
+  it("setLanguage applies immediately, persists through the API and keeps the Intl locale in step", async () => {
+    const spy = vi.spyOn(mockApi, "setSettings");
+    const pending = s().setLanguage("fr");
+    // applied before the backend answers
+    expect(s().lang).toBe("fr");
+    expect(getLang()).toBe("fr");
+    await pending;
+    expect(spy).toHaveBeenCalledWith({ language: "fr" });
+    expect(s().settings).toEqual({ language: "fr" });
+    expect(await mockApi.getSettings()).toEqual({ language: "fr" });
+    expect(getLocale().startsWith("fr")).toBe(true);
+    await s().setLanguage("en");
+    expect(s().lang).toBe("en");
+    expect(document.documentElement.lang).toBe("en");
+  });
+
+  it("setLanguage failure: previous language restored and the error reported", async () => {
+    vi.spyOn(mockApi, "setSettings").mockRejectedValue({ kind: "io", message: "I/O: read-only", code: null, params: {} });
+    await s().setLanguage("fr");
+    expect(s().settings).toEqual({ language: "system" });
+    expect(s().lang).toBe("en");
+    expect(getLang()).toBe("en");
+    expect(s().toasts[s().toasts.length - 1]).toMatchObject({ kind: "error", message: "I/O: read-only" });
+  });
+
+  it("the open-settings event opens the settings panel", async () => {
+    let fire: (() => void) | null = null;
+    vi.spyOn(mockApi, "onOpenSettings").mockImplementation(async (cb) => {
+      fire = cb;
+      return () => {
+        fire = null;
+      };
+    });
+    const off = await connectBackendEvents();
+    expect(s().settingsOpen).toBe(false);
+    (fire as (() => void) | null)?.();
+    expect(s().settingsOpen).toBe(true);
+    off();
+    expect(fire).toBeNull();
   });
 });

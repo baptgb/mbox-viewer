@@ -269,7 +269,7 @@ describe("SearchBar", () => {
     await act(async () => {
       await useStore.getState().runSearch("foo:bar");
     });
-    expect(screen.getByTestId("search-warnings")).toHaveTextContent('Unknown operator "foo:" (searched as text)');
+    expect(screen.getByTestId("search-warnings")).toHaveTextContent("Unknown operator “foo:” (searched as text)");
   });
 });
 
@@ -577,7 +577,12 @@ describe("App", () => {
     // file changed since the last session: restored as "stale" by list_mailboxes
     const original = mockApi.listMailboxes.bind(mockApi);
     vi.spyOn(mockApi, "listMailboxes").mockImplementation(async () =>
-      (await original()).map((m) => ({ ...m, status: "stale" as const, status_message: "File modified since indexing" })),
+      (await original()).map((m) => ({
+        ...m,
+        status: "stale" as const,
+        status_reason: "modified" as const,
+        status_message: "File modified since indexing",
+      })),
     );
     const search = vi.spyOn(mockApi, "search");
     render(<App />);

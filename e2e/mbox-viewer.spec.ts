@@ -630,3 +630,50 @@ test.describe("Annotations: tags and folders", () => {
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("sophie.laurent@gmail.com");
   });
 });
+
+test.describe("Settings: interface language", () => {
+  test("switches to French at once, keeps it after a reload, then back to English", async ({ page }) => {
+    await gotoApp(page);
+    const sidebar = page.locator("nav.sidebar");
+    await page.getByTestId("settings-button").click();
+    const dialog = page.getByTestId("settings-dialog");
+    await expect(dialog.getByRole("heading", { name: "Settings" })).toBeVisible();
+    await expect(dialog.getByRole("radio", { name: "System default (English)" })).toBeChecked();
+
+    await dialog.getByRole("radio", { name: "Français", exact: true }).check();
+    await expect(dialog.getByRole("heading", { name: "Paramètres" })).toBeVisible();
+    await expect(page.getByTestId("search-input")).toHaveAttribute("placeholder", "Rechercher dans les messages");
+    await expect(sidebar.getByRole("heading", { name: "Boîtes mail" })).toBeVisible();
+    await expect(sidebar.getByRole("heading", { name: "Libellés" })).toBeVisible();
+    await expect(page.locator("html")).toHaveAttribute("lang", "fr");
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+    await expect(page.getByTestId("settings-button")).toBeFocused();
+
+    await page.reload();
+    await expect(page.getByTestId("result-count")).toHaveText(`${TOTAL} messages`);
+    await expect(page.getByTestId("search-input")).toHaveAttribute("placeholder", "Rechercher dans les messages");
+    await expect(sidebar.getByRole("heading", { name: "Libellés" })).toBeVisible();
+    await expect(page.getByTestId("settings-button")).toHaveAccessibleName("Paramètres");
+
+    await page.getByTestId("settings-button").click();
+    await expect(dialog.getByRole("radio", { name: "Français", exact: true })).toBeChecked();
+    await dialog.getByRole("radio", { name: "English", exact: true }).check();
+    await expect(page.getByTestId("search-input")).toHaveAttribute("placeholder", "Search mail");
+    await expect(sidebar.getByRole("heading", { name: "Labels" })).toBeVisible();
+    await expect(page.locator("html")).toHaveAttribute("lang", "en");
+    await page.reload();
+    await expect(page.getByTestId("search-input")).toHaveAttribute("placeholder", "Search mail");
+  });
+
+  test("French system: the system option names Français, English can be forced @fr", async ({ page }) => {
+    await page.goto("/");
+    await expect(page.getByTestId("result-count")).toHaveText(`${TOTAL} messages`);
+    await page.getByTestId("settings-button").click();
+    const dialog = page.getByRole("dialog", { name: "Paramètres" });
+    await expect(dialog.getByRole("radio", { name: "Langue du système (Français)" })).toBeChecked();
+    await dialog.getByRole("radio", { name: "English", exact: true }).check();
+    await expect(page.getByRole("dialog", { name: "Settings" }).getByRole("radio", { name: "System default (Français)" })).toBeVisible();
+    await expect(page.getByTestId("search-input")).toHaveAttribute("placeholder", "Search mail");
+  });
+});

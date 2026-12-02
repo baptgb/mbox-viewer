@@ -3,7 +3,7 @@ import type { IndexingProgress, MailboxInfo } from "../api";
 import { getLocale, t, tn } from "../i18n";
 import { formatSize } from "../lib/format";
 import { labelHue, sidebarLabels, systemLabel, type SystemLabel } from "../lib/labels";
-import { staleReason } from "../lib/mailbox";
+import { indexNeedsRebuild, statusText } from "../lib/mailbox";
 import { addTermToQuery, labelTerm, splitTerms } from "../lib/query";
 import { useStore } from "../store";
 import {
@@ -93,11 +93,10 @@ function MailboxStatusLine({ m }: { m: MailboxInfo }) {
     case "stale":
     case "error": {
       // `stale`: file changed, or index to rebuild although the file has not changed
-      const reason = staleReason(m);
       return (
-        <span className={`mb-status mb-status-${m.status}`} title={m.status_message ?? undefined}>
+        <span className={`mb-status mb-status-${m.status}`} title={statusText(m) ?? undefined}>
           <WarningIcon size={12} />
-          {reason !== null && reason !== "modified" ? t("sidebar.status.rebuild") : t(`sidebar.status.${m.status}`)}
+          {indexNeedsRebuild(m) ? t("sidebar.status.rebuild") : t(`sidebar.status.${m.status}`)}
         </span>
       );
     }

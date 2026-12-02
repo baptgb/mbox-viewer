@@ -1,16 +1,9 @@
 import type { MailboxInfo } from "../api";
-import { t, type MessageKey } from "../i18n";
-import { staleReason, type StaleReason } from "../lib/mailbox";
+import { t } from "../i18n";
+import { statusText } from "../lib/mailbox";
 import { useStore } from "../store";
 import { WarningIcon } from "./Icons";
 import "./MailboxState.css";
-
-const STALE_TEXT: Record<StaleReason, MessageKey> = {
-  modified: "index.stale",
-  format: "index.staleFormat",
-  incomplete: "index.staleIncomplete",
-  unreadable: "index.staleUnreadable",
-};
 
 /** Panel shown instead of the list when the active mailbox cannot be searched. */
 export function MailboxState({ mailbox }: { mailbox: MailboxInfo }) {
@@ -44,14 +37,17 @@ export function MailboxState({ mailbox }: { mailbox: MailboxInfo }) {
     );
   }
 
+  // translated from `status_reason`; the English `status_message` only when there is no reason
   const text =
     mailbox.status === "missing"
       ? t("index.missing", { path: mailbox.path })
       : mailbox.status === "stale"
-        ? t(STALE_TEXT[staleReason(mailbox) ?? "modified"])
-        : mailbox.status_message
-          ? t("index.error", { message: mailbox.status_message })
-          : t("index.errorUnknown");
+        ? (statusText(mailbox) ?? t("stale.modified"))
+        : mailbox.status_reason
+          ? t(`stale.${mailbox.status_reason}`)
+          : mailbox.status_message
+            ? t("index.error", { message: mailbox.status_message })
+            : t("index.errorUnknown");
 
   return (
     <section className={`mbstate mbstate-${mailbox.status}`} data-testid="mailbox-state" role="alert">

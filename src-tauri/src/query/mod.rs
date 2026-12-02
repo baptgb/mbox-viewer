@@ -1,10 +1,15 @@
 //! Gmail-style query language → AST.
 //!
 //! Full grammar and semantics: `docs/superpowers/specs/2026-12-01-mbox-viewer-design.md` §5.
-//! The parser never returns an error: it produces the best possible `Query` plus readable
-//! `warnings` (in English) for whatever was ignored or reinterpreted.
+//! The parser never returns an error: it produces the best possible `Query` plus structured
+//! `warnings` (stable code, params, English text) for whatever was ignored or reinterpreted.
+
+use std::collections::BTreeMap;
+use std::fmt;
 
 use serde::{Deserialize, Serialize};
+
+use crate::messages::WarningCode;
 
 mod display;
 mod lexer;
@@ -76,12 +81,66 @@ pub enum Node {
     MatchAll,
 }
 
+/// Search warning (`Query.warnings`, `SearchResponse.warnings`): stable `code` and `params`
+/// (`docs/messages.md`, translated by the UI) and the English `message` (fallback, logs).
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub struct Warning {
+    pub code: String,
+    pub params: BTreeMap<String, String>,
+    pub message: String,
+}
+
+impl Warning {
+    /// Warning with a dedicated code; the message is rendered from the template of the code.
+    pub fn new<const N: usize>(code: WarningCode, params: [(&str, String); N]) -> Self {
+        let params = crate::messages::params(params);
+        Warning {
+            code: code.as_str().to_string(),
+            message: code.render(&params),
+            params,
+        }
+    }
+
+    /// Warning without a dedicated code (`other`): free English message, no params.
+    pub fn other(message: impl Into<String>) -> Self {
+        Warning {
+            code: WarningCode::Other.as_str().to_string(),
+            params: BTreeMap::new(),
+            message: message.into(),
+        }
+    }
+}
+
+impl fmt::Display for Warning {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.message)
+    }
+}
+
+/// Appends `warning` unless an identical one is already there. Identity is `(code, params)`;
+/// the message is part of it too, which only matters for `other` (the message of a coded
+/// warning is a function of its code and params).
+pub fn push_warning(warnings: &mut Vec<Warning>, warning: Warning) {
+    if !warnings.contains(&warning) {
+        warnings.push(warning);
+    }
+}
+
+/// `warnings` followed by those of `more` that are not already there.
+pub fn merge_warnings(warnings: &[Warning], more: &[Warning]) -> Vec<Warning> {
+    let mut out = warnings.to_vec();
+    for w in more {
+        push_warning(&mut out, w.clone());
+    }
+    out
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Query {
     pub root: Node,
     /// Positive text terms (words/phrases/prefixes, all fields) for highlighting in the UI.
     pub highlight_terms: Vec<String>,
-    pub warnings: Vec<String>,
+    pub warnings: Vec<Warning>,
 }
 
 /// Time zone in which `before:` / `after:` interpret midnight.
@@ -142,14 +201,14 @@ pub fn parse(input: &str) -> Query {
 /// Maximum number of warnings returned (duplicates are merged).
 const MAX_WARNINGS: usize = 20;
 
-/// Deduplicated and bounded warnings.
+/// Deduplicated (see [`push_warning`]) and bounded warnings.
 #[derive(Debug, Default)]
-struct Warnings(Vec<String>);
+struct Warnings(Vec<Warning>);
 
 impl Warnings {
-    fn push(&mut self, message: String) {
-        if self.0.len() < MAX_WARNINGS && !self.0.contains(&message) {
-            self.0.push(message);
+    fn push(&mut self, warning: Warning) {
+        if self.0.len() < MAX_WARNINGS {
+            push_warning(&mut self.0, warning);
         }
     }
 }

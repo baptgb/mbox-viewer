@@ -1,6 +1,11 @@
-//! Single application error, serialised to the frontend as `{ kind, message }`.
+//! Single application error, serialised to the frontend as `{ kind, message, code, params }`.
+//!
+//! `code` / `params` identify the user-facing errors of `docs/messages.md` (translated by the
+//! UI); they are `null` / `{}` for the other errors. `message` is the English text.
 
 use serde::Serialize;
+
+use crate::messages::{ErrorCode, Params};
 
 #[derive(Debug, thiserror::Error)]
 pub enum AppError {
@@ -22,9 +27,21 @@ pub enum AppError {
     Cancelled,
     #[error("{0}")]
     Other(String),
+    /// User-facing error with a stable code (`docs/messages.md`); its English text is rendered
+    /// from the template of the code.
+    #[error("{}", .code.render(.params))]
+    Coded { code: ErrorCode, params: Params },
 }
 
 impl AppError {
+    /// Coded error (see [`ErrorCode`]) with its named params.
+    pub fn coded<const N: usize>(code: ErrorCode, params: [(&str, String); N]) -> Self {
+        AppError::Coded {
+            code,
+            params: crate::messages::params(params),
+        }
+    }
+
     pub fn kind(&self) -> &'static str {
         match self {
             AppError::Io(_) => "io",
@@ -36,6 +53,15 @@ impl AppError {
             AppError::Parse(_) => "parse",
             AppError::Cancelled => "cancelled",
             AppError::Other(_) => "other",
+            AppError::Coded { code, .. } => code.kind(),
+        }
+    }
+
+    /// Stable code of a user-facing error, `None` otherwise.
+    pub fn code(&self) -> Option<ErrorCode> {
+        match self {
+            AppError::Coded { code, .. } => Some(*code),
+            _ => None,
         }
     }
 }
@@ -44,11 +70,25 @@ impl AppError {
 struct ErrorDto<'a> {
     kind: &'a str,
     message: String,
+    code: Option<&'a str>,
+    params: &'a Params,
 }
+
+static NO_PARAMS: Params = Params::new();
 
 impl Serialize for AppError {
     fn serialize<S: serde::Serializer>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error> {
-        ErrorDto { kind: self.kind(), message: self.to_string() }.serialize(serializer)
+        let (code, params) = match self {
+            AppError::Coded { code, params } => (Some(code.as_str()), params),
+            _ => (None, &NO_PARAMS),
+        };
+        ErrorDto {
+            kind: self.kind(),
+            message: self.to_string(),
+            code,
+            params,
+        }
+        .serialize(serializer)
     }
 }
 
@@ -65,3 +105,79 @@ impl From<serde_json::Error> for AppError {
 }
 
 pub type Result<T> = std::result::Result<T, AppError>;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn uncoded_error_serialises_with_null_code_and_empty_params() {
+        let e = AppError::MailboxNotFound("abc".into());
+        assert_eq!(
+            serde_json::to_value(&e).expect("json"),
+            json!({
+                "kind": "mailbox_not_found",
+                "message": "mailbox not found: abc",
+                "code": null,
+                "params": {}
+            })
+        );
+        let e = AppError::Other("free text".into());
+        assert_eq!(
+            serde_json::to_value(&e).expect("json"),
+            json!({ "kind": "other", "message": "free text", "code": null, "params": {} })
+        );
+    }
+
+    #[test]
+    fn coded_error_serialises_code_params_and_english_text() {
+        let e = AppError::coded(ErrorCode::TagExists, [("name", "Work".to_string())]);
+        assert_eq!(
+            serde_json::to_value(&e).expect("json"),
+            json!({
+                "kind": "other",
+                "message": "A tag named \"Work\" already exists",
+                "code": "tag_exists",
+                "params": { "name": "Work" }
+            })
+        );
+        assert_eq!(e.code(), Some(ErrorCode::TagExists));
+    }
+
+    #[test]
+    fn mailbox_not_ready_keeps_the_index_kind() {
+        let e = AppError::coded(
+            ErrorCode::MailboxNotReady,
+            [("name", "inbox".to_string()), ("status", "indexing".to_string())],
+        );
+        assert_eq!(e.kind(), "index");
+        assert_eq!(e.to_string(), "mailbox \"inbox\" is not ready (indexing)");
+        assert_eq!(
+            serde_json::to_value(&e).expect("json"),
+            json!({
+                "kind": "index",
+                "message": "mailbox \"inbox\" is not ready (indexing)",
+                "code": "mailbox_not_ready",
+                "params": { "name": "inbox", "status": "indexing" }
+            })
+        );
+    }
+
+    #[test]
+    fn folder_cap_params_are_plain_digits() {
+        let e = AppError::coded(
+            ErrorCode::FolderCap,
+            [("count", "612345".to_string()), ("max", "500000".to_string())],
+        );
+        assert_eq!(
+            serde_json::to_value(&e).expect("json"),
+            json!({
+                "kind": "other",
+                "message": "Too many results (612 345) for a folder (max 500 000)",
+                "code": "folder_cap",
+                "params": { "count": "612345", "max": "500000" }
+            })
+        );
+    }
+}

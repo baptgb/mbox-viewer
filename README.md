@@ -158,6 +158,17 @@ identical content) share their annotations; tags and folders are neither shared 
 nor exportable; they can be created during the first indexing but only applied once the mailbox
 is ready.
 
+## Settings and language
+
+Open **Settings** with the gear button in the top bar, **Mbox Viewer › Preferences…** (`⌘,`) on
+macOS, or **File › Settings…** (`Ctrl+,`) on Windows. Settings hold the interface language and
+two reading preferences (reading pane, remote images).
+
+**Language**: the app is available in English and French. By default it follows the system
+language (French when the system is set to French, English otherwise); pick **English** or
+**Français** in Settings to override it. The change applies at once to the whole app, including
+the native menus and dialogs, and is remembered in `settings.json`.
+
 ## Privacy
 
 - **Local only**: everything happens on your computer. The app has no account, no telemetry, no
@@ -181,6 +192,7 @@ is ready.
 | `Enter` | Open the selected message |
 | `Esc` | Close the message or dialog |
 | `⌘O` / `Ctrl+O` | Open an `.mbox` file |
+| `⌘,` / `Ctrl+,` | Open Settings |
 | `⌘A` / `Ctrl+A` | Select all loaded messages |
 | `⌘`/`Ctrl`+click, `Shift`+click | Add to the selection, select a range |
 | `t` | Tag the selection |
@@ -193,6 +205,7 @@ is ready.
 |---|---|---|
 | Mailbox registry and indexes | `~/Library/Application Support/com.mboxviewer.viewer/` | `%LOCALAPPDATA%\com.mboxviewer.viewer\` |
 | Tags and virtual folders | same folder, `annotations/` | same folder, `annotations\` |
+| Settings (language) | same folder, `settings.json` | same folder, `settings.json` |
 | Logs | `~/Library/Logs/com.mboxviewer.viewer/` | `%LOCALAPPDATA%\com.mboxviewer.viewer\logs\` |
 | Opened attachments (temporary) | system temporary folder, `mbox-viewer-attachments/` | `%TEMP%\mbox-viewer-attachments\` |
 

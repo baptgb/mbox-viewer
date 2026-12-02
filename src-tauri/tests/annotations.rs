@@ -171,8 +171,12 @@ fn tag_folder_search_and_delete_round_trip() {
         .expect("search");
     assert_eq!(gone.total, 0);
     assert_eq!(
-        gone.warnings,
-        vec!["Unknown tag: \"Client Atlas\"".to_string()]
+        serde_json::to_value(&gone.warnings).expect("json"),
+        serde_json::json!([{
+            "code": "unknown_tag",
+            "params": { "name": "Client Atlas" },
+            "message": "Unknown tag: \"Client Atlas\""
+        }])
     );
     let message = state.get_message(id, 2).expect("get_message");
     assert_eq!(message.summary.tag_ids, vec![relire.clone()]);

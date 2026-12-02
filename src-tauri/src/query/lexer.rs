@@ -11,7 +11,8 @@
 //! - a colon without a known operator stays in the word (`http://x`, `12:30`); if the prefix
 //!   looks like an operator (letters only), a warning is emitted.
 
-use super::{AnnotationOperator, TextField, Warnings};
+use super::{AnnotationOperator, TextField, Warning, Warnings};
+use crate::messages::WarningCode;
 
 /// Recognised operator (`field:`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -143,10 +144,7 @@ pub(super) fn tokenize(input: &str, warnings: &mut Warnings) -> Vec<Token> {
                     .map(|p| start + p);
                 let content_end = end.unwrap_or(len);
                 if end.is_none() {
-                    warnings.push(
-                        "Unclosed quotation marks (phrase runs to the end of the query)"
-                            .into(),
-                    );
+                    warnings.push(Warning::new(WarningCode::UnclosedQuotes, []));
                 }
                 let content: String = chars[start..content_end].iter().collect();
                 tokens.push(Token::Phrase(content.trim().to_string()));
@@ -192,8 +190,9 @@ pub(super) fn tokenize(input: &str, warnings: &mut Warnings) -> Vec<Token> {
                             let name: String = chars[start..colon].iter().collect();
                             let rest: String = chars[colon + 1..i].iter().collect();
                             if looks_like_unknown_operator(&name, &rest) {
-                                warnings.push(format!(
-                                    "Unknown operator \"{name}:\" (searched as text)"
+                                warnings.push(Warning::new(
+                                    WarningCode::UnknownOperator,
+                                    [("op", name)],
                                 ));
                             }
                         }

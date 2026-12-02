@@ -57,9 +57,16 @@ which is expected. Do not run `cargo clean`.
 - Frontend: functional components, global state through `zustand` (`src/store.ts`), backend
   access only through `src/api/` (never `invoke` directly in a component). The mock mode
   (`src/api/mock.ts`) must keep working: it serves browser development and the E2E tests.
-- UI: texts through `src/i18n.ts` (fr + en), never a hard-coded UI string in a component.
-  Backend strings are English only and listed in `docs/messages.md`; the frontend recognises
-  them and translates them through `src/i18n.ts`. Change both sides together.
+- UI: texts through `src/i18n.ts` (fr + en), never a hard-coded UI string in a component. The
+  language is a user setting (`settings.json`, `get_settings` / `set_settings`); "system" follows
+  the OS locale. Components re-render on a language change through `useLang()` (`src/store.ts`).
+- Backend strings are English only and listed in `docs/messages.md`, each user-facing one with a
+  stable code and named params (`AppError.code/params`, `Warning.code/params`,
+  `MailboxInfo.status_reason`). The frontend translates by code only (`error.<code>`,
+  `warning.<code>`, `stale.<reason>` in `src/i18n.ts`) and falls back to the English text; never
+  match or parse English (or French) message text with regexes. A new code goes into
+  `docs/messages.md`, `src-tauri/src/messages.rs`, `src/api/mockMessages.ts` and `src/i18n.ts`
+  (both languages) together: tests on both sides read `docs/messages.md` and fail otherwise.
 - No new dependency without mentioning it in the final report (`Cargo.toml` / `package.json`
   are shared between agents: edit them minimally and additively).
 - Only touch the files in your scope. If you must change a file outside it (e.g. `lib.rs`,

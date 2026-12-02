@@ -30,7 +30,7 @@ use tantivy::{
 
 use crate::error::{AppError, Result};
 use crate::mbox::{Address, ParsedMessage};
-use crate::query::Query;
+use crate::query::{Query, Warning, merge_warnings};
 
 use self::document::{build_document, location_of, normalize_ws, stored_body, summary_of};
 use self::keys::KeyCollector;
@@ -103,7 +103,8 @@ pub struct SearchResponse {
     pub items: Vec<MessageSummary>,
     /// Terms to highlight in the UI (from `Query::highlight_terms`).
     pub highlight_terms: Vec<String>,
-    pub warnings: Vec<String>,
+    /// Parser, translation and annotation warnings, deduplicated (`query::push_warning`).
+    pub warnings: Vec<Warning>,
     pub took_ms: u64,
 }
 
@@ -170,17 +171,6 @@ pub fn compute_thread_id(parsed: &ParsedMessage, fallback_id: u64) -> String {
         }
     }
     format!("msg-{fallback_id}")
-}
-
-/// Parser warnings followed by the translation ones, without duplicates.
-fn merge_warnings(parser: &[String], translator: &[String]) -> Vec<String> {
-    let mut out = parser.to_vec();
-    for w in translator {
-        if !out.contains(w) {
-            out.push(w.clone());
-        }
-    }
-    out
 }
 
 /// Tantivy index of a mailbox (opened for reading; `writer()` to write).

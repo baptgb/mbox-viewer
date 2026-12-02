@@ -16,15 +16,17 @@ import {
   buildMainMessages,
   type MockMessage,
 } from "./mockData";
+import { codedError, plainError } from "./mockMessages";
 import { mockSearch, mockSearchIds } from "./mockSearch";
 import type {
   AnnotationsView,
-  AppError,
   IndexingProgress,
+  Language,
   LabelCount,
   MailboxInfo,
   MessageDetail,
   MessageSummary,
+  Settings,
   Suggestion,
 } from "./types";
 
@@ -49,8 +51,33 @@ const listeners = {
 
 const mailboxes = new Map<string, MockMailbox>();
 
-function appError(kind: AppError["kind"], message: string): AppError {
-  return { kind, message };
+/** Settings of the mock (`get_settings` / `set_settings`), persisted in localStorage. */
+const SETTINGS_KEY = "mbox-viewer.settings";
+const LANGUAGES: readonly Language[] = ["system", "en", "fr"];
+const DEFAULT_SETTINGS: Settings = { language: "system" };
+
+function isLanguage(v: unknown): v is Language {
+  return typeof v === "string" && (LANGUAGES as readonly string[]).includes(v);
+}
+
+function readSettings(): Settings {
+  try {
+    const raw = window.localStorage.getItem(SETTINGS_KEY);
+    if (raw === null) return { ...DEFAULT_SETTINGS };
+    const parsed: unknown = JSON.parse(raw);
+    const language = typeof parsed === "object" && parsed !== null ? (parsed as { language?: unknown }).language : undefined;
+    return { language: isLanguage(language) ? language : DEFAULT_SETTINGS.language };
+  } catch {
+    return { ...DEFAULT_SETTINGS };
+  }
+}
+
+function writeSettings(settings: Settings): void {
+  try {
+    window.localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+  } catch {
+    // storage unavailable: the setting lasts for this session only
+  }
 }
 
 function mailboxId(path: string): string {
@@ -84,6 +111,7 @@ function readyInfo(path: string, messages: MockMessage[], now: number): MailboxI
     modified_at: Math.floor(now / 1000) - 86400 * 3,
     status: "ready",
     status_message: null,
+    status_reason: null,
     message_count: messages.length,
     error_count: 0,
     indexed_at: Math.floor(now / 1000) - 3600,
@@ -116,6 +144,7 @@ function startIndexing(mb: MockMailbox) {
     ...mb.info,
     status: "indexing",
     status_message: null,
+    status_reason: null,
     message_count: 0,
     labels: [],
     progress: {
@@ -199,13 +228,13 @@ function startReindex(mb: MockMailbox) {
 
 function getMailbox(id: string): MockMailbox {
   const mb = mailboxes.get(id);
-  if (!mb) throw appError("mailbox_not_found", `mailbox not found: ${id}`);
+  if (!mb) throw plainError("mailbox_not_found", id);
   return mb;
 }
 
 function getMsg(mb: MockMailbox, id: number): MockMessage {
   const msg = mb.messages[id];
-  if (!msg) throw appError("message_not_found", `message not found: ${id}`);
+  if (!msg) throw plainError("message_not_found", String(id));
   return msg;
 }
 
@@ -286,7 +315,7 @@ function annotationsView(mb: MockMailbox): AnnotationsView {
 function mutate(mailboxId: string, fn: (ann: MockAnnotations) => void, needsIndex = false): AnnotationsView {
   const mb = getMailbox(mailboxId);
   if (needsIndex && mb.info.status !== "ready") {
-    throw appError("index", `index: mailbox "${mb.info.name}" is not ready (${mb.info.status})`);
+    throw codedError("index", "mailbox_not_ready", { name: mb.info.name, status: mb.info.status });
   }
   fn(mb.ann);
   return annotationsView(mb);
@@ -294,8 +323,8 @@ function mutate(mailboxId: string, fn: (ann: MockAnnotations) => void, needsInde
 
 export const mockApi: Api = {
   async openMailbox(path) {
-    if (!/\.(mbox|mbx)$/i.test(path)) throw appError("io", `I/O: unsupported format: ${path}`);
-    if (/missing/i.test(path)) throw appError("io", `I/O: file not found: ${path}`);
+    if (!/\.(mbox|mbx)$/i.test(path)) throw plainError("io", `unsupported format: ${path}`);
+    if (/missing/i.test(path)) throw plainError("io", `file not found: ${path}`);
     const existing = mailboxes.get(mailboxId(path));
     if (existing) return clone(existing.info);
     const messages = path === MAIN_MAILBOX_PATH ? buildMainMessages(Date.now()) : buildArchiveMessages(Date.now());
@@ -330,7 +359,7 @@ export const mockApi: Api = {
     mb.info =
       mb.info.status === "ready"
         ? { ...mb.info, progress: null }
-        : { ...mb.info, status: "error", status_message: "Indexing cancelled", progress: null };
+        : { ...mb.info, status: "error", status_message: "Indexing cancelled", status_reason: "cancelled", progress: null };
     emitUpdated(mb);
   },
 
@@ -371,14 +400,14 @@ export const mockApi: Api = {
   async saveAttachment(mailboxId, id, attachmentIndex) {
     const m = getMsg(getMailbox(mailboxId), id);
     const att = m.attachments[attachmentIndex];
-    if (!att) throw appError("attachment_not_found", `attachment not found: ${attachmentIndex}`);
+    if (!att) throw plainError("attachment_not_found", String(attachmentIndex));
     // the backend opens the "Save As" dialog (Downloads, sanitized name) and returns the written path
     return `/Users/emma/Downloads/${safeFileName(att.filename, `attachment-${attachmentIndex + 1}`)}`;
   },
 
   async openAttachment(mailboxId, id, attachmentIndex) {
     const m = getMsg(getMailbox(mailboxId), id);
-    if (!m.attachments[attachmentIndex]) throw appError("attachment_not_found", `attachment not found: ${attachmentIndex}`);
+    if (!m.attachments[attachmentIndex]) throw plainError("attachment_not_found", String(attachmentIndex));
   },
 
   async suggestSenders(mailboxId, prefix): Promise<Suggestion[]> {
@@ -429,7 +458,22 @@ export const mockApi: Api = {
       area.remove();
       if (ok) return;
     }
-    throw appError("other", "Could not copy to the clipboard");
+    throw plainError("other", "Could not copy to the clipboard");
+  },
+
+  async getSettings() {
+    return readSettings();
+  },
+
+  async setSettings(settings) {
+    const next: Settings = { language: isLanguage(settings.language) ? settings.language : DEFAULT_SETTINGS.language };
+    writeSettings(next);
+    return { ...next };
+  },
+
+  async onOpenSettings(): Promise<Unsubscribe> {
+    // Browser: there is no native menu, the event is never emitted.
+    return () => {};
   },
 
   async getAnnotations(mailboxId) {

@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { buildMainMessages } from "./mockData";
+import { pushUnique } from "./mockMessages";
 import { mockSearch } from "./mockSearch";
+import type { Warning } from "./types";
 
 const NOW = new Date(2026, 11, 1, 18, 0).getTime();
 const messages = buildMainMessages(NOW);
@@ -44,7 +46,9 @@ describe("mockSearch", () => {
   it("OR and unknown operator (warning)", () => {
     expect(subjects("subject:cornwall OR subject:christmas").length).toBe(6);
     const r = mockSearch(messages, "foo:bar", 0, 10, "date_desc", NOW);
-    expect(r.warnings).toEqual(['Unknown operator "foo:" (searched as text)']);
+    expect(r.warnings).toEqual([
+      { code: "unknown_operator", params: { op: "foo" }, message: 'Unknown operator "foo:" (searched as text)' },
+    ]);
   });
 
   it("pagination, highlight_terms and snippet with <b>", () => {
@@ -67,9 +71,47 @@ describe("mockSearch", () => {
     expect(subjects("before:2000/01/01")).toEqual([]);
     // like the Rust parser: no decimals, condition ignored with a warning
     const decimal = mockSearch(messages, "larger:1.5M", 0, 200, "date_desc", NOW);
-    expect(decimal.warnings).toEqual(['Invalid size for larger: "1.5M"']);
+    expect(decimal.warnings).toEqual([
+      { code: "invalid_size", params: { op: "larger", value: "1.5M" }, message: 'Invalid size for larger: "1.5M"' },
+    ]);
     expect(decimal.total).toBe(messages.length);
     expect(mockSearch(messages, "larger:1536K", 0, 200, "date_desc", NOW).items.every((m) => m.size > 1536 * 1024)).toBe(true);
     expect(mockSearch(messages, "smaller:10MB", 0, 200, "date_desc", NOW).warnings).toEqual([]);
+  });
+
+  it("every warning carries the code, params and English text of docs/messages.md", () => {
+    const warnings = (q: string) => mockSearch(messages, q, 0, 10, "date_desc", NOW).warnings;
+    expect(warnings('subject:""')).toEqual([
+      { code: "missing_value", params: { op: "subject" }, message: "Missing value for subject: (ignored)" },
+    ]);
+    expect(warnings("has:wings")).toEqual([
+      { code: "unsupported_value", params: { op: "has", value: "wings" }, message: 'Unsupported value for has: "wings" (ignored)' },
+    ]);
+    expect(warnings("is:sleepy")).toEqual([
+      { code: "unsupported_value", params: { op: "is", value: "sleepy" }, message: 'Unsupported value for is: "sleepy" (ignored)' },
+    ]);
+    expect(warnings("after:someday")).toEqual([
+      { code: "invalid_date", params: { op: "after", value: "someday" }, message: 'Invalid date for after: "someday"' },
+    ]);
+    expect(warnings("newer_than:soon")).toEqual([
+      { code: "invalid_duration", params: { op: "newer_than", value: "soon" }, message: 'Invalid duration for newer_than: "soon"' },
+    ]);
+  });
+
+  it("warnings are deduplicated by (code, params)", () => {
+    const r = mockSearch(messages, "foo:a foo:b bar:c larger:x larger:x", 0, 10, "date_desc", NOW);
+    expect(r.warnings.map((w) => [w.code, w.params])).toEqual([
+      ["unknown_operator", { op: "foo" }],
+      ["unknown_operator", { op: "bar" }],
+      ["invalid_size", { op: "larger", value: "x" }],
+    ]);
+  });
+
+  it("dedup of `other` warnings keeps distinct free texts", () => {
+    const list: Warning[] = [];
+    pushUnique(list, { code: "other", params: {}, message: "First text" });
+    pushUnique(list, { code: "other", params: {}, message: "Second text" });
+    pushUnique(list, { code: "other", params: {}, message: "First text" });
+    expect(list.map((w) => w.message)).toEqual(["First text", "Second text"]);
   });
 });

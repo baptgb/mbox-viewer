@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { getApi, type Suggestion } from "../api";
 import { t } from "../i18n";
+import { warningMessage } from "../lib/errors";
 import { fold } from "../lib/fold";
 import { SEARCH_INPUT_ID } from "../lib/focus";
 import { emptyCriteria, type AdvancedCriteria } from "../lib/query";
@@ -246,9 +247,9 @@ export function SearchWarnings() {
   return (
     <ul className="search-warnings" aria-label={t("search.warning")} data-testid="search-warnings">
       {warnings.map((w) => (
-        <li key={w} className="search-warning">
+        <li key={`${w.code}:${JSON.stringify(w.params)}`} className="search-warning">
           <WarningIcon size={13} />
-          {w}
+          {warningMessage(w)}
         </li>
       ))}
     </ul>

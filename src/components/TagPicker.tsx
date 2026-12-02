@@ -4,7 +4,7 @@ import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { MessageSummary, TagInfo } from "../api";
 import { getLocale, t } from "../i18n";
 import { nameKey, nextTagColor, sortByName, tagColor, tagState } from "../lib/annotations";
-import { useStore, type TagPickerRequest } from "../store";
+import { useLang, useStore, type TagPickerRequest } from "../store";
 import { CheckIcon, DashIcon, PlusIcon } from "./Icons";
 import { useDismiss } from "./useDismiss";
 import "./Annotations.css";
@@ -20,6 +20,8 @@ function Picker({ request }: { request: TagPickerRequest }) {
   const detail = useStore((s) => s.detail);
   const ref = useRef<HTMLDivElement>(null);
   const [filter, setFilter] = useState("");
+  // tag order follows the language (Intl.Collator)
+  const lang = useLang();
   const [active, setActive] = useState(0);
   const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
   useDismiss(ref, close);
@@ -35,7 +37,7 @@ function Picker({ request }: { request: TagPickerRequest }) {
     const out: Option[] = tags.map((tag) => ({ kind: "tag", tag, state: tagState(tag.id, request.ids, known) }));
     if (f && !(annotations?.tags ?? []).some((tag) => nameKey(tag.name) === f)) out.push({ kind: "create", name: filter.trim() });
     return out;
-  }, [annotations, filter, request.ids, known]);
+  }, [annotations, filter, request.ids, known, lang]);
 
   useLayoutEffect(() => {
     const el = ref.current;

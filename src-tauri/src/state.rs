@@ -26,6 +26,8 @@ use crate::annotations::{
 };
 use crate::commands::{InlineImage, MessageDetail};
 use crate::error::{AppError, Result};
+use crate::messages::ErrorCode;
+use crate::settings::Settings;
 use crate::index::indexer::{IndexingPhase, IndexingProgress, index_mailbox, read_meta};
 use crate::index::schema::INDEX_FORMAT_VERSION;
 use crate::index::{
@@ -88,6 +90,51 @@ const MSG_OLD_FORMAT: &str = "Index format outdated";
 const MSG_UNREADABLE_INDEX: &str = "Index unreadable";
 const MSG_INTERNAL: &str = "Internal error during indexing";
 
+/// Stable reason of a `stale` / `error` / `missing` status (`MailboxInfo.status_reason`),
+/// translated by the UI; `status_message` keeps the English text ([`StatusReason::message`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum StatusReason {
+    Cancelled,
+    Missing,
+    Modified,
+    Incomplete,
+    OldFormat,
+    UnreadableIndex,
+    Internal,
+}
+
+impl StatusReason {
+    pub const ALL: [StatusReason; 7] = [
+        StatusReason::Cancelled,
+        StatusReason::Missing,
+        StatusReason::Modified,
+        StatusReason::Incomplete,
+        StatusReason::OldFormat,
+        StatusReason::UnreadableIndex,
+        StatusReason::Internal,
+    ];
+
+    /// English `status_message` of the reason (`MSG_*`).
+    pub fn message(self) -> &'static str {
+        match self {
+            StatusReason::Cancelled => MSG_CANCELLED,
+            StatusReason::Missing => MSG_MISSING,
+            StatusReason::Modified => MSG_MODIFIED,
+            StatusReason::Incomplete => MSG_INCOMPLETE,
+            StatusReason::OldFormat => MSG_OLD_FORMAT,
+            StatusReason::UnreadableIndex => MSG_UNREADABLE_INDEX,
+            StatusReason::Internal => MSG_INTERNAL,
+        }
+    }
+
+    /// Reason whose `MSG_*` text is exactly `message` (an error message that went through an
+    /// `AppError`, such as [`MSG_INTERNAL`] after a panic); `None` for any other text.
+    fn from_message(message: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|r| r.message() == message)
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum MailboxStatus {
@@ -112,7 +159,12 @@ pub struct MailboxInfo {
     /// mtime of the file, Unix seconds.
     pub modified_at: i64,
     pub status: MailboxStatus,
+    /// English text of the status (logs, fallback display).
     pub status_message: Option<String>,
+    /// Stable reason, set whenever `status_message` is one of the `MSG_*` texts, `None`
+    /// otherwise.
+    #[serde(default)]
+    pub status_reason: Option<StatusReason>,
     pub message_count: u64,
     pub error_count: u64,
     pub indexed_at: Option<i64>,
@@ -354,6 +406,8 @@ pub struct AppState {
     indexing_queue: Arc<IndexingQueue>,
     /// Index substitutions in progress (see [`IndexPromotions`]).
     promotions: Arc<IndexPromotions>,
+    /// User settings (`settings.json`), restored by [`AppState::load`].
+    settings: Arc<Mutex<Settings>>,
 }
 
 impl AppState {
@@ -369,6 +423,7 @@ impl AppState {
             annotations: Arc::new(Mutex::new(HashMap::new())),
             indexing_queue: Arc::new(IndexingQueue::default()),
             promotions: Arc::new(IndexPromotions::default()),
+            settings: Arc::new(Mutex::new(Settings::default())),
         }
     }
 
@@ -379,11 +434,31 @@ impl AppState {
         }
     }
 
-    /// State restored from `mailboxes.json` (`ready` / `missing` / `stale` statuses).
+    /// State restored from `mailboxes.json` (`ready` / `missing` / `stale` statuses) and
+    /// `settings.json` (defaults if missing or corrupt).
     pub fn load(data_dir: PathBuf) -> Self {
         let state = Self::new(data_dir);
+        *state.lock_settings() = crate::settings::load(&state.data_dir);
         state.restore();
         state
+    }
+
+    fn lock_settings(&self) -> MutexGuard<'_, Settings> {
+        self.settings.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Current user settings.
+    pub fn settings(&self) -> Settings {
+        self.lock_settings().clone()
+    }
+
+    /// Persists `settings` (atomic write) then keeps them in memory; returns the stored value.
+    /// On a write failure, the previous settings stay in force.
+    pub fn set_settings(&self, settings: Settings) -> Result<Settings> {
+        let mut current = self.lock_settings();
+        crate::settings::save(&self.data_dir, &settings)?;
+        *current = settings.clone();
+        Ok(settings)
     }
 
     /// Changes the temporary directory of attachments (tests).
@@ -545,7 +620,7 @@ impl AppState {
                 info
             }
             Err(reason) => {
-                log::info!("{}: indexing ({reason})", canonical.display());
+                log::info!("{}: indexing ({})", canonical.display(), reason.message());
                 self.start_job(&mut map, &id, &canonical, size, mtime, emitter, false)?
             }
         };
@@ -729,7 +804,7 @@ impl AppState {
             Ok(sig) => sig,
             Err(e) => {
                 entry.info.status = MailboxStatus::Missing;
-                entry.info.status_message = Some(MSG_MISSING.to_string());
+                set_reason(&mut entry.info, StatusReason::Missing);
                 entry.info.progress = None;
                 entry.index = None;
                 let info = entry.info.clone();
@@ -773,11 +848,13 @@ impl AppState {
     pub fn get_index(&self, mailbox_id: &str) -> Result<Arc<MailboxIndex>> {
         self.with_entry(mailbox_id, |entry| {
             entry.index.clone().ok_or_else(|| {
-                AppError::Index(format!(
-                    "mailbox \"{}\" is not ready ({})",
-                    entry.info.name,
-                    status_label(entry.info.status)
-                ))
+                AppError::coded(
+                    ErrorCode::MailboxNotReady,
+                    [
+                        ("name", entry.info.name.clone()),
+                        ("status", status_label(entry.info.status).to_string()),
+                    ],
+                )
             })
         })
         .unwrap_or_else(|| Err(AppError::MailboxNotFound(mailbox_id.to_string())))
@@ -813,9 +890,7 @@ impl AppState {
         };
         let mut response = index.search(&parsed, &opts)?;
         for warning in warnings {
-            if !response.warnings.contains(&warning) {
-                response.warnings.push(warning);
-            }
+            crate::query::push_warning(&mut response.warnings, warning);
         }
         self.decorate(mailbox_id, &index, response.items.iter_mut());
         Ok(response)
@@ -882,12 +957,12 @@ impl AppState {
             entry.index = None;
             entry.info.status = status;
             entry.info.progress = None;
-            entry.info.status_message = Some(
+            set_reason(
+                &mut entry.info,
                 match status {
-                    MailboxStatus::Missing => MSG_MISSING,
-                    _ => MSG_MODIFIED,
-                }
-                .to_string(),
+                    MailboxStatus::Missing => StatusReason::Missing,
+                    _ => StatusReason::Modified,
+                },
             );
             if let Some((size, mtime)) = signature {
                 entry.info.size_bytes = size;
@@ -1011,9 +1086,7 @@ impl AppState {
         attachment_index: usize,
     ) -> Result<PathBuf> {
         self.write_attachment_to_temp_confirmed(mailbox_id, id, attachment_index, |_| false)?
-            .ok_or_else(|| {
-                AppError::Other("attachment opening not confirmed".to_string())
-            })
+            .ok_or_else(|| AppError::coded(ErrorCode::AttachmentOpenDeclined, []))
     }
 
     /// Like [`AppState::write_attachment_to_temp`], but `confirm(name)` is consulted for the
@@ -1209,18 +1282,17 @@ impl AppState {
         self.with_annotations(mailbox_id, |slot, index| {
             let index = self.ready_index(mailbox_id, index)?;
             if slot.store.data().folders.iter().all(|f| f.id != folder_id) {
-                return Err(AppError::Other(format!("Folder not found: {folder_id}")));
+                return Err(crate::annotations::folder_not_found(folder_id));
             }
             let mut parsed = crate::query::parse(query);
             slot.store.resolve_query(&mut parsed.root);
             let pairs = match index.keys_matching(&parsed, cap)? {
                 MatchingKeys::Found(pairs) => pairs,
                 MatchingKeys::TooMany(total) => {
-                    return Err(AppError::Other(format!(
-                        "Too many results ({}) for a folder (max {})",
-                        group_thousands(total),
-                        group_thousands(cap as u64)
-                    )));
+                    return Err(AppError::coded(
+                        ErrorCode::FolderCap,
+                        [("count", total.to_string()), ("max", cap.to_string())],
+                    ));
                 }
             };
             let keys = unique_keys(pairs);
@@ -1292,7 +1364,7 @@ impl AppState {
         mailbox_id: &str,
         index: &Arc<MailboxIndex>,
         root: &mut crate::query::Node,
-    ) -> Result<Vec<String>> {
+    ) -> Result<Vec<crate::query::Warning>> {
         if !contains_annotation_node(root) {
             return Ok(Vec::new());
         }
@@ -1395,23 +1467,24 @@ impl AppState {
         path: &Path,
         size: u64,
         mtime: i64,
-    ) -> std::result::Result<(MailboxInfo, Arc<MailboxIndex>), &'static str> {
+    ) -> std::result::Result<(MailboxInfo, Arc<MailboxIndex>), StatusReason> {
         let index_dir = self.index_dir(id);
-        let meta = read_meta(&index_dir).ok_or(MSG_INCOMPLETE)?;
+        let meta = read_meta(&index_dir).ok_or(StatusReason::Incomplete)?;
         if meta.size_bytes != size || meta.modified_at != mtime {
-            return Err(MSG_MODIFIED);
+            return Err(StatusReason::Modified);
         }
         if meta.index_format != INDEX_FORMAT_VERSION {
-            return Err(MSG_OLD_FORMAT);
+            return Err(StatusReason::OldFormat);
         }
         if meta.id != id {
-            return Err(MSG_UNREADABLE_INDEX);
+            return Err(StatusReason::UnreadableIndex);
         }
         let index = MailboxIndex::open(&index_dir).map_err(|e| {
             log::warn!("{}: {e}", index_dir.display());
-            MSG_UNREADABLE_INDEX
+            StatusReason::UnreadableIndex
         })?;
-        let info = ready_info(id, path, &meta, &index).ok_or(MSG_UNREADABLE_INDEX)?;
+        let info =
+            ready_info(id, path, &meta, &index).ok_or(StatusReason::UnreadableIndex)?;
         Ok((info, Arc::new(index)))
     }
 
@@ -1473,7 +1546,7 @@ impl AppState {
                 };
                 state.run_job(&job);
             })
-            .map_err(|e| AppError::Other(format!("cannot start indexing: {e}")))?;
+            .map_err(|e| AppError::coded(ErrorCode::IndexingStartFailed, [("error", e.to_string())]))?;
 
         // The job waits for the map lock (held by the caller) before publishing anything: the
         // entry is therefore always in place when it starts.
@@ -1683,7 +1756,7 @@ impl AppState {
 
         let Ok((size, mtime)) = file_signature(&path) else {
             info.status = MailboxStatus::Missing;
-            info.status_message = Some(MSG_MISSING.to_string());
+            set_reason(&mut info, StatusReason::Missing);
             return MailboxEntry {
                 info,
                 index: None,
@@ -1700,7 +1773,7 @@ impl AppState {
                 info.size_bytes = size;
                 info.modified_at = mtime;
                 info.status = MailboxStatus::Stale;
-                info.status_message = Some(reason.to_string());
+                set_reason(&mut info, reason);
                 MailboxEntry {
                     info,
                     index: None,
@@ -1842,18 +1915,6 @@ fn contains_annotation_node(node: &crate::query::Node) -> bool {
 }
 
 /// `1234567` → `1 234 567` (space-separated groups of three digits).
-fn group_thousands(n: u64) -> String {
-    let digits = n.to_string();
-    let mut out = String::with_capacity(digits.len() + digits.len() / 3);
-    for (i, c) in digits.chars().enumerate() {
-        if i > 0 && (digits.len() - i).is_multiple_of(3) {
-            out.push(' ');
-        }
-        out.push(c);
-    }
-    out
-}
-
 /// `(size, mtime in Unix seconds)` of a file.
 pub fn file_signature(path: &Path) -> Result<(u64, i64)> {
     let meta = std::fs::metadata(path).map_err(|e| {
@@ -2191,6 +2252,7 @@ fn base_info(id: &str, path: &Path, size: u64, mtime: i64) -> MailboxInfo {
         modified_at: mtime,
         status: MailboxStatus::Error,
         status_message: None,
+        status_reason: None,
         message_count: 0,
         error_count: 0,
         indexed_at: None,
@@ -2230,9 +2292,17 @@ fn ready_info(id: &str, path: &Path, meta: &MailboxMeta, index: &MailboxIndex) -
     Some(info)
 }
 
+/// Sets the English text and the stable reason of the status.
+fn set_reason(info: &mut MailboxInfo, reason: StatusReason) {
+    info.status_message = Some(reason.message().to_string());
+    info.status_reason = Some(reason);
+}
+
+/// `error` status with `message` (its reason if it is one of the `MSG_*` texts).
 fn set_error(entry: &mut MailboxEntry, message: String) {
     entry.index = None;
     entry.info.status = MailboxStatus::Error;
+    entry.info.status_reason = StatusReason::from_message(&message);
     entry.info.status_message = Some(message);
     entry.info.message_count = 0;
     entry.info.error_count = 0;
@@ -2864,6 +2934,21 @@ mod tests {
         assert_eq!(status_of(&ready_path), (MailboxStatus::Ready, 30));
         assert_eq!(status_of(&missing_path).0, MailboxStatus::Missing);
         assert_eq!(status_of(&stale_path).0, MailboxStatus::Stale);
+        let reason_of = |p: &Path| {
+            list.iter()
+                .find(|m| Some(&m.id) == ids.get(p))
+                .map(|m| (m.status_reason, m.status_message.clone()))
+                .expect("mailbox")
+        };
+        assert_eq!(reason_of(&ready_path), (None, None));
+        assert_eq!(
+            reason_of(&missing_path),
+            (Some(StatusReason::Missing), Some(MSG_MISSING.to_string()))
+        );
+        assert_eq!(
+            reason_of(&stale_path),
+            (Some(StatusReason::Modified), Some(MSG_MODIFIED.to_string()))
+        );
         let ready_id = AppState::mailbox_id_for(&ready_path);
         assert_eq!(
             restored
@@ -2906,11 +2991,112 @@ mod tests {
         let info = restored.list().pop().expect("mailbox");
         assert_eq!(info.status, MailboxStatus::Stale);
         assert_eq!(info.status_message.as_deref(), Some(MSG_OLD_FORMAT));
+        assert_eq!(info.status_reason, Some(StatusReason::OldFormat));
         let collector = Arc::new(Collector::default());
         let reopened = restored.open_mailbox(&path, collector.clone()).expect("open");
         assert_eq!(reopened.status, MailboxStatus::Indexing);
         let again = collector.wait_mailbox(|m| m.status == MailboxStatus::Ready);
         assert_eq!(again.message_count, 30);
+    }
+
+    #[test]
+    fn status_reasons_serialise_in_snake_case_and_map_the_msg_texts() {
+        let names: Vec<String> = StatusReason::ALL
+            .iter()
+            .map(|r| serde_json::to_value(r).expect("json").as_str().unwrap_or_default().to_string())
+            .collect();
+        assert_eq!(
+            names,
+            [
+                "cancelled",
+                "missing",
+                "modified",
+                "incomplete",
+                "old_format",
+                "unreadable_index",
+                "internal"
+            ]
+        );
+        for reason in StatusReason::ALL {
+            assert_eq!(StatusReason::from_message(reason.message()), Some(reason));
+        }
+        assert_eq!(StatusReason::from_message("I/O: disk full"), None);
+        // `docs/messages.md` lists each constant with its reason and its text.
+        let doc = include_str!("../../docs/messages.md");
+        for (constant, reason) in [
+            ("MSG_CANCELLED", StatusReason::Cancelled),
+            ("MSG_MISSING", StatusReason::Missing),
+            ("MSG_MODIFIED", StatusReason::Modified),
+            ("MSG_INCOMPLETE", StatusReason::Incomplete),
+            ("MSG_OLD_FORMAT", StatusReason::OldFormat),
+            ("MSG_UNREADABLE_INDEX", StatusReason::UnreadableIndex),
+            ("MSG_INTERNAL", StatusReason::Internal),
+        ] {
+            let name = serde_json::to_value(reason).expect("json");
+            let row = format!(
+                "| `{constant}` | `{}` | `{}` |",
+                name.as_str().unwrap_or_default(),
+                reason.message()
+            );
+            assert!(doc.contains(&row), "{row}");
+        }
+    }
+
+    #[test]
+    fn mailbox_info_serialises_status_reason() {
+        let mut info = base_info("0123456789abcdef", Path::new("/x/inbox.mbox"), 1, 2);
+        let json = serde_json::to_value(&info).expect("json");
+        assert_eq!(json["status_reason"], serde_json::Value::Null);
+        info.status = MailboxStatus::Stale;
+        set_reason(&mut info, StatusReason::OldFormat);
+        let json = serde_json::to_value(&info).expect("json");
+        assert_eq!(json["status_reason"], "old_format");
+        assert_eq!(json["status_message"], "Index format outdated");
+    }
+
+    #[test]
+    fn set_error_derives_the_reason_from_the_message() {
+        let mut entry = MailboxEntry {
+            info: base_info("0123456789abcdef", Path::new("/x/inbox.mbox"), 1, 2),
+            index: None,
+            cancel: None,
+        };
+        set_error(&mut entry, MSG_INTERNAL.to_string());
+        assert_eq!(entry.info.status_reason, Some(StatusReason::Internal));
+        set_error(&mut entry, "I/O: disk full".to_string());
+        assert_eq!(entry.info.status_reason, None);
+        assert_eq!(entry.info.status_message.as_deref(), Some("I/O: disk full"));
+    }
+
+    #[test]
+    fn settings_are_persisted_and_restored() {
+        use crate::settings::Language;
+        let env = env();
+        assert_eq!(env.state.settings(), Settings::default());
+        let fr = Settings {
+            language: Language::Fr,
+        };
+        assert_eq!(env.state.set_settings(fr.clone()).expect("set"), fr);
+        assert_eq!(env.state.settings(), fr);
+        assert_eq!(AppState::load(env.data.clone()).settings(), fr);
+        // Corrupt file: defaults.
+        std::fs::write(env.data.join(crate::settings::SETTINGS_FILE), b"{oops").expect("write");
+        assert_eq!(AppState::load(env.data.clone()).settings(), Settings::default());
+    }
+
+    #[test]
+    fn failed_settings_write_keeps_previous_settings() {
+        use crate::settings::Language;
+        let tmp = tempfile::tempdir().expect("tmp");
+        // The data "directory" is a file: the write fails.
+        let data = tmp.path().join("data");
+        std::fs::write(&data, b"").expect("write");
+        let state = AppState::new(data);
+        let fr = Settings {
+            language: Language::Fr,
+        };
+        assert!(state.set_settings(fr).is_err());
+        assert_eq!(state.settings(), Settings::default());
     }
 
     // ------------------------------------------------------------ annotations
@@ -2982,7 +3168,13 @@ mod tests {
         // Unknown tag: no result + warning.
         let resp = env.state.search(id, "tag:Nope", 0, 50, None).expect("unknown");
         assert_eq!(resp.total, 0);
-        assert!(resp.warnings.contains(&"Unknown tag: \"Nope\"".to_string()), "{:?}", resp.warnings);
+        assert!(
+            resp.warnings.iter().any(|w| w.code == "unknown_tag"
+                && w.params.get("name").map(String::as_str) == Some("Nope")
+                && w.message == "Unknown tag: \"Nope\""),
+            "{:?}",
+            resp.warnings
+        );
 
         // get_message: summary and thread decorated.
         let detail = env.state.get_message(id, 0).expect("message");
@@ -3020,6 +3212,14 @@ mod tests {
             .expect_err("cap");
         assert_eq!(err.kind(), "other");
         assert_eq!(err.to_string(), "Too many results (5) for a folder (max 4)");
+        let json = serde_json::to_value(&err).expect("json");
+        assert_eq!(json["code"], "folder_cap");
+        assert_eq!(json["params"], serde_json::json!({ "count": "5", "max": "4" }));
+        let missing = env
+            .state
+            .add_search_to_folder(id, "f-nope", "x")
+            .expect_err("unknown folder");
+        assert_eq!(missing.code(), Some(ErrorCode::FolderNotFound));
         assert_eq!(env.state.get_annotations(id).expect("view").folders[0].count, 0);
 
         let view = env
@@ -3042,7 +3242,13 @@ mod tests {
         assert_eq!(view.folders[0].count, 4);
         let resp = env.state.search(id, "folder:Newsletters -folder:Other", 0, 50, None).expect("not");
         assert_eq!(result_ids(&resp), vec![0, 14, 15, 16]);
-        assert!(resp.warnings.contains(&"Unknown folder: \"Other\"".to_string()));
+        assert!(
+            resp.warnings.iter().any(|w| w.code == "unknown_folder"
+                && w.params.get("name").map(String::as_str) == Some("Other")
+                && w.message == "Unknown folder: \"Other\""),
+            "{:?}",
+            resp.warnings
+        );
         // Folder from a query that contains a tag.
         let view = env.state.create_tag(id, "T", 1).expect("tag");
         let t = tag_id(&view, "T");
@@ -3453,14 +3659,6 @@ mod tests {
     }
 
     #[test]
-    fn thousands_are_grouped() {
-        assert_eq!(group_thousands(0), "0");
-        assert_eq!(group_thousands(999), "999");
-        assert_eq!(group_thousands(500_000), "500 000");
-        assert_eq!(group_thousands(1_234_567), "1 234 567");
-    }
-
-    #[test]
     fn corrupt_registry_is_ignored() {
         let env = env();
         std::fs::create_dir_all(&env.data).expect("mkdir");
@@ -3478,7 +3676,18 @@ mod tests {
         let info = restored.list().pop().expect("mailbox");
         assert_eq!(info.status, MailboxStatus::Stale);
         assert_eq!(info.status_message.as_deref(), Some(MSG_INCOMPLETE));
-        assert!(restored.search(&info.id, "", 0, 10, None).is_err());
+        assert_eq!(info.status_reason, Some(StatusReason::Incomplete));
+        let err = restored.search(&info.id, "", 0, 10, None).expect_err("not ready");
+        assert_eq!(err.kind(), "index");
+        assert_eq!(
+            serde_json::to_value(&err).expect("json"),
+            serde_json::json!({
+                "kind": "index",
+                "message": format!("mailbox \"{}\" is not ready (stale)", info.name),
+                "code": "mailbox_not_ready",
+                "params": { "name": info.name, "status": "stale" }
+            })
+        );
     }
 
     #[test]
@@ -3551,6 +3760,7 @@ mod tests {
         let cancelled = collector.wait_mailbox(|m| m.id == b.id);
         assert_eq!(cancelled.status, MailboxStatus::Error);
         assert_eq!(cancelled.status_message.as_deref(), Some(MSG_CANCELLED));
+        assert_eq!(cancelled.status_reason, Some(StatusReason::Cancelled));
         assert_eq!(collector.mailbox_events(), 1, "a is still waiting");
         assert_eq!(
             env.state.list().iter().find(|m| m.id == a.id).map(|m| m.status),
@@ -3686,6 +3896,7 @@ mod tests {
         // Depending on the speed, indexing may have finished before the cancellation.
         if done.status == MailboxStatus::Error {
             assert_eq!(done.status_message.as_deref(), Some(MSG_CANCELLED));
+            assert_eq!(done.status_reason, Some(StatusReason::Cancelled));
             assert!(!env.state.index_dir(&info.id).exists());
         } else {
             assert_eq!(done.status, MailboxStatus::Ready);
@@ -4116,7 +4327,12 @@ mod tests {
                 .expect("refusal");
             assert_eq!(refused, None, "attachment {index}");
             assert!(asked.is_some(), "confirmation requested for {index}");
-            assert!(env.state.write_attachment_to_temp(&id, 0, index).is_err());
+            let declined = env
+                .state
+                .write_attachment_to_temp(&id, 0, index)
+                .expect_err("declined");
+            assert_eq!(declined.code(), Some(ErrorCode::AttachmentOpenDeclined));
+            assert_eq!(declined.to_string(), "attachment opening not confirmed");
             let accepted = env
                 .state
                 .write_attachment_to_temp_confirmed(&id, 0, index, |_| true)
@@ -4474,12 +4690,14 @@ mod tests {
         let event = status_events.wait_mailbox(|m| m.id == stale.id);
         assert_eq!(event.status, MailboxStatus::Stale);
         assert_eq!(event.status_message.as_deref(), Some(MSG_MODIFIED));
+        assert_eq!(event.status_reason, Some(StatusReason::Modified));
         assert_eq!(event.size_bytes, data.len() as u64);
 
         std::fs::remove_file(&missing_path).expect("rm");
         assert!(env.state.raw_message(&missing.id, 0).is_err());
         let event = status_events.wait_mailbox(|m| m.id == missing.id);
         assert_eq!(event.status, MailboxStatus::Missing);
+        assert_eq!(event.status_reason, Some(StatusReason::Missing));
 
         let statuses: HashMap<String, MailboxStatus> =
             env.state.list().into_iter().map(|m| (m.id, m.status)).collect();
@@ -4523,6 +4741,7 @@ mod tests {
         let done = emitter.inner.wait_mailbox(|m| m.id == info.id);
         assert_eq!(done.status, MailboxStatus::Error);
         assert_eq!(done.status_message.as_deref(), Some(MSG_INTERNAL));
+        assert_eq!(done.status_reason, Some(StatusReason::Internal));
         assert!(!env.state.staging_dir(&info.id).exists());
         // Unblocked: reopening restarts indexing.
         let collector = Arc::new(Collector::default());

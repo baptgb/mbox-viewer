@@ -1,30 +1,32 @@
-import type { MailboxInfo } from "../api/types";
+import type { MailboxInfo, StatusReason } from "../api/types";
+import { t } from "../i18n";
+
+type WithReason = Pick<MailboxInfo, "status" | "status_reason" | "status_message">;
+
+/** Index unusable although the file has not changed: rebuilt without waiting for a click. */
+const AUTO_REBUILD: ReadonlySet<StatusReason> = new Set(["old_format", "incomplete"]);
+/** Index to rebuild although the file has not changed (badge "Index needs rebuilding"). */
+const REBUILD: ReadonlySet<StatusReason> = new Set(["old_format", "incomplete", "unreadable_index"]);
 
 /**
- * Reason for a `stale` mailbox, read from `status_message` (`MSG_*` constants of
- * `src-tauri/src/state.rs`, see docs/messages.md): the file really changed, or the index is
- * unusable although the file has not changed.
+ * Translated explanation of the mailbox status, read from `status_reason` only (`stale.<reason>`
+ * keys, codes of docs/messages.md); the English `status_message` when there is no reason, null when
+ * there is neither.
  */
-export type StaleReason = "modified" | "format" | "incomplete" | "unreadable";
+export function statusText(m: Pick<MailboxInfo, "status_reason" | "status_message">): string | null {
+  if (m.status_reason) return t(`stale.${m.status_reason}`);
+  return m.status_message;
+}
 
-const REASONS: Readonly<Record<string, StaleReason>> = {
-  "File modified since indexing": "modified",
-  "Index format outdated": "format",
-  "Indexing incomplete": "incomplete",
-  "Index unreadable": "unreadable",
-};
-
-/** Reason for a `stale` mailbox ("modified" by default); null for the other statuses. */
-export function staleReason(m: Pick<MailboxInfo, "status" | "status_message">): StaleReason | null {
-  if (m.status !== "stale") return null;
-  return REASONS[m.status_message ?? ""] ?? "modified";
+/** A `stale` index to rebuild although the file itself has not changed. */
+export function indexNeedsRebuild(m: WithReason): boolean {
+  return m.status === "stale" && m.status_reason !== null && REBUILD.has(m.status_reason);
 }
 
 /**
  * Index to rebuild without waiting for a click: built by an earlier version (format changed) or
  * interrupted indexing (app quit, cancellation). The file itself has not changed.
  */
-export function needsAutoRebuild(m: Pick<MailboxInfo, "status" | "status_message">): boolean {
-  const reason = staleReason(m);
-  return reason === "format" || reason === "incomplete";
+export function needsAutoRebuild(m: WithReason): boolean {
+  return m.status === "stale" && m.status_reason !== null && AUTO_REBUILD.has(m.status_reason);
 }

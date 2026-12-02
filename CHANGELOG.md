@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.3.0 (2026-12-02)
+
+### New
+
+- **Language setting**: the interface is available in English and French. A new Settings panel
+  (gear button in the top bar, **Preferences…** `⌘,` on macOS, **File › Settings…** `Ctrl+,` on
+  Windows) lets you pick English, Français or the system language (the default). The change
+  applies at once, including dates, numbers, the native menus and the native dialogs, and is
+  stored in `settings.json`. The panel also gathers the reading pane and remote images options.
+- **Structured backend messages**: errors, search warnings and mailbox status reasons now carry
+  a stable code and named parameters (`docs/messages.md`). The interface translates them by code
+  instead of matching English text, and falls back to the English text for messages without a
+  code.
+
+### Changes
+
+- Message list: the separator between the subject and the preview is now a middle dot (` · `)
+  instead of a dash.
+- Errors shown in the message list, the reading pane and the raw source view are translated like
+  the other errors.
+
 ## 0.2.0 (2026-12-01)
 
 ### New

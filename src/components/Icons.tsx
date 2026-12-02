@@ -106,6 +106,12 @@ export const HelpIcon = (p: IconProps) => (
     <circle cx="8" cy="11.4" r="0.6" fill="currentColor" stroke="none" />
   </Svg>
 );
+export const GearIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <circle cx="8" cy="8" r="2" />
+    <path d="M6.9 1.6h2.2l.4 1.8 1.2.7 1.8-.6 1.1 1.9-1.4 1.3v1.4l1.4 1.3-1.1 1.9-1.8-.6-1.2.7-.4 1.8H6.9l-.4-1.8-1.2-.7-1.8.6-1.1-1.9 1.4-1.3V7.3L2.4 6l1.1-1.9 1.8.6 1.2-.7z" />
+  </Svg>
+);
 export const FolderOpenIcon = (p: IconProps) => (
   <Svg {...p}>
     <path d="M2 12.5V4a1 1 0 0 1 1-1h3l1.5 1.5H12a1 1 0 0 1 1 1V7M2 12.5 4 7h11l-2 5.5z" />

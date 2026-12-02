@@ -14,7 +14,8 @@ use serde::{Deserialize, Serialize};
 use crate::error::{AppError, Result};
 use crate::index::MessageSummary;
 use crate::mbox::ParsedMessage;
-use crate::query::{AnnotationOperator, Node, rename_annotation_term};
+use crate::messages::{ErrorCode, WarningCode};
+use crate::query::{AnnotationOperator, Node, Warning, push_warning, rename_annotation_term};
 use crate::state::write_atomic;
 
 /// Number of colours of the palette (index `0..16`), identical to `TAG_COLORS` on the TS side.
@@ -236,25 +237,22 @@ fn normalize_refs(ids: &mut Vec<String>, rank: &HashMap<String, usize>) {
 pub fn validate_name(raw: &str) -> Result<String> {
     let name = raw.trim();
     if name.is_empty() {
-        return Err(AppError::Other("The name cannot be empty".to_string()));
+        return Err(AppError::coded(ErrorCode::NameEmpty, []));
     }
     if name.chars().count() > MAX_NAME_LEN {
-        return Err(AppError::Other(format!(
-            "The name cannot exceed {MAX_NAME_LEN} characters"
-        )));
+        return Err(AppError::coded(
+            ErrorCode::NameTooLong,
+            [("max", MAX_NAME_LEN.to_string())],
+        ));
     }
     if name.chars().any(char::is_control) {
-        return Err(AppError::Other(
-            "The name cannot contain control characters".to_string(),
-        ));
+        return Err(AppError::coded(ErrorCode::NameControlChars, []));
     }
     if name
         .chars()
         .any(|c| matches!(c, '"' | '“' | '”' | '«' | '»' | '„'))
     {
-        return Err(AppError::Other(
-            "The name cannot contain quotation marks".to_string(),
-        ));
+        return Err(AppError::coded(ErrorCode::NameQuotes, []));
     }
     Ok(name.to_string())
 }
@@ -263,11 +261,24 @@ fn validate_color(color: u8) -> Result<u8> {
     if color < TAG_COLOR_COUNT {
         Ok(color)
     } else {
-        Err(AppError::Other(format!(
-            "Invalid color: {color} (expected 0 to {})",
-            TAG_COLOR_COUNT - 1
-        )))
+        Err(AppError::coded(
+            ErrorCode::InvalidColor,
+            [
+                ("color", color.to_string()),
+                ("max", (TAG_COLOR_COUNT - 1).to_string()),
+            ],
+        ))
     }
+}
+
+/// `tag_not_found` error.
+pub fn tag_not_found(tag_id: &str) -> AppError {
+    AppError::coded(ErrorCode::TagNotFound, [("id", tag_id.to_string())])
+}
+
+/// `folder_not_found` error.
+pub fn folder_not_found(folder_id: &str) -> AppError {
+    AppError::coded(ErrorCode::FolderNotFound, [("id", folder_id.to_string())])
 }
 
 /// Comparison form of the names (case-insensitive uniqueness and lookup).
@@ -555,13 +566,13 @@ impl AnnotationStore {
 
     /// Replaces every `Tag`/`Folder` of the query with the `IdSet` of its messages; an unknown
     /// name gives an empty set and a warning (returned).
-    pub fn resolve_query(&self, root: &mut Node) -> Vec<String> {
+    pub fn resolve_query(&self, root: &mut Node) -> Vec<Warning> {
         let mut warnings = Vec::new();
         self.resolve_node(root, &mut warnings);
         warnings
     }
 
-    fn resolve_node(&self, node: &mut Node, warnings: &mut Vec<String>) {
+    fn resolve_node(&self, node: &mut Node, warnings: &mut Vec<Warning>) {
         let replacement = match node {
             Node::And(children) | Node::Or(children) => {
                 for child in children {
@@ -576,14 +587,20 @@ impl AnnotationStore {
             Node::Tag(name) => Some(match self.tag_by_name(name) {
                 Some(tag) => self.ids_with_tag(&tag.id),
                 None => {
-                    push_unique(warnings, format!("Unknown tag: \"{name}\""));
+                    push_warning(
+                        warnings,
+                        Warning::new(WarningCode::UnknownTag, [("name", name.clone())]),
+                    );
                     Vec::new()
                 }
             }),
             Node::Folder(name) => Some(match self.folder_by_name(name) {
                 Some(folder) => self.ids_in_folder(&folder.id),
                 None => {
-                    push_unique(warnings, format!("Unknown folder: \"{name}\""));
+                    push_warning(
+                        warnings,
+                        Warning::new(WarningCode::UnknownFolder, [("name", name.clone())]),
+                    );
                     Vec::new()
                 }
             }),
@@ -769,7 +786,7 @@ impl AnnotationStore {
             .tags
             .iter()
             .position(|t| t.id == tag_id)
-            .ok_or_else(|| AppError::Other(format!("Tag not found: {tag_id}")))
+            .ok_or_else(|| tag_not_found(tag_id))
     }
 
     fn folder_index(&self, folder_id: &str) -> Result<usize> {
@@ -777,7 +794,7 @@ impl AnnotationStore {
             .folders
             .iter()
             .position(|f| f.id == folder_id)
-            .ok_or_else(|| AppError::Other(format!("Folder not found: {folder_id}")))
+            .ok_or_else(|| folder_not_found(folder_id))
     }
 
     fn check_unique_tag(&self, name: &str, except: Option<&str>) -> Result<()> {
@@ -788,9 +805,10 @@ impl AnnotationStore {
             .iter()
             .any(|t| Some(t.id.as_str()) != except && name_key(&t.name) == wanted)
         {
-            return Err(AppError::Other(format!(
-                "A tag named \"{name}\" already exists"
-            )));
+            return Err(AppError::coded(
+                ErrorCode::TagExists,
+                [("name", name.to_string())],
+            ));
         }
         Ok(())
     }
@@ -803,9 +821,10 @@ impl AnnotationStore {
             .iter()
             .any(|f| Some(f.id.as_str()) != except && name_key(&f.name) == wanted)
         {
-            return Err(AppError::Other(format!(
-                "A folder named \"{name}\" already exists"
-            )));
+            return Err(AppError::coded(
+                ErrorCode::FolderExists,
+                [("name", name.to_string())],
+            ));
         }
         Ok(())
     }
@@ -999,12 +1018,6 @@ fn drop_empty(file: &mut AnnotationsFile) -> Vec<String> {
     emptied
 }
 
-fn push_unique(out: &mut Vec<String>, message: String) {
-    if !out.contains(&message) {
-        out.push(message);
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1108,6 +1121,95 @@ mod tests {
         assert!(s.rename_folder(&other, "URGENT").is_err());
         s.rename_folder(&folder, "Urgent")
             .expect("same folder, other case");
+    }
+
+    /// `(code, params, message)` of an error, as serialised for the frontend.
+    fn coded(err: AppError) -> (String, serde_json::Value, String) {
+        let json = serde_json::to_value(&err).expect("json");
+        assert_eq!(json["kind"], "other", "{json}");
+        (
+            json["code"].as_str().unwrap_or("<null>").to_string(),
+            json["params"].clone(),
+            json["message"].as_str().unwrap_or_default().to_string(),
+        )
+    }
+
+    #[test]
+    fn user_facing_errors_carry_their_code_and_params() {
+        use serde_json::json;
+        let dir = tempfile::tempdir().expect("tmp");
+        let mut s = store(&dir);
+        assert_eq!(
+            coded(s.create_tag("  ", 0).expect_err("empty")),
+            ("name_empty".into(), json!({}), "The name cannot be empty".into())
+        );
+        assert_eq!(
+            coded(s.create_tag(&"x".repeat(61), 0).expect_err("long")),
+            (
+                "name_too_long".into(),
+                json!({ "max": "60" }),
+                "The name cannot exceed 60 characters".into()
+            )
+        );
+        assert_eq!(
+            coded(s.create_tag("a\u{7}b", 0).expect_err("control")),
+            (
+                "name_control_chars".into(),
+                json!({}),
+                "The name cannot contain control characters".into()
+            )
+        );
+        assert_eq!(
+            coded(s.create_folder("a «b»", None).expect_err("quotes")),
+            (
+                "name_quotes".into(),
+                json!({}),
+                "The name cannot contain quotation marks".into()
+            )
+        );
+        assert_eq!(
+            coded(s.create_tag("a", 16).expect_err("color")),
+            (
+                "invalid_color".into(),
+                json!({ "color": "16", "max": "15" }),
+                "Invalid color: 16 (expected 0 to 15)".into()
+            )
+        );
+        let tag = s.create_tag("Work", 0).expect("tag");
+        assert_eq!(
+            coded(s.create_tag(" work ", 1).expect_err("duplicate")),
+            (
+                "tag_exists".into(),
+                json!({ "name": "work" }),
+                "A tag named \"work\" already exists".into()
+            )
+        );
+        s.create_folder("Box", None).expect("folder");
+        assert_eq!(
+            coded(s.create_folder("BOX", None).expect_err("duplicate")),
+            (
+                "folder_exists".into(),
+                json!({ "name": "BOX" }),
+                "A folder named \"BOX\" already exists".into()
+            )
+        );
+        assert_eq!(
+            coded(s.update_tag("t-nope", None, Some(1)).expect_err("unknown tag")),
+            (
+                "tag_not_found".into(),
+                json!({ "id": "t-nope" }),
+                "Tag not found: t-nope".into()
+            )
+        );
+        assert_eq!(
+            coded(s.rename_folder("f-nope", "x").expect_err("unknown folder")),
+            (
+                "folder_not_found".into(),
+                json!({ "id": "f-nope" }),
+                "Folder not found: f-nope".into()
+            )
+        );
+        assert!(s.update_tag(&tag, None, Some(2)).is_ok());
     }
 
     #[test]
@@ -1398,7 +1500,11 @@ mod tests {
         let mut root =
             crate::query::parse("tag:\"client atlas\" -folder:INVOICES OR tag:Unknown").root;
         let warnings = s.resolve_query(&mut root);
-        assert_eq!(warnings, vec!["Unknown tag: \"Unknown\"".to_string()]);
+        assert_eq!(
+            warnings,
+            vec![Warning::new(WarningCode::UnknownTag, [("name", "Unknown".to_string())])]
+        );
+        assert_eq!(warnings[0].message, "Unknown tag: \"Unknown\"");
         assert_eq!(
             root.to_string(),
             "(and ids[3] (or (and ALL (not ids[4])) ids[]))"
@@ -1406,7 +1512,7 @@ mod tests {
         let mut folder = Node::Folder("Nowhere".into());
         assert_eq!(
             s.resolve_query(&mut folder),
-            vec!["Unknown folder: \"Nowhere\"".to_string()]
+            vec![Warning::new(WarningCode::UnknownFolder, [("name", "Nowhere".to_string())])]
         );
         assert_eq!(folder, Node::IdSet(Vec::new()));
         let mut plain = crate::query::parse("from:alice").root;

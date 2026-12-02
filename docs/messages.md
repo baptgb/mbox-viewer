@@ -34,7 +34,10 @@ English text. The mock (`src/api/mock*.ts`) produces the same codes, params and 
 Other constants: `UNREADABLE_SUBJECT` = `(unreadable message)`, `TRUNCATION_MARKER` =
 `[… content truncated …]`, default attachment name `attachment-{n}{ext}`.
 
-## Annotations (`src-tauri/src/annotations.rs`, `state.rs`), `AppError::Other` unless noted
+## Annotations (`src-tauri/src/annotations.rs`, `state.rs`), `AppError::Coded` of kind `other` unless noted
+
+The message of a coded error is the bare template below, with no kind prefix (`mailbox_not_ready`
+has kind `index` but no `index: ` prefix). The mock builds the same text (`src/api/mockMessages.ts`).
 
 | Situation | code | params | Message |
 |---|---|---|---|
@@ -48,7 +51,7 @@ Other constants: `UNREADABLE_SUBJECT` = `(unreadable message)`, `TRUNCATION_MARK
 | unknown tag id | `tag_not_found` | `id` | `Tag not found: {id}` |
 | unknown folder id | `folder_not_found` | `id` | `Folder not found: {id}` |
 | folder cap | `folder_cap` | `count`, `max` (plain digits) | `Too many results ({count}) for a folder (max {max})` |
-| mailbox not ready (`AppError::Index`) | `mailbox_not_ready` | `name`, `status` | `mailbox "{name}" is not ready ({status})` |
+| mailbox not ready (kind `index`) | `mailbox_not_ready` | `name`, `status` | `mailbox "{name}" is not ready ({status})` |
 | attachment opening declined | `attachment_open_declined` | | `attachment opening not confirmed` |
 | indexing could not start | `indexing_start_failed` | `error` | `indexing could not start: {error}` |
 
@@ -74,11 +77,22 @@ Other constants: `UNREADABLE_SUBJECT` = `(unreadable message)`, `TRUNCATION_MARK
 | unsupported operator value | `unsupported_value` | `op`, `value` | `Unsupported value for {op}: "{value}" (ignored)` |
 | prefix highlight limited | `prefix_highlight_limited` | `term` | `Highlighting of "{term}*" is limited to the most frequent matches` |
 | any other warning | `other` | | free wording, English, short, no trailing period |
+| `has:nouserlabels` | `other` | | `has:nouserlabels is not supported (ignored)` |
+| term without letter or digit (term in the text only) | `other` | | `Term ignored (no letter or digit): "<term>"` |
+| prefix too broad in a phrase (words in the text only) | `other` | | `Prefix "<words>*" too broad in a phrase: results may be incomplete` |
 
-The backend agent assigns every remaining warning site to one of these codes (or adds a row here
-when none fits, with its English text).
+Every warning site of `src-tauri/src/query/` and `src-tauri/src/index/` (and the unknown tag /
+folder resolution of the annotations layer) carries one of the codes above; the `other` rows list
+the sites without a dedicated code (no params, English text only). Codes and templates live in
+`src-tauri/src/messages.rs` (a test checks them against this file). Deduplication is by
+`(code, params)`; for `other`, the message is part of the key, so distinct texts are all kept.
 
 ## Native menus
 
-Localised at runtime from the system locale (`sys-locale`): English by default, French when the
-locale starts with `fr`. Both tables live in `src-tauri/src/lib.rs`.
+Localised at runtime through `locale::current` (`src-tauri/src/locale.rs`, single resolution
+point): the `language` setting wins; `system` follows the system locale (`sys-locale`): French when
+it starts with `fr`, English otherwise. `set_settings` rebuilds the menu immediately. Both tables
+live in `src-tauri/src/lib.rs`. The native dialogs (File > Open, "Save attachment", risky
+attachment confirmation in `src-tauri/src/commands/mod.rs`) follow the same language.
+Settings item: "Preferences…" / "Préférences…" (macOS application menu, Cmd+,), "Settings…" /
+"Paramètres…" (File menu on Windows and Linux, Ctrl+,).

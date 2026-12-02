@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "../App";
 import { mockApi, resetMock } from "../api/mock";
-import type { IndexingProgress, MailboxInfo } from "../api";
+import type { IndexingProgress, MailboxInfo, StatusReason } from "../api";
 import { setLang } from "../i18n";
 import { connectBackendEvents, resetStore, useStore } from "../store";
 import { ContextMenu } from "./ContextMenu";
@@ -692,7 +692,12 @@ describe("v0.2 review: dialogs, menus and errors", () => {
     const create = vi.spyOn(mockApi, "createTag");
     const assign = vi
       .spyOn(mockApi, "setMessageTags")
-      .mockRejectedValueOnce({ kind: "index", message: 'index: mailbox "Archive" is not ready (stale)' });
+      .mockRejectedValueOnce({
+        kind: "index",
+        message: 'mailbox "Archive" is not ready (stale)',
+        code: "mailbox_not_ready",
+        params: { name: "Archive", status: "stale" },
+      });
     const id = rowId(0);
     act(() => useStore.getState().openDialog({ kind: "new-tag", ids: [id] }));
     const dialog = await screen.findByTestId("name-dialog");
@@ -765,14 +770,14 @@ describe("Stale mailbox: actual reason shown", () => {
   it("index format, incomplete indexing, unreadable index, file changed", async () => {
     await initStore();
     const base = useStore.getState().mailboxes[0] as MailboxInfo;
-    const cases: Array<[string, RegExp, string]> = [
-      ["Index format outdated", /earlier version/, "Index needs rebuilding"],
-      ["Indexing incomplete", /did not finish/, "Index needs rebuilding"],
-      ["Index unreadable", /cannot be read/, "Index needs rebuilding"],
-      ["File modified since indexing", /The file has changed/, "File changed"],
+    const cases: Array<[StatusReason, string, RegExp, string]> = [
+      ["old_format", "Index format outdated", /earlier version/, "Index needs rebuilding"],
+      ["incomplete", "Indexing incomplete", /did not finish/, "Index needs rebuilding"],
+      ["unreadable_index", "Index unreadable", /cannot be read/, "Index needs rebuilding"],
+      ["modified", "File modified since indexing", /The file has changed/, "File changed"],
     ];
-    for (const [message, panel, badge] of cases) {
-      const mb: MailboxInfo = { ...base, status: "stale", status_message: message };
+    for (const [reason, message, panel, badge] of cases) {
+      const mb: MailboxInfo = { ...base, status: "stale", status_reason: reason, status_message: message };
       const view = render(<MailboxState mailbox={mb} />);
       expect(screen.getByTestId("mailbox-state")).toHaveTextContent(panel);
       view.unmount();

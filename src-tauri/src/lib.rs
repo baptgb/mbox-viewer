@@ -5,7 +5,9 @@ pub mod commands;
 pub mod error;
 pub mod index;
 pub mod links;
+pub mod locale;
 pub mod mbox;
+pub mod messages;
 pub mod query;
 pub mod settings;
 pub mod state;
@@ -77,6 +79,16 @@ pub fn run() {
             state.cleanup_orphan_indexes();
             state.cleanup_temp();
             app.manage(state.clone());
+            log::info!(
+                "settings: language {:?}, interface {:?}",
+                state.settings().language,
+                locale::current(app.handle())
+            );
+            // The menu was built before the settings were known (system language): rebuild it
+            // if the user chose a language.
+            if state.settings().language != settings::Language::System {
+                menu::refresh(app.handle())?;
+            }
             // After registering the state: the first frontend commands find it.
             create_main_window(app)?;
             // Windows / Linux: file association and "Open with" go through argv.
@@ -234,34 +246,24 @@ fn open_paths_now(app: &AppHandle, state: &AppState, paths: &[PathBuf]) {
     }
 }
 
-/// Language of the native texts (menus, dialogs).
-pub(crate) mod locale {
-    /// French if the preferred system language starts with "fr", English otherwise: same rule
-    /// as the frontend (`detectLang(navigator.language)` in `src/i18n.ts`).
-    /// `sys-locale` reads the system preference (Windows: `GetUserDefaultLocaleName`, macOS:
-    /// `CFLocale`), unlike `LANG`, which is missing from applications launched from Explorer
-    /// or the Finder.
-    pub fn is_french() -> bool {
-        is_french_locale(sys_locale::get_locale().as_deref())
-    }
-
-    pub fn is_french_locale(locale: Option<&str>) -> bool {
-        locale.is_some_and(|l| l.trim().to_ascii_lowercase().starts_with("fr"))
-    }
-}
-
-/// Native menu bar.
-mod menu {
+/// Native menu bar, in the language of [`crate::locale::current`].
+pub(crate) mod menu {
     use tauri::menu::{
         AboutMetadata, Menu, MenuBuilder, MenuEvent, MenuItemBuilder, SubmenuBuilder,
     };
     use tauri::{AppHandle, Manager, Runtime};
     use tauri_plugin_dialog::DialogExt;
 
-    use crate::commands::{PendingOpenFiles, queue_open_files};
+    use crate::commands::{EVENT_OPEN_SETTINGS, PendingOpenFiles, queue_open_files};
+    use crate::locale::Lang;
     use crate::state::APP_VERSION;
 
     pub const ID_OPEN: &str = "file-open";
+    /// "Preferences…" (macOS application menu) / "Settings…" (File menu elsewhere): emits
+    /// `open-settings` to the main window.
+    pub const ID_SETTINGS: &str = "app-settings";
+    /// Accelerator of [`ID_SETTINGS`]: Cmd+, on macOS, Ctrl+, elsewhere.
+    pub const SETTINGS_ACCELERATOR: &str = "CmdOrCtrl+,";
     /// Full screen (except on macOS: the predefined item is not supported there).
     #[cfg(not(target_os = "macos"))]
     pub const ID_FULLSCREEN: &str = "view-fullscreen";
@@ -289,6 +291,10 @@ mod menu {
         about: &'static str,
         about_comments: &'static str,
         dialog_title: &'static str,
+        #[cfg(target_os = "macos")]
+        preferences: &'static str,
+        #[cfg(not(target_os = "macos"))]
+        settings: &'static str,
         #[cfg(target_os = "macos")]
         services: &'static str,
         #[cfg(target_os = "macos")]
@@ -323,6 +329,10 @@ mod menu {
         about_comments: "Ouvre, indexe et recherche des fichiers mbox.",
         dialog_title: "Ouvrir des fichiers mbox",
         #[cfg(target_os = "macos")]
+        preferences: "Préférences…",
+        #[cfg(not(target_os = "macos"))]
+        settings: "Paramètres…",
+        #[cfg(target_os = "macos")]
         services: "Services",
         #[cfg(target_os = "macos")]
         hide: "Masquer Mbox Viewer",
@@ -356,6 +366,10 @@ mod menu {
         about_comments: "Open, index and search mbox files.",
         dialog_title: "Open mbox files",
         #[cfg(target_os = "macos")]
+        preferences: "Preferences…",
+        #[cfg(not(target_os = "macos"))]
+        settings: "Settings…",
+        #[cfg(target_os = "macos")]
         services: "Services",
         #[cfg(target_os = "macos")]
         hide: "Hide Mbox Viewer",
@@ -367,12 +381,22 @@ mod menu {
         bring_all_to_front: "Bring All to Front",
     };
 
-    fn labels_for(french: bool) -> &'static Labels {
-        if french { &FR } else { &EN }
+    fn labels_for(lang: Lang) -> &'static Labels {
+        match lang {
+            Lang::Fr => &FR,
+            Lang::En => &EN,
+        }
     }
 
-    fn labels() -> &'static Labels {
-        labels_for(crate::locale::is_french())
+    fn labels<R: Runtime>(app: &AppHandle<R>) -> &'static Labels {
+        labels_for(crate::locale::current(app))
+    }
+
+    /// Rebuilds the menu in the current language and installs it (language change).
+    pub fn refresh<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<()> {
+        let menu = build(app)?;
+        app.set_menu(menu)?;
+        Ok(())
     }
 
     fn about_metadata(l: &Labels) -> AboutMetadata<'static> {
@@ -385,15 +409,24 @@ mod menu {
     }
 
     pub fn build<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
-        let l = labels();
+        let lang = crate::locale::current(app);
+        log::debug!("native menu built ({lang:?})");
+        let l = labels_for(lang);
         let open = MenuItemBuilder::with_id(ID_OPEN, l.open)
             .accelerator("CmdOrCtrl+O")
             .build(app)?;
+        #[cfg(target_os = "macos")]
+        let settings_label = l.preferences;
+        #[cfg(not(target_os = "macos"))]
+        let settings_label = l.settings;
+        let settings = MenuItemBuilder::with_id(ID_SETTINGS, settings_label)
+            .accelerator(SETTINGS_ACCELERATOR)
+            .build(app)?;
 
-        let file = SubmenuBuilder::new(app, l.file)
-            .item(&open)
-            .separator()
-            .close_window_with_text(l.close_window);
+        let file = SubmenuBuilder::new(app, l.file).item(&open);
+        #[cfg(not(target_os = "macos"))]
+        let file = file.item(&settings);
+        let file = file.separator().close_window_with_text(l.close_window);
         #[cfg(not(target_os = "macos"))]
         let file = file.separator().quit_with_text(l.quit);
         let file = file.build()?;
@@ -436,6 +469,8 @@ mod menu {
             let app_menu = SubmenuBuilder::new(app, APP_NAME)
                 .about_with_text(l.about, Some(about_metadata(l)))
                 .separator()
+                .item(&settings)
+                .separator()
                 .services_with_text(l.services)
                 .separator()
                 .hide_with_text(l.hide)
@@ -459,6 +494,12 @@ mod menu {
     }
 
     pub fn on_event<R: Runtime>(app: &AppHandle<R>, event: MenuEvent) {
+        if event.id() == ID_SETTINGS {
+            if let Err(e) = tauri::Emitter::emit_to(app, crate::MAIN_WINDOW, EVENT_OPEN_SETTINGS, ()) {
+                log::warn!("cannot emit {EVENT_OPEN_SETTINGS}: {e}");
+            }
+            return;
+        }
         #[cfg(not(target_os = "macos"))]
         if event.id() == ID_FULLSCREEN {
             if let Some(window) = app.get_webview_window(crate::MAIN_WINDOW) {
@@ -476,7 +517,7 @@ mod menu {
             let mut dialog = app
                 .dialog()
                 .file()
-                .set_title(labels().dialog_title)
+                .set_title(labels(app).dialog_title)
                 .add_filter("Mailbox", &["mbox", "mbx"]);
             if let Some(window) = app.get_webview_window(crate::MAIN_WINDOW) {
                 dialog = dialog.set_parent(&window);
@@ -500,10 +541,26 @@ mod menu {
 
         #[test]
         fn labels_follow_language() {
-            assert_eq!(labels_for(true).file, "Fichier");
-            assert_eq!(labels_for(true).undo, "Annuler");
-            assert_eq!(labels_for(false).file, "File");
-            assert_eq!(labels_for(false).fullscreen, "Full Screen");
+            assert_eq!(labels_for(Lang::Fr).file, "Fichier");
+            assert_eq!(labels_for(Lang::Fr).undo, "Annuler");
+            assert_eq!(labels_for(Lang::En).file, "File");
+            assert_eq!(labels_for(Lang::En).fullscreen, "Full Screen");
+        }
+
+        #[test]
+        fn settings_item_is_localised() {
+            #[cfg(target_os = "macos")]
+            {
+                assert_eq!(labels_for(Lang::En).preferences, "Preferences…");
+                assert_eq!(labels_for(Lang::Fr).preferences, "Préférences…");
+            }
+            #[cfg(not(target_os = "macos"))]
+            {
+                assert_eq!(labels_for(Lang::En).settings, "Settings…");
+                assert_eq!(labels_for(Lang::Fr).settings, "Paramètres…");
+            }
+            assert_eq!(SETTINGS_ACCELERATOR, "CmdOrCtrl+,");
+            assert_eq!(crate::commands::EVENT_OPEN_SETTINGS, "open-settings");
         }
     }
 }
@@ -612,15 +669,5 @@ mod tests {
             .collect();
         urls.sort_unstable();
         assert_eq!(urls, vec!["http://*", "https://*"]);
-    }
-
-    #[test]
-    fn native_language_follows_frontend_rule() {
-        assert!(locale::is_french_locale(Some("fr-FR")));
-        assert!(locale::is_french_locale(Some("FR_ca")));
-        assert!(locale::is_french_locale(Some("fr")));
-        assert!(!locale::is_french_locale(Some("en-US")));
-        assert!(!locale::is_french_locale(Some("de-DE")));
-        assert!(!locale::is_french_locale(None));
     }
 }

@@ -5,7 +5,8 @@ import { fold } from "../lib/fold";
 import { highlightText } from "../lib/highlight";
 import { systemLabel, type SystemLabel } from "../lib/labels";
 import type { AnnotationResolver } from "./mockAnnotations";
-import type { Address, MessageSummary, SearchResponse, SortOrder } from "./types";
+import { pushUnique, warning, type WarningCode } from "./mockMessages";
+import type { Address, MessageSummary, SearchResponse, SortOrder, Warning } from "./types";
 import type { MockMessage } from "./mockData";
 
 type Token =
@@ -204,7 +205,7 @@ function parseSize(v: string): number | null {
 
 class Parser {
   private pos = 0;
-  readonly warnings: string[] = [];
+  readonly warnings: Warning[] = [];
   readonly highlight: string[] = [];
   constructor(
     private readonly tokens: Token[],
@@ -294,11 +295,11 @@ class Parser {
     const { field, value, phrase } = tok;
     if (field === null) return this.free(value, phrase, negated);
     const v = fold(value).trim();
-    const warn = (key: string) => {
-      this.warnings.push(key);
+    const warn = (code: WarningCode, params: Record<string, string>) => {
+      pushUnique(this.warnings, warning(code, params));
       return null;
     };
-    if (!v && field !== "has") return warn(`Missing value for ${field}: (ignored)`);
+    if (!v && field !== "has") return warn("missing_value", { op: field });
 
     const addrField = (get: (m: Indexed) => [string[], string[]]): Node => {
       const { tokens, prefix } = matcher(value);
@@ -321,9 +322,9 @@ class Parser {
       k: "pred",
       fn: (m) => m.msg.summary.labels.some((l) => systemLabel(l) === which),
     });
-    const members = (set: ReadonlySet<number> | null, unknown: string): Node => {
-      // text of `AnnotationStore::resolve_query` (Rust), without duplicates
-      if (!set && !this.warnings.includes(unknown)) this.warnings.push(unknown);
+    const members = (set: ReadonlySet<number> | null, unknown: Warning): Node => {
+      // warning of `AnnotationStore::resolve_query` (Rust), without duplicates
+      if (!set) pushUnique(this.warnings, unknown);
       return { k: "pred", fn: (m) => set?.has(m.msg.summary.id) ?? false };
     };
 
@@ -348,26 +349,26 @@ class Parser {
         return label(v);
       case "has":
         if (v === "attachment") return { k: "pred", fn: (m) => m.msg.summary.has_attachment };
-        return warn(`Unsupported value for has: "${value}" (ignored)`);
+        return warn("unsupported_value", { op: "has", value });
       case "is":
         if (v === "read") return { k: "not", item: system("unread") };
         if (IS_LABELS[v]) return system(IS_LABELS[v] ?? "unread");
-        return warn(`Unsupported value for is: "${value}" (ignored)`);
+        return warn("unsupported_value", { op: "is", value });
       case "in": {
         if (v === "anywhere") return { k: "and", items: [] };
         const sys = IN_LABELS[v];
         return sys ? system(sys) : label(v);
       }
       case "tag":
-        return members(this.ann?.tagMembers(value.trim()) ?? null, `Unknown tag: "${value.trim()}"`);
+        return members(this.ann?.tagMembers(value.trim()) ?? null, warning("unknown_tag", { name: value.trim() }));
       case "folder":
-        return members(this.ann?.folderMembers(value.trim()) ?? null, `Unknown folder: "${value.trim()}"`);
+        return members(this.ann?.folderMembers(value.trim()) ?? null, warning("unknown_folder", { name: value.trim() }));
       case "thread":
         return { k: "pred", fn: (m) => m.msg.summary.thread_id === value };
       case "before":
       case "after": {
         const ts = parseDate(value);
-        if (ts === null) return warn(`Invalid date for ${field}: "${value}"`);
+        if (ts === null) return warn("invalid_date", { op: field, value });
         return {
           k: "pred",
           fn: (m) => {
@@ -380,7 +381,7 @@ class Parser {
       case "older_than":
       case "newer_than": {
         const age = parseAge(value);
-        if (age === null) return warn(`Invalid duration for ${field}: "${value}"`);
+        if (age === null) return warn("invalid_duration", { op: field, value });
         const limit = this.nowSec - age;
         return {
           k: "pred",
@@ -394,11 +395,11 @@ class Parser {
       case "larger":
       case "smaller": {
         const size = parseSize(value);
-        if (size === null) return warn(`Invalid size for ${field}: "${value}"`);
+        if (size === null) return warn("invalid_size", { op: field, value });
         return { k: "pred", fn: (m) => (field === "larger" ? m.msg.summary.size > size : m.msg.summary.size < size) };
       }
       default:
-        this.warnings.push(`Unknown operator "${field}:" (searched as text)`);
+        warn("unknown_operator", { op: field });
         return this.free(tok.raw, false, negated);
     }
   }

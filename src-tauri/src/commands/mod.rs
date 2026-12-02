@@ -17,6 +17,7 @@ use crate::settings::Settings;
 use crate::error::{AppError, Result};
 use crate::index::indexer::IndexingProgress;
 use crate::index::{MessageSummary, SearchResponse, SortOrder, Suggestion};
+use crate::locale::Lang;
 use crate::mbox::{Address, Attachment, Header};
 use crate::state::{AppState, Emitter, MailboxInfo};
 
@@ -26,6 +27,8 @@ pub const EVENT_INDEXING_PROGRESS: &str = "indexing-progress";
 pub const EVENT_MAILBOX_UPDATED: &str = "mailbox-updated";
 /// `open-files` event (payload `string[]`).
 pub const EVENT_OPEN_FILES: &str = "open-files";
+/// `open-settings` event (no payload): "Preferences…" / "Settings…" of the native menu.
+pub const EVENT_OPEN_SETTINGS: &str = "open-settings";
 
 /// Full message for the reading pane.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -245,10 +248,9 @@ fn ask_save_path<R: Runtime>(
     parent: &WebviewWindow<R>,
     file_name: &str,
 ) -> Option<PathBuf> {
-    let title = if crate::locale::is_french() {
-        "Enregistrer la pièce jointe"
-    } else {
-        "Save attachment"
+    let title = match crate::locale::current(app) {
+        Lang::Fr => "Enregistrer la pièce jointe",
+        Lang::En => "Save attachment",
     };
     let mut dialog = app
         .dialog()
@@ -302,7 +304,7 @@ pub async fn open_attachment(
 /// Asks for confirmation before opening a risky file, modal dialog for `parent` (blocking
 /// call: outside the main thread only).
 fn confirm_risky_open<R: Runtime>(app: &AppHandle<R>, parent: &WebviewWindow<R>, name: &str) -> bool {
-    let (title, message, open, cancel) = if crate::locale::is_french() {
+    let (title, message, open, cancel) = if crate::locale::current(app) == Lang::Fr {
         (
             "Ouvrir la pièce jointe ?",
             format!(
@@ -470,17 +472,22 @@ pub async fn add_search_to_folder(
 }
 
 // ---------------------------------------------------------------------------------------------
-// Settings (interface language) — contract: docs/contracts.md, "i18n layer (v0.3)".
+// Settings (interface language): contract in docs/contracts.md, "i18n layer (v0.3)".
 
 #[tauri::command]
 pub async fn get_settings(state: State<'_, AppState>) -> Result<Settings> {
-    let _ = state;
-    todo!("commands::get_settings")
+    Ok(state.settings())
 }
 
 /// Persists the settings, rebuilds the native menu in the new language and returns the stored value.
+/// The native dialogs follow the new language from the next one opened ([`crate::locale::current`]).
 #[tauri::command]
 pub async fn set_settings(app: AppHandle, state: State<'_, AppState>, settings: Settings) -> Result<Settings> {
-    let _ = (app, state, settings);
-    todo!("commands::set_settings")
+    let state = state.inner().clone();
+    let stored = blocking(move || state.set_settings(settings)).await?;
+    // The settings are stored: a menu that cannot be rebuilt is not a failure of the command.
+    if let Err(e) = crate::menu::refresh(&app) {
+        log::warn!("cannot rebuild the native menu: {e}");
+    }
+    Ok(stored)
 }
