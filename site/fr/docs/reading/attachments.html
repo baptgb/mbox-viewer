@@ -127,7 +127,7 @@
       "name": "Mbox Viewer cherche-t-il dans le contenu des pièces jointes ?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Non. Mbox Viewer indexe le nom des pièces jointes et laisse leur contenu de côté. Un mot qui figure seulement dans un PDF ou un tableur ne sera pas trouvé."
+        "text": "Oui. Depuis la version 0.6.0, Mbox Viewer indexe le texte des pièces jointes PDF, Office, OpenDocument, RTF, texte, HTML et .eml, et attachment: cherche seulement dans ce texte. Les images et les pages scannées n'apportent aucun texte."
       }
     },
     {
@@ -225,6 +225,8 @@
         <li><a href="../../../fr/docs/search/dates-sizes-attachments.html">Dates, tailles et pièces jointes</a></li>
         <li><a href="../../../fr/docs/search/labels.html">Libellés Gmail et libellés système</a></li>
         <li><a href="../../../fr/docs/search/save-a-search-as-a-folder.html">Enregistrer une recherche dans un dossier</a></li>
+        <li><a href="../../../fr/docs/search/attachments-content.html">Chercher dans les pièces jointes</a></li>
+        <li><a href="../../../fr/docs/search/statistics-and-facets.html">Statistiques et facettes</a></li>
       </ul>
     </div>
     <div class="doc-nav-section">
@@ -243,6 +245,7 @@
         <li><a href="../../../fr/docs/reading/attachments.html" aria-current="page">Pièces jointes</a></li>
         <li><a href="../../../fr/docs/reading/threads.html">Conversations et fils de discussion</a></li>
         <li><a href="../../../fr/docs/reading/addresses-and-links.html">Copier les adresses et ouvrir les liens</a></li>
+        <li><a href="../../../fr/docs/reading/similar-messages.html">Messages similaires</a></li>
       </ul>
     </div>
     <div class="doc-nav-section">
@@ -397,7 +400,7 @@ pour qu&#39;un e-mail ne puisse pas orienter la fenêtre d&#39;enregistrement.</
 <li>Une partie sans nom reçoit un nom comme <code>attachment-1.pdf</code>, avec l&#39;extension qui correspond à son type.</li>
 </ul>
 <h2 id="comment-retrouver-les-messages-qui-ont-des-pieces-jointes">Comment retrouver les messages qui ont des pièces jointes ?</h2>
-<p>Le langage de recherche propose deux opérateurs pour les pièces jointes.</p>
+<p>Le langage de recherche propose trois opérateurs pour les pièces jointes.</p>
 <div class="table-scroll doc-table" tabindex="0" role="region" aria-label="Requête, Ce qu'elle trouve">
 <table>
 <thead>
@@ -419,6 +422,10 @@ pour qu&#39;un e-mail ne puisse pas orienter la fenêtre d&#39;enregistrement.</
 <td>Les messages dont une pièce jointe contient le mot <code>facture</code> dans son nom</td>
 </tr>
 <tr>
+<td><code>attachment:&quot;bon de commande&quot;</code></td>
+<td>Les messages dont une pièce jointe contient cette expression dans son texte</td>
+</tr>
+<tr>
 <td><code>has:attachment larger:5M</code></td>
 <td>Les messages avec pièce jointe qui pèsent plus de 5 Mio au total (en-têtes, corps et pièces jointes encodées)</td>
 </tr>
@@ -426,8 +433,9 @@ pour qu&#39;un e-mail ne puisse pas orienter la fenêtre d&#39;enregistrement.</
 </div>
 <p>Dans la recherche avancée, ouverte par le chevron de la barre de recherche, la case <strong>Contenant une
 pièce jointe</strong> ajoute <code>has:attachment</code> à votre place. Les mots d&#39;une recherche simple portent aussi
-sur les noms des pièces jointes. Mbox Viewer n&#39;indexe pas le contenu des fichiers. Un mot présent
-seulement dans un PDF ne sera donc pas trouvé.</p>
+sur les noms des pièces jointes et sur le texte des pièces jointes PDF, Office, OpenDocument, RTF, texte
+et HTML. La page <a href="../../../fr/docs/search/attachments-content.html">Chercher dans les pièces jointes</a> liste les
+formats et les limites.</p>
 <h2 id="et-les-tres-gros-messages">Et les très gros messages ?</h2>
 <p>Mbox Viewer analyse les 64 premiers Mio d&#39;un message pour l&#39;afficher. Jusqu&#39;à 256 Mio, toutes les pièces
 jointes du message sont listées. Au-delà, seules celles des 64 premiers Mio le sont. Le volet de lecture affiche alors un bandeau qui prévient que le corps peut être
@@ -456,7 +464,7 @@ agent, consultez <a href="../../../fr/docs/mcp/claude-desktop.html">Configurer C
       </details>
       <details>
         <summary>Mbox Viewer cherche-t-il dans le contenu des pièces jointes ?</summary>
-        <div class="faq-answer"><p>Non. Mbox Viewer indexe le nom des pièces jointes et laisse leur contenu de côté. Un mot qui figure seulement dans un PDF ou un tableur ne sera pas trouvé.</p></div>
+        <div class="faq-answer"><p>Oui. Depuis la version 0.6.0, Mbox Viewer indexe le texte des pièces jointes PDF, Office, OpenDocument, RTF, texte, HTML et <code>.eml</code>, et <code>attachment:</code> cherche seulement dans ce texte. Les images et les pages scannées n&#39;apportent aucun texte.</p></div>
       </details>
       <details>
         <summary>Pourquoi Mbox Viewer refuse-t-il d'ouvrir une pièce jointe ?</summary>
@@ -504,7 +512,7 @@ agent, consultez <a href="../../../fr/docs/mcp/claude-desktop.html">Configurer C
       <li><a href="https://github.com/baptgb/mbox-viewer/blob/main/LICENSE">Licence MIT</a></li>
       <li><a href="../../../docs/reading/attachments.html" hreflang="en" lang="en">English version</a></li>
     </ul>
-    <p>Mbox Viewer <span data-version>0.5.1</span> est gratuit et open source.</p>
+    <p>Mbox Viewer <span data-version>0.6.0</span> est gratuit et open source.</p>
   </div>
 </footer>
 <script src="../../../docs/docs.js" defer></script>

@@ -156,10 +156,16 @@ pub fn check_access(settings: &Settings, presented: &str) -> Result<(), ToolErro
     if !settings.mcp.enabled {
         return Err(ToolError::disabled());
     }
-    let Some(stored) = settings.mcp.token.as_deref().filter(|t| is_valid_mcp_token(t)) else {
+    let Some(stored) = settings
+        .mcp
+        .token
+        .as_deref()
+        .filter(|t| is_valid_mcp_token(t))
+    else {
         return Err(ToolError::disabled());
     };
-    if !is_valid_mcp_token(presented) || !bool::from(stored.as_bytes().ct_eq(presented.as_bytes())) {
+    if !is_valid_mcp_token(presented) || !bool::from(stored.as_bytes().ct_eq(presented.as_bytes()))
+    {
         return Err(ToolError::invalid_token());
     }
     Ok(())
@@ -175,7 +181,9 @@ pub fn check_mailbox<'r>(
     if !is_valid_mailbox_id(id) || !settings.mcp.allowed_mailboxes.iter().any(|a| a == id) {
         return Err(ToolError::mailbox_not_allowed(id));
     }
-    registry.get(id).ok_or_else(|| ToolError::mailbox_not_allowed(id))
+    registry
+        .get(id)
+        .ok_or_else(|| ToolError::mailbox_not_allowed(id))
 }
 
 /// `allow_writes`.
@@ -215,7 +223,10 @@ mod tests {
 
     #[test]
     fn access_needs_enabled_and_the_exact_token() {
-        assert_eq!(check_access(&settings(true, Some(token())), &token()), Ok(()));
+        assert_eq!(
+            check_access(&settings(true, Some(token())), &token()),
+            Ok(())
+        );
         assert_eq!(
             check_access(&settings(false, Some(token())), &token()).map_err(|e| e.code),
             Err(Code::McpDisabled)
@@ -229,10 +240,19 @@ mod tests {
             check_access(&settings(true, Some("1234".into())), "1234").map_err(|e| e.code),
             Err(Code::McpDisabled)
         );
-        for wrong in ["cd".repeat(32), token().to_uppercase(), String::new(), format!("{}0", token())] {
-            let err = check_access(&settings(true, Some(token())), &wrong).expect_err("wrong token");
+        for wrong in [
+            "cd".repeat(32),
+            token().to_uppercase(),
+            String::new(),
+            format!("{}0", token()),
+        ] {
+            let err =
+                check_access(&settings(true, Some(token())), &wrong).expect_err("wrong token");
             assert_eq!(err.code, Code::InvalidToken);
-            assert!(!err.text().contains(&token()) && (wrong.is_empty() || !err.text().contains(&wrong)));
+            assert!(
+                !err.text().contains(&token())
+                    && (wrong.is_empty() || !err.text().contains(&wrong))
+            );
         }
     }
 
@@ -244,9 +264,21 @@ mod tests {
             "mailbox_not_allowed: Unknown or not shared mailbox id \"../../etc\". Call list_mailboxes for the ids you may use."
         );
         assert!(ToolError::disabled().text().starts_with("mcp_disabled: "));
-        assert!(ToolError::invalid_token().text().starts_with("invalid_token: "));
-        assert!(ToolError::writes_not_allowed().text().starts_with("writes_not_allowed: "));
-        assert!(ToolError::export_dir_not_set().text().starts_with("export_dir_not_set: "));
+        assert!(
+            ToolError::invalid_token()
+                .text()
+                .starts_with("invalid_token: ")
+        );
+        assert!(
+            ToolError::writes_not_allowed()
+                .text()
+                .starts_with("writes_not_allowed: ")
+        );
+        assert!(
+            ToolError::export_dir_not_set()
+                .text()
+                .starts_with("export_dir_not_set: ")
+        );
         assert!(ToolError::internal().text().starts_with("internal: "));
         assert_eq!(
             ToolError::mailbox_not_ready("inbox", "stale").text(),
@@ -259,8 +291,14 @@ mod tests {
     #[test]
     fn writes_and_export_dir_are_gated() {
         let mut s = settings(true, Some(token()));
-        assert_eq!(check_writes(&s).map_err(|e| e.code), Err(Code::WritesNotAllowed));
-        assert_eq!(export_dir(&s).map_err(|e| e.code), Err(Code::ExportDirNotSet));
+        assert_eq!(
+            check_writes(&s).map_err(|e| e.code),
+            Err(Code::WritesNotAllowed)
+        );
+        assert_eq!(
+            export_dir(&s).map_err(|e| e.code),
+            Err(Code::ExportDirNotSet)
+        );
         s.mcp.allow_writes = true;
         s.mcp.export_dir = Some("/tmp/x".into());
         assert_eq!(check_writes(&s), Ok(()));

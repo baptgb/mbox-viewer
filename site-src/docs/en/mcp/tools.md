@@ -1,6 +1,6 @@
 ---
 title: Tools reference
-description: The Mbox Viewer MCP server provides 13 tools. Seven read, five change tags and folders, and one saves attachments. This page gives their parameters and limits.
+description: The Mbox Viewer MCP server provides 18 tools, 3 prompts and resources. This page gives their parameters, answers, limits and error codes.
 section: mcp
 order: 6
 updated: 2026-12-02
@@ -28,9 +28,9 @@ faq:
       HTML, raw headers, images or attachment bytes.
   - q: Which tools change something?
     a: >-
-      Six tools change something. `create_tag`, `set_message_tags`, `create_folder`,
-      `add_to_folder` and `remove_from_folder` change tags and folders, and `save_attachment`
-      writes a file.
+      Seven tools change something. `create_tag`, `set_message_tags`, `create_folder`,
+      `add_to_folder` and `remove_from_folder` change tags and folders. `save_attachment` and
+      `export_messages` write a file into the export directory.
   - q: Why does a write tool answer writes_not_allowed?
     a: >-
       **Allow changes to tags and folders** is off in Settings. Turn it on in the **MCP server (AI
@@ -41,19 +41,33 @@ faq:
       message. You do these things in the app.
   - q: What are the mbox:// resources?
     a: >-
-      Each shared mailbox is a resource named `mbox://<mailbox id>`, and each message can be read as
+      Each shared mailbox is a resource named `mbox://<mailbox id>`. Its tags and folders are at
+      `mbox://<mailbox id>/tags` and `mbox://<mailbox id>/folders`, and each message can be read as
       plain text at `mbox://<mailbox id>/messages/<id>`. They apply the same permission checks as
       the tools.
   - q: How many calls can run at the same time?
     a: >-
       Two calls run at the same time in one server process. Each client starts its own process.
+  - q: Can the agent search all my mailboxes in one call?
+    a: >-
+      Yes. `search_all_mailboxes` runs one query over every mailbox you share and merges the results.
+      Each result carries the id of its mailbox, and mailboxes that are not shared are never searched.
+  - q: Can the agent read the text of a PDF attachment?
+    a: >-
+      Yes. `get_attachment_text` extracts the text of a PDF, Office, OpenDocument, RTF, text or
+      HTML attachment when the agent calls it. It never returns the bytes of the file.
+  - q: Which prompts does the server offer?
+    a: >-
+      It offers `summarize_thread`, `find_messages_about` and `who_writes_about`. A client that
+      supports MCP prompts lists them in its menu, and Claude Code offers them as slash commands.
 ---
 
-The Mbox Viewer MCP server provides 13 tools. Seven of them read data from the shared mailboxes.
-Five change tags and virtual folders and need **Allow changes to tags and folders**. The last one,
-`save_attachment`, writes a file and needs an export directory. Every tool except
-`list_mailboxes` takes a `mailbox` parameter, which is the id of 16 hexadecimal characters that
-`list_mailboxes` returns.
+The Mbox Viewer MCP server provides 18 tools. Eleven of them read data from the shared mailboxes.
+Five change tags and virtual folders and need **Allow changes to tags and folders**. The last two,
+`save_attachment` and `export_messages`, write a file and need an export directory. Every tool
+except `list_mailboxes` and `search_all_mailboxes` takes a `mailbox` parameter, which is the id of
+16 hexadecimal characters that `list_mailboxes` returns. The server also offers 3 prompts and
+several resources, described at the end of this page.
 
 ## Which tools are there?
 
@@ -66,12 +80,17 @@ Five change tags and virtual folders and need **Allow changes to tags and folder
 | `list_labels` | Lists the Gmail labels of a mailbox with their message counts. | Read |
 | `list_tags_and_folders` | Lists the tags and virtual folders of a mailbox with their counts. | Read |
 | `suggest_senders` | Suggests up to 10 sender addresses that start with a prefix and puts the most frequent first. | Read |
+| `get_attachment_text` | Gives the text extracted from one attachment of a message. | Read |
+| `get_statistics` | Counts the messages of a query by sender, domain, month, label or weekday. | Read |
+| `search_similar` | Finds the messages closest to one message, from the words of its subject, body, attachment names and attachment text. | Read |
+| `search_all_mailboxes` | Searches every shared mailbox with one query and merges the results. | Read |
 | `create_tag` | Creates a tag, or returns the existing one with `created: false`. | Write |
 | `set_message_tags` | Adds tags to messages or removes them. | Write |
 | `create_folder` | Creates a virtual folder, or returns the existing one with `created: false`. | Write |
 | `add_to_folder` | Adds messages to a virtual folder. | Write |
 | `remove_from_folder` | Removes messages from a virtual folder. | Write |
 | `save_attachment` | Saves one attachment into the export directory and returns the path written. | Export |
+| `export_messages` | Writes a set of messages into the export directory as one `.mbox` file or as a zip of `.eml` files. | Export |
 
 ## Which parameters does each tool take?
 
@@ -88,12 +107,17 @@ brought back into it, and the answer reports the value used. Any other value out
 | `list_labels` | `mailbox` | None |
 | `list_tags_and_folders` | `mailbox` | None |
 | `suggest_senders` | `mailbox` | `prefix` (up to 200 characters, empty for the most frequent senders) |
+| `get_attachment_text` | `mailbox`, `id`, `attachment_index` (from `get_message`) | `max_chars` (1,000 to 200,000, default 20,000, clamped) |
+| `get_statistics` | `mailbox`, `group_by` (`sender`, `domain`, `month`, `label` or `weekday`) | `query` (empty for all messages), `limit` (1 to 100, default 20, clamped) |
+| `search_similar` | `mailbox`, `id` | `limit` (1 to 50, default 10, clamped) |
+| `search_all_mailboxes` | None | `query` (up to 2,000 characters, empty for all messages), `limit` (1 to 50, default 20, clamped), `offset` (0 to 10,000), `sort` (`date_desc` by default, `date_asc` or `relevance`) |
 | `create_tag` | `mailbox`, `name` (up to 60 characters, no quotation marks) | `color` (0 to 15 or a color name, default 0) |
 | `set_message_tags` | `mailbox`, `ids` (1 to 200 message ids) | `add` and `remove` (up to 20 tag names or ids each, at least one of the two) |
 | `create_folder` | `mailbox`, `name` (up to 60 characters, no quotation marks) | `query` (the search the folder came from) |
 | `add_to_folder` | `mailbox`, `folder` (name or id), `ids` (1 to 200) | None |
 | `remove_from_folder` | `mailbox`, `folder` (name or id), `ids` (1 to 200) | None |
 | `save_attachment` | `mailbox`, `id`, `attachment_index` (from `get_message`) | `file_name` (a plain name, up to 255 characters), `overwrite` (default `false`) |
+| `export_messages` | `mailbox`, and either `ids` (up to 10,000) or `query` | `format` (`mbox` by default, or `eml_zip`), `file_name` (a plain name, up to 255 characters, default `<mailbox name> export.mbox` or `.zip`), `overwrite` (default `false`) |
 
 The 16 color names of `create_tag` are red, orange, amber, yellow, lime, green, emerald, teal, cyan,
 sky, blue, indigo, violet, purple, pink and rose, in palette order from 0 to 15.
@@ -110,7 +134,7 @@ Every answer is one block of compact JSON. Empty fields are left out. Addresses 
 | Tool | Main fields of the answer |
 |---|---|
 | `list_mailboxes` | `mailboxes` with `id`, `name`, `path`, `status`, `message_count`, `date_min`, `date_max` and `labels`, plus a `hint` when no mailbox is shared |
-| `search_messages` | `total`, `offset`, `limit`, `next_offset` (null at the end) and `items` with `id`, `date`, `from`, `to`, `subject`, `snippet`, `has_attachment`, `labels`, `tags`, `folders` and `flags` |
+| `search_messages` | `total`, `offset`, `limit`, `next_offset` (null at the end) and `items` with `id`, `date`, `from`, `to`, `subject`, `snippet`, `has_attachment`, `labels`, `tags`, `folders` and `flags`, plus `attachment_match: true` when only the text of an attachment matched |
 | `get_message` | The headers, `message_id`, `attachments` (index, file name, type and size), `text`, `text_source` (`plain` or `html`), `truncated`, `max_chars` and `flags` |
 | `get_thread` | `thread_id`, `total`, `limit`, `omitted` and `messages`, each with its summary and text |
 | `list_labels` | `labels` with `name` and `count` |
@@ -119,6 +143,11 @@ Every answer is one block of compact JSON. Empty fields are left out. Addresses 
 | `create_tag`, `create_folder` | The tag or folder, and `created` |
 | `set_message_tags`, `add_to_folder`, `remove_from_folder` | `updated` (the number of messages found) and `unknown_ids` |
 | `save_attachment` | `path`, `file_name` and `size` |
+| `get_attachment_text` | `id`, `attachment_index`, `filename`, `mime`, `size`, `format`, `status` (`text`, `no_text` or `unsupported`), `text`, `truncated`, `max_chars`, a `hint` when there is no text, and `flags` |
+| `get_statistics` | `group_by`, `total`, `limit`, `distinct` (the number of groups before the limit), `missing` (the messages without a value for the grouping) and `buckets`, each with `key` and `count` |
+| `search_similar` | `id`, `limit` and `items`, with the same fields as the items of `search_messages` |
+| `search_all_mailboxes` | The same fields as `search_messages`, and each item also carries its `mailbox` id. `mailboxes` lists the mailboxes searched with `id` and `name`, and `skipped` lists the shared mailboxes that are not ready with `id`, `name` and `status` |
+| `export_messages` | `path`, `file_name`, `format`, `messages` (the number written), `size`, and `unknown_ids` when some ids do not exist |
 
 A mailbox has one of five statuses. The status `ready` means the tools can use it. `indexing` means
 the app is building its index. `stale` means the file changed since indexing, `missing` means the
@@ -140,7 +169,12 @@ The server bounds every answer to keep the context of the agent small.
 | Addresses per list | 50, with a `from_more` or `to_more` count beyond |
 | Labels per message | 100, with a `labels_more` count beyond |
 | Messages per write call | 200 |
-| Whole answer | 120,000 characters, with `truncated: true` beyond |
+| Text of one attachment | 20,000 characters by default and 200,000 at most, with `truncated: true` beyond |
+| Statistics buckets | 20 by default, 100 at most |
+| Similar messages | 10 by default, 50 at most |
+| Messages per export | 10,000, and 2 GiB of messages in total |
+| Files written by one session | 4 GiB in total for `save_attachment` and `export_messages`, and never more than half of the free space of the disk |
+| Whole answer | 120,000 characters, with `truncated: true` beyond, except `get_attachment_text`, which can return up to 200,000 characters of text |
 | Calls running at once | 2 per server process |
 
 ## What do the flags mean?
@@ -149,6 +183,7 @@ The server bounds every answer to keep the context of the agent small.
 |---|---|
 | `invisible_chars_removed` | The server removed invisible or bidirectional characters from the message. |
 | `hidden_html_suspected` | The HTML hides some text, for example with `display:none`, a tiny font or text in the background color. |
+| `hidden_text_suspected` | Returned by `get_attachment_text`: the document holds text that its reader does not see. Word text marked hidden and OpenDocument text with `display: none` are left out of `text`. White or tiny text, and PDF text drawn invisible, stay in `text`. A scanned PDF with a text layer from character recognition also sets this flag. |
 | `alternative_mismatch` | The plain-text version differs from the HTML that you see in the app. The `text` then comes from the HTML, and `text_source` is `html`. |
 
 ## What do the error codes mean?
@@ -167,6 +202,43 @@ An error answer starts with a stable code, followed by one sentence and the next
 | `invalid_argument` | A parameter is missing, has the wrong type or is out of range. | The message names the parameter and the allowed range. |
 | `internal` | The server could not complete the call. | Retry once, then check the server log. |
 
+## How do the newer tools work?
+
+Version 0.6.0 added five tools. They work on the same index as the app and need no model and no
+network connection.
+
+- `get_attachment_text` extracts the text of a PDF, Word, PowerPoint, Excel, OpenDocument, RTF,
+  plain text, CSV, Markdown, HTML or `.eml` attachment when the agent calls it. It uses the same
+  reader as indexing. Take the `attachment_index` from the `attachments` list of `get_message`.
+  The `status` is `unsupported` for another format and for a PDF, Office or OpenDocument file
+  larger than 20 MiB. A file that holds no text, such as a scanned page, gives `no_text`. The tool
+  reads the first 20 MiB of a larger text file and sets `truncated: true`.
+  [Search inside attachments](/docs/search/attachments-content) lists the formats.
+- `get_statistics` counts the messages that match `query` and groups them by `group_by`. The
+  largest groups come first. Months instead come in calendar order and cover the most recent months
+  with messages. Months are written `YYYY-MM`, weekdays go from `1` for Monday to `7` for Sunday,
+  and both are counted in the time zone of the computer, like `after:` and `before:`. The domain is
+  the part of the sender address after the @.
+  [Statistics and facets](/docs/search/statistics-and-facets) shows the same counts in the app.
+- `search_similar` picks the distinctive words of one message, from its subject, its body, the
+  names of its attachments and their text, and returns the messages that share the most of them.
+  It leaves out the message itself, the other messages of its conversation and every copy with the
+  same Message-ID.
+- `search_all_mailboxes` runs one query over every shared mailbox that is ready and merges the
+  results by date (newest first by default) or by relevance. Each item carries the `mailbox` id to
+  pass to `get_message`. Paging stops at 10,000 results, so `next_offset` is null beyond.
+- `export_messages` writes a set of messages into the export directory. Pass their `ids`, or a
+  `query` to export every message that matches it. The `mbox` format writes one `.mbox` file with
+  the original bytes of each message (mboxrd, with a `From ` line before each message). The
+  `eml_zip` format writes one zip file that holds one `.eml` file per message. Each name has the
+  form `<id>-<subject>.eml`, where the subject is cleaned of unsafe characters, and each file
+  carries the date of its message.
+  One call exports 10,000 messages and 2 GiB at most. The file appears only once it is complete,
+  and an existing file is replaced only with `overwrite: true`. The server never writes over the
+  file of a mailbox that Mbox Viewer opened, shared or not, even with `overwrite: true`, and it
+  refuses every export when the export directory lies inside a folder of messages that the app
+  opened. `save_attachment` follows the same rule.
+
 ## What resources does the server expose?
 
 Some clients read MCP resources in addition to the tools.
@@ -174,8 +246,25 @@ Some clients read MCP resources in addition to the tools.
 | Resource | Content |
 |---|---|
 | `mbox://<mailbox id>` | One shared mailbox, as JSON with the same fields as an item of `list_mailboxes` |
+| `mbox://<mailbox id>/tags` | The tags of the mailbox with their id, name, color and message count, as JSON |
+| `mbox://<mailbox id>/folders` | The virtual folders of the mailbox with their id, name, message count and query, as JSON |
 | `mbox://<mailbox id>/messages/<id>` | One message as plain text, between untrusted-content markers |
 
 Resources apply the same permission checks and the same cleaning as the tools, and the audit log
 records them. A mailbox you share later appears in the resource list only after a client restart,
 while the tools see it at once.
+
+## Which prompts does the server offer?
+
+A prompt is a ready-made request that the client fills in and sends to the model. The model then
+calls the tools above to answer it. Clients that support MCP prompts list them in a menu, and
+Claude Code offers them as slash commands such as `/mcp__mbox-viewer__summarize_thread`.
+
+| Prompt | Arguments | What it asks the model |
+|---|---|---|
+| `summarize_thread` | `mailbox`, `id` | Read the conversation of that message with `get_thread` and summarize it. |
+| `find_messages_about` | `topic` | Search the shared mailboxes for the topic and list the messages that match. |
+| `who_writes_about` | `topic` | Find who writes about the topic, with `get_statistics` grouped by sender. |
+
+A prompt only shapes the request. The tools it leads to apply the same permissions as any other
+call, and the audit log records each of them.

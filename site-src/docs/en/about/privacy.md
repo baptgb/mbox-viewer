@@ -106,7 +106,8 @@ you turn on **Allow changes to tags and folders**. It can save attachments only 
 **Export directory for attachments** you choose.
 
 The server answers only a local client that holds the access token. It opens no network port and
-shows no window. Answers never contain raw HTML or attachment content.
+shows no window. Answers never contain raw HTML or the bytes of an attachment. The text extracted
+from an attachment reaches the agent only when it calls `get_attachment_text`.
 
 > Warning: What the agent reads is sent to its model provider, as with any file you give to the
 > agent. Share only the mailboxes you want the provider to process, and check the privacy terms of

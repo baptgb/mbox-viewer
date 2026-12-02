@@ -8,6 +8,7 @@ related:
   - reading/reading-pane
   - reading/addresses-and-links
   - mcp/claude-desktop
+  - reading/similar-messages
 screenshots:
   - file: reading-pane.png
     alt: >-

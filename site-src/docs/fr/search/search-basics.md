@@ -53,8 +53,10 @@ faq:
       quand vous appuyez sur **Entrée** ou choisissez une suggestion.
   - q: Peut-on chercher dans plusieurs boîtes mail à la fois ?
     a: >-
-      Non. Une recherche porte sur la boîte mail sélectionnée dans la barre latérale. Cliquez sur
-      une autre boîte mail sous **Boîtes mail** pour y lancer la même requête.
+      Pas dans la fenêtre. Une recherche porte sur la boîte mail sélectionnée dans la barre latérale :
+      cliquez sur une autre boîte mail sous **Boîtes mail** pour y lancer la même requête. La
+      commande `--search-all` et l'outil MCP `search_all_mailboxes` cherchent dans toutes les boîtes
+      à la fois.
 ---
 
 Mbox Viewer cherche dans la boîte mail sélectionnée pendant que vous tapez dans la barre

@@ -24,6 +24,7 @@ impl TextField {
             TextField::Body => "body",
             TextField::Filename => "filename",
             TextField::Label => "label",
+            TextField::Attachment => "attachment",
         }
     }
 }

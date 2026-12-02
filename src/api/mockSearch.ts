@@ -6,7 +6,7 @@ import { highlightText } from "../lib/highlight";
 import { systemLabel, type SystemLabel } from "../lib/labels";
 import type { AnnotationResolver } from "./mockAnnotations";
 import { pushUnique, warning, type WarningCode } from "./mockMessages";
-import type { Address, MessageSummary, SearchResponse, SortOrder, Warning } from "./types";
+import type { Address, MessageSummary, SearchResponse, SortOrder, Statistics, StatisticsGroupBy, Warning } from "./types";
 import type { MockMessage } from "./mockData";
 
 type Token =
@@ -87,6 +87,8 @@ interface Indexed {
   body: string[];
   filename: string[];
   filenameFull: string[];
+  /** Text extracted from the attachments (v0.6). */
+  attachment: string[];
   labels: string[];
 }
 
@@ -129,6 +131,7 @@ function indexMessage(msg: MockMessage): Indexed {
     body: textTokens(msg.text_body ?? ""),
     filename: s.attachment_names.flatMap(textTokens),
     filenameFull: s.attachment_names.map((n) => fold(n)),
+    attachment: textTokens(msg.attachment_text ?? ""),
     labels: s.labels.map((l) => fold(l)),
   };
 }
@@ -283,11 +286,13 @@ class Parser {
     if (tokens.length === 0) return null;
     if (!negated) this.highlight.push(...tokens);
     const usePrefix = prefix && !phrase;
-    const fields = (m: Indexed) => [m.subject, m.from, m.to, m.body, m.filename];
+    // like the backend: free text also searches the attachment text, with a low boost
+    const fields = (m: Indexed) => [m.subject, m.from, m.to, m.body, m.filename, m.attachment];
     return {
       k: "pred",
       fn: (m) => fields(m).some((f) => containsSeq(f, tokens, usePrefix)) || (tokens.length === 1 && m.fromFull.includes(fold(value))),
-      score: (m) => 3 * countIn(m.subject, tokens) + 2 * countIn(m.from, tokens) + countIn(m.body, tokens),
+      score: (m) =>
+        3 * countIn(m.subject, tokens) + 2 * countIn(m.from, tokens) + countIn(m.body, tokens) + 0.3 * countIn(m.attachment, tokens),
     };
   }
 
@@ -303,11 +308,13 @@ class Parser {
 
     const addrField = (get: (m: Indexed) => [string[], string[]]): Node => {
       const { tokens, prefix } = matcher(value);
+      // like the backend: a quoted full address matches that address only
+      const exact = phrase && v.includes("@") && !/\s/.test(v);
       return {
         k: "pred",
         fn: (m) => {
           const [toks, full] = get(m);
-          return full.includes(v) || containsSeq(toks, tokens, prefix);
+          return full.includes(v) || (!exact && containsSeq(toks, tokens, prefix));
         },
       };
     };
@@ -341,6 +348,8 @@ class Parser {
         return textField((m) => m.subject, true);
       case "body":
         return textField((m) => m.body, true);
+      case "attachment":
+        return textField((m) => m.attachment, true);
       case "filename": {
         const { tokens } = matcher(value);
         return { k: "pred", fn: (m) => m.filenameFull.includes(v) || containsSeq(m.filename, tokens, false) };
@@ -502,9 +511,15 @@ export function mockSearch(
   const terms = [...new Set(parser.highlight)];
 
   const byDate = (x: Indexed, y: Indexed) => (y.msg.summary.date ?? 0) - (x.msg.summary.date ?? 0) || y.msg.summary.id - x.msg.summary.id;
+  // like the backend: the results found only through attachment text form a second tier
+  const onlyThroughAttachments = (h: Indexed) => h.attachment.length > 0 && !evaluate(ast, { ...h, attachment: [] });
   if (sort === "relevance") {
     const scores = new Map(hits.map((h) => [h, score(ast, h)]));
-    hits.sort((x, y) => (scores.get(y) ?? 0) - (scores.get(x) ?? 0) || byDate(x, y));
+    const tiers = new Map(hits.map((h) => [h, onlyThroughAttachments(h) ? 1 : 0]));
+    hits.sort(
+      (x, y) =>
+        (tiers.get(x) ?? 0) - (tiers.get(y) ?? 0) || (scores.get(y) ?? 0) - (scores.get(x) ?? 0) || byDate(x, y),
+    );
   } else if (sort === "date_asc") {
     hits.sort((x, y) => -byDate(x, y));
   } else {
@@ -515,8 +530,11 @@ export function mockSearch(
   const safeLimit = Math.min(200, Math.max(0, Math.floor(limit)));
   const items: MessageSummary[] = hits.slice(safeOffset, safeOffset + safeLimit).map((h) => ({
     ...h.msg.summary,
-    snippet: makeSnippet(h.msg.text_body ?? "", terms),
+    // the body first, the attachment text when the body has no match
+    snippet: makeSnippet(h.msg.text_body ?? "", terms) ?? makeSnippet(h.msg.attachment_text ?? "", terms),
     ...(ann ? ann.decorate(h.msg.summary.id) : { tag_ids: [], folder_ids: [] }),
+    // only when no searched word is found outside the attachments (`matched_in` is `["attachment"]`)
+    attachment_match: onlyThroughAttachments(h) && !terms.some((t) => [h.subject, h.from, h.to, h.body, h.filename].some((f) => f.includes(t))),
   }));
   return {
     total: hits.length,
@@ -525,4 +543,98 @@ export function mockSearch(
     warnings: parser.warnings,
     took_ms: Math.max(1, Math.round(performance.now() - started)),
   };
+}
+
+/** Clamps `limit` to `min..max` (an invalid number gives `min`). */
+function clampLimit(limit: number, min: number, max: number): number {
+  const n = Math.floor(limit);
+  return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : min;
+}
+
+function bucketKeys(m: MockMessage, groupBy: StatisticsGroupBy): string[] {
+  const s = m.summary;
+  const address = fold(s.from.find((a) => a.address?.trim())?.address?.trim() ?? "");
+  switch (groupBy) {
+    case "sender":
+      return address ? [address] : [];
+    case "domain": {
+      const at = address.lastIndexOf("@");
+      return at >= 0 && at < address.length - 1 ? [address.slice(at + 1)] : [];
+    }
+    case "label":
+      return [...new Set(s.labels)];
+    // local time, like `after:` and `before:` (and the backend)
+    case "month": {
+      if (s.date === null) return [];
+      const d = new Date(s.date * 1000);
+      return [`${String(d.getFullYear()).padStart(4, "0")}-${String(d.getMonth() + 1).padStart(2, "0")}`];
+    }
+    case "weekday": {
+      if (s.date === null) return [];
+      const day = new Date(s.date * 1000).getDay();
+      return [String(day === 0 ? 7 : day)];
+    }
+  }
+}
+
+/**
+ * `get_statistics`: message counts of the results of `query` grouped by `groupBy` (contract in
+ * `Statistics`), `limit` clamped to 1..100.
+ */
+export function mockStatistics(
+  messages: readonly MockMessage[],
+  query: string,
+  groupBy: StatisticsGroupBy,
+  limit: number,
+  now: number = Date.now(),
+  ann: AnnotationResolver | null = null,
+): Statistics {
+  const { hits } = run(messages, query, now, ann);
+  const counts = new Map<string, number>();
+  for (const h of hits) for (const key of bucketKeys(h.msg, groupBy)) counts.set(key, (counts.get(key) ?? 0) + 1);
+  const max = clampLimit(limit, 1, 100);
+  const all = [...counts].map(([key, count]) => ({ key, count }));
+  const byKey = (x: { key: string }, y: { key: string }) => (x.key < y.key ? -1 : x.key > y.key ? 1 : 0);
+  let buckets;
+  if (groupBy === "month" || groupBy === "weekday") {
+    buckets = all.sort(byKey).slice(-max);
+  } else {
+    buckets = all.sort((x, y) => y.count - x.count || byKey(x, y)).slice(0, max);
+  }
+  return { total: hits.length, group_by: groupBy, buckets };
+}
+
+/** Words too common to make two messages similar. */
+const STOP_WORDS = new Set([
+  "about", "after", "also", "been", "before", "could", "dear", "from", "have", "here", "hello", "just", "more",
+  "please", "that", "thanks", "than", "their", "them", "then", "there", "these", "they", "this", "what", "when",
+  "which", "will", "with", "would", "your", "yours",
+]);
+
+function similarityWords(m: MockMessage): Set<string> {
+  const s = m.summary;
+  const words = [s.subject, m.text_body ?? "", ...s.attachment_names].flatMap(textTokens);
+  return new Set(words.filter((w) => w.length >= 4 && !STOP_WORDS.has(w) && !/^\d+$/.test(w)));
+}
+
+/**
+ * `search_similar`: messages sharing at least two significant words (subject, body, attachment
+ * names) with message `id`, most shared words first; the message itself and its copies (same
+ * Message-ID) excluded, `limit` clamped to 1..50. Unknown id: [].
+ */
+export function mockSimilar(messages: readonly MockMessage[], id: number, limit: number): MessageSummary[] {
+  const source = messages.find((m) => m.summary.id === id);
+  if (!source) return [];
+  const words = similarityWords(source);
+  const messageId = source.summary.message_id;
+  const scored = messages
+    .filter((m) => m.summary.id !== id && (messageId === null || m.summary.message_id !== messageId))
+    .map((m) => {
+      let shared = 0;
+      for (const w of similarityWords(m)) if (words.has(w)) shared++;
+      return { m, shared };
+    })
+    .filter((x) => x.shared >= 2);
+  scored.sort((x, y) => y.shared - x.shared || (y.m.summary.date ?? 0) - (x.m.summary.date ?? 0) || x.m.summary.id - y.m.summary.id);
+  return scored.slice(0, clampLimit(limit, 1, 50)).map((x) => ({ ...x.m.summary, snippet: null }));
 }

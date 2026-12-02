@@ -46,6 +46,11 @@ faq:
     a: >-
       Non. Chaque boîte mail a ses propres tags et ses propres dossiers virtuels. Ils ne
       s'exportent pas, et il faut donc sauvegarder le dossier `annotations` pour les conserver.
+  - q: Quelles pièces jointes la recherche lit-elle ?
+    a: >-
+      La recherche lit le texte des pièces jointes PDF, Word, PowerPoint, Excel, OpenDocument, texte
+      brut, CSV, Markdown, HTML, RTF et `.eml` de 20 Mio au plus. Elle indexe les 2 premiers Mio de texte
+      de chacune et ne lit aucun texte dans les images.
   - q: Pourquoi l'application n'est-elle pas signée ?
     a: >-
       Les versions publiées n'ont ni Developer ID d'Apple ni certificat Authenticode de Windows,
@@ -93,6 +98,9 @@ Ces fonctions sont volontairement exclues :
 | Images intégrées d'un message | 200 images de 2 Mio au plus, et 20 Mio en tout | Les images suivantes ne sont pas intégrées. |
 | Messages d'une conversation dans le volet de lecture | 200 | Les messages suivants du fil ne sont pas listés. |
 | Adresse e-mail copiée | 2 048 octets | Une adresse plus longue n'est pas copiée. |
+| Pièce jointe lue pour son texte | 20 Mio | Le contenu d'un fichier PDF, Office ou OpenDocument n'est pas indexé, et le nom reste cherchable. Un fichier texte, CSV, Markdown, HTML ou RTF est lu sur ses 20 premiers Mio. |
+| Texte indexé par pièce jointe | 2 Mio | La suite du texte est ignorée. |
+| Texte de pièce jointe gardé pour les extraits | 64 Kio par message, pour toutes ses pièces jointes ensemble | Une correspondance plus loin trouve le message, et la ligne montre le début du corps au lieu d'un extrait. |
 
 La source brute, affichée avec **Afficher la source**, et les pièces jointes enregistrées lisent
 toujours le message entier dans le fichier.
@@ -103,13 +111,16 @@ toujours le message entier dans le fichier.
 |---|---|
 | Résultats chargés dans la liste | 50 par page, et la liste charge la suite pendant le défilement |
 | Suggestions d'expéditeurs | 10 |
+| Messages exportés par `--export` ou `export_messages` | 10 000, et 2 Gio au total |
 | Recherches récentes mémorisées | 10 |
 | Messages ajoutés par **Enregistrer dans un dossier** | 500 000 par action |
 | Noms de tags et de dossiers | 60 caractères au plus. Un nom est unique dans la boîte mail et ne contient pas de guillemets. |
 | Couleurs de tag | 16 |
 | Fichiers listés sous **Ouverts récemment** sur l'écran d'accueil | 8 |
 
-La recherche ne ramène pas les mots à leur racine et ne lit pas le contenu des pièces jointes. Un
+La recherche ne ramène pas les mots à leur racine. Elle lit le texte des pièces jointes PDF,
+Office, OpenDocument, RTF, texte, HTML et `.eml`, mais pas le texte des images ou des pages scannées,
+comme l'explique la page [Chercher dans les pièces jointes](/docs/search/attachments-content). Un
 mot de plus de 64 octets est coupé à ses 64 premiers octets dans l'index. Le surlignage d'une
 recherche par préfixe comme `factur*` se limite aux correspondances les plus fréquentes, mais les
 résultats eux-mêmes sont complets. La page
@@ -126,8 +137,13 @@ Le serveur MCP borne ses réponses pour garder petit le contexte de l'agent.
 | `get_message` | Le texte est coupé à 20 000 caractères et signalé comme tronqué. |
 | `get_thread` | L'outil donne 10 messages par défaut et 50 au plus. Chaque message est limité à 2 000 caractères et la réponse entière à 40 000. |
 | `suggest_senders` | L'outil donne 10 adresses au plus. |
+| `get_attachment_text` | L'outil renvoie 20 000 caractères par défaut et 200 000 au plus. |
+| `get_statistics` | L'outil renvoie 20 groupes par défaut et 100 au plus. |
+| `search_similar` | L'outil renvoie 50 messages au plus. |
+| `search_all_mailboxes` | L'outil renvoie 20 résultats par page par défaut et 50 au plus. Il ne parcourt que les boîtes partagées. |
+| `export_messages` | Un appel écrit 10 000 messages et 2 Gio au plus. Le fichier va seulement dans le dossier d'export. |
 | `set_message_tags`, `add_to_folder`, `remove_from_folder` | Chaque appel traite 200 messages au plus. |
-| Tous les outils | Une réponse compte 120 000 caractères au plus et ne contient jamais de HTML brut ni le contenu d'une pièce jointe. |
+| Tous les outils | Une réponse compte 120 000 caractères au plus, ou 200 000 caractères de texte pour `get_attachment_text`, et ne contient jamais de HTML brut ni les octets d'une pièce jointe. |
 
 Le serveur traite 2 appels en même temps. La [Référence des outils](/docs/mcp/tools) donne la
 plage de chaque paramètre.

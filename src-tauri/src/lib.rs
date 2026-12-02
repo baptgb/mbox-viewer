@@ -4,6 +4,7 @@ pub mod annotations;
 pub mod cli;
 pub mod commands;
 pub mod error;
+pub mod export;
 pub mod import;
 pub mod index;
 pub mod links;
@@ -120,6 +121,8 @@ pub fn run() {
             commands::reindex_mailbox,
             commands::cancel_indexing,
             commands::search,
+            commands::get_statistics,
+            commands::search_similar,
             commands::get_message,
             commands::get_raw_message,
             commands::save_attachment,
@@ -195,7 +198,10 @@ fn on_second_instance(app: &AppHandle, argv: Vec<String>, cwd: String) {
         let _ = window.show();
         let _ = window.set_focus();
     }
-    let paths = mbox_args(argv.into_iter().skip(1).map(OsString::from), Path::new(&cwd));
+    let paths = mbox_args(
+        argv.into_iter().skip(1).map(OsString::from),
+        Path::new(&cwd),
+    );
     if paths.is_empty() {
         return;
     }
@@ -338,13 +344,20 @@ pub(crate) mod menu {
     /// and skips them, so Linux builds these items itself.
     #[cfg(any(target_os = "linux", test))]
     fn gtk_items(l: &Labels) -> GtkItems {
-        let item = |id, label, accelerator| CustomItem { id, label, accelerator };
+        let item = |id, label, accelerator| CustomItem {
+            id,
+            label,
+            accelerator,
+        };
         GtkItems {
             file: [
                 item(ID_CLOSE_WINDOW, l.close_window, Some("CmdOrCtrl+W")),
                 item(ID_QUIT, l.quit, Some("CmdOrCtrl+Q")),
             ],
-            window: [item(ID_MINIMIZE, l.minimize, None), item(ID_MAXIMIZE, l.maximize, None)],
+            window: [
+                item(ID_MINIMIZE, l.minimize, None),
+                item(ID_MAXIMIZE, l.maximize, None),
+            ],
         }
     }
 
@@ -560,7 +573,9 @@ pub(crate) mod menu {
             .accelerator(SETTINGS_ACCELERATOR)
             .build(app)?;
 
-        let file = SubmenuBuilder::new(app, l.file).item(&open).item(&open_folder);
+        let file = SubmenuBuilder::new(app, l.file)
+            .item(&open)
+            .item(&open_folder);
         #[cfg(not(target_os = "macos"))]
         let file = file.item(&settings);
         let file = file.separator();
@@ -654,7 +669,9 @@ pub(crate) mod menu {
             return;
         }
         if event.id() == ID_SETTINGS {
-            if let Err(e) = tauri::Emitter::emit_to(app, crate::MAIN_WINDOW, EVENT_OPEN_SETTINGS, ()) {
+            if let Err(e) =
+                tauri::Emitter::emit_to(app, crate::MAIN_WINDOW, EVENT_OPEN_SETTINGS, ())
+            {
                 log::warn!("cannot emit {EVENT_OPEN_SETTINGS}: {e}");
             }
             return;
@@ -695,7 +712,10 @@ pub(crate) mod menu {
         }
         if event.id() == ID_OPEN_FOLDER {
             let handle = app.clone();
-            let mut dialog = app.dialog().file().set_title(labels(app).folder_dialog_title);
+            let mut dialog = app
+                .dialog()
+                .file()
+                .set_title(labels(app).folder_dialog_title);
             if let Some(window) = app.get_webview_window(crate::MAIN_WINDOW) {
                 dialog = dialog.set_parent(&window);
             }
@@ -731,8 +751,11 @@ pub(crate) mod menu {
             for lang in [Lang::En, Lang::Fr] {
                 let l = labels_for(lang);
                 let items = gtk_items(l);
-                let file: Vec<(&str, &str, Option<&str>)> =
-                    items.file.iter().map(|i| (i.id, i.label, i.accelerator)).collect();
+                let file: Vec<(&str, &str, Option<&str>)> = items
+                    .file
+                    .iter()
+                    .map(|i| (i.id, i.label, i.accelerator))
+                    .collect();
                 assert_eq!(
                     file,
                     [
@@ -816,7 +839,10 @@ mod tests {
             "sub/absent.mbox".into(),
             "Rel.MBOX".into(), // does not exist relative to `cwd`
         ];
-        assert_eq!(mbox_args(args.into_iter(), tmp.path()), vec![tmp.path().join("sub/Rel.MBOX")]);
+        assert_eq!(
+            mbox_args(args.into_iter(), tmp.path()),
+            vec![tmp.path().join("sub/Rel.MBOX")]
+        );
         // With another current directory, nothing is kept.
         let other = tempfile::tempdir().expect("tempdir");
         assert!(mbox_args(["sub/Rel.MBOX".into()].into_iter(), other.path()).is_empty());
@@ -838,11 +864,13 @@ mod tests {
         assert_eq!(main["height"], 820);
         let capability: serde_json::Value =
             serde_json::from_str(include_str!("../capabilities/default.json")).expect("capability");
-        assert!(capability["windows"]
-            .as_array()
-            .expect("windows")
-            .iter()
-            .any(|w| w == MAIN_WINDOW));
+        assert!(
+            capability["windows"]
+                .as_array()
+                .expect("windows")
+                .iter()
+                .any(|w| w == MAIN_WINDOW)
+        );
     }
 
     #[test]

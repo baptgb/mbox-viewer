@@ -113,8 +113,9 @@ dossiers** reste décoché. Il ne peut enregistrer des pièces jointes que dans 
 **Dossier d'export des pièces jointes** que vous choisissez.
 
 Le serveur ne répond qu'à un client local qui détient le jeton d'accès. Il n'ouvre aucun port
-réseau et n'affiche aucune fenêtre. Ses réponses ne contiennent jamais de HTML brut ni le contenu
-d'une pièce jointe.
+réseau et n'affiche aucune fenêtre. Ses réponses ne contiennent jamais de HTML brut ni les octets
+d'une pièce jointe. Le texte extrait d'une pièce jointe ne parvient à l'agent que s'il appelle
+`get_attachment_text`.
 
 > Attention : ce que l'agent lit part chez le fournisseur de son modèle, comme tout fichier que
 > vous confiez à l'agent. Ne partagez que les boîtes mail que vous acceptez de lui faire traiter,

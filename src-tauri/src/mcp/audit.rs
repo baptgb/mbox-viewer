@@ -6,6 +6,8 @@
 //! a single `write_all` on a file opened in append mode, under the advisory lock
 //! `mcp-audit.lock`, which also serialises the rotation (at 10 MiB to `mcp-audit.1.jsonl`, one
 //! generation kept). The log fails closed: a call whose line cannot be appended is refused.
+//! A line is at most [`MAX_LINE_BYTES`]: beyond, its `args_summary` and `result` are replaced
+//! by `{"truncated": true}`, so that no call can push the history out of the two files.
 
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -15,6 +17,8 @@ use serde_json::Value;
 
 /// Size beyond which the audit file is rotated.
 pub const ROTATE_BYTES: u64 = 10 * 1024 * 1024;
+/// Maximum size of one audit line (see the module documentation).
+pub const MAX_LINE_BYTES: usize = 4096;
 const LOCK_FILE: &str = "mcp-audit.lock";
 const ROTATED_FILE: &str = "mcp-audit.1.jsonl";
 
@@ -88,6 +92,17 @@ impl AuditLog {
     /// Appends `entry` (one line, one `write_all`), rotating the file first if it is too big.
     pub fn append(&self, entry: &AuditEntry) -> std::io::Result<()> {
         let mut line = serde_json::to_vec(entry).map_err(std::io::Error::other)?;
+        if line.len() > MAX_LINE_BYTES {
+            let mut bounded = entry.clone();
+            bounded.args_summary = serde_json::json!({ "truncated": true });
+            if !bounded.result.is_null() {
+                bounded.result = serde_json::json!({ "truncated": true });
+            }
+            bounded.tool = bounded.tool.chars().take(64).collect();
+            bounded.mailbox = bounded.mailbox.map(|m| m.chars().take(64).collect());
+            bounded.error = bounded.error.map(|e| e.chars().take(64).collect());
+            line = serde_json::to_vec(&bounded).map_err(std::io::Error::other)?;
+        }
         line.push(b'\n');
         let _lock = self.lock()?;
         let path = self.path();
@@ -137,7 +152,11 @@ mod tests {
         let dir = tempfile::tempdir().expect("tmp");
         let log = AuditLog::new(&dir.path().join("logs"));
         log.ensure_writable().expect("writable");
-        let mut ok = AuditEntry::new("search_messages", Some("0123456789abcdef"), serde_json::json!({"query": "from:a"}));
+        let mut ok = AuditEntry::new(
+            "search_messages",
+            Some("0123456789abcdef"),
+            serde_json::json!({"query": "from:a"}),
+        );
         ok.result = serde_json::json!({"total": 3});
         log.append(&ok).expect("append");
         let mut denied = AuditEntry::new("get_message", None, Value::Null);
@@ -162,9 +181,35 @@ mod tests {
         use std::os::unix::fs::PermissionsExt;
         let dir = tempfile::tempdir().expect("tmp");
         let log = AuditLog::new(dir.path());
-        log.append(&AuditEntry::new("list_mailboxes", None, Value::Null)).expect("append");
-        let mode = std::fs::metadata(log.path()).expect("meta").permissions().mode();
+        log.append(&AuditEntry::new("list_mailboxes", None, Value::Null))
+            .expect("append");
+        let mode = std::fs::metadata(log.path())
+            .expect("meta")
+            .permissions()
+            .mode();
         assert_eq!(mode & 0o777, 0o600);
+    }
+
+    #[test]
+    fn oversized_lines_are_bounded() {
+        let dir = tempfile::tempdir().expect("tmp");
+        let log = AuditLog::new(&dir.path().join("logs"));
+        let mut entry = AuditEntry::new(
+            "prompts/get",
+            None,
+            serde_json::json!({ "id": "A".repeat(6 * 1024 * 1024) }),
+        );
+        entry.error = Some("invalid_argument".into());
+        log.append(&entry).expect("append");
+        let size = std::fs::metadata(log.path()).expect("file").len();
+        assert!(size <= MAX_LINE_BYTES as u64 + 1, "{size}");
+        let line = &lines(&log.path())[0];
+        assert_eq!(
+            line["args_summary"],
+            serde_json::json!({ "truncated": true })
+        );
+        assert_eq!(line["error"], "invalid_argument");
+        assert_eq!(line["tool"], "prompts/get");
     }
 
     #[test]
@@ -174,8 +219,14 @@ mod tests {
         let file = std::fs::File::create(log.path()).expect("create");
         file.set_len(ROTATE_BYTES).expect("grow");
         drop(file);
-        log.append(&AuditEntry::new("list_labels", None, Value::Null)).expect("append");
-        assert_eq!(std::fs::metadata(dir.path().join(ROTATED_FILE)).expect("rotated").len(), ROTATE_BYTES);
+        log.append(&AuditEntry::new("list_labels", None, Value::Null))
+            .expect("append");
+        assert_eq!(
+            std::fs::metadata(dir.path().join(ROTATED_FILE))
+                .expect("rotated")
+                .len(),
+            ROTATE_BYTES
+        );
         assert_eq!(lines(&log.path()).len(), 1);
     }
 
@@ -193,8 +244,14 @@ mod tests {
         if std::fs::OpenOptions::new().write(true).open(&lock).is_ok() {
             return;
         }
-        assert!(log.ensure_writable().is_err(), "an append would fail: the call must be refused first");
-        assert!(log.append(&AuditEntry::new("list_labels", None, Value::Null)).is_err());
+        assert!(
+            log.ensure_writable().is_err(),
+            "an append would fail: the call must be refused first"
+        );
+        assert!(
+            log.append(&AuditEntry::new("list_labels", None, Value::Null))
+                .is_err()
+        );
     }
 
     #[test]
@@ -205,6 +262,9 @@ mod tests {
         std::fs::write(&blocked, b"x").expect("write");
         let log = AuditLog::new(&blocked);
         assert!(log.ensure_writable().is_err());
-        assert!(log.append(&AuditEntry::new("list_labels", None, Value::Null)).is_err());
+        assert!(
+            log.append(&AuditEntry::new("list_labels", None, Value::Null))
+                .is_err()
+        );
     }
 }

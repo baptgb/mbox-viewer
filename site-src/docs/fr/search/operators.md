@@ -9,6 +9,7 @@ related:
   - search/dates-sizes-attachments
   - search/labels
   - search/save-a-search-as-a-folder
+  - search/attachments-content
 screenshots:
   - file: help-dialog.png
     alt: Fenêtre Search operators de l'interface anglaise, qui liste chaque opérateur avec un exemple et son effet, puis les raccourcis clavier
@@ -18,7 +19,7 @@ faq:
     a: >-
       Mbox Viewer reprend la plupart des opérateurs de Gmail. Il lit `from:`, `to:`, `subject:`,
       `label:`, `has:attachment`, `is:unread`, `after:`, `older_than:`, `larger:`, `OR`, `-` et
-      `{ }` comme Gmail. Il ajoute `body:`, `tag:` et `folder:`, et il ne gère pas
+      `{ }` comme Gmail. Il ajoute `body:`, `attachment:`, `tag:` et `folder:`, et il ne gère pas
       `has:nouserlabels`.
   - q: Faut-il écrire OR en majuscules ?
     a: >-
@@ -54,6 +55,12 @@ faq:
       Appuyez sur `?` ou cliquez sur **Aide sur la recherche** en bas de la barre latérale. La
       fenêtre **Opérateurs de recherche** liste chaque opérateur avec un exemple, et un clic sur un
       exemple le lance.
+  - q: Comment chercher dans le texte d'une pièce jointe ?
+    a: >-
+      Utilisez `attachment:`. La requête `attachment:facture` trouve « facture » dans le texte d'une
+      pièce jointe PDF, Office, OpenDocument, RTF, texte ou HTML, et `attachment:"bon de commande"` trouve
+      une expression. Un mot ordinaire cherche aussi dans ce texte, et classe ces correspondances
+      après les autres.
   - q: La longueur d'une requête est-elle limitée ?
     a: >-
       Non. La barre de recherche de l'application accepte une requête de n'importe quelle
@@ -78,18 +85,27 @@ parenthèses. La touche `?` affiche la même liste dans l'application.
 
 L'application indexe chaque adresse par morceaux. Pour « john.doe@example.com », elle indexe
 `john`, `doe`, `example.com` et l'adresse complète. C'est pourquoi `from:john`,
-`from:example.com` et `from:john.doe@example.com` trouvent tous le même message.
+`from:example.com` et `from:john.doe@example.com` trouvent tous le même message. Sans guillemets,
+une adresse complète trouve aussi les adresses plus longues qui finissent par les mêmes morceaux.
+Elle trouve par exemple `jane.john.doe@example.com`. Entre guillemets, `from:"john.doe@example.com"` trouve
+seulement cette adresse exacte.
 
 ## Quels opérateurs cherchent dans le texte ?
 
 | Opérateur | Exemple | Trouve |
 |---|---|---|
-| mots | `facture électricité` | tous ces mots, dans l'objet, les adresses, le corps ou les noms de pièces jointes |
+| mots | `facture électricité` | tous ces mots, dans l'objet, les adresses, le corps, les noms ou le texte des pièces jointes |
 | `"…"` | `"compte rendu"` | l'expression exacte |
 | `subject:` | `subject:résumé` | des mots de l'objet |
 | `body:` | `body:budget` | des mots du corps du message |
 | `filename:` | `filename:pdf` | un nom ou une extension de pièce jointe |
+| `attachment:` | `attachment:"bon de commande"` | des mots dans le texte d'une pièce jointe |
 | `*` | `factur*` | les mots qui commencent par « factur » |
+
+Un mot ordinaire trouve aussi le texte des pièces jointes. Avec le tri par pertinence, les messages
+qui correspondent par leur objet, leurs adresses ou leur corps passent avant les messages trouvés
+seulement par une pièce jointe. `attachment:` cherche seulement dans ce texte, et la page
+[Chercher dans les pièces jointes](/docs/search/attachments-content) liste les formats lus.
 
 Une valeur qui contient des espaces se met entre guillemets. Tapez `subject:"rapport hebdo"` pour
 chercher un objet de deux mots. Une recherche par préfixe trouve tous les mots correspondants de

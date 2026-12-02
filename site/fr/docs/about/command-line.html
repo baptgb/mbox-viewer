@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Ligne de commande | Mbox Viewer</title>
-<meta name="description" content="Listez les boîtes mail indexées par Mbox Viewer, cherchez-y et lisez un message ou un fil depuis un terminal. Cette page décrit chaque option.">
+<meta name="description" content="Cherchez, comptez et exportez les messages des boîtes mail indexées par Mbox Viewer depuis un terminal. Cette page décrit chaque option.">
 <link rel="canonical" href="https://baptgb.github.io/mbox-viewer/fr/docs/about/command-line.html">
 <link rel="alternate" hreflang="en" href="https://baptgb.github.io/mbox-viewer/docs/about/command-line.html">
 <link rel="alternate" hreflang="fr" href="https://baptgb.github.io/mbox-viewer/fr/docs/about/command-line.html">
@@ -12,7 +12,7 @@
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Mbox Viewer">
 <meta property="og:title" content="Ligne de commande">
-<meta property="og:description" content="Listez les boîtes mail indexées par Mbox Viewer, cherchez-y et lisez un message ou un fil depuis un terminal. Cette page décrit chaque option.">
+<meta property="og:description" content="Cherchez, comptez et exportez les messages des boîtes mail indexées par Mbox Viewer depuis un terminal. Cette page décrit chaque option.">
 <meta property="og:url" content="https://baptgb.github.io/mbox-viewer/fr/docs/about/command-line.html">
 <meta property="og:image" content="https://baptgb.github.io/mbox-viewer/screenshots/main.png">
 <meta property="og:image:width" content="2560">
@@ -22,7 +22,7 @@
 <meta property="og:locale:alternate" content="en_US">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Ligne de commande">
-<meta name="twitter:description" content="Listez les boîtes mail indexées par Mbox Viewer, cherchez-y et lisez un message ou un fil depuis un terminal. Cette page décrit chaque option.">
+<meta name="twitter:description" content="Cherchez, comptez et exportez les messages des boîtes mail indexées par Mbox Viewer depuis un terminal. Cette page décrit chaque option.">
 <meta name="twitter:image" content="https://baptgb.github.io/mbox-viewer/screenshots/main.png">
 <meta name="twitter:image:alt" content="Mbox Viewer affichant une boîte de réception avec un message ouvert">
 <meta name="theme-color" content="#f4f7fb" media="(prefers-color-scheme: light)">
@@ -36,7 +36,7 @@
   "@context": "https://schema.org",
   "@type": "TechArticle",
   "headline": "Ligne de commande",
-  "description": "Listez les boîtes mail indexées par Mbox Viewer, cherchez-y et lisez un message ou un fil depuis un terminal. Cette page décrit chaque option.",
+  "description": "Cherchez, comptez et exportez les messages des boîtes mail indexées par Mbox Viewer depuis un terminal. Cette page décrit chaque option.",
   "inLanguage": "fr",
   "datePublished": "2026-12-02",
   "dateModified": "2026-12-02",
@@ -103,7 +103,7 @@
       "name": "La ligne de commande modifie-t-elle mes boîtes mail ?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Non. La ligne de commande se contente de lire. Elle n'indexe jamais de fichier et n'écrit ni la liste des boîtes mail, ni les réglages, ni les tags, ni les dossiers, ni les journaux. Vos fichiers .mbox, .eml et .emlx restent intacts."
+        "text": "Non. Elle n'indexe jamais de fichier et n'écrit ni la liste des boîtes mail, ni les réglages, ni les tags, ni les dossiers, ni les journaux. Vos fichiers .mbox, .eml et .emlx restent intacts. Seule --export écrit quelque chose : un nouveau fichier dans le dossier passé avec --out."
       }
     },
     {
@@ -167,7 +167,15 @@
       "name": "Peut-on chercher dans plusieurs boîtes mail à la fois ?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Non. --search cherche dans une seule boîte mail par commande. Récupérez les identifiants avec --list-mailboxes --json et lancez la recherche une fois par boîte mail."
+        "text": "Oui. --search-all \"<query>\" cherche dans toutes les boîtes mail prêtes de l'application et fusionne les résultats. Chaque résultat indique sa boîte mail. --search cherche toujours dans une seule boîte."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Comment exporter des messages dans un fichier ?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Lancez --export <mailbox> avec --query ou --ids, un --format mbox ou eml_zip et un dossier --out. La commande écrit un fichier .mbox ou un zip de fichiers .eml dans ce dossier et affiche son chemin."
       }
     },
     {
@@ -233,6 +241,8 @@
         <li><a href="../../../fr/docs/search/dates-sizes-attachments.html">Dates, tailles et pièces jointes</a></li>
         <li><a href="../../../fr/docs/search/labels.html">Libellés Gmail et libellés système</a></li>
         <li><a href="../../../fr/docs/search/save-a-search-as-a-folder.html">Enregistrer une recherche dans un dossier</a></li>
+        <li><a href="../../../fr/docs/search/attachments-content.html">Chercher dans les pièces jointes</a></li>
+        <li><a href="../../../fr/docs/search/statistics-and-facets.html">Statistiques et facettes</a></li>
       </ul>
     </div>
     <div class="doc-nav-section">
@@ -251,6 +261,7 @@
         <li><a href="../../../fr/docs/reading/attachments.html">Pièces jointes</a></li>
         <li><a href="../../../fr/docs/reading/threads.html">Conversations et fils de discussion</a></li>
         <li><a href="../../../fr/docs/reading/addresses-and-links.html">Copier les adresses et ouvrir les liens</a></li>
+        <li><a href="../../../fr/docs/reading/similar-messages.html">Messages similaires</a></li>
       </ul>
     </div>
     <div class="doc-nav-section">
@@ -299,15 +310,17 @@
       <h1>Ligne de commande</h1>
       <nav class="doc-toc" aria-labelledby="toc-title">
         <p class="doc-toc-title" id="toc-title">Sur cette page</p>
-        <ol><li><a href="#ou-se-trouve-l-executable">Où se trouve l'exécutable ?</a></li><li><a href="#comment-la-lancer-depuis-cmd-exe-ou-powershell">Comment la lancer depuis cmd.exe ou PowerShell ?</a></li><li><a href="#quelles-commandes-existe-t-il">Quelles commandes existe-t-il ?</a></li><li><a href="#quelles-options-existe-t-il">Quelles options existe-t-il ?</a></li><li><a href="#comment-designer-une-boite-mail">Comment désigner une boîte mail ?</a></li><li><a href="#comment-lister-mes-boites-mail">Comment lister mes boîtes mail ?</a></li><li><a href="#comment-chercher-dans-une-boite-mail">Comment chercher dans une boîte mail ?</a></li><li><a href="#comment-lire-un-message-ou-un-fil">Comment lire un message ou un fil ?</a></li><li><a href="#comment-lister-les-libelles-les-tags-et-les-dossiers">Comment lister les libellés, les tags et les dossiers ?</a></li><li><a href="#quels-codes-de-sortie-renvoie-t-elle">Quels codes de sortie renvoie-t-elle ?</a></li><li><a href="#que-ne-fait-pas-la-ligne-de-commande">Que ne fait pas la ligne de commande ?</a></li><li><a href="#faq">Questions fréquentes</a></li><li><a href="#related">Pages liées</a></li></ol>
+        <ol><li><a href="#ou-se-trouve-l-executable">Où se trouve l'exécutable ?</a></li><li><a href="#comment-la-lancer-depuis-cmd-exe-ou-powershell">Comment la lancer depuis cmd.exe ou PowerShell ?</a></li><li><a href="#quelles-commandes-existe-t-il">Quelles commandes existe-t-il ?</a></li><li><a href="#quelles-options-existe-t-il">Quelles options existe-t-il ?</a></li><li><a href="#comment-designer-une-boite-mail">Comment désigner une boîte mail ?</a></li><li><a href="#comment-lister-mes-boites-mail">Comment lister mes boîtes mail ?</a></li><li><a href="#comment-chercher-dans-une-boite-mail">Comment chercher dans une boîte mail ?</a></li><li><a href="#comment-lire-un-message-ou-un-fil">Comment lire un message ou un fil ?</a></li><li><a href="#comment-lister-les-libelles-les-tags-et-les-dossiers">Comment lister les libellés, les tags et les dossiers ?</a></li><li><a href="#comment-chercher-dans-toutes-les-boites-mail-a-la-fois">Comment chercher dans toutes les boîtes mail à la fois ?</a></li><li><a href="#comment-compter-les-messages">Comment compter les messages ?</a></li><li><a href="#comment-trouver-des-messages-similaires">Comment trouver des messages similaires ?</a></li><li><a href="#comment-lire-le-texte-d-une-piece-jointe">Comment lire le texte d'une pièce jointe ?</a></li><li><a href="#comment-exporter-des-messages">Comment exporter des messages ?</a></li><li><a href="#quels-codes-de-sortie-renvoie-t-elle">Quels codes de sortie renvoie-t-elle ?</a></li><li><a href="#que-ne-fait-pas-la-ligne-de-commande">Que ne fait pas la ligne de commande ?</a></li><li><a href="#faq">Questions fréquentes</a></li><li><a href="#related">Pages liées</a></li></ol>
       </nav>
       <div class="doc-content">
 <p>Mbox Viewer propose une ligne de commande qui liste les boîtes mail indexées dans l&#39;application,
 y cherche et lit leurs messages. Elle affiche du texte lisible par défaut, ou un seul document JSON
-avec <code>--json</code>, ce qui permet de l&#39;utiliser depuis un script shell ou un autre programme. La ligne
-de commande ne fait que lire. Elle s&#39;appuie sur les index construits par l&#39;application : ouvrez et
-indexez donc chaque boîte mail dans l&#39;application avant de l&#39;interroger ici. La version 0.5.1 l&#39;a
-ajoutée.</p>
+avec <code>--json</code>, ce qui permet de l&#39;utiliser depuis un script shell ou un autre programme. Elle
+s&#39;appuie sur les index construits par l&#39;application : ouvrez et indexez donc chaque boîte mail
+dans l&#39;application avant de l&#39;interroger ici. La version 0.5.1 l&#39;a ajoutée. La version 0.6.0 y a
+ajouté les statistiques, les messages similaires, le texte des pièces jointes, l&#39;export et une
+recherche dans toutes les boîtes. Toutes les commandes se contentent de lire, sauf <code>--export</code>, qui
+écrit un nouveau fichier dans le dossier que vous indiquez.</p>
 <h2 id="ou-se-trouve-l-executable">Où se trouve l&#39;exécutable ?</h2>
 <p>La ligne de commande, c&#39;est l&#39;exécutable de l&#39;application lancé avec une option de commande. Elle
 n&#39;ouvre aucune fenêtre.</p>
@@ -411,6 +424,31 @@ ordre. Les textes affichés par la ligne de commande restent en anglais.</p>
 <td>Les tags et les dossiers virtuels de la boîte mail avec leurs effectifs</td>
 </tr>
 <tr>
+<td><code>--search-all</code></td>
+<td>Une requête facultative</td>
+<td>Une page de messages trouvés dans toutes les boîtes mail, avec la boîte de chacun</td>
+</tr>
+<tr>
+<td><code>--stats</code></td>
+<td><code>&lt;mailbox&gt;</code>, puis une requête facultative</td>
+<td>Le nombre de messages par groupe, selon le critère de <code>--group-by</code></td>
+</tr>
+<tr>
+<td><code>--similar</code></td>
+<td><code>&lt;mailbox&gt; &lt;id&gt;</code></td>
+<td>Les messages les plus proches de ce message</td>
+</tr>
+<tr>
+<td><code>--attachment-text</code></td>
+<td><code>&lt;mailbox&gt; &lt;id&gt; &lt;index&gt;</code></td>
+<td>Le texte extrait d&#39;une pièce jointe du message</td>
+</tr>
+<tr>
+<td><code>--export</code></td>
+<td><code>&lt;mailbox&gt;</code></td>
+<td>Le chemin du fichier <code>.mbox</code> ou <code>.zip</code> écrit avec les messages choisis</td>
+</tr>
+<tr>
 <td><code>--help</code></td>
 <td>(aucun)</td>
 <td>L&#39;usage de chaque commande et de chaque option</td>
@@ -418,7 +456,7 @@ ordre. Les textes affichés par la ligne de commande restent en anglais.</p>
 <tr>
 <td><code>--version</code></td>
 <td>(aucun)</td>
-<td>La version, sous la forme <code>mbox-viewer 0.5.1</code></td>
+<td>La version, sous la forme <code>mbox-viewer 0.6.0</code></td>
 </tr>
 </tbody></table>
 </div>
@@ -440,19 +478,31 @@ fenêtre.</p>
 <tbody><tr>
 <td><code>--limit N</code></td>
 <td>De 1 à 1000</td>
-<td><code>--search</code></td>
+<td><code>--search</code>, <code>--search-all</code></td>
 <td>Elle fixe le nombre de résultats de la page. La valeur par défaut est 50.</td>
+</tr>
+<tr>
+<td><code>--limit N</code></td>
+<td>De 1 à 100</td>
+<td><code>--stats</code></td>
+<td>Elle fixe le nombre de groupes affichés. La valeur par défaut est 20.</td>
+</tr>
+<tr>
+<td><code>--limit N</code></td>
+<td>De 1 à 50</td>
+<td><code>--similar</code></td>
+<td>Elle fixe le nombre de messages affichés. La valeur par défaut est 10.</td>
 </tr>
 <tr>
 <td><code>--offset N</code></td>
 <td>De 0 à 10000</td>
-<td><code>--search</code></td>
+<td><code>--search</code>, <code>--search-all</code></td>
 <td>Elle saute ce nombre de résultats pour afficher la page suivante. La valeur par défaut est 0.</td>
 </tr>
 <tr>
 <td><code>--sort ORDER</code></td>
 <td><code>date_desc</code>, <code>date_asc</code> ou <code>relevance</code></td>
-<td><code>--search</code></td>
+<td><code>--search</code>, <code>--search-all</code></td>
 <td>Elle trie les résultats. La valeur par défaut est <code>date_desc</code>. Elle place le message le plus récent en tête.</td>
 </tr>
 <tr>
@@ -460,6 +510,54 @@ fenêtre.</p>
 <td>De 1000 à 20000</td>
 <td><code>--message</code></td>
 <td>Elle coupe le texte du message à N caractères. La valeur par défaut est 20000.</td>
+</tr>
+<tr>
+<td><code>--max-chars N</code></td>
+<td>De 1000 à 200000</td>
+<td><code>--attachment-text</code></td>
+<td>Elle coupe le texte de la pièce jointe à N caractères. La valeur par défaut est 20000.</td>
+</tr>
+<tr>
+<td><code>--group-by DIM</code></td>
+<td><code>sender</code>, <code>domain</code>, <code>month</code>, <code>label</code> ou <code>weekday</code></td>
+<td><code>--stats</code></td>
+<td>Elle choisit le critère de regroupement. Elle est obligatoire.</td>
+</tr>
+<tr>
+<td><code>--query Q</code></td>
+<td>Une requête</td>
+<td><code>--export</code></td>
+<td>Elle exporte tous les messages qui correspondent à la requête. Une requête vide choisit tous les messages.</td>
+</tr>
+<tr>
+<td><code>--ids LISTE</code></td>
+<td>Des identifiants de messages séparés par des virgules</td>
+<td><code>--export</code></td>
+<td>Elle exporte ces messages. Elle remplace <code>--query</code>, car les deux ne se combinent pas.</td>
+</tr>
+<tr>
+<td><code>--format F</code></td>
+<td><code>mbox</code> ou <code>eml_zip</code></td>
+<td><code>--export</code></td>
+<td>Elle écrit un seul fichier <code>.mbox</code> ou un zip de fichiers <code>.eml</code>. La valeur par défaut est <code>mbox</code>.</td>
+</tr>
+<tr>
+<td><code>--out DOSSIER</code></td>
+<td>Un dossier existant</td>
+<td><code>--export</code></td>
+<td>Elle désigne le dossier qui reçoit le fichier. Elle est obligatoire.</td>
+</tr>
+<tr>
+<td><code>--file-name NOM</code></td>
+<td>Un nom de fichier simple</td>
+<td><code>--export</code></td>
+<td>Elle nomme le fichier. La valeur par défaut est <code>&lt;nom de la boîte&gt; export.mbox</code> ou <code>&lt;nom de la boîte&gt; export.zip</code>.</td>
+</tr>
+<tr>
+<td><code>--overwrite</code></td>
+<td>(aucune)</td>
+<td><code>--export</code></td>
+<td>Elle remplace un fichier du même nom. Sans elle, un fichier existant arrête la commande.</td>
 </tr>
 <tr>
 <td><code>--json</code></td>
@@ -639,6 +737,57 @@ commande s&#39;arrête avec le code de sortie 1. Ouvrez alors la boîte mail dan
 réparer le fichier. Avec <code>--json</code>, ces commandes affichent les résultats des outils MCP <code>list_labels</code> et
 <code>list_tags_and_folders</code>. La <a href="../../../fr/docs/mcp/tools.html">Référence des outils</a> décrit chaque champ JSON de
 ces résultats.</p>
+<h2 id="comment-chercher-dans-toutes-les-boites-mail-a-la-fois">Comment chercher dans toutes les boîtes mail à la fois ?</h2>
+<pre tabindex="0"><code class="language-sh">mbox-viewer --search-all &#39;subject:&quot;rapport annuel&quot;&#39;
+</code></pre>
+<p><code>--search-all</code> lance la requête sur chaque boîte mail de l&#39;application qui est <code>ready</code>. Elle
+fusionne les résultats et place les plus récents en tête. Chaque ligne indique la boîte mail du
+message. Passez cette boîte et l&#39;identifiant à <code>--message</code> pour lire le message. Avec <code>--json</code>, la
+commande affiche le résultat de l&#39;outil MCP <code>search_all_mailboxes</code>, où chaque élément porte
+l&#39;identifiant <code>mailbox</code> de sa boîte. Contrairement à l&#39;outil MCP, la ligne de commande parcourt
+toutes les boîtes de la barre latérale, qu&#39;elles soient partagées avec un agent ou non.</p>
+<h2 id="comment-compter-les-messages">Comment compter les messages ?</h2>
+<pre tabindex="0"><code class="language-sh">mbox-viewer --stats &quot;All mail&quot; &#39;after:2024/01/01&#39; --group-by sender
+</code></pre>
+<p><code>--stats</code> compte les messages qui correspondent à la requête et les regroupe par expéditeur,
+domaine, mois, libellé ou jour de la semaine. Les groupes les plus gros arrivent en tête. Les mois
+et les jours suivent au contraire l&#39;ordre du calendrier. Les mois s&#39;écrivent <code>YYYY-MM</code> et les
+jours vont de <code>1</code> pour lundi à <code>7</code> pour dimanche. Les deux sont comptés dans le fuseau horaire de
+l&#39;ordinateur, comme <code>after:</code> et <code>before:</code>. La sortie affiche une ligne par groupe avec son compte, puis elle donne le nombre de messages trouvés. Avec <code>--json</code>, la
+commande affiche le résultat de l&#39;outil MCP <code>get_statistics</code>. La page
+<a href="../../../fr/docs/search/statistics-and-facets.html">Statistiques et facettes</a> explique ces comptes.</p>
+<h2 id="comment-trouver-des-messages-similaires">Comment trouver des messages similaires ?</h2>
+<pre tabindex="0"><code class="language-sh">mbox-viewer --similar &quot;All mail&quot; 1834217
+</code></pre>
+<p>La commande affiche les messages les plus proches du message 1834217 et place le plus proche en
+tête. Elle écarte le message lui-même, les autres messages de sa conversation et chaque copie qui
+porte le même Message-ID. Avec
+<code>--json</code>, elle affiche le résultat de l&#39;outil MCP <code>search_similar</code>. La page
+<a href="../../../fr/docs/reading/similar-messages.html">Messages similaires</a> explique la comparaison.</p>
+<h2 id="comment-lire-le-texte-d-une-piece-jointe">Comment lire le texte d&#39;une pièce jointe ?</h2>
+<pre tabindex="0"><code class="language-sh">mbox-viewer --attachment-text &quot;All mail&quot; 1834217 0
+</code></pre>
+<p>Le dernier argument est le numéro de la pièce jointe dans la liste qu&#39;affiche <code>--message</code>. La
+première pièce jointe porte le numéro 0. La commande extrait le texte de cette pièce jointe avec
+le même lecteur que l&#39;indexation de l&#39;application. Un format que l&#39;application ne lit pas, une
+page scannée, ou un fichier PDF, Office ou OpenDocument de plus de 20 Mio n&#39;a pas de texte, et la
+commande le signale. Un fichier texte de plus de 20 Mio est lu sur ses 20 premiers Mio. Avec
+<code>--json</code>, elle affiche le résultat de l&#39;outil MCP <code>get_attachment_text</code>. La page
+<a href="../../../fr/docs/search/attachments-content.html">Chercher dans les pièces jointes</a> liste les formats.</p>
+<h2 id="comment-exporter-des-messages">Comment exporter des messages ?</h2>
+<pre tabindex="0"><code class="language-sh">mbox-viewer --export &quot;All mail&quot; --query &#39;label:Projects/Atlas&#39; --format mbox --out ~/Exports
+mbox-viewer --export &quot;All mail&quot; --ids 1834217,1790544 --format eml_zip --out ~/Exports
+</code></pre>
+<p><code>--export</code> écrit les messages choisis dans le dossier indiqué par <code>--out</code> et affiche le chemin du
+fichier. Le format <code>mbox</code> écrit un seul fichier <code>.mbox</code> qui contient les octets d&#39;origine de chaque
+message. Une ligne <code>From </code> précède chacun d&#39;eux (la variante mboxrd). Le format <code>eml_zip</code> écrit un seul
+fichier zip avec un fichier <code>.eml</code> par message, nommé d&#39;après l&#39;identifiant du message et son
+objet. Tout logiciel de messagerie qui lit les fichiers mbox ou <code>.eml</code> peut ouvrir le résultat.</p>
+<ul>
+<li>Une commande exporte 10 000 messages et 2 Gio de messages au plus.</li>
+<li>Le fichier n&#39;apparaît sous son nom final qu&#39;une fois complet.</li>
+<li>La commande ne modifie jamais la boîte mail source, ses tags ou ses dossiers.</li>
+</ul>
 <h2 id="quels-codes-de-sortie-renvoie-t-elle">Quels codes de sortie renvoie-t-elle ?</h2>
 <div class="table-scroll doc-table" tabindex="0" role="region" aria-label="Code, Signification, Exemple">
 <table>
@@ -656,13 +805,13 @@ ces résultats.</p>
 </tr>
 <tr>
 <td>1</td>
-<td>La boîte mail ou le message est introuvable, ou la boîte mail est illisible.</td>
-<td>Une boîte mail inconnue, une boîte mail qui n&#39;est pas <code>ready</code>, un identifiant de message inconnu ou un fichier de tags illisible</td>
+<td>La boîte mail, le message ou la pièce jointe est introuvable, la boîte mail est illisible, ou il n&#39;y a rien à exporter.</td>
+<td>Une boîte mail inconnue, une boîte mail qui n&#39;est pas <code>ready</code>, un identifiant de message inconnu, un numéro de pièce jointe inconnu, un fichier de tags illisible, ou une requête d&#39;export qui ne trouve rien</td>
 </tr>
 <tr>
 <td>2</td>
-<td>La ligne de commande est fausse.</td>
-<td>Une option inconnue, un argument manquant, un nombre hors plage ou un nom qui correspond à plusieurs boîtes mail</td>
+<td>La ligne de commande est fausse, ou l&#39;export est trop gros.</td>
+<td>Une option inconnue, un argument manquant, un nombre hors plage, un nom qui correspond à plusieurs boîtes mail, un <code>--out</code> ou un <code>--file-name</code> invalide, ou plus de 10 000 messages ou 2 Gio à exporter</td>
 </tr>
 <tr>
 <td>3</td>
@@ -672,7 +821,7 @@ ces résultats.</p>
 <tr>
 <td>4</td>
 <td>La sortie ne peut pas être écrite.</td>
-<td>Un disque plein alors que la sortie standard va dans un fichier</td>
+<td>Un disque plein alors que la sortie standard va dans un fichier, ou un fichier d&#39;export qui existe déjà sans <code>--overwrite</code></td>
 </tr>
 </tbody></table>
 </div>
@@ -726,7 +875,7 @@ fi
 <li>Elle n&#39;indexe ni ne réindexe jamais de fichier. Ouvrez la boîte mail dans l&#39;application pour
 cela.</li>
 <li>Elle ne modifie jamais les tags, les dossiers virtuels, les réglages ou la liste des boîtes mail.</li>
-<li>Elle cherche dans une seule boîte mail par commande.</li>
+<li>Elle n&#39;écrit aucun fichier, sauf celui que <code>--export</code> crée dans le dossier indiqué.</li>
 <li>Elle lit uniquement le dossier de données de l&#39;application installée, celui que décrit la page
 <a href="../../../fr/docs/getting-started/where-your-data-lives.html">Où sont stockées vos données</a>.</li>
 </ul>
@@ -740,7 +889,7 @@ consigne chaque requête.</p>
       <div class="faq">
       <details open>
         <summary>La ligne de commande modifie-t-elle mes boîtes mail ?</summary>
-        <div class="faq-answer"><p>Non. La ligne de commande se contente de lire. Elle n&#39;indexe jamais de fichier et n&#39;écrit ni la liste des boîtes mail, ni les réglages, ni les tags, ni les dossiers, ni les journaux. Vos fichiers <code>.mbox</code>, <code>.eml</code> et <code>.emlx</code> restent intacts.</p></div>
+        <div class="faq-answer"><p>Non. Elle n&#39;indexe jamais de fichier et n&#39;écrit ni la liste des boîtes mail, ni les réglages, ni les tags, ni les dossiers, ni les journaux. Vos fichiers <code>.mbox</code>, <code>.eml</code> et <code>.emlx</code> restent intacts. Seule <code>--export</code> écrit quelque chose : un nouveau fichier dans le dossier passé avec <code>--out</code>.</p></div>
       </details>
       <details>
         <summary>Pourquoi la ligne de commande dit-elle qu'une boîte mail n'est pas prête ?</summary>
@@ -772,7 +921,11 @@ consigne chaque requête.</p>
       </details>
       <details>
         <summary>Peut-on chercher dans plusieurs boîtes mail à la fois ?</summary>
-        <div class="faq-answer"><p>Non. <code>--search</code> cherche dans une seule boîte mail par commande. Récupérez les identifiants avec <code>--list-mailboxes --json</code> et lancez la recherche une fois par boîte mail.</p></div>
+        <div class="faq-answer"><p>Oui. <code>--search-all &quot;&lt;query&gt;&quot;</code> cherche dans toutes les boîtes mail prêtes de l&#39;application et fusionne les résultats. Chaque résultat indique sa boîte mail. <code>--search</code> cherche toujours dans une seule boîte.</p></div>
+      </details>
+      <details>
+        <summary>Comment exporter des messages dans un fichier ?</summary>
+        <div class="faq-answer"><p>Lancez <code>--export &lt;mailbox&gt;</code> avec <code>--query</code> ou <code>--ids</code>, un <code>--format</code> <code>mbox</code> ou <code>eml_zip</code> et un dossier <code>--out</code>. La commande écrit un fichier <code>.mbox</code> ou un zip de fichiers <code>.eml</code> dans ce dossier et affiche son chemin.</p></div>
       </details>
       <details>
         <summary>Où se trouve l'exécutable sur mon système ?</summary>
@@ -784,9 +937,10 @@ consigne chaque requête.</p>
       <h2 id="related">Pages liées</h2>
       <ul>
         <li><a href="../../../fr/docs/search/operators.html">Référence des opérateurs</a><span>Cette page liste chaque opérateur de recherche de Mbox Viewer avec un exemple et explique comment OR, le signe moins et les parenthèses les associent.</span></li>
-        <li><a href="../../../fr/docs/mcp/tools.html">Référence des outils</a><span>Le serveur MCP de Mbox Viewer propose 13 outils. Cette page donne leurs paramètres, leurs limites, leurs codes d'erreur et indique lesquels écrivent.</span></li>
+        <li><a href="../../../fr/docs/mcp/tools.html">Référence des outils</a><span>Le serveur MCP de Mbox Viewer propose 18 outils, 3 prompts et des ressources. Cette page donne leurs paramètres, leurs limites et leurs codes d'erreur.</span></li>
         <li><a href="../../../fr/docs/getting-started/where-your-data-lives.html">Où sont stockées vos données</a><span>Mbox Viewer range ses index, ses imports et ses tags dans un dossier et ses journaux dans un autre. Cette page dit où ils sont sur macOS, Windows et Linux.</span></li>
         <li><a href="../../../fr/docs/getting-started/install-linux.html">Installer Mbox Viewer sur Linux</a><span>Installez Mbox Viewer sur Linux (x86_64) avec l'AppImage ou le paquet .deb, rendez l'AppImage exécutable et trouvez où l'application range ses données.</span></li>
+        <li><a href="../../../fr/docs/search/statistics-and-facets.html">Statistiques et facettes</a><span>Le panneau des facettes compte les expéditeurs, les mois et les libellés d'une recherche. Les agents IA obtiennent les mêmes comptes avec get_statistics.</span></li>
       </ul>
     </section>
     <footer class="doc-meta">
@@ -806,7 +960,7 @@ consigne chaque requête.</p>
       <li><a href="https://github.com/baptgb/mbox-viewer/blob/main/LICENSE">Licence MIT</a></li>
       <li><a href="../../../docs/about/command-line.html" hreflang="en" lang="en">English version</a></li>
     </ul>
-    <p>Mbox Viewer <span data-version>0.5.1</span> est gratuit et open source.</p>
+    <p>Mbox Viewer <span data-version>0.6.0</span> est gratuit et open source.</p>
   </div>
 </footer>
 <script src="../../../docs/docs.js" defer></script>

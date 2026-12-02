@@ -13,6 +13,7 @@ const OPERATORS: Array<{ op: string | MessageKey; example: string | MessageKey; 
   { op: "subject:", example: "subject:résumé", meaning: "help.op.subject" },
   { op: "body:", example: "body:budget", meaning: "help.op.body" },
   { op: "filename:", example: "filename:pdf", meaning: "help.op.filename" },
+  { op: "attachment:", example: "attachment:percentile", meaning: "help.op.attachment" },
   { op: "has:attachment", example: "has:attachment from:sophie", meaning: "help.op.has" },
   { op: "label:", example: 'label:"Category Promotions"', meaning: "help.op.label" },
   { op: "tag:", example: 'tag:"Client Atlas"', meaning: "help.op.tag" },

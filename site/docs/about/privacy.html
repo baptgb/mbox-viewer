@@ -225,6 +225,8 @@
         <li><a href="../../docs/search/dates-sizes-attachments.html">Dates, sizes and attachments</a></li>
         <li><a href="../../docs/search/labels.html">Gmail labels and system labels</a></li>
         <li><a href="../../docs/search/save-a-search-as-a-folder.html">Save a search as a folder</a></li>
+        <li><a href="../../docs/search/attachments-content.html">Search inside attachments</a></li>
+        <li><a href="../../docs/search/statistics-and-facets.html">Statistics and facets</a></li>
       </ul>
     </div>
     <div class="doc-nav-section">
@@ -243,6 +245,7 @@
         <li><a href="../../docs/reading/attachments.html">Open and save attachments</a></li>
         <li><a href="../../docs/reading/threads.html">Conversations and threads</a></li>
         <li><a href="../../docs/reading/addresses-and-links.html">Copy addresses and open links</a></li>
+        <li><a href="../../docs/reading/similar-messages.html">Similar messages</a></li>
       </ul>
     </div>
     <div class="doc-nav-section">
@@ -392,7 +395,8 @@ mailboxes you tick under <strong>Mailboxes the agent may see</strong>. It cannot
 you turn on <strong>Allow changes to tags and folders</strong>. It can save attachments only into the
 <strong>Export directory for attachments</strong> you choose.</p>
 <p>The server answers only a local client that holds the access token. It opens no network port and
-shows no window. Answers never contain raw HTML or attachment content.</p>
+shows no window. Answers never contain raw HTML or the bytes of an attachment. The text extracted
+from an attachment reaches the agent only when it calls <code>get_attachment_text</code>.</p>
 <aside class="doc-callout doc-callout-warning" role="note">
 <p><strong>Warning:</strong> What the agent reads is sent to its model provider, as with any file you give to the
 agent. Share only the mailboxes you want the provider to process, and check the privacy terms of
@@ -466,10 +470,10 @@ them.</p>
     <section class="doc-related" aria-labelledby="related">
       <h2 id="related">Related pages</h2>
       <ul>
-        <li><a href="../../docs/mcp/permissions.html">Permissions and the security model</a><span>The MCP server shares only the mailboxes you tick, stays read-only unless you allow changes and saves attachments only into one folder you choose.</span></li>
+        <li><a href="../../docs/mcp/permissions.html">Permissions and the security model</a><span>The MCP server shares only the mailboxes you tick, stays read-only unless you allow changes and writes files only into one folder you choose.</span></li>
         <li><a href="../../docs/reading/attachments.html">Open and save attachments</a><span>Open or save the attachments of a message in Mbox Viewer, find messages by file name, and learn which file types the app refuses to open.</span></li>
         <li><a href="../../docs/reading/reading-pane.html">The reading pane</a><span>The reading pane shows the message you select. You can hide it, move between messages with j and k, block remote images and view the original source.</span></li>
-        <li><a href="../../docs/about/limits.html">Limits and known issues</a><span>Mbox Viewer 0.5.1 parses the first 64 MiB of a message and adds up to 500,000 results to a folder. This page lists every limit and the known issues.</span></li>
+        <li><a href="../../docs/about/limits.html">Limits and known issues</a><span>Mbox Viewer 0.6.0 parses the first 64 MiB of a message and reads attachments up to 20 MiB. This page lists every limit and the known issues.</span></li>
       </ul>
     </section>
     <footer class="doc-meta">
@@ -489,7 +493,7 @@ them.</p>
       <li><a href="https://github.com/baptgb/mbox-viewer/blob/main/LICENSE">MIT license</a></li>
       <li><a href="../../fr/docs/about/privacy.html" hreflang="fr" lang="fr">Version française</a></li>
     </ul>
-    <p>Mbox Viewer <span data-version>0.5.1</span> is free and open source.</p>
+    <p>Mbox Viewer <span data-version>0.6.0</span> is free and open source.</p>
   </div>
 </footer>
 <script src="../../docs/docs.js" defer></script>

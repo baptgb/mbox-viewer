@@ -128,6 +128,20 @@
     <xhtml:link rel="alternate" hreflang="x-default" href="https://baptgb.github.io/mbox-viewer/docs/search/save-a-search-as-a-folder.html"/>
   </url>
   <url>
+    <loc>https://baptgb.github.io/mbox-viewer/docs/search/attachments-content.html</loc>
+    <lastmod>2026-12-02</lastmod>
+    <xhtml:link rel="alternate" hreflang="en" href="https://baptgb.github.io/mbox-viewer/docs/search/attachments-content.html"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://baptgb.github.io/mbox-viewer/fr/docs/search/attachments-content.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://baptgb.github.io/mbox-viewer/docs/search/attachments-content.html"/>
+  </url>
+  <url>
+    <loc>https://baptgb.github.io/mbox-viewer/docs/search/statistics-and-facets.html</loc>
+    <lastmod>2026-12-02</lastmod>
+    <xhtml:link rel="alternate" hreflang="en" href="https://baptgb.github.io/mbox-viewer/docs/search/statistics-and-facets.html"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://baptgb.github.io/mbox-viewer/fr/docs/search/statistics-and-facets.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://baptgb.github.io/mbox-viewer/docs/search/statistics-and-facets.html"/>
+  </url>
+  <url>
     <loc>https://baptgb.github.io/mbox-viewer/docs/sort-and-classify/tags.html</loc>
     <lastmod>2026-12-02</lastmod>
     <xhtml:link rel="alternate" hreflang="en" href="https://baptgb.github.io/mbox-viewer/docs/sort-and-classify/tags.html"/>
@@ -182,6 +196,13 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://baptgb.github.io/mbox-viewer/docs/reading/addresses-and-links.html"/>
     <xhtml:link rel="alternate" hreflang="fr" href="https://baptgb.github.io/mbox-viewer/fr/docs/reading/addresses-and-links.html"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://baptgb.github.io/mbox-viewer/docs/reading/addresses-and-links.html"/>
+  </url>
+  <url>
+    <loc>https://baptgb.github.io/mbox-viewer/docs/reading/similar-messages.html</loc>
+    <lastmod>2026-12-02</lastmod>
+    <xhtml:link rel="alternate" hreflang="en" href="https://baptgb.github.io/mbox-viewer/docs/reading/similar-messages.html"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://baptgb.github.io/mbox-viewer/fr/docs/reading/similar-messages.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://baptgb.github.io/mbox-viewer/docs/reading/similar-messages.html"/>
   </url>
   <url>
     <loc>https://baptgb.github.io/mbox-viewer/docs/mcp/overview.html</loc>
@@ -415,6 +436,20 @@
     <xhtml:link rel="alternate" hreflang="x-default" href="https://baptgb.github.io/mbox-viewer/docs/search/save-a-search-as-a-folder.html"/>
   </url>
   <url>
+    <loc>https://baptgb.github.io/mbox-viewer/fr/docs/search/attachments-content.html</loc>
+    <lastmod>2026-12-02</lastmod>
+    <xhtml:link rel="alternate" hreflang="en" href="https://baptgb.github.io/mbox-viewer/docs/search/attachments-content.html"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://baptgb.github.io/mbox-viewer/fr/docs/search/attachments-content.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://baptgb.github.io/mbox-viewer/docs/search/attachments-content.html"/>
+  </url>
+  <url>
+    <loc>https://baptgb.github.io/mbox-viewer/fr/docs/search/statistics-and-facets.html</loc>
+    <lastmod>2026-12-02</lastmod>
+    <xhtml:link rel="alternate" hreflang="en" href="https://baptgb.github.io/mbox-viewer/docs/search/statistics-and-facets.html"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://baptgb.github.io/mbox-viewer/fr/docs/search/statistics-and-facets.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://baptgb.github.io/mbox-viewer/docs/search/statistics-and-facets.html"/>
+  </url>
+  <url>
     <loc>https://baptgb.github.io/mbox-viewer/fr/docs/sort-and-classify/tags.html</loc>
     <lastmod>2026-12-02</lastmod>
     <xhtml:link rel="alternate" hreflang="en" href="https://baptgb.github.io/mbox-viewer/docs/sort-and-classify/tags.html"/>
@@ -469,6 +504,13 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://baptgb.github.io/mbox-viewer/docs/reading/addresses-and-links.html"/>
     <xhtml:link rel="alternate" hreflang="fr" href="https://baptgb.github.io/mbox-viewer/fr/docs/reading/addresses-and-links.html"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://baptgb.github.io/mbox-viewer/docs/reading/addresses-and-links.html"/>
+  </url>
+  <url>
+    <loc>https://baptgb.github.io/mbox-viewer/fr/docs/reading/similar-messages.html</loc>
+    <lastmod>2026-12-02</lastmod>
+    <xhtml:link rel="alternate" hreflang="en" href="https://baptgb.github.io/mbox-viewer/docs/reading/similar-messages.html"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://baptgb.github.io/mbox-viewer/fr/docs/reading/similar-messages.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://baptgb.github.io/mbox-viewer/docs/reading/similar-messages.html"/>
   </url>
   <url>
     <loc>https://baptgb.github.io/mbox-viewer/fr/docs/mcp/overview.html</loc>

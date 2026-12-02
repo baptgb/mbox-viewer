@@ -28,6 +28,29 @@ describe("mockApi", () => {
     expect(detail.thread.length).toBe(4);
   });
 
+  it("getStatistics groups the results of the query (v0.6)", async () => {
+    const [mb] = await mockApi.listMailboxes();
+    if (!mb) throw new Error("mailbox expected");
+    const all = await mockApi.getStatistics(mb.id, "", "sender", 10);
+    expect(all.total).toBe(mb.message_count);
+    expect(all.buckets.length).toBeLessThanOrEqual(10);
+    const narrowed = await mockApi.getStatistics(mb.id, "from:sophie", "label", 20);
+    expect(narrowed.group_by).toBe("label");
+    expect(narrowed.total).toBeLessThan(all.total);
+    await expect(mockApi.getStatistics("unknown", "", "sender", 10)).rejects.toMatchObject({ kind: "mailbox_not_found" });
+  });
+
+  it("searchSimilar returns decorated summaries and rejects an unknown message (v0.6)", async () => {
+    const [mb] = await mockApi.listMailboxes();
+    if (!mb) throw new Error("mailbox expected");
+    const r = await mockApi.search(mb.id, "subject:q3", 0, 10);
+    const id = r.items.find((m) => !m.subject.startsWith("Re:"))?.id ?? -1;
+    const similar = await mockApi.searchSimilar(mb.id, id, 5);
+    expect(similar.length).toBeGreaterThan(0);
+    expect(similar.every((m) => Array.isArray(m.tag_ids) && Array.isArray(m.folder_ids))).toBe(true);
+    await expect(mockApi.searchSimilar(mb.id, 9999, 5)).rejects.toMatchObject({ kind: "message_not_found" });
+  });
+
   it("throws AppError {kind, message, code, params}", async () => {
     await expect(mockApi.getMessage("unknown", 0)).rejects.toEqual({
       kind: "mailbox_not_found",

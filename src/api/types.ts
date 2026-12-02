@@ -64,7 +64,24 @@ export interface MessageSummary {
   tag_ids: string[];
   /** Virtual folders containing the message. */
   folder_ids: string[];
+  /**
+   * Search results only (v0.6): true when the message matches the query only through the text of
+   * its attachments. Missing (get_message, older backend) = false.
+   */
+  attachment_match?: boolean;
+  /**
+   * Search results only (v0.6): fields in which a positive text term of the query matched, in
+   * `MatchField` order, without duplicates (Rust `index::MessageSummary::matched_in`). Empty or
+   * missing outside search results and for a query without positive text terms.
+   */
+  matched_in?: MatchField[];
 }
+
+/**
+ * Field of `MessageSummary.matched_in`, named after the query operators: `filename` is the
+ * attachment names, `attachment` the text extracted from the attachments.
+ */
+export type MatchField = "subject" | "from" | "to" | "cc" | "bcc" | "body" | "filename" | "label" | "attachment";
 
 /** A query warning: stable `code` + `params` for translation, `message` in English as a fallback. */
 export interface Warning {
@@ -84,6 +101,37 @@ export interface SearchResponse {
 export interface LabelCount {
   label: string;
   count: number;
+}
+
+/**
+ * Grouping of `get_statistics` (v0.6). Bucket keys: `sender` the lowercase sender address,
+ * `domain` its domain, `month` `YYYY-MM` (UTC), `label` the Gmail label, `weekday` `1` (Monday)
+ * to `7` (Sunday), UTC.
+ */
+export type StatisticsGroupBy = "sender" | "domain" | "month" | "label" | "weekday";
+
+export interface StatisticsBucket {
+  key: string;
+  count: number;
+}
+
+/** Answer of `get_statistics`: message counts of the results of a query, grouped by `group_by`. */
+export interface Statistics {
+  /** Number of messages matching the query (all of them, not only those in `buckets`). */
+  total: number;
+  group_by: StatisticsGroupBy;
+  /**
+   * At most `limit` buckets (1..100), largest count first (ties by key); for `month`, the most
+   * recent months with messages, and for `weekday` the days with messages, both in key order.
+   * Messages without a date are in no `month` or `weekday` bucket.
+   */
+  buckets: StatisticsBucket[];
+  /** Number of distinct keys before the `limit` cut (Rust `index::Stats`; the mock may omit it). */
+  distinct?: number;
+  /** Matching messages without a value for the grouping: no sender address, unknown date, no label. */
+  missing?: number;
+  /** Parser and translation warnings of the query, as in `SearchResponse.warnings`. */
+  warnings?: Warning[];
 }
 
 export interface Suggestion {

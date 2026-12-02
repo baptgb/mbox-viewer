@@ -29,9 +29,9 @@ faq:
       "invoice", "invoices" and "invoiced", or join the forms with `OR`.
   - q: Does search look inside attachments?
     a: >-
-      No. Search reads the subject, the addresses, the body and the names of attachments. The
-      content of a PDF, an image or an Office file is not indexed, so use `filename:` to find an
-      attachment by its name.
+      Yes. Since version 0.6.0, search reads the text of PDF, Office, OpenDocument, RTF, text, HTML and
+      `.eml` attachments of up to 20 MiB. Images and scanned pages carry no text, so use `filename:`
+      to find them by name.
   - q: Is the search case sensitive?
     a: >-
       No. Search ignores case and accents, so `reunion` finds "Réunion" and `RESUME` finds "résumé".
@@ -93,12 +93,14 @@ Search has no stemming. The query `invoice` does not find "invoices", and `meet`
 
 ## Does the word appear where the app looks?
 
-Plain words are searched in the subject, the sender and recipient addresses, the body and the names
-of the attachments. Some text is not indexed at all:
+Plain words are searched in the subject, the sender and recipient addresses, the body, the names
+of the attachments and the text of PDF, Office, OpenDocument, RTF, text and HTML attachments. Some text
+is not indexed at all:
 
-- The content of attachments, such as a PDF, a Word file or a spreadsheet, is not searched. Use
-  `filename:pdf` or `filename:invoice` to find an attachment by its name.
+- Attachments larger than 20 MiB, encrypted files and formats such as `.doc` or `.zip` keep only
+  their name searchable. Use `filename:pdf` or `filename:invoice` to find them by name.
 - Text inside images, including scanned documents, cannot be searched.
+- A mailbox indexed before version 0.6.0 has no attachment text until the app rebuilds its index.
 - A field operator restricts the search to one field. The query `subject:budget` misses a message
   that mentions the budget in its body only.
 

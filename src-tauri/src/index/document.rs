@@ -9,6 +9,8 @@ use crate::mbox::{Address, Attachment};
 
 /// Maximum size (bytes) of the stored body (used for snippets).
 pub const BODY_STORED_MAX_BYTES: usize = 64 * 1024;
+/// Maximum size (bytes) of the stored attachment text (used for snippets).
+pub const ATTACHMENT_TEXT_STORED_MAX_BYTES: usize = 64 * 1024;
 /// Number of characters of the preview.
 pub const PREVIEW_CHARS: usize = 160;
 
@@ -67,6 +69,16 @@ pub fn format_addresses(addresses: &[Address]) -> String {
     out
 }
 
+/// Domain of an address: lowercase text after the last `@`, trimmed of spaces, brackets and a
+/// final dot; `None` if there is none.
+pub fn address_domain(address: &str) -> Option<String> {
+    let (_, domain) = address.trim().rsplit_once('@')?;
+    let domain = domain
+        .trim_matches(|c: char| c.is_whitespace() || c == '<' || c == '>')
+        .trim_end_matches('.');
+    (!domain.is_empty()).then(|| domain.to_lowercase())
+}
+
 /// A part is a "real" attachment (listed, counted by `has:attachment`, `attachment_count`,
 /// searchable with `filename:`) unless it is displayed in the body: `Attachment::is_inline`
 /// (an `image/*` image whose `Content-ID` is referenced by `cid:` in the HTML, see
@@ -106,10 +118,7 @@ pub fn build_document(f: &Fields, msg: &IndexedMessage) -> TantivyDocument {
     {
         doc.add_text(f.message_id, mid);
     }
-    doc.add_text(
-        f.message_key,
-        crate::annotations::message_key(p),
-    );
+    doc.add_text(f.message_key, crate::annotations::message_key(p));
     doc.add_text(f.thread_id, compute_thread_id(p, msg.id));
     doc.add_i64(f.date, p.date.unwrap_or(0));
 
@@ -134,6 +143,16 @@ pub fn build_document(f: &Fields, msg: &IndexedMessage) -> TantivyDocument {
         {
             doc.add_text(f.from_addr, addr.to_lowercase());
         }
+    }
+    let mut domains: Vec<String> = p
+        .from
+        .iter()
+        .filter_map(|a| a.address.as_deref().and_then(address_domain))
+        .collect();
+    domains.sort();
+    domains.dedup();
+    for domain in domains {
+        doc.add_text(f.from_domain, domain);
     }
 
     doc.add_text(f.subject, p.subject.as_deref().unwrap_or(""));
@@ -161,6 +180,17 @@ pub fn build_document(f: &Fields, msg: &IndexedMessage) -> TantivyDocument {
         {
             doc.add_text(f.attachment_names, name);
         }
+    }
+    if let Some(text) = p
+        .attachment_text
+        .as_deref()
+        .filter(|t| !t.trim().is_empty())
+    {
+        doc.add_text(f.attachment_text, text);
+        doc.add_text(
+            f.attachment_text_stored,
+            truncate_utf8(text, ATTACHMENT_TEXT_STORED_MAX_BYTES),
+        );
     }
     doc.add_u64(f.has_attachment, u64::from(!real.is_empty()));
     doc.add_u64(f.attachment_count, real.len() as u64);
@@ -197,6 +227,11 @@ fn json_addresses(doc: &TantivyDocument, field: tantivy::schema::Field) -> Vec<A
         .unwrap_or_default()
 }
 
+/// Stored (truncated) attachment text of a document.
+pub fn stored_attachment_text(f: &Fields, doc: &TantivyDocument) -> String {
+    first_str(doc, f.attachment_text_stored).unwrap_or_default()
+}
+
 /// Stored (truncated) body of a document.
 pub fn stored_body(f: &Fields, doc: &TantivyDocument) -> String {
     first_str(doc, f.body_stored).unwrap_or_default()
@@ -218,6 +253,8 @@ pub fn summary_of(f: &Fields, doc: &TantivyDocument) -> MessageSummary {
     MessageSummary {
         tag_ids: Vec::new(),
         folder_ids: Vec::new(),
+        matched_in: Vec::new(),
+        attachment_match: false,
         id: first_u64(doc, f.id).unwrap_or(0),
         message_id: first_str(doc, f.message_id),
         thread_id: first_str(doc, f.thread_id).unwrap_or_default(),
@@ -273,8 +310,27 @@ mod tests {
         assert!(!is_real_attachment(&part("image/png", None, true)));
         // Image with an unreferenced Content-ID, "inline" PDF of a multipart/related.
         assert!(is_real_attachment(&part("image/png", Some("photo"), false)));
-        assert!(is_real_attachment(&part("application/pdf", Some("invoice"), false)));
+        assert!(is_real_attachment(&part(
+            "application/pdf",
+            Some("invoice"),
+            false
+        )));
         assert!(is_real_attachment(&part("application/pdf", None, false)));
+    }
+
+    #[test]
+    fn address_domain_is_lowercase_after_the_last_at() {
+        assert_eq!(
+            address_domain("Jean@Example.COM").as_deref(),
+            Some("example.com")
+        );
+        assert_eq!(
+            address_domain("\"a@b\"@corp.fr.").as_deref(),
+            Some("corp.fr")
+        );
+        assert_eq!(address_domain("<x@y.org>").as_deref(), Some("y.org"));
+        assert_eq!(address_domain("nobody"), None);
+        assert_eq!(address_domain("x@"), None);
     }
 
     #[test]

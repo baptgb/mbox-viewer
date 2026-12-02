@@ -1,6 +1,6 @@
 ---
 title: Ligne de commande
-description: Listez les boîtes mail indexées par Mbox Viewer, cherchez-y et lisez un message ou un fil depuis un terminal. Cette page décrit chaque option.
+description: Cherchez, comptez et exportez les messages des boîtes mail indexées par Mbox Viewer depuis un terminal. Cette page décrit chaque option.
 section: about
 order: 5
 updated: 2026-12-02
@@ -10,12 +10,14 @@ related:
   - mcp/tools
   - getting-started/where-your-data-lives
   - getting-started/install-linux
+  - search/statistics-and-facets
 faq:
   - q: La ligne de commande modifie-t-elle mes boîtes mail ?
     a: >-
-      Non. La ligne de commande se contente de lire. Elle n'indexe jamais de fichier et n'écrit ni
-      la liste des boîtes mail, ni les réglages, ni les tags, ni les dossiers, ni les journaux. Vos
-      fichiers `.mbox`, `.eml` et `.emlx` restent intacts.
+      Non. Elle n'indexe jamais de fichier et n'écrit ni la liste des boîtes mail, ni les réglages,
+      ni les tags, ni les dossiers, ni les journaux. Vos fichiers `.mbox`, `.eml` et `.emlx` restent
+      intacts. Seule `--export` écrit quelque chose : un nouveau fichier dans le dossier passé avec
+      `--out`.
   - q: Pourquoi la ligne de commande dit-elle qu'une boîte mail n'est pas prête ?
     a: >-
       La boîte mail n'a pas encore été indexée, ou son fichier a changé depuis l'indexation. Ouvrez
@@ -51,8 +53,14 @@ faq:
       code de sortie 2.
   - q: Peut-on chercher dans plusieurs boîtes mail à la fois ?
     a: >-
-      Non. `--search` cherche dans une seule boîte mail par commande. Récupérez les identifiants avec
-      `--list-mailboxes --json` et lancez la recherche une fois par boîte mail.
+      Oui. `--search-all "<query>"` cherche dans toutes les boîtes mail prêtes de l'application et
+      fusionne les résultats. Chaque résultat indique sa boîte mail. `--search` cherche toujours
+      dans une seule boîte.
+  - q: Comment exporter des messages dans un fichier ?
+    a: >-
+      Lancez `--export <mailbox>` avec `--query` ou `--ids`, un `--format` `mbox` ou `eml_zip` et un
+      dossier `--out`. La commande écrit un fichier `.mbox` ou un zip de fichiers `.eml` dans ce
+      dossier et affiche son chemin.
   - q: Où se trouve l'exécutable sur mon système ?
     a: >-
       Sur macOS, c'est `/Applications/Mbox Viewer.app/Contents/MacOS/mbox-viewer`. Sur Windows,
@@ -62,10 +70,12 @@ faq:
 
 Mbox Viewer propose une ligne de commande qui liste les boîtes mail indexées dans l'application,
 y cherche et lit leurs messages. Elle affiche du texte lisible par défaut, ou un seul document JSON
-avec `--json`, ce qui permet de l'utiliser depuis un script shell ou un autre programme. La ligne
-de commande ne fait que lire. Elle s'appuie sur les index construits par l'application : ouvrez et
-indexez donc chaque boîte mail dans l'application avant de l'interroger ici. La version 0.5.1 l'a
-ajoutée.
+avec `--json`, ce qui permet de l'utiliser depuis un script shell ou un autre programme. Elle
+s'appuie sur les index construits par l'application : ouvrez et indexez donc chaque boîte mail
+dans l'application avant de l'interroger ici. La version 0.5.1 l'a ajoutée. La version 0.6.0 y a
+ajouté les statistiques, les messages similaires, le texte des pièces jointes, l'export et une
+recherche dans toutes les boîtes. Toutes les commandes se contentent de lire, sauf `--export`, qui
+écrit un nouveau fichier dans le dossier que vous indiquez.
 
 ## Où se trouve l'exécutable ?
 
@@ -133,8 +143,13 @@ ordre. Les textes affichés par la ligne de commande restent en anglais.
 | `--thread` | `<mailbox> <id>` | Les messages du fil qui contient ce message, dans l'ordre des dates |
 | `--labels` | `<mailbox>` | Les libellés Gmail de la boîte mail avec leur nombre de messages |
 | `--tags-and-folders` | `<mailbox>` | Les tags et les dossiers virtuels de la boîte mail avec leurs effectifs |
+| `--search-all` | Une requête facultative | Une page de messages trouvés dans toutes les boîtes mail, avec la boîte de chacun |
+| `--stats` | `<mailbox>`, puis une requête facultative | Le nombre de messages par groupe, selon le critère de `--group-by` |
+| `--similar` | `<mailbox> <id>` | Les messages les plus proches de ce message |
+| `--attachment-text` | `<mailbox> <id> <index>` | Le texte extrait d'une pièce jointe du message |
+| `--export` | `<mailbox>` | Le chemin du fichier `.mbox` ou `.zip` écrit avec les messages choisis |
 | `--help` | (aucun) | L'usage de chaque commande et de chaque option |
-| `--version` | (aucun) | La version, sous la forme `mbox-viewer 0.5.1` |
+| `--version` | (aucun) | La version, sous la forme `mbox-viewer 0.6.0` |
 
 Un premier argument qui ne commence pas par `--` ouvre l'application comme d'habitude :
 `mbox-viewer Inbox.mbox` ouvre toujours un fichier dans la fenêtre. Tout autre premier argument
@@ -145,10 +160,20 @@ fenêtre.
 
 | Option | Valeurs | Commande | Effet |
 |---|---|---|---|
-| `--limit N` | De 1 à 1000 | `--search` | Elle fixe le nombre de résultats de la page. La valeur par défaut est 50. |
-| `--offset N` | De 0 à 10000 | `--search` | Elle saute ce nombre de résultats pour afficher la page suivante. La valeur par défaut est 0. |
-| `--sort ORDER` | `date_desc`, `date_asc` ou `relevance` | `--search` | Elle trie les résultats. La valeur par défaut est `date_desc`. Elle place le message le plus récent en tête. |
+| `--limit N` | De 1 à 1000 | `--search`, `--search-all` | Elle fixe le nombre de résultats de la page. La valeur par défaut est 50. |
+| `--limit N` | De 1 à 100 | `--stats` | Elle fixe le nombre de groupes affichés. La valeur par défaut est 20. |
+| `--limit N` | De 1 à 50 | `--similar` | Elle fixe le nombre de messages affichés. La valeur par défaut est 10. |
+| `--offset N` | De 0 à 10000 | `--search`, `--search-all` | Elle saute ce nombre de résultats pour afficher la page suivante. La valeur par défaut est 0. |
+| `--sort ORDER` | `date_desc`, `date_asc` ou `relevance` | `--search`, `--search-all` | Elle trie les résultats. La valeur par défaut est `date_desc`. Elle place le message le plus récent en tête. |
 | `--max-chars N` | De 1000 à 20000 | `--message` | Elle coupe le texte du message à N caractères. La valeur par défaut est 20000. |
+| `--max-chars N` | De 1000 à 200000 | `--attachment-text` | Elle coupe le texte de la pièce jointe à N caractères. La valeur par défaut est 20000. |
+| `--group-by DIM` | `sender`, `domain`, `month`, `label` ou `weekday` | `--stats` | Elle choisit le critère de regroupement. Elle est obligatoire. |
+| `--query Q` | Une requête | `--export` | Elle exporte tous les messages qui correspondent à la requête. Une requête vide choisit tous les messages. |
+| `--ids LISTE` | Des identifiants de messages séparés par des virgules | `--export` | Elle exporte ces messages. Elle remplace `--query`, car les deux ne se combinent pas. |
+| `--format F` | `mbox` ou `eml_zip` | `--export` | Elle écrit un seul fichier `.mbox` ou un zip de fichiers `.eml`. La valeur par défaut est `mbox`. |
+| `--out DOSSIER` | Un dossier existant | `--export` | Elle désigne le dossier qui reçoit le fichier. Elle est obligatoire. |
+| `--file-name NOM` | Un nom de fichier simple | `--export` | Elle nomme le fichier. La valeur par défaut est `<nom de la boîte> export.mbox` ou `<nom de la boîte> export.zip`. |
+| `--overwrite` | (aucune) | `--export` | Elle remplace un fichier du même nom. Sans elle, un fichier existant arrête la commande. |
 | `--json` | (aucune) | Toutes les commandes de données | Elle affiche un document JSON au lieu du texte. |
 | `--` | (aucune) | Toutes les commandes | Elle termine les options, pour qu'un mot de la requête puisse commencer par `--`. |
 
@@ -331,15 +356,85 @@ réparer le fichier. Avec `--json`, ces commandes affichent les résultats des o
 `list_tags_and_folders`. La [Référence des outils](/docs/mcp/tools) décrit chaque champ JSON de
 ces résultats.
 
+## Comment chercher dans toutes les boîtes mail à la fois ?
+
+```sh
+mbox-viewer --search-all 'subject:"rapport annuel"'
+```
+
+`--search-all` lance la requête sur chaque boîte mail de l'application qui est `ready`. Elle
+fusionne les résultats et place les plus récents en tête. Chaque ligne indique la boîte mail du
+message. Passez cette boîte et l'identifiant à `--message` pour lire le message. Avec `--json`, la
+commande affiche le résultat de l'outil MCP `search_all_mailboxes`, où chaque élément porte
+l'identifiant `mailbox` de sa boîte. Contrairement à l'outil MCP, la ligne de commande parcourt
+toutes les boîtes de la barre latérale, qu'elles soient partagées avec un agent ou non.
+
+## Comment compter les messages ?
+
+```sh
+mbox-viewer --stats "All mail" 'after:2024/01/01' --group-by sender
+```
+
+`--stats` compte les messages qui correspondent à la requête et les regroupe par expéditeur,
+domaine, mois, libellé ou jour de la semaine. Les groupes les plus gros arrivent en tête. Les mois
+et les jours suivent au contraire l'ordre du calendrier. Les mois s'écrivent `YYYY-MM` et les
+jours vont de `1` pour lundi à `7` pour dimanche. Les deux sont comptés dans le fuseau horaire de
+l'ordinateur, comme `after:` et `before:`. La sortie affiche une ligne par groupe avec son compte, puis elle donne le nombre de messages trouvés. Avec `--json`, la
+commande affiche le résultat de l'outil MCP `get_statistics`. La page
+[Statistiques et facettes](/docs/search/statistics-and-facets) explique ces comptes.
+
+## Comment trouver des messages similaires ?
+
+```sh
+mbox-viewer --similar "All mail" 1834217
+```
+
+La commande affiche les messages les plus proches du message 1834217 et place le plus proche en
+tête. Elle écarte le message lui-même, les autres messages de sa conversation et chaque copie qui
+porte le même Message-ID. Avec
+`--json`, elle affiche le résultat de l'outil MCP `search_similar`. La page
+[Messages similaires](/docs/reading/similar-messages) explique la comparaison.
+
+## Comment lire le texte d'une pièce jointe ?
+
+```sh
+mbox-viewer --attachment-text "All mail" 1834217 0
+```
+
+Le dernier argument est le numéro de la pièce jointe dans la liste qu'affiche `--message`. La
+première pièce jointe porte le numéro 0. La commande extrait le texte de cette pièce jointe avec
+le même lecteur que l'indexation de l'application. Un format que l'application ne lit pas, une
+page scannée, ou un fichier PDF, Office ou OpenDocument de plus de 20 Mio n'a pas de texte, et la
+commande le signale. Un fichier texte de plus de 20 Mio est lu sur ses 20 premiers Mio. Avec
+`--json`, elle affiche le résultat de l'outil MCP `get_attachment_text`. La page
+[Chercher dans les pièces jointes](/docs/search/attachments-content) liste les formats.
+
+## Comment exporter des messages ?
+
+```sh
+mbox-viewer --export "All mail" --query 'label:Projects/Atlas' --format mbox --out ~/Exports
+mbox-viewer --export "All mail" --ids 1834217,1790544 --format eml_zip --out ~/Exports
+```
+
+`--export` écrit les messages choisis dans le dossier indiqué par `--out` et affiche le chemin du
+fichier. Le format `mbox` écrit un seul fichier `.mbox` qui contient les octets d'origine de chaque
+message. Une ligne `From ` précède chacun d'eux (la variante mboxrd). Le format `eml_zip` écrit un seul
+fichier zip avec un fichier `.eml` par message, nommé d'après l'identifiant du message et son
+objet. Tout logiciel de messagerie qui lit les fichiers mbox ou `.eml` peut ouvrir le résultat.
+
+- Une commande exporte 10 000 messages et 2 Gio de messages au plus.
+- Le fichier n'apparaît sous son nom final qu'une fois complet.
+- La commande ne modifie jamais la boîte mail source, ses tags ou ses dossiers.
+
 ## Quels codes de sortie renvoie-t-elle ?
 
 | Code | Signification | Exemple |
 |---|---|---|
 | 0 | La commande a réussi, même quand une recherche ne trouve rien. | `--search` sans résultat, ou un lecteur comme `head` qui s'arrête tôt |
-| 1 | La boîte mail ou le message est introuvable, ou la boîte mail est illisible. | Une boîte mail inconnue, une boîte mail qui n'est pas `ready`, un identifiant de message inconnu ou un fichier de tags illisible |
-| 2 | La ligne de commande est fausse. | Une option inconnue, un argument manquant, un nombre hors plage ou un nom qui correspond à plusieurs boîtes mail |
+| 1 | La boîte mail, le message ou la pièce jointe est introuvable, la boîte mail est illisible, ou il n'y a rien à exporter. | Une boîte mail inconnue, une boîte mail qui n'est pas `ready`, un identifiant de message inconnu, un numéro de pièce jointe inconnu, un fichier de tags illisible, ou une requête d'export qui ne trouve rien |
+| 2 | La ligne de commande est fausse, ou l'export est trop gros. | Une option inconnue, un argument manquant, un nombre hors plage, un nom qui correspond à plusieurs boîtes mail, un `--out` ou un `--file-name` invalide, ou plus de 10 000 messages ou 2 Gio à exporter |
 | 3 | Le dossier de données de l'application est illisible. | Un dossier de données inaccessible ou un fichier `mailboxes.json` corrompu |
-| 4 | La sortie ne peut pas être écrite. | Un disque plein alors que la sortie standard va dans un fichier |
+| 4 | La sortie ne peut pas être écrite. | Un disque plein alors que la sortie standard va dans un fichier, ou un fichier d'export qui existe déjà sans `--overwrite` |
 
 Chaque erreur écrit son texte sur la sortie d'erreur après `mbox-viewer:` et laisse la sortie
 standard vide. C'est vrai aussi avec `--json` : un script peut donc tester le code de sortie et ne
@@ -370,7 +465,7 @@ Voici les principaux textes d'erreur :
 - Elle n'indexe ni ne réindexe jamais de fichier. Ouvrez la boîte mail dans l'application pour
   cela.
 - Elle ne modifie jamais les tags, les dossiers virtuels, les réglages ou la liste des boîtes mail.
-- Elle cherche dans une seule boîte mail par commande.
+- Elle n'écrit aucun fichier, sauf celui que `--export` crée dans le dossier indiqué.
 - Elle lit uniquement le dossier de données de l'application installée, celui que décrit la page
   [Où sont stockées vos données](/docs/getting-started/where-your-data-lives).
 

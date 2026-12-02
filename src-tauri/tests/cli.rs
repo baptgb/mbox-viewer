@@ -45,7 +45,9 @@ fn open_indexed(state: &AppState, path: &Path) -> String {
         let (guard, timeout) = ready
             .changed
             .wait_timeout_while(guard, Duration::from_secs(60), |done| {
-                !done.iter().any(|m| m.id == info.id && m.status != MailboxStatus::Indexing)
+                !done
+                    .iter()
+                    .any(|m| m.id == info.id && m.status != MailboxStatus::Indexing)
             })
             .expect("wait");
         assert!(!timeout.timed_out(), "indexing not finished");
@@ -57,7 +59,8 @@ fn open_indexed(state: &AppState, path: &Path) -> String {
 fn env() -> Env {
     let tmp = tempfile::tempdir().expect("tmp");
     let data = tmp.path().join("data");
-    let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/gmail-takeout-sample.mbox");
+    let fixture =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/gmail-takeout-sample.mbox");
     let mbox = tmp.path().join("gmail-takeout-sample.mbox");
     let copy = tmp.path().join("gmail-takeout-sample-copy.mbox");
     std::fs::copy(&fixture, &mbox).expect("copy fixture");
@@ -67,10 +70,20 @@ fn env() -> Env {
     let copy_id = open_indexed(&state, &copy);
     let view = state.create_tag(&id, "urgent", 0).expect("tag");
     let tag_id = view.tags.first().map(|t| t.id.clone()).expect("tag id");
-    state.set_message_tags(&id, &[0, 1], &[tag_id], &[]).expect("tag messages");
-    state.create_folder(&id, "Invoices", Some("subject:invoice")).expect("folder");
+    state
+        .set_message_tags(&id, &[0, 1], &[tag_id], &[])
+        .expect("tag messages");
+    state
+        .create_folder(&id, "Invoices", Some("subject:invoice"))
+        .expect("folder");
     drop(state);
-    Env { _tmp: tmp, data, mbox, id, copy_id }
+    Env {
+        _tmp: tmp,
+        data,
+        mbox,
+        id,
+        copy_id,
+    }
 }
 
 impl Env {
@@ -86,7 +99,12 @@ impl Env {
     /// Successful run: its stdout.
     fn ok(&self, args: &[&str]) -> String {
         let output = self.run(args);
-        assert_eq!(output.status.code(), Some(0), "{args:?}: {}", String::from_utf8_lossy(&output.stderr));
+        assert_eq!(
+            output.status.code(),
+            Some(0),
+            "{args:?}: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
         String::from_utf8(output.stdout).expect("UTF-8 stdout")
     }
 
@@ -100,15 +118,25 @@ impl Env {
     /// Failed run: its exit code and stderr; stdout stays empty.
     fn fails(&self, args: &[&str]) -> (i32, String) {
         let output = self.run(args);
-        assert!(output.stdout.is_empty(), "{args:?}: stdout {:?}", String::from_utf8_lossy(&output.stdout));
-        (output.status.code().unwrap_or(-1), String::from_utf8_lossy(&output.stderr).into_owned())
+        assert!(
+            output.stdout.is_empty(),
+            "{args:?}: stdout {:?}",
+            String::from_utf8_lossy(&output.stdout)
+        );
+        (
+            output.status.code().unwrap_or(-1),
+            String::from_utf8_lossy(&output.stderr).into_owned(),
+        )
     }
 }
 
 /// Every file of the data directory with its size and mtime (tantivy reader lock files apart).
 fn snapshot(dir: &Path) -> BTreeMap<PathBuf, (u64, SystemTime)> {
     fn walk(root: &Path, dir: &Path, out: &mut BTreeMap<PathBuf, (u64, SystemTime)>) {
-        for entry in std::fs::read_dir(dir).expect("read_dir").filter_map(Result::ok) {
+        for entry in std::fs::read_dir(dir)
+            .expect("read_dir")
+            .filter_map(Result::ok)
+        {
             let path = entry.path();
             let meta = entry.metadata().expect("metadata");
             if meta.is_dir() {
@@ -133,13 +161,26 @@ fn every_subcommand_in_text_and_json_without_side_effects() {
     let list = env.json(&["--list-mailboxes"]);
     let mailboxes = list["mailboxes"].as_array().expect("mailboxes");
     assert_eq!(mailboxes.len(), 2);
-    let main = mailboxes.iter().find(|m| m["id"] == env.id.as_str()).expect("main mailbox");
+    let main = mailboxes
+        .iter()
+        .find(|m| m["id"] == env.id.as_str())
+        .expect("main mailbox");
     assert_eq!(main["name"], "gmail-takeout-sample");
     assert_eq!(main["kind"], "mbox");
     assert_eq!(main["status"], "ready");
     assert_eq!(main["message_count"], 30);
-    assert!(main["date_min"].as_str().expect("date_min").starts_with("2024-01-08"));
-    assert!(main["date_max"].as_str().expect("date_max").starts_with("2024-09-15"));
+    assert!(
+        main["date_min"]
+            .as_str()
+            .expect("date_min")
+            .starts_with("2024-01-08")
+    );
+    assert!(
+        main["date_max"]
+            .as_str()
+            .expect("date_max")
+            .starts_with("2024-09-15")
+    );
     let text = env.ok(&["--list-mailboxes"]);
     let lines: Vec<&str> = text.lines().collect();
     assert_eq!(lines.len(), 3, "{text}");
@@ -160,13 +201,37 @@ fn every_subcommand_in_text_and_json_without_side_effects() {
     for key in ["id", "date", "from", "to", "subject", "snippet"] {
         assert!(first.get(key).is_some(), "{key} in {first}");
     }
-    assert!(first["date"].as_str().expect("date").starts_with("2024-09-15T"), "newest first");
-    let by_name = env.json(&["--search", "gmail-takeout-sample", "--limit", "2", "--sort", "date_asc"]);
+    assert!(
+        first["date"]
+            .as_str()
+            .expect("date")
+            .starts_with("2024-09-15T"),
+        "newest first"
+    );
+    let by_name = env.json(&[
+        "--search",
+        "gmail-takeout-sample",
+        "--limit",
+        "2",
+        "--sort",
+        "date_asc",
+    ]);
     assert_eq!(by_name["total"], 30);
     assert_eq!(by_name["items"].as_array().map(Vec::len), Some(2));
     assert_eq!(by_name["next_offset"], 2);
-    assert!(by_name["items"][0]["date"].as_str().expect("date").starts_with("2024-01-08T"));
-    let page = env.json(&["--search", "gmail-takeout-sample", "--limit=2", "--offset=28", "--sort=date_asc"]);
+    assert!(
+        by_name["items"][0]["date"]
+            .as_str()
+            .expect("date")
+            .starts_with("2024-01-08T")
+    );
+    let page = env.json(&[
+        "--search",
+        "gmail-takeout-sample",
+        "--limit=2",
+        "--offset=28",
+        "--sort=date_asc",
+    ]);
     assert_eq!(page["items"].as_array().map(Vec::len), Some(2));
     assert_eq!(page["next_offset"], Value::Null);
     // Tags and folders decorate the results; an unknown tag is a warning.
@@ -175,11 +240,17 @@ fn every_subcommand_in_text_and_json_without_side_effects() {
     assert_eq!(tagged["items"][0]["tags"], serde_json::json!(["urgent"]));
     let warned = env.json(&["--search", &env.id, "tag:nope"]);
     assert_eq!(warned["warnings"][0]["code"], "unknown_tag");
-    for args in [vec!["--search", env.id.as_str(), "tag:nope"], vec!["--search", env.id.as_str(), "tag:nope", "--json"]] {
+    for args in [
+        vec!["--search", env.id.as_str(), "tag:nope"],
+        vec!["--search", env.id.as_str(), "tag:nope", "--json"],
+    ] {
         let output = env.run(&args);
         assert_eq!(output.status.code(), Some(0));
         let stderr = String::from_utf8_lossy(&output.stderr);
-        assert!(stderr.contains("mbox-viewer: warning: unknown_tag: "), "{args:?}: {stderr}");
+        assert!(
+            stderr.contains("mbox-viewer: warning: unknown_tag: "),
+            "{args:?}: {stderr}"
+        );
     }
     // A closed stderr (`2>&1 | true`) does not make a warning panic.
     let (reader, writer) = std::io::pipe().expect("pipe");
@@ -196,11 +267,22 @@ fn every_subcommand_in_text_and_json_without_side_effects() {
     let text = env.ok(&["--search", &env.id, "--limit", "3"]);
     let lines: Vec<&str> = text.lines().collect();
     assert_eq!(lines.len(), 5, "{text}");
-    assert!(lines[0].starts_with("ID") && lines[0].contains("DATE") && lines[0].contains("FROM") && lines[0].ends_with("SUBJECT"));
+    assert!(
+        lines[0].starts_with("ID")
+            && lines[0].contains("DATE")
+            && lines[0].contains("FROM")
+            && lines[0].ends_with("SUBJECT")
+    );
     let subject_col = lines[0].find("SUBJECT").expect("column");
     assert!(lines[1..4].iter().all(|l| l.chars().count() > subject_col));
-    assert_eq!(lines[4], "Messages 1 to 3 of 30. Use --offset 3 for the next page.");
-    assert_eq!(env.ok(&["--search", &env.id, "zzzunmatchedzzz"]), "No message matches the query.\n");
+    assert_eq!(
+        lines[4],
+        "Messages 1 to 3 of 30. Use --offset 3 for the next page."
+    );
+    assert_eq!(
+        env.ok(&["--search", &env.id, "zzzunmatchedzzz"]),
+        "No message matches the query.\n"
+    );
     // Several query words are joined with spaces.
     let joined = env.json(&["--search", &env.id, "tag:urgent", "-tag:nope"]);
     assert_eq!(joined["total"], 2);
@@ -219,11 +301,15 @@ fn every_subcommand_in_text_and_json_without_side_effects() {
     let text = env.ok(&["--message", &env.id, &id_arg]);
     assert!(text.starts_with(&format!("Id: {id}\nDate: ")), "{text}");
     assert!(text.contains("\nFrom: ") && text.contains("\nSubject: "));
-    assert!(text.contains(&format!("\n\n{}", message["text"].as_str().expect("text").lines().next().expect("line"))));
+    assert!(text.contains(
+        &format!("\n\n{}", message["text"].as_str().expect("text").lines().next().expect("line"))
+    ));
 
     // Attachments are listed (message 2 of the fixture has one).
     let with_attachment = env.json(&["--message", &env.id, "2"]);
-    let attachments = with_attachment["attachments"].as_array().expect("attachments");
+    let attachments = with_attachment["attachments"]
+        .as_array()
+        .expect("attachments");
     assert!(!attachments.is_empty());
     let text = env.ok(&["--message", &env.id, "2"]);
     let listed = format!("\nAttachments:\n  {}. ", attachments[0]["index"]);
@@ -256,12 +342,252 @@ fn every_subcommand_in_text_and_json_without_side_effects() {
     let lines: Vec<&str> = text.lines().collect();
     assert_eq!(lines[0], "KIND    NAME      COUNT  DETAIL");
     assert!(lines[1].starts_with("tag     urgent") && lines[1].ends_with("color red"));
-    assert!(lines[2].starts_with("folder  Invoices") && lines[2].ends_with("query subject:invoice"));
-    assert_eq!(env.ok(&["--tags-and-folders", &env.copy_id]), "This mailbox has no tag and no folder.\n");
+    assert!(
+        lines[2].starts_with("folder  Invoices") && lines[2].ends_with("query subject:invoice")
+    );
+    assert_eq!(
+        env.ok(&["--tags-and-folders", &env.copy_id]),
+        "This mailbox has no tag and no folder.\n"
+    );
 
     // Nothing was written: no index, registry, annotation, settings or log file changed.
     assert_eq!(snapshot(&env.data), before);
     assert!(!env.data.join("logs").exists());
+}
+
+#[test]
+fn v06_commands_in_text_and_json() {
+    let env = env();
+    // A third mailbox with a text attachment (message 0, attachment 1: notes.txt).
+    let attachments = env._tmp.path().join("attachments.mbox");
+    std::fs::copy(
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/attachments.mbox"),
+        &attachments,
+    )
+    .expect("copy fixture");
+    let state = AppState::load(env.data.clone());
+    let att_id = open_indexed(&state, &attachments);
+    drop(state);
+    let before = snapshot(&env.data);
+
+    // --stats
+    let senders = env.json(&["--stats", &env.id, "--group-by", "sender", "--limit", "3"]);
+    assert_eq!(senders["total"], 30);
+    assert_eq!(senders["group_by"], "sender");
+    assert_eq!(senders["buckets"].as_array().map(Vec::len), Some(3));
+    let tagged = env.json(&["--stats", &env.id, "tag:urgent", "--group-by", "month"]);
+    assert_eq!(tagged["total"], 2);
+    let text = env.ok(&["--stats", &env.id, "--group-by", "weekday"]);
+    assert!(text.starts_with("WEEKDAY"), "{text}");
+    assert!(
+        text.lines()
+            .last()
+            .is_some_and(|l| l.starts_with("30 messages match the query.")),
+        "{text}"
+    );
+    assert!(
+        [
+            "Monday",
+            "Tuesday",
+            "Wednesday",
+            "Thursday",
+            "Friday",
+            "Saturday",
+            "Sunday"
+        ]
+        .iter()
+        .any(|d| text.contains(d))
+    );
+    assert_eq!(
+        env.ok(&["--stats", &env.id, "zzzunmatchedzzz", "--group-by", "label"]),
+        "No message matches the query.\n"
+    );
+
+    // --similar
+    let similar = env.json(&["--similar", &env.id, "0"]);
+    assert_eq!(similar["id"], 0);
+    assert!(
+        similar["items"]
+            .as_array()
+            .is_some_and(|i| i.len() <= 10 && i.iter().all(|m| m["id"] != 0))
+    );
+    let text = env.ok(&["--similar", &env.id, "0"]);
+    assert!(
+        text.starts_with("ID") || text == "No similar message was found.\n",
+        "{text}"
+    );
+    let (code, stderr) = env.fails(&["--similar", &env.id, "999999"]);
+    assert_eq!(code, 1);
+    assert!(
+        stderr.starts_with("mbox-viewer: message not found: 999999\n"),
+        "{stderr}"
+    );
+
+    // --attachment-text
+    let notes = env.json(&["--attachment-text", &att_id, "0", "1"]);
+    assert_eq!(notes["status"], "text", "{notes}");
+    assert_eq!(notes["filename"], "notes.txt");
+    assert_eq!(notes["text"], "Some plain text notes, as an attachment.");
+    let text = env.ok(&["--attachment-text", &att_id, "0", "1"]);
+    assert!(
+        text.starts_with("Message: 0\nAttachment: 1\nFile: notes.txt\n"),
+        "{text}"
+    );
+    assert!(
+        text.ends_with("\n\nSome plain text notes, as an attachment.\n"),
+        "{text}"
+    );
+    let image = env.json(&["--attachment-text", &att_id, "1", "0"]);
+    assert_eq!(image["status"], "unsupported", "{image}");
+    let (code, stderr) = env.fails(&["--attachment-text", &att_id, "0", "9"]);
+    assert_eq!(code, 1);
+    assert!(
+        stderr.starts_with("mbox-viewer: attachment not found: 9\n"),
+        "{stderr}"
+    );
+    let (code, stderr) = env.fails(&["--attachment-text", &att_id, "77", "0"]);
+    assert_eq!(code, 1);
+    assert!(
+        stderr.starts_with("mbox-viewer: message not found: 77\n"),
+        "{stderr}"
+    );
+
+    // --search-all: every ready mailbox, merged.
+    let all = env.json(&["--search-all", "subject:kickoff"]);
+    let single = env.json(&["--search", &env.id, "subject:kickoff"]);
+    assert_eq!(
+        all["total"].as_u64(),
+        single["total"].as_u64().map(|t| t * 2),
+        "{all}"
+    );
+    assert_eq!(all["mailboxes"].as_array().map(Vec::len), Some(3));
+    let mailboxes: std::collections::HashSet<&str> = all["items"]
+        .as_array()
+        .expect("items")
+        .iter()
+        .filter_map(|i| i["mailbox"].as_str())
+        .collect();
+    assert!(mailboxes.contains(env.id.as_str()) && mailboxes.contains(env.copy_id.as_str()));
+    let text = env.ok(&["--search-all", "subject:kickoff", "--limit", "2"]);
+    let lines: Vec<&str> = text.lines().collect();
+    assert!(
+        lines[0].starts_with("MAILBOX") && lines[0].ends_with("SUBJECT"),
+        "{text}"
+    );
+    assert!(lines[1].starts_with("gmail-takeout-sample"), "{text}");
+    assert_eq!(lines.len(), 4, "{text}");
+    assert!(lines[3].starts_with("Messages 1 to 2 of "), "{text}");
+
+    // Nothing was written in the data directory so far.
+    assert_eq!(snapshot(&env.data), before);
+
+    // --export: one file in --out, never replaced without --overwrite.
+    let out = env._tmp.path().join("out");
+    std::fs::create_dir_all(&out).expect("mkdir");
+    let out_arg = out.to_string_lossy().into_owned();
+    let exported = env.json(&[
+        "--export",
+        &env.id,
+        "--query",
+        "tag:urgent",
+        "--out",
+        &out_arg,
+    ]);
+    assert_eq!(exported["messages"], 2, "{exported}");
+    assert_eq!(exported["file_name"], "gmail-takeout-sample export.mbox");
+    let path = std::fs::canonicalize(&out)
+        .expect("canonical")
+        .join("gmail-takeout-sample export.mbox");
+    assert_eq!(exported["path"], path.to_string_lossy().as_ref());
+    let bytes = std::fs::read(&path).expect("export");
+    assert_eq!(mbox_viewer_lib::mbox::split_mbox_bytes(&bytes).len(), 2);
+    let (code, stderr) = env.fails(&[
+        "--export",
+        &env.id,
+        "--query",
+        "tag:urgent",
+        "--out",
+        &out_arg,
+    ]);
+    assert_eq!(code, 4, "{stderr}");
+    assert!(
+        stderr.contains("already exists: pass --overwrite"),
+        "{stderr}"
+    );
+    let text = env.ok(&[
+        "--export",
+        &env.id,
+        "--ids",
+        "0,1,2,999999",
+        "--out",
+        &out_arg,
+        "--overwrite",
+    ]);
+    assert!(text.starts_with("Exported 3 messages to "), "{text}");
+    let output = env.run(&[
+        "--export",
+        &env.id,
+        "--ids",
+        "0,999999",
+        "--out",
+        &out_arg,
+        "--file-name",
+        "one",
+        "--format",
+        "eml_zip",
+    ]);
+    assert_eq!(output.status.code(), Some(0));
+    assert!(
+        String::from_utf8_lossy(&output.stderr)
+            .contains("warning: message_not_found: these ids were not found: 999999")
+    );
+    assert!(out.join("one.zip").is_file());
+    let (code, _) = env.fails(&["--export", &env.id, "--ids", "999999", "--out", &out_arg]);
+    assert_eq!(code, 1);
+    let (code, _) = env.fails(&[
+        "--export",
+        &env.id,
+        "--query",
+        "zzzunmatchedzzz",
+        "--out",
+        &out_arg,
+        "--file-name",
+        "none",
+    ]);
+    assert_eq!(code, 1);
+    let data_arg = env.data.to_string_lossy().into_owned();
+    let (code, stderr) = env.fails(&["--export", &env.id, "--ids", "0", "--out", &data_arg]);
+    assert_eq!(code, 2, "{stderr}");
+    assert!(stderr.contains("inside the data folder"), "{stderr}");
+    let missing = env
+        ._tmp
+        .path()
+        .join("missing")
+        .to_string_lossy()
+        .into_owned();
+    let (code, _) = env.fails(&["--export", &env.id, "--ids", "0", "--out", &missing]);
+    assert_eq!(code, 2);
+    let (code, _) = env.fails(&[
+        "--export",
+        &env.id,
+        "--ids",
+        "0",
+        "--out",
+        &out_arg,
+        "--file-name",
+        "../up",
+    ]);
+    assert_eq!(code, 2);
+    assert!(!env._tmp.path().join("up.mbox").exists());
+    let leftovers: Vec<String> = std::fs::read_dir(&out)
+        .expect("ls")
+        .filter_map(Result::ok)
+        .map(|e| e.file_name().to_string_lossy().into_owned())
+        .filter(|n| n.starts_with('.'))
+        .collect();
+    assert!(leftovers.is_empty(), "{leftovers:?}");
+    // The exports never touched the data directory.
+    assert_eq!(snapshot(&env.data), before);
 }
 
 #[test]
@@ -275,7 +601,10 @@ fn mailbox_resolution_and_exit_codes() {
     );
     let (code, stderr) = env.fails(&["--labels", "gmail"]);
     assert_eq!(code, 2, "{stderr}");
-    assert!(stderr.contains("\"gmail\" matches several mailboxes"), "{stderr}");
+    assert!(
+        stderr.contains("\"gmail\" matches several mailboxes"),
+        "{stderr}"
+    );
     assert!(stderr.contains(&env.id) && stderr.contains(&env.copy_id));
     let exact = env.json(&["--search", "gmail-takeout-sample", "tag:urgent"]);
     assert_eq!(exact["total"], 2, "the exact name is the tagged mailbox");
@@ -283,10 +612,16 @@ fn mailbox_resolution_and_exit_codes() {
     // Not found or not ready: 1.
     let (code, stderr) = env.fails(&["--labels", "nothing"]);
     assert_eq!(code, 1);
-    assert!(stderr.starts_with("mbox-viewer: mailbox not found: nothing\n"), "{stderr}");
+    assert!(
+        stderr.starts_with("mbox-viewer: mailbox not found: nothing\n"),
+        "{stderr}"
+    );
     let (code, stderr) = env.fails(&["--message", &env.id, "999999"]);
     assert_eq!(code, 1);
-    assert!(stderr.starts_with("mbox-viewer: message not found: 999999\n"), "{stderr}");
+    assert!(
+        stderr.starts_with("mbox-viewer: message not found: 999999\n"),
+        "{stderr}"
+    );
     let (code, _) = env.fails(&["--thread", &env.id, "999999"]);
     assert_eq!(code, 1);
 
@@ -312,7 +647,11 @@ fn mailbox_resolution_and_exit_codes() {
 
     // Help and version.
     let help = env.run(&["--help"]);
-    assert_eq!(help.status.code(), Some(2), "--data-dir is not accepted by --help");
+    assert_eq!(
+        help.status.code(),
+        Some(2),
+        "--data-dir is not accepted by --help"
+    );
     let output = std::process::Command::new(env!("CARGO_BIN_EXE_mbox-viewer"))
         .arg("--help")
         .output()
@@ -323,7 +662,10 @@ fn mailbox_resolution_and_exit_codes() {
         .arg("--version")
         .output()
         .expect("run");
-    assert_eq!(String::from_utf8_lossy(&output.stdout), format!("mbox-viewer {}\n", env!("CARGO_PKG_VERSION")));
+    assert_eq!(
+        String::from_utf8_lossy(&output.stdout),
+        format!("mbox-viewer {}\n", env!("CARGO_PKG_VERSION"))
+    );
 
     // An error with a closed stderr keeps its exit code instead of panicking (101).
     let (reader, writer) = std::io::pipe().expect("pipe");
@@ -337,10 +679,16 @@ fn mailbox_resolution_and_exit_codes() {
     assert_eq!(status.code(), Some(1));
 
     // Unreadable tags and folders: an error (1) in text and JSON, with no hint for an agent.
-    let annotations = env.data.join("annotations").join(format!("{}.json", env.id));
+    let annotations = env
+        .data
+        .join("annotations")
+        .join(format!("{}.json", env.id));
     let saved = std::fs::read(&annotations).expect("annotations");
     std::fs::write(&annotations, "{ corrupt").expect("write");
-    for args in [vec!["--tags-and-folders", env.id.as_str()], vec!["--tags-and-folders", env.id.as_str(), "--json"]] {
+    for args in [
+        vec!["--tags-and-folders", env.id.as_str()],
+        vec!["--tags-and-folders", env.id.as_str(), "--json"],
+    ] {
         let (code, stderr) = env.fails(&args);
         assert_eq!(code, 1, "{args:?}: {stderr}");
         assert!(
@@ -362,7 +710,12 @@ fn mailbox_resolution_and_exit_codes() {
         "{stderr}"
     );
     let list = env.json(&["--list-mailboxes"]);
-    let main = list["mailboxes"].as_array().expect("list").iter().find(|m| m["id"] == env.id.as_str()).cloned();
+    let main = list["mailboxes"]
+        .as_array()
+        .expect("list")
+        .iter()
+        .find(|m| m["id"] == env.id.as_str())
+        .cloned();
     assert_eq!(main.expect("main")["status"], "stale");
 
     // An unreadable registry: 3.

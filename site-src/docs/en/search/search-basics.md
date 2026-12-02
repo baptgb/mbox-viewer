@@ -52,8 +52,9 @@ faq:
       **Enter** or pick a suggestion.
   - q: Can I search several mailboxes at once?
     a: >-
-      No. A search runs in the mailbox selected in the sidebar. Click another mailbox under
-      **Mailboxes** to search it with the same query.
+      Not in the window. A search runs in the mailbox selected in the sidebar, so click another
+      mailbox under **Mailboxes** to search it with the same query. The command line
+      `--search-all` and the MCP tool `search_all_mailboxes` search every mailbox at once.
 ---
 
 Mbox Viewer searches the selected mailbox as you type in the **Search mail** bar at the top of

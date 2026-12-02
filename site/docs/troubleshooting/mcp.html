@@ -225,6 +225,8 @@
         <li><a href="../../docs/search/dates-sizes-attachments.html">Dates, sizes and attachments</a></li>
         <li><a href="../../docs/search/labels.html">Gmail labels and system labels</a></li>
         <li><a href="../../docs/search/save-a-search-as-a-folder.html">Save a search as a folder</a></li>
+        <li><a href="../../docs/search/attachments-content.html">Search inside attachments</a></li>
+        <li><a href="../../docs/search/statistics-and-facets.html">Statistics and facets</a></li>
       </ul>
     </div>
     <div class="doc-nav-section">
@@ -243,6 +245,7 @@
         <li><a href="../../docs/reading/attachments.html">Open and save attachments</a></li>
         <li><a href="../../docs/reading/threads.html">Conversations and threads</a></li>
         <li><a href="../../docs/reading/addresses-and-links.html">Copy addresses and open links</a></li>
+        <li><a href="../../docs/reading/similar-messages.html">Similar messages</a></li>
       </ul>
     </div>
     <div class="doc-nav-section">
@@ -683,8 +686,8 @@ written to the audit log, the server refuses the call. Every field of the
         <li><a href="../../docs/mcp/claude-desktop.html">Set up Claude Desktop</a><span>Connect Claude Desktop to Mbox Viewer in three steps. Export the .mcpb extension from Settings, install it with a double-click and paste the token.</span></li>
         <li><a href="../../docs/mcp/claude-code.html">Set up Claude Code</a><span>Connect Claude Code to Mbox Viewer with one claude mcp add command copied from Settings, then check the connection with /mcp.</span></li>
         <li><a href="../../docs/mcp/other-clients.html">Set up Cursor and other clients</a><span>Connect Cursor or any stdio MCP client to Mbox Viewer with the executable path, the --mcp argument and the MBOX_VIEWER_MCP_TOKEN variable.</span></li>
-        <li><a href="../../docs/mcp/permissions.html">Permissions and the security model</a><span>The MCP server shares only the mailboxes you tick, stays read-only unless you allow changes and saves attachments only into one folder you choose.</span></li>
-        <li><a href="../../docs/mcp/tools.html">Tools reference</a><span>The Mbox Viewer MCP server provides 13 tools. Seven read, five change tags and folders, and one saves attachments. This page gives their parameters and limits.</span></li>
+        <li><a href="../../docs/mcp/permissions.html">Permissions and the security model</a><span>The MCP server shares only the mailboxes you tick, stays read-only unless you allow changes and writes files only into one folder you choose.</span></li>
+        <li><a href="../../docs/mcp/tools.html">Tools reference</a><span>The Mbox Viewer MCP server provides 18 tools, 3 prompts and resources. This page gives their parameters, answers, limits and error codes.</span></li>
         <li><a href="../../docs/mcp/audit-log.html">Audit log</a><span>Mbox Viewer records every MCP request in mcp-audit.jsonl with the tool, mailbox, arguments and result. The log never holds message content.</span></li>
       </ul>
     </section>
@@ -705,7 +708,7 @@ written to the audit log, the server refuses the call. Every field of the
       <li><a href="https://github.com/baptgb/mbox-viewer/blob/main/LICENSE">MIT license</a></li>
       <li><a href="../../fr/docs/troubleshooting/mcp.html" hreflang="fr" lang="fr">Version française</a></li>
     </ul>
-    <p>Mbox Viewer <span data-version>0.5.1</span> is free and open source.</p>
+    <p>Mbox Viewer <span data-version>0.6.0</span> is free and open source.</p>
   </div>
 </footer>
 <script src="../../docs/docs.js" defer></script>

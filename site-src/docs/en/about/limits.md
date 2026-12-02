@@ -1,6 +1,6 @@
 ---
 title: Limits and known issues
-description: Mbox Viewer {{version}} parses the first 64 MiB of a message and adds up to 500,000 results to a folder. This page lists every limit and the known issues.
+description: Mbox Viewer {{version}} parses the first 64 MiB of a message and reads attachments up to 20 MiB. This page lists every limit and the known issues.
 section: about
 order: 2
 updated: 2026-12-02
@@ -43,6 +43,11 @@ faq:
     a: >-
       No. Each mailbox has its own tags and virtual folders. They cannot be exported, so back up the
       `annotations` folder to keep them.
+  - q: Which attachments does search read?
+    a: >-
+      Search reads the text of PDF, Word, PowerPoint, Excel, OpenDocument, plain text, CSV, Markdown,
+      HTML, RTF and `.eml` attachments of up to 20 MiB. It indexes the first 2 MiB of text of each one and
+      reads no text inside images.
   - q: Why is the app not signed?
     a: >-
       The builds have no Apple Developer ID and no Windows Authenticode certificate, and the Linux
@@ -85,6 +90,9 @@ Some features are out of scope on purpose. Mbox Viewer does not:
 | Inline images of one message | 200 images of 2 MiB at most, and 20 MiB in total | Further images are not embedded. |
 | Messages of a conversation in the reading pane | 200 | Further messages of the thread are not listed. |
 | Copied email address | 2,048 bytes | A longer address is not copied. |
+| Attachment read for its text | 20 MiB | The content of a PDF, Office or OpenDocument file is not indexed, and the name stays searchable. A text, CSV, Markdown, HTML or RTF file is read on its first 20 MiB. |
+| Text indexed per attachment | 2 MiB | The rest of the text is ignored. |
+| Attachment text kept for snippets | 64 KiB per message, for all its attachments together | A match further in the text finds the message, and the row shows the start of the body instead of a snippet. |
 
 The raw source, shown with **Show original**, and the saved attachments always read the whole
 message from the file.
@@ -95,14 +103,17 @@ message from the file.
 |---|---|
 | Results loaded per page in the list | 50 per page, and the list loads more as you scroll |
 | Sender suggestions | 10 |
+| Messages exported by `--export` or `export_messages` | 10,000, and 2 GiB in total |
 | Recent searches remembered | 10 |
 | Messages added by **Save to folder** | 500,000 per action |
 | Tag and folder names | 60 characters at most. A name is unique per mailbox and has no quotation marks. |
 | Tag colors | 16 |
 | Recent files on the welcome screen | 8 |
 
-Search has no stemming, and it does not read the content of attachments. A word longer than 64
-bytes is cut to its first 64 bytes in the index. Highlighting of a prefix search such as `invoic*`
+Search has no stemming. It reads the text of PDF, Office, OpenDocument, RTF, text, HTML and
+`.eml` attachments, but not the text inside images or scanned pages, as
+[Search inside attachments](/docs/search/attachments-content) explains. A word longer than 64 bytes
+is cut to its first 64 bytes in the index. Highlighting of a prefix search such as `invoic*`
 is limited to the most frequent matches, while the results themselves are complete. When a query
 returns less than you expect, check it against [Search finds nothing](/docs/troubleshooting/search-finds-nothing).
 
@@ -116,8 +127,13 @@ The MCP server bounds its answers to keep the context of the agent small.
 | `get_message` | The text is cut at 20,000 characters and flagged as truncated. |
 | `get_thread` | It returns 10 messages by default and 50 at most, with 2,000 characters per message and 40,000 in total. |
 | `suggest_senders` | It returns 10 addresses at most. |
+| `get_attachment_text` | It returns 20,000 characters by default and 200,000 at most. |
+| `get_statistics` | It returns 20 groups by default and 100 at most. |
+| `search_similar` | It returns 50 messages at most. |
+| `search_all_mailboxes` | It returns 20 results per page by default and 50 at most. It searches the shared mailboxes only. |
+| `export_messages` | One call writes 10,000 messages and 2 GiB at most. The file goes into the export directory only. |
 | `set_message_tags`, `add_to_folder`, `remove_from_folder` | Each call handles 200 messages at most. |
-| Every tool | An answer has 120,000 characters at most and never contains raw HTML or attachment content. |
+| Every tool | An answer has 120,000 characters at most, or 200,000 characters of text for `get_attachment_text`, and never contains raw HTML or the bytes of an attachment. |
 
 The server handles 2 calls at the same time. The [Tools reference](/docs/mcp/tools) gives every
 parameter range.

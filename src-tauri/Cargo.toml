@@ -1,6 +1,6 @@
 [package]
 name = "mbox-viewer"
-version = "0.5.1"
+version = "0.6.0"
 description = "Open, index and search mbox files (Gmail-style search)"
 authors = ["Mbox Viewer contributors"]
 edition = "2024"
@@ -44,6 +44,10 @@ dirs = "7"
 zip = { version = "8.6", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 # Command line (v0.5.1): mailbox names compared in NFC (already a transitive dependency).
 unicode-normalization = "0.1"
+# Attachment text (v0.6): PDF through lopdf (pure Rust, bounded stream decompression), Office and
+# OpenDocument XML through quick-xml (already a transitive dependency).
+lopdf = { version = "0.47", default-features = false }
+quick-xml = "0.38"
 
 [target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
 tauri-plugin-single-instance = "2"

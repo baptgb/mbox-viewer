@@ -107,7 +107,10 @@ pub const MCP_TOKEN_HEX_LEN: usize = 64;
 
 /// Well-formed MCP token: exactly 64 lowercase hex characters.
 pub fn is_valid_mcp_token(token: &str) -> bool {
-    token.len() == MCP_TOKEN_HEX_LEN && token.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
+    token.len() == MCP_TOKEN_HEX_LEN
+        && token
+            .bytes()
+            .all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
 }
 
 /// New MCP token: 32 bytes from the OS CSPRNG (`getrandom`), lowercase hex.
@@ -142,18 +145,24 @@ impl ExportDirRules {
         let mut forbidden_subtrees = home.as_deref().map(autostart_dirs).unwrap_or_default();
         if cfg!(target_os = "macos") {
             forbidden_subtrees.extend(
-                ["/Library/LaunchAgents", "/Library/LaunchDaemons", "/Library/StartupItems"]
-                    .map(PathBuf::from),
+                [
+                    "/Library/LaunchAgents",
+                    "/Library/LaunchDaemons",
+                    "/Library/StartupItems",
+                ]
+                .map(PathBuf::from),
             );
         }
         if cfg!(windows) {
             // FOLDERID_CommonStartup.
             let program_data = std::env::var_os("ProgramData")
                 .map_or_else(|| PathBuf::from("C:\\ProgramData"), PathBuf::from);
-            forbidden_subtrees.push(program_data.join("Microsoft/Windows/Start Menu/Programs/StartUp"));
+            forbidden_subtrees
+                .push(program_data.join("Microsoft/Windows/Start Menu/Programs/StartUp"));
             // FOLDERID_Startup (also covered below through the home directory).
             if let Some(roaming) = dirs::config_dir() {
-                forbidden_subtrees.push(roaming.join("Microsoft/Windows/Start Menu/Programs/Startup"));
+                forbidden_subtrees
+                    .push(roaming.join("Microsoft/Windows/Start Menu/Programs/Startup"));
             }
         }
         ExportDirRules {
@@ -170,7 +179,11 @@ impl ExportDirRules {
 pub fn autostart_dirs(home: &Path) -> Vec<PathBuf> {
     let mut out = Vec::new();
     if cfg!(target_os = "macos") {
-        for dir in ["Library/LaunchAgents", "Library/LaunchDaemons", "Library/StartupItems"] {
+        for dir in [
+            "Library/LaunchAgents",
+            "Library/LaunchDaemons",
+            "Library/StartupItems",
+        ] {
             out.push(home.join(dir));
         }
     }
@@ -222,7 +235,9 @@ pub fn validate_export_dir(raw: &str, rules: &ExportDirRules) -> Result<PathBuf>
         }
         if parts.len() > home.len()
             && parts.get(..home.len()) == Some(home.as_slice())
-            && parts.get(home.len()).is_some_and(|first| first.starts_with('.'))
+            && parts
+                .get(home.len())
+                .is_some_and(|first| first.starts_with('.'))
         {
             return Err(invalid());
         }
@@ -242,12 +257,12 @@ pub fn validate_export_dir(raw: &str, rules: &ExportDirRules) -> Result<PathBuf>
 /// the backend-owned MCP rules: the incoming token is ignored; enabling with no valid stored
 /// token generates one; disabling keeps it; `allowed_mailboxes` keeps well-formed distinct ids;
 /// a changed `export_dir` is validated and stored in canonical form (an unchanged one is kept).
-pub fn merge_incoming(stored: &Settings, incoming: Settings, rules: &ExportDirRules) -> Result<Settings> {
-    let mut token = stored
-        .mcp
-        .token
-        .clone()
-        .filter(|t| is_valid_mcp_token(t));
+pub fn merge_incoming(
+    stored: &Settings,
+    incoming: Settings,
+    rules: &ExportDirRules,
+) -> Result<Settings> {
+    let mut token = stored.mcp.token.clone().filter(|t| is_valid_mcp_token(t));
     if incoming.mcp.enabled && token.is_none() {
         token = Some(generate_mcp_token()?);
     }
@@ -301,8 +316,7 @@ mod tests {
                 }
             })
         );
-        let parsed: Settings =
-            serde_json::from_str(r#"{"language":"system"}"#).expect("parse");
+        let parsed: Settings = serde_json::from_str(r#"{"language":"system"}"#).expect("parse");
         assert_eq!(parsed.language, Language::System);
         let parsed: Settings = serde_json::from_str("{}").expect("parse");
         assert_eq!(parsed, Settings::default());
@@ -381,7 +395,14 @@ mod tests {
         let b = generate_mcp_token().expect("token");
         assert!(is_valid_mcp_token(&a) && is_valid_mcp_token(&b));
         assert_ne!(a, b);
-        for bad in ["", "abc", &"A".repeat(64), &"g".repeat(64), &"a".repeat(63), &"a".repeat(65)] {
+        for bad in [
+            "",
+            "abc",
+            &"A".repeat(64),
+            &"g".repeat(64),
+            &"a".repeat(63),
+            &"a".repeat(65),
+        ] {
             assert!(!is_valid_mcp_token(bad), "{bad}");
         }
     }
@@ -427,7 +448,10 @@ mod tests {
             .expect("merge");
         assert_eq!(
             merged.mcp.allowed_mailboxes,
-            vec!["0123456789abcdef".to_string(), "fedcba9876543210".to_string()]
+            vec![
+                "0123456789abcdef".to_string(),
+                "fedcba9876543210".to_string()
+            ]
         );
     }
 
@@ -448,8 +472,15 @@ mod tests {
             tmp.path().join("file.txt").to_string_lossy().into_owned(),
             data.to_string_lossy().into_owned(),
             data.join("logs").to_string_lossy().into_owned(),
-            if cfg!(windows) { "C:\\".to_string() } else { "/".to_string() },
-            dirs::home_dir().expect("home").to_string_lossy().into_owned(),
+            if cfg!(windows) {
+                "C:\\".to_string()
+            } else {
+                "/".to_string()
+            },
+            dirs::home_dir()
+                .expect("home")
+                .to_string_lossy()
+                .into_owned(),
             format!("{}\u{7}", exports.to_string_lossy()),
         ];
         for dir in refused {
@@ -460,7 +491,10 @@ mod tests {
         let mut incoming = enabled(true);
         incoming.mcp.export_dir = Some(exports.join(".").to_string_lossy().into_owned());
         let merged = merge_incoming(&Settings::default(), incoming, &rules).expect("merge");
-        assert_eq!(merged.mcp.export_dir, Some(ok.to_string_lossy().into_owned()));
+        assert_eq!(
+            merged.mcp.export_dir,
+            Some(ok.to_string_lossy().into_owned())
+        );
         std::fs::remove_dir(&exports).expect("rmdir");
         let kept = merge_incoming(&merged, merged.clone(), &rules).expect("unchanged is kept");
         assert_eq!(kept.mcp.export_dir, merged.mcp.export_dir);
@@ -481,11 +515,19 @@ mod tests {
         for ok in ["Documents/exports", "Library/Mobile Documents/x"] {
             let dir = home.join(ok);
             std::fs::create_dir_all(&dir).expect("mkdir");
-            assert!(validate_export_dir(&dir.to_string_lossy(), &rules).is_ok(), "{ok}");
+            assert!(
+                validate_export_dir(&dir.to_string_lossy(), &rules).is_ok(),
+                "{ok}"
+            );
         }
         let mut refused = vec![".ssh", ".config/autostart", ".local/bin", ".hidden/deeper"];
         if cfg!(target_os = "macos") {
-            refused.extend(["Library/LaunchAgents", "Library/LaunchDaemons", "Library/StartupItems", "Library/LaunchAgents/sub"]);
+            refused.extend([
+                "Library/LaunchAgents",
+                "Library/LaunchDaemons",
+                "Library/StartupItems",
+                "Library/LaunchAgents/sub",
+            ]);
         }
         if cfg!(windows) {
             refused.push("AppData/Roaming/Microsoft/Windows/Start Menu/Programs/Startup");
@@ -499,7 +541,11 @@ mod tests {
         // The real rules cover the system-wide autostart folders too.
         let real = ExportDirRules::for_data_dir(tmp.path());
         if cfg!(target_os = "macos") {
-            assert!(real.forbidden_subtrees.iter().any(|p| p == Path::new("/Library/LaunchDaemons")));
+            assert!(
+                real.forbidden_subtrees
+                    .iter()
+                    .any(|p| p == Path::new("/Library/LaunchDaemons"))
+            );
         }
     }
 

@@ -19,8 +19,10 @@ import {
   type IndexingProgress,
   type MailboxInfo,
   type MessageDetail,
+  type MessageSummary,
   type SearchResponse,
   type SortOrder,
+  type Statistics,
   type Suggestion,
 } from "./types";
 
@@ -40,6 +42,9 @@ export const tauriApi: Api = {
   openAttachment: (mailboxId, id, attachmentIndex) =>
     invoke<void>("open_attachment", { mailboxId, id, attachmentIndex }),
   suggestSenders: (mailboxId, prefix) => invoke<Suggestion[]>("suggest_senders", { mailboxId, prefix }),
+  getStatistics: (mailboxId, query, groupBy, limit) =>
+    invoke<Statistics>("get_statistics", { mailboxId, query, groupBy, limit }),
+  searchSimilar: (mailboxId, id, limit) => invoke<MessageSummary[]>("search_similar", { mailboxId, id, limit }),
 
   async pickMailFiles() {
     const result = await open({ multiple: true, directory: false, filters: mailFileFilters() });

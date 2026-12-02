@@ -18,8 +18,9 @@ faq:
       Changes, Fixes et Good to know. Le fichier est rédigé en anglais.
   - q: Quelle est la dernière version de Mbox Viewer ?
     a: >-
-      La dernière version est la 0.5.1. Elle a été publiée le 2 décembre 2026. Elle ajoute des
-      paquets Linux et une ligne de commande en lecture seule, et cette documentation la décrit.
+      La dernière version est la 0.6.0. Elle a été publiée le 2 décembre 2026. Elle cherche dans les
+      pièces jointes, ajoute un panneau de facettes et les messages similaires, et donne cinq
+      nouveaux outils aux agents IA. Cette documentation la décrit.
   - q: Mbox Viewer me prévient-il quand une mise à jour sort ?
     a: >-
       Non. L'application ne vérifie pas les mises à jour et n'ouvre aucune connexion réseau
@@ -44,6 +45,11 @@ faq:
       nouveau depuis **Paramètres › Serveur MCP (agents IA)**, puis ouvrez le nouveau fichier. Si
       Claude Desktop redemande le jeton, cliquez sur **Copier le jeton** dans Mbox Viewer et
       collez-le.
+  - q: Quelle version a ajouté la recherche dans les pièces jointes ?
+    a: >-
+      C'est la version 0.6.0. L'application indexe le texte des pièces jointes PDF, Office,
+      OpenDocument, RTF, texte, HTML et `.eml`, et chaque boîte mail est donc réindexée une fois après la
+      mise à jour.
   - q: Quelle version a ajouté Linux et la ligne de commande ?
     a: >-
       C'est la version 0.5.1. Chaque version publiée propose désormais une AppImage et un paquet
@@ -57,7 +63,8 @@ faq:
   - q: Quelle version a ajouté le serveur MCP pour les agents IA ?
     a: >-
       C'est la version 0.4.0. Depuis, Claude Desktop, Claude Code, Cursor et les autres clients MCP
-      peuvent chercher dans les boîtes mail que vous partagez grâce à 13 outils.
+      peuvent chercher dans les boîtes mail que vous partagez. Le serveur comptait alors 13 outils,
+      et il en compte 18 depuis la version 0.6.0.
   - q: Quelle version a ajouté l'interface en français ?
     a: >-
       C'est la version 0.3.0, qui a introduit le choix de la langue entre l'anglais et le
@@ -68,7 +75,7 @@ Le journal des modifications de Mbox Viewer est le fichier
 [CHANGELOG.md](https://github.com/baptgb/mbox-viewer/blob/main/CHANGELOG.md) du dépôt GitHub. Il
 est rédigé en anglais. La [page des versions](https://github.com/baptgb/mbox-viewer/releases) propose
 les installateurs de chaque version. Cette page résume les versions publiées et explique comment
-suivre et installer les suivantes. La documentation décrit la version 0.5.1.
+suivre et installer les suivantes. La documentation décrit la version 0.6.0.
 
 ## Où trouver le journal des modifications et les téléchargements ?
 
@@ -81,6 +88,7 @@ suivre et installer les suivantes. La documentation décrit la version 0.5.1.
 
 | Version | Date | Principaux changements |
 |---|---|---|
+| 0.6.0 | 2 décembre 2026 | La recherche lit le texte des pièces jointes PDF, Office, OpenDocument, RTF, texte et HTML, et le nouvel opérateur `attachment:` cherche seulement dans ce texte. Un panneau de facettes compte les expéditeurs, les mois et les libellés, et le volet de lecture liste les messages similaires. Le serveur MCP gagne cinq outils, trois prompts et deux ressources, et la ligne de commande sait compter, comparer et exporter des messages. Les index existants sont reconstruits une fois. |
 | 0.5.1 | 2 décembre 2026 | Linux rejoint macOS et Windows avec une AppImage et un paquet `.deb`. Une [ligne de commande](/docs/about/command-line) en lecture seule liste les boîtes mail indexées, y cherche et affiche messages, fils, libellés, tags et dossiers, en texte ou en JSON. |
 | 0.5.0 | 2 décembre 2026 | L'application ouvre les fichiers `.eml`, les fichiers `.emlx` d'Apple Mail et les dossiers qui en contiennent. Elle les importe dans une copie mbox rangée dans son dossier de données, puis indexe cette copie. |
 | 0.4.1 | 2 décembre 2026 | Les Paramètres exportent une extension Claude Desktop sous forme de paquet `.mcpb`. Chaque version publiée joint un paquet pour macOS et un pour Windows. |

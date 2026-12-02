@@ -13,13 +13,13 @@ use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
 use tauri_plugin_opener::OpenerExt;
 
 use crate::annotations::AnnotationsView;
-use crate::settings::Settings;
-use crate::mcp::McpConfigSnippets;
 use crate::error::{AppError, Result};
 use crate::index::indexer::IndexingProgress;
-use crate::index::{MessageSummary, SearchResponse, SortOrder, Suggestion};
+use crate::index::{GroupBy, MessageSummary, SearchResponse, SortOrder, Stats, Suggestion};
 use crate::locale::Lang;
 use crate::mbox::{Address, Attachment, Header};
+use crate::mcp::McpConfigSnippets;
+use crate::settings::Settings;
 use crate::state::{AppState, Emitter, MailboxInfo};
 
 /// `indexing-progress` event (payload `IndexingProgress`).
@@ -117,7 +117,11 @@ impl PendingOpenFiles {
 }
 
 /// Emits `open-files` (pending paths if the frontend is not listening yet).
-pub fn queue_open_files<R: Runtime>(app: &AppHandle<R>, pending: &PendingOpenFiles, paths: &[PathBuf]) {
+pub fn queue_open_files<R: Runtime>(
+    app: &AppHandle<R>,
+    pending: &PendingOpenFiles,
+    paths: &[PathBuf],
+) {
     let payload: Vec<String> = paths
         .iter()
         .map(|p| p.to_string_lossy().into_owned())
@@ -153,7 +157,11 @@ fn emitter_for<R: Runtime>(app: &AppHandle<R>) -> Arc<dyn Emitter> {
 
 /// Registers the mailbox and starts indexing if needed. Returns the immediate state.
 #[tauri::command]
-pub async fn open_mailbox(app: AppHandle, state: State<'_, AppState>, path: String) -> Result<MailboxInfo> {
+pub async fn open_mailbox(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    path: String,
+) -> Result<MailboxInfo> {
     let state = state.inner().clone();
     let emitter = emitter_for(&app);
     blocking(move || state.open_mailbox(Path::new(&path), emitter)).await
@@ -162,7 +170,11 @@ pub async fn open_mailbox(app: AppHandle, state: State<'_, AppState>, path: Stri
 /// Opens several `.eml` / `.emlx` files as ONE mailbox named after their common parent folder
 /// (`AppState::open_messages`). Returns the immediate state.
 #[tauri::command]
-pub async fn open_messages(app: AppHandle, state: State<'_, AppState>, paths: Vec<String>) -> Result<MailboxInfo> {
+pub async fn open_messages(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    paths: Vec<String>,
+) -> Result<MailboxInfo> {
     let state = state.inner().clone();
     let emitter = emitter_for(&app);
     let paths: Vec<std::path::PathBuf> = paths.into_iter().map(std::path::PathBuf::from).collect();
@@ -193,7 +205,11 @@ pub async fn remove_mailbox(state: State<'_, AppState>, mailbox_id: String) -> R
 }
 
 #[tauri::command]
-pub async fn reindex_mailbox(app: AppHandle, state: State<'_, AppState>, mailbox_id: String) -> Result<MailboxInfo> {
+pub async fn reindex_mailbox(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    mailbox_id: String,
+) -> Result<MailboxInfo> {
     let state = state.inner().clone();
     let emitter = emitter_for(&app);
     blocking(move || state.reindex(&mailbox_id, emitter)).await
@@ -217,15 +233,48 @@ pub async fn search(
     blocking(move || state.search(&mailbox_id, &query, offset, limit, sort)).await
 }
 
+/// Message counts of the results of `query` grouped by `group_by` (v0.6, facets panel).
 #[tauri::command]
-pub async fn get_message(state: State<'_, AppState>, mailbox_id: String, id: u64) -> Result<MessageDetail> {
+pub async fn get_statistics(
+    state: State<'_, AppState>,
+    mailbox_id: String,
+    query: String,
+    group_by: GroupBy,
+    limit: usize,
+) -> Result<Stats> {
+    let state = state.inner().clone();
+    blocking(move || state.statistics(&mailbox_id, &query, group_by, limit)).await
+}
+
+/// Messages similar to `id`, best first, decorated like search results (v0.6, reading pane).
+#[tauri::command]
+pub async fn search_similar(
+    state: State<'_, AppState>,
+    mailbox_id: String,
+    id: u64,
+    limit: usize,
+) -> Result<Vec<MessageSummary>> {
+    let state = state.inner().clone();
+    blocking(move || state.similar(&mailbox_id, id, limit)).await
+}
+
+#[tauri::command]
+pub async fn get_message(
+    state: State<'_, AppState>,
+    mailbox_id: String,
+    id: u64,
+) -> Result<MessageDetail> {
     let state = state.inner().clone();
     blocking(move || state.get_message(&mailbox_id, id)).await
 }
 
 /// Raw source of the message (UTF-8 lossy), envelope included.
 #[tauri::command]
-pub async fn get_raw_message(state: State<'_, AppState>, mailbox_id: String, id: u64) -> Result<String> {
+pub async fn get_raw_message(
+    state: State<'_, AppState>,
+    mailbox_id: String,
+    id: u64,
+) -> Result<String> {
     let state = state.inner().clone();
     blocking(move || state.raw_message(&mailbox_id, id)).await
 }
@@ -314,7 +363,11 @@ pub async fn open_attachment(
 
 /// Asks for confirmation before opening a risky file, modal dialog for `parent` (blocking
 /// call: outside the main thread only).
-fn confirm_risky_open<R: Runtime>(app: &AppHandle<R>, parent: &WebviewWindow<R>, name: &str) -> bool {
+fn confirm_risky_open<R: Runtime>(
+    app: &AppHandle<R>,
+    parent: &WebviewWindow<R>,
+    name: &str,
+) -> bool {
     let (title, message, open, cancel) = if crate::locale::current(app) == Lang::Fr {
         (
             "Ouvrir la pièce jointe ?",
@@ -349,7 +402,11 @@ fn confirm_risky_open<R: Runtime>(app: &AppHandle<R>, parent: &WebviewWindow<R>,
 }
 
 #[tauri::command]
-pub async fn suggest_senders(state: State<'_, AppState>, mailbox_id: String, prefix: String) -> Result<Vec<Suggestion>> {
+pub async fn suggest_senders(
+    state: State<'_, AppState>,
+    mailbox_id: String,
+    prefix: String,
+) -> Result<Vec<Suggestion>> {
     let state = state.inner().clone();
     blocking(move || state.suggest(&mailbox_id, &prefix)).await
 }
@@ -363,7 +420,10 @@ mod tests {
         let pending = PendingOpenFiles::default();
         assert_eq!(pending.push(vec!["/a.mbox".into()]), None);
         assert_eq!(pending.push(vec!["/b.mbox".into(), "/a.mbox".into()]), None);
-        assert_eq!(pending.mark_ready(), vec!["/a.mbox".to_string(), "/b.mbox".to_string()]);
+        assert_eq!(
+            pending.mark_ready(),
+            vec!["/a.mbox".to_string(), "/b.mbox".to_string()]
+        );
         // Then: immediate emission, nothing pending any more.
         assert_eq!(
             pending.push(vec!["/c.mbox".into()]),
@@ -378,13 +438,21 @@ mod tests {
 // Every mutation returns the updated view.
 
 #[tauri::command]
-pub async fn get_annotations(state: State<'_, AppState>, mailbox_id: String) -> Result<AnnotationsView> {
+pub async fn get_annotations(
+    state: State<'_, AppState>,
+    mailbox_id: String,
+) -> Result<AnnotationsView> {
     let state = state.inner().clone();
     blocking(move || state.get_annotations(&mailbox_id)).await
 }
 
 #[tauri::command]
-pub async fn create_tag(state: State<'_, AppState>, mailbox_id: String, name: String, color: u8) -> Result<AnnotationsView> {
+pub async fn create_tag(
+    state: State<'_, AppState>,
+    mailbox_id: String,
+    name: String,
+    color: u8,
+) -> Result<AnnotationsView> {
     let state = state.inner().clone();
     blocking(move || state.create_tag(&mailbox_id, &name, color)).await
 }
@@ -402,7 +470,11 @@ pub async fn update_tag(
 }
 
 #[tauri::command]
-pub async fn delete_tag(state: State<'_, AppState>, mailbox_id: String, tag_id: String) -> Result<AnnotationsView> {
+pub async fn delete_tag(
+    state: State<'_, AppState>,
+    mailbox_id: String,
+    tag_id: String,
+) -> Result<AnnotationsView> {
     let state = state.inner().clone();
     blocking(move || state.delete_tag(&mailbox_id, &tag_id)).await
 }
@@ -430,7 +502,11 @@ pub async fn rename_folder(
 }
 
 #[tauri::command]
-pub async fn delete_folder(state: State<'_, AppState>, mailbox_id: String, folder_id: String) -> Result<AnnotationsView> {
+pub async fn delete_folder(
+    state: State<'_, AppState>,
+    mailbox_id: String,
+    folder_id: String,
+) -> Result<AnnotationsView> {
     let state = state.inner().clone();
     blocking(move || state.delete_folder(&mailbox_id, &folder_id)).await
 }
@@ -493,7 +569,11 @@ pub async fn get_settings(state: State<'_, AppState>) -> Result<Settings> {
 /// Persists the settings, rebuilds the native menu in the new language and returns the stored value.
 /// The native dialogs follow the new language from the next one opened ([`crate::locale::current`]).
 #[tauri::command]
-pub async fn set_settings(app: AppHandle, state: State<'_, AppState>, settings: Settings) -> Result<Settings> {
+pub async fn set_settings(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    settings: Settings,
+) -> Result<Settings> {
     let state = state.inner().clone();
     let stored = blocking(move || state.set_settings(settings)).await?;
     // The settings are stored: a menu that cannot be rebuilt is not a failure of the command.
@@ -573,7 +653,9 @@ pub async fn export_mcp_bundle(
     }
     blocking(move || {
         let exe = crate::mcp::snippets::client_executable()?;
-        if let Some(refused) = bundle::location_error(&exe, crate::mcp::snippets::Platform::current()) {
+        if let Some(refused) =
+            bundle::location_error(&exe, crate::mcp::snippets::Platform::current())
+        {
             return Err(refused);
         }
         let Some(dest) = ask_bundle_path(&app, &window) else {
@@ -601,8 +683,14 @@ fn ask_bundle_path<R: Runtime>(app: &AppHandle<R>, parent: &WebviewWindow<R>) ->
     use crate::mcp::bundle::{DEFAULT_FILE_NAME, FILE_EXTENSION};
 
     let (title, filter) = match crate::locale::current(app) {
-        Lang::Fr => ("Exporter l'extension Claude Desktop", "Extension Claude Desktop"),
-        Lang::En => ("Export the Claude Desktop extension", "Claude Desktop extension"),
+        Lang::Fr => (
+            "Exporter l'extension Claude Desktop",
+            "Extension Claude Desktop",
+        ),
+        Lang::En => (
+            "Export the Claude Desktop extension",
+            "Claude Desktop extension",
+        ),
     };
     let mut dialog = app
         .dialog()

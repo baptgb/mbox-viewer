@@ -127,7 +127,7 @@
       "name": "Does Mbox Viewer search inside the attachments?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "No. Mbox Viewer indexes the names of the attachments and leaves their content out. A word that appears only inside a PDF or a spreadsheet will not match."
+        "text": "Yes. Since version 0.6.0, Mbox Viewer indexes the text of PDF, Office, OpenDocument, RTF, text, HTML and .eml attachments, and attachment: searches that text only. Images and scanned pages add no text."
       }
     },
     {
@@ -225,6 +225,8 @@
         <li><a href="../../docs/search/dates-sizes-attachments.html">Dates, sizes and attachments</a></li>
         <li><a href="../../docs/search/labels.html">Gmail labels and system labels</a></li>
         <li><a href="../../docs/search/save-a-search-as-a-folder.html">Save a search as a folder</a></li>
+        <li><a href="../../docs/search/attachments-content.html">Search inside attachments</a></li>
+        <li><a href="../../docs/search/statistics-and-facets.html">Statistics and facets</a></li>
       </ul>
     </div>
     <div class="doc-nav-section">
@@ -243,6 +245,7 @@
         <li><a href="../../docs/reading/attachments.html" aria-current="page">Open and save attachments</a></li>
         <li><a href="../../docs/reading/threads.html">Conversations and threads</a></li>
         <li><a href="../../docs/reading/addresses-and-links.html">Copy addresses and open links</a></li>
+        <li><a href="../../docs/reading/similar-messages.html">Similar messages</a></li>
       </ul>
     </div>
     <div class="doc-nav-section">
@@ -393,7 +396,7 @@ dialog:</p>
 <li>a part without a name gets a name like <code>attachment-1.pdf</code>, and the extension matches its type.</li>
 </ul>
 <h2 id="how-do-i-find-messages-with-attachments">How do I find messages with attachments?</h2>
-<p>The search language has two operators for attachments.</p>
+<p>The search language has three operators for attachments.</p>
 <div class="table-scroll doc-table" tabindex="0" role="region" aria-label="Query, What it finds">
 <table>
 <thead>
@@ -415,15 +418,19 @@ dialog:</p>
 <td>Messages with an attachment whose name contains the word <code>invoice</code></td>
 </tr>
 <tr>
+<td><code>attachment:&quot;purchase order&quot;</code></td>
+<td>Messages with an attachment whose text contains that phrase</td>
+</tr>
+<tr>
 <td><code>has:attachment larger:5M</code></td>
 <td>Messages that have an attachment and weigh more than 5 MiB in total (headers, body and encoded attachments)</td>
 </tr>
 </tbody></table>
 </div>
 <p>In the advanced search form, opened with the chevron of the search bar, the <strong>Has attachment</strong>
-checkbox adds <code>has:attachment</code> for you. Plain search words also match attachment names. Mbox
-Viewer does not index the content of the files, so a word that appears only inside a PDF will not
-match.</p>
+checkbox adds <code>has:attachment</code> for you. Plain search words also match attachment names and the text
+of PDF, Office, OpenDocument, RTF, text and HTML attachments.
+<a href="../../docs/search/attachments-content.html">Search inside attachments</a> lists the formats and the limits.</p>
 <h2 id="what-about-very-large-messages">What about very large messages?</h2>
 <p>Mbox Viewer parses the first 64 MiB of a message to show it. Attachments are listed over the whole
 message when it is 256 MiB or smaller, and from its first 64 MiB when it is larger. For a message
@@ -452,7 +459,7 @@ write one attachment into the <strong>Export directory for attachments</strong> 
       </details>
       <details>
         <summary>Does Mbox Viewer search inside the attachments?</summary>
-        <div class="faq-answer"><p>No. Mbox Viewer indexes the names of the attachments and leaves their content out. A word that appears only inside a PDF or a spreadsheet will not match.</p></div>
+        <div class="faq-answer"><p>Yes. Since version 0.6.0, Mbox Viewer indexes the text of PDF, Office, OpenDocument, RTF, text, HTML and <code>.eml</code> attachments, and <code>attachment:</code> searches that text only. Images and scanned pages add no text.</p></div>
       </details>
       <details>
         <summary>Why does Mbox Viewer refuse to open an attachment?</summary>
@@ -500,7 +507,7 @@ write one attachment into the <strong>Export directory for attachments</strong> 
       <li><a href="https://github.com/baptgb/mbox-viewer/blob/main/LICENSE">MIT license</a></li>
       <li><a href="../../fr/docs/reading/attachments.html" hreflang="fr" lang="fr">Version française</a></li>
     </ul>
-    <p>Mbox Viewer <span data-version>0.5.1</span> is free and open source.</p>
+    <p>Mbox Viewer <span data-version>0.6.0</span> is free and open source.</p>
   </div>
 </footer>
 <script src="../../docs/docs.js" defer></script>

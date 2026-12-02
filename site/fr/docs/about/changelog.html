@@ -111,7 +111,7 @@
       "name": "Quelle est la dernière version de Mbox Viewer ?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "La dernière version est la 0.5.1. Elle a été publiée le 2 décembre 2026. Elle ajoute des paquets Linux et une ligne de commande en lecture seule, et cette documentation la décrit."
+        "text": "La dernière version est la 0.6.0. Elle a été publiée le 2 décembre 2026. Elle cherche dans les pièces jointes, ajoute un panneau de facettes et les messages similaires, et donne cinq nouveaux outils aux agents IA. Cette documentation la décrit."
       }
     },
     {
@@ -156,6 +156,14 @@
     },
     {
       "@type": "Question",
+      "name": "Quelle version a ajouté la recherche dans les pièces jointes ?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "C'est la version 0.6.0. L'application indexe le texte des pièces jointes PDF, Office, OpenDocument, RTF, texte, HTML et .eml, et chaque boîte mail est donc réindexée une fois après la mise à jour."
+      }
+    },
+    {
+      "@type": "Question",
       "name": "Quelle version a ajouté Linux et la ligne de commande ?",
       "acceptedAnswer": {
         "@type": "Answer",
@@ -175,7 +183,7 @@
       "name": "Quelle version a ajouté le serveur MCP pour les agents IA ?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "C'est la version 0.4.0. Depuis, Claude Desktop, Claude Code, Cursor et les autres clients MCP peuvent chercher dans les boîtes mail que vous partagez grâce à 13 outils."
+        "text": "C'est la version 0.4.0. Depuis, Claude Desktop, Claude Code, Cursor et les autres clients MCP peuvent chercher dans les boîtes mail que vous partagez. Le serveur comptait alors 13 outils, et il en compte 18 depuis la version 0.6.0."
       }
     },
     {
@@ -241,6 +249,8 @@
         <li><a href="../../../fr/docs/search/dates-sizes-attachments.html">Dates, tailles et pièces jointes</a></li>
         <li><a href="../../../fr/docs/search/labels.html">Libellés Gmail et libellés système</a></li>
         <li><a href="../../../fr/docs/search/save-a-search-as-a-folder.html">Enregistrer une recherche dans un dossier</a></li>
+        <li><a href="../../../fr/docs/search/attachments-content.html">Chercher dans les pièces jointes</a></li>
+        <li><a href="../../../fr/docs/search/statistics-and-facets.html">Statistiques et facettes</a></li>
       </ul>
     </div>
     <div class="doc-nav-section">
@@ -259,6 +269,7 @@
         <li><a href="../../../fr/docs/reading/attachments.html">Pièces jointes</a></li>
         <li><a href="../../../fr/docs/reading/threads.html">Conversations et fils de discussion</a></li>
         <li><a href="../../../fr/docs/reading/addresses-and-links.html">Copier les adresses et ouvrir les liens</a></li>
+        <li><a href="../../../fr/docs/reading/similar-messages.html">Messages similaires</a></li>
       </ul>
     </div>
     <div class="doc-nav-section">
@@ -314,7 +325,7 @@
 <a href="https://github.com/baptgb/mbox-viewer/blob/main/CHANGELOG.md">CHANGELOG.md</a> du dépôt GitHub. Il
 est rédigé en anglais. La <a href="https://github.com/baptgb/mbox-viewer/releases">page des versions</a> propose
 les installateurs de chaque version. Cette page résume les versions publiées et explique comment
-suivre et installer les suivantes. La documentation décrit la version 0.5.1.</p>
+suivre et installer les suivantes. La documentation décrit la version 0.6.0.</p>
 <h2 id="ou-trouver-le-journal-des-modifications-et-les-telechargements">Où trouver le journal des modifications et les téléchargements ?</h2>
 <div class="table-scroll doc-table" tabindex="0" role="region" aria-label="Ressource, Adresse, Contenu">
 <table>
@@ -348,6 +359,11 @@ suivre et installer les suivantes. La documentation décrit la version 0.5.1.</p
 </tr>
 </thead>
 <tbody><tr>
+<td>0.6.0</td>
+<td>2 décembre 2026</td>
+<td>La recherche lit le texte des pièces jointes PDF, Office, OpenDocument, RTF, texte et HTML, et le nouvel opérateur <code>attachment:</code> cherche seulement dans ce texte. Un panneau de facettes compte les expéditeurs, les mois et les libellés, et le volet de lecture liste les messages similaires. Le serveur MCP gagne cinq outils, trois prompts et deux ressources, et la ligne de commande sait compter, comparer et exporter des messages. Les index existants sont reconstruits une fois.</td>
+</tr>
+<tr>
 <td>0.5.1</td>
 <td>2 décembre 2026</td>
 <td>Linux rejoint macOS et Windows avec une AppImage et un paquet <code>.deb</code>. Une <a href="../../../fr/docs/about/command-line.html">ligne de commande</a> en lecture seule liste les boîtes mail indexées, y cherche et affiche messages, fils, libellés, tags et dossiers, en texte ou en JSON.</td>
@@ -421,7 +437,7 @@ donne les chemins sur macOS, sur Windows et sous Linux.</p>
       </details>
       <details>
         <summary>Quelle est la dernière version de Mbox Viewer ?</summary>
-        <div class="faq-answer"><p>La dernière version est la 0.5.1. Elle a été publiée le 2 décembre 2026. Elle ajoute des paquets Linux et une ligne de commande en lecture seule, et cette documentation la décrit.</p></div>
+        <div class="faq-answer"><p>La dernière version est la 0.6.0. Elle a été publiée le 2 décembre 2026. Elle cherche dans les pièces jointes, ajoute un panneau de facettes et les messages similaires, et donne cinq nouveaux outils aux agents IA. Cette documentation la décrit.</p></div>
       </details>
       <details>
         <summary>Mbox Viewer me prévient-il quand une mise à jour sort ?</summary>
@@ -444,6 +460,10 @@ donne les chemins sur macOS, sur Windows et sous Linux.</p>
         <div class="faq-answer"><p>Oui. Le paquet <code>.mcpb</code> contient une copie de l&#39;exécutable de l&#39;application. Exportez-le de nouveau depuis <strong>Paramètres › Serveur MCP (agents IA)</strong>, puis ouvrez le nouveau fichier. Si Claude Desktop redemande le jeton, cliquez sur <strong>Copier le jeton</strong> dans Mbox Viewer et collez-le.</p></div>
       </details>
       <details>
+        <summary>Quelle version a ajouté la recherche dans les pièces jointes ?</summary>
+        <div class="faq-answer"><p>C&#39;est la version 0.6.0. L&#39;application indexe le texte des pièces jointes PDF, Office, OpenDocument, RTF, texte, HTML et <code>.eml</code>, et chaque boîte mail est donc réindexée une fois après la mise à jour.</p></div>
+      </details>
+      <details>
         <summary>Quelle version a ajouté Linux et la ligne de commande ?</summary>
         <div class="faq-answer"><p>C&#39;est la version 0.5.1. Chaque version publiée propose désormais une AppImage et un paquet <code>.deb</code> pour Linux x86_64, et l&#39;exécutable liste les boîtes mail indexées et y cherche depuis un terminal.</p></div>
       </details>
@@ -453,7 +473,7 @@ donne les chemins sur macOS, sur Windows et sous Linux.</p>
       </details>
       <details>
         <summary>Quelle version a ajouté le serveur MCP pour les agents IA ?</summary>
-        <div class="faq-answer"><p>C&#39;est la version 0.4.0. Depuis, Claude Desktop, Claude Code, Cursor et les autres clients MCP peuvent chercher dans les boîtes mail que vous partagez grâce à 13 outils.</p></div>
+        <div class="faq-answer"><p>C&#39;est la version 0.4.0. Depuis, Claude Desktop, Claude Code, Cursor et les autres clients MCP peuvent chercher dans les boîtes mail que vous partagez. Le serveur comptait alors 13 outils, et il en compte 18 depuis la version 0.6.0.</p></div>
       </details>
       <details>
         <summary>Quelle version a ajouté l'interface en français ?</summary>
@@ -468,7 +488,7 @@ donne les chemins sur macOS, sur Windows et sous Linux.</p>
         <li><a href="../../../fr/docs/getting-started/install-windows.html">Installer Mbox Viewer sur Windows</a><span>Installez Mbox Viewer sur Windows 10 ou 11 (x64) sans droits d'administrateur et passez l'alerte SmartScreen que déclenche l'installateur non signé.</span></li>
         <li><a href="../../../fr/docs/getting-started/install-linux.html">Installer Mbox Viewer sur Linux</a><span>Installez Mbox Viewer sur Linux (x86_64) avec l'AppImage ou le paquet .deb, rendez l'AppImage exécutable et trouvez où l'application range ses données.</span></li>
         <li><a href="../../../fr/docs/getting-started/where-your-data-lives.html">Où sont stockées vos données</a><span>Mbox Viewer range ses index, ses imports et ses tags dans un dossier et ses journaux dans un autre. Cette page dit où ils sont sur macOS, Windows et Linux.</span></li>
-        <li><a href="../../../fr/docs/about/limits.html">Limites et problèmes connus</a><span>Cette page réunit les limites de taille de Mbox Viewer 0.5.1 et les problèmes connus sur macOS, sur Windows et avec les agents IA.</span></li>
+        <li><a href="../../../fr/docs/about/limits.html">Limites et problèmes connus</a><span>Cette page réunit les limites de taille de Mbox Viewer 0.6.0 et les problèmes connus sur macOS, sur Windows et avec les agents IA.</span></li>
       </ul>
     </section>
     <footer class="doc-meta">
@@ -488,7 +508,7 @@ donne les chemins sur macOS, sur Windows et sous Linux.</p>
       <li><a href="https://github.com/baptgb/mbox-viewer/blob/main/LICENSE">Licence MIT</a></li>
       <li><a href="../../../docs/about/changelog.html" hreflang="en" lang="en">English version</a></li>
     </ul>
-    <p>Mbox Viewer <span data-version>0.5.1</span> est gratuit et open source.</p>
+    <p>Mbox Viewer <span data-version>0.6.0</span> est gratuit et open source.</p>
   </div>
 </footer>
 <script src="../../../docs/docs.js" defer></script>

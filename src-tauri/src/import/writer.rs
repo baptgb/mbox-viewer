@@ -19,7 +19,9 @@ use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
-use super::{MailboxKind, SourceFile, is_header_field, looks_like_message, message_kind, parse_byte_count};
+use super::{
+    MailboxKind, SourceFile, is_header_field, looks_like_message, message_kind, parse_byte_count,
+};
 use crate::error::{AppError, Result};
 
 /// Bytes of the header block kept to build the envelope; beyond it, the rest is streamed.
@@ -128,7 +130,10 @@ pub(super) fn write_import_every(
         tracker.maybe_report();
     }
     tracker.report();
-    let file = out.into_inner().into_inner().map_err(|e| AppError::Io(e.into_error()))?;
+    let file = out
+        .into_inner()
+        .into_inner()
+        .map_err(|e| AppError::Io(e.into_error()))?;
     file.sync_all()?;
     Ok(outcome)
 }
@@ -191,7 +196,12 @@ fn append_message<W: Write>(
 ) -> std::result::Result<Appended, Failure> {
     let mut file = std::fs::File::open(path).map_err(|e| Failure::Read(e, false))?;
     if kind != MailboxKind::Emlx {
-        return append_stream(out, BufReader::with_capacity(READ_BUFFER, file), mtime, tracker);
+        return append_stream(
+            out,
+            BufReader::with_capacity(READ_BUFFER, file),
+            mtime,
+            tracker,
+        );
     }
     let Some(bounds) = emlx_bounds(&mut file).map_err(|e| Failure::Read(e, false))? else {
         return Ok(Appended::NotAMessage);
@@ -225,7 +235,11 @@ fn emlx_bounds(file: &mut std::fs::File) -> std::io::Result<Option<EmlxBounds>> 
     let Some(eol) = memchr::memchr(b'\n', &head) else {
         return Ok(None);
     };
-    let Some(count) = head.get(..eol).and_then(parse_byte_count).filter(|c| *c > 0) else {
+    let Some(count) = head
+        .get(..eol)
+        .and_then(parse_byte_count)
+        .filter(|c| *c > 0)
+    else {
         return Ok(None);
     };
     let start = eol as u64 + 1;
@@ -233,15 +247,23 @@ fn emlx_bounds(file: &mut std::fs::File) -> std::io::Result<Option<EmlxBounds>> 
     if count <= available {
         let end = start + count;
         if end == len || starts_with_plist(&read_at(file, end, 64)?) {
-            return Ok(Some(EmlxBounds { start, end, count_ok: true }));
+            return Ok(Some(EmlxBounds {
+                start,
+                end,
+                count_ok: true,
+            }));
         }
     }
     let window_start = len.saturating_sub(PLIST_SEARCH_BYTES).max(start);
     let window_len = usize::try_from(len - window_start).unwrap_or(usize::MAX);
     let window = read_at(file, window_start, window_len)?;
-    let end = memchr::memmem::rfind(&window, b"\n<?xml")
-        .map_or(len, |pos| window_start + pos as u64 + 1);
-    Ok(Some(EmlxBounds { start, end, count_ok: false }))
+    let end =
+        memchr::memmem::rfind(&window, b"\n<?xml").map_or(len, |pos| window_start + pos as u64 + 1);
+    Ok(Some(EmlxBounds {
+        start,
+        end,
+        count_ok: false,
+    }))
 }
 
 /// Does `bytes` start with `<?xml`, after blank space?
@@ -337,7 +359,9 @@ fn envelope_line(head: &[u8], mtime: i64) -> String {
         .iter()
         .filter_map(|a| a.address.as_deref())
         .find_map(envelope_sender);
-    let sender = return_path.or(from).unwrap_or_else(|| DEFAULT_SENDER.to_string());
+    let sender = return_path
+        .or(from)
+        .unwrap_or_else(|| DEFAULT_SENDER.to_string());
     let date = parsed
         .date
         .and_then(asctime)
@@ -357,7 +381,9 @@ fn envelope_sender(value: &str) -> Option<String> {
         .trim();
     let valid = !value.is_empty()
         && value.len() <= MAX_SENDER_LEN
-        && value.bytes().all(|b| b.is_ascii_graphic() && b != b'<' && b != b'>' && b != b'"');
+        && value
+            .bytes()
+            .all(|b| b.is_ascii_graphic() && b != b'<' && b != b'>' && b != b'"');
     valid.then(|| value.to_string())
 }
 

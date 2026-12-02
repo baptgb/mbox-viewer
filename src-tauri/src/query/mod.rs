@@ -22,7 +22,8 @@ mod tests;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum TextField {
-    /// Free text: subject, sender, recipients, body, attachment names.
+    /// Free text: subject, sender, recipients, body, attachment names, and (with a low boost)
+    /// the text extracted from the attachments.
     Any,
     From,
     To,
@@ -32,6 +33,8 @@ pub enum TextField {
     Body,
     Filename,
     Label,
+    /// `attachment:`: text extracted from the attachments (PDF, Office, OpenDocument, text…).
+    Attachment,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

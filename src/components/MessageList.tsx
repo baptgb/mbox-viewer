@@ -12,6 +12,7 @@ import { useStore } from "../store";
 import { Highlighted } from "./Highlighted";
 import { TagDots } from "./AnnotationBits";
 import { ContextMenu, type MenuEntry } from "./ContextMenu";
+import { FacetChips, FacetsPanel, FacetsToggle } from "./FacetsPanel";
 import { ChevronDownIcon, CloseIcon, FolderIcon, FolderPlusIcon, PaperclipIcon, StarIcon } from "./Icons";
 import { LabelChips } from "./LabelChips";
 import { SearchWarnings } from "./SearchBar";
@@ -100,6 +101,12 @@ const Row = memo(function Row({ m, selected, opened, terms, now, locale, start, 
         <span className="row-flag" />
         <span className="row-text">
           <LabelChips labels={m.labels} />
+          {m.attachment_match === true && (
+            <span className="row-att-match" title={t("list.attachmentMatchTitle")} data-testid="attachment-match">
+              <PaperclipIcon size={11} />
+              {t("list.attachmentMatch")}
+            </span>
+          )}
           <span className="row-subject">
             <Highlighted segments={subjectSegs} />
           </span>
@@ -203,6 +210,7 @@ function ListHeader() {
       {status === "ready" && selectedCount <= 1 && <span className="list-took">{t("list.took", { ms: tookMs })}</span>}
       <span className="list-head-spacer" />
       {activeQuery && status === "ready" && total > 0 && <SaveToFolder />}
+      {(status === "ready" || status === "loading") && <FacetsToggle />}
       <label className="list-sort">
         <span>{t("list.sort")}</span>
         <select value={sort} onChange={(e) => setSort(e.target.value as SortOrder)} data-testid="sort-select">
@@ -536,6 +544,8 @@ export function MessageList() {
   return (
     <section className="list" aria-label={t("list.label")}>
       <ListHeader />
+      <FacetsPanel />
+      <FacetChips />
       <SearchWarnings />
       {body}
       {menu && <RowMenu x={menu.x} y={menu.y} rowId={menu.rowId} ids={menu.ids} onClose={() => setMenu(null)} />}

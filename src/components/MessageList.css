@@ -273,3 +273,20 @@
     display: none;
   }
 }
+
+/* Search match found only in the text of an attachment (v0.6). */
+.row-att-match {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex: none;
+  margin-right: 6px;
+  padding: 0 6px;
+  border-radius: var(--radius-pill);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: var(--fs-xs);
+  font-weight: 500;
+  line-height: 16px;
+  vertical-align: 1px;
+}

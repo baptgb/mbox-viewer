@@ -9,7 +9,7 @@
 //!   and the index metadata; the server never writes `settings.json` or `mailboxes.json`, never
 //!   takes the instance lock, never migrates or cleans up. Only explicit write tools touch the
 //!   annotation files (cross-process lock protocol of [`crate::annotations`]) and only
-//!   `save_attachment` writes into the user-chosen export directory.
+//!   `save_attachment` and `export_messages` write into the user-chosen export directory.
 //! - The policy (`settings.json`) and the registry are reread on every request: revocation takes
 //!   effect on the next call (a read already running when access is revoked still completes;
 //!   writes recheck the policy under the annotations lock right before mutating).
@@ -21,10 +21,13 @@
 pub mod audit;
 pub mod bundle;
 pub mod catalog;
+pub mod export_tool;
+pub mod insight;
 mod logger;
 pub mod params;
 pub mod paths;
 pub mod policy;
+pub mod prompts;
 pub mod sanitize;
 pub mod server;
 pub mod snippets;
@@ -86,7 +89,10 @@ pub fn parse_args(args: &[String]) -> Option<Result<McpOptions, String>> {
     parse_args_with_env(args, env_token)
 }
 
-fn parse_args_with_env(args: &[String], env_token: Option<String>) -> Option<Result<McpOptions, String>> {
+fn parse_args_with_env(
+    args: &[String],
+    env_token: Option<String>,
+) -> Option<Result<McpOptions, String>> {
     if args.get(1).map(String::as_str) != Some("--mcp") {
         return None;
     }
@@ -184,10 +190,17 @@ pub fn run_stdio(options: McpOptions) -> i32 {
             return startup_error("cannot start the async runtime");
         }
     };
-    let ctx = tools::Ctx { dirs, token };
+    let ctx = tools::Ctx {
+        dirs,
+        token,
+        written: Default::default(),
+    };
     let code = runtime.block_on(async move {
         use rmcp::ServiceExt;
-        let running = match server::McpServer::new(ctx).serve(rmcp::transport::stdio()).await {
+        let running = match server::McpServer::new(ctx)
+            .serve(rmcp::transport::stdio())
+            .await
+        {
             Ok(running) => running,
             Err(e) => {
                 log::warn!("MCP handshake failed: {e}");
@@ -225,7 +238,10 @@ mod tests {
     fn app_mode_without_mcp_as_first_argument() {
         assert_eq!(parse_args_with_env(&argv(&[]), None), None);
         assert_eq!(parse_args_with_env(&argv(&["/tmp/a.mbox"]), None), None);
-        assert_eq!(parse_args_with_env(&argv(&["/tmp/a.mbox", "--mcp"]), None), None);
+        assert_eq!(
+            parse_args_with_env(&argv(&["/tmp/a.mbox", "--mcp"]), None),
+            None
+        );
     }
 
     #[test]
@@ -233,15 +249,24 @@ mod tests {
         let t = "ab".repeat(32);
         assert_eq!(
             parse_args_with_env(&argv(&["--mcp"]), Some(t.clone())),
-            Some(Ok(McpOptions { token: Some(t.clone()), data_dir: None }))
+            Some(Ok(McpOptions {
+                token: Some(t.clone()),
+                data_dir: None
+            }))
         );
         assert_eq!(
             parse_args_with_env(&argv(&["--mcp", "--token", &t]), None),
-            Some(Ok(McpOptions { token: Some(t.clone()), data_dir: None }))
+            Some(Ok(McpOptions {
+                token: Some(t.clone()),
+                data_dir: None
+            }))
         );
         assert_eq!(
             parse_args_with_env(&argv(&["--mcp", "--token", &t]), Some(t.clone())),
-            Some(Ok(McpOptions { token: Some(t.clone()), data_dir: None }))
+            Some(Ok(McpOptions {
+                token: Some(t.clone()),
+                data_dir: None
+            }))
         );
         assert!(matches!(
             parse_args_with_env(&argv(&["--mcp", "--token", "other"]), Some(t.clone())),
@@ -279,7 +304,10 @@ mod tests {
         if cfg!(debug_assertions) {
             assert_eq!(
                 parsed,
-                Some(Ok(McpOptions { token: None, data_dir: Some("/tmp/d".into()) }))
+                Some(Ok(McpOptions {
+                    token: None,
+                    data_dir: Some("/tmp/d".into())
+                }))
             );
         } else {
             assert!(matches!(parsed, Some(Err(_))));
@@ -290,7 +318,10 @@ mod tests {
     fn missing_token_exits_with_code_2() {
         assert_eq!(run_stdio(McpOptions::default()), EXIT_CONFIG);
         assert_eq!(
-            run_stdio(McpOptions { token: Some(String::new()), data_dir: None }),
+            run_stdio(McpOptions {
+                token: Some(String::new()),
+                data_dir: None
+            }),
             EXIT_CONFIG
         );
     }
@@ -307,7 +338,10 @@ mod tests {
                     continue;
                 }
                 // Test-only modules (`tests.rs`, `perf_tests.rs`) are declared `#[cfg(test)]`.
-                let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+                let name = path
+                    .file_name()
+                    .map(|n| n.to_string_lossy().into_owned())
+                    .unwrap_or_default();
                 if path.extension().is_none_or(|e| e != "rs") || name.ends_with("tests.rs") {
                     continue;
                 }
@@ -328,7 +362,10 @@ mod tests {
             }
         }
         let mut offenders = Vec::new();
-        scan(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src"), &mut offenders);
+        scan(
+            &std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src"),
+            &mut offenders,
+        );
         assert!(offenders.is_empty(), "stdout printing: {offenders:?}");
     }
 }

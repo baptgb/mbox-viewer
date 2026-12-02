@@ -44,6 +44,7 @@ impl Op {
             "body" => Op::Text(TextField::Body),
             "filename" => Op::Text(TextField::Filename),
             "label" => Op::Text(TextField::Label),
+            "attachment" => Op::Text(TextField::Attachment),
             "has" => Op::Has,
             "is" => Op::Is,
             "in" => Op::In,
@@ -265,7 +266,10 @@ pub(super) fn rename_annotation_term(
                 } else {
                     end
                 };
-                (chars[i + 1..close.max(i + 1)].iter().collect::<String>(), end)
+                (
+                    chars[i + 1..close.max(i + 1)].iter().collect::<String>(),
+                    end,
+                )
             }
             _ => {
                 while i < len && !is_delimiter(chars[i]) {

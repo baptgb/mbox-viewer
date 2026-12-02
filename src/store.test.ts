@@ -74,6 +74,31 @@ describe("store", () => {
     expect(JSON.parse(localStorage.getItem("mbox-viewer.prefs") ?? "{}").readerVisible).toBe(false);
   });
 
+  it("facets: the panel toggle is remembered, a facet narrows the query with AND and comes off again", async () => {
+    expect(s().facetsOpen).toBe(false);
+    s().toggleFacets();
+    expect(s().facetsOpen).toBe(true);
+    expect(JSON.parse(localStorage.getItem("mbox-viewer.prefs") ?? "{}").facetsOpen).toBe(true);
+
+    await s().runSearch("atlas");
+    const all = s().total;
+    const sender = { kind: "sender" as const, value: "liam.walker@brightline.example" };
+    await s().toggleFacet(sender);
+    expect(s().activeQuery).toBe('atlas from:"liam.walker@brightline.example"');
+    expect(s().query).toBe(s().activeQuery);
+    expect(s().total).toBeLessThan(all);
+    expect(s().total).toBeGreaterThan(0);
+    // the narrowed query is in the history, like a query typed in the search bar
+    expect(s().history[0]).toBe(s().activeQuery);
+
+    await s().toggleFacet(sender);
+    expect(s().activeQuery).toBe("atlas");
+    await s().toggleFacet(sender);
+    await s().removeFacet(sender);
+    expect(s().activeQuery).toBe("atlas");
+    expect(s().total).toBe(all);
+  });
+
   it("toasts: add, dismiss and AppError errors", async () => {
     const id = s().pushToast("info", "Hello");
     expect(s().toasts.map((x) => x.message)).toContain("Hello");

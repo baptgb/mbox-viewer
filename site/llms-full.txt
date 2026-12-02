@@ -1,6 +1,6 @@
 # Mbox Viewer documentation (English)
 
-> Mbox Viewer is a free, open source desktop app for macOS, Windows and Linux that opens, searches and sorts mbox files on your computer. It also imports .eml files, Apple Mail .emlx files and folders of them into an mbox copy. It never modifies your mail files, sends nothing over the Internet and includes a local MCP server that AI agents can use.
+> Mbox Viewer is a free, open source desktop app for macOS, Windows and Linux that opens, searches and sorts mbox files on your computer. It also imports .eml files, Apple Mail .emlx files and folders of them into an mbox copy. Search covers the text of PDF, Office, OpenDocument, RTF, text and HTML attachments, and a facets panel counts the senders, months and labels of a search. It never modifies your mail files and sends nothing over the Internet. Its local MCP server gives AI agents 18 tools, including attachment text, statistics, similar messages, search across mailboxes and export to .mbox or .eml files.
 
 Source: https://baptgb.github.io/mbox-viewer/docs/
 
@@ -1533,7 +1533,7 @@ Yes. The app keeps your 10 most recent searches on this computer and shows them 
 
 ### Can I search several mailboxes at once?
 
-No. A search runs in the mailbox selected in the sidebar. Click another mailbox under **Mailboxes** to search it with the same query.
+Not in the window. A search runs in the mailbox selected in the sidebar, so click another mailbox under **Mailboxes** to search it with the same query. The command line `--search-all` and the MCP tool `search_all_mailboxes` search every mailbox at once.
 
 ---
 
@@ -1562,18 +1562,26 @@ in the app to see the same list.
 
 The app indexes each address in pieces. For `john.doe@example.com` it indexes `john`, `doe`,
 `example.com` and the full address. That is why `from:john`, `from:example.com` and
-`from:john.doe@example.com` all find the same message.
+`from:john.doe@example.com` all find the same message. Unquoted, a full address also finds longer
+addresses that end with the same parts. For example, it finds `jane.john.doe@example.com`. Between quotation
+marks, `from:"john.doe@example.com"` finds that exact address only.
 
 ## Which operators search the text?
 
 | Operator | Example | Finds |
 |---|---|---|
-| words | `electricity invoice` | all these words, in the subject, addresses, body or attachment names |
+| words | `electricity invoice` | all these words, in the subject, addresses, body, attachment names or attachment text |
 | `"…"` | `"kickoff meeting"` | the exact phrase |
 | `subject:` | `subject:résumé` | words in the subject |
 | `body:` | `body:budget` | words in the message body |
 | `filename:` | `filename:pdf` | an attachment name or extension |
+| `attachment:` | `attachment:"purchase order"` | words in the text of an attachment |
 | `*` | `invoic*` | words that start with "invoic" |
+
+A plain word also matches the text of attachments. Under relevance sort, the messages that match
+through their subject, addresses or body come before the messages found only through an
+attachment. `attachment:` searches that text only, and
+[Search inside attachments](https://baptgb.github.io/mbox-viewer/docs/search/attachments-content.html) lists the formats the app reads.
 
 A value with spaces goes between quotation marks. Type `subject:"weekly report"` to search a two-word subject. A prefix
 search finds every matching word in the mailbox. Highlighting is limited to the most frequent
@@ -1659,7 +1667,7 @@ bar. The app shows at most 20 warnings per search.
 
 ### Does Mbox Viewer use the same search operators as Gmail?
 
-Mbox Viewer uses most of the Gmail operators. It reads `from:`, `to:`, `subject:`, `label:`, `has:attachment`, `is:unread`, `after:`, `older_than:`, `larger:`, `OR`, `-` and `{ }` the way Gmail does. It adds `body:`, `tag:` and `folder:`, and it does not support `has:nouserlabels`.
+Mbox Viewer uses most of the Gmail operators. It reads `from:`, `to:`, `subject:`, `label:`, `has:attachment`, `is:unread`, `after:`, `older_than:`, `larger:`, `OR`, `-` and `{ }` the way Gmail does. It adds `body:`, `attachment:`, `tag:` and `folder:`, and it does not support `has:nouserlabels`.
 
 ### Do I have to type OR in capital letters?
 
@@ -1688,6 +1696,10 @@ Mbox Viewer searches it as plain text and shows the warning "Unknown operator". 
 ### Where can I see the operators inside the app?
 
 Press `?` or click **Search help** at the bottom of the sidebar. The **Search operators** dialog lists each operator with an example, and a click on an example runs it.
+
+### How do I search the text inside an attachment?
+
+Use `attachment:`. The query `attachment:invoice` finds "invoice" in the text of a PDF, Office, OpenDocument, RTF, text or HTML attachment, and `attachment:"purchase order"` finds a phrase. A plain word searches that text too, and ranks those matches after the others.
 
 ### Is there a limit on the length of a query?
 
@@ -2122,6 +2134,262 @@ Click the folder under **Folders** in the sidebar. The search bar then shows `fo
 ### Can I save a search that uses tags or other folders?
 
 Yes. A query with `tag:` or `folder:` is saved like any other. `folder:Invoices -tag:paid` saves the invoices that do not carry the tag "paid" yet.
+
+---
+
+# Search inside attachments
+
+URL: https://baptgb.github.io/mbox-viewer/docs/search/attachments-content.html
+Last updated: 2026-12-02
+
+Mbox Viewer 0.6.0 indexes the text found in PDF, Office, OpenDocument, RTF, text and HTML attachments, and the attachment operator searches it.
+
+Since version 0.6.0, Mbox Viewer searches the text inside attachments as well as the messages
+themselves. When it indexes a mailbox, the app opens each PDF, Office, OpenDocument, RTF, text and
+HTML attachment, extracts its text and stores it in the index. A plain search word then finds a contract
+quoted only in a PDF, and the `attachment:` operator restricts the search to that text. Everything
+happens on your computer.
+
+## Which attachment formats are read?
+
+| Format | Extensions | What is indexed |
+|---|---|---|
+| PDF | `.pdf` | The text layer of every page |
+| Word | `.docx` | The text of the document, tables included |
+| PowerPoint | `.pptx` | The text of the slides |
+| Excel | `.xlsx` | The text and numbers of the cells |
+| OpenDocument | `.odt`, `.ods`, `.odp` | The text of the document, spreadsheet or presentation |
+| Rich Text | `.rtf` | The text of the document, without its formatting |
+| Plain text | `.txt`, `.csv`, `.md` | The text itself |
+| HTML | `.html`, `.htm` | The visible text, converted the same way as an HTML body |
+| Email | `.eml` | The text of the attached message |
+
+The app recognises a format from the content type of the attachment and from its extension. Other
+files, such as images, audio, video, archives and the old `.doc`, `.xls` and `.ppt` formats, keep
+their name searchable with `filename:`. Their content is not indexed.
+
+## How do I search inside attachments?
+
+A plain word searches every field, attachment text included. When you sort by relevance, every
+message that matches through its subject, addresses or body comes before the messages found only
+through the text of an attachment. A long newsletter that names your word once thus stays above a
+PDF that repeats it.
+
+| Query | Finds |
+|---|---|
+| `budget` | "budget" in the subject, the addresses, the body, the attachment names or the attachment text |
+| `attachment:budget` | "budget" in the text of an attachment only |
+| `attachment:"purchase order"` | the exact phrase in the text of an attachment |
+| `-attachment:draft` | messages whose attachments do not contain "draft" |
+| `from:olivia attachment:contract` | messages from Olivia with "contract" in an attachment |
+
+`attachment:` searches the content of a file, while `filename:` searches its name. Combine them to
+look for a word in one kind of file. The query `filename:pdf attachment:signature` finds "signature"
+inside PDF files.
+
+## How do I see where an attachment matched?
+
+When a message matches only through an attachment, its row in the message list shows an
+**In attachment** badge. The snippet under the subject then comes from the text of the attachment
+instead of the body, with the matching words highlighted. When the body also matches, the snippet
+comes from the body and the row shows no badge.
+
+Open the message to see the attachment in the reading pane. A line above the attachments says
+"Your search matches the text of an attachment of this message." The reading pane lists the
+attachments under the headers. **Open** and **Save…** give you the file itself, as
+[Attachments](https://baptgb.github.io/mbox-viewer/docs/reading/attachments.html) describes.
+
+## Why does my mailbox reindex after the update?
+
+The text of attachments lives in a new field of the index, so version 0.6.0 uses a new index
+format. The first time you open a mailbox after the update, the app shows **Index needs
+rebuilding** and indexes the file again. A mailbox of a few gigabytes takes about as long as its
+first indexing. PDF and Office attachments add some time, because the app reads each one.
+
+> Note: The rebuild reads your `.mbox` file and never changes it. Tags and virtual folders are tied
+> to the Message-ID of each message and stay in place.
+
+## Which limits apply?
+
+The app bounds the work on each attachment to keep indexing fast and the index small.
+
+| Item | Limit | What happens beyond it |
+|---|---|---|
+| Size of an attachment that is read | 20 MiB | A PDF, Office or OpenDocument file is skipped and its name stays searchable. A text, CSV, Markdown, HTML or RTF file is read up to 20 MiB. |
+| Text indexed per attachment | 2 MiB | The rest of the text is ignored. |
+| Attachments read per message | 64 | Further attachments keep their name searchable. |
+| Attachment text indexed per message | 8 MiB | The text of further attachments is ignored. |
+| Attachment text kept for snippets per message | 64 KiB for all the attachments together | A match further in the text finds the message, and the row shows the start of the message body instead of a snippet. |
+| Work on one PDF | 64 MiB of decompressed content and 10 seconds | The text read so far is indexed. |
+| Scanned pages and images | No text | The app does no optical character recognition. |
+| Encrypted or password-protected files | No text | The content is skipped. |
+| Hidden text | Left out | Word text marked hidden and OpenDocument text set to `display: none` are not indexed. |
+
+A corrupt or unusual file never stops the indexing. The app gives up on that attachment, keeps the
+rest of the message and moves on.
+
+## Can an AI agent or a script read attachment text?
+
+Yes. The MCP tool `get_attachment_text` returns the extracted text of one attachment, given the
+message id and the `attachment_index` that `get_message` lists. It returns 20,000 characters by
+default and 200,000 at most. The command line offers the same text with
+`mbox-viewer --attachment-text <mailbox> <id> <index>`. The [Tools reference](https://baptgb.github.io/mbox-viewer/docs/mcp/tools.html) and
+the [command line page](https://baptgb.github.io/mbox-viewer/docs/about/command-line.html) give the details.
+
+## Frequently asked questions
+
+### Does Mbox Viewer search inside attachments?
+
+Yes. Since version 0.6.0, the app extracts the text of PDF, Word, PowerPoint, Excel, OpenDocument, RTF, plain text, CSV, Markdown, HTML and `.eml` attachments when it indexes a mailbox, and a plain search word also matches that text.
+
+### How do I search only inside attachments?
+
+Use the `attachment:` operator. `attachment:invoice` finds the word in the text of an attachment, and `attachment:"purchase order"` finds the exact phrase. The subject and the body are left out.
+
+### Why did my mailboxes reindex after the update to 0.6.0?
+
+Version 0.6.0 changed the format of the index to hold the text of attachments. Each mailbox shows **Index needs rebuilding** once and is indexed again from its file the first time you open it. Your tags and virtual folders stay in place.
+
+### Does Mbox Viewer read scanned PDFs or images?
+
+No. The app reads the text layer of a file and does no optical character recognition. A scanned PDF without a text layer, a photo or a screenshot adds no searchable text.
+
+### What does the badge "In attachment" in the message list mean?
+
+It marks a message that matches your search only through the text of one of its attachments. The subject, the addresses and the body of that message do not contain the words you typed.
+
+### Is there a size limit for attachments?
+
+Yes. The app reads an attachment of up to 20 MiB and indexes the first 2 MiB of the text it extracts. A larger PDF, Office or OpenDocument file keeps its name searchable with `filename:`, but its content is not indexed. A larger text, CSV, Markdown, HTML or RTF file is read on its first 20 MiB.
+
+### Does extracting attachment text send my files anywhere?
+
+No. The extraction runs inside the app on your computer, with no model, no external program and no network connection. The text goes into the local index next to the other fields.
+
+### Can a damaged attachment crash the app?
+
+No. When a file is corrupt, encrypted or in a format the app does not read, the app skips its content and carries on with the next attachment. The message stays searchable by its other fields.
+
+### Can an AI agent read the text of an attachment?
+
+Yes. The MCP tool `get_attachment_text` returns the extracted text of one attachment. It returns 200,000 characters at most. It works on the mailboxes you share and needs no extra permission.
+
+---
+
+# Statistics and facets
+
+URL: https://baptgb.github.io/mbox-viewer/docs/search/statistics-and-facets.html
+Last updated: 2026-12-02
+
+The facets panel counts the senders, months and labels of a search, and a click narrows it. AI agents get the same counts with get_statistics.
+
+The facets panel shows who wrote the messages of a search, when they were sent and which labels
+they carry. Each line gives a count, and a click on a line narrows the search to it. The same
+counts are available to AI agents through the MCP tool `get_statistics` and to scripts through the
+`--stats` command. The counts come from the index, so they appear at once on a large mailbox too.
+
+## How do I open the facets panel?
+
+Click the **Filters** button in the header of the message list. The panel stays open while you
+change the search, and its counts follow each new query. Click the button again to close it.
+
+The panel has three parts:
+
+- **Top senders** lists the most frequent sender addresses with their message counts.
+- **Months** draws one small bar per month, and the height of each bar follows its message count.
+- **Labels** lists the Gmail labels of the matching messages with their counts.
+
+Every count covers the messages that match the query in the search bar. With an empty query, the
+panel describes the whole mailbox.
+
+## How do I narrow a search with a facet?
+
+Click a sender, a month or a label. The app adds the matching operator to the query and runs the
+search again. A sender adds `from:"<address>"`, which matches that exact address and not a longer
+one such as `john.<address>`. A label adds `label:"<name>"`. A month adds
+`after:` and `before:` around it, so March 2024 adds `after:2024/03/01 before:2024/04/01`. The new condition joins the
+others with AND, so the result keeps only the messages that match both.
+
+A chip above the message list shows each filter added this way, such as "From:
+olivia@example.com", "Month: March 2024" or "Label: Projects". Click the cross of a chip to remove
+that filter and widen the search again. You can stack several filters, for example one sender and
+one month, and remove them in any order. When you remove a chip with the keyboard, the focus moves
+to the next chip, so you can remove several in a row.
+
+## Which statistics can an AI agent or a script get?
+
+The MCP tool `get_statistics` and the `--stats` command count the messages of a query by one
+dimension. They return the largest groups first. Months and weekdays come in calendar order
+instead.
+
+| `group_by` | Groups the messages by |
+|---|---|
+| `sender` | The sender address, in lowercase |
+| `domain` | The domain of the sender address, such as `example.com` |
+| `month` | The month of the date, written `YYYY-MM` and counted in the time zone of the computer |
+| `label` | The Gmail label |
+| `weekday` | The day of the week, from `1` for Monday to `7` for Sunday, in the same time zone |
+
+The answer holds the `total` number of matching messages and a list of `buckets`, each with a
+`key` and a `count`. The `limit` parameter sets the number of buckets. It accepts 1 to 100 and
+defaults to 20. For months, the buckets are the most recent months that have messages. A message
+with several labels counts once in each of its labels, so the label counts can add up to more than
+the total. A message without a date counts in no month and no weekday.
+
+```sh
+mbox-viewer --stats "All mail" 'after:2024/01/01' --group-by domain
+```
+
+The [Tools reference](https://baptgb.github.io/mbox-viewer/docs/mcp/tools.html) lists every parameter of `get_statistics`, and the
+[command line page](https://baptgb.github.io/mbox-viewer/docs/about/command-line.html) shows the output of `--stats`.
+
+## What are facets good for?
+
+- Find who sends you the most newsletters with the query `label:"Category Promotions"` and the
+  **Top senders** part of the panel.
+- Spot the busy months of a project with a query such as `atlas` and the Months strip.
+- Check which labels a search touches before you save it as a
+  [virtual folder](https://baptgb.github.io/mbox-viewer/docs/search/save-a-search-as-a-folder.html).
+- Let an agent answer "who writes to me most about invoices?" with `get_statistics` instead of
+  reading hundreds of messages.
+
+## Frequently asked questions
+
+### How do I open the facets panel?
+
+Click the **Filters** button in the header of the message list. The panel shows the top senders, the months and the labels of the current search. Click the button again to close it.
+
+### What does a click on a facet do?
+
+It adds the matching operator to your query, so the list keeps only the messages that also match that facet. A chip above the message list shows the added filter, and its cross removes it.
+
+### Do the counts follow my search?
+
+Yes. The counts cover the messages that match the current query. With an empty query, they cover the whole mailbox.
+
+### Which counts does the panel show?
+
+It shows the most frequent senders, the number of messages per month as a strip of small bars and the labels with their counts. The longest lists stop at the most frequent entries.
+
+### In which time zone are the months counted?
+
+The months and the weekdays are counted in the time zone of your computer, like the `after:` and `before:` filters. A click on a month therefore finds the messages that its bar counts.
+
+### Can I count messages by domain?
+
+Yes. Call the MCP tool `get_statistics` with `group_by` set to `domain`, or run `--stats <mailbox> "<query>" --group-by domain` on the command line. The domain is the part of the sender address after the @.
+
+### Do facets change my mailbox or my tags?
+
+No. Facets only read the index and change your query. They write nothing to the `.mbox` file, the tags or the virtual folders.
+
+### Why does a facet count differ from the number of results after a click?
+
+The two numbers match, because a sender click finds that exact address and a month click uses the same time zone as the count. When they differ, the index was rebuilt or the query changed in between, so run the search again to refresh the panel.
+
+### Can an AI agent read these statistics?
+
+Yes. `get_statistics` returns the same buckets as the panel for any query of a shared mailbox. It needs no extra permission, because it only reads.
 
 ---
 
@@ -2916,19 +3184,20 @@ dialog:
 
 ## How do I find messages with attachments?
 
-The search language has two operators for attachments.
+The search language has three operators for attachments.
 
 | Query | What it finds |
 |---|---|
 | `has:attachment` | Every message with at least one attachment |
 | `filename:pdf` | Messages with an attachment whose extension or name includes the word `pdf` |
 | `filename:invoice` | Messages with an attachment whose name contains the word `invoice` |
+| `attachment:"purchase order"` | Messages with an attachment whose text contains that phrase |
 | `has:attachment larger:5M` | Messages that have an attachment and weigh more than 5 MiB in total (headers, body and encoded attachments) |
 
 In the advanced search form, opened with the chevron of the search bar, the **Has attachment**
-checkbox adds `has:attachment` for you. Plain search words also match attachment names. Mbox
-Viewer does not index the content of the files, so a word that appears only inside a PDF will not
-match.
+checkbox adds `has:attachment` for you. Plain search words also match attachment names and the text
+of PDF, Office, OpenDocument, RTF, text and HTML attachments.
+[Search inside attachments](https://baptgb.github.io/mbox-viewer/docs/search/attachments-content.html) lists the formats and the limits.
 
 ## What about very large messages?
 
@@ -2960,7 +3229,7 @@ Use the `filename:` operator. `filename:pdf` finds the extension and `filename:i
 
 ### Does Mbox Viewer search inside the attachments?
 
-No. Mbox Viewer indexes the names of the attachments and leaves their content out. A word that appears only inside a PDF or a spreadsheet will not match.
+Yes. Since version 0.6.0, Mbox Viewer indexes the text of PDF, Office, OpenDocument, RTF, text, HTML and `.eml` attachments, and `attachment:` searches that text only. Images and scanned pages add no text.
 
 ### Why does Mbox Viewer refuse to open an attachment?
 
@@ -3232,6 +3501,96 @@ Mbox Viewer cleans every address before it copies it. It drops the parameters of
 
 ---
 
+# Similar messages
+
+URL: https://baptgb.github.io/mbox-viewer/docs/reading/similar-messages.html
+Last updated: 2026-12-02
+
+The reading pane of Mbox Viewer lists messages similar to the one you read, found from the words of its subject, body and attachments.
+
+The **Similar messages** section of the reading pane lists the messages that resemble the one you
+are reading. It helps you find an older discussion of the same topic, another invoice from the same
+supplier or a message that someone sent again under a new subject. Version 0.6.0 added it. The
+comparison runs in the index on your computer.
+
+## How do I see similar messages?
+
+1. Select a message in the list.
+2. In the reading pane, scroll under the body to the **Similar messages** section.
+3. The section lists the closest messages with their sender, subject and date. Click one to open it.
+
+The section shows one message per conversation, the closest one, so that a long thread does not fill
+the list. Open that message to see the rest of its conversation.
+
+The section works like the **Conversation** section described in
+[Conversations and threads](https://baptgb.github.io/mbox-viewer/docs/reading/threads.html). The message you open from it becomes the
+selected message, and its own similar messages replace the list.
+
+## How does the app find them?
+
+The app picks the words that best characterise the message. It takes them from the subject, the
+body, the attachment names and the text of the attachments, and keeps the words that are frequent in this message and rare in
+the rest of the mailbox. It then runs a search with those words and ranks the results by relevance.
+Common words such as "hello" or "thanks" weigh almost nothing. A project name or a reference number
+weighs a lot.
+
+Three kinds of messages are left out of the results:
+
+- the message itself;
+- the other messages of the same conversation, which the **Conversation** section lists in date
+  order;
+- every message with the same Message-ID, such as a copy filed under another Gmail label.
+
+## Why is the section missing?
+
+The app hides the **Similar messages** section when no other message is close enough, which happens
+when the message offers too few distinctive words. This happens with a message that holds only an image, a one-line reply, or a text whose words
+appear nowhere else in the mailbox. Search for a word of the message instead, or use the
+[facets panel](https://baptgb.github.io/mbox-viewer/docs/search/statistics-and-facets.html) to look at the same sender or month.
+
+## Can an AI agent find similar messages?
+
+Yes. The MCP tool `search_similar` takes a mailbox and a message id and returns the similar
+messages as search results. It returns 10 messages by default and 50 at most. The command line offers the same list with
+`mbox-viewer --similar <mailbox> <id>`. The [Tools reference](https://baptgb.github.io/mbox-viewer/docs/mcp/tools.html) gives the
+parameters.
+
+## Frequently asked questions
+
+### How do I find messages similar to the one I am reading?
+
+Open the message and scroll to the **Similar messages** section under its body. The section lists the messages whose words are closest to it, and a click on one opens it.
+
+### How does Mbox Viewer decide that two messages are similar?
+
+It compares the distinctive words of the subject, the body, the attachment names and the text of the attachments with the rest of the mailbox. Messages that share many of these words come first. No model and no network connection are involved.
+
+### Why is a copy of the message missing from the list?
+
+The list leaves out the message itself, the other messages of its conversation and its copies with the same Message-ID, so the results bring something new. The **Conversation** section already lists the replies of the thread.
+
+### How many similar messages does the app show?
+
+The reading pane shows the five closest messages with the closest first. It keeps one message per conversation. An AI agent can ask for up to 50 with the MCP tool `search_similar`.
+
+### Why is there no Similar messages section under a message?
+
+The app hides the section when no other message is close enough. The message is too short or uses words that appear nowhere else in the mailbox. A message with only an image or a one-line reply often has no close match.
+
+### Does the list depend on my current search?
+
+No. The app compares the message with the whole mailbox, whatever the query in the search bar. Only the mailbox of the open message is searched.
+
+### Are the results sorted by date?
+
+No. The closest match comes first. The date appears on each line so you can see when each message was sent.
+
+### Can I use similar messages from the command line?
+
+Yes. `mbox-viewer --similar <mailbox> <id>` prints the similar messages of a message, and `--json` prints them as JSON. The command line reads the index that the app built.
+
+---
+
 # What the MCP server does
 
 URL: https://baptgb.github.io/mbox-viewer/docs/mcp/overview.html
@@ -3247,9 +3606,10 @@ and it answers only a client that presents your access token.
 ## What is MCP?
 
 The Model Context Protocol is an open standard that lets an AI application call tools provided by
-another program. Mbox Viewer provides 13 tools. An agent calls them to list your mailboxes, run a
-search and read a message or a whole thread. If you allow it, the agent can also tag messages and
-file them in virtual folders.
+another program. Mbox Viewer provides 18 tools. An agent calls them to list your mailboxes, search
+one mailbox or all of them, and read a message, a whole thread or the text of an attachment. It can
+also count messages by sender or month and find similar messages. If you allow it, the agent can
+tag messages, file them in virtual folders and export them into a folder you choose.
 
 ## How does the server work?
 
@@ -3343,7 +3703,7 @@ Any MCP client that can start a local stdio server works. The Settings dialog gi
 
 ### How many tools does the server provide?
 
-The server provides 13 tools. Seven of them read data, five change tags and folders, and `save_attachment` writes a file into the export directory you chose.
+The server provides 18 tools. Eleven of them read data and five change tags and folders. `save_attachment` and `export_messages` write a file into the export directory you chose.
 
 ### Why does the agent say that a mailbox is not ready?
 
@@ -3862,12 +4222,13 @@ Yes. Run the command from **Copy for other clients** in a terminal. The server t
 URL: https://baptgb.github.io/mbox-viewer/docs/mcp/permissions.html
 Last updated: 2026-12-02
 
-The MCP server shares only the mailboxes you tick, stays read-only unless you allow changes and saves attachments only into one folder you choose.
+The MCP server shares only the mailboxes you tick, stays read-only unless you allow changes and writes files only into one folder you choose.
 
 The MCP server gives an agent only the access that you grant in Settings. It is off by default and
 shares only the mailboxes you tick. It stays read-only unless you allow changes to tags and
 folders, and it saves attachments only into one folder that you choose. Each of these permissions
-applies on the next request of the agent, and every request is written to an audit log.
+applies on the next request of the agent, and every request is written to an audit log. The same
+folder receives the messages that the agent exports with `export_messages`.
 
 ## Which permissions can I set?
 
@@ -3878,7 +4239,7 @@ All of them are in the **MCP server (AI agents)** section of Settings.
 | **Enable the MCP server** | Off | Every tool call answers `mcp_disabled`, and the resource lists are empty. |
 | **Mailboxes the agent may see** | None ticked | A mailbox that is not ticked answers `mailbox_not_allowed`. |
 | **Allow changes to tags and folders** | Off | The five tools that change tags and folders answer `writes_not_allowed`. |
-| **Export directory for attachments** | None | `save_attachment` answers `export_dir_not_set`. |
+| **Export directory for attachments** | None | `save_attachment` and `export_messages` answer `export_dir_not_set`. |
 
 [Screenshot: MCP server (AI agents) section with Enable the MCP server ticked, one mailbox shared, Allow changes to tags and folders unticked and no export directory]
 
@@ -3895,7 +4256,7 @@ keeps no cache.
 - Turning the server off, unticking a mailbox or turning changes off applies to the next call.
 - A read that was already running when you revoked access still completes.
 - Tools that change tags and folders check the permissions again right before they write.
-  `save_attachment` does the same before it writes the file.
+  `save_attachment` and `export_messages` do the same before they write the file.
 - The first setup of a client and a new token need a client restart.
 - A newly shared mailbox reaches the tools at once. It appears in the resource list of the client
   only after a client restart.
@@ -3928,6 +4289,14 @@ tag or folder once a mailbox has 500 tags and folders in total.
 The app and the server take turns on the file of tags and folders with a lock, so the changes of
 the agent appear in the app without a restart.
 
+## What can the agent read beyond the messages?
+
+The read tools work on every mailbox you tick and need no other setting. Since version 0.6.0 they
+include `get_attachment_text`, which returns the text that the app extracted from an attachment,
+and `search_all_mailboxes`, which searches every ticked mailbox at once. A mailbox that is not
+ticked never appears in the results of `search_all_mailboxes`. `get_statistics` and
+`search_similar` read the same index as a search.
+
 ## How is the export directory protected?
 
 You choose the folder with **Choose…** and remove it with **Clear**. The app refuses these folders:
@@ -3944,8 +4313,23 @@ directly inside it under a cleaned name. An existing file is replaced only when 
 messages larger than 256 MiB are refused. The saved file carries the mark of a downloaded file, so
 the system treats it like any download.
 
+## How does export_messages write its file?
+
+`export_messages` uses the same export directory and the same checks as `save_attachment`. It
+needs no other permission, and **Allow changes to tags and folders** does not affect it.
+
+- It writes exactly one file directly inside the export directory, either an `.mbox` file or a
+  `.zip` file of `.eml` messages. The server cleans the name given in `file_name` the same way as
+  an attachment name.
+- An existing file is replaced only when the agent passes `overwrite: true`.
+- The file is written under a temporary name and renamed once it is complete, so a half-written
+  export never appears under the final name.
+- One call exports 10,000 messages and 2 GiB of messages at most.
+- It never changes the `.mbox` file, the tags or the folders.
+
 > Warning: The agent may save any attachment it reads into this folder, including one that a
-> malicious email asks for. Avoid a folder that opens, runs or syncs files automatically.
+> malicious email asks for, and it may export the messages of every mailbox you share. Avoid a
+> folder that opens, runs or syncs files automatically.
 
 ## How does the server handle prompt injection?
 
@@ -4011,6 +4395,10 @@ No. The token is a revocable key that proves you copied the configuration from t
 
 The app refuses the disk root, your home folder, folders under a hidden folder of your home folder and the login or startup folders. It also refuses the data and logs folders of the app. The folder must exist.
 
+### Can the agent export my messages?
+
+Only into the export directory you chose. `export_messages` writes one `.mbox` file or one zip of `.eml` files there, and it answers `export_dir_not_set` when no directory is set. One export holds 10,000 messages and 2 GiB at most.
+
 ### Which attachments can the agent not save?
 
 The agent cannot save executable files, `.plist` files, hidden files, `desktop.ini` or `autorun.inf`. It cannot save any attachment of a message larger than 256 MiB either. You can still save these from Mbox Viewer yourself.
@@ -4030,13 +4418,14 @@ The server runs as a child process of the client, so macOS names the client in i
 URL: https://baptgb.github.io/mbox-viewer/docs/mcp/tools.html
 Last updated: 2026-12-02
 
-The Mbox Viewer MCP server provides 13 tools. Seven read, five change tags and folders, and one saves attachments. This page gives their parameters and limits.
+The Mbox Viewer MCP server provides 18 tools, 3 prompts and resources. This page gives their parameters, answers, limits and error codes.
 
-The Mbox Viewer MCP server provides 13 tools. Seven of them read data from the shared mailboxes.
-Five change tags and virtual folders and need **Allow changes to tags and folders**. The last one,
-`save_attachment`, writes a file and needs an export directory. Every tool except
-`list_mailboxes` takes a `mailbox` parameter, which is the id of 16 hexadecimal characters that
-`list_mailboxes` returns.
+The Mbox Viewer MCP server provides 18 tools. Eleven of them read data from the shared mailboxes.
+Five change tags and virtual folders and need **Allow changes to tags and folders**. The last two,
+`save_attachment` and `export_messages`, write a file and need an export directory. Every tool
+except `list_mailboxes` and `search_all_mailboxes` takes a `mailbox` parameter, which is the id of
+16 hexadecimal characters that `list_mailboxes` returns. The server also offers 3 prompts and
+several resources, described at the end of this page.
 
 ## Which tools are there?
 
@@ -4049,12 +4438,17 @@ Five change tags and virtual folders and need **Allow changes to tags and folder
 | `list_labels` | Lists the Gmail labels of a mailbox with their message counts. | Read |
 | `list_tags_and_folders` | Lists the tags and virtual folders of a mailbox with their counts. | Read |
 | `suggest_senders` | Suggests up to 10 sender addresses that start with a prefix and puts the most frequent first. | Read |
+| `get_attachment_text` | Gives the text extracted from one attachment of a message. | Read |
+| `get_statistics` | Counts the messages of a query by sender, domain, month, label or weekday. | Read |
+| `search_similar` | Finds the messages closest to one message, from the words of its subject, body, attachment names and attachment text. | Read |
+| `search_all_mailboxes` | Searches every shared mailbox with one query and merges the results. | Read |
 | `create_tag` | Creates a tag, or returns the existing one with `created: false`. | Write |
 | `set_message_tags` | Adds tags to messages or removes them. | Write |
 | `create_folder` | Creates a virtual folder, or returns the existing one with `created: false`. | Write |
 | `add_to_folder` | Adds messages to a virtual folder. | Write |
 | `remove_from_folder` | Removes messages from a virtual folder. | Write |
 | `save_attachment` | Saves one attachment into the export directory and returns the path written. | Export |
+| `export_messages` | Writes a set of messages into the export directory as one `.mbox` file or as a zip of `.eml` files. | Export |
 
 ## Which parameters does each tool take?
 
@@ -4071,12 +4465,17 @@ brought back into it, and the answer reports the value used. Any other value out
 | `list_labels` | `mailbox` | None |
 | `list_tags_and_folders` | `mailbox` | None |
 | `suggest_senders` | `mailbox` | `prefix` (up to 200 characters, empty for the most frequent senders) |
+| `get_attachment_text` | `mailbox`, `id`, `attachment_index` (from `get_message`) | `max_chars` (1,000 to 200,000, default 20,000, clamped) |
+| `get_statistics` | `mailbox`, `group_by` (`sender`, `domain`, `month`, `label` or `weekday`) | `query` (empty for all messages), `limit` (1 to 100, default 20, clamped) |
+| `search_similar` | `mailbox`, `id` | `limit` (1 to 50, default 10, clamped) |
+| `search_all_mailboxes` | None | `query` (up to 2,000 characters, empty for all messages), `limit` (1 to 50, default 20, clamped), `offset` (0 to 10,000), `sort` (`date_desc` by default, `date_asc` or `relevance`) |
 | `create_tag` | `mailbox`, `name` (up to 60 characters, no quotation marks) | `color` (0 to 15 or a color name, default 0) |
 | `set_message_tags` | `mailbox`, `ids` (1 to 200 message ids) | `add` and `remove` (up to 20 tag names or ids each, at least one of the two) |
 | `create_folder` | `mailbox`, `name` (up to 60 characters, no quotation marks) | `query` (the search the folder came from) |
 | `add_to_folder` | `mailbox`, `folder` (name or id), `ids` (1 to 200) | None |
 | `remove_from_folder` | `mailbox`, `folder` (name or id), `ids` (1 to 200) | None |
 | `save_attachment` | `mailbox`, `id`, `attachment_index` (from `get_message`) | `file_name` (a plain name, up to 255 characters), `overwrite` (default `false`) |
+| `export_messages` | `mailbox`, and either `ids` (up to 10,000) or `query` | `format` (`mbox` by default, or `eml_zip`), `file_name` (a plain name, up to 255 characters, default `<mailbox name> export.mbox` or `.zip`), `overwrite` (default `false`) |
 
 The 16 color names of `create_tag` are red, orange, amber, yellow, lime, green, emerald, teal, cyan,
 sky, blue, indigo, violet, purple, pink and rose, in palette order from 0 to 15.
@@ -4093,7 +4492,7 @@ Every answer is one block of compact JSON. Empty fields are left out. Addresses 
 | Tool | Main fields of the answer |
 |---|---|
 | `list_mailboxes` | `mailboxes` with `id`, `name`, `path`, `status`, `message_count`, `date_min`, `date_max` and `labels`, plus a `hint` when no mailbox is shared |
-| `search_messages` | `total`, `offset`, `limit`, `next_offset` (null at the end) and `items` with `id`, `date`, `from`, `to`, `subject`, `snippet`, `has_attachment`, `labels`, `tags`, `folders` and `flags` |
+| `search_messages` | `total`, `offset`, `limit`, `next_offset` (null at the end) and `items` with `id`, `date`, `from`, `to`, `subject`, `snippet`, `has_attachment`, `labels`, `tags`, `folders` and `flags`, plus `attachment_match: true` when only the text of an attachment matched |
 | `get_message` | The headers, `message_id`, `attachments` (index, file name, type and size), `text`, `text_source` (`plain` or `html`), `truncated`, `max_chars` and `flags` |
 | `get_thread` | `thread_id`, `total`, `limit`, `omitted` and `messages`, each with its summary and text |
 | `list_labels` | `labels` with `name` and `count` |
@@ -4102,6 +4501,11 @@ Every answer is one block of compact JSON. Empty fields are left out. Addresses 
 | `create_tag`, `create_folder` | The tag or folder, and `created` |
 | `set_message_tags`, `add_to_folder`, `remove_from_folder` | `updated` (the number of messages found) and `unknown_ids` |
 | `save_attachment` | `path`, `file_name` and `size` |
+| `get_attachment_text` | `id`, `attachment_index`, `filename`, `mime`, `size`, `format`, `status` (`text`, `no_text` or `unsupported`), `text`, `truncated`, `max_chars`, a `hint` when there is no text, and `flags` |
+| `get_statistics` | `group_by`, `total`, `limit`, `distinct` (the number of groups before the limit), `missing` (the messages without a value for the grouping) and `buckets`, each with `key` and `count` |
+| `search_similar` | `id`, `limit` and `items`, with the same fields as the items of `search_messages` |
+| `search_all_mailboxes` | The same fields as `search_messages`, and each item also carries its `mailbox` id. `mailboxes` lists the mailboxes searched with `id` and `name`, and `skipped` lists the shared mailboxes that are not ready with `id`, `name` and `status` |
+| `export_messages` | `path`, `file_name`, `format`, `messages` (the number written), `size`, and `unknown_ids` when some ids do not exist |
 
 A mailbox has one of five statuses. The status `ready` means the tools can use it. `indexing` means
 the app is building its index. `stale` means the file changed since indexing, `missing` means the
@@ -4123,7 +4527,12 @@ The server bounds every answer to keep the context of the agent small.
 | Addresses per list | 50, with a `from_more` or `to_more` count beyond |
 | Labels per message | 100, with a `labels_more` count beyond |
 | Messages per write call | 200 |
-| Whole answer | 120,000 characters, with `truncated: true` beyond |
+| Text of one attachment | 20,000 characters by default and 200,000 at most, with `truncated: true` beyond |
+| Statistics buckets | 20 by default, 100 at most |
+| Similar messages | 10 by default, 50 at most |
+| Messages per export | 10,000, and 2 GiB of messages in total |
+| Files written by one session | 4 GiB in total for `save_attachment` and `export_messages`, and never more than half of the free space of the disk |
+| Whole answer | 120,000 characters, with `truncated: true` beyond, except `get_attachment_text`, which can return up to 200,000 characters of text |
 | Calls running at once | 2 per server process |
 
 ## What do the flags mean?
@@ -4132,6 +4541,7 @@ The server bounds every answer to keep the context of the agent small.
 |---|---|
 | `invisible_chars_removed` | The server removed invisible or bidirectional characters from the message. |
 | `hidden_html_suspected` | The HTML hides some text, for example with `display:none`, a tiny font or text in the background color. |
+| `hidden_text_suspected` | Returned by `get_attachment_text`: the document holds text that its reader does not see. Word text marked hidden and OpenDocument text with `display: none` are left out of `text`. White or tiny text, and PDF text drawn invisible, stay in `text`. A scanned PDF with a text layer from character recognition also sets this flag. |
 | `alternative_mismatch` | The plain-text version differs from the HTML that you see in the app. The `text` then comes from the HTML, and `text_source` is `html`. |
 
 ## What do the error codes mean?
@@ -4150,6 +4560,43 @@ An error answer starts with a stable code, followed by one sentence and the next
 | `invalid_argument` | A parameter is missing, has the wrong type or is out of range. | The message names the parameter and the allowed range. |
 | `internal` | The server could not complete the call. | Retry once, then check the server log. |
 
+## How do the newer tools work?
+
+Version 0.6.0 added five tools. They work on the same index as the app and need no model and no
+network connection.
+
+- `get_attachment_text` extracts the text of a PDF, Word, PowerPoint, Excel, OpenDocument, RTF,
+  plain text, CSV, Markdown, HTML or `.eml` attachment when the agent calls it. It uses the same
+  reader as indexing. Take the `attachment_index` from the `attachments` list of `get_message`.
+  The `status` is `unsupported` for another format and for a PDF, Office or OpenDocument file
+  larger than 20 MiB. A file that holds no text, such as a scanned page, gives `no_text`. The tool
+  reads the first 20 MiB of a larger text file and sets `truncated: true`.
+  [Search inside attachments](https://baptgb.github.io/mbox-viewer/docs/search/attachments-content.html) lists the formats.
+- `get_statistics` counts the messages that match `query` and groups them by `group_by`. The
+  largest groups come first. Months instead come in calendar order and cover the most recent months
+  with messages. Months are written `YYYY-MM`, weekdays go from `1` for Monday to `7` for Sunday,
+  and both are counted in the time zone of the computer, like `after:` and `before:`. The domain is
+  the part of the sender address after the @.
+  [Statistics and facets](https://baptgb.github.io/mbox-viewer/docs/search/statistics-and-facets.html) shows the same counts in the app.
+- `search_similar` picks the distinctive words of one message, from its subject, its body, the
+  names of its attachments and their text, and returns the messages that share the most of them.
+  It leaves out the message itself, the other messages of its conversation and every copy with the
+  same Message-ID.
+- `search_all_mailboxes` runs one query over every shared mailbox that is ready and merges the
+  results by date (newest first by default) or by relevance. Each item carries the `mailbox` id to
+  pass to `get_message`. Paging stops at 10,000 results, so `next_offset` is null beyond.
+- `export_messages` writes a set of messages into the export directory. Pass their `ids`, or a
+  `query` to export every message that matches it. The `mbox` format writes one `.mbox` file with
+  the original bytes of each message (mboxrd, with a `From ` line before each message). The
+  `eml_zip` format writes one zip file that holds one `.eml` file per message. Each name has the
+  form `<id>-<subject>.eml`, where the subject is cleaned of unsafe characters, and each file
+  carries the date of its message.
+  One call exports 10,000 messages and 2 GiB at most. The file appears only once it is complete,
+  and an existing file is replaced only with `overwrite: true`. The server never writes over the
+  file of a mailbox that Mbox Viewer opened, shared or not, even with `overwrite: true`, and it
+  refuses every export when the export directory lies inside a folder of messages that the app
+  opened. `save_attachment` follows the same rule.
+
 ## What resources does the server expose?
 
 Some clients read MCP resources in addition to the tools.
@@ -4157,11 +4604,28 @@ Some clients read MCP resources in addition to the tools.
 | Resource | Content |
 |---|---|
 | `mbox://<mailbox id>` | One shared mailbox, as JSON with the same fields as an item of `list_mailboxes` |
+| `mbox://<mailbox id>/tags` | The tags of the mailbox with their id, name, color and message count, as JSON |
+| `mbox://<mailbox id>/folders` | The virtual folders of the mailbox with their id, name, message count and query, as JSON |
 | `mbox://<mailbox id>/messages/<id>` | One message as plain text, between untrusted-content markers |
 
 Resources apply the same permission checks and the same cleaning as the tools, and the audit log
 records them. A mailbox you share later appears in the resource list only after a client restart,
 while the tools see it at once.
+
+## Which prompts does the server offer?
+
+A prompt is a ready-made request that the client fills in and sends to the model. The model then
+calls the tools above to answer it. Clients that support MCP prompts list them in a menu, and
+Claude Code offers them as slash commands such as `/mcp__mbox-viewer__summarize_thread`.
+
+| Prompt | Arguments | What it asks the model |
+|---|---|---|
+| `summarize_thread` | `mailbox`, `id` | Read the conversation of that message with `get_thread` and summarize it. |
+| `find_messages_about` | `topic` | Search the shared mailboxes for the topic and list the messages that match. |
+| `who_writes_about` | `topic` | Find who writes about the topic, with `get_statistics` grouped by sender. |
+
+A prompt only shapes the request. The tools it leads to apply the same permissions as any other
+call, and the audit log records each of them.
 
 ## Frequently asked questions
 
@@ -4183,7 +4647,7 @@ No. It converts HTML to plain text and returns at most 20,000 characters. It nev
 
 ### Which tools change something?
 
-Six tools change something. `create_tag`, `set_message_tags`, `create_folder`, `add_to_folder` and `remove_from_folder` change tags and folders, and `save_attachment` writes a file.
+Seven tools change something. `create_tag`, `set_message_tags`, `create_folder`, `add_to_folder` and `remove_from_folder` change tags and folders. `save_attachment` and `export_messages` write a file into the export directory.
 
 ### Why does a write tool answer writes_not_allowed?
 
@@ -4195,11 +4659,23 @@ No. The server has no tool to rename or delete a tag or a folder, and no tool th
 
 ### What are the mbox:// resources?
 
-Each shared mailbox is a resource named `mbox://<mailbox id>`, and each message can be read as plain text at `mbox://<mailbox id>/messages/<id>`. They apply the same permission checks as the tools.
+Each shared mailbox is a resource named `mbox://<mailbox id>`. Its tags and folders are at `mbox://<mailbox id>/tags` and `mbox://<mailbox id>/folders`, and each message can be read as plain text at `mbox://<mailbox id>/messages/<id>`. They apply the same permission checks as the tools.
 
 ### How many calls can run at the same time?
 
 Two calls run at the same time in one server process. Each client starts its own process.
+
+### Can the agent search all my mailboxes in one call?
+
+Yes. `search_all_mailboxes` runs one query over every mailbox you share and merges the results. Each result carries the id of its mailbox, and mailboxes that are not shared are never searched.
+
+### Can the agent read the text of a PDF attachment?
+
+Yes. `get_attachment_text` extracts the text of a PDF, Office, OpenDocument, RTF, text or HTML attachment when the agent calls it. It never returns the bytes of the file.
+
+### Which prompts does the server offer?
+
+It offers `summarize_thread`, `find_messages_about` and `who_writes_about`. A client that supports MCP prompts lists them in its menu, and Claude Code offers them as slash commands.
 
 ---
 
@@ -4282,6 +4758,10 @@ The server rotates the file when it reaches 10 MiB. It renames it to `mcp-audit.
 replaces the previous rotated file, and starts a new `mcp-audit.jsonl`. Each client starts its own
 server process, and all of them write to the same file. The lock file `mcp-audit.lock` in the same folder keeps
 their lines and the rotation in order.
+
+One line holds at most 4 KiB. A request with oversized arguments keeps its time, tool, mailbox and
+error, and its `args_summary` becomes `{"truncated": true}`. A client therefore cannot push the
+earlier lines out of the two files with a few huge requests.
 
 ## How do I watch the log while the agent works?
 
@@ -4843,7 +5323,7 @@ and [Open your first mbox](https://baptgb.github.io/mbox-viewer/docs/getting-sta
 ## Where do I find the log file?
 
 The app writes `Mbox Viewer.log` in its logs folder. The first line of each session gives the app
-version and the data folder. It reads like `Mbox Viewer 0.5.1, data: …`.
+version and the data folder. It reads like `Mbox Viewer 0.6.0, data: …`.
 
 | What | macOS | Windows | Linux |
 |---|---|---|---|
@@ -5137,12 +5617,14 @@ Search has no stemming. The query `invoice` does not find "invoices", and `meet`
 
 ## Does the word appear where the app looks?
 
-Plain words are searched in the subject, the sender and recipient addresses, the body and the names
-of the attachments. Some text is not indexed at all:
+Plain words are searched in the subject, the sender and recipient addresses, the body, the names
+of the attachments and the text of PDF, Office, OpenDocument, RTF, text and HTML attachments. Some text
+is not indexed at all:
 
-- The content of attachments, such as a PDF, a Word file or a spreadsheet, is not searched. Use
-  `filename:pdf` or `filename:invoice` to find an attachment by its name.
+- Attachments larger than 20 MiB, encrypted files and formats such as `.doc` or `.zip` keep only
+  their name searchable. Use `filename:pdf` or `filename:invoice` to find them by name.
 - Text inside images, including scanned documents, cannot be searched.
+- A mailbox indexed before version 0.6.0 has no attachment text until the app rebuilds its index.
 - A field operator restricts the search to one field. The query `subject:budget` misses a message
   that mentions the budget in its body only.
 
@@ -5214,7 +5696,7 @@ Search has no stemming, so it matches whole words as written. Type `invoice*` to
 
 ### Does search look inside attachments?
 
-No. Search reads the subject, the addresses, the body and the names of attachments. The content of a PDF, an image or an Office file is not indexed, so use `filename:` to find an attachment by its name.
+Yes. Since version 0.6.0, search reads the text of PDF, Office, OpenDocument, RTF, text, HTML and `.eml` attachments of up to 20 MiB. Images and scanned pages carry no text, so use `filename:` to find them by name.
 
 ### Is the search case sensitive?
 
@@ -5676,7 +6158,8 @@ you turn on **Allow changes to tags and folders**. It can save attachments only 
 **Export directory for attachments** you choose.
 
 The server answers only a local client that holds the access token. It opens no network port and
-shows no window. Answers never contain raw HTML or attachment content.
+shows no window. Answers never contain raw HTML or the bytes of an attachment. The text extracted
+from an attachment reaches the agent only when it calls `get_attachment_text`.
 
 > Warning: What the agent reads is sent to its model provider, as with any file you give to the
 > agent. Share only the mailboxes you want the provider to process, and check the privacy terms of
@@ -5753,9 +6236,9 @@ No. Mbox Viewer adds no encryption of its own. The index and the annotations are
 URL: https://baptgb.github.io/mbox-viewer/docs/about/limits.html
 Last updated: 2026-12-02
 
-Mbox Viewer 0.5.1 parses the first 64 MiB of a message and adds up to 500,000 results to a folder. This page lists every limit and the known issues.
+Mbox Viewer 0.6.0 parses the first 64 MiB of a message and reads attachments up to 20 MiB. This page lists every limit and the known issues.
 
-Mbox Viewer 0.5.1 opens mbox files of any size, but it bounds single messages, some bulk actions and
+Mbox Viewer 0.6.0 opens mbox files of any size, but it bounds single messages, some bulk actions and
 the answers it gives to AI agents. These bounds keep the app responsive and the memory use low. The
 tables below list each limit with its value from the source code. The last sections list the known
 issues and their workarounds.
@@ -5790,6 +6273,9 @@ Some features are out of scope on purpose. Mbox Viewer does not:
 | Inline images of one message | 200 images of 2 MiB at most, and 20 MiB in total | Further images are not embedded. |
 | Messages of a conversation in the reading pane | 200 | Further messages of the thread are not listed. |
 | Copied email address | 2,048 bytes | A longer address is not copied. |
+| Attachment read for its text | 20 MiB | The content of a PDF, Office or OpenDocument file is not indexed, and the name stays searchable. A text, CSV, Markdown, HTML or RTF file is read on its first 20 MiB. |
+| Text indexed per attachment | 2 MiB | The rest of the text is ignored. |
+| Attachment text kept for snippets | 64 KiB per message, for all its attachments together | A match further in the text finds the message, and the row shows the start of the body instead of a snippet. |
 
 The raw source, shown with **Show original**, and the saved attachments always read the whole
 message from the file.
@@ -5800,14 +6286,17 @@ message from the file.
 |---|---|
 | Results loaded per page in the list | 50 per page, and the list loads more as you scroll |
 | Sender suggestions | 10 |
+| Messages exported by `--export` or `export_messages` | 10,000, and 2 GiB in total |
 | Recent searches remembered | 10 |
 | Messages added by **Save to folder** | 500,000 per action |
 | Tag and folder names | 60 characters at most. A name is unique per mailbox and has no quotation marks. |
 | Tag colors | 16 |
 | Recent files on the welcome screen | 8 |
 
-Search has no stemming, and it does not read the content of attachments. A word longer than 64
-bytes is cut to its first 64 bytes in the index. Highlighting of a prefix search such as `invoic*`
+Search has no stemming. It reads the text of PDF, Office, OpenDocument, RTF, text, HTML and
+`.eml` attachments, but not the text inside images or scanned pages, as
+[Search inside attachments](https://baptgb.github.io/mbox-viewer/docs/search/attachments-content.html) explains. A word longer than 64 bytes
+is cut to its first 64 bytes in the index. Highlighting of a prefix search such as `invoic*`
 is limited to the most frequent matches, while the results themselves are complete. When a query
 returns less than you expect, check it against [Search finds nothing](https://baptgb.github.io/mbox-viewer/docs/troubleshooting/search-finds-nothing.html).
 
@@ -5821,8 +6310,13 @@ The MCP server bounds its answers to keep the context of the agent small.
 | `get_message` | The text is cut at 20,000 characters and flagged as truncated. |
 | `get_thread` | It returns 10 messages by default and 50 at most, with 2,000 characters per message and 40,000 in total. |
 | `suggest_senders` | It returns 10 addresses at most. |
+| `get_attachment_text` | It returns 20,000 characters by default and 200,000 at most. |
+| `get_statistics` | It returns 20 groups by default and 100 at most. |
+| `search_similar` | It returns 50 messages at most. |
+| `search_all_mailboxes` | It returns 20 results per page by default and 50 at most. It searches the shared mailboxes only. |
+| `export_messages` | One call writes 10,000 messages and 2 GiB at most. The file goes into the export directory only. |
 | `set_message_tags`, `add_to_folder`, `remove_from_folder` | Each call handles 200 messages at most. |
-| Every tool | An answer has 120,000 characters at most and never contains raw HTML or attachment content. |
+| Every tool | An answer has 120,000 characters at most, or 200,000 characters of text for `get_attachment_text`, and never contains raw HTML or the bytes of an attachment. |
 
 The server handles 2 calls at the same time. The [Tools reference](https://baptgb.github.io/mbox-viewer/docs/mcp/tools.html) gives every
 parameter range.
@@ -5885,6 +6379,10 @@ No. Mbox Viewer opens, searches and sorts mbox files. It does not send mail, con
 
 No. Each mailbox has its own tags and virtual folders. They cannot be exported, so back up the `annotations` folder to keep them.
 
+### Which attachments does search read?
+
+Search reads the text of PDF, Word, PowerPoint, Excel, OpenDocument, plain text, CSV, Markdown, HTML, RTF and `.eml` attachments of up to 20 MiB. It indexes the first 2 MiB of text of each one and reads no text inside images.
+
 ### Why is the app not signed?
 
 The builds have no Apple Developer ID and no Windows Authenticode certificate, and the Linux files carry no GPG signature. macOS and Windows therefore warn on the first launch, and the install pages explain how to allow the app once.
@@ -5902,7 +6400,7 @@ The changelog of Mbox Viewer is the file
 [CHANGELOG.md](https://github.com/baptgb/mbox-viewer/blob/main/CHANGELOG.md) in the GitHub
 repository. The [releases page](https://github.com/baptgb/mbox-viewer/releases) holds the
 installers of each version. This page summarises each release and explains how to follow and
-install new ones. The documentation describes version 0.5.1.
+install new ones. The documentation describes version 0.6.0.
 
 ## Where are the changelog and the downloads?
 
@@ -5915,6 +6413,7 @@ install new ones. The documentation describes version 0.5.1.
 
 | Version | Date | Main changes |
 |---|---|---|
+| 0.6.0 | 2 December 2026 | Search reads the text of PDF, Office, OpenDocument, RTF, text and HTML attachments, and the new `attachment:` operator searches only that text. A facets panel counts senders, months and labels, and the reading pane lists similar messages. The MCP server adds five tools, three prompts and two resources, and the command line can count, compare and export messages. Existing indexes are rebuilt once. |
 | 0.5.1 | 2 December 2026 | Linux joins macOS and Windows with an AppImage and a `.deb` package. A read-only [command line](https://baptgb.github.io/mbox-viewer/docs/about/command-line.html) lists and searches the indexed mailboxes and prints messages, threads, labels, tags and folders, as text or JSON. |
 | 0.5.0 | 2 December 2026 | The app opens `.eml` files, Apple Mail `.emlx` files and folders of them. It imports them into an mbox copy in its data folder and indexes that copy. |
 | 0.4.1 | 2 December 2026 | The Settings dialog exports a Claude Desktop extension as a `.mcpb` bundle. Each release attaches a bundle for macOS and one for Windows. |
@@ -5964,7 +6463,7 @@ The changelog is the file `CHANGELOG.md` at the root of the GitHub repository. I
 
 ### What is the latest version of Mbox Viewer?
 
-The latest version is 0.5.1. It was released on 2 December 2026. It adds Linux packages and a read-only command line, and this documentation describes that version.
+The latest version is 0.6.0. It was released on 2 December 2026. It searches inside attachments, adds a facets panel and similar messages, and gives AI agents five new tools. This documentation describes that version.
 
 ### Does Mbox Viewer tell me when an update is available?
 
@@ -5986,6 +6485,10 @@ The new version changed the format of the index. The app then shows **Index need
 
 Yes. The `.mcpb` bundle holds a copy of the app executable, so export it again from **Settings › MCP server (AI agents)** and open the new file. If Claude Desktop asks for the token, click **Copy token** in Mbox Viewer and paste it.
 
+### Which version added search inside attachments?
+
+Version 0.6.0 added it. The app indexes the text of PDF, Office, OpenDocument, RTF, text, HTML and `.eml` attachments, so each mailbox is indexed again once after the update.
+
 ### Which version added Linux and the command line?
 
 Version 0.5.1 added both. Each release now offers an AppImage and a `.deb` package for x86_64 Linux, and the executable lists and searches indexed mailboxes from a terminal.
@@ -5996,7 +6499,7 @@ Version 0.5.0 added it. Mbox Viewer now imports a single `.eml` or `.emlx` file 
 
 ### Which version added the MCP server for AI agents?
 
-Version 0.4.0 added the local MCP server. Since that version, Claude Desktop, Claude Code, Cursor and other MCP clients can search the mailboxes you share through 13 tools.
+Version 0.4.0 added the local MCP server. Since that version, Claude Desktop, Claude Code, Cursor and other MCP clients can search the mailboxes you share. The server had 13 tools then and has 18 since version 0.6.0.
 
 ### Which version added the French interface?
 
@@ -6192,13 +6695,14 @@ Run `npm run docs:build` from the repository root. The command checks the Markdo
 URL: https://baptgb.github.io/mbox-viewer/docs/about/command-line.html
 Last updated: 2026-12-02
 
-List and search the mailboxes indexed by Mbox Viewer from a terminal, read a message or a thread and print JSON. This page documents every flag and exit code.
+Search, count and export the mailboxes indexed by Mbox Viewer from a terminal, and print JSON. This page documents every flag and exit code.
 
 Mbox Viewer has a command line that lists, searches and reads the mailboxes you indexed in the
 app. It prints readable text by default and one JSON document with `--json`, which makes it usable
-from shell scripts and other programs. The command line is read-only. It reads the indexes that the
-app built, so open and index each mailbox in the app before you query it here. Version 0.5.1 added
-it.
+from shell scripts and other programs. It reads the indexes that the app built, so open and index
+each mailbox in the app before you query it here. Version 0.5.1 added it. Version 0.6.0 added
+statistics, similar messages, attachment text, export and a search over every mailbox. Every
+command only reads, except `--export`, which writes one new file into the folder you name.
 
 ## Where is the executable?
 
@@ -6260,8 +6764,13 @@ The first argument chooses the command. Its arguments and options follow in any 
 | `--thread` | `<mailbox> <id>` | The messages of the thread that contains that message, in date order |
 | `--labels` | `<mailbox>` | The Gmail labels of the mailbox with their message counts |
 | `--tags-and-folders` | `<mailbox>` | The tags and virtual folders of the mailbox with their counts |
+| `--search-all` | An optional query | One page of matching messages from every mailbox, with the mailbox of each |
+| `--stats` | `<mailbox>`, then an optional query | Message counts grouped by the dimension that `--group-by` names |
+| `--similar` | `<mailbox> <id>` | The messages closest to that message |
+| `--attachment-text` | `<mailbox> <id> <index>` | The text extracted from one attachment of the message |
+| `--export` | `<mailbox>` | The path of the `.mbox` or `.zip` file written with the chosen messages |
 | `--help` | (none) | The usage of every command and option |
-| `--version` | (none) | The version, as in `mbox-viewer 0.5.1` |
+| `--version` | (none) | The version, as in `mbox-viewer 0.6.0` |
 
 A first argument that does not start with `--` opens the app as usual, so `mbox-viewer Inbox.mbox`
 still opens a file in the window. Any other first argument that starts with `--` is a usage error,
@@ -6271,10 +6780,20 @@ so a typo never opens a window.
 
 | Option | Values | Used by | Effect |
 |---|---|---|---|
-| `--limit N` | 1 to 1000 | `--search` | It sets the number of results on the page. The default is 50. |
-| `--offset N` | 0 to 10000 | `--search` | It skips that many results to show the next page. The default is 0. |
-| `--sort ORDER` | `date_desc`, `date_asc` or `relevance` | `--search` | It orders the results. The default is `date_desc`. It puts the newest message first. |
+| `--limit N` | 1 to 1000 | `--search`, `--search-all` | It sets the number of results on the page. The default is 50. |
+| `--limit N` | 1 to 100 | `--stats` | It sets the number of groups printed. The default is 20. |
+| `--limit N` | 1 to 50 | `--similar` | It sets the number of messages printed. The default is 10. |
+| `--offset N` | 0 to 10000 | `--search`, `--search-all` | It skips that many results to show the next page. The default is 0. |
+| `--sort ORDER` | `date_desc`, `date_asc` or `relevance` | `--search`, `--search-all` | It orders the results. The default is `date_desc`. It puts the newest message first. |
 | `--max-chars N` | 1000 to 20000 | `--message` | It cuts the text of the message at N characters. The default is 20000. |
+| `--max-chars N` | 1000 to 200000 | `--attachment-text` | It cuts the text of the attachment at N characters. The default is 20000. |
+| `--group-by DIM` | `sender`, `domain`, `month`, `label` or `weekday` | `--stats` | It chooses how the messages are counted. It is required. |
+| `--query Q` | A query | `--export` | It exports every message that matches the query. An empty query selects every message. |
+| `--ids LIST` | Message ids separated by commas | `--export` | It exports these messages. Use it instead of `--query`, since the two cannot be combined. |
+| `--format F` | `mbox` or `eml_zip` | `--export` | It writes one `.mbox` file or one zip of `.eml` files. The default is `mbox`. |
+| `--out DIR` | An existing folder | `--export` | It names the folder that receives the file. It is required. |
+| `--file-name NAME` | A plain file name | `--export` | It names the file. The default is `<mailbox name> export.mbox` or `<mailbox name> export.zip`. |
+| `--overwrite` | (none) | `--export` | It replaces a file of the same name. Without it, an existing file stops the command. |
 | `--json` | (none) | Every data command | It prints one JSON document instead of the text. |
 | `--` | (none) | Every command | It ends the options, so that a query word can start with `--`. |
 
@@ -6451,15 +6970,82 @@ mailbox in the app to repair the file. With `--json`, they
 print the results of the `list_labels` and `list_tags_and_folders` MCP tools. The
 [Tools reference](https://baptgb.github.io/mbox-viewer/docs/mcp/tools.html) describes every JSON field of these results.
 
+## How do I search every mailbox at once?
+
+```sh
+mbox-viewer --search-all 'subject:"annual report"'
+```
+
+`--search-all` runs the query on every mailbox of the app that is `ready`. It merges the results and
+puts the newest first. Each line shows the mailbox the message comes from. Pass that mailbox and the id to
+`--message` to read the message. With `--json`, the command prints the result of the
+`search_all_mailboxes` MCP tool, where each item carries its `mailbox` id. Unlike the MCP tool,
+the command line searches every mailbox of the sidebar, shared with agents or not.
+
+## How do I count messages?
+
+```sh
+mbox-viewer --stats "All mail" 'after:2024/01/01' --group-by sender
+```
+
+`--stats` counts the messages that match the query and groups them by sender, domain, month, label
+or weekday. The largest groups come first. Months and weekdays come in calendar order instead.
+Months are written `YYYY-MM` and weekdays go from `1` for Monday to `7` for Sunday. Both are
+counted in the time zone of the computer, like `after:` and `before:`. The output prints one line per group with its count, and the number of matching
+messages.
+With `--json`, the command prints the result of the `get_statistics` MCP tool.
+[Statistics and facets](https://baptgb.github.io/mbox-viewer/docs/search/statistics-and-facets.html) explains the counts.
+
+## How do I find similar messages?
+
+```sh
+mbox-viewer --similar "All mail" 1834217
+```
+
+The command prints the messages closest to message 1834217 and puts the closest first. It leaves
+out the message itself, the other messages of its conversation and every copy with the same
+Message-ID. With `--json`, it prints the result of the `search_similar` MCP tool.
+[Similar messages](https://baptgb.github.io/mbox-viewer/docs/reading/similar-messages.html) explains how the app compares messages.
+
+## How do I read the text of an attachment?
+
+```sh
+mbox-viewer --attachment-text "All mail" 1834217 0
+```
+
+The last argument is the number of the attachment in the list that `--message` prints. The first
+attachment is number 0. The command extracts the text of that attachment with the same reader
+that the app uses to index it. A format the app does not read, a scanned page, or a PDF, Office or
+OpenDocument file over 20 MiB has no text, and the command says so. A text file over 20 MiB is read
+up to 20 MiB. With `--json`, it prints the result of the `get_attachment_text` MCP tool.
+[Search inside attachments](https://baptgb.github.io/mbox-viewer/docs/search/attachments-content.html) lists the formats.
+
+## How do I export messages?
+
+```sh
+mbox-viewer --export "All mail" --query 'label:Projects/Atlas' --format mbox --out ~/Exports
+mbox-viewer --export "All mail" --ids 1834217,1790544 --format eml_zip --out ~/Exports
+```
+
+`--export` writes the chosen messages into the folder named by `--out` and prints the path of the
+file. The `mbox` format writes one `.mbox` file that holds the original bytes of each message, with
+a `From ` line before each one (the mboxrd variant). The `eml_zip` format writes one zip file with
+one `.eml` file per message, named after the message id and its subject. Any mail client that
+reads mbox or `.eml` files can open the result.
+
+- One command exports 10,000 messages and 2 GiB of messages at most.
+- The file appears under its final name only once it is complete.
+- The command never changes the source mailbox, its tags or its folders.
+
 ## Which exit codes does it return?
 
 | Code | Meaning | Example |
 |---|---|---|
 | 0 | The command succeeded, even when a search found nothing. | `--search` with no match, or a reader such as `head` that stops early |
-| 1 | The mailbox or the message was not found, or the mailbox cannot be read. | An unknown mailbox, a mailbox that is not `ready`, an unknown message id or an unreadable tags file |
-| 2 | The command line is wrong. | An unknown flag, a missing argument, a number out of range or a name that matches several mailboxes |
+| 1 | The mailbox, the message or the attachment was not found, the mailbox cannot be read, or there is nothing to export. | An unknown mailbox, a mailbox that is not `ready`, an unknown message id, an unknown attachment index, an unreadable tags file, or an export query that matches nothing |
+| 2 | The command line is wrong, or the export is too large. | An unknown flag, a missing argument, a number out of range, a name that matches several mailboxes, a bad `--out` or `--file-name`, or more than 10,000 messages or 2 GiB to export |
 | 3 | The data folder of the app cannot be read. | An unreadable data folder or a corrupt `mailboxes.json` |
-| 4 | The output cannot be written. | A full disk while standard output goes to a file |
+| 4 | The output cannot be written. | A full disk while standard output goes to a file, or an export file that exists without `--overwrite` |
 
 Every error writes its text to standard error after `mbox-viewer:` and leaves standard output
 empty. This holds with `--json` too, so a script can test the exit code and parse standard output
@@ -6489,7 +7075,7 @@ These are the main error texts:
 
 - It never indexes or reindexes a file. Open the mailbox in the app for that.
 - It never changes tags, virtual folders, settings or the mailbox list.
-- It searches one mailbox per command.
+- It writes no file, except the one `--export` creates in the folder you name.
 - It reads the data folder of the installed app only, the one described in
   [Where your data lives](https://baptgb.github.io/mbox-viewer/docs/getting-started/where-your-data-lives.html).
 
@@ -6501,7 +7087,7 @@ mailboxes shared with agents, and it writes nothing to the MCP audit log. For an
 
 ### Does the command line change my mailboxes?
 
-No. The command line only reads. It never indexes a file and never writes the mailbox list, the settings, the tags, the folders or the logs, and it leaves your `.mbox`, `.eml` and `.emlx` files untouched.
+No. It never indexes a file and never writes the mailbox list, the settings, the tags, the folders or the logs, and it leaves your `.mbox`, `.eml` and `.emlx` files untouched. Only `--export` writes a file, and it creates that file in the folder you pass with `--out`.
 
 ### Why does the command line say that a mailbox is not ready?
 
@@ -6533,7 +7119,11 @@ No. You can give the mailbox name or the start of it, and case does not matter. 
 
 ### Can I search several mailboxes at once?
 
-No. `--search` searches one mailbox per command. List the ids with `--list-mailboxes --json` and run the search once per mailbox.
+Yes. `--search-all "<query>"` searches every mailbox of the app that is ready and merges the results. Each result shows the mailbox it comes from. `--search` still searches one mailbox.
+
+### How do I export messages to a file?
+
+Run `--export <mailbox>` with `--query` or `--ids`, a `--format` of `mbox` or `eml_zip` and an `--out` folder. The command writes one `.mbox` file or one zip of `.eml` files into that folder and prints its path.
 
 ### Where is the executable on my system?
 

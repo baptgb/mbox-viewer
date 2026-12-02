@@ -26,6 +26,9 @@ pub const FLAG_HIDDEN_HTML: &str = "hidden_html_suspected";
 /// Flag set on a message whose plain alternative diverges from the HTML the user reads (the
 /// text returned is then the one converted from the HTML).
 pub const FLAG_ALTERNATIVE_MISMATCH: &str = "alternative_mismatch";
+/// Flag of `get_attachment_text`: the attached document holds text its reader does not see
+/// (hidden Word runs, white or tiny text, OpenDocument `display: none`, invisible PDF text).
+pub const FLAG_HIDDEN_TEXT: &str = "hidden_text_suspected";
 
 /// Invisible code points that can carry hidden text: every format character (General Category
 /// Cf, from the Unicode tables of `regex`) except the prepended concatenation marks, which are
@@ -208,10 +211,10 @@ fn lazy_regex(pattern: &str) -> Option<Regex> {
 static CSS_COMMENT: LazyLock<Option<Regex>> = LazyLock::new(|| lazy_regex(r"(?s)/\*.*?\*/"));
 static STYLE_BLOCK: LazyLock<Option<Regex>> =
     LazyLock::new(|| lazy_regex(r"(?is)<style\b[^>]*>(.*?)(?:</style\s*>|$)"));
-static TAG: LazyLock<Option<Regex>> = LazyLock::new(|| lazy_regex(r"<[a-zA-Z][a-zA-Z0-9-]*(\s[^>]*)?>"));
-static ATTRIBUTE: LazyLock<Option<Regex>> = LazyLock::new(|| {
-    lazy_regex(r#"([^\s=/>"']+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+)))?"#)
-});
+static TAG: LazyLock<Option<Regex>> =
+    LazyLock::new(|| lazy_regex(r"<[a-zA-Z][a-zA-Z0-9-]*(\s[^>]*)?>"));
+static ATTRIBUTE: LazyLock<Option<Regex>> =
+    LazyLock::new(|| lazy_regex(r#"([^\s=/>"']+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+)))?"#));
 static LENGTH: LazyLock<Option<Regex>> =
     LazyLock::new(|| lazy_regex(r"^([+-]?(?:\d+\.?\d*|\.\d+))\s*([a-z%]*)$"));
 
@@ -246,7 +249,11 @@ pub fn hidden_html_suspected(html: &str) -> bool {
         };
         for attr in attr_re.captures_iter(attrs.as_str()) {
             let name = attr.get(1).map_or("", |m| m.as_str());
-            let value = attr.get(2).or(attr.get(3)).or(attr.get(4)).map_or("", |m| m.as_str());
+            let value = attr
+                .get(2)
+                .or(attr.get(3))
+                .or(attr.get(4))
+                .map_or("", |m| m.as_str());
             if name.eq_ignore_ascii_case("hidden")
                 || (name.eq_ignore_ascii_case("style") && declarations_hide_text(value))
             {
@@ -300,7 +307,11 @@ fn nearly_transparent(value: &str) -> bool {
 /// A colour in a comparable form (`#rrggbb`, `#rrggbbaa` or the lowercase keyword), from the
 /// first token of `value` (`background` shorthand).
 fn normalized_color(value: &str) -> Option<String> {
-    let compact: String = value.chars().filter(|c| !c.is_whitespace()).collect::<String>().to_ascii_lowercase();
+    let compact: String = value
+        .chars()
+        .filter(|c| !c.is_whitespace())
+        .collect::<String>()
+        .to_ascii_lowercase();
     let token = if compact.starts_with("rgb") {
         compact.split(')').next().map(|t| format!("{t})"))?
     } else {
@@ -316,7 +327,10 @@ fn normalized_color(value: &str) -> Option<String> {
             return None;
         }
         return match hex.len() {
-            3 | 4 => Some(format!("#{}", hex.chars().flat_map(|c| [c, c]).collect::<String>())),
+            3 | 4 => Some(format!(
+                "#{}",
+                hex.chars().flat_map(|c| [c, c]).collect::<String>()
+            )),
             6 | 8 => Some(format!("#{hex}")),
             _ => None,
         };
@@ -326,19 +340,32 @@ fn normalized_color(value: &str) -> Option<String> {
         .or_else(|| token.strip_prefix("rgb("))
         .and_then(|t| t.strip_suffix(')'))
     {
-        let parts: Vec<&str> = args.split([',', ' ', '/']).filter(|p| !p.is_empty()).collect();
-        let channel = |p: &str| p.parse::<f64>().ok().map(|n| n.clamp(0.0, 255.0).round() as u8);
+        let parts: Vec<&str> = args
+            .split([',', ' ', '/'])
+            .filter(|p| !p.is_empty())
+            .collect();
+        let channel = |p: &str| {
+            p.parse::<f64>()
+                .ok()
+                .map(|n| n.clamp(0.0, 255.0).round() as u8)
+        };
         let rgb: Option<Vec<u8>> = parts.iter().take(3).map(|p| channel(p)).collect();
         let rgb = rgb.filter(|v| v.len() == 3)?;
         let mut out = format!("#{:02x}{:02x}{:02x}", rgb[0], rgb[1], rgb[2]);
         if let Some(alpha) = parts.get(3).and_then(|a| a.parse::<f64>().ok())
             && alpha < 1.0
         {
-            out.push_str(&format!("{:02x}", (alpha.clamp(0.0, 1.0) * 255.0).round() as u8));
+            out.push_str(&format!(
+                "{:02x}",
+                (alpha.clamp(0.0, 1.0) * 255.0).round() as u8
+            ));
         }
         return Some(out);
     }
-    token.chars().all(|c| c.is_ascii_alphabetic()).then_some(token)
+    token
+        .chars()
+        .all(|c| c.is_ascii_alphabetic())
+        .then_some(token)
 }
 
 /// A text colour that cannot be seen (transparent, or alpha below 0.1).
@@ -401,7 +428,9 @@ fn declarations_hide_text(css: &str) -> bool {
 /// behind its link text).
 fn comparable_words(text: &str) -> std::collections::HashSet<String> {
     text.split_whitespace()
-        .filter(|token| !(token.contains("://") || token.contains('@') || token.starts_with("www.")))
+        .filter(|token| {
+            !(token.contains("://") || token.contains('@') || token.starts_with("www."))
+        })
         .flat_map(|token| token.split(|c: char| !c.is_alphanumeric()))
         .filter(|word| word.chars().count() >= 3)
         .map(str::to_lowercase)
@@ -414,13 +443,20 @@ fn comparable_words(text: &str) -> std::collections::HashSet<String> {
 pub fn alternatives_diverge(plain: &str, html_text: &str) -> bool {
     let plain_words = comparable_words(plain);
     let html_words = comparable_words(html_text);
-    let missing = plain_words.iter().filter(|w| !html_words.contains(*w)).count();
+    let missing = plain_words
+        .iter()
+        .filter(|w| !html_words.contains(*w))
+        .count();
     missing >= 5 && missing.saturating_mul(10) >= plain_words.len().saturating_mul(3)
 }
 
-/// Query for the audit log: at most 200 characters, control characters dropped.
+/// Query for the audit log: at most 200 characters, control and invisible format characters
+/// (bidi controls, zero-width and tag characters) dropped.
 pub fn audit_query(query: &str) -> String {
-    let cleaned: String = query.chars().filter(|c| !c.is_control()).collect();
+    let cleaned: String = query
+        .chars()
+        .filter(|c| !c.is_control() && !is_smuggling_char(*c))
+        .collect();
     truncate_chars(&cleaned, 200).0
 }
 
@@ -435,7 +471,10 @@ mod tests {
         assert_eq!(h.text(smuggled), "Paynow!");
         assert!(h.invisible_removed);
         let mut clean = Hygiene::default();
-        assert_eq!(clean.text("line 1\r\nline\t2\u{2028}3"), "line 1\nline\t2\n3");
+        assert_eq!(
+            clean.text("line 1\r\nline\t2\u{2028}3"),
+            "line 1\nline\t2\n3"
+        );
         assert!(!clean.invisible_removed);
     }
 
@@ -451,22 +490,50 @@ mod tests {
         assert_eq!(h.text(&format!("A{encoded}")), "A");
         assert!(h.invisible_removed);
         for hidden in [
-            "\u{034F}", "\u{115F}", "\u{1160}", "\u{3164}", "\u{FFA0}", "\u{2800}", "\u{180B}",
-            "\u{180F}", "\u{1D173}", "\u{1BCA0}", "\u{13430}", "\u{FE0F}\u{FE0F}",
+            "\u{034F}",
+            "\u{115F}",
+            "\u{1160}",
+            "\u{3164}",
+            "\u{FFA0}",
+            "\u{2800}",
+            "\u{180B}",
+            "\u{180F}",
+            "\u{1D173}",
+            "\u{1BCA0}",
+            "\u{13430}",
+            "\u{FE0F}\u{FE0F}",
         ] {
             let mut h = Hygiene::default();
-            assert_eq!(h.text(&format!("B{hidden}C")), "BC", "{:?}", hidden.escape_unicode().to_string());
-            assert!(h.invisible_removed, "{:?}", hidden.escape_unicode().to_string());
+            assert_eq!(
+                h.text(&format!("B{hidden}C")),
+                "BC",
+                "{:?}",
+                hidden.escape_unicode().to_string()
+            );
+            assert!(
+                h.invisible_removed,
+                "{:?}",
+                hidden.escape_unicode().to_string()
+            );
         }
         // Emoji presentation selectors after an emoji are part of the visible text.
         let mut clean = Hygiene::default();
-        for visible in ["\u{2764}\u{FE0F}", "\u{263A}\u{FE0E}", "1\u{FE0F}\u{20E3}", "caf\u{E9}", "\u{0627}\u{0644}"] {
+        for visible in [
+            "\u{2764}\u{FE0F}",
+            "\u{263A}\u{FE0E}",
+            "1\u{FE0F}\u{20E3}",
+            "caf\u{E9}",
+            "\u{0627}\u{0644}",
+        ] {
             assert_eq!(clean.text(visible), visible);
         }
         assert!(!clean.invisible_removed);
         // A run of selectors after an emoji keeps only the first one.
         let mut h = Hygiene::default();
-        assert_eq!(h.text("\u{2764}\u{FE0F}\u{FE0E}\u{FE0F}x"), "\u{2764}\u{FE0F}x");
+        assert_eq!(
+            h.text("\u{2764}\u{FE0F}\u{FE0E}\u{FE0F}x"),
+            "\u{2764}\u{FE0F}x"
+        );
         assert!(h.invisible_removed);
         // A selector with no emoji before it is dropped.
         let mut h = Hygiene::default();
@@ -478,7 +545,10 @@ mod tests {
     fn lines_are_single_line_and_bounded() {
         let mut h = Hygiene::default();
         assert_eq!(h.line("  Re:\n  hello\t world  ", 100), "Re: hello world");
-        assert_eq!(h.line(&"é".repeat(2000), MAX_HEADER_CHARS).chars().count(), 1000);
+        assert_eq!(
+            h.line(&"é".repeat(2000), MAX_HEADER_CHARS).chars().count(),
+            1000
+        );
     }
 
     #[test]
@@ -521,7 +591,11 @@ mod tests {
         ] {
             assert!(hidden_html_suspected(html), "{html}");
         }
-        for html in ["<p style=\"font-size:0.9em\">x</p>", "<p style=\"opacity:0.5\">x</p>", "<p>display none</p>"] {
+        for html in [
+            "<p style=\"font-size:0.9em\">x</p>",
+            "<p style=\"opacity:0.5\">x</p>",
+            "<p>display none</p>",
+        ] {
             assert!(!hidden_html_suspected(html), "{html}");
         }
     }
@@ -584,6 +658,10 @@ mod tests {
     #[test]
     fn audit_query_is_bounded_without_controls() {
         assert_eq!(audit_query("from:a\nb"), "from:ab");
+        assert_eq!(
+            audit_query("\u{202E}forged\u{2066} tool:none"),
+            "forged tool:none"
+        );
         assert_eq!(audit_query(&"x".repeat(500)).len(), 200);
     }
 }

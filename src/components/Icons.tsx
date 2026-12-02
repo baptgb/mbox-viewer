@@ -198,3 +198,9 @@ export const ChevronRightIcon = (p: IconProps) => (
     <path d="M6 4l4 4-4 4" />
   </Svg>
 );
+export const ChartIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M2.5 13.5h11" />
+    <path d="M4.5 11V8M8 11V4.5M11.5 11V6.5" />
+  </Svg>
+);

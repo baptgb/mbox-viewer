@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Tools reference | Mbox Viewer</title>
-<meta name="description" content="The Mbox Viewer MCP server provides 13 tools. Seven read, five change tags and folders, and one saves attachments. This page gives their parameters and limits.">
+<meta name="description" content="The Mbox Viewer MCP server provides 18 tools, 3 prompts and resources. This page gives their parameters, answers, limits and error codes.">
 <link rel="canonical" href="https://baptgb.github.io/mbox-viewer/docs/mcp/tools.html">
 <link rel="alternate" hreflang="en" href="https://baptgb.github.io/mbox-viewer/docs/mcp/tools.html">
 <link rel="alternate" hreflang="fr" href="https://baptgb.github.io/mbox-viewer/fr/docs/mcp/tools.html">
@@ -12,7 +12,7 @@
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Mbox Viewer">
 <meta property="og:title" content="Tools reference">
-<meta property="og:description" content="The Mbox Viewer MCP server provides 13 tools. Seven read, five change tags and folders, and one saves attachments. This page gives their parameters and limits.">
+<meta property="og:description" content="The Mbox Viewer MCP server provides 18 tools, 3 prompts and resources. This page gives their parameters, answers, limits and error codes.">
 <meta property="og:url" content="https://baptgb.github.io/mbox-viewer/docs/mcp/tools.html">
 <meta property="og:image" content="https://baptgb.github.io/mbox-viewer/screenshots/main.png">
 <meta property="og:image:width" content="2560">
@@ -22,7 +22,7 @@
 <meta property="og:locale:alternate" content="fr_FR">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Tools reference">
-<meta name="twitter:description" content="The Mbox Viewer MCP server provides 13 tools. Seven read, five change tags and folders, and one saves attachments. This page gives their parameters and limits.">
+<meta name="twitter:description" content="The Mbox Viewer MCP server provides 18 tools, 3 prompts and resources. This page gives their parameters, answers, limits and error codes.">
 <meta name="twitter:image" content="https://baptgb.github.io/mbox-viewer/screenshots/main.png">
 <meta name="twitter:image:alt" content="Mbox Viewer showing an inbox with a message open">
 <meta name="theme-color" content="#f4f7fb" media="(prefers-color-scheme: light)">
@@ -36,7 +36,7 @@
   "@context": "https://schema.org",
   "@type": "TechArticle",
   "headline": "Tools reference",
-  "description": "The Mbox Viewer MCP server provides 13 tools. Seven read, five change tags and folders, and one saves attachments. This page gives their parameters and limits.",
+  "description": "The Mbox Viewer MCP server provides 18 tools, 3 prompts and resources. This page gives their parameters, answers, limits and error codes.",
   "inLanguage": "en",
   "datePublished": "2026-12-02",
   "dateModified": "2026-12-02",
@@ -135,7 +135,7 @@
       "name": "Which tools change something?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Six tools change something. create_tag, set_message_tags, create_folder, add_to_folder and remove_from_folder change tags and folders, and save_attachment writes a file."
+        "text": "Seven tools change something. create_tag, set_message_tags, create_folder, add_to_folder and remove_from_folder change tags and folders. save_attachment and export_messages write a file into the export directory."
       }
     },
     {
@@ -159,7 +159,7 @@
       "name": "What are the mbox:// resources?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Each shared mailbox is a resource named mbox://<mailbox id>, and each message can be read as plain text at mbox://<mailbox id>/messages/<id>. They apply the same permission checks as the tools."
+        "text": "Each shared mailbox is a resource named mbox://<mailbox id>. Its tags and folders are at mbox://<mailbox id>/tags and mbox://<mailbox id>/folders, and each message can be read as plain text at mbox://<mailbox id>/messages/<id>. They apply the same permission checks as the tools."
       }
     },
     {
@@ -168,6 +168,30 @@
       "acceptedAnswer": {
         "@type": "Answer",
         "text": "Two calls run at the same time in one server process. Each client starts its own process."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Can the agent search all my mailboxes in one call?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Yes. search_all_mailboxes runs one query over every mailbox you share and merges the results. Each result carries the id of its mailbox, and mailboxes that are not shared are never searched."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Can the agent read the text of a PDF attachment?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Yes. get_attachment_text extracts the text of a PDF, Office, OpenDocument, RTF, text or HTML attachment when the agent calls it. It never returns the bytes of the file."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Which prompts does the server offer?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "It offers summarize_thread, find_messages_about and who_writes_about. A client that supports MCP prompts lists them in its menu, and Claude Code offers them as slash commands."
       }
     }
   ]
@@ -225,6 +249,8 @@
         <li><a href="../../docs/search/dates-sizes-attachments.html">Dates, sizes and attachments</a></li>
         <li><a href="../../docs/search/labels.html">Gmail labels and system labels</a></li>
         <li><a href="../../docs/search/save-a-search-as-a-folder.html">Save a search as a folder</a></li>
+        <li><a href="../../docs/search/attachments-content.html">Search inside attachments</a></li>
+        <li><a href="../../docs/search/statistics-and-facets.html">Statistics and facets</a></li>
       </ul>
     </div>
     <div class="doc-nav-section">
@@ -243,6 +269,7 @@
         <li><a href="../../docs/reading/attachments.html">Open and save attachments</a></li>
         <li><a href="../../docs/reading/threads.html">Conversations and threads</a></li>
         <li><a href="../../docs/reading/addresses-and-links.html">Copy addresses and open links</a></li>
+        <li><a href="../../docs/reading/similar-messages.html">Similar messages</a></li>
       </ul>
     </div>
     <div class="doc-nav-section">
@@ -291,14 +318,15 @@
       <h1>Tools reference</h1>
       <nav class="doc-toc" aria-labelledby="toc-title">
         <p class="doc-toc-title" id="toc-title">On this page</p>
-        <ol><li><a href="#which-tools-are-there">Which tools are there?</a></li><li><a href="#which-parameters-does-each-tool-take">Which parameters does each tool take?</a></li><li><a href="#what-does-each-tool-return">What does each tool return?</a></li><li><a href="#what-limits-apply-to-the-answers">What limits apply to the answers?</a></li><li><a href="#what-do-the-flags-mean">What do the flags mean?</a></li><li><a href="#what-do-the-error-codes-mean">What do the error codes mean?</a></li><li><a href="#what-resources-does-the-server-expose">What resources does the server expose?</a></li><li><a href="#faq">Frequently asked questions</a></li><li><a href="#related">Related pages</a></li></ol>
+        <ol><li><a href="#which-tools-are-there">Which tools are there?</a></li><li><a href="#which-parameters-does-each-tool-take">Which parameters does each tool take?</a></li><li><a href="#what-does-each-tool-return">What does each tool return?</a></li><li><a href="#what-limits-apply-to-the-answers">What limits apply to the answers?</a></li><li><a href="#what-do-the-flags-mean">What do the flags mean?</a></li><li><a href="#what-do-the-error-codes-mean">What do the error codes mean?</a></li><li><a href="#how-do-the-newer-tools-work">How do the newer tools work?</a></li><li><a href="#what-resources-does-the-server-expose">What resources does the server expose?</a></li><li><a href="#which-prompts-does-the-server-offer">Which prompts does the server offer?</a></li><li><a href="#faq">Frequently asked questions</a></li><li><a href="#related">Related pages</a></li></ol>
       </nav>
       <div class="doc-content">
-<p>The Mbox Viewer MCP server provides 13 tools. Seven of them read data from the shared mailboxes.
-Five change tags and virtual folders and need <strong>Allow changes to tags and folders</strong>. The last one,
-<code>save_attachment</code>, writes a file and needs an export directory. Every tool except
-<code>list_mailboxes</code> takes a <code>mailbox</code> parameter, which is the id of 16 hexadecimal characters that
-<code>list_mailboxes</code> returns.</p>
+<p>The Mbox Viewer MCP server provides 18 tools. Eleven of them read data from the shared mailboxes.
+Five change tags and virtual folders and need <strong>Allow changes to tags and folders</strong>. The last two,
+<code>save_attachment</code> and <code>export_messages</code>, write a file and need an export directory. Every tool
+except <code>list_mailboxes</code> and <code>search_all_mailboxes</code> takes a <code>mailbox</code> parameter, which is the id of
+16 hexadecimal characters that <code>list_mailboxes</code> returns. The server also offers 3 prompts and
+several resources, described at the end of this page.</p>
 <h2 id="which-tools-are-there">Which tools are there?</h2>
 <div class="table-scroll doc-table" tabindex="0" role="region" aria-label="Tool, What it does, Access">
 <table>
@@ -345,6 +373,26 @@ Five change tags and virtual folders and need <strong>Allow changes to tags and 
 <td>Read</td>
 </tr>
 <tr>
+<td><code>get_attachment_text</code></td>
+<td>Gives the text extracted from one attachment of a message.</td>
+<td>Read</td>
+</tr>
+<tr>
+<td><code>get_statistics</code></td>
+<td>Counts the messages of a query by sender, domain, month, label or weekday.</td>
+<td>Read</td>
+</tr>
+<tr>
+<td><code>search_similar</code></td>
+<td>Finds the messages closest to one message, from the words of its subject, body, attachment names and attachment text.</td>
+<td>Read</td>
+</tr>
+<tr>
+<td><code>search_all_mailboxes</code></td>
+<td>Searches every shared mailbox with one query and merges the results.</td>
+<td>Read</td>
+</tr>
+<tr>
 <td><code>create_tag</code></td>
 <td>Creates a tag, or returns the existing one with <code>created: false</code>.</td>
 <td>Write</td>
@@ -372,6 +420,11 @@ Five change tags and virtual folders and need <strong>Allow changes to tags and 
 <tr>
 <td><code>save_attachment</code></td>
 <td>Saves one attachment into the export directory and returns the path written.</td>
+<td>Export</td>
+</tr>
+<tr>
+<td><code>export_messages</code></td>
+<td>Writes a set of messages into the export directory as one <code>.mbox</code> file or as a zip of <code>.eml</code> files.</td>
 <td>Export</td>
 </tr>
 </tbody></table>
@@ -425,6 +478,26 @@ brought back into it, and the answer reports the value used. Any other value out
 <td><code>prefix</code> (up to 200 characters, empty for the most frequent senders)</td>
 </tr>
 <tr>
+<td><code>get_attachment_text</code></td>
+<td><code>mailbox</code>, <code>id</code>, <code>attachment_index</code> (from <code>get_message</code>)</td>
+<td><code>max_chars</code> (1,000 to 200,000, default 20,000, clamped)</td>
+</tr>
+<tr>
+<td><code>get_statistics</code></td>
+<td><code>mailbox</code>, <code>group_by</code> (<code>sender</code>, <code>domain</code>, <code>month</code>, <code>label</code> or <code>weekday</code>)</td>
+<td><code>query</code> (empty for all messages), <code>limit</code> (1 to 100, default 20, clamped)</td>
+</tr>
+<tr>
+<td><code>search_similar</code></td>
+<td><code>mailbox</code>, <code>id</code></td>
+<td><code>limit</code> (1 to 50, default 10, clamped)</td>
+</tr>
+<tr>
+<td><code>search_all_mailboxes</code></td>
+<td>None</td>
+<td><code>query</code> (up to 2,000 characters, empty for all messages), <code>limit</code> (1 to 50, default 20, clamped), <code>offset</code> (0 to 10,000), <code>sort</code> (<code>date_desc</code> by default, <code>date_asc</code> or <code>relevance</code>)</td>
+</tr>
+<tr>
 <td><code>create_tag</code></td>
 <td><code>mailbox</code>, <code>name</code> (up to 60 characters, no quotation marks)</td>
 <td><code>color</code> (0 to 15 or a color name, default 0)</td>
@@ -454,6 +527,11 @@ brought back into it, and the answer reports the value used. Any other value out
 <td><code>mailbox</code>, <code>id</code>, <code>attachment_index</code> (from <code>get_message</code>)</td>
 <td><code>file_name</code> (a plain name, up to 255 characters), <code>overwrite</code> (default <code>false</code>)</td>
 </tr>
+<tr>
+<td><code>export_messages</code></td>
+<td><code>mailbox</code>, and either <code>ids</code> (up to 10,000) or <code>query</code></td>
+<td><code>format</code> (<code>mbox</code> by default, or <code>eml_zip</code>), <code>file_name</code> (a plain name, up to 255 characters, default <code>&lt;mailbox name&gt; export.mbox</code> or <code>.zip</code>), <code>overwrite</code> (default <code>false</code>)</td>
+</tr>
 </tbody></table>
 </div>
 <p>The 16 color names of <code>create_tag</code> are red, orange, amber, yellow, lime, green, emerald, teal, cyan,
@@ -478,7 +556,7 @@ folder answers <code>not_found</code> and changes nothing. Create the tag with <
 </tr>
 <tr>
 <td><code>search_messages</code></td>
-<td><code>total</code>, <code>offset</code>, <code>limit</code>, <code>next_offset</code> (null at the end) and <code>items</code> with <code>id</code>, <code>date</code>, <code>from</code>, <code>to</code>, <code>subject</code>, <code>snippet</code>, <code>has_attachment</code>, <code>labels</code>, <code>tags</code>, <code>folders</code> and <code>flags</code></td>
+<td><code>total</code>, <code>offset</code>, <code>limit</code>, <code>next_offset</code> (null at the end) and <code>items</code> with <code>id</code>, <code>date</code>, <code>from</code>, <code>to</code>, <code>subject</code>, <code>snippet</code>, <code>has_attachment</code>, <code>labels</code>, <code>tags</code>, <code>folders</code> and <code>flags</code>, plus <code>attachment_match: true</code> when only the text of an attachment matched</td>
 </tr>
 <tr>
 <td><code>get_message</code></td>
@@ -511,6 +589,26 @@ folder answers <code>not_found</code> and changes nothing. Create the tag with <
 <tr>
 <td><code>save_attachment</code></td>
 <td><code>path</code>, <code>file_name</code> and <code>size</code></td>
+</tr>
+<tr>
+<td><code>get_attachment_text</code></td>
+<td><code>id</code>, <code>attachment_index</code>, <code>filename</code>, <code>mime</code>, <code>size</code>, <code>format</code>, <code>status</code> (<code>text</code>, <code>no_text</code> or <code>unsupported</code>), <code>text</code>, <code>truncated</code>, <code>max_chars</code>, a <code>hint</code> when there is no text, and <code>flags</code></td>
+</tr>
+<tr>
+<td><code>get_statistics</code></td>
+<td><code>group_by</code>, <code>total</code>, <code>limit</code>, <code>distinct</code> (the number of groups before the limit), <code>missing</code> (the messages without a value for the grouping) and <code>buckets</code>, each with <code>key</code> and <code>count</code></td>
+</tr>
+<tr>
+<td><code>search_similar</code></td>
+<td><code>id</code>, <code>limit</code> and <code>items</code>, with the same fields as the items of <code>search_messages</code></td>
+</tr>
+<tr>
+<td><code>search_all_mailboxes</code></td>
+<td>The same fields as <code>search_messages</code>, and each item also carries its <code>mailbox</code> id. <code>mailboxes</code> lists the mailboxes searched with <code>id</code> and <code>name</code>, and <code>skipped</code> lists the shared mailboxes that are not ready with <code>id</code>, <code>name</code> and <code>status</code></td>
+</tr>
+<tr>
+<td><code>export_messages</code></td>
+<td><code>path</code>, <code>file_name</code>, <code>format</code>, <code>messages</code> (the number written), <code>size</code>, and <code>unknown_ids</code> when some ids do not exist</td>
 </tr>
 </tbody></table>
 </div>
@@ -568,8 +666,28 @@ file is gone, and <code>error</code> covers the other cases.</p>
 <td>200</td>
 </tr>
 <tr>
+<td>Text of one attachment</td>
+<td>20,000 characters by default and 200,000 at most, with <code>truncated: true</code> beyond</td>
+</tr>
+<tr>
+<td>Statistics buckets</td>
+<td>20 by default, 100 at most</td>
+</tr>
+<tr>
+<td>Similar messages</td>
+<td>10 by default, 50 at most</td>
+</tr>
+<tr>
+<td>Messages per export</td>
+<td>10,000, and 2 GiB of messages in total</td>
+</tr>
+<tr>
+<td>Files written by one session</td>
+<td>4 GiB in total for <code>save_attachment</code> and <code>export_messages</code>, and never more than half of the free space of the disk</td>
+</tr>
+<tr>
 <td>Whole answer</td>
-<td>120,000 characters, with <code>truncated: true</code> beyond</td>
+<td>120,000 characters, with <code>truncated: true</code> beyond, except <code>get_attachment_text</code>, which can return up to 200,000 characters of text</td>
 </tr>
 <tr>
 <td>Calls running at once</td>
@@ -593,6 +711,10 @@ file is gone, and <code>error</code> covers the other cases.</p>
 <tr>
 <td><code>hidden_html_suspected</code></td>
 <td>The HTML hides some text, for example with <code>display:none</code>, a tiny font or text in the background color.</td>
+</tr>
+<tr>
+<td><code>hidden_text_suspected</code></td>
+<td>Returned by <code>get_attachment_text</code>: the document holds text that its reader does not see. Word text marked hidden and OpenDocument text with <code>display: none</code> are left out of <code>text</code>. White or tiny text, and PDF text drawn invisible, stay in <code>text</code>. A scanned PDF with a text layer from character recognition also sets this flag.</td>
 </tr>
 <tr>
 <td><code>alternative_mismatch</code></td>
@@ -658,6 +780,42 @@ file is gone, and <code>error</code> covers the other cases.</p>
 </tr>
 </tbody></table>
 </div>
+<h2 id="how-do-the-newer-tools-work">How do the newer tools work?</h2>
+<p>Version 0.6.0 added five tools. They work on the same index as the app and need no model and no
+network connection.</p>
+<ul>
+<li><code>get_attachment_text</code> extracts the text of a PDF, Word, PowerPoint, Excel, OpenDocument, RTF,
+plain text, CSV, Markdown, HTML or <code>.eml</code> attachment when the agent calls it. It uses the same
+reader as indexing. Take the <code>attachment_index</code> from the <code>attachments</code> list of <code>get_message</code>.
+The <code>status</code> is <code>unsupported</code> for another format and for a PDF, Office or OpenDocument file
+larger than 20 MiB. A file that holds no text, such as a scanned page, gives <code>no_text</code>. The tool
+reads the first 20 MiB of a larger text file and sets <code>truncated: true</code>.
+<a href="../../docs/search/attachments-content.html">Search inside attachments</a> lists the formats.</li>
+<li><code>get_statistics</code> counts the messages that match <code>query</code> and groups them by <code>group_by</code>. The
+largest groups come first. Months instead come in calendar order and cover the most recent months
+with messages. Months are written <code>YYYY-MM</code>, weekdays go from <code>1</code> for Monday to <code>7</code> for Sunday,
+and both are counted in the time zone of the computer, like <code>after:</code> and <code>before:</code>. The domain is
+the part of the sender address after the @.
+<a href="../../docs/search/statistics-and-facets.html">Statistics and facets</a> shows the same counts in the app.</li>
+<li><code>search_similar</code> picks the distinctive words of one message, from its subject, its body, the
+names of its attachments and their text, and returns the messages that share the most of them.
+It leaves out the message itself, the other messages of its conversation and every copy with the
+same Message-ID.</li>
+<li><code>search_all_mailboxes</code> runs one query over every shared mailbox that is ready and merges the
+results by date (newest first by default) or by relevance. Each item carries the <code>mailbox</code> id to
+pass to <code>get_message</code>. Paging stops at 10,000 results, so <code>next_offset</code> is null beyond.</li>
+<li><code>export_messages</code> writes a set of messages into the export directory. Pass their <code>ids</code>, or a
+<code>query</code> to export every message that matches it. The <code>mbox</code> format writes one <code>.mbox</code> file with
+the original bytes of each message (mboxrd, with a <code>From </code> line before each message). The
+<code>eml_zip</code> format writes one zip file that holds one <code>.eml</code> file per message. Each name has the
+form <code>&lt;id&gt;-&lt;subject&gt;.eml</code>, where the subject is cleaned of unsafe characters, and each file
+carries the date of its message.
+One call exports 10,000 messages and 2 GiB at most. The file appears only once it is complete,
+and an existing file is replaced only with <code>overwrite: true</code>. The server never writes over the
+file of a mailbox that Mbox Viewer opened, shared or not, even with <code>overwrite: true</code>, and it
+refuses every export when the export directory lies inside a folder of messages that the app
+opened. <code>save_attachment</code> follows the same rule.</li>
+</ul>
 <h2 id="what-resources-does-the-server-expose">What resources does the server expose?</h2>
 <p>Some clients read MCP resources in addition to the tools.</p>
 <div class="table-scroll doc-table" tabindex="0" role="region" aria-label="Resource, Content">
@@ -673,6 +831,14 @@ file is gone, and <code>error</code> covers the other cases.</p>
 <td>One shared mailbox, as JSON with the same fields as an item of <code>list_mailboxes</code></td>
 </tr>
 <tr>
+<td><code>mbox://&lt;mailbox id&gt;/tags</code></td>
+<td>The tags of the mailbox with their id, name, color and message count, as JSON</td>
+</tr>
+<tr>
+<td><code>mbox://&lt;mailbox id&gt;/folders</code></td>
+<td>The virtual folders of the mailbox with their id, name, message count and query, as JSON</td>
+</tr>
+<tr>
 <td><code>mbox://&lt;mailbox id&gt;/messages/&lt;id&gt;</code></td>
 <td>One message as plain text, between untrusted-content markers</td>
 </tr>
@@ -681,6 +847,38 @@ file is gone, and <code>error</code> covers the other cases.</p>
 <p>Resources apply the same permission checks and the same cleaning as the tools, and the audit log
 records them. A mailbox you share later appears in the resource list only after a client restart,
 while the tools see it at once.</p>
+<h2 id="which-prompts-does-the-server-offer">Which prompts does the server offer?</h2>
+<p>A prompt is a ready-made request that the client fills in and sends to the model. The model then
+calls the tools above to answer it. Clients that support MCP prompts list them in a menu, and
+Claude Code offers them as slash commands such as <code>/mcp__mbox-viewer__summarize_thread</code>.</p>
+<div class="table-scroll doc-table" tabindex="0" role="region" aria-label="Prompt, Arguments, What it asks the model">
+<table>
+<thead>
+<tr>
+<th>Prompt</th>
+<th>Arguments</th>
+<th>What it asks the model</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>summarize_thread</code></td>
+<td><code>mailbox</code>, <code>id</code></td>
+<td>Read the conversation of that message with <code>get_thread</code> and summarize it.</td>
+</tr>
+<tr>
+<td><code>find_messages_about</code></td>
+<td><code>topic</code></td>
+<td>Search the shared mailboxes for the topic and list the messages that match.</td>
+</tr>
+<tr>
+<td><code>who_writes_about</code></td>
+<td><code>topic</code></td>
+<td>Find who writes about the topic, with <code>get_statistics</code> grouped by sender.</td>
+</tr>
+</tbody></table>
+</div>
+<p>A prompt only shapes the request. The tools it leads to apply the same permissions as any other
+call, and the audit log records each of them.</p>
       </div>
     <section class="doc-faq" aria-labelledby="faq">
       <h2 id="faq">Frequently asked questions</h2>
@@ -703,7 +901,7 @@ while the tools see it at once.</p>
       </details>
       <details>
         <summary>Which tools change something?</summary>
-        <div class="faq-answer"><p>Six tools change something. <code>create_tag</code>, <code>set_message_tags</code>, <code>create_folder</code>, <code>add_to_folder</code> and <code>remove_from_folder</code> change tags and folders, and <code>save_attachment</code> writes a file.</p></div>
+        <div class="faq-answer"><p>Seven tools change something. <code>create_tag</code>, <code>set_message_tags</code>, <code>create_folder</code>, <code>add_to_folder</code> and <code>remove_from_folder</code> change tags and folders. <code>save_attachment</code> and <code>export_messages</code> write a file into the export directory.</p></div>
       </details>
       <details>
         <summary>Why does a write tool answer writes_not_allowed?</summary>
@@ -715,11 +913,23 @@ while the tools see it at once.</p>
       </details>
       <details>
         <summary>What are the mbox:// resources?</summary>
-        <div class="faq-answer"><p>Each shared mailbox is a resource named <code>mbox://&lt;mailbox id&gt;</code>, and each message can be read as plain text at <code>mbox://&lt;mailbox id&gt;/messages/&lt;id&gt;</code>. They apply the same permission checks as the tools.</p></div>
+        <div class="faq-answer"><p>Each shared mailbox is a resource named <code>mbox://&lt;mailbox id&gt;</code>. Its tags and folders are at <code>mbox://&lt;mailbox id&gt;/tags</code> and <code>mbox://&lt;mailbox id&gt;/folders</code>, and each message can be read as plain text at <code>mbox://&lt;mailbox id&gt;/messages/&lt;id&gt;</code>. They apply the same permission checks as the tools.</p></div>
       </details>
       <details>
         <summary>How many calls can run at the same time?</summary>
         <div class="faq-answer"><p>Two calls run at the same time in one server process. Each client starts its own process.</p></div>
+      </details>
+      <details>
+        <summary>Can the agent search all my mailboxes in one call?</summary>
+        <div class="faq-answer"><p>Yes. <code>search_all_mailboxes</code> runs one query over every mailbox you share and merges the results. Each result carries the id of its mailbox, and mailboxes that are not shared are never searched.</p></div>
+      </details>
+      <details>
+        <summary>Can the agent read the text of a PDF attachment?</summary>
+        <div class="faq-answer"><p>Yes. <code>get_attachment_text</code> extracts the text of a PDF, Office, OpenDocument, RTF, text or HTML attachment when the agent calls it. It never returns the bytes of the file.</p></div>
+      </details>
+      <details>
+        <summary>Which prompts does the server offer?</summary>
+        <div class="faq-answer"><p>It offers <code>summarize_thread</code>, <code>find_messages_about</code> and <code>who_writes_about</code>. A client that supports MCP prompts lists them in its menu, and Claude Code offers them as slash commands.</p></div>
       </details>
       </div>
     </section>
@@ -727,7 +937,7 @@ while the tools see it at once.</p>
       <h2 id="related">Related pages</h2>
       <ul>
         <li><a href="../../docs/mcp/overview.html">What the MCP server does</a><span>Mbox Viewer includes a local MCP server that lets Claude Desktop, Claude Code, Cursor or another AI agent search the mailboxes you choose.</span></li>
-        <li><a href="../../docs/mcp/permissions.html">Permissions and the security model</a><span>The MCP server shares only the mailboxes you tick, stays read-only unless you allow changes and saves attachments only into one folder you choose.</span></li>
+        <li><a href="../../docs/mcp/permissions.html">Permissions and the security model</a><span>The MCP server shares only the mailboxes you tick, stays read-only unless you allow changes and writes files only into one folder you choose.</span></li>
         <li><a href="../../docs/mcp/audit-log.html">Audit log</a><span>Mbox Viewer records every MCP request in mcp-audit.jsonl with the tool, mailbox, arguments and result. The log never holds message content.</span></li>
       </ul>
     </section>
@@ -748,7 +958,7 @@ while the tools see it at once.</p>
       <li><a href="https://github.com/baptgb/mbox-viewer/blob/main/LICENSE">MIT license</a></li>
       <li><a href="../../fr/docs/mcp/tools.html" hreflang="fr" lang="fr">Version française</a></li>
     </ul>
-    <p>Mbox Viewer <span data-version>0.5.1</span> is free and open source.</p>
+    <p>Mbox Viewer <span data-version>0.6.0</span> is free and open source.</p>
   </div>
 </footer>
 <script src="../../docs/docs.js" defer></script>

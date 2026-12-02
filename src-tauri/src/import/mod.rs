@@ -111,14 +111,18 @@ pub struct DataSignature {
 
 /// `imports/<mailbox_id>.mbox` under `data_dir`.
 pub fn import_path(data_dir: &Path, mailbox_id: &str) -> PathBuf {
-    data_dir.join(IMPORTS_DIR).join(format!("{mailbox_id}.mbox"))
+    data_dir
+        .join(IMPORTS_DIR)
+        .join(format!("{mailbox_id}.mbox"))
 }
 
 /// `imports/<mailbox_id>.members.json`: the files of a selection (several message files opened
 /// at once), as a JSON array of paths. Kept out of the registry, which is rewritten on every
 /// status change.
 pub fn members_path(data_dir: &Path, mailbox_id: &str) -> PathBuf {
-    data_dir.join(IMPORTS_DIR).join(format!("{mailbox_id}.members.json"))
+    data_dir
+        .join(IMPORTS_DIR)
+        .join(format!("{mailbox_id}.members.json"))
 }
 
 /// Writes the files of a selection ([`members_path`]).
@@ -127,7 +131,8 @@ pub fn write_members(data_dir: &Path, mailbox_id: &str, members: &[PathBuf]) -> 
     if let Some(dir) = path.parent() {
         std::fs::create_dir_all(dir)?;
     }
-    let paths: Vec<std::borrow::Cow<'_, str>> = members.iter().map(|m| m.to_string_lossy()).collect();
+    let paths: Vec<std::borrow::Cow<'_, str>> =
+        members.iter().map(|m| m.to_string_lossy()).collect();
     crate::state::write_json_atomic(&path, &paths)
 }
 
@@ -245,7 +250,9 @@ fn emlx_message_start(head: &[u8]) -> Option<&[u8]> {
         return None;
     }
     let message = head.get(eol + 1..)?;
-    let within = usize::try_from(count).unwrap_or(usize::MAX).min(message.len());
+    let within = usize::try_from(count)
+        .unwrap_or(usize::MAX)
+        .min(message.len());
     message.get(..within)
 }
 
@@ -422,7 +429,10 @@ fn walk(
             return Err(AppError::Cancelled);
         }
         if visited >= max_dirs {
-            return Ok(WalkEnd { unreadable, complete: false });
+            return Ok(WalkEnd {
+                unreadable,
+                complete: false,
+            });
         }
         visited += 1;
         let entries = match std::fs::read_dir(&dir) {
@@ -478,11 +488,17 @@ fn walk(
                 mtime: mtime_secs(&meta),
             };
             if let Visit::Stop = on_file(file)? {
-                return Ok(WalkEnd { unreadable, complete: false });
+                return Ok(WalkEnd {
+                    unreadable,
+                    complete: false,
+                });
             }
         }
     }
-    Ok(WalkEnd { unreadable, complete: true })
+    Ok(WalkEnd {
+        unreadable,
+        complete: true,
+    })
 }
 
 /// Is `name` a DOS device name (`CON`, `PRN`, `AUX`, `NUL`, `COM1`-`COM9`, `LPT1`-`LPT9`, also
@@ -490,12 +506,19 @@ fn walk(
 /// with such a name.
 pub fn is_reserved_device_name(name: &OsStr) -> bool {
     let name = name.to_string_lossy();
-    let stem = name.split('.').next().unwrap_or_default().trim_end_matches([' ', '.']);
+    let stem = name
+        .split('.')
+        .next()
+        .unwrap_or_default()
+        .trim_end_matches([' ', '.']);
     let upper = stem.to_uppercase();
     match upper.as_str() {
         "CON" | "PRN" | "AUX" | "NUL" => true,
         _ => {
-            let Some(rest) = upper.strip_prefix("COM").or_else(|| upper.strip_prefix("LPT")) else {
+            let Some(rest) = upper
+                .strip_prefix("COM")
+                .or_else(|| upper.strip_prefix("LPT"))
+            else {
                 return false;
             };
             let mut chars = rest.chars();
@@ -510,7 +533,10 @@ pub fn is_reserved_device_name(name: &OsStr) -> bool {
 /// Files of a selection that are still regular mail files inside `root` (links, missing and
 /// moved files are left out), sorted by path.
 fn list_members(root: &Path, members: &[PathBuf], cap: usize) -> Result<SourceListing> {
-    if !std::fs::metadata(root).map_err(|e| io_error(root, e))?.is_dir() {
+    if !std::fs::metadata(root)
+        .map_err(|e| io_error(root, e))?
+        .is_dir()
+    {
         return Err(AppError::Io(std::io::Error::new(
             std::io::ErrorKind::NotFound,
             format!("{} is not a folder", root.display()),
@@ -537,7 +563,10 @@ fn list_members(root: &Path, members: &[PathBuf], cap: usize) -> Result<SourceLi
     if files.is_empty() {
         return Err(AppError::coded(ErrorCode::NoMailFilesInFolder, []));
     }
-    Ok(SourceListing { files, unreadable: 0 })
+    Ok(SourceListing {
+        files,
+        unreadable: 0,
+    })
 }
 
 fn too_many_files(cap: usize) -> AppError {
@@ -566,7 +595,10 @@ fn is_hidden(_meta: &std::fs::Metadata) -> bool {
 }
 
 fn io_error(path: &Path, e: std::io::Error) -> AppError {
-    AppError::Io(std::io::Error::new(e.kind(), format!("{}: {e}", path.display())))
+    AppError::Io(std::io::Error::new(
+        e.kind(),
+        format!("{}: {e}", path.display()),
+    ))
 }
 
 #[cfg(test)]

@@ -31,9 +31,9 @@ faq:
       `OR`.
   - q: La recherche lit-elle le contenu des pièces jointes ?
     a: >-
-      Non. La recherche lit l'objet, les adresses, le corps et les noms des pièces jointes. Le
-      contenu d'un PDF, d'une image ou d'un fichier Office n'est pas indexé. Utilisez `filename:`
-      pour trouver une pièce jointe par son nom.
+      Oui. Depuis la version 0.6.0, la recherche lit le texte des pièces jointes PDF, Office,
+      OpenDocument, RTF, texte, HTML et `.eml` de 20 Mio au plus. Les images et les pages scannées n'ont
+      pas de texte : utilisez `filename:` pour les trouver par leur nom.
   - q: La recherche tient-elle compte des majuscules ?
     a: >-
       Non. La recherche ignore la casse et les accents. La requête `reunion` trouve « Réunion » et
@@ -105,11 +105,14 @@ commencent ainsi.
 ## Le mot se trouve-t-il là où l'application cherche ?
 
 Les mots simples sont cherchés dans l'objet, les adresses de l'expéditeur et des destinataires, le
-corps et les noms des pièces jointes. Une partie du texte n'est pas indexée du tout :
+corps, les noms des pièces jointes et le texte des pièces jointes PDF, Office, OpenDocument, RTF, texte
+et HTML. Une partie du texte n'est pas indexée du tout :
 
-- Le contenu des pièces jointes n'est pas cherché, qu'il s'agisse d'un PDF, d'un fichier Word ou
-  d'un tableur. Utilisez `filename:pdf` ou `filename:facture` pour trouver une pièce jointe par son
-  nom.
+- Les pièces jointes de plus de 20 Mio, les fichiers chiffrés et les formats comme `.doc` ou `.zip`
+  ne sont trouvables que par leur nom. Utilisez `filename:pdf` ou `filename:facture` pour les
+  chercher.
+- Une boîte mail indexée avant la version 0.6.0 n'a pas de texte de pièce jointe tant que
+  l'application n'a pas reconstruit son index.
 - Le texte contenu dans une image, y compris un document scanné, ne peut pas être cherché.
 - Un opérateur de champ limite la recherche à ce champ. La requête `subject:budget` manque un
   message qui ne parle du budget que dans son corps.

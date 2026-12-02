@@ -9,6 +9,7 @@ related:
   - search/dates-sizes-attachments
   - search/labels
   - search/save-a-search-as-a-folder
+  - search/attachments-content
 screenshots:
   - file: help-dialog.png
     alt: The Search operators dialog listing each operator with an example and what it finds, followed by the keyboard shortcuts
@@ -18,7 +19,7 @@ faq:
     a: >-
       Mbox Viewer uses most of the Gmail operators. It reads `from:`, `to:`, `subject:`, `label:`, `has:attachment`,
       `is:unread`, `after:`, `older_than:`, `larger:`, `OR`, `-` and `{ }` the way Gmail does. It
-      adds `body:`, `tag:` and `folder:`, and it does not support `has:nouserlabels`.
+      adds `body:`, `attachment:`, `tag:` and `folder:`, and it does not support `has:nouserlabels`.
   - q: Do I have to type OR in capital letters?
     a: >-
       Yes. Only `OR` in capitals means "either one", and Gmail applies the same rule. A lowercase `or` is searched as
@@ -49,6 +50,11 @@ faq:
     a: >-
       Press `?` or click **Search help** at the bottom of the sidebar. The **Search operators**
       dialog lists each operator with an example, and a click on an example runs it.
+  - q: How do I search the text inside an attachment?
+    a: >-
+      Use `attachment:`. The query `attachment:invoice` finds "invoice" in the text of a PDF, Office,
+      OpenDocument, RTF, text or HTML attachment, and `attachment:"purchase order"` finds a phrase. A
+      plain word searches that text too, and ranks those matches after the others.
   - q: Is there a limit on the length of a query?
     a: >-
       The app sets no limit on a query typed in the search bar. The MCP tool `search_messages`
@@ -73,18 +79,26 @@ in the app to see the same list.
 
 The app indexes each address in pieces. For `john.doe@example.com` it indexes `john`, `doe`,
 `example.com` and the full address. That is why `from:john`, `from:example.com` and
-`from:john.doe@example.com` all find the same message.
+`from:john.doe@example.com` all find the same message. Unquoted, a full address also finds longer
+addresses that end with the same parts. For example, it finds `jane.john.doe@example.com`. Between quotation
+marks, `from:"john.doe@example.com"` finds that exact address only.
 
 ## Which operators search the text?
 
 | Operator | Example | Finds |
 |---|---|---|
-| words | `electricity invoice` | all these words, in the subject, addresses, body or attachment names |
+| words | `electricity invoice` | all these words, in the subject, addresses, body, attachment names or attachment text |
 | `"…"` | `"kickoff meeting"` | the exact phrase |
 | `subject:` | `subject:résumé` | words in the subject |
 | `body:` | `body:budget` | words in the message body |
 | `filename:` | `filename:pdf` | an attachment name or extension |
+| `attachment:` | `attachment:"purchase order"` | words in the text of an attachment |
 | `*` | `invoic*` | words that start with "invoic" |
+
+A plain word also matches the text of attachments. Under relevance sort, the messages that match
+through their subject, addresses or body come before the messages found only through an
+attachment. `attachment:` searches that text only, and
+[Search inside attachments](/docs/search/attachments-content) lists the formats the app reads.
 
 A value with spaces goes between quotation marks. Type `subject:"weekly report"` to search a two-word subject. A prefix
 search finds every matching word in the mailbox. Highlighting is limited to the most frequent

@@ -225,6 +225,8 @@
         <li><a href="../../../fr/docs/search/dates-sizes-attachments.html">Dates, tailles et pièces jointes</a></li>
         <li><a href="../../../fr/docs/search/labels.html">Libellés Gmail et libellés système</a></li>
         <li><a href="../../../fr/docs/search/save-a-search-as-a-folder.html">Enregistrer une recherche dans un dossier</a></li>
+        <li><a href="../../../fr/docs/search/attachments-content.html">Chercher dans les pièces jointes</a></li>
+        <li><a href="../../../fr/docs/search/statistics-and-facets.html">Statistiques et facettes</a></li>
       </ul>
     </div>
     <div class="doc-nav-section">
@@ -243,6 +245,7 @@
         <li><a href="../../../fr/docs/reading/attachments.html">Pièces jointes</a></li>
         <li><a href="../../../fr/docs/reading/threads.html">Conversations et fils de discussion</a></li>
         <li><a href="../../../fr/docs/reading/addresses-and-links.html">Copier les adresses et ouvrir les liens</a></li>
+        <li><a href="../../../fr/docs/reading/similar-messages.html">Messages similaires</a></li>
       </ul>
     </div>
     <div class="doc-nav-section">
@@ -396,8 +399,9 @@ modifier les tags ou les dossiers tant que <strong>Autoriser les modifications d
 dossiers</strong> reste décoché. Il ne peut enregistrer des pièces jointes que dans le
 <strong>Dossier d&#39;export des pièces jointes</strong> que vous choisissez.</p>
 <p>Le serveur ne répond qu&#39;à un client local qui détient le jeton d&#39;accès. Il n&#39;ouvre aucun port
-réseau et n&#39;affiche aucune fenêtre. Ses réponses ne contiennent jamais de HTML brut ni le contenu
-d&#39;une pièce jointe.</p>
+réseau et n&#39;affiche aucune fenêtre. Ses réponses ne contiennent jamais de HTML brut ni les octets
+d&#39;une pièce jointe. Le texte extrait d&#39;une pièce jointe ne parvient à l&#39;agent que s&#39;il appelle
+<code>get_attachment_text</code>.</p>
 <aside class="doc-callout doc-callout-warning" role="note">
 <p><strong>Attention :</strong> ce que l&#39;agent lit part chez le fournisseur de son modèle, comme tout fichier que
 vous confiez à l&#39;agent. Ne partagez que les boîtes mail que vous acceptez de lui faire traiter,
@@ -474,7 +478,7 @@ plus besoin.</p>
     <section class="doc-related" aria-labelledby="related">
       <h2 id="related">Pages liées</h2>
       <ul>
-        <li><a href="../../../fr/docs/mcp/permissions.html">Autorisations et modèle de sécurité</a><span>Le serveur MCP ne partage que les boîtes mail cochées, reste en lecture seule sauf autorisation et n'enregistre de pièces jointes que dans un dossier choisi.</span></li>
+        <li><a href="../../../fr/docs/mcp/permissions.html">Autorisations et modèle de sécurité</a><span>Le serveur MCP ne partage que les boîtes mail cochées, reste en lecture seule sauf autorisation et n'écrit de fichiers que dans un dossier choisi.</span></li>
         <li><a href="../../../fr/docs/reading/attachments.html">Pièces jointes</a><span>Ouvrez ou enregistrez les pièces jointes dans Mbox Viewer, retrouvez un fichier par son nom et voyez quels types l'application refuse d'ouvrir.</span></li>
         <li><a href="../../../fr/docs/reading/reading-pane.html">Le volet de lecture</a><span>Le volet de lecture affiche le message choisi. Cette page explique comment le masquer, passer au suivant, bloquer les images distantes ou voir la source.</span></li>
         <li><a href="../../../fr/docs/getting-started/where-your-data-lives.html">Où sont stockées vos données</a><span>Mbox Viewer range ses index, ses imports et ses tags dans un dossier et ses journaux dans un autre. Cette page dit où ils sont sur macOS, Windows et Linux.</span></li>
@@ -497,7 +501,7 @@ plus besoin.</p>
       <li><a href="https://github.com/baptgb/mbox-viewer/blob/main/LICENSE">Licence MIT</a></li>
       <li><a href="../../../docs/about/privacy.html" hreflang="en" lang="en">English version</a></li>
     </ul>
-    <p>Mbox Viewer <span data-version>0.5.1</span> est gratuit et open source.</p>
+    <p>Mbox Viewer <span data-version>0.6.0</span> est gratuit et open source.</p>
   </div>
 </footer>
 <script src="../../../docs/docs.js" defer></script>

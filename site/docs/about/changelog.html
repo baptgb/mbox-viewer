@@ -111,7 +111,7 @@
       "name": "What is the latest version of Mbox Viewer?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "The latest version is 0.5.1. It was released on 2 December 2026. It adds Linux packages and a read-only command line, and this documentation describes that version."
+        "text": "The latest version is 0.6.0. It was released on 2 December 2026. It searches inside attachments, adds a facets panel and similar messages, and gives AI agents five new tools. This documentation describes that version."
       }
     },
     {
@@ -156,6 +156,14 @@
     },
     {
       "@type": "Question",
+      "name": "Which version added search inside attachments?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Version 0.6.0 added it. The app indexes the text of PDF, Office, OpenDocument, RTF, text, HTML and .eml attachments, so each mailbox is indexed again once after the update."
+      }
+    },
+    {
+      "@type": "Question",
       "name": "Which version added Linux and the command line?",
       "acceptedAnswer": {
         "@type": "Answer",
@@ -175,7 +183,7 @@
       "name": "Which version added the MCP server for AI agents?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Version 0.4.0 added the local MCP server. Since that version, Claude Desktop, Claude Code, Cursor and other MCP clients can search the mailboxes you share through 13 tools."
+        "text": "Version 0.4.0 added the local MCP server. Since that version, Claude Desktop, Claude Code, Cursor and other MCP clients can search the mailboxes you share. The server had 13 tools then and has 18 since version 0.6.0."
       }
     },
     {
@@ -241,6 +249,8 @@
         <li><a href="../../docs/search/dates-sizes-attachments.html">Dates, sizes and attachments</a></li>
         <li><a href="../../docs/search/labels.html">Gmail labels and system labels</a></li>
         <li><a href="../../docs/search/save-a-search-as-a-folder.html">Save a search as a folder</a></li>
+        <li><a href="../../docs/search/attachments-content.html">Search inside attachments</a></li>
+        <li><a href="../../docs/search/statistics-and-facets.html">Statistics and facets</a></li>
       </ul>
     </div>
     <div class="doc-nav-section">
@@ -259,6 +269,7 @@
         <li><a href="../../docs/reading/attachments.html">Open and save attachments</a></li>
         <li><a href="../../docs/reading/threads.html">Conversations and threads</a></li>
         <li><a href="../../docs/reading/addresses-and-links.html">Copy addresses and open links</a></li>
+        <li><a href="../../docs/reading/similar-messages.html">Similar messages</a></li>
       </ul>
     </div>
     <div class="doc-nav-section">
@@ -314,7 +325,7 @@
 <a href="https://github.com/baptgb/mbox-viewer/blob/main/CHANGELOG.md">CHANGELOG.md</a> in the GitHub
 repository. The <a href="https://github.com/baptgb/mbox-viewer/releases">releases page</a> holds the
 installers of each version. This page summarises each release and explains how to follow and
-install new ones. The documentation describes version 0.5.1.</p>
+install new ones. The documentation describes version 0.6.0.</p>
 <h2 id="where-are-the-changelog-and-the-downloads">Where are the changelog and the downloads?</h2>
 <div class="table-scroll doc-table" tabindex="0" role="region" aria-label="Resource, Address, What it contains">
 <table>
@@ -348,6 +359,11 @@ install new ones. The documentation describes version 0.5.1.</p>
 </tr>
 </thead>
 <tbody><tr>
+<td>0.6.0</td>
+<td>2 December 2026</td>
+<td>Search reads the text of PDF, Office, OpenDocument, RTF, text and HTML attachments, and the new <code>attachment:</code> operator searches only that text. A facets panel counts senders, months and labels, and the reading pane lists similar messages. The MCP server adds five tools, three prompts and two resources, and the command line can count, compare and export messages. Existing indexes are rebuilt once.</td>
+</tr>
+<tr>
 <td>0.5.1</td>
 <td>2 December 2026</td>
 <td>Linux joins macOS and Windows with an AppImage and a <code>.deb</code> package. A read-only <a href="../../docs/about/command-line.html">command line</a> lists and searches the indexed mailboxes and prints messages, threads, labels, tags and folders, as text or JSON.</td>
@@ -421,7 +437,7 @@ Windows and Linux.</p>
       </details>
       <details>
         <summary>What is the latest version of Mbox Viewer?</summary>
-        <div class="faq-answer"><p>The latest version is 0.5.1. It was released on 2 December 2026. It adds Linux packages and a read-only command line, and this documentation describes that version.</p></div>
+        <div class="faq-answer"><p>The latest version is 0.6.0. It was released on 2 December 2026. It searches inside attachments, adds a facets panel and similar messages, and gives AI agents five new tools. This documentation describes that version.</p></div>
       </details>
       <details>
         <summary>Does Mbox Viewer tell me when an update is available?</summary>
@@ -444,6 +460,10 @@ Windows and Linux.</p>
         <div class="faq-answer"><p>Yes. The <code>.mcpb</code> bundle holds a copy of the app executable, so export it again from <strong>Settings › MCP server (AI agents)</strong> and open the new file. If Claude Desktop asks for the token, click <strong>Copy token</strong> in Mbox Viewer and paste it.</p></div>
       </details>
       <details>
+        <summary>Which version added search inside attachments?</summary>
+        <div class="faq-answer"><p>Version 0.6.0 added it. The app indexes the text of PDF, Office, OpenDocument, RTF, text, HTML and <code>.eml</code> attachments, so each mailbox is indexed again once after the update.</p></div>
+      </details>
+      <details>
         <summary>Which version added Linux and the command line?</summary>
         <div class="faq-answer"><p>Version 0.5.1 added both. Each release now offers an AppImage and a <code>.deb</code> package for x86_64 Linux, and the executable lists and searches indexed mailboxes from a terminal.</p></div>
       </details>
@@ -453,7 +473,7 @@ Windows and Linux.</p>
       </details>
       <details>
         <summary>Which version added the MCP server for AI agents?</summary>
-        <div class="faq-answer"><p>Version 0.4.0 added the local MCP server. Since that version, Claude Desktop, Claude Code, Cursor and other MCP clients can search the mailboxes you share through 13 tools.</p></div>
+        <div class="faq-answer"><p>Version 0.4.0 added the local MCP server. Since that version, Claude Desktop, Claude Code, Cursor and other MCP clients can search the mailboxes you share. The server had 13 tools then and has 18 since version 0.6.0.</p></div>
       </details>
       <details>
         <summary>Which version added the French interface?</summary>
@@ -468,7 +488,7 @@ Windows and Linux.</p>
         <li><a href="../../docs/getting-started/install-windows.html">Install Mbox Viewer on Windows</a><span>Install Mbox Viewer on Windows 10 or 11 (x64) without administrator rights, and get past the SmartScreen warning that the unsigned installer triggers.</span></li>
         <li><a href="../../docs/getting-started/install-linux.html">Install Mbox Viewer on Linux</a><span>Install Mbox Viewer on Linux (x86_64) from the AppImage or the .deb package, make the AppImage executable and find where the app keeps its data.</span></li>
         <li><a href="../../docs/getting-started/where-your-data-lives.html">Where your data lives</a><span>Mbox Viewer writes its indexes, imports, tags and logs to two folders. This page gives their paths on macOS, Windows and Linux and says what to back up.</span></li>
-        <li><a href="../../docs/about/limits.html">Limits and known issues</a><span>Mbox Viewer 0.5.1 parses the first 64 MiB of a message and adds up to 500,000 results to a folder. This page lists every limit and the known issues.</span></li>
+        <li><a href="../../docs/about/limits.html">Limits and known issues</a><span>Mbox Viewer 0.6.0 parses the first 64 MiB of a message and reads attachments up to 20 MiB. This page lists every limit and the known issues.</span></li>
       </ul>
     </section>
     <footer class="doc-meta">
@@ -488,7 +508,7 @@ Windows and Linux.</p>
       <li><a href="https://github.com/baptgb/mbox-viewer/blob/main/LICENSE">MIT license</a></li>
       <li><a href="../../fr/docs/about/changelog.html" hreflang="fr" lang="fr">Version française</a></li>
     </ul>
-    <p>Mbox Viewer <span data-version>0.5.1</span> is free and open source.</p>
+    <p>Mbox Viewer <span data-version>0.6.0</span> is free and open source.</p>
   </div>
 </footer>
 <script src="../../docs/docs.js" defer></script>

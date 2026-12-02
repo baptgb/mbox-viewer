@@ -26,8 +26,9 @@ faq:
       les noms des pièces jointes.
   - q: Mbox Viewer cherche-t-il dans le contenu des pièces jointes ?
     a: >-
-      Non. Mbox Viewer indexe le nom des pièces jointes et laisse leur contenu de côté. Un mot qui
-      figure seulement dans un PDF ou un tableur ne sera pas trouvé.
+      Oui. Depuis la version 0.6.0, Mbox Viewer indexe le texte des pièces jointes PDF, Office,
+      OpenDocument, RTF, texte, HTML et `.eml`, et `attachment:` cherche seulement dans ce texte. Les
+      images et les pages scannées n'apportent aucun texte.
   - q: Pourquoi Mbox Viewer refuse-t-il d'ouvrir une pièce jointe ?
     a: >-
       Mbox Viewer refuse d'ouvrir directement les exécutables, les scripts, les programmes
@@ -134,19 +135,21 @@ pour qu'un e-mail ne puisse pas orienter la fenêtre d'enregistrement.
 
 ## Comment retrouver les messages qui ont des pièces jointes ?
 
-Le langage de recherche propose deux opérateurs pour les pièces jointes.
+Le langage de recherche propose trois opérateurs pour les pièces jointes.
 
 | Requête | Ce qu'elle trouve |
 |---|---|
 | `has:attachment` | Tous les messages qui ont au moins une pièce jointe |
 | `filename:pdf` | Les messages dont une pièce jointe a l'extension `pdf` ou contient ce mot dans son nom |
 | `filename:facture` | Les messages dont une pièce jointe contient le mot `facture` dans son nom |
+| `attachment:"bon de commande"` | Les messages dont une pièce jointe contient cette expression dans son texte |
 | `has:attachment larger:5M` | Les messages avec pièce jointe qui pèsent plus de 5 Mio au total (en-têtes, corps et pièces jointes encodées) |
 
 Dans la recherche avancée, ouverte par le chevron de la barre de recherche, la case **Contenant une
 pièce jointe** ajoute `has:attachment` à votre place. Les mots d'une recherche simple portent aussi
-sur les noms des pièces jointes. Mbox Viewer n'indexe pas le contenu des fichiers. Un mot présent
-seulement dans un PDF ne sera donc pas trouvé.
+sur les noms des pièces jointes et sur le texte des pièces jointes PDF, Office, OpenDocument, RTF, texte
+et HTML. La page [Chercher dans les pièces jointes](/docs/search/attachments-content) liste les
+formats et les limites.
 
 ## Et les très gros messages ?
 

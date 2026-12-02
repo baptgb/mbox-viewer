@@ -24,12 +24,20 @@ struct Collector {
 
 impl Emitter for Collector {
     fn emit_progress(&self, progress: &IndexingProgress) {
-        self.events.lock().expect("lock").progress.push(progress.clone());
+        self.events
+            .lock()
+            .expect("lock")
+            .progress
+            .push(progress.clone());
         self.changed.notify_all();
     }
 
     fn emit_mailbox(&self, mailbox: &MailboxInfo) {
-        self.events.lock().expect("lock").mailboxes.push(mailbox.clone());
+        self.events
+            .lock()
+            .expect("lock")
+            .mailboxes
+            .push(mailbox.clone());
         self.changed.notify_all();
     }
 }
@@ -83,8 +91,14 @@ fn open_index_search_read_and_download_attachment() {
     assert!(!ready.labels.is_empty());
     {
         let events = collector.events.lock().expect("lock");
-        assert_eq!(events.progress.first().map(|p| p.phase), Some(IndexingPhase::Scanning));
-        assert_eq!(events.progress.last().map(|p| p.phase), Some(IndexingPhase::Done));
+        assert_eq!(
+            events.progress.first().map(|p| p.phase),
+            Some(IndexingPhase::Scanning)
+        );
+        assert_eq!(
+            events.progress.last().map(|p| p.phase),
+            Some(IndexingPhase::Done)
+        );
     }
 
     // 3. Gmail-style search.
@@ -93,13 +107,12 @@ fn open_index_search_read_and_download_attachment() {
         .search(id, "from:alice", 0, 50, Some(SortOrder::DateAsc))
         .expect("search");
     assert_eq!(from_alice.total, 2);
-    assert!(
-        from_alice
-            .items
-            .iter()
-            .all(|m| m.from.iter().any(|a| a.address.as_deref() == Some("alice.martin@example.fr")
-                || a.name.as_deref().is_some_and(|n| n.contains("Alice"))))
-    );
+    assert!(from_alice.items.iter().all(|m| {
+        m.from.iter().any(|a| {
+            a.address.as_deref() == Some("alice.martin@example.fr")
+                || a.name.as_deref().is_some_and(|n| n.contains("Alice"))
+        })
+    }));
     let kickoff = state.search(id, "kickoff", 0, 50, None).expect("search");
     assert!(kickoff.total >= 4, "Atlas thread: {}", kickoff.total);
     let garcia = state.search(id, "garcia", 0, 50, None).expect("search");
@@ -109,14 +122,22 @@ fn open_index_search_read_and_download_attachment() {
         .expect("search");
     assert_eq!(with_pdf.total, 4);
     let paella = state.search(id, "paella", 0, 50, None).expect("search");
-    assert!(paella.items.iter().any(|m| m.snippet.as_deref().is_some_and(|s| s.contains("<b>"))));
+    assert!(
+        paella
+            .items
+            .iter()
+            .any(|m| m.snippet.as_deref().is_some_and(|s| s.contains("<b>")))
+    );
 
     // 4. Reading message 2 (Atlas thread, attached PDF) and its attachment.
     let message = state.get_message(id, 2).expect("get_message");
     assert_eq!(message.summary.id, 2);
     assert_eq!(message.thread.len(), 4);
     let attachment = message.attachments.first().expect("attachment");
-    assert_eq!(attachment.filename.as_deref(), Some("budget-atlas-2024.pdf"));
+    assert_eq!(
+        attachment.filename.as_deref(),
+        Some("budget-atlas-2024.pdf")
+    );
     let (_, bytes) = state.attachment(id, 2, 0).expect("attachment");
     assert!(bytes.starts_with(b"%PDF"));
     let dest = tmp.path().join("budget.pdf");
@@ -141,5 +162,8 @@ fn open_index_search_read_and_download_attachment() {
     let list = restarted.list();
     assert_eq!(list.len(), 1);
     assert_eq!(list[0].status, MailboxStatus::Ready);
-    assert_eq!(restarted.search(id, "", 0, 10, None).expect("search").total, 30);
+    assert_eq!(
+        restarted.search(id, "", 0, 10, None).expect("search").total,
+        30
+    );
 }

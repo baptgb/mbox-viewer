@@ -8,8 +8,11 @@ import type {
   IndexingProgress,
   MailboxInfo,
   MessageDetail,
+  MessageSummary,
   SearchResponse,
   SortOrder,
+  Statistics,
+  StatisticsGroupBy,
   Suggestion,
 } from "./types";
 
@@ -40,6 +43,13 @@ export interface Api {
   saveAttachment(mailboxId: string, id: number, attachmentIndex: number): Promise<string | null>;
   openAttachment(mailboxId: string, id: number, attachmentIndex: number): Promise<void>;
   suggestSenders(mailboxId: string, prefix: string): Promise<Suggestion[]>;
+  /**
+   * Message counts of the results of `query` grouped by sender, domain, month, label or weekday
+   * (`get_statistics`, v0.6); `limit` 1..100.
+   */
+  getStatistics(mailboxId: string, query: string, groupBy: StatisticsGroupBy, limit: number): Promise<Statistics>;
+  /** Messages most similar to `id`, best first, the message itself excluded (`search_similar`, v0.6); `limit` 1..50. */
+  searchSimilar(mailboxId: string, id: number, limit: number): Promise<MessageSummary[]>;
 
   /** Native dialog to pick mail files (.mbox, .mbx, .eml, .emlx); [] if cancelled. */
   pickMailFiles(): Promise<string[]>;

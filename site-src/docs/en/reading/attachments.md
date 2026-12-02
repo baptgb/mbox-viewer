@@ -23,8 +23,9 @@ faq:
       a word in the name. Plain search words also match attachment names.
   - q: Does Mbox Viewer search inside the attachments?
     a: >-
-      No. Mbox Viewer indexes the names of the attachments and leaves their content out. A word that appears
-      only inside a PDF or a spreadsheet will not match.
+      Yes. Since version 0.6.0, Mbox Viewer indexes the text of PDF, Office, OpenDocument, RTF, text, HTML
+      and `.eml` attachments, and `attachment:` searches that text only. Images and scanned pages add
+      no text.
   - q: Why does Mbox Viewer refuse to open an attachment?
     a: >-
       Mbox Viewer refuses to open executable files, scripts, installers and disk images directly,
@@ -127,19 +128,20 @@ dialog:
 
 ## How do I find messages with attachments?
 
-The search language has two operators for attachments.
+The search language has three operators for attachments.
 
 | Query | What it finds |
 |---|---|
 | `has:attachment` | Every message with at least one attachment |
 | `filename:pdf` | Messages with an attachment whose extension or name includes the word `pdf` |
 | `filename:invoice` | Messages with an attachment whose name contains the word `invoice` |
+| `attachment:"purchase order"` | Messages with an attachment whose text contains that phrase |
 | `has:attachment larger:5M` | Messages that have an attachment and weigh more than 5 MiB in total (headers, body and encoded attachments) |
 
 In the advanced search form, opened with the chevron of the search bar, the **Has attachment**
-checkbox adds `has:attachment` for you. Plain search words also match attachment names. Mbox
-Viewer does not index the content of the files, so a word that appears only inside a PDF will not
-match.
+checkbox adds `has:attachment` for you. Plain search words also match attachment names and the text
+of PDF, Office, OpenDocument, RTF, text and HTML attachments.
+[Search inside attachments](/docs/search/attachments-content) lists the formats and the limits.
 
 ## What about very large messages?
 

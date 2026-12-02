@@ -381,3 +381,17 @@
 .thread-row:focus-within > .thread-copy {
   display: inline-grid;
 }
+
+/* Similar messages (v0.6): same layout as the thread list. */
+.similar-error {
+  margin: 0;
+  color: var(--text-3);
+  font-size: var(--fs-s);
+}
+/* The search matched the text of an attachment: information, not a warning. */
+.remote-banner.att-match-note {
+  background: var(--accent-soft);
+}
+.remote-banner.att-match-note > svg {
+  color: var(--accent);
+}

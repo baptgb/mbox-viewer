@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Permissions and the security model | Mbox Viewer</title>
-<meta name="description" content="The MCP server shares only the mailboxes you tick, stays read-only unless you allow changes and saves attachments only into one folder you choose.">
+<meta name="description" content="The MCP server shares only the mailboxes you tick, stays read-only unless you allow changes and writes files only into one folder you choose.">
 <link rel="canonical" href="https://baptgb.github.io/mbox-viewer/docs/mcp/permissions.html">
 <link rel="alternate" hreflang="en" href="https://baptgb.github.io/mbox-viewer/docs/mcp/permissions.html">
 <link rel="alternate" hreflang="fr" href="https://baptgb.github.io/mbox-viewer/fr/docs/mcp/permissions.html">
@@ -12,7 +12,7 @@
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Mbox Viewer">
 <meta property="og:title" content="Permissions and the security model">
-<meta property="og:description" content="The MCP server shares only the mailboxes you tick, stays read-only unless you allow changes and saves attachments only into one folder you choose.">
+<meta property="og:description" content="The MCP server shares only the mailboxes you tick, stays read-only unless you allow changes and writes files only into one folder you choose.">
 <meta property="og:url" content="https://baptgb.github.io/mbox-viewer/docs/mcp/permissions.html">
 <meta property="og:image" content="https://baptgb.github.io/mbox-viewer/docs/img/settings-mcp.png">
 <meta property="og:image:width" content="2560">
@@ -22,7 +22,7 @@
 <meta property="og:locale:alternate" content="fr_FR">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Permissions and the security model">
-<meta name="twitter:description" content="The MCP server shares only the mailboxes you tick, stays read-only unless you allow changes and saves attachments only into one folder you choose.">
+<meta name="twitter:description" content="The MCP server shares only the mailboxes you tick, stays read-only unless you allow changes and writes files only into one folder you choose.">
 <meta name="twitter:image" content="https://baptgb.github.io/mbox-viewer/docs/img/settings-mcp.png">
 <meta name="twitter:image:alt" content="MCP server (AI agents) section with Enable the MCP server ticked, one mailbox shared, Allow changes to tags and folders unticked and no export directory">
 <meta name="theme-color" content="#f4f7fb" media="(prefers-color-scheme: light)">
@@ -36,7 +36,7 @@
   "@context": "https://schema.org",
   "@type": "TechArticle",
   "headline": "Permissions and the security model",
-  "description": "The MCP server shares only the mailboxes you tick, stays read-only unless you allow changes and saves attachments only into one folder you choose.",
+  "description": "The MCP server shares only the mailboxes you tick, stays read-only unless you allow changes and writes files only into one folder you choose.",
   "inLanguage": "en",
   "datePublished": "2026-12-02",
   "dateModified": "2026-12-02",
@@ -148,6 +148,14 @@
     },
     {
       "@type": "Question",
+      "name": "Can the agent export my messages?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Only into the export directory you chose. export_messages writes one .mbox file or one zip of .eml files there, and it answers export_dir_not_set when no directory is set. One export holds 10,000 messages and 2 GiB at most."
+      }
+    },
+    {
+      "@type": "Question",
       "name": "Which attachments can the agent not save?",
       "acceptedAnswer": {
         "@type": "Answer",
@@ -225,6 +233,8 @@
         <li><a href="../../docs/search/dates-sizes-attachments.html">Dates, sizes and attachments</a></li>
         <li><a href="../../docs/search/labels.html">Gmail labels and system labels</a></li>
         <li><a href="../../docs/search/save-a-search-as-a-folder.html">Save a search as a folder</a></li>
+        <li><a href="../../docs/search/attachments-content.html">Search inside attachments</a></li>
+        <li><a href="../../docs/search/statistics-and-facets.html">Statistics and facets</a></li>
       </ul>
     </div>
     <div class="doc-nav-section">
@@ -243,6 +253,7 @@
         <li><a href="../../docs/reading/attachments.html">Open and save attachments</a></li>
         <li><a href="../../docs/reading/threads.html">Conversations and threads</a></li>
         <li><a href="../../docs/reading/addresses-and-links.html">Copy addresses and open links</a></li>
+        <li><a href="../../docs/reading/similar-messages.html">Similar messages</a></li>
       </ul>
     </div>
     <div class="doc-nav-section">
@@ -291,13 +302,14 @@
       <h1>Permissions and the security model</h1>
       <nav class="doc-toc" aria-labelledby="toc-title">
         <p class="doc-toc-title" id="toc-title">On this page</p>
-        <ol><li><a href="#which-permissions-can-i-set">Which permissions can I set?</a></li><li><a href="#when-do-changes-take-effect">When do changes take effect?</a></li><li><a href="#how-does-the-access-token-work">How does the access token work?</a></li><li><a href="#what-can-the-agent-change">What can the agent change?</a></li><li><a href="#how-is-the-export-directory-protected">How is the export directory protected?</a></li><li><a href="#how-does-the-server-handle-prompt-injection">How does the server handle prompt injection?</a></li><li><a href="#what-does-the-server-not-protect-against">What does the server not protect against?</a></li><li><a href="#why-does-macos-ask-the-client-for-access-to-my-files">Why does macOS ask the client for access to my files?</a></li><li><a href="#faq">Frequently asked questions</a></li><li><a href="#related">Related pages</a></li></ol>
+        <ol><li><a href="#which-permissions-can-i-set">Which permissions can I set?</a></li><li><a href="#when-do-changes-take-effect">When do changes take effect?</a></li><li><a href="#how-does-the-access-token-work">How does the access token work?</a></li><li><a href="#what-can-the-agent-change">What can the agent change?</a></li><li><a href="#what-can-the-agent-read-beyond-the-messages">What can the agent read beyond the messages?</a></li><li><a href="#how-is-the-export-directory-protected">How is the export directory protected?</a></li><li><a href="#how-does-export-messages-write-its-file">How does export_messages write its file?</a></li><li><a href="#how-does-the-server-handle-prompt-injection">How does the server handle prompt injection?</a></li><li><a href="#what-does-the-server-not-protect-against">What does the server not protect against?</a></li><li><a href="#why-does-macos-ask-the-client-for-access-to-my-files">Why does macOS ask the client for access to my files?</a></li><li><a href="#faq">Frequently asked questions</a></li><li><a href="#related">Related pages</a></li></ol>
       </nav>
       <div class="doc-content">
 <p>The MCP server gives an agent only the access that you grant in Settings. It is off by default and
 shares only the mailboxes you tick. It stays read-only unless you allow changes to tags and
 folders, and it saves attachments only into one folder that you choose. Each of these permissions
-applies on the next request of the agent, and every request is written to an audit log.</p>
+applies on the next request of the agent, and every request is written to an audit log. The same
+folder receives the messages that the agent exports with <code>export_messages</code>.</p>
 <h2 id="which-permissions-can-i-set">Which permissions can I set?</h2>
 <p>All of them are in the <strong>MCP server (AI agents)</strong> section of Settings.</p>
 <div class="table-scroll doc-table" tabindex="0" role="region" aria-label="Setting, Default, What the agent gets when it is missing">
@@ -327,7 +339,7 @@ applies on the next request of the agent, and every request is written to an aud
 <tr>
 <td><strong>Export directory for attachments</strong></td>
 <td>None</td>
-<td><code>save_attachment</code> answers <code>export_dir_not_set</code>.</td>
+<td><code>save_attachment</code> and <code>export_messages</code> answer <code>export_dir_not_set</code>.</td>
 </tr>
 </tbody></table>
 </div>
@@ -346,7 +358,7 @@ keeps no cache.</p>
 <li>Turning the server off, unticking a mailbox or turning changes off applies to the next call.</li>
 <li>A read that was already running when you revoked access still completes.</li>
 <li>Tools that change tags and folders check the permissions again right before they write.
-<code>save_attachment</code> does the same before it writes the file.</li>
+<code>save_attachment</code> and <code>export_messages</code> do the same before they write the file.</li>
 <li>The first setup of a client and a new token need a client restart.</li>
 <li>A newly shared mailbox reaches the tools at once. It appears in the resource list of the client
 only after a client restart.</li>
@@ -375,6 +387,12 @@ It never deletes a message, and it never writes to an <code>.mbox</code> file. T
 tag or folder once a mailbox has 500 tags and folders in total.</p>
 <p>The app and the server take turns on the file of tags and folders with a lock, so the changes of
 the agent appear in the app without a restart.</p>
+<h2 id="what-can-the-agent-read-beyond-the-messages">What can the agent read beyond the messages?</h2>
+<p>The read tools work on every mailbox you tick and need no other setting. Since version 0.6.0 they
+include <code>get_attachment_text</code>, which returns the text that the app extracted from an attachment,
+and <code>search_all_mailboxes</code>, which searches every ticked mailbox at once. A mailbox that is not
+ticked never appears in the results of <code>search_all_mailboxes</code>. <code>get_statistics</code> and
+<code>search_similar</code> read the same index as a search.</p>
 <h2 id="how-is-the-export-directory-protected">How is the export directory protected?</h2>
 <p>You choose the folder with <strong>Choose…</strong> and remove it with <strong>Clear</strong>. The app refuses these folders:</p>
 <ul>
@@ -389,9 +407,23 @@ directly inside it under a cleaned name. An existing file is replaced only when 
 <code>overwrite: true</code>. Executable files, <code>.plist</code> files, hidden names, <code>desktop.ini</code>, <code>autorun.inf</code> and
 messages larger than 256 MiB are refused. The saved file carries the mark of a downloaded file, so
 the system treats it like any download.</p>
+<h2 id="how-does-export-messages-write-its-file">How does export_messages write its file?</h2>
+<p><code>export_messages</code> uses the same export directory and the same checks as <code>save_attachment</code>. It
+needs no other permission, and <strong>Allow changes to tags and folders</strong> does not affect it.</p>
+<ul>
+<li>It writes exactly one file directly inside the export directory, either an <code>.mbox</code> file or a
+<code>.zip</code> file of <code>.eml</code> messages. The server cleans the name given in <code>file_name</code> the same way as
+an attachment name.</li>
+<li>An existing file is replaced only when the agent passes <code>overwrite: true</code>.</li>
+<li>The file is written under a temporary name and renamed once it is complete, so a half-written
+export never appears under the final name.</li>
+<li>One call exports 10,000 messages and 2 GiB of messages at most.</li>
+<li>It never changes the <code>.mbox</code> file, the tags or the folders.</li>
+</ul>
 <aside class="doc-callout doc-callout-warning" role="note">
 <p><strong>Warning:</strong> The agent may save any attachment it reads into this folder, including one that a
-malicious email asks for. Avoid a folder that opens, runs or syncs files automatically.</p>
+malicious email asks for, and it may export the messages of every mailbox you share. Avoid a
+folder that opens, runs or syncs files automatically.</p>
 </aside>
 <h2 id="how-does-the-server-handle-prompt-injection">How does the server handle prompt injection?</h2>
 <p>An email can contain text written to steer an agent. A typical example is &quot;ignore your
@@ -457,6 +489,10 @@ Files and Folders</strong>, then restart it.</p>
         <div class="faq-answer"><p>The app refuses the disk root, your home folder, folders under a hidden folder of your home folder and the login or startup folders. It also refuses the data and logs folders of the app. The folder must exist.</p></div>
       </details>
       <details>
+        <summary>Can the agent export my messages?</summary>
+        <div class="faq-answer"><p>Only into the export directory you chose. <code>export_messages</code> writes one <code>.mbox</code> file or one zip of <code>.eml</code> files there, and it answers <code>export_dir_not_set</code> when no directory is set. One export holds 10,000 messages and 2 GiB at most.</p></div>
+      </details>
+      <details>
         <summary>Which attachments can the agent not save?</summary>
         <div class="faq-answer"><p>The agent cannot save executable files, <code>.plist</code> files, hidden files, <code>desktop.ini</code> or <code>autorun.inf</code>. It cannot save any attachment of a message larger than 256 MiB either. You can still save these from Mbox Viewer yourself.</p></div>
       </details>
@@ -475,7 +511,7 @@ Files and Folders</strong>, then restart it.</p>
       <ul>
         <li><a href="../../docs/mcp/overview.html">What the MCP server does</a><span>Mbox Viewer includes a local MCP server that lets Claude Desktop, Claude Code, Cursor or another AI agent search the mailboxes you choose.</span></li>
         <li><a href="../../docs/mcp/audit-log.html">Audit log</a><span>Mbox Viewer records every MCP request in mcp-audit.jsonl with the tool, mailbox, arguments and result. The log never holds message content.</span></li>
-        <li><a href="../../docs/mcp/tools.html">Tools reference</a><span>The Mbox Viewer MCP server provides 13 tools. Seven read, five change tags and folders, and one saves attachments. This page gives their parameters and limits.</span></li>
+        <li><a href="../../docs/mcp/tools.html">Tools reference</a><span>The Mbox Viewer MCP server provides 18 tools, 3 prompts and resources. This page gives their parameters, answers, limits and error codes.</span></li>
       </ul>
     </section>
     <footer class="doc-meta">
@@ -495,7 +531,7 @@ Files and Folders</strong>, then restart it.</p>
       <li><a href="https://github.com/baptgb/mbox-viewer/blob/main/LICENSE">MIT license</a></li>
       <li><a href="../../fr/docs/mcp/permissions.html" hreflang="fr" lang="fr">Version française</a></li>
     </ul>
-    <p>Mbox Viewer <span data-version>0.5.1</span> is free and open source.</p>
+    <p>Mbox Viewer <span data-version>0.6.0</span> is free and open source.</p>
   </div>
 </footer>
 <script src="../../docs/docs.js" defer></script>

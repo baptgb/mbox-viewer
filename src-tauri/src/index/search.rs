@@ -8,12 +8,13 @@ use std::ops::Bound;
 
 use tantivy::Searcher;
 use tantivy::query::{
-    AllQuery, BooleanQuery, BoostQuery, EmptyQuery, InvertedIndexRangeQuery, Occur,
-    PhrasePrefixQuery, PhraseQuery, Query as TQuery, RangeQuery, TermQuery, TermSetQuery,
+    AllQuery, BooleanQuery, BoostQuery, ConstScoreQuery, EmptyQuery, InvertedIndexRangeQuery,
+    Occur, PhrasePrefixQuery, PhraseQuery, Query as TQuery, RangeQuery, TermQuery, TermSetQuery,
 };
 use tantivy::schema::{Field, IndexRecordOption};
 use tantivy::tokenizer::TextAnalyzer;
 
+use super::MatchField;
 use super::schema::Fields;
 use super::tokenizers::{fold, label_analyzer, split_chunks, text_analyzer, tokens_of};
 use crate::error::{AppError, Result};
@@ -26,8 +27,38 @@ pub const MAX_PREFIX_EXPANSIONS: usize = 200;
 /// Maximum number of completions, per segment, of the last term of a prefix phrase
 /// (`PhrasePrefixQuery` allocates that many lists up front: there is no unlimited mode).
 pub const MAX_PHRASE_PREFIX_EXPANSIONS: usize = 10_000;
+/// Boost of the attachment text in free text searches. Under relevance sort, the messages that
+/// match without their attachment text always rank first ([`relevance_tiers`]); the boost
+/// orders the matches within a tier.
+pub const ATTACHMENT_TEXT_BOOST: f32 = 0.3;
+
+/// Relevance tiers of `query`: its matches that also match `without` (the query translated by
+/// [`Translator::without_attachments`]), scored by `query` alone, then its other matches (found
+/// only through attachment text). A long message that names a term once in its body thus ranks
+/// above every attachment that repeats it.
+pub fn relevance_tiers(query: &dyn TQuery, without: BoxQuery) -> Tiers {
+    let primary: BoxQuery = Box::new(BooleanQuery::new(vec![
+        (Occur::Must, query.box_clone()),
+        (
+            Occur::Must,
+            Box::new(ConstScoreQuery::new(without.box_clone(), 0.0)) as BoxQuery,
+        ),
+    ]));
+    let secondary: BoxQuery = Box::new(BooleanQuery::new(vec![
+        (Occur::Must, query.box_clone()),
+        (Occur::MustNot, without),
+    ]));
+    (primary, secondary)
+}
+
+/// Longest whole-chunk token kept by the address tokenizer (longer ones are truncated there).
+const MAX_EXACT_TOKEN_BYTES: usize = 256;
 
 type BoxQuery = Box<dyn TQuery>;
+
+/// The two relevance tiers of a query ([`relevance_tiers`]): matches without attachment text,
+/// then the others.
+pub type Tiers = (BoxQuery, BoxQuery);
 
 /// Analysis family of a text field.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -98,6 +129,17 @@ fn must(mut clauses: Vec<BoxQuery>) -> Option<BoxQuery> {
     }
 }
 
+/// Union of `queries`; `None` if there is none.
+fn union_of(queries: &[BoxQuery]) -> Option<BoxQuery> {
+    match queries {
+        [] => None,
+        [one] => Some(one.box_clone()),
+        many => Some(Box::new(BooleanQuery::union(
+            many.iter().map(|q| q.box_clone()).collect(),
+        ))),
+    }
+}
+
 /// `AllQuery` minus `excluded`.
 fn all_but(excluded: BoxQuery) -> BoxQuery {
     Box::new(BooleanQuery::new(vec![
@@ -113,6 +155,12 @@ pub struct Translator<'a> {
     label: TextAnalyzer,
     /// Positive (non-negated) queries on `body`, for snippets.
     body_queries: Vec<BoxQuery>,
+    /// Positive queries on `attachment_text`, for snippets when the body has no match.
+    attachment_queries: Vec<BoxQuery>,
+    /// Positive text queries, by field, for `MessageSummary::matched_in`.
+    matched: Vec<(MatchField, BoxQuery)>,
+    /// Translate as if no message had attachment text (`attachment_match`).
+    without_attachments: bool,
     /// Warnings produced by the translation (prefix too broad…).
     warnings: Vec<Warning>,
 }
@@ -125,8 +173,21 @@ impl<'a> Translator<'a> {
             text: text_analyzer(),
             label: label_analyzer(),
             body_queries: Vec::new(),
+            attachment_queries: Vec::new(),
+            matched: Vec::new(),
+            without_attachments: false,
             warnings: Vec::new(),
         }
+    }
+
+    /// Translator of the query as it would match if no message had attachment text: free text
+    /// leaves `attachment_text` out and `attachment:` matches nothing (so `-attachment:x`
+    /// matches everything). A result of the real query that this one misses matches only
+    /// through its attachments (`MessageSummary::attachment_match`).
+    pub fn without_attachments(searcher: &'a Searcher, fields: &'a Fields) -> Self {
+        let mut translator = Translator::new(searcher, fields);
+        translator.without_attachments = true;
+        translator
     }
 
     /// Translation warnings (to be merged with the parser's), deduplicated.
@@ -145,14 +206,41 @@ impl<'a> Translator<'a> {
             .unwrap_or_else(|| Box::new(AllQuery)))
     }
 
+    /// `true` if a positive term of the query searches the attachment text (free text or
+    /// `attachment:`): only then can a result match through its attachments alone.
+    pub fn searches_attachment_text(&self) -> bool {
+        !self.attachment_queries.is_empty()
+    }
+
     /// Query used for snippets (union of the positive queries on `body`), if there is at least one.
     pub fn snippet_query(&self) -> Option<BoxQuery> {
-        if self.body_queries.is_empty() {
-            return None;
-        }
-        Some(Box::new(BooleanQuery::union(
-            self.body_queries.iter().map(|q| q.box_clone()).collect(),
-        )))
+        union_of(&self.body_queries)
+    }
+
+    /// Query used for snippets taken from the attachment text (union of the positive queries on
+    /// `attachment_text`), if there is at least one.
+    pub fn attachment_snippet_query(&self) -> Option<BoxQuery> {
+        union_of(&self.attachment_queries)
+    }
+
+    /// One query per field holding a positive text term (union of its queries), in
+    /// [`MatchField`] order: a result matches the field when it matches the query.
+    pub fn match_queries(&self) -> Vec<(MatchField, BoxQuery)> {
+        let mut fields: Vec<MatchField> = self.matched.iter().map(|(f, _)| *f).collect();
+        fields.sort();
+        fields.dedup();
+        fields
+            .into_iter()
+            .filter_map(|field| {
+                let queries: Vec<BoxQuery> = self
+                    .matched
+                    .iter()
+                    .filter(|(f, _)| *f == field)
+                    .map(|(_, q)| q.box_clone())
+                    .collect();
+                union_of(&queries).map(|q| (field, q))
+            })
+            .collect()
     }
 
     fn node(&mut self, node: &Node, negated: bool) -> Result<Option<BoxQuery>> {
@@ -228,37 +316,70 @@ impl<'a> Translator<'a> {
         Ok(Some(Box::new(BooleanQuery::new(clauses))))
     }
 
-    fn targets(&self, field: TextField) -> Vec<(Field, Kind, f32)> {
+    fn targets(&self, field: TextField) -> Vec<(Field, Kind, f32, MatchField)> {
         let f = self.fields;
         match field {
             TextField::Any => vec![
-                (f.subject, Kind::Text, 3.0),
-                (f.from, Kind::Compound, 2.0),
-                (f.to, Kind::Compound, 1.0),
-                (f.cc, Kind::Compound, 1.0),
-                (f.body, Kind::Text, 1.0),
-                (f.attachment_names, Kind::Compound, 1.0),
+                (f.subject, Kind::Text, 3.0, MatchField::Subject),
+                (f.from, Kind::Compound, 2.0, MatchField::From),
+                (f.to, Kind::Compound, 1.0, MatchField::To),
+                (f.cc, Kind::Compound, 1.0, MatchField::Cc),
+                (f.body, Kind::Text, 1.0, MatchField::Body),
+                (
+                    f.attachment_names,
+                    Kind::Compound,
+                    1.0,
+                    MatchField::Filename,
+                ),
+                (
+                    f.attachment_text,
+                    Kind::Text,
+                    ATTACHMENT_TEXT_BOOST,
+                    MatchField::Attachment,
+                ),
             ],
-            TextField::From => vec![(f.from, Kind::Compound, 1.0)],
-            TextField::To => vec![(f.to, Kind::Compound, 1.0)],
-            TextField::Cc => vec![(f.cc, Kind::Compound, 1.0)],
-            TextField::Bcc => vec![(f.bcc, Kind::Compound, 1.0)],
-            TextField::Subject => vec![(f.subject, Kind::Text, 1.0)],
-            TextField::Body => vec![(f.body, Kind::Text, 1.0)],
-            TextField::Filename => vec![(f.attachment_names, Kind::Compound, 1.0)],
-            TextField::Label => vec![(f.labels, Kind::Label, 1.0)],
+            TextField::From => vec![(f.from, Kind::Compound, 1.0, MatchField::From)],
+            TextField::To => vec![(f.to, Kind::Compound, 1.0, MatchField::To)],
+            TextField::Cc => vec![(f.cc, Kind::Compound, 1.0, MatchField::Cc)],
+            TextField::Bcc => vec![(f.bcc, Kind::Compound, 1.0, MatchField::Bcc)],
+            TextField::Subject => vec![(f.subject, Kind::Text, 1.0, MatchField::Subject)],
+            TextField::Body => vec![(f.body, Kind::Text, 1.0, MatchField::Body)],
+            TextField::Filename => {
+                vec![(
+                    f.attachment_names,
+                    Kind::Compound,
+                    1.0,
+                    MatchField::Filename,
+                )]
+            }
+            TextField::Label => vec![(f.labels, Kind::Label, 1.0, MatchField::Label)],
+            TextField::Attachment => {
+                vec![(f.attachment_text, Kind::Text, 1.0, MatchField::Attachment)]
+            }
         }
     }
 
     fn text(&mut self, field: TextField, term: &QTerm, negated: bool) -> Result<Option<BoxQuery>> {
+        if self.without_attachments && field == TextField::Attachment {
+            return Ok(Some(Box::new(EmptyQuery)));
+        }
         let mut clauses = Vec::new();
-        for (target, kind, boost) in self.targets(field) {
+        for (target, kind, boost, matched) in self.targets(field) {
+            if self.without_attachments && target == self.fields.attachment_text {
+                continue;
+            }
             let Some(q) = self.field_query(target, kind, term)? else {
                 continue;
             };
-            if target == self.fields.body && !negated {
-                let highlight = self.highlight_query(target, term, &q)?;
-                self.body_queries.push(highlight);
+            if !negated {
+                self.matched.push((matched, q.box_clone()));
+                if target == self.fields.body {
+                    let highlight = self.highlight_query(target, term, &q)?;
+                    self.body_queries.push(highlight);
+                } else if target == self.fields.attachment_text {
+                    let highlight = self.highlight_query(target, term, &q)?;
+                    self.attachment_queries.push(highlight);
+                }
             }
             let q: BoxQuery = if (boost - 1.0).abs() > f32::EPSILON {
                 Box::new(BoostQuery::new(q, boost))
@@ -335,6 +456,16 @@ impl<'a> Translator<'a> {
             })
             .collect();
         if is_phrase {
+            // A quoted full address (`from:"hal@edge.example"`) matches that address only: the
+            // whole-chunk token, not a longer address with the same parts
+            // (`john.hal@edge.example`). The facets of the app rely on it.
+            if let [(full, parts)] = chunks.as_slice()
+                && full.contains('@')
+                && parts.len() > 1
+                && full.len() <= MAX_EXACT_TOKEN_BYTES
+            {
+                return Ok(Some(term_query(field, full)));
+            }
             let flat: Vec<String> = chunks.into_iter().flat_map(|(_, parts)| parts).collect();
             return Ok(tokens_query(field, &flat));
         }
@@ -473,7 +604,8 @@ impl<'a> Translator<'a> {
         }
         let field = self.fields.id;
         Box::new(TermSetQuery::new(
-            ids.iter().map(|id| tantivy::Term::from_field_u64(field, *id)),
+            ids.iter()
+                .map(|id| tantivy::Term::from_field_u64(field, *id)),
         ))
     }
 

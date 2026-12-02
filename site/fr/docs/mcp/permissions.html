@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Autorisations et modèle de sécurité | Mbox Viewer</title>
-<meta name="description" content="Le serveur MCP ne partage que les boîtes mail cochées, reste en lecture seule sauf autorisation et n'enregistre de pièces jointes que dans un dossier choisi.">
+<meta name="description" content="Le serveur MCP ne partage que les boîtes mail cochées, reste en lecture seule sauf autorisation et n'écrit de fichiers que dans un dossier choisi.">
 <link rel="canonical" href="https://baptgb.github.io/mbox-viewer/fr/docs/mcp/permissions.html">
 <link rel="alternate" hreflang="en" href="https://baptgb.github.io/mbox-viewer/docs/mcp/permissions.html">
 <link rel="alternate" hreflang="fr" href="https://baptgb.github.io/mbox-viewer/fr/docs/mcp/permissions.html">
@@ -12,7 +12,7 @@
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Mbox Viewer">
 <meta property="og:title" content="Autorisations et modèle de sécurité">
-<meta property="og:description" content="Le serveur MCP ne partage que les boîtes mail cochées, reste en lecture seule sauf autorisation et n'enregistre de pièces jointes que dans un dossier choisi.">
+<meta property="og:description" content="Le serveur MCP ne partage que les boîtes mail cochées, reste en lecture seule sauf autorisation et n'écrit de fichiers que dans un dossier choisi.">
 <meta property="og:url" content="https://baptgb.github.io/mbox-viewer/fr/docs/mcp/permissions.html">
 <meta property="og:image" content="https://baptgb.github.io/mbox-viewer/docs/img/settings-mcp-fr.png">
 <meta property="og:image:width" content="2560">
@@ -22,7 +22,7 @@
 <meta property="og:locale:alternate" content="en_US">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Autorisations et modèle de sécurité">
-<meta name="twitter:description" content="Le serveur MCP ne partage que les boîtes mail cochées, reste en lecture seule sauf autorisation et n'enregistre de pièces jointes que dans un dossier choisi.">
+<meta name="twitter:description" content="Le serveur MCP ne partage que les boîtes mail cochées, reste en lecture seule sauf autorisation et n'écrit de fichiers que dans un dossier choisi.">
 <meta name="twitter:image" content="https://baptgb.github.io/mbox-viewer/docs/img/settings-mcp-fr.png">
 <meta name="twitter:image:alt" content="Section Serveur MCP (agents IA) avec Activer le serveur MCP coché, une boîte mail partagée, la case des modifications décochée et aucun dossier d'export">
 <meta name="theme-color" content="#f4f7fb" media="(prefers-color-scheme: light)">
@@ -36,7 +36,7 @@
   "@context": "https://schema.org",
   "@type": "TechArticle",
   "headline": "Autorisations et modèle de sécurité",
-  "description": "Le serveur MCP ne partage que les boîtes mail cochées, reste en lecture seule sauf autorisation et n'enregistre de pièces jointes que dans un dossier choisi.",
+  "description": "Le serveur MCP ne partage que les boîtes mail cochées, reste en lecture seule sauf autorisation et n'écrit de fichiers que dans un dossier choisi.",
   "inLanguage": "fr",
   "datePublished": "2026-12-02",
   "dateModified": "2026-12-02",
@@ -148,6 +148,14 @@
     },
     {
       "@type": "Question",
+      "name": "L'agent peut-il exporter mes messages ?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Seulement dans le dossier d'export que vous avez choisi. export_messages y écrit un fichier .mbox ou un zip de fichiers .eml, et répond export_dir_not_set quand aucun dossier n'est défini. Un export contient 10 000 messages et 2 Gio au plus."
+      }
+    },
+    {
+      "@type": "Question",
       "name": "Quelles pièces jointes l'agent ne peut-il pas enregistrer ?",
       "acceptedAnswer": {
         "@type": "Answer",
@@ -225,6 +233,8 @@
         <li><a href="../../../fr/docs/search/dates-sizes-attachments.html">Dates, tailles et pièces jointes</a></li>
         <li><a href="../../../fr/docs/search/labels.html">Libellés Gmail et libellés système</a></li>
         <li><a href="../../../fr/docs/search/save-a-search-as-a-folder.html">Enregistrer une recherche dans un dossier</a></li>
+        <li><a href="../../../fr/docs/search/attachments-content.html">Chercher dans les pièces jointes</a></li>
+        <li><a href="../../../fr/docs/search/statistics-and-facets.html">Statistiques et facettes</a></li>
       </ul>
     </div>
     <div class="doc-nav-section">
@@ -243,6 +253,7 @@
         <li><a href="../../../fr/docs/reading/attachments.html">Pièces jointes</a></li>
         <li><a href="../../../fr/docs/reading/threads.html">Conversations et fils de discussion</a></li>
         <li><a href="../../../fr/docs/reading/addresses-and-links.html">Copier les adresses et ouvrir les liens</a></li>
+        <li><a href="../../../fr/docs/reading/similar-messages.html">Messages similaires</a></li>
       </ul>
     </div>
     <div class="doc-nav-section">
@@ -291,14 +302,15 @@
       <h1>Autorisations et modèle de sécurité</h1>
       <nav class="doc-toc" aria-labelledby="toc-title">
         <p class="doc-toc-title" id="toc-title">Sur cette page</p>
-        <ol><li><a href="#quelles-autorisations-puis-je-regler">Quelles autorisations puis-je régler ?</a></li><li><a href="#quand-les-changements-s-appliquent-ils">Quand les changements s'appliquent-ils ?</a></li><li><a href="#comment-fonctionne-le-jeton-d-acces">Comment fonctionne le jeton d'accès ?</a></li><li><a href="#que-peut-modifier-l-agent">Que peut modifier l'agent ?</a></li><li><a href="#comment-le-dossier-d-export-est-il-protege">Comment le dossier d'export est-il protégé ?</a></li><li><a href="#comment-le-serveur-gere-t-il-l-injection-de-prompt">Comment le serveur gère-t-il l'injection de prompt ?</a></li><li><a href="#contre-quoi-le-serveur-ne-protege-t-il-pas">Contre quoi le serveur ne protège-t-il pas ?</a></li><li><a href="#pourquoi-macos-demande-t-il-au-client-l-acces-a-mes-fichiers">Pourquoi macOS demande-t-il au client l'accès à mes fichiers ?</a></li><li><a href="#faq">Questions fréquentes</a></li><li><a href="#related">Pages liées</a></li></ol>
+        <ol><li><a href="#quelles-autorisations-puis-je-regler">Quelles autorisations puis-je régler ?</a></li><li><a href="#quand-les-changements-s-appliquent-ils">Quand les changements s'appliquent-ils ?</a></li><li><a href="#comment-fonctionne-le-jeton-d-acces">Comment fonctionne le jeton d'accès ?</a></li><li><a href="#que-peut-modifier-l-agent">Que peut modifier l'agent ?</a></li><li><a href="#que-peut-lire-l-agent-en-plus-des-messages">Que peut lire l'agent en plus des messages ?</a></li><li><a href="#comment-le-dossier-d-export-est-il-protege">Comment le dossier d'export est-il protégé ?</a></li><li><a href="#comment-export-messages-ecrit-il-son-fichier">Comment export_messages écrit-il son fichier ?</a></li><li><a href="#comment-le-serveur-gere-t-il-l-injection-de-prompt">Comment le serveur gère-t-il l'injection de prompt ?</a></li><li><a href="#contre-quoi-le-serveur-ne-protege-t-il-pas">Contre quoi le serveur ne protège-t-il pas ?</a></li><li><a href="#pourquoi-macos-demande-t-il-au-client-l-acces-a-mes-fichiers">Pourquoi macOS demande-t-il au client l'accès à mes fichiers ?</a></li><li><a href="#faq">Questions fréquentes</a></li><li><a href="#related">Pages liées</a></li></ol>
       </nav>
       <div class="doc-content">
 <p>Le serveur MCP ne donne à un agent que l&#39;accès que vous accordez dans les Paramètres. Il est
 éteint par défaut et ne partage que les boîtes mail que vous cochez. Il reste en lecture seule
 tant que vous n&#39;autorisez pas les modifications des tags et des dossiers. Il n&#39;enregistre de
 pièces jointes que dans un seul dossier, que vous choisissez. Chaque autorisation s&#39;applique dès
-la requête suivante de l&#39;agent, et chaque requête est consignée dans un journal d&#39;audit.</p>
+la requête suivante de l&#39;agent, et chaque requête est consignée dans un journal d&#39;audit. Le même
+dossier reçoit les messages que l&#39;agent exporte avec <code>export_messages</code>.</p>
 <h2 id="quelles-autorisations-puis-je-regler">Quelles autorisations puis-je régler ?</h2>
 <p>Toutes se trouvent dans la section <strong>Serveur MCP (agents IA)</strong> des Paramètres.</p>
 <div class="table-scroll doc-table" tabindex="0" role="region" aria-label="Réglage, Par défaut, Ce que reçoit l'agent sans ce réglage">
@@ -328,7 +340,7 @@ la requête suivante de l&#39;agent, et chaque requête est consignée dans un j
 <tr>
 <td><strong>Dossier d&#39;export des pièces jointes</strong></td>
 <td>Aucun</td>
-<td><code>save_attachment</code> répond <code>export_dir_not_set</code>.</td>
+<td><code>save_attachment</code> et <code>export_messages</code> répondent <code>export_dir_not_set</code>.</td>
 </tr>
 </tbody></table>
 </div>
@@ -348,7 +360,7 @@ garde aucun cache.</p>
 l&#39;appel suivant.</li>
 <li>Une lecture déjà en cours au moment où vous retirez l&#39;accès va tout de même jusqu&#39;au bout.</li>
 <li>Les outils qui modifient les tags et les dossiers vérifient de nouveau les autorisations juste
-avant d&#39;écrire. <code>save_attachment</code> fait de même avant d&#39;écrire le fichier.</li>
+avant d&#39;écrire. <code>save_attachment</code> et <code>export_messages</code> font de même avant d&#39;écrire le fichier.</li>
 <li>La première installation d&#39;un client et un nouveau jeton demandent de redémarrer le client.</li>
 <li>Une boîte mail nouvellement partagée est tout de suite accessible aux outils. Elle n&#39;apparaît
 dans la liste des ressources du client qu&#39;après un redémarrage de celui-ci.</li>
@@ -380,6 +392,12 @@ message et n&#39;écrit jamais dans un fichier <code>.mbox</code>. Il ne peut pl
 quand une boîte mail en compte déjà 500 au total.</p>
 <p>L&#39;application et le serveur se relaient sur le fichier des tags et des dossiers grâce à un verrou.
 Les modifications de l&#39;agent apparaissent donc dans l&#39;application sans redémarrage.</p>
+<h2 id="que-peut-lire-l-agent-en-plus-des-messages">Que peut lire l&#39;agent en plus des messages ?</h2>
+<p>Les outils de lecture fonctionnent sur chaque boîte mail cochée et ne demandent aucun autre
+réglage. Depuis la version 0.6.0, ils comprennent <code>get_attachment_text</code>, qui renvoie le texte que
+l&#39;application a extrait d&#39;une pièce jointe, et <code>search_all_mailboxes</code>, qui cherche dans toutes les
+boîtes cochées à la fois. Une boîte mail non cochée n&#39;apparaît jamais dans les résultats de
+<code>search_all_mailboxes</code>. <code>get_statistics</code> et <code>search_similar</code> lisent le même index qu&#39;une recherche.</p>
 <h2 id="comment-le-dossier-d-export-est-il-protege">Comment le dossier d&#39;export est-il protégé ?</h2>
 <p>Vous choisissez le dossier avec <strong>Choisir…</strong> et vous le retirez avec <strong>Effacer</strong>. L&#39;application
 refuse les dossiers suivants :</p>
@@ -396,10 +414,25 @@ existant, sauf si l&#39;agent passe <code>overwrite: true</code>. Il refuse les 
 fichiers <code>.plist</code>, les noms cachés, <code>desktop.ini</code> et <code>autorun.inf</code>. Il refuse aussi les messages
 de plus de 256 Mio. Le fichier enregistré porte la marque d&#39;un fichier téléchargé, et le système
 le traite comme n&#39;importe quel téléchargement.</p>
+<h2 id="comment-export-messages-ecrit-il-son-fichier">Comment export_messages écrit-il son fichier ?</h2>
+<p><code>export_messages</code> utilise le même dossier d&#39;export et les mêmes contrôles que <code>save_attachment</code>.
+Il ne demande aucune autre autorisation, et <strong>Autoriser les modifications des tags et des
+dossiers</strong> ne le concerne pas.</p>
+<ul>
+<li>Il écrit un seul fichier directement dans le dossier d&#39;export, soit un fichier <code>.mbox</code>, soit un
+fichier <code>.zip</code> de messages <code>.eml</code>. Le serveur nettoie le nom donné dans <code>file_name</code> comme celui
+d&#39;une pièce jointe.</li>
+<li>Un fichier existant n&#39;est remplacé que si l&#39;agent passe <code>overwrite: true</code>.</li>
+<li>Le fichier est écrit sous un nom temporaire puis renommé une fois complet. Un export à moitié
+écrit n&#39;apparaît donc jamais sous le nom final.</li>
+<li>Un appel exporte 10 000 messages et 2 Gio de messages au plus.</li>
+<li>Il ne modifie jamais le fichier <code>.mbox</code>, les tags ou les dossiers.</li>
+</ul>
 <aside class="doc-callout doc-callout-warning" role="note">
 <p><strong>Attention :</strong> l&#39;agent peut enregistrer dans ce dossier toute pièce jointe qu&#39;il lit, y compris
-celle qu&#39;un e-mail malveillant lui réclame. Évitez un dossier qui ouvre, exécute ou synchronise
-automatiquement les fichiers.</p>
+celle qu&#39;un e-mail malveillant lui réclame, et il peut y exporter les messages de toutes les
+boîtes que vous partagez. Évitez un dossier qui ouvre, exécute ou synchronise automatiquement
+les fichiers.</p>
 </aside>
 <h2 id="comment-le-serveur-gere-t-il-l-injection-de-prompt">Comment le serveur gère-t-il l&#39;injection de prompt ?</h2>
 <p>Un e-mail peut contenir du texte écrit pour manipuler un agent. Un exemple typique est
@@ -469,6 +502,10 @@ peut lire et modifier ce fichier.</li>
         <div class="faq-answer"><p>L&#39;application refuse la racine du disque, votre dossier personnel et tout dossier placé sous un dossier caché de votre dossier personnel. Elle refuse aussi les dossiers de démarrage de session ainsi que les dossiers de données et de journaux de l&#39;application. Le dossier choisi doit exister.</p></div>
       </details>
       <details>
+        <summary>L'agent peut-il exporter mes messages ?</summary>
+        <div class="faq-answer"><p>Seulement dans le dossier d&#39;export que vous avez choisi. <code>export_messages</code> y écrit un fichier <code>.mbox</code> ou un zip de fichiers <code>.eml</code>, et répond <code>export_dir_not_set</code> quand aucun dossier n&#39;est défini. Un export contient 10 000 messages et 2 Gio au plus.</p></div>
+      </details>
+      <details>
         <summary>Quelles pièces jointes l'agent ne peut-il pas enregistrer ?</summary>
         <div class="faq-answer"><p>L&#39;agent ne peut pas enregistrer de fichier exécutable, de fichier <code>.plist</code>, de fichier caché, de <code>desktop.ini</code> ni de <code>autorun.inf</code>. Il ne peut pas non plus enregistrer une pièce jointe d&#39;un message de plus de 256 Mio. Vous pouvez toujours les enregistrer vous-même depuis Mbox Viewer.</p></div>
       </details>
@@ -487,7 +524,7 @@ peut lire et modifier ce fichier.</li>
       <ul>
         <li><a href="../../../fr/docs/mcp/overview.html">À quoi sert le serveur MCP</a><span>Le serveur MCP local de Mbox Viewer permet à Claude Desktop, Claude Code, Cursor ou un autre agent IA de chercher dans les boîtes mail que vous choisissez.</span></li>
         <li><a href="../../../fr/docs/mcp/audit-log.html">Journal d'audit</a><span>Mbox Viewer note chaque requête MCP dans mcp-audit.jsonl avec l'outil, la boîte mail, les arguments et le résultat. Le contenu des messages n'y figure jamais.</span></li>
-        <li><a href="../../../fr/docs/mcp/tools.html">Référence des outils</a><span>Le serveur MCP de Mbox Viewer propose 13 outils. Cette page donne leurs paramètres, leurs limites, leurs codes d'erreur et indique lesquels écrivent.</span></li>
+        <li><a href="../../../fr/docs/mcp/tools.html">Référence des outils</a><span>Le serveur MCP de Mbox Viewer propose 18 outils, 3 prompts et des ressources. Cette page donne leurs paramètres, leurs limites et leurs codes d'erreur.</span></li>
       </ul>
     </section>
     <footer class="doc-meta">
@@ -507,7 +544,7 @@ peut lire et modifier ce fichier.</li>
       <li><a href="https://github.com/baptgb/mbox-viewer/blob/main/LICENSE">Licence MIT</a></li>
       <li><a href="../../../docs/mcp/permissions.html" hreflang="en" lang="en">English version</a></li>
     </ul>
-    <p>Mbox Viewer <span data-version>0.5.1</span> est gratuit et open source.</p>
+    <p>Mbox Viewer <span data-version>0.6.0</span> est gratuit et open source.</p>
   </div>
 </footer>
 <script src="../../../docs/docs.js" defer></script>

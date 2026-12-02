@@ -850,7 +850,9 @@ mod tests {
             data.extend_from_slice(format!("line {i} of the oversized body\n").as_bytes());
         }
         // `From ` line without a blank line before it (not an envelope), far into the message.
-        data.extend_from_slice(format!("From x Mon Jan  1 10:00:00 2024\n\n{ENV_B}Subject: b\n\nb\n").as_bytes());
+        data.extend_from_slice(
+            format!("From x Mon Jan  1 10:00:00 2024\n\n{ENV_B}Subject: b\n\nb\n").as_bytes(),
+        );
         data.extend_from_slice(format!("\n{ENV_A}Subject: c\n\n").as_bytes());
         data.extend(std::iter::repeat_n(b'z', 5_000));
         let expected = split_mbox_bytes(&data);
@@ -865,17 +867,25 @@ mod tests {
                 .with_message_limits(MAX, WINDOW)
                 .collect::<Result<Vec<_>>>()
                 .expect("messages");
-            let positions: Vec<(u64, u64)> = messages.iter().map(|m| (m.offset, m.length)).collect();
+            let positions: Vec<(u64, u64)> =
+                messages.iter().map(|m| (m.offset, m.length)).collect();
             assert_eq!(positions, expected, "block of {chunk} bytes");
             for m in &messages {
                 let start = m.offset as usize;
                 let kept = (m.length as usize).min(MAX);
-                assert_eq!(m.bytes, &data[start..start + kept], "block of {chunk} bytes");
+                assert_eq!(
+                    m.bytes,
+                    &data[start..start + kept],
+                    "block of {chunk} bytes"
+                );
                 assert_eq!(m.is_truncated(), m.length as usize > MAX);
             }
             assert!(messages[0].is_truncated() && !messages[1].is_truncated());
             assert!(messages[2].is_truncated());
-            assert_eq!(messages[0].from_line.as_deref(), Some(ENV_A[5..].trim_end()));
+            assert_eq!(
+                messages[0].from_line.as_deref(),
+                Some(ENV_A[5..].trim_end())
+            );
         }
     }
 

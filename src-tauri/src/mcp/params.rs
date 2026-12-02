@@ -22,7 +22,8 @@ fn integer_of(value: &Value) -> Option<i128> {
         Value::String(s) => {
             let t = s.trim();
             let digits = t.strip_prefix('-').unwrap_or(t);
-            if digits.is_empty() || digits.len() > 30 || !digits.bytes().all(|b| b.is_ascii_digit()) {
+            if digits.is_empty() || digits.len() > 30 || !digits.bytes().all(|b| b.is_ascii_digit())
+            {
                 return None;
             }
             t.parse::<i128>().ok()
@@ -38,6 +39,11 @@ impl<'a> Args<'a> {
 
     fn get(&self, name: &str) -> Option<&'a Value> {
         self.map.get(name).filter(|v| !v.is_null())
+    }
+
+    /// Whether the argument is given (and not null).
+    pub fn has(&self, name: &str) -> bool {
+        self.get(name).is_some()
     }
 
     /// Optional string, at most `max` characters.
@@ -124,7 +130,9 @@ impl<'a> Args<'a> {
         };
         let mut ids: Vec<u64> = Vec::with_capacity(items.len().min(max));
         for item in items {
-            let id = integer_of(item).and_then(|n| u64::try_from(n).ok()).ok_or_else(bad)?;
+            let id = integer_of(item)
+                .and_then(|n| u64::try_from(n).ok())
+                .ok_or_else(bad)?;
             if !ids.contains(&id) {
                 ids.push(id);
                 if ids.len() > max {
@@ -139,7 +147,12 @@ impl<'a> Args<'a> {
     }
 
     /// Optional list of non-empty strings: at most `max` entries of at most `max_chars` each.
-    pub fn str_list(&self, name: &str, max: usize, max_chars: usize) -> Result<Vec<String>, ToolError> {
+    pub fn str_list(
+        &self,
+        name: &str,
+        max: usize,
+        max_chars: usize,
+    ) -> Result<Vec<String>, ToolError> {
         let bad = || {
             ToolError::invalid(format!(
                 "Parameter '{name}' must be an array of at most {max} names or ids. Fix the \
@@ -223,13 +236,19 @@ mod tests {
 
     #[test]
     fn integers_accept_numeric_strings_and_refuse_floats() {
-        let m = args(json!({"a": 20, "b": "20", "c": " 7 ", "d": 2.5, "e": "2.5", "f": "-3", "g": true, "h": -1}));
+        let m = args(
+            json!({"a": 20, "b": "20", "c": " 7 ", "d": 2.5, "e": "2.5", "f": "-3", "g": true, "h": -1}),
+        );
         let a = Args::new(&m);
         assert_eq!(a.clamped("a", 0, 1, 50), Ok(20));
         assert_eq!(a.clamped("b", 0, 1, 50), Ok(20));
         assert_eq!(a.clamped("c", 0, 1, 50), Ok(7));
         for bad in ["d", "e", "f", "g", "h"] {
-            assert_eq!(a.clamped(bad, 0, 1, 50).map_err(|e| e.code), Err(Code::InvalidArgument), "{bad}");
+            assert_eq!(
+                a.clamped(bad, 0, 1, 50).map_err(|e| e.code),
+                Err(Code::InvalidArgument),
+                "{bad}"
+            );
         }
         assert_eq!(a.clamped("missing", 20, 1, 50), Ok(20));
     }
@@ -254,14 +273,18 @@ mod tests {
 
     #[test]
     fn ids_are_strict_bounded_and_deduplicated() {
-        let m = args(json!({"one": 3, "big": "18446744073709551615", "neg": -1, "float": 1.0, "s": "x"}));
+        let m = args(
+            json!({"one": 3, "big": "18446744073709551615", "neg": -1, "float": 1.0, "s": "x"}),
+        );
         let a = Args::new(&m);
         assert_eq!(a.id("one"), Ok(3));
         assert_eq!(a.id("big"), Ok(u64::MAX));
         for bad in ["neg", "float", "s", "absent"] {
             assert!(a.id(bad).is_err(), "{bad}");
         }
-        let m = args(json!({"ids": [1, "2", 1, 3], "empty": [], "many": (0..201).collect::<Vec<u64>>(), "dups": vec![5; 300]}));
+        let m = args(
+            json!({"ids": [1, "2", 1, 3], "empty": [], "many": (0..201).collect::<Vec<u64>>(), "dups": vec![5; 300]}),
+        );
         let a = Args::new(&m);
         assert_eq!(a.ids("ids", 200), Ok(vec![1, 2, 3]));
         assert!(a.ids("empty", 200).is_err());
@@ -272,13 +295,18 @@ mod tests {
 
     #[test]
     fn strings_and_lists_are_bounded() {
-        let m = args(json!({"q": "x".repeat(2001), "names": ["a", "A", "a", " b "], "too_many": vec!["x"; 21].iter().enumerate().map(|(i, _)| i.to_string()).collect::<Vec<_>>(), "num": 3}));
+        let m = args(
+            json!({"q": "x".repeat(2001), "names": ["a", "A", "a", " b "], "too_many": vec!["x"; 21].iter().enumerate().map(|(i, _)| i.to_string()).collect::<Vec<_>>(), "num": 3}),
+        );
         let a = Args::new(&m);
         assert!(a.opt_str("q", 2000).is_err());
         assert_eq!(a.opt_str("absent", 10), Ok(None));
         assert!(a.req_str("absent", 10).is_err());
         assert!(a.opt_str("num", 10).is_err());
-        assert_eq!(a.str_list("names", 20, 60), Ok(vec!["a".to_string(), "A".to_string(), "b".to_string()]));
+        assert_eq!(
+            a.str_list("names", 20, 60),
+            Ok(vec!["a".to_string(), "A".to_string(), "b".to_string()])
+        );
         assert!(a.str_list("too_many", 20, 60).is_err());
     }
 

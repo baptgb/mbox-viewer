@@ -28,6 +28,7 @@ import {
   type AnnotationKind,
 } from "./lib/annotations";
 import { errorMessage, toAppError } from "./lib/errors";
+import { removeFacet as removeFacetFromQuery, toggleFacet as toggleFacetInQuery, type Facet } from "./lib/facets";
 import { hasExplicitScheme, httpUrl } from "./lib/linkify";
 import { needsAutoRebuild } from "./lib/mailbox";
 import { DEFAULT_MCP, normalizeMcp } from "./lib/mcp";
@@ -61,6 +62,8 @@ export interface Prefs {
   sort: SortOrder;
   showRemoteImages: boolean;
   lastMailboxId: string | null;
+  /** Facets panel (senders, months, labels of the results) shown above the list. */
+  facetsOpen: boolean;
 }
 
 const DEFAULT_PREFS: Prefs = {
@@ -68,6 +71,7 @@ const DEFAULT_PREFS: Prefs = {
   sort: "date_desc",
   showRemoteImages: false,
   lastMailboxId: null,
+  facetsOpen: false,
 };
 
 function isPrefs(v: unknown): v is Partial<Prefs> {
@@ -82,6 +86,7 @@ function loadPrefs(): Prefs {
     sort,
     showRemoteImages: raw.showRemoteImages === true,
     lastMailboxId: typeof raw.lastMailboxId === "string" ? raw.lastMailboxId : null,
+    facetsOpen: raw.facetsOpen === true,
   };
 }
 
@@ -137,6 +142,7 @@ export interface AppState {
 
   readerVisible: boolean;
   showRemoteImages: boolean;
+  facetsOpen: boolean;
   toasts: Toast[];
   history: string[];
   recentPaths: string[];
@@ -226,6 +232,11 @@ export interface AppState {
 
   toggleReader(): void;
   setShowRemoteImages(v: boolean): void;
+  toggleFacets(): void;
+  /** Adds the facet to the displayed query (AND), or removes it when the query has it; runs the search. */
+  toggleFacet(f: Facet): Promise<void>;
+  /** Removes the facet from the displayed query and runs the search (chip of an active filter). */
+  removeFacet(f: Facet): Promise<void>;
   setHelpOpen(open: boolean): void;
   /** Loads the settings through the API and applies the language (startup, before the UI renders). */
   loadSettings(): Promise<void>;
@@ -277,12 +288,13 @@ function applyLanguage(settings: Settings): Lang {
 /** Mailboxes whose automatic rebuild was requested and has not answered yet. */
 const autoRebuilding = new Set<string>();
 
-function savePrefs(s: Pick<AppState, "readerVisible" | "sort" | "showRemoteImages" | "activeMailboxId">) {
+function savePrefs(s: Pick<AppState, "readerVisible" | "sort" | "showRemoteImages" | "activeMailboxId" | "facetsOpen">) {
   const prefs: Prefs = {
     readerVisible: s.readerVisible,
     sort: s.sort,
     showRemoteImages: s.showRemoteImages,
     lastMailboxId: s.activeMailboxId,
+    facetsOpen: s.facetsOpen,
   };
   saveJson(KEY_PREFS, prefs);
 }
@@ -327,6 +339,7 @@ function initialData() {
     ...emptyResults,
     readerVisible: prefs.readerVisible,
     showRemoteImages: prefs.showRemoteImages,
+    facetsOpen: prefs.facetsOpen,
     toasts: [] as Toast[],
     history: loadJson<string[]>(KEY_HISTORY, [], isStringArray).slice(0, 10),
     recentPaths: loadJson<string[]>(KEY_RECENT, [], isStringArray).slice(0, RECENT_MAX),
@@ -898,6 +911,24 @@ export const useStore = create<AppState>()((set, get) => ({
   setShowRemoteImages(v) {
     set({ showRemoteImages: v });
     savePrefs(get());
+  },
+
+  toggleFacets() {
+    set((s) => ({ facetsOpen: !s.facetsOpen }));
+    savePrefs(get());
+  },
+
+  async toggleFacet(f) {
+    const q = toggleFacetInQuery(get().activeQuery, f);
+    get().addHistory(q);
+    await get().runSearch(q);
+  },
+
+  async removeFacet(f) {
+    const q = removeFacetFromQuery(get().activeQuery, f);
+    if (q === get().activeQuery) return;
+    get().addHistory(q);
+    await get().runSearch(q);
   },
 
   setHelpOpen(open) {

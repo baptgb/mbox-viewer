@@ -23,11 +23,11 @@ use std::path::{Path, PathBuf};
 
 use super::policy::ToolError;
 use crate::annotations::AnnotationStore;
+use crate::import::MailboxKind;
 use crate::index::MailboxIndex;
 use crate::index::indexer::read_meta;
 use crate::index::schema::INDEX_FORMAT_VERSION;
 use crate::mbox::read_message_at;
-use crate::import::MailboxKind;
 use crate::state::{
     INDEXES_DIR, MailboxMeta, REGISTRY_FILE, STAGING_SUFFIX, display_name, file_signature,
     is_valid_mailbox_id,
@@ -102,7 +102,9 @@ pub fn index_dir(data_dir: &Path, id: &str) -> PathBuf {
 }
 
 fn staging_dir(data_dir: &Path, id: &str) -> PathBuf {
-    data_dir.join(INDEXES_DIR).join(format!("{id}{STAGING_SUFFIX}"))
+    data_dir
+        .join(INDEXES_DIR)
+        .join(format!("{id}{STAGING_SUFFIX}"))
 }
 
 /// Status of a registered mailbox seen from the server: `ready`, `indexing`, `missing` (file
@@ -294,17 +296,33 @@ mod tests {
         let tmp = tempfile::tempdir().expect("tmp");
         // No data directory yet (app never started): no mailbox.
         let missing = tmp.path().join("never-created");
-        assert!(Registry::try_load(&missing).expect("missing dir").entries().is_empty());
+        assert!(
+            Registry::try_load(&missing)
+                .expect("missing dir")
+                .entries()
+                .is_empty()
+        );
         // Data directory without a registry: no mailbox.
-        assert!(Registry::try_load(tmp.path()).expect("empty dir").entries().is_empty());
+        assert!(
+            Registry::try_load(tmp.path())
+                .expect("empty dir")
+                .entries()
+                .is_empty()
+        );
         // Corrupt registry: an error (`load` keeps failing closed to an empty list).
         std::fs::write(tmp.path().join(REGISTRY_FILE), b"{ not json").expect("write");
-        assert!(matches!(Registry::try_load(tmp.path()), Err(RegistryError::Corrupt { .. })));
+        assert!(matches!(
+            Registry::try_load(tmp.path()),
+            Err(RegistryError::Corrupt { .. })
+        ));
         assert!(Registry::load(tmp.path()).entries().is_empty());
         // A data "directory" that is a file.
         let file = tmp.path().join("file");
         std::fs::write(&file, b"x").expect("write");
-        assert!(matches!(Registry::try_load(&file), Err(RegistryError::Unreadable { .. })));
+        assert!(matches!(
+            Registry::try_load(&file),
+            Err(RegistryError::Unreadable { .. })
+        ));
     }
 
     #[test]

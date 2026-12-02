@@ -118,7 +118,12 @@ fn tag_folder_search_and_delete_round_trip() {
     let detail = state.get_message(id, 1).expect("get_message");
     assert_eq!(detail.summary.tag_ids, vec![atlas.clone()]);
     assert_eq!(detail.thread.len(), 4);
-    assert!(detail.thread.iter().all(|m| m.tag_ids == vec![atlas.clone()]));
+    assert!(
+        detail
+            .thread
+            .iter()
+            .all(|m| m.tag_ids == vec![atlas.clone()])
+    );
 
     // Second tag (on message 2), which will survive the deletion of the first one.
     let view = state.create_tag(id, "À la carte", 3).expect("create_tag");
@@ -227,7 +232,11 @@ fn tag_folder_search_and_delete_round_trip() {
         .expect("search tag after restart");
     assert_eq!(ids(&relu), vec![2]);
     assert_eq!(
-        restarted.get_message(id, 2).expect("get_message").summary.tag_ids,
+        restarted
+            .get_message(id, 2)
+            .expect("get_message")
+            .summary
+            .tag_ids,
         vec![relire.clone()]
     );
 

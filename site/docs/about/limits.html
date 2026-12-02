@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Limits and known issues | Mbox Viewer</title>
-<meta name="description" content="Mbox Viewer 0.5.1 parses the first 64 MiB of a message and adds up to 500,000 results to a folder. This page lists every limit and the known issues.">
+<meta name="description" content="Mbox Viewer 0.6.0 parses the first 64 MiB of a message and reads attachments up to 20 MiB. This page lists every limit and the known issues.">
 <link rel="canonical" href="https://baptgb.github.io/mbox-viewer/docs/about/limits.html">
 <link rel="alternate" hreflang="en" href="https://baptgb.github.io/mbox-viewer/docs/about/limits.html">
 <link rel="alternate" hreflang="fr" href="https://baptgb.github.io/mbox-viewer/fr/docs/about/limits.html">
@@ -12,7 +12,7 @@
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Mbox Viewer">
 <meta property="og:title" content="Limits and known issues">
-<meta property="og:description" content="Mbox Viewer 0.5.1 parses the first 64 MiB of a message and adds up to 500,000 results to a folder. This page lists every limit and the known issues.">
+<meta property="og:description" content="Mbox Viewer 0.6.0 parses the first 64 MiB of a message and reads attachments up to 20 MiB. This page lists every limit and the known issues.">
 <meta property="og:url" content="https://baptgb.github.io/mbox-viewer/docs/about/limits.html">
 <meta property="og:image" content="https://baptgb.github.io/mbox-viewer/screenshots/main.png">
 <meta property="og:image:width" content="2560">
@@ -22,7 +22,7 @@
 <meta property="og:locale:alternate" content="fr_FR">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Limits and known issues">
-<meta name="twitter:description" content="Mbox Viewer 0.5.1 parses the first 64 MiB of a message and adds up to 500,000 results to a folder. This page lists every limit and the known issues.">
+<meta name="twitter:description" content="Mbox Viewer 0.6.0 parses the first 64 MiB of a message and reads attachments up to 20 MiB. This page lists every limit and the known issues.">
 <meta name="twitter:image" content="https://baptgb.github.io/mbox-viewer/screenshots/main.png">
 <meta name="twitter:image:alt" content="Mbox Viewer showing an inbox with a message open">
 <meta name="theme-color" content="#f4f7fb" media="(prefers-color-scheme: light)">
@@ -36,7 +36,7 @@
   "@context": "https://schema.org",
   "@type": "TechArticle",
   "headline": "Limits and known issues",
-  "description": "Mbox Viewer 0.5.1 parses the first 64 MiB of a message and adds up to 500,000 results to a folder. This page lists every limit and the known issues.",
+  "description": "Mbox Viewer 0.6.0 parses the first 64 MiB of a message and reads attachments up to 20 MiB. This page lists every limit and the known issues.",
   "inLanguage": "en",
   "datePublished": "2026-12-02",
   "dateModified": "2026-12-02",
@@ -164,6 +164,14 @@
     },
     {
       "@type": "Question",
+      "name": "Which attachments does search read?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Search reads the text of PDF, Word, PowerPoint, Excel, OpenDocument, plain text, CSV, Markdown, HTML, RTF and .eml attachments of up to 20 MiB. It indexes the first 2 MiB of text of each one and reads no text inside images."
+      }
+    },
+    {
+      "@type": "Question",
       "name": "Why is the app not signed?",
       "acceptedAnswer": {
         "@type": "Answer",
@@ -225,6 +233,8 @@
         <li><a href="../../docs/search/dates-sizes-attachments.html">Dates, sizes and attachments</a></li>
         <li><a href="../../docs/search/labels.html">Gmail labels and system labels</a></li>
         <li><a href="../../docs/search/save-a-search-as-a-folder.html">Save a search as a folder</a></li>
+        <li><a href="../../docs/search/attachments-content.html">Search inside attachments</a></li>
+        <li><a href="../../docs/search/statistics-and-facets.html">Statistics and facets</a></li>
       </ul>
     </div>
     <div class="doc-nav-section">
@@ -243,6 +253,7 @@
         <li><a href="../../docs/reading/attachments.html">Open and save attachments</a></li>
         <li><a href="../../docs/reading/threads.html">Conversations and threads</a></li>
         <li><a href="../../docs/reading/addresses-and-links.html">Copy addresses and open links</a></li>
+        <li><a href="../../docs/reading/similar-messages.html">Similar messages</a></li>
       </ul>
     </div>
     <div class="doc-nav-section">
@@ -294,7 +305,7 @@
         <ol><li><a href="#what-can-mbox-viewer-do-and-what-is-out-of-scope">What can Mbox Viewer do, and what is out of scope?</a></li><li><a href="#which-limits-apply-to-files-and-messages">Which limits apply to files and messages?</a></li><li><a href="#which-limits-apply-to-search-tags-and-folders">Which limits apply to search, tags and folders?</a></li><li><a href="#which-limits-apply-to-ai-agents">Which limits apply to AI agents?</a></li><li><a href="#what-are-the-known-issues">What are the known issues?</a></li><li><a href="#where-do-i-follow-changes">Where do I follow changes?</a></li><li><a href="#faq">Frequently asked questions</a></li><li><a href="#related">Related pages</a></li></ol>
       </nav>
       <div class="doc-content">
-<p>Mbox Viewer 0.5.1 opens mbox files of any size, but it bounds single messages, some bulk actions and
+<p>Mbox Viewer 0.6.0 opens mbox files of any size, but it bounds single messages, some bulk actions and
 the answers it gives to AI agents. These bounds keep the app responsive and the memory use low. The
 tables below list each limit with its value from the source code. The last sections list the known
 issues and their workarounds.</p>
@@ -376,6 +387,21 @@ on Windows 10 and 11 in their x64 editions and on x86_64 Linux with WebKitGTK 4.
 <td>2,048 bytes</td>
 <td>A longer address is not copied.</td>
 </tr>
+<tr>
+<td>Attachment read for its text</td>
+<td>20 MiB</td>
+<td>The content of a PDF, Office or OpenDocument file is not indexed, and the name stays searchable. A text, CSV, Markdown, HTML or RTF file is read on its first 20 MiB.</td>
+</tr>
+<tr>
+<td>Text indexed per attachment</td>
+<td>2 MiB</td>
+<td>The rest of the text is ignored.</td>
+</tr>
+<tr>
+<td>Attachment text kept for snippets</td>
+<td>64 KiB per message, for all its attachments together</td>
+<td>A match further in the text finds the message, and the row shows the start of the body instead of a snippet.</td>
+</tr>
 </tbody></table>
 </div>
 <p>The raw source, shown with <strong>Show original</strong>, and the saved attachments always read the whole
@@ -396,6 +422,10 @@ message from the file.</p>
 <tr>
 <td>Sender suggestions</td>
 <td>10</td>
+</tr>
+<tr>
+<td>Messages exported by <code>--export</code> or <code>export_messages</code></td>
+<td>10,000, and 2 GiB in total</td>
 </tr>
 <tr>
 <td>Recent searches remembered</td>
@@ -419,8 +449,10 @@ message from the file.</p>
 </tr>
 </tbody></table>
 </div>
-<p>Search has no stemming, and it does not read the content of attachments. A word longer than 64
-bytes is cut to its first 64 bytes in the index. Highlighting of a prefix search such as <code>invoic*</code>
+<p>Search has no stemming. It reads the text of PDF, Office, OpenDocument, RTF, text, HTML and
+<code>.eml</code> attachments, but not the text inside images or scanned pages, as
+<a href="../../docs/search/attachments-content.html">Search inside attachments</a> explains. A word longer than 64 bytes
+is cut to its first 64 bytes in the index. Highlighting of a prefix search such as <code>invoic*</code>
 is limited to the most frequent matches, while the results themselves are complete. When a query
 returns less than you expect, check it against <a href="../../docs/troubleshooting/search-finds-nothing.html">Search finds nothing</a>.</p>
 <h2 id="which-limits-apply-to-ai-agents">Which limits apply to AI agents?</h2>
@@ -450,12 +482,32 @@ returns less than you expect, check it against <a href="../../docs/troubleshooti
 <td>It returns 10 addresses at most.</td>
 </tr>
 <tr>
+<td><code>get_attachment_text</code></td>
+<td>It returns 20,000 characters by default and 200,000 at most.</td>
+</tr>
+<tr>
+<td><code>get_statistics</code></td>
+<td>It returns 20 groups by default and 100 at most.</td>
+</tr>
+<tr>
+<td><code>search_similar</code></td>
+<td>It returns 50 messages at most.</td>
+</tr>
+<tr>
+<td><code>search_all_mailboxes</code></td>
+<td>It returns 20 results per page by default and 50 at most. It searches the shared mailboxes only.</td>
+</tr>
+<tr>
+<td><code>export_messages</code></td>
+<td>One call writes 10,000 messages and 2 GiB at most. The file goes into the export directory only.</td>
+</tr>
+<tr>
 <td><code>set_message_tags</code>, <code>add_to_folder</code>, <code>remove_from_folder</code></td>
 <td>Each call handles 200 messages at most.</td>
 </tr>
 <tr>
 <td>Every tool</td>
-<td>An answer has 120,000 characters at most and never contains raw HTML or attachment content.</td>
+<td>An answer has 120,000 characters at most, or 200,000 characters of text for <code>get_attachment_text</code>, and never contains raw HTML or the bytes of an attachment.</td>
 </tr>
 </tbody></table>
 </div>
@@ -562,6 +614,10 @@ limit that blocks your work, describe your case in a discussion.
         <div class="faq-answer"><p>No. Each mailbox has its own tags and virtual folders. They cannot be exported, so back up the <code>annotations</code> folder to keep them.</p></div>
       </details>
       <details>
+        <summary>Which attachments does search read?</summary>
+        <div class="faq-answer"><p>Search reads the text of PDF, Word, PowerPoint, Excel, OpenDocument, plain text, CSV, Markdown, HTML, RTF and <code>.eml</code> attachments of up to 20 MiB. It indexes the first 2 MiB of text of each one and reads no text inside images.</p></div>
+      </details>
+      <details>
         <summary>Why is the app not signed?</summary>
         <div class="faq-answer"><p>The builds have no Apple Developer ID and no Windows Authenticode certificate, and the Linux files carry no GPG signature. macOS and Windows therefore warn on the first launch, and the install pages explain how to allow the app once.</p></div>
       </details>
@@ -593,7 +649,7 @@ limit that blocks your work, describe your case in a discussion.
       <li><a href="https://github.com/baptgb/mbox-viewer/blob/main/LICENSE">MIT license</a></li>
       <li><a href="../../fr/docs/about/limits.html" hreflang="fr" lang="fr">Version française</a></li>
     </ul>
-    <p>Mbox Viewer <span data-version>0.5.1</span> is free and open source.</p>
+    <p>Mbox Viewer <span data-version>0.6.0</span> is free and open source.</p>
   </div>
 </footer>
 <script src="../../docs/docs.js" defer></script>

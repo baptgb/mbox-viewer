@@ -123,6 +123,10 @@ replaces the previous rotated file, and starts a new `mcp-audit.jsonl`. Each cli
 server process, and all of them write to the same file. The lock file `mcp-audit.lock` in the same folder keeps
 their lines and the rotation in order.
 
+One line holds at most 4 KiB. A request with oversized arguments keeps its time, tool, mailbox and
+error, and its `args_summary` becomes `{"truncated": true}`. A client therefore cannot push the
+earlier lines out of the two files with a few huge requests.
+
 ## How do I watch the log while the agent works?
 
 Follow the file in a terminal. On macOS run:

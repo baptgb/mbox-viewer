@@ -17,6 +17,8 @@ export interface MockMessage {
   date_raw: string | null;
   /** `MessageDetail.truncated`: message larger than 64 MiB, parsed from its beginning only. */
   truncated: boolean;
+  /** Text extracted from the attachments at indexing time (v0.6), joined; empty when none. */
+  attachment_text?: string;
 }
 
 interface SeedAttachment {
@@ -24,6 +26,8 @@ interface SeedAttachment {
   mime: string;
   size: number;
   cid?: string;
+  /** Text the indexer extracts from the attachment (PDF, Office, text…). */
+  text?: string;
 }
 
 interface Seed {
@@ -114,7 +118,14 @@ The draft schedule is attached.
 
 See you Thursday,
 Liam`,
-    attachments: [{ filename: "Atlas_schedule.xlsx", mime: XLSX, size: 18_432 }],
+    attachments: [
+      {
+        filename: "Atlas_schedule.xlsx",
+        mime: XLSX,
+        size: 18_432,
+        text: "Milestone Owner Due. Search prototype Emma end of January. Mockup review Olivia every two weeks. Gearbox integration Liam March.",
+      },
+    ],
   },
   {
     thread: "atlas-kickoff",
@@ -189,7 +200,15 @@ Your electricity invoice #2024-118 for $87.40 is now available. It will be debit
 
 Brightwater Energy customer service`,
     // Content-ID not referenced by cid: in the body (Apple Mail style): a real, listed attachment.
-    attachments: [{ filename: "Invoice_2024-118.pdf", mime: PDF, size: 86_016, cid: "invoice-2024-118@brightwater-energy.example" }],
+    attachments: [
+      {
+        filename: "Invoice_2024-118.pdf",
+        mime: PDF,
+        size: 86_016,
+        cid: "invoice-2024-118@brightwater-energy.example",
+        text: "Brightwater Energy. Invoice 2024-118. Consumption: 412 kilowatt hours. Amount due: $87.40.",
+      },
+    ],
   },
   {
     thread: "cornwall",
@@ -251,7 +270,14 @@ Please find attached the draft of the Q3 report. Could you review the search per
 
 Thanks,
 Michael`,
-    attachments: [{ filename: "Q3_report_draft.pdf", mime: PDF, size: 1_258_291 }],
+    attachments: [
+      {
+        filename: "Q3_report_draft.pdf",
+        mime: PDF,
+        size: 1_258_291,
+        text: "Q3 report. Search performance: queries answer in 12 ms at the 95th percentile on a mailbox of one million messages. Appendix: benchmark methodology.",
+      },
+    ],
   },
   {
     thread: "q3-report",
@@ -745,6 +771,10 @@ function build(seeds: Seed[], domain: string, now: number): MockMessage[] {
         value: attachments.length ? "multipart/mixed; boundary=mock" : s.html ? "text/html; charset=utf-8" : "text/plain; charset=utf-8",
       },
     ];
+    const attachmentText = (s.attachments ?? [])
+      .map((att) => att.text ?? "")
+      .filter(Boolean)
+      .join("\n");
     const summary: MessageSummary = {
       id,
       message_id: messageId,
@@ -777,6 +807,7 @@ function build(seeds: Seed[], domain: string, now: number): MockMessage[] {
       references: parent ? [root] : [],
       date_raw: dateRaw,
       truncated: s.truncated ?? false,
+      attachment_text: attachmentText,
     };
   });
 }

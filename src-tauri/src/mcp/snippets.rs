@@ -49,7 +49,11 @@ impl Platform {
 /// the AppImage runtime sets `APPDIR` (the mount point, under the temporary folder) and
 /// `APPIMAGE` (the absolute path of the AppImage file). Both must be absolute and `exe` must lie
 /// under `APPDIR`, so that stray variables never redirect an installed package.
-pub fn appimage_file(exe: &Path, appdir: Option<&OsStr>, appimage: Option<&OsStr>) -> Option<PathBuf> {
+pub fn appimage_file(
+    exe: &Path,
+    appdir: Option<&OsStr>,
+    appimage: Option<&OsStr>,
+) -> Option<PathBuf> {
     let appdir = Path::new(appdir?);
     let appimage = Path::new(appimage?);
     (appdir.is_absolute() && appimage.is_absolute() && exe.starts_with(appdir))
@@ -80,20 +84,29 @@ pub fn posix_quote(s: &str) -> String {
 
 /// `"…"`, or `None` if the string cannot be quoted safely for cmd.exe and PowerShell.
 pub fn windows_quote(s: &str) -> Option<String> {
-    if s.chars().any(|c| matches!(c, '"' | '%' | '$' | '`') || c.is_control()) {
+    if s.chars()
+        .any(|c| matches!(c, '"' | '%' | '$' | '`') || c.is_control())
+    {
         return None;
     }
     Some(format!("\"{s}\""))
 }
 
 /// Why a snippet built from `exe` may stop working later.
-pub fn executable_warning(exe: &str, platform: Platform, dev_build: bool) -> Option<ExecutableWarning> {
+pub fn executable_warning(
+    exe: &str,
+    platform: Platform,
+    dev_build: bool,
+) -> Option<ExecutableWarning> {
     if platform == Platform::Posix {
         if exe.contains("/AppTranslocation/") {
             return Some(ExecutableWarning::Translocated);
         }
         // macOS mounted volumes; Linux removable media mounted by udisks.
-        if ["/Volumes/", "/media/", "/run/media/"].iter().any(|root| exe.starts_with(root)) {
+        if ["/Volumes/", "/media/", "/run/media/"]
+            .iter()
+            .any(|root| exe.starts_with(root))
+        {
             return Some(ExecutableWarning::RemovableVolume);
         }
     }
@@ -101,7 +114,8 @@ pub fn executable_warning(exe: &str, platform: Platform, dev_build: bool) -> Opt
         return Some(ExecutableWarning::UnquotablePath);
     }
     let normalized = exe.replace('\\', "/");
-    if dev_build || normalized.contains("/target/debug/") || normalized.contains("/target/release/") {
+    if dev_build || normalized.contains("/target/debug/") || normalized.contains("/target/release/")
+    {
         return Some(ExecutableWarning::DevBuild);
     }
     None
@@ -126,7 +140,9 @@ pub fn build(exe: &Path, token: &str, platform: Platform, dev_build: bool) -> Mc
     };
     let (claude_code_command, generic_command) = match quoted {
         Some(exe_q) => (
-            format!("claude mcp add --scope user {SERVER_NAME} -e {TOKEN_ENV}={token} -- {exe_q} --mcp"),
+            format!(
+                "claude mcp add --scope user {SERVER_NAME} -e {TOKEN_ENV}={token} -- {exe_q} --mcp"
+            ),
             match platform {
                 Platform::Posix => format!("{TOKEN_ENV}={token} {exe_q} --mcp"),
                 Platform::Windows => format!("set \"{TOKEN_ENV}={token}\" && {exe_q} --mcp"),
@@ -157,36 +173,53 @@ mod tests {
         let s = build(exe, TOKEN, Platform::Posix, false);
         assert_eq!(
             s.claude_code_command,
-            format!("claude mcp add --scope user mbox-viewer -e MBOX_VIEWER_MCP_TOKEN={TOKEN} -- '/Applications/Mbox Viewer.app/Contents/MacOS/mbox-viewer' --mcp")
+            format!(
+                "claude mcp add --scope user mbox-viewer -e MBOX_VIEWER_MCP_TOKEN={TOKEN} -- '/Applications/Mbox Viewer.app/Contents/MacOS/mbox-viewer' --mcp"
+            )
         );
         assert_eq!(
             s.generic_command,
-            format!("MBOX_VIEWER_MCP_TOKEN={TOKEN} '/Applications/Mbox Viewer.app/Contents/MacOS/mbox-viewer' --mcp")
+            format!(
+                "MBOX_VIEWER_MCP_TOKEN={TOKEN} '/Applications/Mbox Viewer.app/Contents/MacOS/mbox-viewer' --mcp"
+            )
         );
         assert_eq!(s.args, vec!["--mcp".to_string()]);
         assert_eq!(s.executable_warning, None);
         assert!(!s.claude_code_command.contains("--token"));
         // Spaces, quotes, `$`, backticks and non-ASCII characters stay literal.
         let odd = "/Users/o'neil/My $HOME `id` Été/mbox-viewer";
-        assert_eq!(posix_quote(odd), r"'/Users/o'\''neil/My $HOME `id` Été/mbox-viewer'");
+        assert_eq!(
+            posix_quote(odd),
+            r"'/Users/o'\''neil/My $HOME `id` Été/mbox-viewer'"
+        );
         let s = build(Path::new(odd), TOKEN, Platform::Posix, false);
-        assert!(s.generic_command.contains(r"'/Users/o'\''neil/My $HOME `id` Été/mbox-viewer'"));
+        assert!(
+            s.generic_command
+                .contains(r"'/Users/o'\''neil/My $HOME `id` Été/mbox-viewer'")
+        );
     }
 
     #[test]
     fn desktop_json_is_a_complete_escaped_document() {
         let exe = Path::new(r#"C:\Program Files\Mbox "Viewer"\mbox-viewer.exe"#);
         let s = build(exe, TOKEN, Platform::Windows, false);
-        let parsed: serde_json::Value = serde_json::from_str(&s.claude_desktop_json).expect("valid JSON");
+        let parsed: serde_json::Value =
+            serde_json::from_str(&s.claude_desktop_json).expect("valid JSON");
         let entry = &parsed["mcpServers"]["mbox-viewer"];
-        assert_eq!(entry["command"], r#"C:\Program Files\Mbox "Viewer"\mbox-viewer.exe"#);
+        assert_eq!(
+            entry["command"],
+            r#"C:\Program Files\Mbox "Viewer"\mbox-viewer.exe"#
+        );
         assert_eq!(entry["args"], serde_json::json!(["--mcp"]));
         assert_eq!(entry["env"]["MBOX_VIEWER_MCP_TOKEN"], TOKEN);
         assert!(s.claude_desktop_json.contains(r"C:\\Program Files"));
         // A double quote cannot be quoted for cmd.exe: no command string, a warning instead.
         assert_eq!(s.claude_code_command, "");
         assert_eq!(s.generic_command, "");
-        assert_eq!(s.executable_warning, Some(ExecutableWarning::UnquotablePath));
+        assert_eq!(
+            s.executable_warning,
+            Some(ExecutableWarning::UnquotablePath)
+        );
     }
 
     #[test]
@@ -195,11 +228,15 @@ mod tests {
         let s = build(exe, TOKEN, Platform::Windows, false);
         assert_eq!(
             s.claude_code_command,
-            format!(r#"claude mcp add --scope user mbox-viewer -e MBOX_VIEWER_MCP_TOKEN={TOKEN} -- "C:\Program Files\Mbox Viewer\mbox-viewer.exe" --mcp"#)
+            format!(
+                r#"claude mcp add --scope user mbox-viewer -e MBOX_VIEWER_MCP_TOKEN={TOKEN} -- "C:\Program Files\Mbox Viewer\mbox-viewer.exe" --mcp"#
+            )
         );
         assert_eq!(
             s.generic_command,
-            format!(r#"set "MBOX_VIEWER_MCP_TOKEN={TOKEN}" && "C:\Program Files\Mbox Viewer\mbox-viewer.exe" --mcp"#)
+            format!(
+                r#"set "MBOX_VIEWER_MCP_TOKEN={TOKEN}" && "C:\Program Files\Mbox Viewer\mbox-viewer.exe" --mcp"#
+            )
         );
         assert_eq!(s.executable_warning, None);
         for bad in [r"C:\100%\x.exe", r"C:\$x\x.exe", "C:\\`x\\x.exe"] {
@@ -215,7 +252,10 @@ mod tests {
         let exe = Path::new("/tmp/.mount_MboxViXy12Ab/usr/bin/mbox-viewer");
         let image = "/home/ana/Applications/Mbox Viewer_0.5.1_amd64.AppImage";
         let os = |s: &'static str| Some(std::ffi::OsStr::new(s));
-        assert_eq!(appimage_file(exe, os(mount), os(image)), Some(PathBuf::from(image)));
+        assert_eq!(
+            appimage_file(exe, os(mount), os(image)),
+            Some(PathBuf::from(image))
+        );
         // A trailing separator on APPDIR changes nothing.
         assert_eq!(
             appimage_file(exe, os("/tmp/.mount_MboxViXy12Ab/"), os(image)),
@@ -229,8 +269,18 @@ mod tests {
         assert_eq!(appimage_file(exe, os(mount), None), None);
         assert_eq!(appimage_file(exe, os(mount), os("Mbox.AppImage")), None);
         assert_eq!(appimage_file(exe, os(""), os(image)), None);
-        assert_eq!(appimage_file(exe, os("tmp/.mount_MboxViXy12Ab"), os(image)), None);
-        assert_eq!(appimage_file(Path::new("/tmp/.mount_MboxViXy12Abc/usr/bin/mbox-viewer"), os(mount), os(image)), None);
+        assert_eq!(
+            appimage_file(exe, os("tmp/.mount_MboxViXy12Ab"), os(image)),
+            None
+        );
+        assert_eq!(
+            appimage_file(
+                Path::new("/tmp/.mount_MboxViXy12Abc/usr/bin/mbox-viewer"),
+                os(mount),
+                os(image)
+            ),
+            None
+        );
 
         // The snippets of the AppImage file quote it like any POSIX path, without a warning.
         let s = build(Path::new(image), TOKEN, Platform::Posix, false);
@@ -238,7 +288,9 @@ mod tests {
         assert_eq!(s.executable_warning, None);
         assert_eq!(
             s.generic_command,
-            format!("MBOX_VIEWER_MCP_TOKEN={TOKEN} '/home/ana/Applications/Mbox Viewer_0.5.1_amd64.AppImage' --mcp")
+            format!(
+                "MBOX_VIEWER_MCP_TOKEN={TOKEN} '/home/ana/Applications/Mbox Viewer_0.5.1_amd64.AppImage' --mcp"
+            )
         );
         // An installed package keeps the path of its executable.
         let s = build(installed, TOKEN, Platform::Posix, false);
@@ -250,19 +302,42 @@ mod tests {
     fn short_lived_locations_are_flagged() {
         let w = |exe: &str| executable_warning(exe, Platform::Posix, false);
         assert_eq!(
-            w("/private/var/folders/x/AppTranslocation/ABC/d/Mbox Viewer.app/Contents/MacOS/mbox-viewer"),
+            w(
+                "/private/var/folders/x/AppTranslocation/ABC/d/Mbox Viewer.app/Contents/MacOS/mbox-viewer"
+            ),
             Some(ExecutableWarning::Translocated)
         );
-        assert_eq!(w("/Volumes/Mbox Viewer/Mbox Viewer.app/Contents/MacOS/mbox-viewer"), Some(ExecutableWarning::RemovableVolume));
+        assert_eq!(
+            w("/Volumes/Mbox Viewer/Mbox Viewer.app/Contents/MacOS/mbox-viewer"),
+            Some(ExecutableWarning::RemovableVolume)
+        );
         // Linux removable media (udisks mount points): an AppImage on a USB stick.
-        assert_eq!(w("/media/ann/USB/Mbox Viewer_0.5.1_amd64.AppImage"), Some(ExecutableWarning::RemovableVolume));
-        assert_eq!(w("/run/media/ann/USB/Mbox Viewer_0.5.1_amd64.AppImage"), Some(ExecutableWarning::RemovableVolume));
-        assert_eq!(w("/home/ann/Applications/Mbox Viewer_0.5.1_amd64.AppImage"), None);
+        assert_eq!(
+            w("/media/ann/USB/Mbox Viewer_0.5.1_amd64.AppImage"),
+            Some(ExecutableWarning::RemovableVolume)
+        );
+        assert_eq!(
+            w("/run/media/ann/USB/Mbox Viewer_0.5.1_amd64.AppImage"),
+            Some(ExecutableWarning::RemovableVolume)
+        );
+        assert_eq!(
+            w("/home/ann/Applications/Mbox Viewer_0.5.1_amd64.AppImage"),
+            None
+        );
         assert_eq!(w("/home/ann/media/Mbox Viewer.AppImage"), None);
         assert_eq!(w("/usr/bin/mbox-viewer"), None);
-        assert_eq!(w("/Users/me/src/mbox-viewer/src-tauri/target/debug/mbox-viewer"), Some(ExecutableWarning::DevBuild));
-        assert_eq!(executable_warning("/Applications/x", Platform::Posix, true), Some(ExecutableWarning::DevBuild));
-        assert_eq!(w("/Applications/Mbox Viewer.app/Contents/MacOS/mbox-viewer"), None);
+        assert_eq!(
+            w("/Users/me/src/mbox-viewer/src-tauri/target/debug/mbox-viewer"),
+            Some(ExecutableWarning::DevBuild)
+        );
+        assert_eq!(
+            executable_warning("/Applications/x", Platform::Posix, true),
+            Some(ExecutableWarning::DevBuild)
+        );
+        assert_eq!(
+            w("/Applications/Mbox Viewer.app/Contents/MacOS/mbox-viewer"),
+            None
+        );
         assert_eq!(
             serde_json::to_value(ExecutableWarning::RemovableVolume).expect("json"),
             serde_json::json!("removable_volume")

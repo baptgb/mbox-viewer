@@ -74,26 +74,33 @@ impl ErrorCode {
         match self {
             ErrorCode::NameEmpty => ("name_empty", "The name cannot be empty"),
             ErrorCode::NameTooLong => ("name_too_long", "The name cannot exceed {max} characters"),
-            ErrorCode::NameControlChars => {
-                ("name_control_chars", "The name cannot contain control characters")
-            }
+            ErrorCode::NameControlChars => (
+                "name_control_chars",
+                "The name cannot contain control characters",
+            ),
             ErrorCode::NameQuotes => ("name_quotes", "The name cannot contain quotation marks"),
             ErrorCode::TagExists => ("tag_exists", "A tag named \"{name}\" already exists"),
-            ErrorCode::FolderExists => ("folder_exists", "A folder named \"{name}\" already exists"),
-            ErrorCode::InvalidColor => {
-                ("invalid_color", "Invalid color: {color} (expected 0 to {max})")
+            ErrorCode::FolderExists => {
+                ("folder_exists", "A folder named \"{name}\" already exists")
             }
+            ErrorCode::InvalidColor => (
+                "invalid_color",
+                "Invalid color: {color} (expected 0 to {max})",
+            ),
             ErrorCode::TagNotFound => ("tag_not_found", "Tag not found: {id}"),
             ErrorCode::FolderNotFound => ("folder_not_found", "Folder not found: {id}"),
-            ErrorCode::FolderCap => {
-                ("folder_cap", "Too many results ({count}) for a folder (max {max})")
-            }
-            ErrorCode::MailboxNotReady => {
-                ("mailbox_not_ready", "mailbox \"{name}\" is not ready ({status})")
-            }
-            ErrorCode::AttachmentOpenDeclined => {
-                ("attachment_open_declined", "attachment opening not confirmed")
-            }
+            ErrorCode::FolderCap => (
+                "folder_cap",
+                "Too many results ({count}) for a folder (max {max})",
+            ),
+            ErrorCode::MailboxNotReady => (
+                "mailbox_not_ready",
+                "mailbox \"{name}\" is not ready ({status})",
+            ),
+            ErrorCode::AttachmentOpenDeclined => (
+                "attachment_open_declined",
+                "attachment opening not confirmed",
+            ),
             ErrorCode::IndexingStartFailed => {
                 ("indexing_start_failed", "indexing could not start: {error}")
             }
@@ -117,9 +124,10 @@ impl ErrorCode {
                 "no_mail_files_in_folder",
                 "The folder contains no .eml or .emlx file",
             ),
-            ErrorCode::TooManyFiles => {
-                ("too_many_files", "The folder contains more than {max} mail files")
-            }
+            ErrorCode::TooManyFiles => (
+                "too_many_files",
+                "The folder contains more than {max} mail files",
+            ),
             ErrorCode::UnsupportedFile => (
                 "unsupported_file",
                 "Cannot open this .{extension} file: open an mbox file, an .eml or .emlx \
@@ -155,10 +163,12 @@ impl ErrorCode {
     /// grouping (params stay plain digits).
     pub fn render(self, params: &Params) -> String {
         render(self.template(), params, |name, value| match (self, name) {
-            (ErrorCode::FolderCap, "count" | "max") | (ErrorCode::TooManyFiles, "max") => match value.parse::<u64>() {
-                Ok(n) => group_thousands(n),
-                Err(_) => value.to_string(),
-            },
+            (ErrorCode::FolderCap, "count" | "max") | (ErrorCode::TooManyFiles, "max") => {
+                match value.parse::<u64>() {
+                    Ok(n) => group_thousands(n),
+                    Err(_) => value.to_string(),
+                }
+            }
             _ => value.to_string(),
         })
     }
@@ -234,7 +244,9 @@ impl WarningCode {
                 "nesting_too_deep",
                 "Nesting too deep: groups flattened beyond {max} levels",
             ),
-            WarningCode::OrMissingLeft => ("or_missing_left", "OR without a left operand (ignored)"),
+            WarningCode::OrMissingLeft => {
+                ("or_missing_left", "OR without a left operand (ignored)")
+            }
             WarningCode::OrMissingRight => {
                 ("or_missing_right", "OR without a right operand (ignored)")
             }
@@ -243,9 +255,10 @@ impl WarningCode {
                 ("invalid_duration", "Invalid duration for {op}: \"{value}\"")
             }
             WarningCode::InvalidSize => ("invalid_size", "Invalid size for {op}: \"{value}\""),
-            WarningCode::UnknownOperator => {
-                ("unknown_operator", "Unknown operator \"{op}:\" (searched as text)")
-            }
+            WarningCode::UnknownOperator => (
+                "unknown_operator",
+                "Unknown operator \"{op}:\" (searched as text)",
+            ),
             WarningCode::MissingValue => ("missing_value", "Missing value for {op}: (ignored)"),
             WarningCode::UnsupportedValue => (
                 "unsupported_value",
@@ -452,7 +465,10 @@ mod tests {
 
     #[test]
     fn folder_cap_groups_digits_in_text_only() {
-        let p = params([("count", "612345".to_string()), ("max", "500000".to_string())]);
+        let p = params([
+            ("count", "612345".to_string()),
+            ("max", "500000".to_string()),
+        ]);
         assert_eq!(
             ErrorCode::FolderCap.render(&p),
             "Too many results (612 345) for a folder (max 500 000)"
@@ -463,7 +479,16 @@ mod tests {
     #[test]
     fn templates_only_use_documented_param_names() {
         let names = [
-            "max", "name", "color", "id", "count", "status", "error", "op", "value", "term",
+            "max",
+            "name",
+            "color",
+            "id",
+            "count",
+            "status",
+            "error",
+            "op",
+            "value",
+            "term",
             "extension",
         ];
         for template in ErrorCode::ALL

@@ -225,6 +225,8 @@
         <li><a href="../../../fr/docs/search/dates-sizes-attachments.html">Dates, tailles et pièces jointes</a></li>
         <li><a href="../../../fr/docs/search/labels.html">Libellés Gmail et libellés système</a></li>
         <li><a href="../../../fr/docs/search/save-a-search-as-a-folder.html">Enregistrer une recherche dans un dossier</a></li>
+        <li><a href="../../../fr/docs/search/attachments-content.html">Chercher dans les pièces jointes</a></li>
+        <li><a href="../../../fr/docs/search/statistics-and-facets.html">Statistiques et facettes</a></li>
       </ul>
     </div>
     <div class="doc-nav-section">
@@ -243,6 +245,7 @@
         <li><a href="../../../fr/docs/reading/attachments.html">Pièces jointes</a></li>
         <li><a href="../../../fr/docs/reading/threads.html">Conversations et fils de discussion</a></li>
         <li><a href="../../../fr/docs/reading/addresses-and-links.html">Copier les adresses et ouvrir les liens</a></li>
+        <li><a href="../../../fr/docs/reading/similar-messages.html">Messages similaires</a></li>
       </ul>
     </div>
     <div class="doc-nav-section">
@@ -396,6 +399,9 @@ qui remplace le fichier précédent de même nom, et commence un nouveau <code>m
 client démarre son propre processus serveur, et tous écrivent dans le même fichier. Le fichier de
 verrou <code>mcp-audit.lock</code> se trouve dans le même dossier. Il garde leurs lignes et la rotation en
 ordre.</p>
+<p>Une ligne fait au plus 4 Kio. Une requête aux arguments démesurés garde son heure, son outil, sa
+boîte mail et son erreur, et son <code>args_summary</code> devient <code>{&quot;truncated&quot;: true}</code>. Un client ne peut donc
+pas chasser les lignes précédentes des deux fichiers avec quelques requêtes énormes.</p>
 <h2 id="comment-suivre-le-journal-pendant-que-l-agent-travaille">Comment suivre le journal pendant que l&#39;agent travaille ?</h2>
 <p>Suivez le fichier dans un terminal. Sur macOS, lancez :</p>
 <pre tabindex="0"><code class="language-sh">tail -f ~/Library/Logs/com.mboxviewer.viewer/mcp-audit.jsonl
@@ -479,8 +485,8 @@ peut le modifier ou le supprimer. Sur macOS, seul votre compte peut lire et modi
     <section class="doc-related" aria-labelledby="related">
       <h2 id="related">Pages liées</h2>
       <ul>
-        <li><a href="../../../fr/docs/mcp/permissions.html">Autorisations et modèle de sécurité</a><span>Le serveur MCP ne partage que les boîtes mail cochées, reste en lecture seule sauf autorisation et n'enregistre de pièces jointes que dans un dossier choisi.</span></li>
-        <li><a href="../../../fr/docs/mcp/tools.html">Référence des outils</a><span>Le serveur MCP de Mbox Viewer propose 13 outils. Cette page donne leurs paramètres, leurs limites, leurs codes d'erreur et indique lesquels écrivent.</span></li>
+        <li><a href="../../../fr/docs/mcp/permissions.html">Autorisations et modèle de sécurité</a><span>Le serveur MCP ne partage que les boîtes mail cochées, reste en lecture seule sauf autorisation et n'écrit de fichiers que dans un dossier choisi.</span></li>
+        <li><a href="../../../fr/docs/mcp/tools.html">Référence des outils</a><span>Le serveur MCP de Mbox Viewer propose 18 outils, 3 prompts et des ressources. Cette page donne leurs paramètres, leurs limites et leurs codes d'erreur.</span></li>
         <li><a href="../../../fr/docs/mcp/overview.html">À quoi sert le serveur MCP</a><span>Le serveur MCP local de Mbox Viewer permet à Claude Desktop, Claude Code, Cursor ou un autre agent IA de chercher dans les boîtes mail que vous choisissez.</span></li>
       </ul>
     </section>
@@ -501,7 +507,7 @@ peut le modifier ou le supprimer. Sur macOS, seul votre compte peut lire et modi
       <li><a href="https://github.com/baptgb/mbox-viewer/blob/main/LICENSE">Licence MIT</a></li>
       <li><a href="../../../docs/mcp/audit-log.html" hreflang="en" lang="en">English version</a></li>
     </ul>
-    <p>Mbox Viewer <span data-version>0.5.1</span> est gratuit et open source.</p>
+    <p>Mbox Viewer <span data-version>0.6.0</span> est gratuit et open source.</p>
   </div>
 </footer>
 <script src="../../../docs/docs.js" defer></script>

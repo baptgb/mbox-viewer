@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Command line | Mbox Viewer</title>
-<meta name="description" content="List and search the mailboxes indexed by Mbox Viewer from a terminal, read a message or a thread and print JSON. This page documents every flag and exit code.">
+<meta name="description" content="Search, count and export the mailboxes indexed by Mbox Viewer from a terminal, and print JSON. This page documents every flag and exit code.">
 <link rel="canonical" href="https://baptgb.github.io/mbox-viewer/docs/about/command-line.html">
 <link rel="alternate" hreflang="en" href="https://baptgb.github.io/mbox-viewer/docs/about/command-line.html">
 <link rel="alternate" hreflang="fr" href="https://baptgb.github.io/mbox-viewer/fr/docs/about/command-line.html">
@@ -12,7 +12,7 @@
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Mbox Viewer">
 <meta property="og:title" content="Command line">
-<meta property="og:description" content="List and search the mailboxes indexed by Mbox Viewer from a terminal, read a message or a thread and print JSON. This page documents every flag and exit code.">
+<meta property="og:description" content="Search, count and export the mailboxes indexed by Mbox Viewer from a terminal, and print JSON. This page documents every flag and exit code.">
 <meta property="og:url" content="https://baptgb.github.io/mbox-viewer/docs/about/command-line.html">
 <meta property="og:image" content="https://baptgb.github.io/mbox-viewer/screenshots/main.png">
 <meta property="og:image:width" content="2560">
@@ -22,7 +22,7 @@
 <meta property="og:locale:alternate" content="fr_FR">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Command line">
-<meta name="twitter:description" content="List and search the mailboxes indexed by Mbox Viewer from a terminal, read a message or a thread and print JSON. This page documents every flag and exit code.">
+<meta name="twitter:description" content="Search, count and export the mailboxes indexed by Mbox Viewer from a terminal, and print JSON. This page documents every flag and exit code.">
 <meta name="twitter:image" content="https://baptgb.github.io/mbox-viewer/screenshots/main.png">
 <meta name="twitter:image:alt" content="Mbox Viewer showing an inbox with a message open">
 <meta name="theme-color" content="#f4f7fb" media="(prefers-color-scheme: light)">
@@ -36,7 +36,7 @@
   "@context": "https://schema.org",
   "@type": "TechArticle",
   "headline": "Command line",
-  "description": "List and search the mailboxes indexed by Mbox Viewer from a terminal, read a message or a thread and print JSON. This page documents every flag and exit code.",
+  "description": "Search, count and export the mailboxes indexed by Mbox Viewer from a terminal, and print JSON. This page documents every flag and exit code.",
   "inLanguage": "en",
   "datePublished": "2026-12-02",
   "dateModified": "2026-12-02",
@@ -103,7 +103,7 @@
       "name": "Does the command line change my mailboxes?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "No. The command line only reads. It never indexes a file and never writes the mailbox list, the settings, the tags, the folders or the logs, and it leaves your .mbox, .eml and .emlx files untouched."
+        "text": "No. It never indexes a file and never writes the mailbox list, the settings, the tags, the folders or the logs, and it leaves your .mbox, .eml and .emlx files untouched. Only --export writes a file, and it creates that file in the folder you pass with --out."
       }
     },
     {
@@ -167,7 +167,15 @@
       "name": "Can I search several mailboxes at once?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "No. --search searches one mailbox per command. List the ids with --list-mailboxes --json and run the search once per mailbox."
+        "text": "Yes. --search-all \"<query>\" searches every mailbox of the app that is ready and merges the results. Each result shows the mailbox it comes from. --search still searches one mailbox."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "How do I export messages to a file?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Run --export <mailbox> with --query or --ids, a --format of mbox or eml_zip and an --out folder. The command writes one .mbox file or one zip of .eml files into that folder and prints its path."
       }
     },
     {
@@ -233,6 +241,8 @@
         <li><a href="../../docs/search/dates-sizes-attachments.html">Dates, sizes and attachments</a></li>
         <li><a href="../../docs/search/labels.html">Gmail labels and system labels</a></li>
         <li><a href="../../docs/search/save-a-search-as-a-folder.html">Save a search as a folder</a></li>
+        <li><a href="../../docs/search/attachments-content.html">Search inside attachments</a></li>
+        <li><a href="../../docs/search/statistics-and-facets.html">Statistics and facets</a></li>
       </ul>
     </div>
     <div class="doc-nav-section">
@@ -251,6 +261,7 @@
         <li><a href="../../docs/reading/attachments.html">Open and save attachments</a></li>
         <li><a href="../../docs/reading/threads.html">Conversations and threads</a></li>
         <li><a href="../../docs/reading/addresses-and-links.html">Copy addresses and open links</a></li>
+        <li><a href="../../docs/reading/similar-messages.html">Similar messages</a></li>
       </ul>
     </div>
     <div class="doc-nav-section">
@@ -299,14 +310,15 @@
       <h1>Command line</h1>
       <nav class="doc-toc" aria-labelledby="toc-title">
         <p class="doc-toc-title" id="toc-title">On this page</p>
-        <ol><li><a href="#where-is-the-executable">Where is the executable?</a></li><li><a href="#how-do-i-run-it-from-cmd-exe-or-powershell">How do I run it from cmd.exe or PowerShell?</a></li><li><a href="#which-commands-are-there">Which commands are there?</a></li><li><a href="#which-options-are-there">Which options are there?</a></li><li><a href="#how-do-i-name-a-mailbox">How do I name a mailbox?</a></li><li><a href="#how-do-i-list-my-mailboxes">How do I list my mailboxes?</a></li><li><a href="#how-do-i-search-a-mailbox">How do I search a mailbox?</a></li><li><a href="#how-do-i-read-a-message-or-a-thread">How do I read a message or a thread?</a></li><li><a href="#how-do-i-list-labels-tags-and-folders">How do I list labels, tags and folders?</a></li><li><a href="#which-exit-codes-does-it-return">Which exit codes does it return?</a></li><li><a href="#what-does-the-command-line-not-do">What does the command line not do?</a></li><li><a href="#faq">Frequently asked questions</a></li><li><a href="#related">Related pages</a></li></ol>
+        <ol><li><a href="#where-is-the-executable">Where is the executable?</a></li><li><a href="#how-do-i-run-it-from-cmd-exe-or-powershell">How do I run it from cmd.exe or PowerShell?</a></li><li><a href="#which-commands-are-there">Which commands are there?</a></li><li><a href="#which-options-are-there">Which options are there?</a></li><li><a href="#how-do-i-name-a-mailbox">How do I name a mailbox?</a></li><li><a href="#how-do-i-list-my-mailboxes">How do I list my mailboxes?</a></li><li><a href="#how-do-i-search-a-mailbox">How do I search a mailbox?</a></li><li><a href="#how-do-i-read-a-message-or-a-thread">How do I read a message or a thread?</a></li><li><a href="#how-do-i-list-labels-tags-and-folders">How do I list labels, tags and folders?</a></li><li><a href="#how-do-i-search-every-mailbox-at-once">How do I search every mailbox at once?</a></li><li><a href="#how-do-i-count-messages">How do I count messages?</a></li><li><a href="#how-do-i-find-similar-messages">How do I find similar messages?</a></li><li><a href="#how-do-i-read-the-text-of-an-attachment">How do I read the text of an attachment?</a></li><li><a href="#how-do-i-export-messages">How do I export messages?</a></li><li><a href="#which-exit-codes-does-it-return">Which exit codes does it return?</a></li><li><a href="#what-does-the-command-line-not-do">What does the command line not do?</a></li><li><a href="#faq">Frequently asked questions</a></li><li><a href="#related">Related pages</a></li></ol>
       </nav>
       <div class="doc-content">
 <p>Mbox Viewer has a command line that lists, searches and reads the mailboxes you indexed in the
 app. It prints readable text by default and one JSON document with <code>--json</code>, which makes it usable
-from shell scripts and other programs. The command line is read-only. It reads the indexes that the
-app built, so open and index each mailbox in the app before you query it here. Version 0.5.1 added
-it.</p>
+from shell scripts and other programs. It reads the indexes that the app built, so open and index
+each mailbox in the app before you query it here. Version 0.5.1 added it. Version 0.6.0 added
+statistics, similar messages, attachment text, export and a search over every mailbox. Every
+command only reads, except <code>--export</code>, which writes one new file into the folder you name.</p>
 <h2 id="where-is-the-executable">Where is the executable?</h2>
 <p>The command line is the app executable started with a command flag. It opens no window.</p>
 <div class="table-scroll doc-table" tabindex="0" role="region" aria-label="System, Executable">
@@ -404,6 +416,31 @@ with the console code page, which garbles accented letters. Run
 <td>The tags and virtual folders of the mailbox with their counts</td>
 </tr>
 <tr>
+<td><code>--search-all</code></td>
+<td>An optional query</td>
+<td>One page of matching messages from every mailbox, with the mailbox of each</td>
+</tr>
+<tr>
+<td><code>--stats</code></td>
+<td><code>&lt;mailbox&gt;</code>, then an optional query</td>
+<td>Message counts grouped by the dimension that <code>--group-by</code> names</td>
+</tr>
+<tr>
+<td><code>--similar</code></td>
+<td><code>&lt;mailbox&gt; &lt;id&gt;</code></td>
+<td>The messages closest to that message</td>
+</tr>
+<tr>
+<td><code>--attachment-text</code></td>
+<td><code>&lt;mailbox&gt; &lt;id&gt; &lt;index&gt;</code></td>
+<td>The text extracted from one attachment of the message</td>
+</tr>
+<tr>
+<td><code>--export</code></td>
+<td><code>&lt;mailbox&gt;</code></td>
+<td>The path of the <code>.mbox</code> or <code>.zip</code> file written with the chosen messages</td>
+</tr>
+<tr>
 <td><code>--help</code></td>
 <td>(none)</td>
 <td>The usage of every command and option</td>
@@ -411,7 +448,7 @@ with the console code page, which garbles accented letters. Run
 <tr>
 <td><code>--version</code></td>
 <td>(none)</td>
-<td>The version, as in <code>mbox-viewer 0.5.1</code></td>
+<td>The version, as in <code>mbox-viewer 0.6.0</code></td>
 </tr>
 </tbody></table>
 </div>
@@ -432,19 +469,31 @@ so a typo never opens a window.</p>
 <tbody><tr>
 <td><code>--limit N</code></td>
 <td>1 to 1000</td>
-<td><code>--search</code></td>
+<td><code>--search</code>, <code>--search-all</code></td>
 <td>It sets the number of results on the page. The default is 50.</td>
+</tr>
+<tr>
+<td><code>--limit N</code></td>
+<td>1 to 100</td>
+<td><code>--stats</code></td>
+<td>It sets the number of groups printed. The default is 20.</td>
+</tr>
+<tr>
+<td><code>--limit N</code></td>
+<td>1 to 50</td>
+<td><code>--similar</code></td>
+<td>It sets the number of messages printed. The default is 10.</td>
 </tr>
 <tr>
 <td><code>--offset N</code></td>
 <td>0 to 10000</td>
-<td><code>--search</code></td>
+<td><code>--search</code>, <code>--search-all</code></td>
 <td>It skips that many results to show the next page. The default is 0.</td>
 </tr>
 <tr>
 <td><code>--sort ORDER</code></td>
 <td><code>date_desc</code>, <code>date_asc</code> or <code>relevance</code></td>
-<td><code>--search</code></td>
+<td><code>--search</code>, <code>--search-all</code></td>
 <td>It orders the results. The default is <code>date_desc</code>. It puts the newest message first.</td>
 </tr>
 <tr>
@@ -452,6 +501,54 @@ so a typo never opens a window.</p>
 <td>1000 to 20000</td>
 <td><code>--message</code></td>
 <td>It cuts the text of the message at N characters. The default is 20000.</td>
+</tr>
+<tr>
+<td><code>--max-chars N</code></td>
+<td>1000 to 200000</td>
+<td><code>--attachment-text</code></td>
+<td>It cuts the text of the attachment at N characters. The default is 20000.</td>
+</tr>
+<tr>
+<td><code>--group-by DIM</code></td>
+<td><code>sender</code>, <code>domain</code>, <code>month</code>, <code>label</code> or <code>weekday</code></td>
+<td><code>--stats</code></td>
+<td>It chooses how the messages are counted. It is required.</td>
+</tr>
+<tr>
+<td><code>--query Q</code></td>
+<td>A query</td>
+<td><code>--export</code></td>
+<td>It exports every message that matches the query. An empty query selects every message.</td>
+</tr>
+<tr>
+<td><code>--ids LIST</code></td>
+<td>Message ids separated by commas</td>
+<td><code>--export</code></td>
+<td>It exports these messages. Use it instead of <code>--query</code>, since the two cannot be combined.</td>
+</tr>
+<tr>
+<td><code>--format F</code></td>
+<td><code>mbox</code> or <code>eml_zip</code></td>
+<td><code>--export</code></td>
+<td>It writes one <code>.mbox</code> file or one zip of <code>.eml</code> files. The default is <code>mbox</code>.</td>
+</tr>
+<tr>
+<td><code>--out DIR</code></td>
+<td>An existing folder</td>
+<td><code>--export</code></td>
+<td>It names the folder that receives the file. It is required.</td>
+</tr>
+<tr>
+<td><code>--file-name NAME</code></td>
+<td>A plain file name</td>
+<td><code>--export</code></td>
+<td>It names the file. The default is <code>&lt;mailbox name&gt; export.mbox</code> or <code>&lt;mailbox name&gt; export.zip</code>.</td>
+</tr>
+<tr>
+<td><code>--overwrite</code></td>
+<td>(none)</td>
+<td><code>--export</code></td>
+<td>It replaces a file of the same name. Without it, an existing file stops the command.</td>
 </tr>
 <tr>
 <td><code>--json</code></td>
@@ -625,6 +722,54 @@ file that holds the tags and folders cannot be read, the command stops with exit
 mailbox in the app to repair the file. With <code>--json</code>, they
 print the results of the <code>list_labels</code> and <code>list_tags_and_folders</code> MCP tools. The
 <a href="../../docs/mcp/tools.html">Tools reference</a> describes every JSON field of these results.</p>
+<h2 id="how-do-i-search-every-mailbox-at-once">How do I search every mailbox at once?</h2>
+<pre tabindex="0"><code class="language-sh">mbox-viewer --search-all &#39;subject:&quot;annual report&quot;&#39;
+</code></pre>
+<p><code>--search-all</code> runs the query on every mailbox of the app that is <code>ready</code>. It merges the results and
+puts the newest first. Each line shows the mailbox the message comes from. Pass that mailbox and the id to
+<code>--message</code> to read the message. With <code>--json</code>, the command prints the result of the
+<code>search_all_mailboxes</code> MCP tool, where each item carries its <code>mailbox</code> id. Unlike the MCP tool,
+the command line searches every mailbox of the sidebar, shared with agents or not.</p>
+<h2 id="how-do-i-count-messages">How do I count messages?</h2>
+<pre tabindex="0"><code class="language-sh">mbox-viewer --stats &quot;All mail&quot; &#39;after:2024/01/01&#39; --group-by sender
+</code></pre>
+<p><code>--stats</code> counts the messages that match the query and groups them by sender, domain, month, label
+or weekday. The largest groups come first. Months and weekdays come in calendar order instead.
+Months are written <code>YYYY-MM</code> and weekdays go from <code>1</code> for Monday to <code>7</code> for Sunday. Both are
+counted in the time zone of the computer, like <code>after:</code> and <code>before:</code>. The output prints one line per group with its count, and the number of matching
+messages.
+With <code>--json</code>, the command prints the result of the <code>get_statistics</code> MCP tool.
+<a href="../../docs/search/statistics-and-facets.html">Statistics and facets</a> explains the counts.</p>
+<h2 id="how-do-i-find-similar-messages">How do I find similar messages?</h2>
+<pre tabindex="0"><code class="language-sh">mbox-viewer --similar &quot;All mail&quot; 1834217
+</code></pre>
+<p>The command prints the messages closest to message 1834217 and puts the closest first. It leaves
+out the message itself, the other messages of its conversation and every copy with the same
+Message-ID. With <code>--json</code>, it prints the result of the <code>search_similar</code> MCP tool.
+<a href="../../docs/reading/similar-messages.html">Similar messages</a> explains how the app compares messages.</p>
+<h2 id="how-do-i-read-the-text-of-an-attachment">How do I read the text of an attachment?</h2>
+<pre tabindex="0"><code class="language-sh">mbox-viewer --attachment-text &quot;All mail&quot; 1834217 0
+</code></pre>
+<p>The last argument is the number of the attachment in the list that <code>--message</code> prints. The first
+attachment is number 0. The command extracts the text of that attachment with the same reader
+that the app uses to index it. A format the app does not read, a scanned page, or a PDF, Office or
+OpenDocument file over 20 MiB has no text, and the command says so. A text file over 20 MiB is read
+up to 20 MiB. With <code>--json</code>, it prints the result of the <code>get_attachment_text</code> MCP tool.
+<a href="../../docs/search/attachments-content.html">Search inside attachments</a> lists the formats.</p>
+<h2 id="how-do-i-export-messages">How do I export messages?</h2>
+<pre tabindex="0"><code class="language-sh">mbox-viewer --export &quot;All mail&quot; --query &#39;label:Projects/Atlas&#39; --format mbox --out ~/Exports
+mbox-viewer --export &quot;All mail&quot; --ids 1834217,1790544 --format eml_zip --out ~/Exports
+</code></pre>
+<p><code>--export</code> writes the chosen messages into the folder named by <code>--out</code> and prints the path of the
+file. The <code>mbox</code> format writes one <code>.mbox</code> file that holds the original bytes of each message, with
+a <code>From </code> line before each one (the mboxrd variant). The <code>eml_zip</code> format writes one zip file with
+one <code>.eml</code> file per message, named after the message id and its subject. Any mail client that
+reads mbox or <code>.eml</code> files can open the result.</p>
+<ul>
+<li>One command exports 10,000 messages and 2 GiB of messages at most.</li>
+<li>The file appears under its final name only once it is complete.</li>
+<li>The command never changes the source mailbox, its tags or its folders.</li>
+</ul>
 <h2 id="which-exit-codes-does-it-return">Which exit codes does it return?</h2>
 <div class="table-scroll doc-table" tabindex="0" role="region" aria-label="Code, Meaning, Example">
 <table>
@@ -642,13 +787,13 @@ print the results of the <code>list_labels</code> and <code>list_tags_and_folder
 </tr>
 <tr>
 <td>1</td>
-<td>The mailbox or the message was not found, or the mailbox cannot be read.</td>
-<td>An unknown mailbox, a mailbox that is not <code>ready</code>, an unknown message id or an unreadable tags file</td>
+<td>The mailbox, the message or the attachment was not found, the mailbox cannot be read, or there is nothing to export.</td>
+<td>An unknown mailbox, a mailbox that is not <code>ready</code>, an unknown message id, an unknown attachment index, an unreadable tags file, or an export query that matches nothing</td>
 </tr>
 <tr>
 <td>2</td>
-<td>The command line is wrong.</td>
-<td>An unknown flag, a missing argument, a number out of range or a name that matches several mailboxes</td>
+<td>The command line is wrong, or the export is too large.</td>
+<td>An unknown flag, a missing argument, a number out of range, a name that matches several mailboxes, a bad <code>--out</code> or <code>--file-name</code>, or more than 10,000 messages or 2 GiB to export</td>
 </tr>
 <tr>
 <td>3</td>
@@ -658,7 +803,7 @@ print the results of the <code>list_labels</code> and <code>list_tags_and_folder
 <tr>
 <td>4</td>
 <td>The output cannot be written.</td>
-<td>A full disk while standard output goes to a file</td>
+<td>A full disk while standard output goes to a file, or an export file that exists without <code>--overwrite</code></td>
 </tr>
 </tbody></table>
 </div>
@@ -711,7 +856,7 @@ fi
 <ul>
 <li>It never indexes or reindexes a file. Open the mailbox in the app for that.</li>
 <li>It never changes tags, virtual folders, settings or the mailbox list.</li>
-<li>It searches one mailbox per command.</li>
+<li>It writes no file, except the one <code>--export</code> creates in the folder you name.</li>
 <li>It reads the data folder of the installed app only, the one described in
 <a href="../../docs/getting-started/where-your-data-lives.html">Where your data lives</a>.</li>
 </ul>
@@ -724,7 +869,7 @@ mailboxes shared with agents, and it writes nothing to the MCP audit log. For an
       <div class="faq">
       <details open>
         <summary>Does the command line change my mailboxes?</summary>
-        <div class="faq-answer"><p>No. The command line only reads. It never indexes a file and never writes the mailbox list, the settings, the tags, the folders or the logs, and it leaves your <code>.mbox</code>, <code>.eml</code> and <code>.emlx</code> files untouched.</p></div>
+        <div class="faq-answer"><p>No. It never indexes a file and never writes the mailbox list, the settings, the tags, the folders or the logs, and it leaves your <code>.mbox</code>, <code>.eml</code> and <code>.emlx</code> files untouched. Only <code>--export</code> writes a file, and it creates that file in the folder you pass with <code>--out</code>.</p></div>
       </details>
       <details>
         <summary>Why does the command line say that a mailbox is not ready?</summary>
@@ -756,7 +901,11 @@ mailboxes shared with agents, and it writes nothing to the MCP audit log. For an
       </details>
       <details>
         <summary>Can I search several mailboxes at once?</summary>
-        <div class="faq-answer"><p>No. <code>--search</code> searches one mailbox per command. List the ids with <code>--list-mailboxes --json</code> and run the search once per mailbox.</p></div>
+        <div class="faq-answer"><p>Yes. <code>--search-all &quot;&lt;query&gt;&quot;</code> searches every mailbox of the app that is ready and merges the results. Each result shows the mailbox it comes from. <code>--search</code> still searches one mailbox.</p></div>
+      </details>
+      <details>
+        <summary>How do I export messages to a file?</summary>
+        <div class="faq-answer"><p>Run <code>--export &lt;mailbox&gt;</code> with <code>--query</code> or <code>--ids</code>, a <code>--format</code> of <code>mbox</code> or <code>eml_zip</code> and an <code>--out</code> folder. The command writes one <code>.mbox</code> file or one zip of <code>.eml</code> files into that folder and prints its path.</p></div>
       </details>
       <details>
         <summary>Where is the executable on my system?</summary>
@@ -768,9 +917,10 @@ mailboxes shared with agents, and it writes nothing to the MCP audit log. For an
       <h2 id="related">Related pages</h2>
       <ul>
         <li><a href="../../docs/search/operators.html">Operators reference</a><span>This page lists every search operator of Mbox Viewer with an example and explains how OR, the minus sign and parentheses combine them.</span></li>
-        <li><a href="../../docs/mcp/tools.html">Tools reference</a><span>The Mbox Viewer MCP server provides 13 tools. Seven read, five change tags and folders, and one saves attachments. This page gives their parameters and limits.</span></li>
+        <li><a href="../../docs/mcp/tools.html">Tools reference</a><span>The Mbox Viewer MCP server provides 18 tools, 3 prompts and resources. This page gives their parameters, answers, limits and error codes.</span></li>
         <li><a href="../../docs/getting-started/where-your-data-lives.html">Where your data lives</a><span>Mbox Viewer writes its indexes, imports, tags and logs to two folders. This page gives their paths on macOS, Windows and Linux and says what to back up.</span></li>
         <li><a href="../../docs/getting-started/install-linux.html">Install Mbox Viewer on Linux</a><span>Install Mbox Viewer on Linux (x86_64) from the AppImage or the .deb package, make the AppImage executable and find where the app keeps its data.</span></li>
+        <li><a href="../../docs/search/statistics-and-facets.html">Statistics and facets</a><span>The facets panel counts the senders, months and labels of a search, and a click narrows it. AI agents get the same counts with get_statistics.</span></li>
       </ul>
     </section>
     <footer class="doc-meta">
@@ -790,7 +940,7 @@ mailboxes shared with agents, and it writes nothing to the MCP audit log. For an
       <li><a href="https://github.com/baptgb/mbox-viewer/blob/main/LICENSE">MIT license</a></li>
       <li><a href="../../fr/docs/about/command-line.html" hreflang="fr" lang="fr">Version française</a></li>
     </ul>
-    <p>Mbox Viewer <span data-version>0.5.1</span> is free and open source.</p>
+    <p>Mbox Viewer <span data-version>0.6.0</span> is free and open source.</p>
   </div>
 </footer>
 <script src="../../docs/docs.js" defer></script>

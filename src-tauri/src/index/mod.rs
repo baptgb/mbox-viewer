@@ -7,10 +7,16 @@
 mod document;
 pub mod indexer;
 mod keys;
+mod matched;
+mod multi;
 pub mod schema;
 mod search;
+mod similar;
+mod stats;
 mod tokenizers;
 
+#[cfg(test)]
+mod attachment_tests;
 #[cfg(test)]
 mod tests;
 
@@ -32,10 +38,17 @@ use crate::error::{AppError, Result};
 use crate::mbox::{Address, ParsedMessage};
 use crate::query::{Query, Warning, merge_warnings};
 
-use self::document::{build_document, location_of, normalize_ws, stored_body, summary_of};
+use self::document::{
+    build_document, location_of, normalize_ws, stored_attachment_text, stored_body, summary_of,
+};
 use self::keys::KeyCollector;
+pub use self::multi::{
+    MAX_MULTI_SEARCH_WINDOW, MailboxSearchItem, MailboxSource, MultiSearchResponse, search_many,
+};
 use self::schema::{F_DATE, F_ID, F_LABEL_FACET, Fields, build_schema};
 use self::search::{Translator, normalize_id};
+pub use self::similar::MAX_SIMILAR_LIMIT;
+pub use self::stats::{DEFAULT_STATS_LIMIT, GroupBy, MAX_STATS_LIMIT, Stats, StatsBucket};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "snake_case")]
@@ -66,6 +79,23 @@ impl Default for SearchOptions {
     }
 }
 
+/// Field in which a positive text term of the query matched a result
+/// ([`MessageSummary::matched_in`]). Names follow the query operators: `filename` is the
+/// attachment names, `attachment` the text extracted from the attachments.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum MatchField {
+    Subject,
+    From,
+    To,
+    Cc,
+    Bcc,
+    Body,
+    Filename,
+    Label,
+    Attachment,
+}
+
 /// Summary of a message for the list (everything comes from the stored fields of the index).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct MessageSummary {
@@ -80,8 +110,9 @@ pub struct MessageSummary {
     pub subject: String,
     /// First 160 characters of the text body (without highlighting).
     pub preview: String,
-    /// Highlighted snippet: HTML-escaped text, matches in `<b>…</b>`. `None` if not requested
-    /// or if no term matches in the body.
+    /// Highlighted snippet: HTML-escaped text, matches in `<b>…</b>`, taken from the body, or
+    /// from the attachment text when the body has no match (v0.6). `None` if not requested or
+    /// if no term matches in the stored body or attachment text.
     pub snippet: Option<String>,
     pub has_attachment: bool,
     pub attachment_count: u32,
@@ -94,6 +125,16 @@ pub struct MessageSummary {
     /// Virtual folders containing the message; filled by the state layer, empty on the index side.
     #[serde(default)]
     pub folder_ids: Vec<String>,
+    /// Search results only (v0.6): fields in which a positive text term of the query matched
+    /// this message, in [`MatchField`] order, without duplicates. Empty outside search results
+    /// and for a query without positive text terms. A match found only in the attachments is
+    /// `["attachment"]` (or contains `attachment` and neither `subject` nor `body`).
+    #[serde(default)]
+    pub matched_in: Vec<MatchField>,
+    /// Search results only (v0.6): the message matches the query only through the text of its
+    /// attachments (it would not match if its attachments had no text). `false` elsewhere.
+    #[serde(default)]
+    pub attachment_match: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -244,35 +285,21 @@ impl MailboxIndex {
         let limit = opts.limit.min(MAX_SEARCH_LIMIT);
         let num_docs = usize::try_from(searcher.num_docs()).unwrap_or(usize::MAX);
         let offset = opts.offset.min(num_docs);
+        let tiers = self.tiers(&searcher, &translator, &*tquery, &query.root, opts.sort)?;
         let (total, addresses) = if limit == 0 {
             (searcher.search(&*tquery, &Count)?, Vec::new())
         } else {
             let range = offset..offset.saturating_add(limit);
-            self.top_docs(&searcher, &*tquery, range, opts.sort)?
+            self.top_docs(&searcher, &*tquery, range, opts.sort, tiers.as_ref())?
         };
 
-        let generator = match translator.snippet_query() {
-            Some(q) if opts.with_snippets => {
-                let mut generator = SnippetGenerator::create(&searcher, &*q, self.fields.body)?;
-                generator.set_max_num_chars(SNIPPET_MAX_CHARS);
-                Some(generator)
-            }
-            _ => None,
-        };
-
-        let mut items = Vec::with_capacity(addresses.len());
-        for address in addresses {
-            let doc: TantivyDocument = searcher.doc(address)?;
-            let mut summary = summary_of(&self.fields, &doc);
-            if let Some(generator) = &generator {
-                let body = normalize_ws(&stored_body(&self.fields, &doc));
-                let snippet = generator.snippet(&body);
-                if !snippet.is_empty() {
-                    summary.snippet = Some(snippet.to_html());
-                }
-            }
-            items.push(summary);
-        }
+        let items = self.summaries(
+            &searcher,
+            &translator,
+            &query.root,
+            &addresses,
+            opts.with_snippets,
+        )?;
 
         Ok(SearchResponse {
             total: total as u64,
@@ -283,7 +310,86 @@ impl MailboxIndex {
         })
     }
 
-    /// Total count + addresses of the requested page, according to the sort order.
+    /// Summaries of the documents at `addresses` (in that order) with their snippet (body,
+    /// else attachment text), `matched_in` and `attachment_match`, for the query `root`
+    /// translated by `translator`.
+    fn summaries(
+        &self,
+        searcher: &Searcher,
+        translator: &Translator<'_>,
+        root: &crate::query::Node,
+        addresses: &[DocAddress],
+        with_snippets: bool,
+    ) -> Result<Vec<MessageSummary>> {
+        let snippet_generator = |query: Option<Box<dyn TQuery>>, field| -> Result<_> {
+            match query {
+                Some(q) if with_snippets => {
+                    let mut generator = SnippetGenerator::create(searcher, &*q, field)?;
+                    generator.set_max_num_chars(SNIPPET_MAX_CHARS);
+                    Ok(Some(generator))
+                }
+                _ => Ok(None),
+            }
+        };
+        let generator = snippet_generator(translator.snippet_query(), self.fields.body)?;
+        let attachment_generator = snippet_generator(
+            translator.attachment_snippet_query(),
+            self.fields.attachment_text,
+        )?;
+
+        let mut items = Vec::with_capacity(addresses.len());
+        for address in addresses {
+            let doc: TantivyDocument = searcher.doc(*address)?;
+            let mut summary = summary_of(&self.fields, &doc);
+            if let Some(generator) = &generator {
+                let body = normalize_ws(&stored_body(&self.fields, &doc));
+                let snippet = generator.snippet(&body);
+                if !snippet.is_empty() {
+                    summary.snippet = Some(snippet.to_html());
+                }
+            }
+            if summary.snippet.is_none()
+                && let Some(generator) = &attachment_generator
+            {
+                let text = normalize_ws(&stored_attachment_text(&self.fields, &doc));
+                let snippet = generator.snippet(&text);
+                if !snippet.is_empty() {
+                    summary.snippet = Some(snippet.to_html());
+                }
+            }
+            items.push(summary);
+        }
+        matched::fill_matched_in(searcher, &translator.match_queries(), addresses, &mut items)?;
+        if items
+            .iter()
+            .any(|i| i.matched_in == [MatchField::Attachment])
+        {
+            let mut without = Translator::without_attachments(searcher, &self.fields);
+            let query = without.translate(root)?;
+            matched::fill_attachment_match(searcher, &*query, addresses, &mut items)?;
+        }
+        Ok(items)
+    }
+
+    /// Relevance tiers ([`search::relevance_tiers`]) of a query sorted by relevance whose free
+    /// text reaches the attachment text; `None` otherwise (one tier).
+    pub(crate) fn tiers(
+        &self,
+        searcher: &Searcher,
+        translator: &Translator<'_>,
+        query: &dyn TQuery,
+        root: &crate::query::Node,
+        sort: SortOrder,
+    ) -> Result<Option<search::Tiers>> {
+        if sort != SortOrder::Relevance || !translator.searches_attachment_text() {
+            return Ok(None);
+        }
+        let without = Translator::without_attachments(searcher, &self.fields).translate(root)?;
+        Ok(Some(search::relevance_tiers(query, without)))
+    }
+
+    /// Total count + addresses of the requested page, according to the sort order. Under
+    /// relevance sort with `tiers`, the first tier is listed before the second.
     ///
     /// Deep pagination (SRCH-8): `TopDocs::for_doc_range` collects the best `offset + limit`
     /// documents then skips the first `offset`; for that, tantivy 0.27 keeps a buffer of at most
@@ -298,6 +404,7 @@ impl MailboxIndex {
         query: &dyn TQuery,
         range: std::ops::Range<usize>,
         sort: SortOrder,
+        tiers: Option<&search::Tiers>,
     ) -> Result<(usize, Vec<DocAddress>)> {
         fn strip<K>(docs: Vec<(K, DocAddress)>) -> Vec<DocAddress> {
             docs.into_iter().map(|(_, a)| a).collect()
@@ -320,12 +427,33 @@ impl MailboxIndex {
                 (n, strip(docs))
             }
             SortOrder::Relevance => {
-                let collector = TopDocs::for_doc_range(range).order_by((
-                    (SortBySimilarityScore, Order::Desc),
-                    (SortByStaticFastValue::<i64>::for_field(F_DATE), Order::Desc),
-                ));
-                let (n, docs) = searcher.search(query, &(Count, collector))?;
-                (n, strip(docs))
+                let by_score = |range: std::ops::Range<usize>| {
+                    TopDocs::for_doc_range(range).order_by((
+                        (SortBySimilarityScore, Order::Desc),
+                        (SortByStaticFastValue::<i64>::for_field(F_DATE), Order::Desc),
+                    ))
+                };
+                match tiers {
+                    None => {
+                        let (n, docs) = searcher.search(query, &(Count, by_score(range)))?;
+                        (n, strip(docs))
+                    }
+                    Some((primary, secondary)) => {
+                        let (first, mut docs) =
+                            searcher.search(&**primary, &(Count, by_score(range.clone())))?;
+                        let rest =
+                            range.start.saturating_sub(first)..range.end.saturating_sub(first);
+                        let second = if rest.is_empty() {
+                            searcher.search(&**secondary, &Count)?
+                        } else {
+                            let (n, more) =
+                                searcher.search(&**secondary, &(Count, by_score(rest)))?;
+                            docs.extend(more);
+                            n
+                        };
+                        (first + second, strip(docs))
+                    }
+                }
             }
         })
     }
@@ -346,7 +474,10 @@ impl MailboxIndex {
         }
         let searcher = self.reader.searcher();
         let field = self.fields.id;
-        let query = TermSetQuery::new(ids.iter().map(|id| tantivy::Term::from_field_u64(field, *id)));
+        let query = TermSetQuery::new(
+            ids.iter()
+                .map(|id| tantivy::Term::from_field_u64(field, *id)),
+        );
         self.collect_keys(&searcher, &query)
     }
 
@@ -358,8 +489,10 @@ impl MailboxIndex {
         }
         let searcher = self.reader.searcher();
         let field = self.fields.message_key;
-        let query =
-            TermSetQuery::new(keys.iter().map(|key| tantivy::Term::from_field_text(field, key)));
+        let query = TermSetQuery::new(
+            keys.iter()
+                .map(|key| tantivy::Term::from_field_text(field, key)),
+        );
         self.collect_keys(&searcher, &query)
     }
 

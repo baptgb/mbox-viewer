@@ -1098,7 +1098,9 @@ fn create_wipes_existing_directory() {
 fn commit_makes_documents_visible_and_reload_is_ok() {
     let dir = TempDir::new().expect("tempdir");
     let index = MailboxIndex::create(dir.path()).expect("create");
-    let mut writer = index.writer(1).expect("writer (budget clamped to the minimum)");
+    let mut writer = index
+        .writer(1)
+        .expect("writer (budget clamped to the minimum)");
     assert_eq!(
         index
             .search(&q(Node::MatchAll), &SearchOptions::default())
@@ -1572,7 +1574,10 @@ fn id_set_restricts_to_listed_ids_and_empty_set_matches_nothing() {
         Node::Not(Box::new(Node::IdSet(vec![0, 1]))),
     ]);
     assert_eq!(ids(&index, not_some), (2..15).collect::<Vec<u64>>());
-    let not_empty = Node::And(vec![Node::MatchAll, Node::Not(Box::new(Node::IdSet(vec![])))]);
+    let not_empty = Node::And(vec![
+        Node::MatchAll,
+        Node::Not(Box::new(Node::IdSet(vec![]))),
+    ]);
     assert_eq!(ids(&index, not_empty), all);
 }
 
@@ -1625,7 +1630,10 @@ fn message_keys_use_message_id_or_content() {
             "seq:4".to_string(),
         ])
         .expect("ids");
-    assert_eq!(back, vec![(4, content), (7, "mid:<m7@example.com>".to_string())]);
+    assert_eq!(
+        back,
+        vec![(4, content), (7, "mid:<m7@example.com>".to_string())]
+    );
     assert!(index.ids_for_keys(&[]).expect("empty").is_empty());
 }
 

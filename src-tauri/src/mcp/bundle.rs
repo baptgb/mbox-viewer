@@ -26,9 +26,9 @@ use serde::Serialize;
 use zip::write::SimpleFileOptions;
 use zip::{CompressionMethod, System, ZipWriter};
 
+use super::ExecutableWarning;
 use super::server;
 use super::snippets::{self, SERVER_NAME, TOKEN_ENV};
-use super::ExecutableWarning;
 use crate::error::{AppError, Result};
 use crate::messages::ErrorCode;
 
@@ -111,7 +111,12 @@ pub struct BundleReport {
 
 /// Writes the bundle to `dest`; refuses an existing destination (CLI mode: never replaces a
 /// file silently).
-pub fn write_bundle(dest: &Path, exe: &Path, version: &str, platform: BundlePlatform) -> Result<BundleReport> {
+pub fn write_bundle(
+    dest: &Path,
+    exe: &Path,
+    version: &str,
+    platform: BundlePlatform,
+) -> Result<BundleReport> {
     write(dest, exe, version, platform, Existing::Refuse)
 }
 
@@ -206,10 +211,13 @@ struct Compatibility {
     platforms: [&'static str; 1],
 }
 
-const DESCRIPTION: &str = "Search and read the mailboxes you share in Mbox Viewer, on your computer.";
+const DESCRIPTION: &str =
+    "Search and read the mailboxes you share in Mbox Viewer, on your computer.";
 const LONG_DESCRIPTION: &str = "Gives Claude access to the mailboxes you choose in Mbox Viewer: \
-search them with Gmail-style queries, read messages and threads, list labels, tags and folders \
-and, only if you allow it, tag and file messages or save attachments into one folder.\n\n\
+search them with Gmail-style queries, read messages, threads and the text of attached documents, \
+count messages by sender, domain, month or label, find similar messages, list labels, tags and \
+folders and, only if you allow it, tag and file messages or save attachments and export messages \
+into one folder.\n\n\
 The server runs on your computer, opens no network port and reads the indexes of the app. \
 Mbox Viewer must be installed and opened at least once, with the MCP server turned on and at \
 least one mailbox shared in Settings, section MCP server (AI agents). Every request is \
@@ -219,7 +227,16 @@ const TOKEN_TITLE: &str = "Access token";
 const TOKEN_DESCRIPTION: &str = "The access token of Mbox Viewer: open Mbox Viewer, go to \
 Settings, section MCP server (AI agents), turn on the server and click Copy token, then paste it \
 here.";
-const KEYWORDS: &[&str] = &["email", "mbox", "mail", "search", "gmail", "takeout", "thunderbird", "archive"];
+const KEYWORDS: &[&str] = &[
+    "email",
+    "mbox",
+    "mail",
+    "search",
+    "gmail",
+    "takeout",
+    "thunderbird",
+    "archive",
+];
 
 fn manifest(version: &str, platform: BundlePlatform) -> Manifest<'_> {
     let tools = server::tool_definitions()
@@ -315,7 +332,9 @@ pub fn parse_export_args(args: &[String]) -> Option<std::result::Result<PathBuf,
         [] => Err(format!(
             "{EXPORT_FLAG} needs a destination path, for example \"{DEFAULT_FILE_NAME}\""
         )),
-        _ => Err(format!("{EXPORT_FLAG} takes exactly one argument: the destination path")),
+        _ => Err(format!(
+            "{EXPORT_FLAG} takes exactly one argument: the destination path"
+        )),
     })
 }
 
@@ -328,7 +347,12 @@ pub fn run_export(dest: &Path) -> i32 {
         Ok(exe) => exe,
         Err(e) => return export_error(&format!("cannot locate the running executable: {e}")),
     };
-    match write_bundle(dest, &exe, env!("CARGO_PKG_VERSION"), BundlePlatform::current()) {
+    match write_bundle(
+        dest,
+        &exe,
+        env!("CARGO_PKG_VERSION"),
+        BundlePlatform::current(),
+    ) {
         Ok(report) => {
             let mut out = std::io::stdout().lock();
             // The bundle is written: a closed stdout does not make the export fail.
@@ -409,7 +433,10 @@ fn remove_stale_temporaries(dir: &Path) {
 /// `Path::file_name` says (it ignores both).
 fn is_folder_path(dest: &Path) -> bool {
     let text = dest.as_os_str().to_string_lossy();
-    let text = text.strip_suffix('.').filter(|rest| !rest.is_empty()).unwrap_or(&text);
+    let text = text
+        .strip_suffix('.')
+        .filter(|rest| !rest.is_empty())
+        .unwrap_or(&text);
     text.ends_with(std::path::is_separator)
 }
 
@@ -420,7 +447,13 @@ fn already_exists(dest: &Path) -> AppError {
     ))
 }
 
-fn write(dest: &Path, exe: &Path, version: &str, platform: BundlePlatform, existing: Existing) -> Result<BundleReport> {
+fn write(
+    dest: &Path,
+    exe: &Path,
+    version: &str,
+    platform: BundlePlatform,
+    existing: Existing,
+) -> Result<BundleReport> {
     write_with(dest, exe, version, platform, existing, &mut || {})
 }
 
@@ -445,7 +478,10 @@ fn write_with(
         .ok_or_else(|| AppError::Other(format!("{}: not a file path", dest.display())))?;
     let parent = parent_dir(dest);
     if !parent.is_dir() {
-        return Err(AppError::Other(format!("the folder {} does not exist", parent.display())));
+        return Err(AppError::Other(format!(
+            "the folder {} does not exist",
+            parent.display()
+        )));
     }
     match std::fs::symlink_metadata(dest) {
         Ok(meta) if meta.is_dir() => {
@@ -463,8 +499,9 @@ fn write_with(
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
         Err(e) => return Err(e.into()),
     }
-    let mut source = std::fs::File::open(exe)
-        .map_err(|e| AppError::Other(format!("cannot read the executable {}: {e}", exe.display())))?;
+    let mut source = std::fs::File::open(exe).map_err(|e| {
+        AppError::Other(format!("cannot read the executable {}: {e}", exe.display()))
+    })?;
     let exe_len = source.metadata()?.len();
 
     remove_stale_temporaries(parent);
@@ -495,8 +532,11 @@ fn write_with(
             )));
         }
         // PNG data is already compressed.
-        zip.start_file(ICON_ENTRY, options.compression_method(CompressionMethod::Stored))
-            .map_err(zip_error)?;
+        zip.start_file(
+            ICON_ENTRY,
+            options.compression_method(CompressionMethod::Stored),
+        )
+        .map_err(zip_error)?;
         zip.write_all(ICON)?;
         let file = zip.finish().map_err(zip_error)?;
         file.sync_all()?;
@@ -559,7 +599,9 @@ fn copy_new(source: &Path, dest: &Path) -> Result<()> {
         .open(dest)
     {
         Ok(output) => output,
-        Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => return Err(already_exists(dest)),
+        Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {
+            return Err(already_exists(dest));
+        }
         Err(e) => return Err(e.into()),
     };
     let copied = std::io::copy(&mut input, &mut output).and_then(|_| output.sync_all());
@@ -619,22 +661,47 @@ mod tests {
 
     #[test]
     fn manifest_follows_the_contract() {
-        for platform in [BundlePlatform::Darwin, BundlePlatform::Win32, BundlePlatform::Linux] {
+        for platform in [
+            BundlePlatform::Darwin,
+            BundlePlatform::Win32,
+            BundlePlatform::Linux,
+        ] {
             let m = manifest(platform);
             assert_eq!(
                 keys(&m),
                 sorted(&[
-                    "manifest_version", "name", "display_name", "version", "description",
-                    "long_description", "author", "homepage", "documentation", "icon", "server",
-                    "tools", "user_config", "compatibility", "keywords", "license",
+                    "manifest_version",
+                    "name",
+                    "display_name",
+                    "version",
+                    "description",
+                    "long_description",
+                    "author",
+                    "homepage",
+                    "documentation",
+                    "icon",
+                    "server",
+                    "tools",
+                    "user_config",
+                    "compatibility",
+                    "keywords",
+                    "license",
                 ])
             );
             assert_eq!(m["manifest_version"], "0.3");
             assert_eq!(m["name"], "mbox-viewer");
             assert_eq!(m["display_name"], "Mbox Viewer");
             assert_eq!(m["version"], VERSION);
-            assert!(m["description"].as_str().is_some_and(|d| !d.is_empty() && d.len() < 200));
-            assert!(m["long_description"].as_str().is_some_and(|d| d.contains("Mbox Viewer")));
+            assert!(
+                m["description"]
+                    .as_str()
+                    .is_some_and(|d| !d.is_empty() && d.len() < 200)
+            );
+            assert!(
+                m["long_description"]
+                    .as_str()
+                    .is_some_and(|d| d.contains("Mbox Viewer"))
+            );
             assert_eq!(keys(&m["author"]), sorted(&["name", "url"]));
             assert_eq!(m["author"]["url"], HOMEPAGE);
             assert!(m["author"]["name"].as_str().is_some_and(|n| !n.is_empty()));
@@ -642,9 +709,16 @@ mod tests {
             assert_eq!(m["documentation"], DOCUMENTATION);
             assert_eq!(m["icon"], "icon.png");
             assert_eq!(m["license"], "MIT");
-            assert!(m["keywords"].as_array().is_some_and(|k| k.iter().all(Value::is_string) && !k.is_empty()));
+            assert!(
+                m["keywords"]
+                    .as_array()
+                    .is_some_and(|k| k.iter().all(Value::is_string) && !k.is_empty())
+            );
 
-            assert_eq!(keys(&m["server"]), sorted(&["type", "entry_point", "mcp_config"]));
+            assert_eq!(
+                keys(&m["server"]),
+                sorted(&["type", "entry_point", "mcp_config"])
+            );
             assert_eq!(m["server"]["type"], "binary");
             assert_eq!(m["server"]["entry_point"], platform.server_entry());
             assert_eq!(
@@ -661,13 +735,19 @@ mod tests {
 
             assert_eq!(keys(&m["user_config"]), vec!["token".to_string()]);
             let token = &m["user_config"]["token"];
-            assert_eq!(keys(token), sorted(&["type", "title", "description", "sensitive", "required"]));
+            assert_eq!(
+                keys(token),
+                sorted(&["type", "title", "description", "sensitive", "required"])
+            );
             assert_eq!(token["type"], "string");
             assert_eq!(token["sensitive"], true);
             assert_eq!(token["required"], true);
             assert!(token["title"].as_str().is_some_and(|t| !t.is_empty()));
             let description = token["description"].as_str().expect("description");
-            assert!(description.contains("Mbox Viewer") && description.contains("Copy token"), "{description}");
+            assert!(
+                description.contains("Mbox Viewer") && description.contains("Copy token"),
+                "{description}"
+            );
 
             assert_eq!(
                 m["compatibility"],
@@ -676,7 +756,10 @@ mod tests {
         }
         assert_eq!(BundlePlatform::Darwin.name(), "darwin");
         assert_eq!(BundlePlatform::Win32.name(), "win32");
-        assert_eq!(BundlePlatform::Win32.server_entry(), "server/mbox-viewer.exe");
+        assert_eq!(
+            BundlePlatform::Win32.server_entry(),
+            "server/mbox-viewer.exe"
+        );
         assert_eq!(BundlePlatform::Linux.name(), "linux");
         assert_eq!(BundlePlatform::Linux.server_entry(), "server/mbox-viewer");
     }
@@ -686,7 +769,10 @@ mod tests {
         // Linux takes the default command (no override), like macOS, and declares only itself.
         let m = manifest(BundlePlatform::Linux);
         assert_eq!(m["server"]["entry_point"], "server/mbox-viewer");
-        assert_eq!(m["server"]["mcp_config"]["command"], "${__dirname}/server/mbox-viewer");
+        assert_eq!(
+            m["server"]["mcp_config"]["command"],
+            "${__dirname}/server/mbox-viewer"
+        );
         assert_eq!(m["compatibility"]["platforms"], json!(["linux"]));
         let current = BundlePlatform::current();
         #[cfg(target_os = "linux")]
@@ -714,11 +800,22 @@ mod tests {
             .filter_map(Value::as_str)
             .collect();
         for target in ["app", "dmg", "nsis", "appimage", "deb"] {
-            assert!(targets.contains(&target), "{target} missing from {targets:?}");
+            assert!(
+                targets.contains(&target),
+                "{target} missing from {targets:?}"
+            );
         }
         assert!(bundle["category"].as_str().is_some_and(|c| !c.is_empty()));
-        assert!(bundle["shortDescription"].as_str().is_some_and(|d| !d.is_empty()));
-        assert!(bundle["longDescription"].as_str().is_some_and(|d| !d.is_empty()));
+        assert!(
+            bundle["shortDescription"]
+                .as_str()
+                .is_some_and(|d| !d.is_empty())
+        );
+        assert!(
+            bundle["longDescription"]
+                .as_str()
+                .is_some_and(|d| !d.is_empty())
+        );
         let association = &bundle["fileAssociations"][0];
         assert_eq!(association["ext"], json!(["mbox"]));
         assert_eq!(association["mimeType"], "application/mbox");
@@ -732,10 +829,18 @@ mod tests {
             .collect();
         assert!(depends.contains(&"xdg-utils"), "{depends:?}");
         for added_by_tauri in ["libwebkit2gtk-4.1-0", "libgtk-3-0"] {
-            assert!(!depends.contains(&added_by_tauri), "{added_by_tauri} would be listed twice");
+            assert!(
+                !depends.contains(&added_by_tauri),
+                "{added_by_tauri} would be listed twice"
+            );
         }
         // The PNG icons the Linux bundlers install exist.
-        for icon in bundle["icon"].as_array().expect("icons").iter().filter_map(Value::as_str) {
+        for icon in bundle["icon"]
+            .as_array()
+            .expect("icons")
+            .iter()
+            .filter_map(Value::as_str)
+        {
             let path = Path::new(env!("CARGO_MANIFEST_DIR")).join(icon);
             assert!(path.is_file(), "{}", path.display());
         }
@@ -770,7 +875,9 @@ mod tests {
 
     fn fake_exe(dir: &Path) -> (PathBuf, Vec<u8>) {
         let exe = dir.join("mbox-viewer-bin");
-        let bytes: Vec<u8> = (0..200_000u32).map(|i| (i.wrapping_mul(2_654_435_761) >> 13) as u8).collect();
+        let bytes: Vec<u8> = (0..200_000u32)
+            .map(|i| (i.wrapping_mul(2_654_435_761) >> 13) as u8)
+            .collect();
         std::fs::write(&exe, &bytes).expect("exe");
         (exe, bytes)
     }
@@ -804,10 +911,17 @@ mod tests {
         let (exe, bytes) = fake_exe(tmp.path());
         let out = tmp.path().join("out");
         std::fs::create_dir(&out).expect("out");
-        for platform in [BundlePlatform::Darwin, BundlePlatform::Win32, BundlePlatform::Linux] {
+        for platform in [
+            BundlePlatform::Darwin,
+            BundlePlatform::Win32,
+            BundlePlatform::Linux,
+        ] {
             let dest = out.join(format!("{}.mcpb", platform.name()));
             let report = write_bundle(&dest, &exe, VERSION, platform).expect("written");
-            assert_eq!(report.path, crate::state::canonical_path(&dest).expect("canonical"));
+            assert_eq!(
+                report.path,
+                crate::state::canonical_path(&dest).expect("canonical")
+            );
             assert_eq!(report.manifest_version, "0.3");
             assert_eq!(report.size, std::fs::metadata(&dest).expect("meta").len());
             let entries = entries(&dest);
@@ -823,10 +937,16 @@ mod tests {
             assert!(icon.starts_with(b"\x89PNG"));
             assert_eq!(icon_mode.map(|m| m & 0o777), Some(0o644));
             let (manifest, _) = &entries["manifest.json"];
-            assert_eq!(String::from_utf8_lossy(manifest), manifest_json(VERSION, platform));
+            assert_eq!(
+                String::from_utf8_lossy(manifest),
+                manifest_json(VERSION, platform)
+            );
         }
         // No temporary file left behind.
-        assert_eq!(dir_names(&out), sorted(&["darwin.mcpb", "linux.mcpb", "win32.mcpb"]));
+        assert_eq!(
+            dir_names(&out),
+            sorted(&["darwin.mcpb", "linux.mcpb", "win32.mcpb"])
+        );
     }
 
     #[test]
@@ -865,10 +985,17 @@ mod tests {
                 write_bundle_replacing(&dest, &exe, VERSION, p),
             ] {
                 let err = result.expect_err(&raw);
-                assert!(err.to_string().contains("is a folder path: give a file name"), "{raw}: {err}");
+                assert!(
+                    err.to_string()
+                        .contains("is a folder path: give a file name"),
+                    "{raw}: {err}"
+                );
             }
         }
-        assert_eq!(std::fs::read(tmp.path().join("file.mcpb")).expect("read"), b"keep me");
+        assert_eq!(
+            std::fs::read(tmp.path().join("file.mcpb")).expect("read"),
+            b"keep me"
+        );
         std::fs::remove_file(tmp.path().join("file.mcpb")).expect("remove");
 
         // Existing file: refused by the CLI variant (untouched), replaced by the dialog variant.
@@ -904,19 +1031,37 @@ mod tests {
         let dest = out.join("Mbox Viewer.mcpb");
         // Another program creates the destination after the existence check, while the bundle
         // is being compressed.
-        let err = write_with(&dest, &exe, VERSION, BundlePlatform::Darwin, Existing::Refuse, &mut || {
-            std::fs::write(&dest, b"keep me").expect("racing write");
-        })
+        let err = write_with(
+            &dest,
+            &exe,
+            VERSION,
+            BundlePlatform::Darwin,
+            Existing::Refuse,
+            &mut || {
+                std::fs::write(&dest, b"keep me").expect("racing write");
+            },
+        )
         .expect_err("refused");
-        assert!(err.to_string().contains("already exists: delete it or choose another name"), "{err}");
+        assert!(
+            err.to_string()
+                .contains("already exists: delete it or choose another name"),
+            "{err}"
+        );
         assert_eq!(std::fs::read(&dest).expect("read"), b"keep me");
         assert_eq!(dir_names(&out), vec!["Mbox Viewer.mcpb".to_string()]);
 
         // The dialog variant (the user confirmed a replacement) replaces it.
         std::fs::remove_file(&dest).expect("remove");
-        write_with(&dest, &exe, VERSION, BundlePlatform::Darwin, Existing::Replace, &mut || {
-            std::fs::write(&dest, b"replace me").expect("racing write");
-        })
+        write_with(
+            &dest,
+            &exe,
+            VERSION,
+            BundlePlatform::Darwin,
+            Existing::Replace,
+            &mut || {
+                std::fs::write(&dest, b"replace me").expect("racing write");
+            },
+        )
         .expect("replaced");
         assert!(entries(&dest).contains_key("manifest.json"));
         assert_eq!(dir_names(&out), vec!["Mbox Viewer.mcpb".to_string()]);
@@ -1024,7 +1169,9 @@ mod tests {
         // `link/../x.mcpb` is `real/x.mcpb` for the file system, not `<tmp>/x.mcpb`.
         let dest = link.join("..").join("x.mcpb");
         let report = write_bundle(&dest, &exe, VERSION, BundlePlatform::Darwin).expect("written");
-        let expected = std::fs::canonicalize(&real).expect("canonical").join("x.mcpb");
+        let expected = std::fs::canonicalize(&real)
+            .expect("canonical")
+            .join("x.mcpb");
         assert_eq!(report.path, expected);
         assert!(report.path.is_file());
         assert!(!tmp.path().join("x.mcpb").exists());
@@ -1046,7 +1193,11 @@ mod tests {
             "/Volumes/Mbox Viewer/Mbox Viewer.app/Contents/MacOS/mbox-viewer",
         ] {
             let err = location_error(Path::new(exe), posix).expect("refused");
-            assert_eq!(err.code(), Some(ErrorCode::BundleTemporaryLocation), "{exe}");
+            assert_eq!(
+                err.code(),
+                Some(ErrorCode::BundleTemporaryLocation),
+                "{exe}"
+            );
         }
         // An app kept on an external disk is refused too (the path cannot tell it from a disk
         // image), and the message names that case.
@@ -1065,7 +1216,13 @@ mod tests {
         // A Windows path that cannot be quoted in a command line is fine inside a bundle.
         let windows = snippets::Platform::Windows;
         assert!(location_error(Path::new(r"C:\100%\mbox-viewer.exe"), windows).is_none());
-        assert!(location_error(Path::new(r"C:\Program Files\Mbox Viewer\mbox-viewer.exe"), windows).is_none());
+        assert!(
+            location_error(
+                Path::new(r"C:\Program Files\Mbox Viewer\mbox-viewer.exe"),
+                windows
+            )
+            .is_none()
+        );
     }
 
     fn argv(rest: &[&str]) -> Vec<String> {
@@ -1079,7 +1236,10 @@ mod tests {
     fn export_arguments() {
         assert_eq!(parse_export_args(&argv(&[])), None);
         assert_eq!(parse_export_args(&argv(&["--mcp"])), None);
-        assert_eq!(parse_export_args(&argv(&["/tmp/a.mbox", "--export-mcpb"])), None);
+        assert_eq!(
+            parse_export_args(&argv(&["/tmp/a.mbox", "--export-mcpb"])),
+            None
+        );
         assert_eq!(
             parse_export_args(&argv(&["--export-mcpb", "/tmp/x.mcpb"])),
             Some(Ok(PathBuf::from("/tmp/x.mcpb")))
@@ -1095,7 +1255,10 @@ mod tests {
             vec!["--export-mcpb", "--mcp"],
             vec!["--export-mcpb", "-o"],
         ] {
-            assert!(matches!(parse_export_args(&argv(&rest)), Some(Err(_))), "{rest:?}");
+            assert!(
+                matches!(parse_export_args(&argv(&rest)), Some(Err(_))),
+                "{rest:?}"
+            );
         }
     }
 }

@@ -1,6 +1,6 @@
 ---
 title: Command line
-description: List and search the mailboxes indexed by Mbox Viewer from a terminal, read a message or a thread and print JSON. This page documents every flag and exit code.
+description: Search, count and export the mailboxes indexed by Mbox Viewer from a terminal, and print JSON. This page documents every flag and exit code.
 section: about
 order: 5
 updated: 2026-12-02
@@ -10,12 +10,13 @@ related:
   - mcp/tools
   - getting-started/where-your-data-lives
   - getting-started/install-linux
+  - search/statistics-and-facets
 faq:
   - q: Does the command line change my mailboxes?
     a: >-
-      No. The command line only reads. It never indexes a file and never writes the mailbox list,
-      the settings, the tags, the folders or the logs, and it leaves your `.mbox`, `.eml` and
-      `.emlx` files untouched.
+      No. It never indexes a file and never writes the mailbox list, the settings, the tags, the
+      folders or the logs, and it leaves your `.mbox`, `.eml` and `.emlx` files untouched. Only
+      `--export` writes a file, and it creates that file in the folder you pass with `--out`.
   - q: Why does the command line say that a mailbox is not ready?
     a: >-
       The mailbox has not been indexed yet, or its file changed after indexing. Open the mailbox in
@@ -47,8 +48,13 @@ faq:
       start matches several mailboxes, the command lists them and stops with exit code 2.
   - q: Can I search several mailboxes at once?
     a: >-
-      No. `--search` searches one mailbox per command. List the ids with
-      `--list-mailboxes --json` and run the search once per mailbox.
+      Yes. `--search-all "<query>"` searches every mailbox of the app that is ready and merges the
+      results. Each result shows the mailbox it comes from. `--search` still searches one mailbox.
+  - q: How do I export messages to a file?
+    a: >-
+      Run `--export <mailbox>` with `--query` or `--ids`, a `--format` of `mbox` or `eml_zip` and an
+      `--out` folder. The command writes one `.mbox` file or one zip of `.eml` files into that folder
+      and prints its path.
   - q: Where is the executable on my system?
     a: >-
       On macOS it is `/Applications/Mbox Viewer.app/Contents/MacOS/mbox-viewer`. On Windows it is
@@ -58,9 +64,10 @@ faq:
 
 Mbox Viewer has a command line that lists, searches and reads the mailboxes you indexed in the
 app. It prints readable text by default and one JSON document with `--json`, which makes it usable
-from shell scripts and other programs. The command line is read-only. It reads the indexes that the
-app built, so open and index each mailbox in the app before you query it here. Version 0.5.1 added
-it.
+from shell scripts and other programs. It reads the indexes that the app built, so open and index
+each mailbox in the app before you query it here. Version 0.5.1 added it. Version 0.6.0 added
+statistics, similar messages, attachment text, export and a search over every mailbox. Every
+command only reads, except `--export`, which writes one new file into the folder you name.
 
 ## Where is the executable?
 
@@ -122,8 +129,13 @@ The first argument chooses the command. Its arguments and options follow in any 
 | `--thread` | `<mailbox> <id>` | The messages of the thread that contains that message, in date order |
 | `--labels` | `<mailbox>` | The Gmail labels of the mailbox with their message counts |
 | `--tags-and-folders` | `<mailbox>` | The tags and virtual folders of the mailbox with their counts |
+| `--search-all` | An optional query | One page of matching messages from every mailbox, with the mailbox of each |
+| `--stats` | `<mailbox>`, then an optional query | Message counts grouped by the dimension that `--group-by` names |
+| `--similar` | `<mailbox> <id>` | The messages closest to that message |
+| `--attachment-text` | `<mailbox> <id> <index>` | The text extracted from one attachment of the message |
+| `--export` | `<mailbox>` | The path of the `.mbox` or `.zip` file written with the chosen messages |
 | `--help` | (none) | The usage of every command and option |
-| `--version` | (none) | The version, as in `mbox-viewer 0.5.1` |
+| `--version` | (none) | The version, as in `mbox-viewer 0.6.0` |
 
 A first argument that does not start with `--` opens the app as usual, so `mbox-viewer Inbox.mbox`
 still opens a file in the window. Any other first argument that starts with `--` is a usage error,
@@ -133,10 +145,20 @@ so a typo never opens a window.
 
 | Option | Values | Used by | Effect |
 |---|---|---|---|
-| `--limit N` | 1 to 1000 | `--search` | It sets the number of results on the page. The default is 50. |
-| `--offset N` | 0 to 10000 | `--search` | It skips that many results to show the next page. The default is 0. |
-| `--sort ORDER` | `date_desc`, `date_asc` or `relevance` | `--search` | It orders the results. The default is `date_desc`. It puts the newest message first. |
+| `--limit N` | 1 to 1000 | `--search`, `--search-all` | It sets the number of results on the page. The default is 50. |
+| `--limit N` | 1 to 100 | `--stats` | It sets the number of groups printed. The default is 20. |
+| `--limit N` | 1 to 50 | `--similar` | It sets the number of messages printed. The default is 10. |
+| `--offset N` | 0 to 10000 | `--search`, `--search-all` | It skips that many results to show the next page. The default is 0. |
+| `--sort ORDER` | `date_desc`, `date_asc` or `relevance` | `--search`, `--search-all` | It orders the results. The default is `date_desc`. It puts the newest message first. |
 | `--max-chars N` | 1000 to 20000 | `--message` | It cuts the text of the message at N characters. The default is 20000. |
+| `--max-chars N` | 1000 to 200000 | `--attachment-text` | It cuts the text of the attachment at N characters. The default is 20000. |
+| `--group-by DIM` | `sender`, `domain`, `month`, `label` or `weekday` | `--stats` | It chooses how the messages are counted. It is required. |
+| `--query Q` | A query | `--export` | It exports every message that matches the query. An empty query selects every message. |
+| `--ids LIST` | Message ids separated by commas | `--export` | It exports these messages. Use it instead of `--query`, since the two cannot be combined. |
+| `--format F` | `mbox` or `eml_zip` | `--export` | It writes one `.mbox` file or one zip of `.eml` files. The default is `mbox`. |
+| `--out DIR` | An existing folder | `--export` | It names the folder that receives the file. It is required. |
+| `--file-name NAME` | A plain file name | `--export` | It names the file. The default is `<mailbox name> export.mbox` or `<mailbox name> export.zip`. |
+| `--overwrite` | (none) | `--export` | It replaces a file of the same name. Without it, an existing file stops the command. |
 | `--json` | (none) | Every data command | It prints one JSON document instead of the text. |
 | `--` | (none) | Every command | It ends the options, so that a query word can start with `--`. |
 
@@ -313,15 +335,82 @@ mailbox in the app to repair the file. With `--json`, they
 print the results of the `list_labels` and `list_tags_and_folders` MCP tools. The
 [Tools reference](/docs/mcp/tools) describes every JSON field of these results.
 
+## How do I search every mailbox at once?
+
+```sh
+mbox-viewer --search-all 'subject:"annual report"'
+```
+
+`--search-all` runs the query on every mailbox of the app that is `ready`. It merges the results and
+puts the newest first. Each line shows the mailbox the message comes from. Pass that mailbox and the id to
+`--message` to read the message. With `--json`, the command prints the result of the
+`search_all_mailboxes` MCP tool, where each item carries its `mailbox` id. Unlike the MCP tool,
+the command line searches every mailbox of the sidebar, shared with agents or not.
+
+## How do I count messages?
+
+```sh
+mbox-viewer --stats "All mail" 'after:2024/01/01' --group-by sender
+```
+
+`--stats` counts the messages that match the query and groups them by sender, domain, month, label
+or weekday. The largest groups come first. Months and weekdays come in calendar order instead.
+Months are written `YYYY-MM` and weekdays go from `1` for Monday to `7` for Sunday. Both are
+counted in the time zone of the computer, like `after:` and `before:`. The output prints one line per group with its count, and the number of matching
+messages.
+With `--json`, the command prints the result of the `get_statistics` MCP tool.
+[Statistics and facets](/docs/search/statistics-and-facets) explains the counts.
+
+## How do I find similar messages?
+
+```sh
+mbox-viewer --similar "All mail" 1834217
+```
+
+The command prints the messages closest to message 1834217 and puts the closest first. It leaves
+out the message itself, the other messages of its conversation and every copy with the same
+Message-ID. With `--json`, it prints the result of the `search_similar` MCP tool.
+[Similar messages](/docs/reading/similar-messages) explains how the app compares messages.
+
+## How do I read the text of an attachment?
+
+```sh
+mbox-viewer --attachment-text "All mail" 1834217 0
+```
+
+The last argument is the number of the attachment in the list that `--message` prints. The first
+attachment is number 0. The command extracts the text of that attachment with the same reader
+that the app uses to index it. A format the app does not read, a scanned page, or a PDF, Office or
+OpenDocument file over 20 MiB has no text, and the command says so. A text file over 20 MiB is read
+up to 20 MiB. With `--json`, it prints the result of the `get_attachment_text` MCP tool.
+[Search inside attachments](/docs/search/attachments-content) lists the formats.
+
+## How do I export messages?
+
+```sh
+mbox-viewer --export "All mail" --query 'label:Projects/Atlas' --format mbox --out ~/Exports
+mbox-viewer --export "All mail" --ids 1834217,1790544 --format eml_zip --out ~/Exports
+```
+
+`--export` writes the chosen messages into the folder named by `--out` and prints the path of the
+file. The `mbox` format writes one `.mbox` file that holds the original bytes of each message, with
+a `From ` line before each one (the mboxrd variant). The `eml_zip` format writes one zip file with
+one `.eml` file per message, named after the message id and its subject. Any mail client that
+reads mbox or `.eml` files can open the result.
+
+- One command exports 10,000 messages and 2 GiB of messages at most.
+- The file appears under its final name only once it is complete.
+- The command never changes the source mailbox, its tags or its folders.
+
 ## Which exit codes does it return?
 
 | Code | Meaning | Example |
 |---|---|---|
 | 0 | The command succeeded, even when a search found nothing. | `--search` with no match, or a reader such as `head` that stops early |
-| 1 | The mailbox or the message was not found, or the mailbox cannot be read. | An unknown mailbox, a mailbox that is not `ready`, an unknown message id or an unreadable tags file |
-| 2 | The command line is wrong. | An unknown flag, a missing argument, a number out of range or a name that matches several mailboxes |
+| 1 | The mailbox, the message or the attachment was not found, the mailbox cannot be read, or there is nothing to export. | An unknown mailbox, a mailbox that is not `ready`, an unknown message id, an unknown attachment index, an unreadable tags file, or an export query that matches nothing |
+| 2 | The command line is wrong, or the export is too large. | An unknown flag, a missing argument, a number out of range, a name that matches several mailboxes, a bad `--out` or `--file-name`, or more than 10,000 messages or 2 GiB to export |
 | 3 | The data folder of the app cannot be read. | An unreadable data folder or a corrupt `mailboxes.json` |
-| 4 | The output cannot be written. | A full disk while standard output goes to a file |
+| 4 | The output cannot be written. | A full disk while standard output goes to a file, or an export file that exists without `--overwrite` |
 
 Every error writes its text to standard error after `mbox-viewer:` and leaves standard output
 empty. This holds with `--json` too, so a script can test the exit code and parse standard output
@@ -351,7 +440,7 @@ These are the main error texts:
 
 - It never indexes or reindexes a file. Open the mailbox in the app for that.
 - It never changes tags, virtual folders, settings or the mailbox list.
-- It searches one mailbox per command.
+- It writes no file, except the one `--export` creates in the folder you name.
 - It reads the data folder of the installed app only, the one described in
   [Where your data lives](/docs/getting-started/where-your-data-lives).
 

@@ -1,8 +1,8 @@
 # Mbox Viewer
 
-> Mbox Viewer is a free, open source desktop app for macOS, Windows and Linux that opens, searches and sorts mbox files on your computer. It also imports .eml files, Apple Mail .emlx files and folders of them into an mbox copy. It never modifies your mail files, sends nothing over the Internet and includes a local MCP server that AI agents can use.
+> Mbox Viewer is a free, open source desktop app for macOS, Windows and Linux that opens, searches and sorts mbox files on your computer. It also imports .eml files, Apple Mail .emlx files and folders of them into an mbox copy. Search covers the text of PDF, Office, OpenDocument, RTF, text and HTML attachments, and a facets panel counts the senders, months and labels of a search. It never modifies your mail files and sends nothing over the Internet. Its local MCP server gives AI agents 18 tools, including attachment text, statistics, similar messages, search across mailboxes and export to .mbox or .eml files.
 
-The documentation below covers installation, opening archives from Gmail Takeout, Thunderbird and Apple Mail, opening .eml files and folders, the search operators, tags and virtual folders, the reading pane, the MCP server for AI agents, settings and troubleshooting. Each page ends with a list of frequently asked questions. A French version of every page lives under /fr/docs/.
+The documentation below covers installation, opening archives from Gmail Takeout, Thunderbird and Apple Mail, opening .eml files and folders, the search operators, search inside attachments, statistics and facets, tags and virtual folders, the reading pane and similar messages, the MCP server for AI agents, the command line, settings and troubleshooting. Each page ends with a list of frequently asked questions. A French version of every page lives under /fr/docs/.
 
 - [Documentation home](https://baptgb.github.io/mbox-viewer/docs/): These guides explain how to install Mbox Viewer, open and search mbox files, sort messages and connect an AI agent over MCP.
 
@@ -25,6 +25,8 @@ The documentation below covers installation, opening archives from Gmail Takeout
 - [Dates, sizes and attachments](https://baptgb.github.io/mbox-viewer/docs/search/dates-sizes-attachments.html): Mbox Viewer filters messages by date, age, size and attachment. This page gives the formats and units that each of these operators accepts.
 - [Gmail labels and system labels](https://baptgb.github.io/mbox-viewer/docs/search/labels.html): Search the Gmail labels kept in a Google Takeout mbox with label:, is: and in:, and filter by label from the Labels section of the sidebar.
 - [Save a search as a folder](https://baptgb.github.io/mbox-viewer/docs/search/save-a-search-as-a-folder.html): Save the results of a search to a virtual folder with Save to folder. One search adds up to 500,000 messages, and the folder keeps its query.
+- [Search inside attachments](https://baptgb.github.io/mbox-viewer/docs/search/attachments-content.html): Mbox Viewer 0.6.0 indexes the text found in PDF, Office, OpenDocument, RTF, text and HTML attachments, and the attachment operator searches it.
+- [Statistics and facets](https://baptgb.github.io/mbox-viewer/docs/search/statistics-and-facets.html): The facets panel counts the senders, months and labels of a search, and a click narrows it. AI agents get the same counts with get_statistics.
 
 ## Sort and classify
 
@@ -39,6 +41,7 @@ The documentation below covers installation, opening archives from Gmail Takeout
 - [Open and save attachments](https://baptgb.github.io/mbox-viewer/docs/reading/attachments.html): Open or save the attachments of a message in Mbox Viewer, find messages by file name, and learn which file types the app refuses to open.
 - [Conversations and threads](https://baptgb.github.io/mbox-viewer/docs/reading/threads.html): Mbox Viewer groups messages into conversations from their headers and lists them under the body. The thread: operator finds every message of one thread.
 - [Copy addresses and open links](https://baptgb.github.io/mbox-viewer/docs/reading/addresses-and-links.html): Copy an email address from a message or the list in Mbox Viewer, and learn which links open in your browser and which ones the app ignores.
+- [Similar messages](https://baptgb.github.io/mbox-viewer/docs/reading/similar-messages.html): The reading pane of Mbox Viewer lists messages similar to the one you read, found from the words of its subject, body and attachments.
 
 ## AI agents (MCP)
 
@@ -46,8 +49,8 @@ The documentation below covers installation, opening archives from Gmail Takeout
 - [Set up Claude Desktop](https://baptgb.github.io/mbox-viewer/docs/mcp/claude-desktop.html): Connect Claude Desktop to Mbox Viewer in three steps. Export the .mcpb extension from Settings, install it with a double-click and paste the token.
 - [Set up Claude Code](https://baptgb.github.io/mbox-viewer/docs/mcp/claude-code.html): Connect Claude Code to Mbox Viewer with one claude mcp add command copied from Settings, then check the connection with /mcp.
 - [Set up Cursor and other clients](https://baptgb.github.io/mbox-viewer/docs/mcp/other-clients.html): Connect Cursor or any stdio MCP client to Mbox Viewer with the executable path, the --mcp argument and the MBOX_VIEWER_MCP_TOKEN variable.
-- [Permissions and the security model](https://baptgb.github.io/mbox-viewer/docs/mcp/permissions.html): The MCP server shares only the mailboxes you tick, stays read-only unless you allow changes and saves attachments only into one folder you choose.
-- [Tools reference](https://baptgb.github.io/mbox-viewer/docs/mcp/tools.html): The Mbox Viewer MCP server provides 13 tools. Seven read, five change tags and folders, and one saves attachments. This page gives their parameters and limits.
+- [Permissions and the security model](https://baptgb.github.io/mbox-viewer/docs/mcp/permissions.html): The MCP server shares only the mailboxes you tick, stays read-only unless you allow changes and writes files only into one folder you choose.
+- [Tools reference](https://baptgb.github.io/mbox-viewer/docs/mcp/tools.html): The Mbox Viewer MCP server provides 18 tools, 3 prompts and resources. This page gives their parameters, answers, limits and error codes.
 - [Audit log](https://baptgb.github.io/mbox-viewer/docs/mcp/audit-log.html): Mbox Viewer records every MCP request in mcp-audit.jsonl with the tool, mailbox, arguments and result. The log never holds message content.
 
 ## Settings
@@ -66,10 +69,10 @@ The documentation below covers installation, opening archives from Gmail Takeout
 ## About
 
 - [Privacy and offline use](https://baptgb.github.io/mbox-viewer/docs/about/privacy.html): Mbox Viewer works offline and keeps your mail on your computer. See what it stores, what it blocks and what an AI agent can read.
-- [Limits and known issues](https://baptgb.github.io/mbox-viewer/docs/about/limits.html): Mbox Viewer 0.5.1 parses the first 64 MiB of a message and adds up to 500,000 results to a folder. This page lists every limit and the known issues.
+- [Limits and known issues](https://baptgb.github.io/mbox-viewer/docs/about/limits.html): Mbox Viewer 0.6.0 parses the first 64 MiB of a message and reads attachments up to 20 MiB. This page lists every limit and the known issues.
 - [Changelog and releases](https://baptgb.github.io/mbox-viewer/docs/about/changelog.html): Find the changelog and the installers of Mbox Viewer, see what each version changed, and install a new version without losing your tags.
 - [Build from source](https://baptgb.github.io/mbox-viewer/docs/about/build-from-source.html): Build Mbox Viewer from its source code with Node 22, Rust and Tauri 2, run the tests, and produce the macOS, Windows and Linux installers.
-- [Command line](https://baptgb.github.io/mbox-viewer/docs/about/command-line.html): List and search the mailboxes indexed by Mbox Viewer from a terminal, read a message or a thread and print JSON. This page documents every flag and exit code.
+- [Command line](https://baptgb.github.io/mbox-viewer/docs/about/command-line.html): Search, count and export the mailboxes indexed by Mbox Viewer from a terminal, and print JSON. This page documents every flag and exit code.
 
 ## French documentation
 
@@ -88,6 +91,8 @@ The documentation below covers installation, opening archives from Gmail Takeout
 - [Dates, tailles et pièces jointes](https://baptgb.github.io/mbox-viewer/fr/docs/search/dates-sizes-attachments.html): Mbox Viewer filtre les messages par date, par âge, par taille et par pièce jointe. Cette page donne les formats et les unités que chaque opérateur accepte.
 - [Libellés Gmail et libellés système](https://baptgb.github.io/mbox-viewer/fr/docs/search/labels.html): Cherchez les libellés Gmail d'un export Google Takeout avec les opérateurs label, is et in, ou filtrez-les depuis la section Libellés de la barre latérale.
 - [Enregistrer une recherche dans un dossier](https://baptgb.github.io/mbox-viewer/fr/docs/search/save-a-search-as-a-folder.html): Enregistrez les résultats d'une recherche dans un dossier virtuel. Une recherche ajoute jusqu'à 500 000 messages et le dossier garde sa requête.
+- [Chercher dans les pièces jointes](https://baptgb.github.io/mbox-viewer/fr/docs/search/attachments-content.html): Mbox Viewer 0.6.0 indexe le texte des pièces jointes PDF, Office, OpenDocument, RTF, texte et HTML, et l'opérateur attachment cherche dans ce texte.
+- [Statistiques et facettes](https://baptgb.github.io/mbox-viewer/fr/docs/search/statistics-and-facets.html): Le panneau des facettes compte les expéditeurs, les mois et les libellés d'une recherche. Les agents IA obtiennent les mêmes comptes avec get_statistics.
 - [Classer les messages avec des tags](https://baptgb.github.io/mbox-viewer/fr/docs/sort-and-classify/tags.html): Classez vos messages dans Mbox Viewer avec des tags de 16 couleurs, puis retrouvez-les d'un clic ou avec l'opérateur tag. Le fichier mbox reste intact.
 - [Dossiers virtuels](https://baptgb.github.io/mbox-viewer/fr/docs/sort-and-classify/virtual-folders.html): Rangez les résultats d'une recherche dans un dossier virtuel de Mbox Viewer et ajoutez ou retirez des messages. Un dossier reçoit jusqu'à 500 000 résultats.
 - [Sélectionner plusieurs messages et glisser-déposer](https://baptgb.github.io/mbox-viewer/fr/docs/sort-and-classify/multiple-selection.html): Sélectionnez plusieurs messages dans Mbox Viewer avec Cmd ou Ctrl, Maj ou Cmd+A, puis étiquetez-les ou déposez-les sur un dossier ou un tag.
@@ -96,12 +101,13 @@ The documentation below covers installation, opening archives from Gmail Takeout
 - [Pièces jointes](https://baptgb.github.io/mbox-viewer/fr/docs/reading/attachments.html): Ouvrez ou enregistrez les pièces jointes dans Mbox Viewer, retrouvez un fichier par son nom et voyez quels types l'application refuse d'ouvrir.
 - [Conversations et fils de discussion](https://baptgb.github.io/mbox-viewer/fr/docs/reading/threads.html): Mbox Viewer regroupe les messages en conversations et les affiche dans le volet de lecture. L'opérateur thread permet de chercher un seul fil.
 - [Copier les adresses et ouvrir les liens](https://baptgb.github.io/mbox-viewer/fr/docs/reading/addresses-and-links.html): Copiez une adresse e-mail depuis un message ou depuis la liste dans Mbox Viewer, et voyez quels liens s'ouvrent dans le navigateur et lesquels sont ignorés.
+- [Messages similaires](https://baptgb.github.io/mbox-viewer/fr/docs/reading/similar-messages.html): Le volet de lecture liste les messages proches de celui que vous lisez, d'après les mots de son objet, de son corps et de ses pièces jointes.
 - [À quoi sert le serveur MCP](https://baptgb.github.io/mbox-viewer/fr/docs/mcp/overview.html): Le serveur MCP local de Mbox Viewer permet à Claude Desktop, Claude Code, Cursor ou un autre agent IA de chercher dans les boîtes mail que vous choisissez.
 - [Configurer Claude Desktop avec Mbox Viewer](https://baptgb.github.io/mbox-viewer/fr/docs/mcp/claude-desktop.html): Branchez Claude Desktop sur Mbox Viewer en trois étapes. Exportez l'extension .mcpb, installez-la d'un double-clic et collez le jeton d'accès.
 - [Configurer Claude Code](https://baptgb.github.io/mbox-viewer/fr/docs/mcp/claude-code.html): Branchez Claude Code sur Mbox Viewer avec une seule commande claude mcp add copiée depuis les Paramètres, puis vérifiez la connexion avec /mcp.
 - [Configurer Cursor et les autres clients](https://baptgb.github.io/mbox-viewer/fr/docs/mcp/other-clients.html): Branchez Cursor ou tout client MCP stdio sur Mbox Viewer avec le chemin de l'exécutable, l'argument --mcp et la variable MBOX_VIEWER_MCP_TOKEN.
-- [Autorisations et modèle de sécurité](https://baptgb.github.io/mbox-viewer/fr/docs/mcp/permissions.html): Le serveur MCP ne partage que les boîtes mail cochées, reste en lecture seule sauf autorisation et n'enregistre de pièces jointes que dans un dossier choisi.
-- [Référence des outils](https://baptgb.github.io/mbox-viewer/fr/docs/mcp/tools.html): Le serveur MCP de Mbox Viewer propose 13 outils. Cette page donne leurs paramètres, leurs limites, leurs codes d'erreur et indique lesquels écrivent.
+- [Autorisations et modèle de sécurité](https://baptgb.github.io/mbox-viewer/fr/docs/mcp/permissions.html): Le serveur MCP ne partage que les boîtes mail cochées, reste en lecture seule sauf autorisation et n'écrit de fichiers que dans un dossier choisi.
+- [Référence des outils](https://baptgb.github.io/mbox-viewer/fr/docs/mcp/tools.html): Le serveur MCP de Mbox Viewer propose 18 outils, 3 prompts et des ressources. Cette page donne leurs paramètres, leurs limites et leurs codes d'erreur.
 - [Journal d'audit](https://baptgb.github.io/mbox-viewer/fr/docs/mcp/audit-log.html): Mbox Viewer note chaque requête MCP dans mcp-audit.jsonl avec l'outil, la boîte mail, les arguments et le résultat. Le contenu des messages n'y figure jamais.
 - [Langue et préférences](https://baptgb.github.io/mbox-viewer/fr/docs/settings/language.html): Passez Mbox Viewer en français ou en anglais, affichez ou masquez le volet de lecture et choisissez si les images distantes se chargent dans les e-mails.
 - [Référence des paramètres](https://baptgb.github.io/mbox-viewer/fr/docs/settings/reference.html): Cette page liste toutes les options de la fenêtre Paramètres avec leur valeur par défaut, les champs de settings.json et leur emplacement.
@@ -111,10 +117,10 @@ The documentation below covers installation, opening archives from Gmail Takeout
 - [Problèmes avec le serveur MCP](https://baptgb.github.io/mbox-viewer/fr/docs/troubleshooting/mcp.html): Réparez un agent IA qui n'atteint pas Mbox Viewer. Chaque code d'erreur du serveur MCP est listé avec sa cause, sa correction et le journal à lire.
 - [Signaler un problème](https://baptgb.github.io/mbox-viewer/fr/docs/troubleshooting/report-a-problem.html): Signalez un bug de Mbox Viewer sur GitHub avec la version, le système, les étapes et les bonnes lignes de journal. Posez vos questions dans GitHub Discussions.
 - [Confidentialité](https://baptgb.github.io/mbox-viewer/fr/docs/about/privacy.html): Mbox Viewer fonctionne hors ligne et garde votre courrier sur votre ordinateur. Voyez ce qu'il stocke, ce qu'il bloque et ce qu'un agent IA peut lire.
-- [Limites et problèmes connus](https://baptgb.github.io/mbox-viewer/fr/docs/about/limits.html): Cette page réunit les limites de taille de Mbox Viewer 0.5.1 et les problèmes connus sur macOS, sur Windows et avec les agents IA.
+- [Limites et problèmes connus](https://baptgb.github.io/mbox-viewer/fr/docs/about/limits.html): Cette page réunit les limites de taille de Mbox Viewer 0.6.0 et les problèmes connus sur macOS, sur Windows et avec les agents IA.
 - [Journal des modifications et versions](https://baptgb.github.io/mbox-viewer/fr/docs/about/changelog.html): Trouvez le journal des modifications et les installateurs de Mbox Viewer, puis mettez l'application à jour sans perdre vos tags.
 - [Compiler depuis les sources](https://baptgb.github.io/mbox-viewer/fr/docs/about/build-from-source.html): Compilez Mbox Viewer depuis son code source avec Node 22, Rust et Tauri 2, lancez les tests et produisez les installateurs macOS, Windows et Linux.
-- [Ligne de commande](https://baptgb.github.io/mbox-viewer/fr/docs/about/command-line.html): Listez les boîtes mail indexées par Mbox Viewer, cherchez-y et lisez un message ou un fil depuis un terminal. Cette page décrit chaque option.
+- [Ligne de commande](https://baptgb.github.io/mbox-viewer/fr/docs/about/command-line.html): Cherchez, comptez et exportez les messages des boîtes mail indexées par Mbox Viewer depuis un terminal. Cette page décrit chaque option.
 
 ## Optional
 

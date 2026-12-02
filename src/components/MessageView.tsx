@@ -207,6 +207,79 @@ function Thread({ detail }: { detail: MessageDetail }) {
   );
 }
 
+/**
+ * Similar messages shown at most: those of the thread are left out (the thread list shows them),
+ * and each other conversation appears once, with its closest message.
+ */
+export const SIMILAR_SHOWN = 5;
+
+/** "Similar messages" (`search_similar`), below the thread; hidden when there are none. */
+function SimilarMessages({ detail, mailboxId }: { detail: MessageDetail; mailboxId: string }) {
+  const openMessage = useStore((s) => s.openMessage);
+  const [items, setItems] = useState<MessageSummary[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const id = detail.summary.id;
+  const threadSize = detail.thread.length;
+
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      try {
+        // the thread and the repeats of a conversation are filtered out below: ask for enough
+        // messages to still fill the section
+        const list = await (await getApi()).searchSimilar(mailboxId, id, Math.min(50, SIMILAR_SHOWN * 4 + threadSize));
+        if (!cancelled) setItems(list);
+      } catch (e) {
+        if (!cancelled) setError(errorMessage(e));
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [mailboxId, id, threadSize]);
+
+  const inThread = new Set(detail.thread.map((m) => m.id));
+  const threads = new Set<string>([detail.summary.thread_id]);
+  const shown = (items ?? [])
+    .filter((m) => {
+      if (m.id === id || inThread.has(m.id) || threads.has(m.thread_id)) return false;
+      threads.add(m.thread_id);
+      return true;
+    })
+    .slice(0, SIMILAR_SHOWN);
+  if (!error && shown.length === 0) return null;
+  const now = new Date();
+  const locale = getLocale();
+  return (
+    <section className="thread similar" aria-label={t("reader.similar")} data-testid="similar-messages">
+      <h3 className="thread-title">{t("reader.similar")}</h3>
+      {error ? (
+        <p className="similar-error">{t("reader.similarError", { message: error })}</p>
+      ) : (
+        <ol className="thread-list">
+          {shown.map((m) => {
+            const from = m.from[0] ? formatAddress(m.from[0]) : t("list.unknownSender");
+            const subject = m.subject.trim() || t("list.noSubject");
+            return (
+              <li key={m.id} className="thread-row">
+                <button type="button" className="thread-item" data-testid="similar-item" onClick={() => void openMessage(m.id)}>
+                  <span className="thread-from">{from}</span>
+                  <span className="thread-preview" title={subject}>
+                    {subject}
+                  </span>
+                  <time className="thread-date" title={formatFullDate(m.date, locale)}>
+                    {formatListDate(m.date, now, locale)}
+                  </time>
+                </button>
+              </li>
+            );
+          })}
+        </ol>
+      )}
+    </section>
+  );
+}
+
 /** Tags (with "+" opening the picker) and folders of the message, below the subject. */
 function MessageAnnotations({ summary }: { summary: MessageSummary }) {
   const annotations = useStore((st) => st.annotations);
@@ -294,6 +367,10 @@ function MessageContent({ detail, mailboxId }: { detail: MessageDetail; mailboxI
   const showRemoteDefault = useStore((s) => s.showRemoteImages);
   const setShowRemoteImages = useStore((s) => s.setShowRemoteImages);
   const terms = useStore((s) => s.highlightTerms);
+  // computed by `search` for the displayed results only (get_message does not set it)
+  const attachmentMatch = useStore(
+    (st) => detail.summary.attachment_match === true || st.results.some((m) => m.id === detail.summary.id && m.attachment_match === true),
+  );
   const [allowRemote, setAllowRemote] = useState(showRemoteDefault);
   const [blocked, setBlocked] = useState(0);
   const [showSource, setShowSource] = useState(false);
@@ -353,6 +430,13 @@ function MessageContent({ detail, mailboxId }: { detail: MessageDetail; mailboxI
         </div>
       )}
 
+      {attachmentMatch && (
+        <div className="remote-banner att-match-note" role="note" data-testid="reader-attachment-match">
+          <PaperclipIcon />
+          <span>{t("reader.attachmentMatch")}</span>
+        </div>
+      )}
+
       <Attachments detail={detail} mailboxId={mailboxId} />
 
       {showSource ? (
@@ -400,6 +484,7 @@ function MessageContent({ detail, mailboxId }: { detail: MessageDetail; mailboxI
       )}
 
       <Thread detail={detail} />
+      <SimilarMessages detail={detail} mailboxId={mailboxId} />
     </article>
   );
 }

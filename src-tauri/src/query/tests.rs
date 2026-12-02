@@ -83,6 +83,18 @@ const CASES: &[(&str, &str, bool)] = &[
     ("body:rapp*", "body:rapp*", false),
     ("filename:pdf", "filename:pdf", false),
     ("filename:Report.PDF", "filename:report.pdf", false),
+    ("attachment:Invoice", "attachment:invoice", false),
+    (
+        "ATTACHMENT:\"Q3 Report\"",
+        "attachment:\"Q3 Report\"",
+        false,
+    ),
+    ("attachment:rapp*", "attachment:rapp*", false),
+    (
+        "-attachment:draft",
+        "(and ALL (not attachment:draft))",
+        false,
+    ),
     ("label:Work", "label:Work", false),
     ("label:\"Mes Projets\"", "label:\"Mes Projets\"", false),
     ("label:Travail/Clients", "label:Travail/Clients", false),
@@ -255,7 +267,11 @@ const CASES: &[(&str, &str, bool)] = &[
         "(and folder:\"Invoices 2026\" from:alice)",
         false,
     ),
-    ("folder:x has:attachment", "(and folder:x has:attachment)", false),
+    (
+        "folder:x has:attachment",
+        "(and folder:x has:attachment)",
+        false,
+    ),
     ("tag:a OR folder:b", "(or tag:a folder:b)", false),
     ("tag:(a b)", "(and tag:a tag:b)", false),
     ("tag:", "ALL", true),
@@ -391,6 +407,7 @@ fn highlight_terms_are_positive_text_terms_in_order() {
         ("--foo", &["foo"]),
         ("label:Work is:unread has:attachment after:2024", &[]),
         ("filename:pdf", &["pdf"]),
+        ("attachment:zebra -attachment:lion", &["zebra"]),
         ("a OR b", &["a", "b"]),
         ("from:(alice bob)", &["alice", "bob"]),
         ("-(a -b)", &["b"]),
@@ -409,7 +426,10 @@ fn warnings_are_english_and_specific() {
         w,
         vec![Warning::new(
             crate::messages::WarningCode::InvalidDate,
-            [("op", "before".to_string()), ("value", "yesterday".to_string())]
+            [
+                ("op", "before".to_string()),
+                ("value", "yesterday".to_string())
+            ]
         )]
     );
     assert_eq!(w[0].message, "Invalid date for before: \"yesterday\"");
@@ -452,8 +472,18 @@ fn every_warning_site_has_its_code_params_and_text() {
             p(&[]),
             "Closing brace without an opening one (ignored)",
         ),
-        ("OR abc", "or_missing_left", p(&[]), "OR without a left operand (ignored)"),
-        ("abc OR", "or_missing_right", p(&[]), "OR without a right operand (ignored)"),
+        (
+            "OR abc",
+            "or_missing_left",
+            p(&[]),
+            "OR without a left operand (ignored)",
+        ),
+        (
+            "abc OR",
+            "or_missing_right",
+            p(&[]),
+            "OR without a right operand (ignored)",
+        ),
         (
             "after:2024/13/45",
             "invalid_date",
@@ -478,8 +508,18 @@ fn every_warning_site_has_its_code_params_and_text() {
             p(&[("op", "foo")]),
             "Unknown operator \"foo:\" (searched as text)",
         ),
-        ("from:", "missing_value", p(&[("op", "from")]), "Missing value for from: (ignored)"),
-        ("thread:\"\"", "missing_value", p(&[("op", "thread")]), "Missing value for thread: (ignored)"),
+        (
+            "from:",
+            "missing_value",
+            p(&[("op", "from")]),
+            "Missing value for from: (ignored)",
+        ),
+        (
+            "thread:\"\"",
+            "missing_value",
+            p(&[("op", "thread")]),
+            "Missing value for thread: (ignored)",
+        ),
         (
             "is:muted",
             "unsupported_value",
@@ -622,6 +662,7 @@ const FUZZ_TOKENS: &[&str] = &[
     "subject:",
     "body:",
     "filename:",
+    "attachment:",
     "label:",
     "has:",
     "is:",
@@ -776,12 +817,23 @@ fn renaming_annotation_terms_rewrites_only_matching_operator_values() {
         Some("-tag:\"Done\" from:x")
     );
     assert_eq!(
-        rename("(TAG:\"processed \" OR folder:Processed) subject:\"tag:Processed\"", Tag, "Processed", "To review")
-            .as_deref(),
+        rename(
+            "(TAG:\"processed \" OR folder:Processed) subject:\"tag:Processed\"",
+            Tag,
+            "Processed",
+            "To review"
+        )
+        .as_deref(),
         Some("(TAG:\"To review\" OR folder:Processed) subject:\"tag:Processed\"")
     );
     assert_eq!(
-        rename("(tag:Processed)|tag:«Processed» tag:“Processed”", Tag, "Processed", "Done").as_deref(),
+        rename(
+            "(tag:Processed)|tag:«Processed» tag:“Processed”",
+            Tag,
+            "Processed",
+            "Done"
+        )
+        .as_deref(),
         Some("(tag:\"Done\")|tag:\"Done\" tag:\"Done\"")
     );
     // Unclosed quotes: the phrase runs to the end (like the lexer).
@@ -803,7 +855,11 @@ fn renaming_annotation_terms_rewrites_only_matching_operator_values() {
         "tag:",
         "",
     ] {
-        assert_eq!(rename(untouched, Tag, "Processed", "Done"), None, "{untouched}");
+        assert_eq!(
+            rename(untouched, Tag, "Processed", "Done"),
+            None,
+            "{untouched}"
+        );
     }
     // The rewritten query does designate the new name.
     let rewritten = rename("-tag:Processed", Tag, "Processed", "Done").expect("rewritten");

@@ -1,4 +1,5 @@
-//! Indexing pipeline: mbox → `MboxSplitter` → `parse_message` (parallel) → index.
+//! Indexing pipeline: mbox → `MboxSplitter` → `parse_message_for_index` (parallel, attachment
+//! text included) → index.
 //!
 //! Contract:
 //! - Progress emitted via `on_progress` at most ~10 times per second, then one last time with
@@ -24,7 +25,7 @@ use serde::{Deserialize, Serialize};
 
 use super::{IndexWriterHandle, IndexedMessage, MailboxIndex};
 use crate::error::{AppError, Result};
-use crate::mbox::{MboxSplitter, ParsedMessage, RawMessage, is_expunged, parse_message};
+use crate::mbox::{MboxSplitter, ParsedMessage, RawMessage, is_expunged, parse_message_for_index};
 use crate::state::{APP_VERSION, MailboxMeta, file_signature, write_json_atomic};
 
 /// Name of the metadata file written into the index directory once indexing is over.
@@ -325,9 +326,10 @@ fn parse_raw(raw: &RawMessage) -> (ParsedMessage, bool) {
             raw.bytes.len()
         );
     }
-    // `parse_message` must not panic; we still guard against a mail-parser bug on a
-    // pathological input (no effect if panic = "abort").
-    match std::panic::catch_unwind(AssertUnwindSafe(|| parse_message(&raw.bytes))) {
+    // `parse_message_for_index` must not panic (attachment readers run under their own
+    // `catch_unwind`); we still guard against a mail-parser bug on a pathological input (no
+    // effect if panic = "abort").
+    match std::panic::catch_unwind(AssertUnwindSafe(|| parse_message_for_index(&raw.bytes))) {
         Ok(mut parsed) => {
             let degraded = parsed.headers.is_empty();
             if degraded && parsed.subject.is_none() {
@@ -461,7 +463,10 @@ mod tests {
             limit: 0,
             ..SearchOptions::default()
         };
-        index.search(&query::parse(""), &opts).expect("search").total
+        index
+            .search(&query::parse(""), &opts)
+            .expect("search")
+            .total
     }
 
     /// Generates a synthetic mbox of `n` messages.
@@ -499,7 +504,10 @@ mod tests {
         assert_eq!(summary.total_bytes, total);
 
         // Phases: Scanning first, Done last, complete final progress.
-        assert_eq!(events.first().map(|e| e.phase), Some(IndexingPhase::Scanning));
+        assert_eq!(
+            events.first().map(|e| e.phase),
+            Some(IndexingPhase::Scanning)
+        );
         let last = events.last().expect("at least one event");
         assert_eq!(last.phase, IndexingPhase::Done);
         assert_eq!(last.messages, 30);
@@ -515,13 +523,19 @@ mod tests {
         assert_eq!(meta.error_count, 0);
         assert_eq!(meta.size_bytes, total);
         assert_eq!(meta.app_version, APP_VERSION);
-        assert_eq!(meta.index_format, crate::index::schema::INDEX_FORMAT_VERSION);
+        assert_eq!(
+            meta.index_format,
+            crate::index::schema::INDEX_FORMAT_VERSION
+        );
         assert!(meta.indexed_at > 0);
         assert_eq!(count_all(&index_dir), 30);
 
         let index = MailboxIndex::open(&index_dir).expect("open");
         let resp = index
-            .search(&query::parse("from:alice paella OR kickoff"), &SearchOptions::default())
+            .search(
+                &query::parse("from:alice paella OR kickoff"),
+                &SearchOptions::default(),
+            )
             .expect("search");
         assert!(resp.total >= 1);
         // The identifier of a message is its position in the file.
@@ -590,10 +604,19 @@ mod tests {
         assert_eq!(read_meta(&index_dir).expect("meta").message_count, 3);
         let index = MailboxIndex::open(&index_dir).expect("open");
         let all = index
-            .search(&query::parse(""), &SearchOptions { sort: crate::index::SortOrder::DateAsc, ..SearchOptions::default() })
+            .search(
+                &query::parse(""),
+                &SearchOptions {
+                    sort: crate::index::SortOrder::DateAsc,
+                    ..SearchOptions::default()
+                },
+            )
             .expect("search");
         // Ids = position in the file, with gaps.
-        assert_eq!(all.items.iter().map(|m| m.id).collect::<Vec<_>>(), vec![0, 2, 4]);
+        assert_eq!(
+            all.items.iter().map(|m| m.id).collect::<Vec<_>>(),
+            vec![0, 2, 4]
+        );
         assert!(index.summary(1).expect("summary").is_none());
         assert!(index.summary(3).expect("summary").is_none());
         let fantome = index
@@ -654,7 +677,10 @@ mod tests {
             &AtomicBool::new(true),
         );
         assert!(matches!(result, Err(AppError::Cancelled)));
-        assert_eq!(events.last().map(|e| e.phase), Some(IndexingPhase::Cancelled));
+        assert_eq!(
+            events.last().map(|e| e.phase),
+            Some(IndexingPhase::Cancelled)
+        );
         assert!(!index_dir.exists());
     }
 
@@ -675,7 +701,11 @@ mod tests {
         assert!(matches!(result, Err(AppError::Cancelled)));
         let last = events.last().expect("events");
         assert_eq!(last.phase, IndexingPhase::Cancelled);
-        assert!(last.messages < 3_000, "effective stop: {} messages", last.messages);
+        assert!(
+            last.messages < 3_000,
+            "effective stop: {} messages",
+            last.messages
+        );
         assert!(!index_dir.exists());
     }
 
@@ -688,18 +718,30 @@ mod tests {
         let index_dir = tmp.path().join("idx");
         let mut events = Vec::new();
         let mut truncated = false;
-        let result = index_mailbox("test-id", &mbox, &index_dir, &AtomicBool::new(false), &mut |p| {
-            if p.phase == IndexingPhase::Indexing && !truncated {
-                // File truncated while being read (synchronisation, volume unplugged).
-                let file = std::fs::OpenOptions::new().write(true).open(&mbox).expect("open");
-                file.set_len(1 << 20).expect("truncate");
-                truncated = true;
-            }
-            events.push(p);
-        });
+        let result = index_mailbox(
+            "test-id",
+            &mbox,
+            &index_dir,
+            &AtomicBool::new(false),
+            &mut |p| {
+                if p.phase == IndexingPhase::Indexing && !truncated {
+                    // File truncated while being read (synchronisation, volume unplugged).
+                    let file = std::fs::OpenOptions::new()
+                        .write(true)
+                        .open(&mbox)
+                        .expect("open");
+                    file.set_len(1 << 20).expect("truncate");
+                    truncated = true;
+                }
+                events.push(p);
+            },
+        );
         assert!(matches!(result, Err(AppError::Io(_))), "{result:?}");
         assert_eq!(events.last().map(|e| e.phase), Some(IndexingPhase::Failed));
-        assert!(!index_dir.exists(), "partial index deleted after the writer was abandoned");
+        assert!(
+            !index_dir.exists(),
+            "partial index deleted after the writer was abandoned"
+        );
     }
 
     #[test]
@@ -716,7 +758,10 @@ mod tests {
         let last = events.last().expect("Failed event");
         assert_eq!(last.phase, IndexingPhase::Failed);
         assert!(last.message.is_some());
-        assert!(index_dir.exists(), "nothing was created: the existing directory is kept");
+        assert!(
+            index_dir.exists(),
+            "nothing was created: the existing directory is kept"
+        );
     }
 
     #[test]
@@ -746,7 +791,10 @@ mod tests {
             .filter(|e| e.phase == IndexingPhase::Indexing)
             .count() as u64;
         // +1 for the immediate emission when entering the Indexing phase.
-        assert!(indexing <= elapsed_ms / 100 + 2, "{indexing} events in {elapsed_ms} ms");
+        assert!(
+            indexing <= elapsed_ms / 100 + 2,
+            "{indexing} events in {elapsed_ms} ms"
+        );
         for pair in events.windows(2) {
             assert!(pair[0].messages <= pair[1].messages);
             assert!(pair[0].bytes_read <= pair[1].bytes_read);

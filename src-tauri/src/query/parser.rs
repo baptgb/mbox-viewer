@@ -98,10 +98,12 @@ impl Parser<'_> {
                 None => {
                     match group {
                         Some(Group::Paren) => {
-                            self.warnings.push(Warning::new(WarningCode::UnclosedParen, []));
+                            self.warnings
+                                .push(Warning::new(WarningCode::UnclosedParen, []));
                         }
                         Some(Group::Brace) => {
-                            self.warnings.push(Warning::new(WarningCode::UnclosedBrace, []));
+                            self.warnings
+                                .push(Warning::new(WarningCode::UnclosedBrace, []));
                         }
                         None => {}
                     }
@@ -134,7 +136,8 @@ impl Parser<'_> {
             while self.next_is(|t| *t == Token::Or) {
                 self.tokens.next();
             }
-            self.warnings.push(Warning::new(WarningCode::OrMissingLeft, []));
+            self.warnings
+                .push(Warning::new(WarningCode::OrMissingLeft, []));
         }
         let mut alternatives = Vec::new();
         alternatives.extend(self.parse_unary(op));
@@ -147,7 +150,8 @@ impl Parser<'_> {
                 .peek()
                 .is_none_or(|t| matches!(t, Token::RParen | Token::RBrace))
             {
-                self.warnings.push(Warning::new(WarningCode::OrMissingRight, []));
+                self.warnings
+                    .push(Warning::new(WarningCode::OrMissingRight, []));
                 break;
             }
             alternatives.extend(self.parse_unary(op));
@@ -325,7 +329,10 @@ impl Parser<'_> {
     fn invalid_value(&mut self, code: WarningCode, op: Op, value: &Value) {
         self.warnings.push(Warning::new(
             code,
-            [("op", op.name().to_string()), ("value", value.raw().to_string())],
+            [
+                ("op", op.name().to_string()),
+                ("value", value.raw().to_string()),
+            ],
         ));
     }
 

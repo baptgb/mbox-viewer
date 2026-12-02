@@ -16,7 +16,10 @@ pub struct Rendered {
 
 impl Rendered {
     fn out(stdout: String) -> Self {
-        Rendered { stdout, stderr: Vec::new() }
+        Rendered {
+            stdout,
+            stderr: Vec::new(),
+        }
     }
 }
 
@@ -32,7 +35,10 @@ fn u64_of(value: &Value, key: &str) -> u64 {
 }
 
 fn items<'v>(value: &'v Value, key: &str) -> &'v [Value] {
-    value.get(key).and_then(Value::as_array).map_or(&[], Vec::as_slice)
+    value
+        .get(key)
+        .and_then(Value::as_array)
+        .map_or(&[], Vec::as_slice)
 }
 
 fn strings(value: &Value, key: &str) -> Vec<String> {
@@ -149,7 +155,9 @@ pub fn mailboxes(value: &Value) -> Rendered {
         })
         .collect();
     Rendered::out(table(
-        &["ID", "NAME", "KIND", "STATUS", "MESSAGES", "FIRST", "LAST", "PATH"],
+        &[
+            "ID", "NAME", "KIND", "STATUS", "MESSAGES", "FIRST", "LAST", "PATH",
+        ],
         &rows,
         &[false, false, false, false, true, false, false, false],
     ))
@@ -170,31 +178,18 @@ pub fn search(value: &Value) -> Rendered {
             ));
         }
     } else {
-        let rows: Vec<Vec<String>> = list
-            .iter()
-            .map(|item| {
-                let mut from = strings(item, "from").first().cloned().unwrap_or_default();
-                let others = strings(item, "from").len().saturating_sub(1) as u64 + u64_of(item, "from_more");
-                if others > 0 {
-                    from.push_str(&format!(" +{others}"));
-                }
-                vec![
-                    u64_of(item, "id").to_string(),
-                    short_date(str_of(item, "date")),
-                    fit(&from, MAX_CELL_CHARS),
-                    str_of(item, "subject").to_string(),
-                ]
-            })
-            .collect();
-        stdout.push_str(&table(&["ID", "DATE", "FROM", "SUBJECT"], &rows, &[true, false, false, false]));
-        let last = offset.saturating_add(list.len() as u64);
-        stdout.push_str(&format!("Messages {} to {last} of {total}.", offset.saturating_add(1)));
-        if let Some(next) = value.get("next_offset").and_then(Value::as_u64) {
-            stdout.push_str(&format!(" Use --offset {next} for the next page."));
-        }
-        stdout.push('\n');
+        let rows = message_rows(list);
+        stdout.push_str(&table(
+            &["ID", "DATE", "FROM", "SUBJECT"],
+            &rows,
+            &[true, false, false, false],
+        ));
+        stdout.push_str(&range_line(value, list.len()));
     }
-    Rendered { stdout, stderr: warnings(value) }
+    Rendered {
+        stdout,
+        stderr: warnings(value),
+    }
 }
 
 /// Lines for stderr from the `warnings` list of a result (search), in text and JSON mode.
@@ -203,6 +198,251 @@ pub fn warnings(value: &Value) -> Vec<String> {
         .iter()
         .map(|w| format!("warning: {}: {}", str_of(w, "code"), str_of(w, "message")))
         .collect()
+}
+
+/// Lines for stderr of a result, in text and JSON mode: the mailboxes `--search-all` skipped,
+/// the ids `--export` did not find, then the query warnings.
+pub fn notes(value: &Value) -> Vec<String> {
+    let mut lines: Vec<String> = items(value, "skipped")
+        .iter()
+        .map(|m| {
+            format!(
+                "warning: mailbox_not_ready: mailbox \"{}\" is not ready ({}) and was not searched",
+                str_of(m, "name"),
+                str_of(m, "status")
+            )
+        })
+        .collect();
+    let unknown: Vec<String> = items(value, "unknown_ids")
+        .iter()
+        .map(Value::to_string)
+        .collect();
+    if !unknown.is_empty() {
+        lines.push(format!(
+            "warning: message_not_found: these ids were not found: {}",
+            unknown.join(", ")
+        ));
+    }
+    lines.extend(warnings(value));
+    lines
+}
+
+/// Table rows `ID DATE FROM SUBJECT` of search-like items (`--search`, `--similar`).
+fn message_rows(list: &[Value]) -> Vec<Vec<String>> {
+    list.iter()
+        .map(|item| {
+            let mut from = strings(item, "from").first().cloned().unwrap_or_default();
+            let others =
+                strings(item, "from").len().saturating_sub(1) as u64 + u64_of(item, "from_more");
+            if others > 0 {
+                from.push_str(&format!(" +{others}"));
+            }
+            vec![
+                u64_of(item, "id").to_string(),
+                short_date(str_of(item, "date")),
+                fit(&from, MAX_CELL_CHARS),
+                str_of(item, "subject").to_string(),
+            ]
+        })
+        .collect()
+}
+
+/// The range line of a paged result: `Messages <first> to <last> of <total>.` and the next
+/// offset.
+fn range_line(value: &Value, shown: usize) -> String {
+    let total = u64_of(value, "total");
+    let offset = u64_of(value, "offset");
+    let last = offset.saturating_add(shown as u64);
+    let mut line = format!(
+        "Messages {} to {last} of {total}.",
+        offset.saturating_add(1)
+    );
+    if let Some(next) = value.get("next_offset").and_then(Value::as_u64) {
+        line.push_str(&format!(" Use --offset {next} for the next page."));
+    }
+    line.push('\n');
+    line
+}
+
+/// Day names of the weekday keys `1` (Monday) to `7` (Sunday).
+const WEEKDAYS: [&str; 7] = [
+    "Monday",
+    "Tuesday",
+    "Wednesday",
+    "Thursday",
+    "Friday",
+    "Saturday",
+    "Sunday",
+];
+
+/// `--stats`: a table of keys and counts, then a summary line.
+pub fn stats(value: &Value) -> Rendered {
+    let group = str_of(value, "group_by");
+    let list = items(value, "buckets");
+    let total = u64_of(value, "total");
+    if total == 0 {
+        return Rendered {
+            stdout: "No message matches the query.\n".to_string(),
+            stderr: notes(value),
+        };
+    }
+    let rows: Vec<Vec<String>> = list
+        .iter()
+        .map(|b| {
+            let key = str_of(b, "key");
+            let key = match (group, key.parse::<usize>()) {
+                ("weekday", Ok(day @ 1..=7)) => format!("{key} {}", WEEKDAYS[day - 1]),
+                _ => key.to_string(),
+            };
+            vec![key, u64_of(b, "count").to_string()]
+        })
+        .collect();
+    let mut out = table(
+        &[&group.to_ascii_uppercase(), "COUNT"],
+        &rows,
+        &[false, true],
+    );
+    let messages = if total == 1 {
+        "1 message matches".to_string()
+    } else {
+        format!("{total} messages match")
+    };
+    out.push_str(&format!("{messages} the query."));
+    let distinct = u64_of(value, "distinct");
+    if (list.len() as u64) < distinct {
+        let which = if group == "month" {
+            "most recent"
+        } else {
+            "largest"
+        };
+        out.push_str(&format!(
+            " The {} {which} of {distinct} values are shown.",
+            list.len()
+        ));
+    }
+    let missing = u64_of(value, "missing");
+    if missing > 0 {
+        let what = match group {
+            "sender" | "domain" => "sender address",
+            "label" => "label",
+            _ => "date",
+        };
+        out.push_str(&format!(" {missing} of them have no {what}."));
+    }
+    out.push('\n');
+    Rendered {
+        stdout: out,
+        stderr: notes(value),
+    }
+}
+
+/// `--similar`: the table of `--search`.
+pub fn similar(value: &Value) -> Rendered {
+    let list = items(value, "items");
+    if list.is_empty() {
+        return Rendered::out("No similar message was found.\n".to_string());
+    }
+    Rendered::out(table(
+        &["ID", "DATE", "FROM", "SUBJECT"],
+        &message_rows(list),
+        &[true, false, false, false],
+    ))
+}
+
+/// `--attachment-text`: header lines, a blank line and the text (or why there is none).
+pub fn attachment_text(value: &Value) -> Rendered {
+    let mut out = String::new();
+    header(&mut out, "Message", &u64_of(value, "id").to_string());
+    header(
+        &mut out,
+        "Attachment",
+        &u64_of(value, "attachment_index").to_string(),
+    );
+    header(&mut out, "File", str_of(value, "filename"));
+    header(&mut out, "Type", str_of(value, "mime"));
+    header(&mut out, "Size", &human_size(u64_of(value, "size")));
+    header(&mut out, "Format", str_of(value, "format"));
+    header(&mut out, "Flags", &strings(value, "flags").join(", "));
+    out.push('\n');
+    match (str_of(value, "text"), str_of(value, "hint")) {
+        ("", "") => out.push_str("(This attachment has no text.)\n"),
+        ("", hint) => {
+            out.push_str(hint);
+            out.push('\n');
+        }
+        (text, _) => {
+            out.push_str(text);
+            out.push('\n');
+        }
+    }
+    if value.get("truncated").and_then(Value::as_bool) == Some(true) {
+        out.push_str(&format!(
+            "\n[The text is truncated at {} characters or at the extraction limits.]\n",
+            u64_of(value, "max_chars")
+        ));
+    }
+    Rendered::out(out)
+}
+
+/// `--search-all`: the table of `--search` with the mailbox name first, then the range line.
+pub fn search_all(value: &Value) -> Rendered {
+    let list = items(value, "items");
+    let total = u64_of(value, "total");
+    let names: std::collections::HashMap<&str, &str> = items(value, "mailboxes")
+        .iter()
+        .map(|m| (str_of(m, "id"), str_of(m, "name")))
+        .collect();
+    let mut stdout = String::new();
+    if list.is_empty() {
+        if total == 0 {
+            stdout.push_str("No message matches the query.\n");
+        } else {
+            stdout.push_str(&format!(
+                "No message at offset {}: the query matches {total} messages.\n",
+                u64_of(value, "offset")
+            ));
+        }
+    } else {
+        let rows: Vec<Vec<String>> = list
+            .iter()
+            .zip(message_rows(list))
+            .map(|(item, row)| {
+                let mailbox = str_of(item, "mailbox");
+                let name = names.get(mailbox).copied().unwrap_or(mailbox);
+                std::iter::once(fit(name, MAX_CELL_CHARS))
+                    .chain(row)
+                    .collect()
+            })
+            .collect();
+        stdout.push_str(&table(
+            &["MAILBOX", "ID", "DATE", "FROM", "SUBJECT"],
+            &rows,
+            &[false, true, false, false, false],
+        ));
+        stdout.push_str(&range_line(value, list.len()));
+    }
+    Rendered {
+        stdout,
+        stderr: notes(value),
+    }
+}
+
+/// `--export`: one line with the number of messages, the path and the size.
+pub fn export(value: &Value) -> Rendered {
+    let messages = u64_of(value, "messages");
+    let what = if messages == 1 {
+        "1 message".to_string()
+    } else {
+        format!("{messages} messages")
+    };
+    Rendered {
+        stdout: format!(
+            "Exported {what} to {} ({}).\n",
+            str_of(value, "path"),
+            human_size(u64_of(value, "size"))
+        ),
+        stderr: notes(value),
+    }
 }
 
 fn header(out: &mut String, name: &str, text: &str) {
@@ -272,7 +512,10 @@ pub fn thread(value: &Value) -> Rendered {
     let messages = items(value, "messages");
     let total = u64_of(value, "total");
     let omitted = u64_of(value, "omitted");
-    let mut out = format!("Thread {} has {total} messages.", str_of(value, "thread_id"));
+    let mut out = format!(
+        "Thread {} has {total} messages.",
+        str_of(value, "thread_id")
+    );
     if omitted > 0 {
         out.push_str(&format!(
             " This view shows {} of them. Run --thread with the first or last id shown to see \
@@ -318,7 +561,12 @@ pub fn labels(value: &Value) -> Rendered {
     }
     let rows: Vec<Vec<String>> = list
         .iter()
-        .map(|l| vec![str_of(l, "name").to_string(), u64_of(l, "count").to_string()])
+        .map(|l| {
+            vec![
+                str_of(l, "name").to_string(),
+                u64_of(l, "count").to_string(),
+            ]
+        })
         .collect();
     let mut out = table(&["LABEL", "COUNT"], &rows, &[false, true]);
     let more = u64_of(value, "labels_more");
@@ -351,13 +599,21 @@ pub fn tags_and_folders(value: &Value) -> Rendered {
             "folder".to_string(),
             fit(str_of(f, "name"), MAX_CELL_CHARS),
             u64_of(f, "count").to_string(),
-            if query.is_empty() { String::new() } else { format!("query {query}") },
+            if query.is_empty() {
+                String::new()
+            } else {
+                format!("query {query}")
+            },
         ]);
     }
     if rows.is_empty() {
         return Rendered::out("This mailbox has no tag and no folder.\n".to_string());
     }
-    Rendered::out(table(&["KIND", "NAME", "COUNT", "DETAIL"], &rows, &[false, false, true, false]))
+    Rendered::out(table(
+        &["KIND", "NAME", "COUNT", "DETAIL"],
+        &rows,
+        &[false, false, true, false],
+    ))
 }
 
 #[cfg(test)]
@@ -396,7 +652,11 @@ mod tests {
         assert!(lines[0].ends_with("PATH"));
         assert!(lines[1].contains("0123456789abcdef  archive"));
         assert!(lines[1].contains("2024-01-08  2024-09-15  /tmp/archive.mbox"));
-        assert!(mailboxes(&json!({ "mailboxes": [] })).stdout.starts_with("No mailbox"));
+        assert!(
+            mailboxes(&json!({ "mailboxes": [] }))
+                .stdout
+                .starts_with("No mailbox")
+        );
     }
 
     #[test]
@@ -411,11 +671,23 @@ mod tests {
         });
         let rendered = search(&value);
         let lines: Vec<&str> = rendered.stdout.lines().collect();
-        assert_eq!(lines[0], "ID  DATE              FROM                       SUBJECT");
-        assert_eq!(lines[1], " 4  2024-03-01 09:30  Alice <alice@example.com>  Plan");
+        assert_eq!(
+            lines[0],
+            "ID  DATE              FROM                       SUBJECT"
+        );
+        assert_eq!(
+            lines[1],
+            " 4  2024-03-01 09:30  Alice <alice@example.com>  Plan"
+        );
         assert_eq!(lines[2], "12                    A <a@x> +2");
-        assert_eq!(lines[3], "Messages 1 to 2 of 31. Use --offset 2 for the next page.");
-        assert_eq!(rendered.stderr, ["warning: unknown_tag: Unknown tag: \"x\""]);
+        assert_eq!(
+            lines[3],
+            "Messages 1 to 2 of 31. Use --offset 2 for the next page."
+        );
+        assert_eq!(
+            rendered.stderr,
+            ["warning: unknown_tag: Unknown tag: \"x\""]
+        );
         let empty = search(&json!({ "total": 0, "offset": 0, "items": [] }));
         assert_eq!(empty.stdout, "No message matches the query.\n");
         let beyond = search(&json!({ "total": 3, "offset": 10, "items": [] }));
@@ -437,13 +709,21 @@ mod tests {
             "text": "Hello\nWorld", "text_source": "plain", "truncated": true, "max_chars": 1000
         });
         let out = message(&value).stdout;
-        assert!(out.starts_with("Id: 3\nDate: 2024-03-01T09:30:00+01:00\nFrom: Alice <alice@example.com>\n"));
+        assert!(out.starts_with(
+            "Id: 3\nDate: 2024-03-01T09:30:00+01:00\nFrom: Alice <alice@example.com>\n"
+        ));
         assert!(out.contains("To: Bob <bob@example.com> and 2 more\n"));
         assert!(out.contains("Labels: Inbox\n"));
         assert!(!out.contains("Cc:"));
-        assert!(out.contains("Attachments:\n  1. plan.pdf (application/pdf, 2.0 KB)\n\nHello\nWorld\n"));
+        assert!(
+            out.contains("Attachments:\n  1. plan.pdf (application/pdf, 2.0 KB)\n\nHello\nWorld\n")
+        );
         assert!(out.ends_with("[The text is truncated at 1000 characters.]\n"));
-        assert!(message(&json!({ "id": 1 })).stdout.contains("(This message has no text.)"));
+        assert!(
+            message(&json!({ "id": 1 }))
+                .stdout
+                .contains("(This message has no text.)")
+        );
     }
 
     #[test]
@@ -464,7 +744,10 @@ mod tests {
     fn labels_tags_and_folders() {
         let out = labels(&json!({ "labels": [{ "name": "Inbox", "count": 12 }, { "name": "Work", "count": 3 }] })).stdout;
         assert_eq!(out, "LABEL  COUNT\nInbox     12\nWork       3\n");
-        assert_eq!(labels(&json!({ "labels": [] })).stdout, "This mailbox has no label.\n");
+        assert_eq!(
+            labels(&json!({ "labels": [] })).stdout,
+            "This mailbox has no label.\n"
+        );
         let out = tags_and_folders(&json!({
             "tags": [{ "id": "t1", "name": "urgent", "color": 0, "count": 2 }],
             "folders": [{ "id": "f1", "name": "Taxes", "count": 5, "query": "subject:tax" }, { "id": "f2", "name": "Kept", "count": 1 }]
@@ -474,6 +757,10 @@ mod tests {
             out,
             "KIND    NAME    COUNT  DETAIL\ntag     urgent      2  color red\nfolder  Taxes       5  query subject:tax\nfolder  Kept        1\n"
         );
-        assert!(tags_and_folders(&json!({ "tags": [], "folders": [] })).stdout.contains("no tag"));
+        assert!(
+            tags_and_folders(&json!({ "tags": [], "folders": [] }))
+                .stdout
+                .contains("no tag")
+        );
     }
 }

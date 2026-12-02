@@ -127,7 +127,7 @@
       "name": "Does search look inside attachments?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "No. Search reads the subject, the addresses, the body and the names of attachments. The content of a PDF, an image or an Office file is not indexed, so use filename: to find an attachment by its name."
+        "text": "Yes. Since version 0.6.0, search reads the text of PDF, Office, OpenDocument, RTF, text, HTML and .eml attachments of up to 20 MiB. Images and scanned pages carry no text, so use filename: to find them by name."
       }
     },
     {
@@ -225,6 +225,8 @@
         <li><a href="../../docs/search/dates-sizes-attachments.html">Dates, sizes and attachments</a></li>
         <li><a href="../../docs/search/labels.html">Gmail labels and system labels</a></li>
         <li><a href="../../docs/search/save-a-search-as-a-folder.html">Save a search as a folder</a></li>
+        <li><a href="../../docs/search/attachments-content.html">Search inside attachments</a></li>
+        <li><a href="../../docs/search/statistics-and-facets.html">Statistics and facets</a></li>
       </ul>
     </div>
     <div class="doc-nav-section">
@@ -243,6 +245,7 @@
         <li><a href="../../docs/reading/attachments.html">Open and save attachments</a></li>
         <li><a href="../../docs/reading/threads.html">Conversations and threads</a></li>
         <li><a href="../../docs/reading/addresses-and-links.html">Copy addresses and open links</a></li>
+        <li><a href="../../docs/reading/similar-messages.html">Similar messages</a></li>
       </ul>
     </div>
     <div class="doc-nav-section">
@@ -342,12 +345,14 @@ when one of them is missing. Use these forms to relax the query:</p>
 <p>Search has no stemming. The query <code>invoice</code> does not find &quot;invoices&quot;, and <code>meet</code> does not find
 &quot;meeting&quot;. Add <code>*</code> to the end of the word to match every word that starts with it.</p>
 <h2 id="does-the-word-appear-where-the-app-looks">Does the word appear where the app looks?</h2>
-<p>Plain words are searched in the subject, the sender and recipient addresses, the body and the names
-of the attachments. Some text is not indexed at all:</p>
+<p>Plain words are searched in the subject, the sender and recipient addresses, the body, the names
+of the attachments and the text of PDF, Office, OpenDocument, RTF, text and HTML attachments. Some text
+is not indexed at all:</p>
 <ul>
-<li>The content of attachments, such as a PDF, a Word file or a spreadsheet, is not searched. Use
-<code>filename:pdf</code> or <code>filename:invoice</code> to find an attachment by its name.</li>
+<li>Attachments larger than 20 MiB, encrypted files and formats such as <code>.doc</code> or <code>.zip</code> keep only
+their name searchable. Use <code>filename:pdf</code> or <code>filename:invoice</code> to find them by name.</li>
 <li>Text inside images, including scanned documents, cannot be searched.</li>
+<li>A mailbox indexed before version 0.6.0 has no attachment text until the app rebuilds its index.</li>
 <li>A field operator restricts the search to one field. The query <code>subject:budget</code> misses a message
 that mentions the budget in its body only.</li>
 </ul>
@@ -465,7 +470,7 @@ The other causes of a short count are covered under <a href="../../docs/troubles
       </details>
       <details>
         <summary>Does search look inside attachments?</summary>
-        <div class="faq-answer"><p>No. Search reads the subject, the addresses, the body and the names of attachments. The content of a PDF, an image or an Office file is not indexed, so use <code>filename:</code> to find an attachment by its name.</p></div>
+        <div class="faq-answer"><p>Yes. Since version 0.6.0, search reads the text of PDF, Office, OpenDocument, RTF, text, HTML and <code>.eml</code> attachments of up to 20 MiB. Images and scanned pages carry no text, so use <code>filename:</code> to find them by name.</p></div>
       </details>
       <details>
         <summary>Is the search case sensitive?</summary>
@@ -515,7 +520,7 @@ The other causes of a short count are covered under <a href="../../docs/troubles
       <li><a href="https://github.com/baptgb/mbox-viewer/blob/main/LICENSE">MIT license</a></li>
       <li><a href="../../fr/docs/troubleshooting/search-finds-nothing.html" hreflang="fr" lang="fr">Version française</a></li>
     </ul>
-    <p>Mbox Viewer <span data-version>0.5.1</span> is free and open source.</p>
+    <p>Mbox Viewer <span data-version>0.6.0</span> is free and open source.</p>
   </div>
 </footer>
 <script src="../../docs/docs.js" defer></script>

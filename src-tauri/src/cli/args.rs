@@ -4,7 +4,13 @@
 
 use std::path::PathBuf;
 
-use crate::index::SortOrder;
+use crate::export::{ExportFormat, MAX_EXPORT_MESSAGES};
+use crate::index::{DEFAULT_STATS_LIMIT, GroupBy, MAX_SIMILAR_LIMIT, MAX_STATS_LIMIT, SortOrder};
+use crate::mcp::export_tool::{Selection, format_of};
+use crate::mcp::insight::{
+    ATTACHMENT_DEFAULT_CHARS, ATTACHMENT_MAX_CHARS, ATTACHMENT_MIN_CHARS, SIMILAR_DEFAULT_LIMIT,
+    group_by_of,
+};
 use crate::mcp::tools::{MAX_QUERY_CHARS, MESSAGE_MAX_CHARS, MESSAGE_MIN_CHARS, SEARCH_MAX_OFFSET};
 
 /// Bounds and default of `--search --limit` (pages above the index cap are fetched in chunks).
@@ -43,6 +49,42 @@ pub enum Command {
     TagsAndFolders {
         mailbox: String,
     },
+    /// `--stats` (v0.6): message counts of a query grouped by `group_by`.
+    Stats {
+        mailbox: String,
+        query: String,
+        group_by: GroupBy,
+        limit: usize,
+    },
+    /// `--similar` (v0.6).
+    Similar {
+        mailbox: String,
+        id: u64,
+        limit: usize,
+    },
+    /// `--attachment-text` (v0.6).
+    AttachmentText {
+        mailbox: String,
+        id: u64,
+        index: usize,
+        max_chars: u64,
+    },
+    /// `--export` (v0.6): the only command that writes, one file into `out`.
+    Export {
+        mailbox: String,
+        selection: Selection,
+        format: ExportFormat,
+        out: PathBuf,
+        file_name: Option<String>,
+        overwrite: bool,
+    },
+    /// `--search-all` (v0.6): one query over every registered mailbox.
+    SearchAll {
+        query: String,
+        limit: usize,
+        offset: usize,
+        sort: SortOrder,
+    },
 }
 
 /// A parsed command line.
@@ -79,9 +121,14 @@ enum Kind {
     Thread,
     Labels,
     TagsAndFolders,
+    Stats,
+    Similar,
+    AttachmentText,
+    Export,
+    SearchAll,
 }
 
-const COMMANDS: [(&str, Kind); 8] = [
+const COMMANDS: [(&str, Kind); 13] = [
     ("--help", Kind::Help),
     ("--version", Kind::Version),
     ("--list-mailboxes", Kind::ListMailboxes),
@@ -90,19 +137,49 @@ const COMMANDS: [(&str, Kind); 8] = [
     ("--thread", Kind::Thread),
     ("--labels", Kind::Labels),
     ("--tags-and-folders", Kind::TagsAndFolders),
+    ("--stats", Kind::Stats),
+    ("--similar", Kind::Similar),
+    ("--attachment-text", Kind::AttachmentText),
+    ("--export", Kind::Export),
+    ("--search-all", Kind::SearchAll),
 ];
 
-/// Options taking a value, with the command they apply to (`None`: every data command).
-const VALUE_OPTIONS: [(&str, Option<Kind>); 5] = [
-    ("--limit", Some(Kind::Search)),
-    ("--offset", Some(Kind::Search)),
-    ("--sort", Some(Kind::Search)),
-    ("--max-chars", Some(Kind::Message)),
-    ("--data-dir", None),
+/// Options taking a value, with the commands they apply to (empty: every data command).
+const VALUE_OPTIONS: [(&str, &[Kind]); 11] = [
+    (
+        "--limit",
+        &[Kind::Search, Kind::Stats, Kind::Similar, Kind::SearchAll],
+    ),
+    ("--offset", &[Kind::Search, Kind::SearchAll]),
+    ("--sort", &[Kind::Search, Kind::SearchAll]),
+    ("--max-chars", &[Kind::Message, Kind::AttachmentText]),
+    ("--group-by", &[Kind::Stats]),
+    ("--query", &[Kind::Export]),
+    ("--ids", &[Kind::Export]),
+    ("--format", &[Kind::Export]),
+    ("--out", &[Kind::Export]),
+    ("--file-name", &[Kind::Export]),
+    ("--data-dir", &[]),
 ];
+
+/// Options without a value, with the commands they apply to (empty: every data command).
+const FLAG_OPTIONS: [(&str, &[Kind]); 2] = [("--json", &[]), ("--overwrite", &[Kind::Export])];
+
+/// `--a`, `--a and --b`, `--a, --b and --c` for the commands `kinds`.
+fn command_list(kinds: &[Kind]) -> String {
+    let names: Vec<&str> = kinds.iter().map(|k| command_name(*k)).collect();
+    match names.split_last() {
+        None => String::new(),
+        Some((last, [])) => (*last).to_string(),
+        Some((last, rest)) => format!("{} and {last}", rest.join(", ")),
+    }
+}
 
 fn command_kind(arg: &str) -> Option<Kind> {
-    COMMANDS.iter().find(|(name, _)| *name == arg).map(|(_, kind)| *kind)
+    COMMANDS
+        .iter()
+        .find(|(name, _)| *name == arg)
+        .map(|(_, kind)| *kind)
 }
 
 fn command_name(kind: Kind) -> &'static str {
@@ -177,8 +254,10 @@ fn shown(arg: &str) -> String {
 
 fn parse_invocation(first: &str, rest: &[String]) -> Result<Invocation, UsageError> {
     let kind = command_kind(first).ok_or_else(|| {
-        if VALUE_OPTIONS.iter().any(|(name, _)| first.split('=').next() == Some(*name))
-            || first == "--json"
+        if VALUE_OPTIONS
+            .iter()
+            .any(|(name, _)| first.split('=').next() == Some(*name))
+            || FLAG_OPTIONS.iter().any(|(name, _)| first == *name)
         {
             usage(format!(
                 "the command must come first, before {} (for example: mbox-viewer \
@@ -190,7 +269,7 @@ fn parse_invocation(first: &str, rest: &[String]) -> Result<Invocation, UsageErr
         }
     })?;
     let mut positionals: Vec<String> = Vec::new();
-    let mut json = false;
+    let mut flags: Vec<&'static str> = Vec::new();
     let mut values: Vec<(&'static str, String)> = Vec::new();
     let mut iter = rest.iter();
     let mut options_ended = false;
@@ -203,11 +282,17 @@ fn parse_invocation(first: &str, rest: &[String]) -> Result<Invocation, UsageErr
             options_ended = true;
             continue;
         }
-        if arg == "--json" {
-            if json {
-                return Err(usage("--json is given twice"));
+        if let Some((flag, applies_to)) = FLAG_OPTIONS.iter().find(|(name, _)| name == arg) {
+            if flags.contains(flag) {
+                return Err(usage(format!("{flag} is given twice")));
             }
-            json = true;
+            if !applies_to.is_empty() && !applies_to.contains(&kind) {
+                return Err(usage(format!(
+                    "{flag} only applies to {}",
+                    command_list(applies_to)
+                )));
+            }
+            flags.push(flag);
             continue;
         }
         let (name, inline) = match arg.split_once('=') {
@@ -238,37 +323,52 @@ fn parse_invocation(first: &str, rest: &[String]) -> Result<Invocation, UsageErr
         if values.iter().any(|(n, _)| n == option) {
             return Err(usage(format!("{option} is given twice")));
         }
-        if let Some(applies_to) = applies_to
-            && *applies_to != kind
-        {
+        if !applies_to.is_empty() && !applies_to.contains(&kind) {
             return Err(usage(format!(
                 "{option} only applies to {}",
-                command_name(*applies_to)
+                command_list(applies_to)
             )));
         }
         values.push((option, value));
     }
+    let json = flags.contains(&"--json");
     if matches!(kind, Kind::Help | Kind::Version) {
-        if json || !values.is_empty() || !positionals.is_empty() {
+        if !flags.is_empty() || !values.is_empty() || !positionals.is_empty() {
             return Err(usage(format!("{} takes no argument", command_name(kind))));
         }
-        let command = if kind == Kind::Help { Command::Help } else { Command::Version };
-        return Ok(Invocation { command, json: false, data_dir: None });
+        let command = if kind == Kind::Help {
+            Command::Help
+        } else {
+            Command::Version
+        };
+        return Ok(Invocation {
+            command,
+            json: false,
+            data_dir: None,
+        });
     }
     let data_dir = take(&values, "--data-dir").map(PathBuf::from);
-    let command = build_command(kind, &positionals, &values)?;
-    Ok(Invocation { command, json, data_dir })
+    let command = build_command(kind, &positionals, &values, &flags)?;
+    Ok(Invocation {
+        command,
+        json,
+        data_dir,
+    })
 }
 
 /// Value of an option given on the command line.
 fn take<'v>(values: &'v [(&'static str, String)], name: &str) -> Option<&'v str> {
-    values.iter().find(|(n, _)| *n == name).map(|(_, v)| v.as_str())
+    values
+        .iter()
+        .find(|(n, _)| *n == name)
+        .map(|(_, v)| v.as_str())
 }
 
 fn build_command(
     kind: Kind,
     positionals: &[String],
     values: &[(&'static str, String)],
+    flags: &[&'static str],
 ) -> Result<Command, UsageError> {
     let take = |name: &str| take(values, name);
     let name = command_name(kind);
@@ -291,36 +391,181 @@ fn build_command(
         }
         Ok(())
     };
+    let query_from = |first: usize| -> Result<String, UsageError> {
+        let query = positionals.get(first..).unwrap_or_default().join(" ");
+        if query.chars().count() > MAX_QUERY_CHARS {
+            return Err(usage(format!(
+                "{name}: the query must have at most {MAX_QUERY_CHARS} characters"
+            )));
+        }
+        Ok(query)
+    };
+    let limit = |min: usize, max: usize, default: usize| -> Result<usize, UsageError> {
+        Ok(number(take("--limit"), "--limit", min as u64, max as u64)?
+            .map_or(default, |n| usize::try_from(n).unwrap_or(default)))
+    };
+    let offset = || -> Result<usize, UsageError> {
+        let max_offset = u64::try_from(SEARCH_MAX_OFFSET).unwrap_or(10_000);
+        Ok(number(take("--offset"), "--offset", 0, max_offset)?
+            .map_or(0, |n| usize::try_from(n).unwrap_or(0)))
+    };
     Ok(match kind {
+        Kind::Stats => {
+            let mailbox = mailbox()?;
+            let query = query_from(1)?;
+            let group_by = match take("--group-by") {
+                Some(value) => group_by_of(value).ok_or_else(|| {
+                    usage(format!(
+                        "--group-by accepts sender, domain, month, label or weekday (got {})",
+                        shown(value)
+                    ))
+                })?,
+                None => {
+                    return Err(usage(
+                        "--stats needs --group-by sender, domain, month, label or weekday",
+                    ));
+                }
+            };
+            let limit = limit(1, MAX_STATS_LIMIT, DEFAULT_STATS_LIMIT)?;
+            Command::Stats {
+                mailbox,
+                query,
+                group_by,
+                limit,
+            }
+        }
+        Kind::Similar => {
+            let mailbox = mailbox()?;
+            let id = message_id(positionals.get(1), name)?;
+            exactly(2, "a mailbox and a message id")?;
+            let default = usize::try_from(SIMILAR_DEFAULT_LIMIT).unwrap_or(10);
+            Command::Similar {
+                mailbox,
+                id,
+                limit: limit(1, MAX_SIMILAR_LIMIT, default)?,
+            }
+        }
+        Kind::AttachmentText => {
+            let mailbox = mailbox()?;
+            let id = message_id(positionals.get(1), name)?;
+            let index = match positionals.get(2) {
+                Some(value) if !value.is_empty() && value.bytes().all(|b| b.is_ascii_digit()) => {
+                    value.parse::<usize>().map_err(|_| {
+                        usage(format!(
+                            "the attachment index is too large (got {})",
+                            shown(value)
+                        ))
+                    })?
+                }
+                Some(value) => {
+                    return Err(usage(format!(
+                        "the attachment index must be a whole number listed by --message (got {})",
+                        shown(value)
+                    )));
+                }
+                None => {
+                    return Err(usage(format!(
+                        "{name} needs an attachment index after the message id (the indexes are \
+                         listed by --message)"
+                    )));
+                }
+            };
+            exactly(3, "a mailbox, a message id and an attachment index")?;
+            let max_chars = number(
+                take("--max-chars"),
+                "--max-chars",
+                ATTACHMENT_MIN_CHARS,
+                ATTACHMENT_MAX_CHARS,
+            )?
+            .unwrap_or(ATTACHMENT_DEFAULT_CHARS);
+            Command::AttachmentText {
+                mailbox,
+                id,
+                index,
+                max_chars,
+            }
+        }
+        Kind::Export => {
+            let mailbox = mailbox()?;
+            exactly(
+                1,
+                "a mailbox only (pass the messages with --query or --ids)",
+            )?;
+            let selection = match (take("--query"), take("--ids")) {
+                (Some(query), None) => {
+                    if query.chars().count() > MAX_QUERY_CHARS {
+                        return Err(usage(format!(
+                            "--query must have at most {MAX_QUERY_CHARS} characters"
+                        )));
+                    }
+                    Selection::Query(query.to_string())
+                }
+                (None, Some(ids)) => Selection::Ids(id_list(ids)?),
+                (Some(_), Some(_)) => {
+                    return Err(usage("--export takes --query or --ids, not both"));
+                }
+                (None, None) => {
+                    return Err(usage(
+                        "--export needs --query \"<query>\" (an empty query selects every message) \
+                         or --ids <id,id,...>",
+                    ));
+                }
+            };
+            let format = match take("--format") {
+                None => ExportFormat::Mbox,
+                Some(value) => format_of(value).ok_or_else(|| {
+                    usage(format!(
+                        "--format accepts mbox or eml_zip (got {})",
+                        shown(value)
+                    ))
+                })?,
+            };
+            let out = match take("--out") {
+                Some(dir) if !dir.is_empty() => PathBuf::from(dir),
+                _ => {
+                    return Err(usage(
+                        "--export needs --out <folder>, the folder to write the file into",
+                    ));
+                }
+            };
+            let file_name = take("--file-name").map(str::to_string);
+            let overwrite = flags.contains(&"--overwrite");
+            Command::Export {
+                mailbox,
+                selection,
+                format,
+                out,
+                file_name,
+                overwrite,
+            }
+        }
+        Kind::SearchAll => {
+            let query = query_from(0)?;
+            let limit = limit(SEARCH_MIN_LIMIT, SEARCH_MAX_LIMIT, SEARCH_DEFAULT_LIMIT)?;
+            let offset = offset()?;
+            Command::SearchAll {
+                query,
+                limit,
+                offset,
+                sort: sort_option(take("--sort"))?,
+            }
+        }
         Kind::ListMailboxes => {
             exactly(0, "no argument")?;
             Command::ListMailboxes
         }
         Kind::Search => {
             let mailbox = mailbox()?;
-            let query = positionals.get(1..).unwrap_or_default().join(" ");
-            if query.chars().count() > MAX_QUERY_CHARS {
-                return Err(usage(format!(
-                    "{name}: the query must have at most {MAX_QUERY_CHARS} characters"
-                )));
+            let query = query_from(1)?;
+            let limit = limit(SEARCH_MIN_LIMIT, SEARCH_MAX_LIMIT, SEARCH_DEFAULT_LIMIT)?;
+            let offset = offset()?;
+            Command::Search {
+                mailbox,
+                query,
+                limit,
+                offset,
+                sort: sort_option(take("--sort"))?,
             }
-            let limit = number(take("--limit"), "--limit", SEARCH_MIN_LIMIT as u64, SEARCH_MAX_LIMIT as u64)?
-                .map_or(SEARCH_DEFAULT_LIMIT, |n| usize::try_from(n).unwrap_or(SEARCH_DEFAULT_LIMIT));
-            let max_offset = u64::try_from(SEARCH_MAX_OFFSET).unwrap_or(10_000);
-            let offset = number(take("--offset"), "--offset", 0, max_offset)?
-                .map_or(0, |n| usize::try_from(n).unwrap_or(0));
-            let sort = match take("--sort") {
-                None | Some("date_desc") => SortOrder::DateDesc,
-                Some("date_asc") => SortOrder::DateAsc,
-                Some("relevance") => SortOrder::Relevance,
-                Some(other) => {
-                    return Err(usage(format!(
-                        "--sort accepts date_desc, date_asc or relevance (got {})",
-                        shown(other)
-                    )));
-                }
-            };
-            Command::Search { mailbox, query, limit, offset, sort }
         }
         Kind::Message | Kind::Thread => {
             let mailbox = mailbox()?;
@@ -329,9 +574,18 @@ fn build_command(
             if kind == Kind::Thread {
                 Command::Thread { mailbox, id }
             } else {
-                let max_chars = number(take("--max-chars"), "--max-chars", MESSAGE_MIN_CHARS, MESSAGE_MAX_CHARS)?
-                    .unwrap_or(MESSAGE_MAX_CHARS);
-                Command::Message { mailbox, id, max_chars }
+                let max_chars = number(
+                    take("--max-chars"),
+                    "--max-chars",
+                    MESSAGE_MIN_CHARS,
+                    MESSAGE_MAX_CHARS,
+                )?
+                .unwrap_or(MESSAGE_MAX_CHARS);
+                Command::Message {
+                    mailbox,
+                    id,
+                    max_chars,
+                }
             }
         }
         Kind::Labels | Kind::TagsAndFolders => {
@@ -348,8 +602,52 @@ fn build_command(
     })
 }
 
+/// `--sort` value.
+fn sort_option(value: Option<&str>) -> Result<SortOrder, UsageError> {
+    match value {
+        None | Some("date_desc") => Ok(SortOrder::DateDesc),
+        Some("date_asc") => Ok(SortOrder::DateAsc),
+        Some("relevance") => Ok(SortOrder::Relevance),
+        Some(other) => Err(usage(format!(
+            "--sort accepts date_desc, date_asc or relevance (got {})",
+            shown(other)
+        ))),
+    }
+}
+
+/// `--ids 3,7,12`: 1 to [`MAX_EXPORT_MESSAGES`] distinct message ids separated by commas.
+fn id_list(value: &str) -> Result<Vec<u64>, UsageError> {
+    let mut ids: Vec<u64> = Vec::new();
+    let mut seen = std::collections::HashSet::new();
+    for part in value.split(',').map(str::trim) {
+        let id = match part.parse::<u64>() {
+            Ok(id) if !part.is_empty() && part.bytes().all(|b| b.is_ascii_digit()) => id,
+            _ => {
+                return Err(usage(format!(
+                    "--ids takes message ids separated by commas, such as 3,7,12 (got {})",
+                    shown(part)
+                )));
+            }
+        };
+        if seen.insert(id) {
+            ids.push(id);
+        }
+    }
+    if ids.len() > MAX_EXPORT_MESSAGES {
+        return Err(usage(format!(
+            "--ids takes at most {MAX_EXPORT_MESSAGES} message ids"
+        )));
+    }
+    Ok(ids)
+}
+
 /// Optional integer option within `min..=max` (decimal digits only).
-fn number(value: Option<&str>, option: &str, min: u64, max: u64) -> Result<Option<u64>, UsageError> {
+fn number(
+    value: Option<&str>,
+    option: &str,
+    min: u64,
+    max: u64,
+) -> Result<Option<u64>, UsageError> {
     let Some(value) = value else {
         return Ok(None);
     };
@@ -443,7 +741,17 @@ mod tests {
             }
         );
         assert_eq!(
-            command(&["--search", "inbox", "--limit", "1000", "--offset=20", "--sort", "relevance", "a", "b"]),
+            command(&[
+                "--search",
+                "inbox",
+                "--limit",
+                "1000",
+                "--offset=20",
+                "--sort",
+                "relevance",
+                "a",
+                "b"
+            ]),
             Command::Search {
                 mailbox: "inbox".into(),
                 query: "a b".into(),
@@ -453,28 +761,51 @@ mod tests {
             }
         );
         // No query: every message. A query starting with a single dash is a negation.
-        let Command::Search { query, .. } = command(&["--search", "inbox"]) else { panic!() };
+        let Command::Search { query, .. } = command(&["--search", "inbox"]) else {
+            panic!()
+        };
         assert_eq!(query, "");
-        let Command::Search { query, .. } = command(&["--search", "inbox", "-is:read"]) else { panic!() };
+        let Command::Search { query, .. } = command(&["--search", "inbox", "-is:read"]) else {
+            panic!()
+        };
         assert_eq!(query, "-is:read");
         // `--` ends the options.
-        let Command::Search { query, .. } = command(&["--search", "inbox", "--", "--json"]) else { panic!() };
+        let Command::Search { query, .. } = command(&["--search", "inbox", "--", "--json"]) else {
+            panic!()
+        };
         assert_eq!(query, "--json");
-        let Command::Search { sort, .. } = command(&["--search", "inbox", "--sort=date_asc"]) else { panic!() };
+        let Command::Search { sort, .. } = command(&["--search", "inbox", "--sort=date_asc"])
+        else {
+            panic!()
+        };
         assert_eq!(sort, SortOrder::DateAsc);
     }
 
     #[test]
     fn numeric_options_are_bounded() {
         for bad in ["0", "1001", "-1", "1.5", "ten", "", "+5"] {
-            assert!(err(&["--search", "inbox", "--limit", bad]).contains("--limit must be"), "{bad}");
+            assert!(
+                err(&["--search", "inbox", "--limit", bad]).contains("--limit must be"),
+                "{bad}"
+            );
         }
         assert!(err(&["--search", "inbox", "--offset", "10001"]).contains("from 0 to 10000"));
-        assert!(err(&["--message", "inbox", "1", "--max-chars", "999"]).contains("from 1000 to 20000"));
-        assert!(err(&["--message", "inbox", "1", "--max-chars", "20001"]).contains("from 1000 to 20000"));
-        let Command::Message { max_chars, .. } = command(&["--message", "inbox", "1"]) else { panic!() };
+        assert!(
+            err(&["--message", "inbox", "1", "--max-chars", "999"]).contains("from 1000 to 20000")
+        );
+        assert!(
+            err(&["--message", "inbox", "1", "--max-chars", "20001"])
+                .contains("from 1000 to 20000")
+        );
+        let Command::Message { max_chars, .. } = command(&["--message", "inbox", "1"]) else {
+            panic!()
+        };
         assert_eq!(max_chars, MESSAGE_MAX_CHARS);
-        let Command::Message { max_chars, .. } = command(&["--message", "inbox", "1", "--max-chars=1000"]) else { panic!() };
+        let Command::Message { max_chars, .. } =
+            command(&["--message", "inbox", "1", "--max-chars=1000"])
+        else {
+            panic!()
+        };
         assert_eq!(max_chars, 1000);
         assert!(err(&["--search", "inbox", "--sort", "size"]).contains("--sort accepts"));
     }
@@ -483,9 +814,19 @@ mod tests {
     fn message_and_thread_need_a_mailbox_and_an_id() {
         assert_eq!(
             command(&["--message", "inbox", "42", "--json"]),
-            Command::Message { mailbox: "inbox".into(), id: 42, max_chars: MESSAGE_MAX_CHARS }
+            Command::Message {
+                mailbox: "inbox".into(),
+                id: 42,
+                max_chars: MESSAGE_MAX_CHARS
+            }
         );
-        assert_eq!(command(&["--thread", "inbox", "7"]), Command::Thread { mailbox: "inbox".into(), id: 7 });
+        assert_eq!(
+            command(&["--thread", "inbox", "7"]),
+            Command::Thread {
+                mailbox: "inbox".into(),
+                id: 7
+            }
+        );
         assert!(err(&["--message"]).contains("needs a mailbox"));
         assert!(err(&["--message", "inbox"]).contains("needs a message id"));
         assert!(err(&["--thread", "inbox", "x"]).contains("whole number"));
@@ -496,10 +837,17 @@ mod tests {
 
     #[test]
     fn labels_and_tags_take_a_mailbox_only() {
-        assert_eq!(command(&["--labels", "inbox"]), Command::Labels { mailbox: "inbox".into() });
+        assert_eq!(
+            command(&["--labels", "inbox"]),
+            Command::Labels {
+                mailbox: "inbox".into()
+            }
+        );
         assert_eq!(
             command(&["--tags-and-folders", "inbox", "--json"]),
-            Command::TagsAndFolders { mailbox: "inbox".into() }
+            Command::TagsAndFolders {
+                mailbox: "inbox".into()
+            }
         );
         assert!(err(&["--labels"]).contains("needs a mailbox"));
         assert!(err(&["--labels", "a", "b"]).contains("b is not expected"));
@@ -516,7 +864,12 @@ mod tests {
         assert!(err(&["--search", "x", "--limit"]).contains("needs a value"));
         assert!(err(&["--list-mailboxes", "--search", "x"]).contains("cannot be combined"));
         assert!(err(&["--labels", "x", "--limit", "5"]).contains("only applies to --search"));
-        assert!(err(&["--search", "x", "--max-chars", "1000"]).contains("only applies to --message"));
+        assert!(
+            err(&["--search", "x", "--max-chars", "1000"]).contains("only applies to --message")
+        );
+        assert!(
+            err(&["--search", "x", "--overwrite"]).contains("--overwrite only applies to --export")
+        );
         // Arguments are shown bounded and without control characters.
         let message = err(&[&format!("--{}\u{1b}[31m", "x".repeat(100))]);
         assert!(!message.contains('\u{1b}'));
@@ -530,31 +883,228 @@ mod tests {
     }
 
     #[test]
+    fn stats_similar_and_attachment_text() {
+        assert_eq!(
+            command(&[
+                "--stats",
+                "inbox",
+                "from:alice",
+                "after:2024/01/01",
+                "--group-by",
+                "month"
+            ]),
+            Command::Stats {
+                mailbox: "inbox".into(),
+                query: "from:alice after:2024/01/01".into(),
+                group_by: GroupBy::Month,
+                limit: DEFAULT_STATS_LIMIT,
+            }
+        );
+        let Command::Stats { limit, query, .. } =
+            command(&["--stats", "inbox", "--group-by=sender", "--limit", "100"])
+        else {
+            panic!()
+        };
+        assert_eq!((limit, query.as_str()), (100, ""));
+        assert!(err(&["--stats", "inbox"]).contains("needs --group-by"));
+        assert!(err(&["--stats", "inbox", "--group-by", "subject"]).contains("--group-by accepts"));
+        assert!(
+            err(&["--stats", "inbox", "--group-by", "label", "--limit", "101"])
+                .contains("from 1 to 100")
+        );
+        assert_eq!(
+            command(&["--similar", "inbox", "4"]),
+            Command::Similar {
+                mailbox: "inbox".into(),
+                id: 4,
+                limit: 10
+            }
+        );
+        assert!(err(&["--similar", "inbox", "4", "--limit", "51"]).contains("from 1 to 50"));
+        assert!(err(&["--similar", "inbox"]).contains("needs a message id"));
+        assert_eq!(
+            command(&[
+                "--attachment-text",
+                "inbox",
+                "4",
+                "1",
+                "--max-chars",
+                "200000"
+            ]),
+            Command::AttachmentText {
+                mailbox: "inbox".into(),
+                id: 4,
+                index: 1,
+                max_chars: 200_000
+            }
+        );
+        let Command::AttachmentText { max_chars, .. } =
+            command(&["--attachment-text", "inbox", "4", "0"])
+        else {
+            panic!()
+        };
+        assert_eq!(max_chars, ATTACHMENT_DEFAULT_CHARS);
+        assert!(err(&["--attachment-text", "inbox", "4"]).contains("needs an attachment index"));
+        assert!(
+            err(&["--attachment-text", "inbox", "4", "x"]).contains("attachment index must be")
+        );
+        assert!(err(&["--attachment-text", "inbox", "4", "0", "9"]).contains("9 is not expected"));
+        assert!(
+            err(&[
+                "--attachment-text",
+                "inbox",
+                "4",
+                "0",
+                "--max-chars",
+                "200001"
+            ])
+            .contains("from 1000 to 200000")
+        );
+    }
+
+    #[test]
+    fn export_and_search_all() {
+        assert_eq!(
+            command(&[
+                "--export",
+                "inbox",
+                "--ids",
+                "3, 7,3",
+                "--out",
+                "/tmp/x",
+                "--format",
+                "eml_zip",
+                "--overwrite"
+            ]),
+            Command::Export {
+                mailbox: "inbox".into(),
+                selection: Selection::Ids(vec![3, 7]),
+                format: ExportFormat::EmlZip,
+                out: PathBuf::from("/tmp/x"),
+                file_name: None,
+                overwrite: true,
+            }
+        );
+        assert_eq!(
+            command(&[
+                "--export",
+                "inbox",
+                "--query=",
+                "--out=/tmp/x",
+                "--file-name",
+                "all"
+            ]),
+            Command::Export {
+                mailbox: "inbox".into(),
+                selection: Selection::Query(String::new()),
+                format: ExportFormat::Mbox,
+                out: PathBuf::from("/tmp/x"),
+                file_name: Some("all".into()),
+                overwrite: false,
+            }
+        );
+        assert!(err(&["--export", "inbox", "--out", "/tmp/x"]).contains("needs --query"));
+        assert!(
+            err(&[
+                "--export", "inbox", "--query", "a", "--ids", "1", "--out", "/tmp/x"
+            ])
+            .contains("not both")
+        );
+        assert!(err(&["--export", "inbox", "--ids", "1"]).contains("needs --out"));
+        assert!(
+            err(&["--export", "inbox", "--ids", "1,,2", "--out", "/tmp/x"])
+                .contains("separated by commas")
+        );
+        assert!(
+            err(&[
+                "--export", "inbox", "--ids", "1", "--out", "/tmp/x", "--format", "pdf"
+            ])
+            .contains("mbox or eml_zip")
+        );
+        assert!(
+            err(&[
+                "--export", "inbox", "extra", "--ids", "1", "--out", "/tmp/x"
+            ])
+            .contains("extra is not expected")
+        );
+        assert!(
+            err(&[
+                "--export",
+                "inbox",
+                "--ids",
+                "1",
+                "--out",
+                "/tmp/x",
+                "--overwrite",
+                "--overwrite"
+            ])
+            .contains("twice")
+        );
+        assert_eq!(
+            command(&[
+                "--search-all",
+                "kayak",
+                "trip",
+                "--sort",
+                "relevance",
+                "--limit",
+                "5"
+            ]),
+            Command::SearchAll {
+                query: "kayak trip".into(),
+                limit: 5,
+                offset: 0,
+                sort: SortOrder::Relevance
+            }
+        );
+        let Command::SearchAll { query, limit, .. } = command(&["--search-all"]) else {
+            panic!()
+        };
+        assert_eq!((query.as_str(), limit), ("", SEARCH_DEFAULT_LIMIT));
+        assert!(
+            err(&["--search-all", "x", "--group-by", "sender"]).contains("only applies to --stats")
+        );
+    }
+
+    #[test]
     fn the_query_shares_the_bound_of_the_mcp_tool() {
         let long = "a".repeat(MAX_QUERY_CHARS + 1);
         assert!(err(&["--search", "inbox", &long]).contains("at most 2000 characters"));
         let words = ["x"; 1001];
         let mut argv = vec!["--search", "inbox"];
         argv.extend(words);
-        assert!(err(&argv).contains("at most 2000 characters"), "joined with spaces: 2001");
+        assert!(
+            err(&argv).contains("at most 2000 characters"),
+            "joined with spaces: 2001"
+        );
         let fits = "é".repeat(MAX_QUERY_CHARS);
-        let Command::Search { query, .. } = command(&["--search", "inbox", &fits]) else { panic!() };
+        let Command::Search { query, .. } = command(&["--search", "inbox", &fits]) else {
+            panic!()
+        };
         assert_eq!(query.chars().count(), MAX_QUERY_CHARS);
     }
 
     fn os(args: &[&str]) -> Vec<std::ffi::OsString> {
-        std::iter::once("mbox-viewer").chain(args.iter().copied()).map(Into::into).collect()
+        std::iter::once("mbox-viewer")
+            .chain(args.iter().copied())
+            .map(Into::into)
+            .collect()
     }
 
     #[test]
     fn process_arguments_dispatch_from_the_first_argument_only() {
         assert_eq!(process_args(os(&[])), ProcessArgs::App);
-        assert_eq!(process_args(os(&["/tmp/a.mbox", "--search"])), ProcessArgs::App);
+        assert_eq!(
+            process_args(os(&["/tmp/a.mbox", "--search"])),
+            ProcessArgs::App
+        );
         assert_eq!(process_args(os(&["-psn_0_1"])), ProcessArgs::App);
         assert_eq!(
             process_args(os(&["--search", "inbox", "x"])),
             ProcessArgs::Command(
-                ["mbox-viewer", "--search", "inbox", "x"].map(String::from).to_vec()
+                ["mbox-viewer", "--search", "inbox", "x"]
+                    .map(String::from)
+                    .to_vec()
             )
         );
     }
@@ -574,10 +1124,20 @@ mod tests {
         // After a command flag, it is an error of that command, not a panic.
         let mut argv = os(&["--search", "inbox"]);
         argv.push(latin1());
-        assert_eq!(process_args(argv), ProcessArgs::NotUnicode { flag: "--search".into() });
+        assert_eq!(
+            process_args(argv),
+            ProcessArgs::NotUnicode {
+                flag: "--search".into()
+            }
+        );
         let mut argv = os(&["--export-mcpb"]);
         argv.push(latin1());
-        assert_eq!(process_args(argv), ProcessArgs::NotUnicode { flag: "--export-mcpb".into() });
+        assert_eq!(
+            process_args(argv),
+            ProcessArgs::NotUnicode {
+                flag: "--export-mcpb".into()
+            }
+        );
     }
 
     #[test]

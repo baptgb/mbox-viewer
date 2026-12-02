@@ -1,6 +1,6 @@
 ---
 title: Référence des outils
-description: Le serveur MCP de Mbox Viewer propose 13 outils. Cette page donne leurs paramètres, leurs limites, leurs codes d'erreur et indique lesquels écrivent.
+description: Le serveur MCP de Mbox Viewer propose 18 outils, 3 prompts et des ressources. Cette page donne leurs paramètres, leurs limites et leurs codes d'erreur.
 section: mcp
 order: 6
 updated: 2026-12-02
@@ -31,9 +31,9 @@ faq:
       jointes.
   - q: Quels outils modifient quelque chose ?
     a: >-
-      Six outils modifient quelque chose. `create_tag`, `set_message_tags`, `create_folder`,
-      `add_to_folder` et `remove_from_folder` modifient les tags et les dossiers, et
-      `save_attachment` écrit un fichier.
+      Sept outils modifient quelque chose. `create_tag`, `set_message_tags`, `create_folder`,
+      `add_to_folder` et `remove_from_folder` modifient les tags et les dossiers. `save_attachment`
+      et `export_messages` écrivent un fichier dans le dossier d'export.
   - q: Pourquoi un outil d'écriture répond-il writes_not_allowed ?
     a: >-
       La case **Autoriser les modifications des tags et des dossiers** est décochée dans les
@@ -45,21 +45,36 @@ faq:
       aucun outil qui supprime un message. Ces opérations se font dans l'application.
   - q: Que sont les ressources mbox:// ?
     a: >-
-      Chaque boîte mail partagée est une ressource nommée `mbox://<mailbox id>`, et chaque message
-      se lit en texte brut à l'adresse `mbox://<mailbox id>/messages/<id>`. Les ressources
+      Chaque boîte mail partagée est une ressource nommée `mbox://<mailbox id>`. Ses tags et ses
+      dossiers se trouvent à `mbox://<mailbox id>/tags` et `mbox://<mailbox id>/folders`, et chaque
+      message se lit en texte brut à l'adresse `mbox://<mailbox id>/messages/<id>`. Les ressources
       appliquent les mêmes contrôles d'autorisation que les outils.
   - q: Combien d'appels peuvent tourner en même temps ?
     a: >-
       Deux appels tournent en même temps dans un processus serveur. Chaque client démarre son
       propre processus.
+  - q: L'agent peut-il chercher dans toutes mes boîtes mail en un appel ?
+    a: >-
+      Oui. `search_all_mailboxes` lance une requête sur toutes les boîtes mail partagées et fusionne
+      les résultats. Chaque résultat porte l'identifiant de sa boîte mail, et les boîtes non
+      partagées ne sont jamais parcourues.
+  - q: L'agent peut-il lire le texte d'une pièce jointe PDF ?
+    a: >-
+      Oui. `get_attachment_text` extrait le texte d'une pièce jointe PDF, Office, OpenDocument, RTF,
+      texte ou HTML au moment où l'agent l'appelle. Il ne renvoie jamais les octets du fichier.
+  - q: Quels prompts le serveur propose-t-il ?
+    a: >-
+      Il propose `summarize_thread`, `find_messages_about` et `who_writes_about`. Un client qui gère
+      les prompts MCP les liste dans son menu, et Claude Code les propose comme commandes slash.
 ---
 
-Le serveur MCP de Mbox Viewer propose 13 outils. Sept lisent les données des boîtes mail
+Le serveur MCP de Mbox Viewer propose 18 outils. Onze lisent les données des boîtes mail
 partagées. Cinq modifient les tags et les dossiers virtuels et demandent
-**Autoriser les modifications des tags et des dossiers**. Le dernier, `save_attachment`, écrit un
-fichier et demande un dossier d'export. Tous les outils sauf `list_mailboxes` prennent un
-paramètre `mailbox`, qui est l'identifiant de 16 caractères hexadécimaux que renvoie
-`list_mailboxes`.
+**Autoriser les modifications des tags et des dossiers**. Les deux derniers, `save_attachment` et
+`export_messages`, écrivent un fichier et demandent un dossier d'export. Tous les outils sauf
+`list_mailboxes` et `search_all_mailboxes` prennent un paramètre `mailbox`, qui est l'identifiant
+de 16 caractères hexadécimaux que renvoie `list_mailboxes`. Le serveur propose aussi 3 prompts et
+plusieurs ressources, décrits à la fin de cette page.
 
 ## Quels sont les outils ?
 
@@ -72,12 +87,17 @@ paramètre `mailbox`, qui est l'identifiant de 16 caractères hexadécimaux que 
 | `list_labels` | Liste les libellés Gmail d'une boîte mail avec leur nombre de messages. | Lecture |
 | `list_tags_and_folders` | Liste les tags et les dossiers virtuels d'une boîte mail avec leurs effectifs. | Lecture |
 | `suggest_senders` | Propose jusqu'à 10 adresses d'expéditeurs qui commencent par un préfixe et place les plus fréquentes en tête. | Lecture |
+| `get_attachment_text` | Donne le texte extrait d'une pièce jointe d'un message. | Lecture |
+| `get_statistics` | Donne le nombre de messages d'une requête par expéditeur, domaine, mois, libellé ou jour de la semaine. | Lecture |
+| `search_similar` | Trouve les messages les plus proches d'un message, d'après les mots de son objet, de son corps, des noms de ses pièces jointes et de leur texte. | Lecture |
+| `search_all_mailboxes` | Cherche dans toutes les boîtes mail partagées avec une seule requête et fusionne les résultats. | Lecture |
 | `create_tag` | Crée un tag, ou renvoie le tag existant avec `created: false`. | Écriture |
 | `set_message_tags` | Ajoute des tags à des messages ou les leur retire. | Écriture |
 | `create_folder` | Crée un dossier virtuel, ou renvoie le dossier existant avec `created: false`. | Écriture |
 | `add_to_folder` | Ajoute des messages à un dossier virtuel. | Écriture |
 | `remove_from_folder` | Retire des messages d'un dossier virtuel. | Écriture |
 | `save_attachment` | Enregistre une pièce jointe dans le dossier d'export et renvoie le chemin écrit. | Export |
+| `export_messages` | Écrit un ensemble de messages dans le dossier d'export, en un seul fichier `.mbox` ou en un zip de fichiers `.eml`. | Export |
 
 ## Quels paramètres prend chaque outil ?
 
@@ -94,12 +114,17 @@ répond `invalid_argument`.
 | `list_labels` | `mailbox` | Aucun |
 | `list_tags_and_folders` | `mailbox` | Aucun |
 | `suggest_senders` | `mailbox` | `prefix` (200 caractères au plus, vide pour les expéditeurs les plus fréquents) |
+| `get_attachment_text` | `mailbox`, `id`, `attachment_index` (fourni par `get_message`) | `max_chars` (de 1 000 à 200 000, 20 000 par défaut, borné) |
+| `get_statistics` | `mailbox`, `group_by` (`sender`, `domain`, `month`, `label` ou `weekday`) | `query` (vide pour tous les messages), `limit` (de 1 à 100, 20 par défaut, borné) |
+| `search_similar` | `mailbox`, `id` | `limit` (de 1 à 50, 10 par défaut, borné) |
+| `search_all_mailboxes` | Aucun | `query` (2 000 caractères au plus, vide pour tous les messages), `limit` (de 1 à 50, 20 par défaut, borné), `offset` (de 0 à 10 000), `sort` (`date_desc` par défaut, `date_asc` ou `relevance`) |
 | `create_tag` | `mailbox`, `name` (60 caractères au plus, sans guillemets) | `color` (de 0 à 15 ou un nom de couleur, 0 par défaut) |
 | `set_message_tags` | `mailbox`, `ids` (de 1 à 200 identifiants de messages) | `add` et `remove` (20 noms ou identifiants de tags au plus pour chacun, au moins l'un des deux) |
 | `create_folder` | `mailbox`, `name` (60 caractères au plus, sans guillemets) | `query` (la recherche d'origine du dossier) |
 | `add_to_folder` | `mailbox`, `folder` (nom ou identifiant), `ids` (de 1 à 200) | Aucun |
 | `remove_from_folder` | `mailbox`, `folder` (nom ou identifiant), `ids` (de 1 à 200) | Aucun |
 | `save_attachment` | `mailbox`, `id`, `attachment_index` (fourni par `get_message`) | `file_name` (un nom simple de 255 caractères au plus), `overwrite` (`false` par défaut) |
+| `export_messages` | `mailbox`, et `ids` (10 000 au plus) ou `query` | `format` (`mbox` par défaut, ou `eml_zip`), `file_name` (un nom simple de 255 caractères au plus, `<nom de la boîte> export.mbox` ou `.zip` par défaut), `overwrite` (`false` par défaut) |
 
 Les 16 noms de couleur de `create_tag` sont red, orange, amber, yellow, lime, green, emerald, teal,
 cyan, sky, blue, indigo, violet, purple, pink et rose. Ils suivent l'ordre de la palette de 0 à 15.
@@ -116,7 +141,7 @@ Chaque réponse est un seul bloc de JSON compact. Les champs vides n'y figurent 
 | Outil | Principaux champs de la réponse |
 |---|---|
 | `list_mailboxes` | `mailboxes` avec `id`, `name`, `path`, `status`, `message_count`, `date_min`, `date_max` et `labels`, plus un `hint` quand aucune boîte mail n'est partagée |
-| `search_messages` | `total`, `offset`, `limit`, `next_offset` (null à la fin) et `items` avec `id`, `date`, `from`, `to`, `subject`, `snippet`, `has_attachment`, `labels`, `tags`, `folders` et `flags` |
+| `search_messages` | `total`, `offset`, `limit`, `next_offset` (null à la fin) et `items` avec `id`, `date`, `from`, `to`, `subject`, `snippet`, `has_attachment`, `labels`, `tags`, `folders` et `flags`, plus `attachment_match: true` quand seul le texte d'une pièce jointe correspond |
 | `get_message` | Les en-têtes, `message_id`, `attachments` (index, nom de fichier, type et taille), `text`, `text_source` (`plain` ou `html`), `truncated`, `max_chars` et `flags` |
 | `get_thread` | `thread_id`, `total`, `limit`, `omitted` et `messages`, chacun avec son résumé et son texte |
 | `list_labels` | `labels` avec `name` et `count` |
@@ -125,6 +150,11 @@ Chaque réponse est un seul bloc de JSON compact. Les champs vides n'y figurent 
 | `create_tag`, `create_folder` | Le tag ou le dossier, et `created` |
 | `set_message_tags`, `add_to_folder`, `remove_from_folder` | `updated` (le nombre de messages trouvés) et `unknown_ids` |
 | `save_attachment` | `path`, `file_name` et `size` |
+| `get_attachment_text` | `id`, `attachment_index`, `filename`, `mime`, `size`, `format`, `status` (`text`, `no_text` ou `unsupported`), `text`, `truncated`, `max_chars`, un `hint` quand il n'y a pas de texte, et `flags` |
+| `get_statistics` | `group_by`, `total`, `limit`, `distinct` (le nombre de groupes avant la limite), `missing` (les messages sans valeur pour le regroupement) et `buckets`, chacun avec `key` et `count` |
+| `search_similar` | `id`, `limit` et `items`, avec les mêmes champs que les éléments de `search_messages` |
+| `search_all_mailboxes` | Les mêmes champs que `search_messages`, et chaque élément porte en plus l'identifiant `mailbox` de sa boîte. `mailboxes` liste les boîtes parcourues avec `id` et `name`, et `skipped` liste les boîtes partagées qui ne sont pas prêtes avec `id`, `name` et `status` |
+| `export_messages` | `path`, `file_name`, `format`, `messages` (le nombre écrit), `size`, et `unknown_ids` quand certains identifiants n'existent pas |
 
 Une boîte mail a l'un des cinq états suivants.
 
@@ -152,7 +182,12 @@ Le serveur borne chaque réponse pour garder le contexte de l'agent léger.
 | Adresses par liste | 50, avec un compteur `from_more` ou `to_more` au-delà |
 | Libellés par message | 100, avec un compteur `labels_more` au-delà |
 | Messages par appel d'écriture | 200 |
-| Réponse entière | 120 000 caractères, avec `truncated: true` au-delà |
+| Texte d'une pièce jointe | 20 000 caractères par défaut et 200 000 au maximum, avec `truncated: true` au-delà |
+| Groupes de statistiques | 20 par défaut, 100 au maximum |
+| Messages similaires | 10 par défaut, 50 au maximum |
+| Messages par export | 10 000, et 2 Gio de messages au total |
+| Fichiers écrits par une session | 4 Gio au total pour `save_attachment` et `export_messages`, et jamais plus de la moitié de l'espace libre du disque |
+| Réponse entière | 120 000 caractères, avec `truncated: true` au-delà, sauf `get_attachment_text`, qui peut renvoyer jusqu'à 200 000 caractères de texte |
 | Appels simultanés | 2 par processus serveur |
 
 ## Que signifient les indicateurs ?
@@ -161,6 +196,7 @@ Le serveur borne chaque réponse pour garder le contexte de l'agent léger.
 |---|---|
 | `invisible_chars_removed` | Le serveur a retiré des caractères invisibles ou bidirectionnels du message. |
 | `hidden_html_suspected` | Le HTML contient du texte caché, par exemple avec `display:none`, une police minuscule ou un texte de la couleur du fond. |
+| `hidden_text_suspected` | Renvoyé par `get_attachment_text` : le document contient du texte que son lecteur ne voit pas. Le texte Word marqué masqué et le texte OpenDocument en `display: none` sont exclus de `text`. Le texte blanc ou minuscule, et le texte PDF tracé invisible, restent dans `text`. Un PDF numérisé avec une couche de texte issue de la reconnaissance de caractères lève aussi ce drapeau. |
 | `alternative_mismatch` | La version texte brut diffère du HTML que vous voyez dans l'application. Le champ `text` vient alors du HTML et `text_source` vaut `html`. |
 
 ## Que signifient les codes d'erreur ?
@@ -179,6 +215,44 @@ Une réponse d'erreur commence par un code stable, suivi d'une phrase et de l'é
 | `invalid_argument` | Un paramètre manque, a le mauvais type ou sort de sa plage. | Le message nomme le paramètre et la plage autorisée. |
 | `internal` | Le serveur n'a pas pu terminer l'appel. | Réessayez une fois, puis consultez le journal du serveur. |
 
+## Comment fonctionnent les nouveaux outils ?
+
+La version 0.6.0 a ajouté cinq outils. Ils travaillent sur le même index que l'application et
+n'utilisent ni modèle ni connexion réseau.
+
+- `get_attachment_text` extrait le texte d'une pièce jointe PDF, Word, PowerPoint, Excel,
+  OpenDocument, RTF, texte brut, CSV, Markdown, HTML ou `.eml` au moment où l'agent l'appelle. Il
+  utilise le même lecteur que l'indexation. Prenez l'`attachment_index` dans la liste
+  `attachments` de `get_message`. Le champ `status` est `unsupported` quand l'application ne lit
+  pas ce format ou quand un fichier PDF, Office ou OpenDocument dépasse 20 Mio. Un fichier sans texte, comme
+  une page scannée, donne `no_text`. L'outil lit les 20 premiers Mio d'un fichier texte plus gros
+  et indique `truncated: true`. La page [Chercher dans les pièces jointes](/docs/search/attachments-content)
+  liste les formats.
+- `get_statistics` compte les messages qui correspondent à `query` et les regroupe selon
+  `group_by`. Les groupes les plus gros arrivent en tête. Les mois suivent au contraire l'ordre du
+  calendrier et couvrent les mois les plus récents qui ont des messages. Les mois s'écrivent
+  `YYYY-MM`, les jours vont de `1` pour lundi à `7` pour dimanche, et les deux sont comptés dans le fuseau horaire de l'ordinateur, comme `after:` et `before:`.
+  Le domaine est la partie de l'adresse de l'expéditeur après le @. La page
+  [Statistiques et facettes](/docs/search/statistics-and-facets) montre les mêmes comptes dans
+  l'application.
+- `search_similar` choisit les mots marquants d'un message, dans son objet, son corps, les noms de
+  ses pièces jointes et leur texte, et renvoie les messages qui en partagent le plus. Il écarte le message lui-même, les autres messages de sa conversation et
+  chaque copie qui porte le même Message-ID.
+- `search_all_mailboxes` lance une requête sur chaque boîte mail partagée et prête, et fusionne
+  les résultats par date (du plus récent au plus ancien par défaut) ou par pertinence. Chaque
+  élément porte l'identifiant `mailbox` à passer à `get_message`. La pagination s'arrête à 10 000
+  résultats et `next_offset` vaut null au-delà.
+- `export_messages` écrit un ensemble de messages dans le dossier d'export. Passez leurs `ids`, ou
+  une `query` pour exporter tous les messages qui y correspondent. Le format `mbox` écrit un seul
+  fichier `.mbox` avec les octets d'origine de chaque message (mboxrd, avec une ligne `From `
+  avant chaque message). Le format `eml_zip` écrit un seul fichier zip qui contient un fichier
+  `.eml` par message. Chaque nom a la forme `<id>-<subject>.eml`, où l'objet est débarrassé des
+  caractères dangereux, et chaque fichier porte la date de son message. Un appel exporte 10 000 messages et 2 Gio au plus. Le fichier n'apparaît
+  qu'une fois complet, et un fichier existant n'est remplacé qu'avec `overwrite: true`. Le serveur
+  n'écrit jamais par-dessus le fichier d'une boîte mail ouverte dans Mbox Viewer, partagée ou non,
+  même avec `overwrite: true`, et il refuse tout export quand le dossier d'export se trouve dans un
+  dossier de messages que l'application a ouvert. `save_attachment` suit la même règle.
+
 ## Quelles ressources le serveur expose-t-il ?
 
 Certains clients lisent les ressources MCP en plus des outils.
@@ -186,8 +260,26 @@ Certains clients lisent les ressources MCP en plus des outils.
 | Ressource | Contenu |
 |---|---|
 | `mbox://<mailbox id>` | Une boîte mail partagée, en JSON, avec les mêmes champs qu'un élément de `list_mailboxes` |
+| `mbox://<mailbox id>/tags` | Les tags de la boîte mail avec leur identifiant, leur nom, leur couleur et leur nombre de messages, en JSON |
+| `mbox://<mailbox id>/folders` | Les dossiers virtuels de la boîte mail avec leur identifiant, leur nom, leur nombre de messages et leur requête, en JSON |
 | `mbox://<mailbox id>/messages/<id>` | Un message en texte brut, entre des marqueurs de contenu non fiable |
 
 Les ressources appliquent les mêmes contrôles d'autorisation et le même nettoyage que les outils,
 et le journal d'audit les consigne. Une boîte mail partagée plus tard n'apparaît dans la liste des
 ressources qu'après un redémarrage du client, alors que les outils la voient tout de suite.
+
+## Quels prompts le serveur propose-t-il ?
+
+Un prompt est une demande toute prête que le client complète et envoie au modèle. Le modèle
+appelle ensuite les outils ci-dessus pour y répondre. Les clients qui gèrent les prompts MCP les
+listent dans un menu. Claude Code en fait des commandes slash, dont
+`/mcp__mbox-viewer__summarize_thread` est un exemple.
+
+| Prompt | Arguments | Ce qu'il demande au modèle |
+|---|---|---|
+| `summarize_thread` | `mailbox`, `id` | Lire la conversation de ce message avec `get_thread` et la résumer. |
+| `find_messages_about` | `topic` | Chercher le sujet dans les boîtes mail partagées et lister les messages trouvés. |
+| `who_writes_about` | `topic` | Trouver qui écrit sur le sujet en appelant `get_statistics` groupé par expéditeur. |
+
+Un prompt ne fait que formuler la demande. Les outils qu'il déclenche appliquent les mêmes
+autorisations que n'importe quel autre appel, et le journal d'audit consigne chacun d'eux.

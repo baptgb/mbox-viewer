@@ -110,12 +110,26 @@ pub fn content_key(parsed: &ParsedMessage) -> String {
         hasher.update(&(bytes.len() as u64).to_le_bytes());
         hasher.update(bytes);
     };
-    field(b'd', parsed.date_raw.as_deref().unwrap_or_default().trim().as_bytes());
-    field(b's', parsed.subject.as_deref().unwrap_or_default().as_bytes());
+    field(
+        b'd',
+        parsed
+            .date_raw
+            .as_deref()
+            .unwrap_or_default()
+            .trim()
+            .as_bytes(),
+    );
+    field(
+        b's',
+        parsed.subject.as_deref().unwrap_or_default().as_bytes(),
+    );
     for (tag, list) in [(b'f', &parsed.from), (b't', &parsed.to), (b'c', &parsed.cc)] {
         for address in list {
             field(tag, address.name.as_deref().unwrap_or_default().as_bytes());
-            field(tag, address.address.as_deref().unwrap_or_default().as_bytes());
+            field(
+                tag,
+                address.address.as_deref().unwrap_or_default().as_bytes(),
+            );
         }
     }
     for (tag, body) in [(b'x', &parsed.text_body), (b'h', &parsed.html_body)] {
@@ -124,7 +138,14 @@ pub fn content_key(parsed: &ParsedMessage) -> String {
         field(tag, &stripped);
     }
     for attachment in &parsed.attachments {
-        field(b'a', attachment.filename.as_deref().unwrap_or_default().as_bytes());
+        field(
+            b'a',
+            attachment
+                .filename
+                .as_deref()
+                .unwrap_or_default()
+                .as_bytes(),
+        );
         field(b'm', attachment.mime_type.as_bytes());
         field(b'z', &attachment.size.to_le_bytes());
     }
@@ -1173,7 +1194,12 @@ impl AnnotationStore {
         self.transact(|s| s.update_tag_locked(tag_id, name, color))
     }
 
-    fn update_tag_locked(&mut self, tag_id: &str, name: Option<&str>, color: Option<u8>) -> Result<()> {
+    fn update_tag_locked(
+        &mut self,
+        tag_id: &str,
+        name: Option<&str>,
+        color: Option<u8>,
+    ) -> Result<()> {
         let index = self.tag_index(tag_id)?;
         let name = name.map(validate_name).transpose()?;
         let color = color.map(validate_color).transpose()?;
@@ -1278,7 +1304,12 @@ impl AnnotationStore {
         self.transact(|s| s.set_tags_locked(keys, add, remove))
     }
 
-    fn set_tags_locked(&mut self, keys: &[String], add: &[String], remove: &[String]) -> Result<Vec<String>> {
+    fn set_tags_locked(
+        &mut self,
+        keys: &[String],
+        add: &[String],
+        remove: &[String],
+    ) -> Result<Vec<String>> {
         for tag in add.iter().chain(remove) {
             self.tag_index(tag)?;
         }
@@ -1403,6 +1434,8 @@ mod tests {
             size: 0,
             tag_ids: vec!["stale".into()],
             folder_ids: vec!["stale".into()],
+            matched_in: Vec::new(),
+            attachment_match: false,
         }
     }
 
@@ -1491,7 +1524,11 @@ mod tests {
         let mut s = store(&dir);
         assert_eq!(
             coded(s.create_tag("  ", 0).expect_err("empty")),
-            ("name_empty".into(), json!({}), "The name cannot be empty".into())
+            (
+                "name_empty".into(),
+                json!({}),
+                "The name cannot be empty".into()
+            )
         );
         assert_eq!(
             coded(s.create_tag(&"x".repeat(61), 0).expect_err("long")),
@@ -1544,7 +1581,10 @@ mod tests {
             )
         );
         assert_eq!(
-            coded(s.update_tag("t-nope", None, Some(1)).expect_err("unknown tag")),
+            coded(
+                s.update_tag("t-nope", None, Some(1))
+                    .expect_err("unknown tag")
+            ),
             (
                 "tag_not_found".into(),
                 json!({ "id": "t-nope" }),
@@ -1601,11 +1641,18 @@ mod tests {
         let mut s = store(&dir);
         let t = s.create_tag("Processed", 0).expect("tag");
         let docs = s.create_folder("Docs", None).expect("docs");
-        let todo = s.create_folder("To do", Some("-tag:Processed from:x")).expect("todo");
+        let todo = s
+            .create_folder("To do", Some("-tag:Processed from:x"))
+            .expect("todo");
         let mixed = s
-            .create_folder("Mixed", Some("(tag:\"processed\" OR folder:Docs) subject:\"tag:Processed\""))
+            .create_folder(
+                "Mixed",
+                Some("(tag:\"processed\" OR folder:Docs) subject:\"tag:Processed\""),
+            )
             .expect("mixed");
-        let other = s.create_folder("Other", Some("tag:Processing")).expect("other");
+        let other = s
+            .create_folder("Other", Some("tag:Processing"))
+            .expect("other");
         let query_of = |s: &AnnotationStore, id: &str| {
             s.data()
                 .folders
@@ -1615,7 +1662,10 @@ mod tests {
         };
 
         s.update_tag(&t, None, Some(3)).expect("colour only");
-        assert_eq!(query_of(&s, &todo).as_deref(), Some("-tag:Processed from:x"));
+        assert_eq!(
+            query_of(&s, &todo).as_deref(),
+            Some("-tag:Processed from:x")
+        );
         s.update_tag(&t, Some("Done"), None).expect("rename tag");
         assert_eq!(query_of(&s, &todo).as_deref(), Some("-tag:\"Done\" from:x"));
         assert_eq!(
@@ -1625,7 +1675,8 @@ mod tests {
         assert_eq!(query_of(&s, &other).as_deref(), Some("tag:Processing"));
         assert_eq!(query_of(&s, &docs), None);
 
-        s.rename_folder(&docs, "Documents 2026").expect("rename folder");
+        s.rename_folder(&docs, "Documents 2026")
+            .expect("rename folder");
         assert_eq!(
             query_of(&s, &mixed).as_deref(),
             Some("(tag:\"Done\" OR folder:\"Documents 2026\") subject:\"tag:Processed\"")
@@ -1852,7 +1903,10 @@ mod tests {
         let warnings = s.resolve_query(&mut root);
         assert_eq!(
             warnings,
-            vec![Warning::new(WarningCode::UnknownTag, [("name", "Unknown".to_string())])]
+            vec![Warning::new(
+                WarningCode::UnknownTag,
+                [("name", "Unknown".to_string())]
+            )]
         );
         assert_eq!(warnings[0].message, "Unknown tag: \"Unknown\"");
         assert_eq!(
@@ -1862,7 +1916,10 @@ mod tests {
         let mut folder = Node::Folder("Nowhere".into());
         assert_eq!(
             s.resolve_query(&mut folder),
-            vec![Warning::new(WarningCode::UnknownFolder, [("name", "Nowhere".to_string())])]
+            vec![Warning::new(
+                WarningCode::UnknownFolder,
+                [("name", "Nowhere".to_string())]
+            )]
         );
         assert_eq!(folder, Node::IdSet(Vec::new()));
         let mut plain = crate::query::parse("from:alice").root;
@@ -1926,7 +1983,10 @@ mod tests {
         let s = AnnotationStore::load(path);
         let data = s.data();
         assert_eq!(data.tags.len(), 2);
-        assert_eq!(data.tags[0].color, 0, "colour outside the palette brought back to 0");
+        assert_eq!(
+            data.tags[0].color, 0,
+            "colour outside the palette brought back to 0"
+        );
         assert_eq!(data.messages["mid:x"].tags, keys(&["t_b", "t_a"]));
         assert!(data.messages["mid:x"].folders.is_empty());
         assert!(!data.messages.contains_key("mid:y"));
@@ -1981,9 +2041,15 @@ mod tests {
         let before = identity(s.path());
         s.set_tags(&keys(&["mid:a"]), std::slice::from_ref(&t), &[])
             .expect("already tagged");
-        s.add_to_folder(&f, &keys(&["mid:a"])).expect("already in the folder");
-        s.remove_from_folder(&f, &keys(&["mid:zz"])).expect("absent");
-        assert_eq!(identity(s.path()), before, "no write for an assignment without effect");
+        s.add_to_folder(&f, &keys(&["mid:a"]))
+            .expect("already in the folder");
+        s.remove_from_folder(&f, &keys(&["mid:zz"]))
+            .expect("absent");
+        assert_eq!(
+            identity(s.path()),
+            before,
+            "no write for an assignment without effect"
+        );
     }
 
     #[cfg(unix)]
@@ -2002,9 +2068,15 @@ mod tests {
         std::fs::set_permissions(&parent, std::fs::Permissions::from_mode(0o555)).expect("chmod");
         let writable = std::fs::File::create(parent.join("probe")).is_ok();
         if !writable {
-            assert!(s.set_tags(&keys(&["mid:a", "mid:new"]), &[], std::slice::from_ref(&t)).is_err());
+            assert!(
+                s.set_tags(&keys(&["mid:a", "mid:new"]), &[], std::slice::from_ref(&t))
+                    .is_err()
+            );
             assert!(s.add_to_folder(&f, &keys(&["mid:b", "mid:c"])).is_err());
-            assert!(s.remove_from_folder(&f, &keys(&["mid:b"])).is_ok(), "no effect: no write");
+            assert!(
+                s.remove_from_folder(&f, &keys(&["mid:b"])).is_ok(),
+                "no effect: no write"
+            );
             assert!(s.create_tag("U", 2).is_err());
             assert!(s.update_tag(&t, Some("Renamed"), Some(4)).is_err());
             assert!(s.create_folder("G", Some("tag:T")).is_err());
@@ -2063,7 +2135,10 @@ mod tests {
         assert_eq!(key(Some("<Ab@X>")), "mid:<ab@x>");
         // Without a usable Message-ID: content key, whatever the reason.
         let content = content_key(&parsed(None, "S", "body"));
-        assert!(content.starts_with("h:") && content.len() == 34, "{content}");
+        assert!(
+            content.starts_with("h:") && content.len() == 34,
+            "{content}"
+        );
         assert!(content[2..].bytes().all(|b| b.is_ascii_hexdigit()));
         let huge = "a".repeat(MAX_MESSAGE_ID_KEY_BYTES + 1);
         for absent in [None, Some(""), Some("   "), Some(huge.as_str())] {
@@ -2127,14 +2202,22 @@ mod tests {
         let f = s.create_folder("F", None).expect("f");
         s.set_tags(&keys(&["seq:1"]), std::slice::from_ref(&t2), &[])
             .expect("seq1");
-        s.add_to_folder(&f, &keys(&["seq:1", "seq:7"])).expect("seq");
+        s.add_to_folder(&f, &keys(&["seq:1", "seq:7"]))
+            .expect("seq");
         s.set_tags(&keys(&["h:aa"]), std::slice::from_ref(&t1), &[])
             .expect("h");
-        s.set_tags(&keys(&["seq:x", "mid:seq:3"]), std::slice::from_ref(&t1), &[])
-            .expect("others");
+        s.set_tags(
+            &keys(&["seq:x", "mid:seq:3"]),
+            std::slice::from_ref(&t1),
+            &[],
+        )
+        .expect("others");
         let mut legacy = s.legacy_position_keys();
         legacy.sort();
-        assert_eq!(legacy, vec![("seq:1".to_string(), 1), ("seq:7".to_string(), 7)]);
+        assert_eq!(
+            legacy,
+            vec![("seq:1".to_string(), 1), ("seq:7".to_string(), 7)]
+        );
         s.set_resolution(vec![(1, "seq:1".into())]);
         s.rename_keys(&[
             ("seq:1".into(), "h:aa".into()),
@@ -2162,7 +2245,9 @@ mod tests {
         let t = app.create_tag("Work", 1).expect("app tag");
         // The agent's in-memory copy is stale: its write reloads the file first.
         let f = agent.create_folder("Invoices", None).expect("agent folder");
-        agent.set_tags(&keys(&["mid:a"]), std::slice::from_ref(&t), &[]).expect("agent tags");
+        agent
+            .set_tags(&keys(&["mid:a"]), std::slice::from_ref(&t), &[])
+            .expect("agent tags");
         let on = on_disk(&app);
         assert_eq!(on["tags"].as_array().map(Vec::len), Some(1));
         assert_eq!(on["folders"].as_array().map(Vec::len), Some(1));
@@ -2215,7 +2300,11 @@ mod tests {
             .filter_map(|e| e.ok())
             .map(|e| e.file_name().to_string_lossy().into_owned())
             .collect();
-        assert_eq!(names, vec!["0123456789abcdef.json".to_string()], "no backup made");
+        assert_eq!(
+            names,
+            vec!["0123456789abcdef.json".to_string()],
+            "no backup made"
+        );
         // Legacy keys stay untouched.
         std::fs::write(&path, br#"{"version":1,"tags":[{"id":"t_a","name":"A","color":0}],"messages":{"seq:4":{"tags":["t_a"]}}}"#)
             .expect("write");
@@ -2260,8 +2349,14 @@ mod tests {
         let t = s.create_tag("Work", 0).expect("tag");
         let f = s.create_folder("Inbox zero", None).expect("folder");
         assert_eq!(s.tag_by_ref(&t).map(|x| x.name.as_str()), Some("Work"));
-        assert_eq!(s.tag_by_ref("WORK").map(|x| x.id.as_str()), Some(t.as_str()));
-        assert_eq!(s.folder_by_ref("inbox ZERO").map(|x| x.id.as_str()), Some(f.as_str()));
+        assert_eq!(
+            s.tag_by_ref("WORK").map(|x| x.id.as_str()),
+            Some(t.as_str())
+        );
+        assert_eq!(
+            s.folder_by_ref("inbox ZERO").map(|x| x.id.as_str()),
+            Some(f.as_str())
+        );
         assert!(s.tag_by_ref("nope").is_none());
         // Nested mutators inside one transaction do not deadlock on the lock.
         s.transact(|s| {

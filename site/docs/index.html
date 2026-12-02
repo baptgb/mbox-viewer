@@ -150,6 +150,20 @@
     },
     {
       "@type": "TechArticle",
+      "headline": "Search inside attachments",
+      "description": "Mbox Viewer 0.6.0 indexes the text found in PDF, Office, OpenDocument, RTF, text and HTML attachments, and the attachment operator searches it.",
+      "url": "https://baptgb.github.io/mbox-viewer/docs/search/attachments-content.html",
+      "dateModified": "2026-12-02"
+    },
+    {
+      "@type": "TechArticle",
+      "headline": "Statistics and facets",
+      "description": "The facets panel counts the senders, months and labels of a search, and a click narrows it. AI agents get the same counts with get_statistics.",
+      "url": "https://baptgb.github.io/mbox-viewer/docs/search/statistics-and-facets.html",
+      "dateModified": "2026-12-02"
+    },
+    {
+      "@type": "TechArticle",
       "headline": "Tag messages",
       "description": "Tag messages in Mbox Viewer with a name and one of 16 colors, then find them with tag:\"Name\". The mbox file is never modified.",
       "url": "https://baptgb.github.io/mbox-viewer/docs/sort-and-classify/tags.html",
@@ -206,6 +220,13 @@
     },
     {
       "@type": "TechArticle",
+      "headline": "Similar messages",
+      "description": "The reading pane of Mbox Viewer lists messages similar to the one you read, found from the words of its subject, body and attachments.",
+      "url": "https://baptgb.github.io/mbox-viewer/docs/reading/similar-messages.html",
+      "dateModified": "2026-12-02"
+    },
+    {
+      "@type": "TechArticle",
       "headline": "What the MCP server does",
       "description": "Mbox Viewer includes a local MCP server that lets Claude Desktop, Claude Code, Cursor or another AI agent search the mailboxes you choose.",
       "url": "https://baptgb.github.io/mbox-viewer/docs/mcp/overview.html",
@@ -235,14 +256,14 @@
     {
       "@type": "TechArticle",
       "headline": "Permissions and the security model",
-      "description": "The MCP server shares only the mailboxes you tick, stays read-only unless you allow changes and saves attachments only into one folder you choose.",
+      "description": "The MCP server shares only the mailboxes you tick, stays read-only unless you allow changes and writes files only into one folder you choose.",
       "url": "https://baptgb.github.io/mbox-viewer/docs/mcp/permissions.html",
       "dateModified": "2026-12-02"
     },
     {
       "@type": "TechArticle",
       "headline": "Tools reference",
-      "description": "The Mbox Viewer MCP server provides 13 tools. Seven read, five change tags and folders, and one saves attachments. This page gives their parameters and limits.",
+      "description": "The Mbox Viewer MCP server provides 18 tools, 3 prompts and resources. This page gives their parameters, answers, limits and error codes.",
       "url": "https://baptgb.github.io/mbox-viewer/docs/mcp/tools.html",
       "dateModified": "2026-12-02"
     },
@@ -312,7 +333,7 @@
     {
       "@type": "TechArticle",
       "headline": "Limits and known issues",
-      "description": "Mbox Viewer 0.5.1 parses the first 64 MiB of a message and adds up to 500,000 results to a folder. This page lists every limit and the known issues.",
+      "description": "Mbox Viewer 0.6.0 parses the first 64 MiB of a message and reads attachments up to 20 MiB. This page lists every limit and the known issues.",
       "url": "https://baptgb.github.io/mbox-viewer/docs/about/limits.html",
       "dateModified": "2026-12-02"
     },
@@ -333,7 +354,7 @@
     {
       "@type": "TechArticle",
       "headline": "Command line",
-      "description": "List and search the mailboxes indexed by Mbox Viewer from a terminal, read a message or a thread and print JSON. This page documents every flag and exit code.",
+      "description": "Search, count and export the mailboxes indexed by Mbox Viewer from a terminal, and print JSON. This page documents every flag and exit code.",
       "url": "https://baptgb.github.io/mbox-viewer/docs/about/command-line.html",
       "dateModified": "2026-12-02"
     }
@@ -412,6 +433,8 @@
         <li><a href="../docs/search/dates-sizes-attachments.html">Dates, sizes and attachments</a></li>
         <li><a href="../docs/search/labels.html">Gmail labels and system labels</a></li>
         <li><a href="../docs/search/save-a-search-as-a-folder.html">Save a search as a folder</a></li>
+        <li><a href="../docs/search/attachments-content.html">Search inside attachments</a></li>
+        <li><a href="../docs/search/statistics-and-facets.html">Statistics and facets</a></li>
       </ul>
     </div>
     <div class="doc-nav-section">
@@ -430,6 +453,7 @@
         <li><a href="../docs/reading/attachments.html">Open and save attachments</a></li>
         <li><a href="../docs/reading/threads.html">Conversations and threads</a></li>
         <li><a href="../docs/reading/addresses-and-links.html">Copy addresses and open links</a></li>
+        <li><a href="../docs/reading/similar-messages.html">Similar messages</a></li>
       </ul>
     </div>
     <div class="doc-nav-section">
@@ -501,6 +525,8 @@
           <li><a href="../docs/search/dates-sizes-attachments.html">Dates, sizes and attachments</a><p>Mbox Viewer filters messages by date, age, size and attachment. This page gives the formats and units that each of these operators accepts.</p></li>
           <li><a href="../docs/search/labels.html">Gmail labels and system labels</a><p>Search the Gmail labels kept in a Google Takeout mbox with label:, is: and in:, and filter by label from the Labels section of the sidebar.</p></li>
           <li><a href="../docs/search/save-a-search-as-a-folder.html">Save a search as a folder</a><p>Save the results of a search to a virtual folder with Save to folder. One search adds up to 500,000 messages, and the folder keeps its query.</p></li>
+          <li><a href="../docs/search/attachments-content.html">Search inside attachments</a><p>Mbox Viewer 0.6.0 indexes the text found in PDF, Office, OpenDocument, RTF, text and HTML attachments, and the attachment operator searches it.</p></li>
+          <li><a href="../docs/search/statistics-and-facets.html">Statistics and facets</a><p>The facets panel counts the senders, months and labels of a search, and a click narrows it. AI agents get the same counts with get_statistics.</p></li>
         </ul>
       </section>
       <section class="doc-hub-section" aria-labelledby="sort-and-classify">
@@ -521,6 +547,7 @@
           <li><a href="../docs/reading/attachments.html">Open and save attachments</a><p>Open or save the attachments of a message in Mbox Viewer, find messages by file name, and learn which file types the app refuses to open.</p></li>
           <li><a href="../docs/reading/threads.html">Conversations and threads</a><p>Mbox Viewer groups messages into conversations from their headers and lists them under the body. The thread: operator finds every message of one thread.</p></li>
           <li><a href="../docs/reading/addresses-and-links.html">Copy addresses and open links</a><p>Copy an email address from a message or the list in Mbox Viewer, and learn which links open in your browser and which ones the app ignores.</p></li>
+          <li><a href="../docs/reading/similar-messages.html">Similar messages</a><p>The reading pane of Mbox Viewer lists messages similar to the one you read, found from the words of its subject, body and attachments.</p></li>
         </ul>
       </section>
       <section class="doc-hub-section" aria-labelledby="mcp">
@@ -531,8 +558,8 @@
           <li><a href="../docs/mcp/claude-desktop.html">Set up Claude Desktop</a><p>Connect Claude Desktop to Mbox Viewer in three steps. Export the .mcpb extension from Settings, install it with a double-click and paste the token.</p></li>
           <li><a href="../docs/mcp/claude-code.html">Set up Claude Code</a><p>Connect Claude Code to Mbox Viewer with one claude mcp add command copied from Settings, then check the connection with /mcp.</p></li>
           <li><a href="../docs/mcp/other-clients.html">Set up Cursor and other clients</a><p>Connect Cursor or any stdio MCP client to Mbox Viewer with the executable path, the --mcp argument and the MBOX_VIEWER_MCP_TOKEN variable.</p></li>
-          <li><a href="../docs/mcp/permissions.html">Permissions and the security model</a><p>The MCP server shares only the mailboxes you tick, stays read-only unless you allow changes and saves attachments only into one folder you choose.</p></li>
-          <li><a href="../docs/mcp/tools.html">Tools reference</a><p>The Mbox Viewer MCP server provides 13 tools. Seven read, five change tags and folders, and one saves attachments. This page gives their parameters and limits.</p></li>
+          <li><a href="../docs/mcp/permissions.html">Permissions and the security model</a><p>The MCP server shares only the mailboxes you tick, stays read-only unless you allow changes and writes files only into one folder you choose.</p></li>
+          <li><a href="../docs/mcp/tools.html">Tools reference</a><p>The Mbox Viewer MCP server provides 18 tools, 3 prompts and resources. This page gives their parameters, answers, limits and error codes.</p></li>
           <li><a href="../docs/mcp/audit-log.html">Audit log</a><p>Mbox Viewer records every MCP request in mcp-audit.jsonl with the tool, mailbox, arguments and result. The log never holds message content.</p></li>
         </ul>
       </section>
@@ -560,10 +587,10 @@
         <p>These pages describe privacy, known limits, the changelog and the command line. They also explain how to build the app from source.</p>
         <ul class="doc-cards">
           <li><a href="../docs/about/privacy.html">Privacy and offline use</a><p>Mbox Viewer works offline and keeps your mail on your computer. See what it stores, what it blocks and what an AI agent can read.</p></li>
-          <li><a href="../docs/about/limits.html">Limits and known issues</a><p>Mbox Viewer 0.5.1 parses the first 64 MiB of a message and adds up to 500,000 results to a folder. This page lists every limit and the known issues.</p></li>
+          <li><a href="../docs/about/limits.html">Limits and known issues</a><p>Mbox Viewer 0.6.0 parses the first 64 MiB of a message and reads attachments up to 20 MiB. This page lists every limit and the known issues.</p></li>
           <li><a href="../docs/about/changelog.html">Changelog and releases</a><p>Find the changelog and the installers of Mbox Viewer, see what each version changed, and install a new version without losing your tags.</p></li>
           <li><a href="../docs/about/build-from-source.html">Build from source</a><p>Build Mbox Viewer from its source code with Node 22, Rust and Tauri 2, run the tests, and produce the macOS, Windows and Linux installers.</p></li>
-          <li><a href="../docs/about/command-line.html">Command line</a><p>List and search the mailboxes indexed by Mbox Viewer from a terminal, read a message or a thread and print JSON. This page documents every flag and exit code.</p></li>
+          <li><a href="../docs/about/command-line.html">Command line</a><p>Search, count and export the mailboxes indexed by Mbox Viewer from a terminal, and print JSON. This page documents every flag and exit code.</p></li>
         </ul>
       </section>
     </article>
@@ -579,7 +606,7 @@
       <li><a href="https://github.com/baptgb/mbox-viewer/blob/main/LICENSE">MIT license</a></li>
       <li><a href="../fr/docs/" hreflang="fr" lang="fr">Version française</a></li>
     </ul>
-    <p>Mbox Viewer <span data-version>0.5.1</span> is free and open source.</p>
+    <p>Mbox Viewer <span data-version>0.6.0</span> is free and open source.</p>
   </div>
 </footer>
 <script src="../docs/docs.js" defer></script>

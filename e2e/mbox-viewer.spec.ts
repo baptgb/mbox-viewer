@@ -916,3 +916,49 @@ test.describe("MCP server settings", () => {
     await expect(page.getByTestId("settings-button")).toBeFocused();
   });
 });
+
+test.describe("Facets, attachment text and similar messages (v0.6)", () => {
+  test("open the facets panel, click a sender: chip and narrowed count, then remove the chip", async ({ page }) => {
+    await gotoApp(page);
+    await page.getByTestId("facets-toggle").click();
+    const panel = page.getByTestId("facets-panel");
+    await expect(panel.getByRole("heading", { name: "Top senders" })).toBeVisible();
+    await expect(panel.getByTestId("facet-month").first()).toBeVisible();
+    await expect(panel.getByTestId("facet-label").first()).toBeVisible();
+
+    const sender = panel.getByTestId("facet-sender").first();
+    const address = (await sender.locator(".facet-name").textContent()) ?? "";
+    const count = Number(await sender.locator(".facet-count").textContent());
+    expect(count).toBeGreaterThan(0);
+    expect(count).toBeLessThan(TOTAL);
+    await sender.click();
+
+    await expect(page.getByTestId("search-input")).toHaveValue(`from:"${address}"`);
+    await expect(page.getByTestId("result-count")).toHaveText(count === 1 ? "1 result" : `${count} results`);
+    await expect(rows(page)).toHaveCount(count);
+    const chip = page.getByTestId("facet-chip");
+    await expect(chip).toHaveText(`From: ${address}`);
+    await expect(panel.getByTestId("facet-sender")).toHaveCount(1);
+    await expect(panel.getByTestId("facet-sender")).toHaveAttribute("aria-pressed", "true");
+
+    await chip.getByRole("button", { name: `Remove the filter ${address}` }).click();
+    await expect(page.getByTestId("result-count")).toHaveText(`${TOTAL} messages`);
+    await expect(page.getByTestId("facet-chip")).toHaveCount(0);
+  });
+
+  test("a word found only in an attachment flags the row; the reading pane lists similar messages", async ({ page }) => {
+    await gotoApp(page);
+    await search(page, "percentile");
+    await expect(page.getByTestId("result-count")).toHaveText("1 result");
+    const row = rows(page).first();
+    await expect(row.getByTestId("attachment-match")).toHaveText("In attachment");
+    await row.click();
+    await expect(page.getByTestId("reader-attachment-match")).toBeVisible();
+    const similar = page.getByTestId("similar-messages");
+    await expect(similar.getByRole("heading", { name: "Similar messages" })).toBeVisible();
+    const item = similar.getByTestId("similar-item").first();
+    const subject = (await item.locator(".thread-preview").textContent()) ?? "";
+    await item.click();
+    await expect(page.getByTestId("message-view").getByRole("heading", { level: 1 })).toHaveText(subject);
+  });
+});

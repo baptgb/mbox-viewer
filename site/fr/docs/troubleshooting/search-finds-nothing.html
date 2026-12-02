@@ -127,7 +127,7 @@
       "name": "La recherche lit-elle le contenu des pièces jointes ?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Non. La recherche lit l'objet, les adresses, le corps et les noms des pièces jointes. Le contenu d'un PDF, d'une image ou d'un fichier Office n'est pas indexé. Utilisez filename: pour trouver une pièce jointe par son nom."
+        "text": "Oui. Depuis la version 0.6.0, la recherche lit le texte des pièces jointes PDF, Office, OpenDocument, RTF, texte, HTML et .eml de 20 Mio au plus. Les images et les pages scannées n'ont pas de texte : utilisez filename: pour les trouver par leur nom."
       }
     },
     {
@@ -225,6 +225,8 @@
         <li><a href="../../../fr/docs/search/dates-sizes-attachments.html">Dates, tailles et pièces jointes</a></li>
         <li><a href="../../../fr/docs/search/labels.html">Libellés Gmail et libellés système</a></li>
         <li><a href="../../../fr/docs/search/save-a-search-as-a-folder.html">Enregistrer une recherche dans un dossier</a></li>
+        <li><a href="../../../fr/docs/search/attachments-content.html">Chercher dans les pièces jointes</a></li>
+        <li><a href="../../../fr/docs/search/statistics-and-facets.html">Statistiques et facettes</a></li>
       </ul>
     </div>
     <div class="doc-nav-section">
@@ -243,6 +245,7 @@
         <li><a href="../../../fr/docs/reading/attachments.html">Pièces jointes</a></li>
         <li><a href="../../../fr/docs/reading/threads.html">Conversations et fils de discussion</a></li>
         <li><a href="../../../fr/docs/reading/addresses-and-links.html">Copier les adresses et ouvrir les liens</a></li>
+        <li><a href="../../../fr/docs/reading/similar-messages.html">Messages similaires</a></li>
       </ul>
     </div>
     <div class="doc-nav-section">
@@ -349,11 +352,14 @@ et <code>réunion</code> ne trouve pas « réunions ». Ajoutez <code>*</code>
 commencent ainsi.</p>
 <h2 id="le-mot-se-trouve-t-il-la-ou-l-application-cherche">Le mot se trouve-t-il là où l&#39;application cherche ?</h2>
 <p>Les mots simples sont cherchés dans l&#39;objet, les adresses de l&#39;expéditeur et des destinataires, le
-corps et les noms des pièces jointes. Une partie du texte n&#39;est pas indexée du tout :</p>
+corps, les noms des pièces jointes et le texte des pièces jointes PDF, Office, OpenDocument, RTF, texte
+et HTML. Une partie du texte n&#39;est pas indexée du tout :</p>
 <ul>
-<li>Le contenu des pièces jointes n&#39;est pas cherché, qu&#39;il s&#39;agisse d&#39;un PDF, d&#39;un fichier Word ou
-d&#39;un tableur. Utilisez <code>filename:pdf</code> ou <code>filename:facture</code> pour trouver une pièce jointe par son
-nom.</li>
+<li>Les pièces jointes de plus de 20 Mio, les fichiers chiffrés et les formats comme <code>.doc</code> ou <code>.zip</code>
+ne sont trouvables que par leur nom. Utilisez <code>filename:pdf</code> ou <code>filename:facture</code> pour les
+chercher.</li>
+<li>Une boîte mail indexée avant la version 0.6.0 n&#39;a pas de texte de pièce jointe tant que
+l&#39;application n&#39;a pas reconstruit son index.</li>
 <li>Le texte contenu dans une image, y compris un document scanné, ne peut pas être cherché.</li>
 <li>Un opérateur de champ limite la recherche à ce champ. La requête <code>subject:budget</code> manque un
 message qui ne parle du budget que dans son corps.</li>
@@ -477,7 +483,7 @@ ignorés.</p>
       </details>
       <details>
         <summary>La recherche lit-elle le contenu des pièces jointes ?</summary>
-        <div class="faq-answer"><p>Non. La recherche lit l&#39;objet, les adresses, le corps et les noms des pièces jointes. Le contenu d&#39;un PDF, d&#39;une image ou d&#39;un fichier Office n&#39;est pas indexé. Utilisez <code>filename:</code> pour trouver une pièce jointe par son nom.</p></div>
+        <div class="faq-answer"><p>Oui. Depuis la version 0.6.0, la recherche lit le texte des pièces jointes PDF, Office, OpenDocument, RTF, texte, HTML et <code>.eml</code> de 20 Mio au plus. Les images et les pages scannées n&#39;ont pas de texte : utilisez <code>filename:</code> pour les trouver par leur nom.</p></div>
       </details>
       <details>
         <summary>La recherche tient-elle compte des majuscules ?</summary>
@@ -527,7 +533,7 @@ ignorés.</p>
       <li><a href="https://github.com/baptgb/mbox-viewer/blob/main/LICENSE">Licence MIT</a></li>
       <li><a href="../../../docs/troubleshooting/search-finds-nothing.html" hreflang="en" lang="en">English version</a></li>
     </ul>
-    <p>Mbox Viewer <span data-version>0.5.1</span> est gratuit et open source.</p>
+    <p>Mbox Viewer <span data-version>0.6.0</span> est gratuit et open source.</p>
   </div>
 </footer>
 <script src="../../../docs/docs.js" defer></script>

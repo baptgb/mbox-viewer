@@ -1,6 +1,6 @@
 ---
 title: Autorisations et modèle de sécurité
-description: Le serveur MCP ne partage que les boîtes mail cochées, reste en lecture seule sauf autorisation et n'enregistre de pièces jointes que dans un dossier choisi.
+description: Le serveur MCP ne partage que les boîtes mail cochées, reste en lecture seule sauf autorisation et n'écrit de fichiers que dans un dossier choisi.
 section: mcp
 order: 5
 updated: 2026-12-02
@@ -43,6 +43,11 @@ faq:
       un dossier caché de votre dossier personnel. Elle refuse aussi les dossiers de démarrage de
       session ainsi que les dossiers de données et de journaux de l'application. Le dossier choisi
       doit exister.
+  - q: L'agent peut-il exporter mes messages ?
+    a: >-
+      Seulement dans le dossier d'export que vous avez choisi. `export_messages` y écrit un fichier
+      `.mbox` ou un zip de fichiers `.eml`, et répond `export_dir_not_set` quand aucun dossier n'est
+      défini. Un export contient 10 000 messages et 2 Gio au plus.
   - q: Quelles pièces jointes l'agent ne peut-il pas enregistrer ?
     a: >-
       L'agent ne peut pas enregistrer de fichier exécutable, de fichier `.plist`, de fichier caché,
@@ -66,7 +71,8 @@ Le serveur MCP ne donne à un agent que l'accès que vous accordez dans les Para
 éteint par défaut et ne partage que les boîtes mail que vous cochez. Il reste en lecture seule
 tant que vous n'autorisez pas les modifications des tags et des dossiers. Il n'enregistre de
 pièces jointes que dans un seul dossier, que vous choisissez. Chaque autorisation s'applique dès
-la requête suivante de l'agent, et chaque requête est consignée dans un journal d'audit.
+la requête suivante de l'agent, et chaque requête est consignée dans un journal d'audit. Le même
+dossier reçoit les messages que l'agent exporte avec `export_messages`.
 
 ## Quelles autorisations puis-je régler ?
 
@@ -77,7 +83,7 @@ Toutes se trouvent dans la section **Serveur MCP (agents IA)** des Paramètres.
 | **Activer le serveur MCP** | Décoché | Chaque appel d'outil répond `mcp_disabled` et les listes de ressources sont vides. |
 | **Boîtes mail visibles par l'agent** | Aucune cochée | Une boîte mail non cochée répond `mailbox_not_allowed`. |
 | **Autoriser les modifications des tags et des dossiers** | Décoché | Les cinq outils qui modifient les tags et les dossiers répondent `writes_not_allowed`. |
-| **Dossier d'export des pièces jointes** | Aucun | `save_attachment` répond `export_dir_not_set`. |
+| **Dossier d'export des pièces jointes** | Aucun | `save_attachment` et `export_messages` répondent `export_dir_not_set`. |
 
 <!-- screenshot: settings-mcp-fr.png -->
 
@@ -95,7 +101,7 @@ garde aucun cache.
   l'appel suivant.
 - Une lecture déjà en cours au moment où vous retirez l'accès va tout de même jusqu'au bout.
 - Les outils qui modifient les tags et les dossiers vérifient de nouveau les autorisations juste
-  avant d'écrire. `save_attachment` fait de même avant d'écrire le fichier.
+  avant d'écrire. `save_attachment` et `export_messages` font de même avant d'écrire le fichier.
 - La première installation d'un client et un nouveau jeton demandent de redémarrer le client.
 - Une boîte mail nouvellement partagée est tout de suite accessible aux outils. Elle n'apparaît
   dans la liste des ressources du client qu'après un redémarrage de celui-ci.
@@ -130,6 +136,14 @@ quand une boîte mail en compte déjà 500 au total.
 L'application et le serveur se relaient sur le fichier des tags et des dossiers grâce à un verrou.
 Les modifications de l'agent apparaissent donc dans l'application sans redémarrage.
 
+## Que peut lire l'agent en plus des messages ?
+
+Les outils de lecture fonctionnent sur chaque boîte mail cochée et ne demandent aucun autre
+réglage. Depuis la version 0.6.0, ils comprennent `get_attachment_text`, qui renvoie le texte que
+l'application a extrait d'une pièce jointe, et `search_all_mailboxes`, qui cherche dans toutes les
+boîtes cochées à la fois. Une boîte mail non cochée n'apparaît jamais dans les résultats de
+`search_all_mailboxes`. `get_statistics` et `search_similar` lisent le même index qu'une recherche.
+
 ## Comment le dossier d'export est-il protégé ?
 
 Vous choisissez le dossier avec **Choisir…** et vous le retirez avec **Effacer**. L'application
@@ -148,9 +162,25 @@ fichiers `.plist`, les noms cachés, `desktop.ini` et `autorun.inf`. Il refuse a
 de plus de 256 Mio. Le fichier enregistré porte la marque d'un fichier téléchargé, et le système
 le traite comme n'importe quel téléchargement.
 
+## Comment export_messages écrit-il son fichier ?
+
+`export_messages` utilise le même dossier d'export et les mêmes contrôles que `save_attachment`.
+Il ne demande aucune autre autorisation, et **Autoriser les modifications des tags et des
+dossiers** ne le concerne pas.
+
+- Il écrit un seul fichier directement dans le dossier d'export, soit un fichier `.mbox`, soit un
+  fichier `.zip` de messages `.eml`. Le serveur nettoie le nom donné dans `file_name` comme celui
+  d'une pièce jointe.
+- Un fichier existant n'est remplacé que si l'agent passe `overwrite: true`.
+- Le fichier est écrit sous un nom temporaire puis renommé une fois complet. Un export à moitié
+  écrit n'apparaît donc jamais sous le nom final.
+- Un appel exporte 10 000 messages et 2 Gio de messages au plus.
+- Il ne modifie jamais le fichier `.mbox`, les tags ou les dossiers.
+
 > Attention : l'agent peut enregistrer dans ce dossier toute pièce jointe qu'il lit, y compris
-> celle qu'un e-mail malveillant lui réclame. Évitez un dossier qui ouvre, exécute ou synchronise
-> automatiquement les fichiers.
+> celle qu'un e-mail malveillant lui réclame, et il peut y exporter les messages de toutes les
+> boîtes que vous partagez. Évitez un dossier qui ouvre, exécute ou synchronise automatiquement
+> les fichiers.
 
 ## Comment le serveur gère-t-il l'injection de prompt ?
 

@@ -49,7 +49,11 @@ pub fn data_dir_in(data_local: Option<PathBuf>) -> Option<PathBuf> {
 }
 
 /// App logs directory of `os`, from the home directory and the base folder `data_local`.
-pub fn logs_dir_in(os: HostOs, home: Option<PathBuf>, data_local: Option<PathBuf>) -> Option<PathBuf> {
+pub fn logs_dir_in(
+    os: HostOs,
+    home: Option<PathBuf>,
+    data_local: Option<PathBuf>,
+) -> Option<PathBuf> {
     match os {
         HostOs::MacOs => home.map(|home| home.join("Library/Logs").join(IDENTIFIER)),
         HostOs::Windows | HostOs::Linux => data_dir_in(data_local).map(|dir| dir.join("logs")),
@@ -122,13 +126,19 @@ mod tests {
         #[cfg(target_os = "macos")]
         assert_eq!(
             logs,
-            dirs::home_dir().expect("home").join("Library/Logs").join(IDENTIFIER)
+            dirs::home_dir()
+                .expect("home")
+                .join("Library/Logs")
+                .join(IDENTIFIER)
         );
         #[cfg(not(target_os = "macos"))]
         assert_eq!(logs, data.join("logs"));
         let overridden = Dirs::resolve(Some(Path::new("/tmp/x"))).expect("dirs");
         assert_eq!(overridden.logs, Path::new("/tmp/x").join("logs"));
-        assert_eq!(overridden.audit_file(), Path::new("/tmp/x").join("logs").join(AUDIT_FILE));
+        assert_eq!(
+            overridden.audit_file(),
+            Path::new("/tmp/x").join("logs").join(AUDIT_FILE)
+        );
     }
 
     #[test]
@@ -148,10 +158,15 @@ mod tests {
         let home = PathBuf::from("/home/ana");
         let xdg = home.join(".local/share");
         let data = data_dir_in(Some(xdg.clone())).expect("data");
-        assert_eq!(data, PathBuf::from("/home/ana/.local/share/com.mboxviewer.viewer"));
+        assert_eq!(
+            data,
+            PathBuf::from("/home/ana/.local/share/com.mboxviewer.viewer")
+        );
         assert_eq!(
             logs_dir_in(HostOs::Linux, Some(home.clone()), Some(xdg.clone())),
-            Some(PathBuf::from("/home/ana/.local/share/com.mboxviewer.viewer/logs"))
+            Some(PathBuf::from(
+                "/home/ana/.local/share/com.mboxviewer.viewer/logs"
+            ))
         );
         // A custom XDG_DATA_HOME moves both, the home directory plays no part.
         let custom = PathBuf::from("/data/xdg");
@@ -160,8 +175,14 @@ mod tests {
             Some(custom.join(IDENTIFIER).join("logs"))
         );
         assert_eq!(
-            logs_dir_in(HostOs::MacOs, Some(PathBuf::from("/Users/ana")), Some(xdg.clone())),
-            Some(PathBuf::from("/Users/ana/Library/Logs/com.mboxviewer.viewer"))
+            logs_dir_in(
+                HostOs::MacOs,
+                Some(PathBuf::from("/Users/ana")),
+                Some(xdg.clone())
+            ),
+            Some(PathBuf::from(
+                "/Users/ana/Library/Logs/com.mboxviewer.viewer"
+            ))
         );
         let local = PathBuf::from(r"C:\Users\ana\AppData\Local");
         assert_eq!(

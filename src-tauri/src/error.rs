@@ -77,7 +77,10 @@ struct ErrorDto<'a> {
 static NO_PARAMS: Params = Params::new();
 
 impl Serialize for AppError {
-    fn serialize<S: serde::Serializer>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error> {
+    fn serialize<S: serde::Serializer>(
+        &self,
+        serializer: S,
+    ) -> std::result::Result<S::Ok, S::Error> {
         let (code, params) = match self {
             AppError::Coded { code, params } => (Some(code.as_str()), params),
             _ => (None, &NO_PARAMS),
@@ -149,7 +152,10 @@ mod tests {
     fn mailbox_not_ready_keeps_the_index_kind() {
         let e = AppError::coded(
             ErrorCode::MailboxNotReady,
-            [("name", "inbox".to_string()), ("status", "indexing".to_string())],
+            [
+                ("name", "inbox".to_string()),
+                ("status", "indexing".to_string()),
+            ],
         );
         assert_eq!(e.kind(), "index");
         assert_eq!(e.to_string(), "mailbox \"inbox\" is not ready (indexing)");
@@ -168,7 +174,10 @@ mod tests {
     fn folder_cap_params_are_plain_digits() {
         let e = AppError::coded(
             ErrorCode::FolderCap,
-            [("count", "612345".to_string()), ("max", "500000".to_string())],
+            [
+                ("count", "612345".to_string()),
+                ("max", "500000".to_string()),
+            ],
         );
         assert_eq!(
             serde_json::to_value(&e).expect("json"),

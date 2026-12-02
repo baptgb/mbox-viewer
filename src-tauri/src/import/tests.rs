@@ -35,9 +35,14 @@ fn import(files: &[SourceFile]) -> (Vec<Vec<u8>>, ImportOutcome) {
 }
 
 fn source(path: &Path) -> Vec<SourceFile> {
-    list_source(path, message_kind(path).unwrap_or(MailboxKind::Eml), &[], &never())
-        .expect("list")
-        .files
+    list_source(
+        path,
+        message_kind(path).unwrap_or(MailboxKind::Eml),
+        &[],
+        &never(),
+    )
+    .expect("list")
+    .files
 }
 
 fn names(files: &[SourceFile], root: &Path) -> Vec<String> {
@@ -80,23 +85,35 @@ fn kinds_follow_the_extension_or_the_directory() {
             (Ok(kind), Some(expected)) => assert_eq!(kind, expected, "{name}"),
             (Err(e), None) => {
                 assert_eq!(e.code(), Some(ErrorCode::UnsupportedFile), "{name}");
-                assert_eq!(e.to_string(), crate::messages::ErrorCode::UnsupportedFile
-                    .render(&crate::messages::params([("extension", "pdf".to_string())])));
+                assert_eq!(
+                    e.to_string(),
+                    crate::messages::ErrorCode::UnsupportedFile
+                        .render(&crate::messages::params([("extension", "pdf".to_string())]))
+                );
             }
             (other, _) => panic!("{name}: {other:?}"),
         }
     }
     assert_eq!(detect_kind(tmp.path()).expect("dir"), MailboxKind::Folder);
-    assert!(matches!(detect_kind(&tmp.path().join("absent.eml")), Err(AppError::Io(_))));
+    assert!(matches!(
+        detect_kind(&tmp.path().join("absent.eml")),
+        Err(AppError::Io(_))
+    ));
 }
 
 #[test]
 fn message_detection_tolerates_bom_crlf_and_an_envelope() {
     assert!(looks_like_message(b"From: a@b.c\nSubject: x\n\nbody"));
-    assert!(looks_like_message(b"\xEF\xBB\xBFReturn-Path: <a@b.c>\r\nFrom: a@b.c\r\n"));
-    assert!(looks_like_message(b"From a@b.c Mon Jan  1 10:00:00 2024\nFrom: a@b.c\n"));
+    assert!(looks_like_message(
+        b"\xEF\xBB\xBFReturn-Path: <a@b.c>\r\nFrom: a@b.c\r\n"
+    ));
+    assert!(looks_like_message(
+        b"From a@b.c Mon Jan  1 10:00:00 2024\nFrom: a@b.c\n"
+    ));
     assert!(looks_like_message(b"Subject : obsolete space\n"));
-    assert!(!looks_like_message(b"These are plain notes, not an email.\n"));
+    assert!(!looks_like_message(
+        b"These are plain notes, not an email.\n"
+    ));
     assert!(!looks_like_message(b""));
     assert!(!looks_like_message(b": no name\n"));
     assert!(!looks_like_message(b"\x00\x01binary"));
@@ -119,13 +136,32 @@ fn message_files_are_checked_before_import() {
 #[test]
 fn single_eml_becomes_one_mbox_message_with_an_envelope() {
     let (messages, outcome) = import(&source(&fixture("simple.eml")));
-    assert_eq!(outcome, ImportOutcome { messages: 1, errors: 0 });
-    assert_eq!(messages.len(), 1, "the From line of the body must not split");
+    assert_eq!(
+        outcome,
+        ImportOutcome {
+            messages: 1,
+            errors: 0
+        }
+    );
+    assert_eq!(
+        messages.len(),
+        1,
+        "the From line of the body must not split"
+    );
     let raw = &messages[0];
     let first_line = raw.split(|b| *b == b'\n').next().expect("line");
-    assert_eq!(first_line, b"From alice@example.com Tue Jan  2 09:00:00 2024");
-    assert!(raw.windows(18).any(|w| w == b"\n>From bob@example"), "envelope-like line escaped");
-    assert!(raw.windows(9).any(|w| w == b"\n>>From a"), "quoted line escaped once more");
+    assert_eq!(
+        first_line,
+        b"From alice@example.com Tue Jan  2 09:00:00 2024"
+    );
+    assert!(
+        raw.windows(18).any(|w| w == b"\n>From bob@example"),
+        "envelope-like line escaped"
+    );
+    assert!(
+        raw.windows(9).any(|w| w == b"\n>>From a"),
+        "quoted line escaped once more"
+    );
     let parsed = parse_message(raw);
     assert_eq!(parsed.subject.as_deref(), Some("Simple message"));
     assert_eq!(parsed.message_id.as_deref(), Some("simple-1@example.com"));
@@ -145,11 +181,22 @@ fn round_trip_keeps_headers_and_body() {
         assert_eq!(after.date, before.date, "{name}");
         // The body as written in the file (parsing the bare file would unescape its `>From`).
         let text = String::from_utf8_lossy(original).replace("\r\n", "\n");
-        let body = text.split_once("\n\n").map(|(_, body)| body.trim_end()).expect("body");
-        assert_eq!(after.text_body.as_deref().map(str::trim_end), Some(body), "{name}");
+        let body = text
+            .split_once("\n\n")
+            .map(|(_, body)| body.trim_end())
+            .expect("body");
+        assert_eq!(
+            after.text_body.as_deref().map(str::trim_end),
+            Some(body),
+            "{name}"
+        );
         // Byte for byte once unescaped: envelope + original + separator.
         let unescaped = unescape_mboxrd(&messages[0]).into_owned();
-        let eol = unescaped.iter().position(|b| *b == b'\n').expect("envelope") + 1;
+        let eol = unescaped
+            .iter()
+            .position(|b| *b == b'\n')
+            .expect("envelope")
+            + 1;
         assert_eq!(&unescaped[eol..unescaped.len() - 1], original, "{name}");
     }
 }
@@ -162,8 +209,16 @@ fn crlf_message_with_bom_uses_the_return_path() {
     assert!(!raw.windows(3).any(|w| w == b"\xEF\xBB\xBF"), "BOM dropped");
     let parsed = parse_message(raw);
     assert_eq!(parsed.subject.as_deref(), Some("CRLF with a BOM"));
-    assert_eq!(header(&parsed, "Return-Path"), Some("<bounce@lists.example>"));
-    assert!(parsed.text_body.as_deref().is_some_and(|t| t.contains("Second line of the body.")));
+    assert_eq!(
+        header(&parsed, "Return-Path"),
+        Some("<bounce@lists.example>")
+    );
+    assert!(
+        parsed
+            .text_body
+            .as_deref()
+            .is_some_and(|t| t.contains("Second line of the body."))
+    );
 }
 
 #[test]
@@ -172,7 +227,10 @@ fn emlx_message_is_bounded_by_its_byte_count_and_the_plist_is_ignored() {
     assert_eq!(outcome.messages, 1);
     let raw = &messages[0];
     assert!(raw.starts_with(b"From claire@example.org Thu Jan  4 17:45:00 2024\n"));
-    assert!(!raw.windows(6).any(|w| w == b"<plist"), "plist must not be imported");
+    assert!(
+        !raw.windows(6).any(|w| w == b"<plist"),
+        "plist must not be imported"
+    );
     let parsed = parse_message(raw);
     assert_eq!(parsed.subject.as_deref(), Some("Apple Mail message"));
     assert_eq!(
@@ -192,7 +250,10 @@ fn envelope_falls_back_to_mailer_daemon_and_the_file_date() {
     let line = envelope_for_tests(b"Return-Path: <>\nFrom: Nobody\nDate: garbage\n\n", mtime);
     assert!(line.starts_with("From MAILER-DAEMON Tue Mar  5"), "{line}");
     // Every generated envelope is recognised by the splitter's parser.
-    let line = envelope_for_tests(b"From: a@b.example\nDate: Sat, 1 Feb 2003 4:05:06 -0700\n\n", 0);
+    let line = envelope_for_tests(
+        b"From: a@b.example\nDate: Sat, 1 Feb 2003 4:05:06 -0700\n\n",
+        0,
+    );
     assert_eq!(line, "From a@b.example Sat Feb  1 11:05:06 2003\n");
     assert!(envelope_date(line.trim_end()).is_some());
 }
@@ -207,7 +268,10 @@ fn mboxrd_escaping_is_exact_whatever_the_chunking() {
     assert_eq!(escape_for_tests(&bytes), expected, "byte by byte");
     let split: Vec<&[u8]> = input.chunks(3).collect();
     assert_eq!(escape_for_tests(&split), expected, "by 3");
-    assert_eq!(unescape_mboxrd(&expected).as_ref(), [input, b"\n\n"].concat().as_slice());
+    assert_eq!(
+        unescape_mboxrd(&expected).as_ref(),
+        [input, b"\n\n"].concat().as_slice()
+    );
 }
 
 #[test]
@@ -223,17 +287,29 @@ fn files_that_are_not_messages_or_unreadable_are_counted_as_errors() {
         mtime: 0,
     });
     let (messages, outcome) = import(&files);
-    assert_eq!(outcome, ImportOutcome { messages: 1, errors: 2 });
+    assert_eq!(
+        outcome,
+        ImportOutcome {
+            messages: 1,
+            errors: 2
+        }
+    );
     assert_eq!(messages.len(), 1);
 }
 
 #[test]
 fn import_reports_progress_and_can_be_cancelled() {
-    let files = [source(&fixture("simple.eml")), source(&fixture("apple.emlx"))].concat();
+    let files = [
+        source(&fixture("simple.eml")),
+        source(&fixture("apple.emlx")),
+    ]
+    .concat();
     let tmp = tempfile::tempdir().expect("tmp");
     let mut reports = Vec::new();
-    write_import(&files, &tmp.path().join("a.mbox"), &never(), &mut |p| reports.push(p))
-        .expect("import");
+    write_import(&files, &tmp.path().join("a.mbox"), &never(), &mut |p| {
+        reports.push(p)
+    })
+    .expect("import");
     let last = reports.last().expect("final report");
     assert_eq!(last.files_read, 2);
     assert_eq!(last.bytes_read, files.iter().map(|f| f.size).sum::<u64>());
@@ -262,13 +338,21 @@ fn sample_tree(root: &Path) {
 fn folder_lists_mail_files_recursively_sorted_and_skips_hidden_and_other_files() {
     let tmp = tempfile::tempdir().expect("tmp");
     sample_tree(tmp.path());
-    let files = list_source(tmp.path(), MailboxKind::Folder, &[], &never()).expect("list").files;
+    let files = list_source(tmp.path(), MailboxKind::Folder, &[], &never())
+        .expect("list")
+        .files;
     assert_eq!(
         names(&files, tmp.path()),
         ["a.EML", "b.eml", "sub/c.emlx", "sub/deeper/d.eml"]
     );
     let (messages, outcome) = import(&files);
-    assert_eq!(outcome, ImportOutcome { messages: 4, errors: 0 });
+    assert_eq!(
+        outcome,
+        ImportOutcome {
+            messages: 4,
+            errors: 0
+        }
+    );
     let subjects: Vec<Option<String>> = messages.iter().map(|m| parse_message(m).subject).collect();
     assert_eq!(
         subjects,
@@ -290,14 +374,21 @@ fn symbolic_links_are_never_followed() {
     copy("simple.eml", &root.join("inside.eml"));
     copy("simple.eml", &outside.join("secret.eml"));
     std::os::unix::fs::symlink(&outside, root.join("link-dir")).expect("dir link");
-    std::os::unix::fs::symlink(outside.join("secret.eml"), root.join("link.eml")).expect("file link");
-    let files = list_source(&root, MailboxKind::Folder, &[], &never()).expect("list").files;
+    std::os::unix::fs::symlink(outside.join("secret.eml"), root.join("link.eml"))
+        .expect("file link");
+    let files = list_source(&root, MailboxKind::Folder, &[], &never())
+        .expect("list")
+        .files;
     assert_eq!(names(&files, &root), ["inside.eml"]);
     // A selection never follows a link either.
     let files = list_source(
         &root,
         MailboxKind::Folder,
-        &[root.join("inside.eml"), root.join("link.eml"), outside.join("secret.eml")],
+        &[
+            root.join("inside.eml"),
+            root.join("link.eml"),
+            outside.join("secret.eml"),
+        ],
         &never(),
     )
     .expect("members")
@@ -321,10 +412,19 @@ fn folder_above_the_file_cap_is_refused_with_a_code() {
     for i in 0..4 {
         copy("simple.eml", &tmp.path().join(format!("{i}.eml")));
     }
-    assert_eq!(walk_folder(tmp.path(), 4, &never()).expect("at the cap").files.len(), 4);
+    assert_eq!(
+        walk_folder(tmp.path(), 4, &never())
+            .expect("at the cap")
+            .files
+            .len(),
+        4
+    );
     let err = walk_folder(tmp.path(), 3, &never()).expect_err("above");
     assert_eq!(err.code(), Some(ErrorCode::TooManyFiles));
-    assert_eq!(err.to_string(), "The folder contains more than 3 mail files");
+    assert_eq!(
+        err.to_string(),
+        "The folder contains more than 3 mail files"
+    );
     assert_eq!(MAX_IMPORT_FILES, 500_000);
 }
 
@@ -332,22 +432,37 @@ fn folder_above_the_file_cap_is_refused_with_a_code() {
 fn folder_signature_counts_files_sizes_and_newest_mtime() {
     let tmp = tempfile::tempdir().expect("tmp");
     sample_tree(tmp.path());
-    let before = source_signature(tmp.path(), MailboxKind::Folder, &[], &never()).expect("signature");
-    let files = list_source(tmp.path(), MailboxKind::Folder, &[], &never()).expect("list").files;
+    let before =
+        source_signature(tmp.path(), MailboxKind::Folder, &[], &never()).expect("signature");
+    let files = list_source(tmp.path(), MailboxKind::Folder, &[], &never())
+        .expect("list")
+        .files;
     assert_eq!(before.files, 4);
     assert_eq!(before.size, files.iter().map(|f| f.size).sum::<u64>());
-    assert_eq!(before.mtime, files.iter().map(|f| f.mtime).max().unwrap_or(0));
+    assert_eq!(
+        before.mtime,
+        files.iter().map(|f| f.mtime).max().unwrap_or(0)
+    );
     // A non-mail file does not change it; a new message does.
     copy("not-mail.eml", &tmp.path().join("other.txt"));
-    assert_eq!(source_signature(tmp.path(), MailboxKind::Folder, &[], &never()).expect("same"), before);
+    assert_eq!(
+        source_signature(tmp.path(), MailboxKind::Folder, &[], &never()).expect("same"),
+        before
+    );
     copy("apple.emlx", &tmp.path().join("sub/new.emlx"));
     let after = source_signature(tmp.path(), MailboxKind::Folder, &[], &never()).expect("after");
     assert_eq!(after.files, 5);
     assert_ne!(after, before);
     // A single file: size, mtime, one file.
-    let single = source_signature(&fixture("simple.eml"), MailboxKind::Eml, &[], &never()).expect("eml");
+    let single =
+        source_signature(&fixture("simple.eml"), MailboxKind::Eml, &[], &never()).expect("eml");
     assert_eq!(single.files, 1);
-    assert_eq!(single.size, std::fs::metadata(fixture("simple.eml")).expect("meta").len());
+    assert_eq!(
+        single.size,
+        std::fs::metadata(fixture("simple.eml"))
+            .expect("meta")
+            .len()
+    );
 }
 
 #[test]
@@ -358,17 +473,30 @@ fn several_files_share_their_deepest_common_parent() {
         Some(root.join("a"))
     );
     assert_eq!(
-        common_parent(&[root.join("a/b/x.eml"), root.join("a/c/y.eml"), root.join("a/b/d/z.eml")]),
+        common_parent(&[
+            root.join("a/b/x.eml"),
+            root.join("a/c/y.eml"),
+            root.join("a/b/d/z.eml")
+        ]),
         Some(root.join("a"))
     );
-    assert_eq!(common_parent(&[root.join("x.eml")]), Some(root.to_path_buf()));
+    assert_eq!(
+        common_parent(&[root.join("x.eml")]),
+        Some(root.to_path_buf())
+    );
     assert_eq!(common_parent(&[]), None);
 }
 
 #[test]
 fn registry_values_of_the_kind_are_snake_case() {
-    assert_eq!(serde_json::to_string(&MailboxKind::Folder).expect("json"), "\"folder\"");
-    assert_eq!(serde_json::to_string(&MailboxKind::Emlx).expect("json"), "\"emlx\"");
+    assert_eq!(
+        serde_json::to_string(&MailboxKind::Folder).expect("json"),
+        "\"folder\""
+    );
+    assert_eq!(
+        serde_json::to_string(&MailboxKind::Emlx).expect("json"),
+        "\"emlx\""
+    );
     assert_eq!(MailboxKind::default(), MailboxKind::Mbox);
     assert!(!MailboxKind::Mbox.is_imported());
     assert!(MailboxKind::Eml.is_imported());
@@ -380,7 +508,9 @@ fn registry_values_of_the_kind_are_snake_case() {
 fn emlx_with_count(path: &Path, message: &[u8], count: usize) {
     let mut bytes = format!("{count}\n").into_bytes();
     bytes.extend_from_slice(message);
-    bytes.extend_from_slice(b"<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<plist version=\"1.0\">\n<dict/>\n</plist>\n");
+    bytes.extend_from_slice(
+        b"<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<plist version=\"1.0\">\n<dict/>\n</plist>\n",
+    );
     std::fs::write(path, bytes).expect("write");
 }
 
@@ -390,23 +520,53 @@ const EMLX_MESSAGE: &[u8] = b"From: a@example.org\nSubject: counted\n\nbody line
 fn wrong_emlx_byte_counts_are_recovered_at_the_plist_and_counted_as_errors() {
     let tmp = tempfile::tempdir().expect("tmp");
     let len = EMLX_MESSAGE.len();
-    for (name, count) in [("big.emlx", len + 60), ("small.emlx", len - 6), ("huge.emlx", len + 100_000)] {
+    for (name, count) in [
+        ("big.emlx", len + 60),
+        ("small.emlx", len - 6),
+        ("huge.emlx", len + 100_000),
+    ] {
         let path = tmp.path().join(name);
         emlx_with_count(&path, EMLX_MESSAGE, count);
         let (messages, outcome) = import(&source(&path));
-        assert_eq!(outcome, ImportOutcome { messages: 1, errors: 1 }, "{name}");
+        assert_eq!(
+            outcome,
+            ImportOutcome {
+                messages: 1,
+                errors: 1
+            },
+            "{name}"
+        );
         let parsed = parse_message(&messages[0]);
-        assert_eq!(parsed.text_body.as_deref().map(str::trim_end), Some("body line"), "{name}");
-        assert!(!messages[0].windows(5).any(|w| w == b"<?xml"), "{name}: plist imported");
+        assert_eq!(
+            parsed.text_body.as_deref().map(str::trim_end),
+            Some("body line"),
+            "{name}"
+        );
+        assert!(
+            !messages[0].windows(5).any(|w| w == b"<?xml"),
+            "{name}: plist imported"
+        );
     }
     // The exact count, with or without blank space before the plist: no error.
     let exact = tmp.path().join("exact.emlx");
     emlx_with_count(&exact, EMLX_MESSAGE, len);
-    assert_eq!(import(&source(&exact)).1, ImportOutcome { messages: 1, errors: 0 });
+    assert_eq!(
+        import(&source(&exact)).1,
+        ImportOutcome {
+            messages: 1,
+            errors: 0
+        }
+    );
     // A count of zero holds no message.
     let zero = tmp.path().join("zero.emlx");
     emlx_with_count(&zero, EMLX_MESSAGE, 0);
-    assert_eq!(import(&source(&zero)).1, ImportOutcome { messages: 0, errors: 1 });
+    assert_eq!(
+        import(&source(&zero)).1,
+        ImportOutcome {
+            messages: 0,
+            errors: 1
+        }
+    );
 }
 
 #[test]
@@ -418,7 +578,8 @@ fn emlx_check_reads_only_within_the_byte_count_and_refuses_zero() {
     assert_eq!(err.code(), Some(ErrorCode::UnsupportedFile));
     let three = tmp.path().join("three.emlx");
     emlx_with_count(&three, EMLX_MESSAGE, 3);
-    let err = check_message_file(&three, MailboxKind::Emlx).expect_err("count inside the first header");
+    let err =
+        check_message_file(&three, MailboxKind::Emlx).expect_err("count inside the first header");
     assert_eq!(err.code(), Some(ErrorCode::UnsupportedFile));
 }
 
@@ -442,13 +603,24 @@ fn a_large_file_reports_bytes_and_can_be_cancelled_while_it_is_copied() {
     let size = files[0].size;
     // Every chunk is reported (no throttling): bytes grow inside the file.
     let mut reports = Vec::new();
-    writer::write_import_every(&files, &tmp.path().join("a.mbox"), &never(), &mut |p| reports.push(p), std::time::Duration::ZERO)
-        .expect("import");
+    writer::write_import_every(
+        &files,
+        &tmp.path().join("a.mbox"),
+        &never(),
+        &mut |p| reports.push(p),
+        std::time::Duration::ZERO,
+    )
+    .expect("import");
     assert!(
-        reports.iter().any(|p| p.files_read == 0 && p.bytes_read > 0 && p.bytes_read < size),
+        reports
+            .iter()
+            .any(|p| p.files_read == 0 && p.bytes_read > 0 && p.bytes_read < size),
         "{reports:?}"
     );
-    assert_eq!(reports.last().map(|p| (p.files_read, p.bytes_read)), Some((1, size)));
+    assert_eq!(
+        reports.last().map(|p| (p.files_read, p.bytes_read)),
+        Some((1, size))
+    );
     // Cancelled during the copy of the only file: stops before its end.
     let cancel = AtomicBool::new(false);
     let mut seen = 0u64;
@@ -509,10 +681,26 @@ fn unreadable_subfolders_are_counted_not_silently_dropped() {
 
 #[test]
 fn reserved_windows_device_names_are_recognised() {
-    for name in ["CON.eml", "aux.eml", "Nul.emlx", "COM1.eml", "lpt9.eml", "prn", "COM1 .eml", "COM\u{b9}.eml"] {
+    for name in [
+        "CON.eml",
+        "aux.eml",
+        "Nul.emlx",
+        "COM1.eml",
+        "lpt9.eml",
+        "prn",
+        "COM1 .eml",
+        "COM\u{b9}.eml",
+    ] {
         assert!(is_reserved_device_name(OsStr::new(name)), "{name}");
     }
-    for name in ["CONSOLE.eml", "COM0.eml", "COM10.eml", "a.eml", "nul-report.eml", "LPT.eml"] {
+    for name in [
+        "CONSOLE.eml",
+        "COM0.eml",
+        "COM10.eml",
+        "a.eml",
+        "nul-report.eml",
+        "LPT.eml",
+    ] {
         assert!(!is_reserved_device_name(OsStr::new(name)), "{name}");
     }
 }
@@ -528,14 +716,26 @@ fn probe_stops_at_the_first_mail_file_and_refuses_an_empty_folder() {
     let err = probe_folder(empty.path()).expect_err("empty");
     assert_eq!(err.code(), Some(ErrorCode::NoMailFilesInFolder));
     let err = probe_folder(&empty.path().join("nope")).expect_err("missing");
-    assert!(matches!(err, AppError::Io(ref e) if e.kind() == std::io::ErrorKind::NotFound), "{err:?}");
+    assert!(
+        matches!(err, AppError::Io(ref e) if e.kind() == std::io::ErrorKind::NotFound),
+        "{err:?}"
+    );
 }
 
 #[test]
 fn files_without_a_common_folder_below_the_root_have_no_common_parent() {
-    assert_eq!(common_parent(&[PathBuf::from("/a/x.eml"), PathBuf::from("/b/y.eml")]), None);
-    assert_eq!(common_parent(&[PathBuf::from("a.eml"), PathBuf::from("/x/b.eml")]), None);
-    assert_eq!(common_parent(&[PathBuf::from("/x.eml"), PathBuf::from("/y.eml")]), None);
+    assert_eq!(
+        common_parent(&[PathBuf::from("/a/x.eml"), PathBuf::from("/b/y.eml")]),
+        None
+    );
+    assert_eq!(
+        common_parent(&[PathBuf::from("a.eml"), PathBuf::from("/x/b.eml")]),
+        None
+    );
+    assert_eq!(
+        common_parent(&[PathBuf::from("/x.eml"), PathBuf::from("/y.eml")]),
+        None
+    );
 }
 
 #[test]
@@ -543,7 +743,11 @@ fn apple_mail_export_bundles_open_their_inner_mbox_file() {
     let tmp = tempfile::tempdir().expect("tmp");
     let bundle = tmp.path().join("Inbox.mbox");
     std::fs::create_dir_all(&bundle).expect("mkdir");
-    std::fs::write(bundle.join("mbox"), b"From a@b Mon Jan  1 00:00:00 2024\n\nx\n").expect("write");
+    std::fs::write(
+        bundle.join("mbox"),
+        b"From a@b Mon Jan  1 00:00:00 2024\n\nx\n",
+    )
+    .expect("write");
     std::fs::write(bundle.join("table_of_contents"), b"x").expect("write");
     assert_eq!(apple_mail_export(&bundle), Some(bundle.join("mbox")));
     // Any other folder stays a folder of messages.
@@ -560,6 +764,9 @@ fn selection_members_round_trip_through_their_own_file() {
     let members = vec![PathBuf::from("/m/a.eml"), PathBuf::from("/m/sub/b.emlx")];
     write_members(tmp.path(), "0123456789abcdef", &members).expect("write");
     assert!(members_path(tmp.path(), "0123456789abcdef").is_file());
-    assert_eq!(read_members(tmp.path(), "0123456789abcdef").expect("read"), members);
+    assert_eq!(
+        read_members(tmp.path(), "0123456789abcdef").expect("read"),
+        members
+    );
     assert!(read_members(tmp.path(), "fedcba9876543210").is_err());
 }

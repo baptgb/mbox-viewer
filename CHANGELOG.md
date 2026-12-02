@@ -1,5 +1,103 @@
 # Changelog
 
+## 0.6.0 (2026-12-02)
+
+### New
+
+- **Search inside attachments**: when it indexes a mailbox, the app extracts the text of PDF,
+  Word (`.docx`), PowerPoint (`.pptx`), Excel (`.xlsx`), OpenDocument (`.odt`, `.ods`, `.odp`),
+  RTF, plain text, CSV, Markdown, HTML and `.eml` attachments, on your computer, with no model and
+  no network connection. A plain search word also matches that text. Under relevance sort, every
+  message that matches through its subject, addresses or body comes before the messages found
+  only through an attachment. The new operator `attachment:<word>` or `attachment:"<phrase>"` searches
+  only the text of attachments. A message whose searched words are found only in the text of an
+  attachment shows an **In attachment** badge in the list, its snippet comes from the attachment
+  text, and the reading pane says that the search matches the text of an attachment. The app reads attachments of up to
+  20 MiB and indexes up to 2 MiB of text per attachment. A corrupt, encrypted or unsupported file
+  is skipped without stopping the indexing. Scanned pages and images carry no text (no OCR).
+  Word text marked hidden and OpenDocument text set to `display: none` are left out, and
+  invisible characters (bidirectional controls, zero-width and tag characters) are removed from
+  the extracted text. Ligatures that macOS draws apart in PDF files (`ﬁ`, `ﬂ`) read as their
+  letters, so "efficient" and "workflow" are found in a PDF saved from Preview or Pages.
+- **Facets panel**: the **Filters** button in the header of the message list opens a panel with
+  the top senders, the months as a strip of small bars and the labels of the current search, each
+  with its message count. A click on a facet adds `from:"…"`, `label:"…"` or an `after:` and
+  `before:` range for a month to the query (AND), and a chip above the message list removes it.
+  The months are counted in the time zone of the computer, like `after:` and `before:`, and
+  `from:"<address>"` matches that exact address, so the count of a facet and the results of a
+  click agree. Removing a chip with the keyboard moves the focus to the next chip.
+- **Similar messages**: the reading pane lists the messages closest to the one you read, found
+  from the distinctive words of its subject, body, attachment names and attachment text. The
+  message itself, the other messages of its conversation and its copies with the same Message-ID
+  are left out, and each other conversation appears once. The section is hidden when no message
+  is close enough.
+- **MCP server**: five new tools. `get_attachment_text` returns the text extracted from one
+  attachment (`max_chars` 1,000 to 200,000, default 20,000). `get_statistics` counts the messages
+  of a query by `sender`, `domain`, `month` (`YYYY-MM`, in the time zone of the computer), `label`
+  or `weekday` (`limit` 1 to 100, default 20). `search_similar` returns up to 50 similar messages. `search_all_mailboxes`
+  searches every shared mailbox with one query and merges the results by date or relevance, each
+  item with its mailbox id. `export_messages` writes messages, chosen by `ids` or by `query`, into
+  the export directory as one `.mbox` file (mboxrd) or as a zip of `.eml` files named
+  `<id>-<subject>.eml`, each dated with its message. One export holds 10,000 messages and 2 GiB
+  at most, the file appears only once complete, and an existing file is replaced only with
+  `overwrite: true`. The server also
+  offers three prompts, `summarize_thread`, `find_messages_about` and `who_writes_about`, and two
+  resources per mailbox, `mbox://<id>/tags` and `mbox://<id>/folders`. `search_messages` items
+  carry `attachment_match: true` when the searched words matched only the text of an attachment.
+  `get_attachment_text` adds the flag `hidden_text_suspected` when the document holds text that
+  its reader does not see (hidden or white Word text, OpenDocument `display: none`, invisible PDF
+  text).
+- **Command line**: `--stats <mailbox> [<query>] --group-by sender|domain|month|label|weekday`
+  counts messages, `--similar <mailbox> <id>` lists similar messages,
+  `--attachment-text <mailbox> <id> <index>` prints the text of an attachment, and
+  `--search-all [<query>]` searches every ready mailbox of the app. `--export <mailbox>` with
+  `--query` or `--ids`, `--format mbox|eml_zip` and `--out <dir>` writes one `.mbox` or `.zip`
+  file into that folder and prints its path. `--json` prints the same JSON as the matching MCP
+  tool.
+
+### Changes
+
+- **Indexes are rebuilt once**: the index format changed to hold the text of attachments and the
+  sender domain. After the update, each mailbox shows **Index needs rebuilding** and is indexed
+  again from its file the first time you open it. The `.mbox` file is only read, and tags and
+  virtual folders stay in place. Reading attachments makes indexing slower and the index larger.
+  On a test mailbox of 10,000 messages with 8,000 PDF and Word attachments, indexing took about
+  twice as long as in 0.5.1 (2.6 seconds instead of 1.3) and the index grew from 7 MB to 34 MB.
+- **The command line can write one file**: `--export` writes a new file into the folder given by
+  `--out`. Every other command still only reads.
+
+### Good to know
+
+- **`export_messages` uses the export directory**: it answers `export_dir_not_set` when
+  **Export directory for attachments** is empty, like `save_attachment`, and needs no other
+  permission. Choose a folder that does not open, run or sync files automatically.
+- **Statistics follow the local time zone**: `get_statistics`, `--stats` and the facets panel
+  count months and weekdays in the time zone of the computer, the zone of `after:` and `before:`.
+- **A quoted address is exact**: `from:"hal@example.com"` (and `to:`, `cc:`, `bcc:`) now finds
+  that address only, not `john.hal@example.com`. Without quotes, the address parts still match
+  longer addresses.
+
+### Fixes
+
+- **Bounded PDF reading**: a small crafted PDF could make indexing use seconds of CPU and
+  gigabytes of memory per thread. The app now reads PDF files with its own content reader and a
+  budget for the whole file (64 MiB of decompressed content, 32 MiB of it for object streams,
+  4 MiB per page, each shared content read once), stops a file at its time budget inside a page,
+  reads at most two PDF, Office or OpenDocument files at once whatever the number of indexing
+  threads, and cuts the attachment being read when a message spends its 30 seconds.
+- **Exports never replace mail**: `export_messages` and `save_attachment` refuse to write over the
+  file of any mailbox that the app opened, shared with MCP or not, even with `overwrite: true`,
+  and refuse every write when the export directory lies inside a folder of messages that the app
+  opened.
+- **Disk quota for MCP files**: one MCP session writes at most 4 GiB of files in total, and never
+  more than half of the free space of the export disk.
+- **Audit log kept**: the arguments of `prompts/get` are summarised like those of the tools (a
+  message id or `(invalid)`), invisible characters are removed from the logged queries, and one
+  audit line holds at most 4 KiB, so a client cannot push earlier lines out of the log.
+- **Hidden text flagged**: `get_attachment_text` reports `hidden_text_suspected` for documents
+  with hidden text, and the snippets of the app no longer show bidirectional or zero-width
+  characters taken from attachments.
+
 ## 0.5.1 (2026-12-02)
 
 ### New

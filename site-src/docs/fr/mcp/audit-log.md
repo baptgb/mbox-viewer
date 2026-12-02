@@ -132,6 +132,10 @@ client démarre son propre processus serveur, et tous écrivent dans le même fi
 verrou `mcp-audit.lock` se trouve dans le même dossier. Il garde leurs lignes et la rotation en
 ordre.
 
+Une ligne fait au plus 4 Kio. Une requête aux arguments démesurés garde son heure, son outil, sa
+boîte mail et son erreur, et son `args_summary` devient `{"truncated": true}`. Un client ne peut donc
+pas chasser les lignes précédentes des deux fichiers avec quelques requêtes énormes.
+
 ## Comment suivre le journal pendant que l'agent travaille ?
 
 Suivez le fichier dans un terminal. Sur macOS, lancez :

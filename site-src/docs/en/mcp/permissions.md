@@ -1,6 +1,6 @@
 ---
 title: Permissions and the security model
-description: The MCP server shares only the mailboxes you tick, stays read-only unless you allow changes and saves attachments only into one folder you choose.
+description: The MCP server shares only the mailboxes you tick, stays read-only unless you allow changes and writes files only into one folder you choose.
 section: mcp
 order: 5
 updated: 2026-12-02
@@ -40,6 +40,11 @@ faq:
       The app refuses the disk root, your home folder, folders under a hidden folder of your home
       folder and the login or startup folders. It also refuses the data and logs folders of the app.
       The folder must exist.
+  - q: Can the agent export my messages?
+    a: >-
+      Only into the export directory you chose. `export_messages` writes one `.mbox` file or one zip
+      of `.eml` files there, and it answers `export_dir_not_set` when no directory is set. One export
+      holds 10,000 messages and 2 GiB at most.
   - q: Which attachments can the agent not save?
     a: >-
       The agent cannot save executable files, `.plist` files, hidden files, `desktop.ini` or
@@ -59,7 +64,8 @@ faq:
 The MCP server gives an agent only the access that you grant in Settings. It is off by default and
 shares only the mailboxes you tick. It stays read-only unless you allow changes to tags and
 folders, and it saves attachments only into one folder that you choose. Each of these permissions
-applies on the next request of the agent, and every request is written to an audit log.
+applies on the next request of the agent, and every request is written to an audit log. The same
+folder receives the messages that the agent exports with `export_messages`.
 
 ## Which permissions can I set?
 
@@ -70,7 +76,7 @@ All of them are in the **MCP server (AI agents)** section of Settings.
 | **Enable the MCP server** | Off | Every tool call answers `mcp_disabled`, and the resource lists are empty. |
 | **Mailboxes the agent may see** | None ticked | A mailbox that is not ticked answers `mailbox_not_allowed`. |
 | **Allow changes to tags and folders** | Off | The five tools that change tags and folders answer `writes_not_allowed`. |
-| **Export directory for attachments** | None | `save_attachment` answers `export_dir_not_set`. |
+| **Export directory for attachments** | None | `save_attachment` and `export_messages` answer `export_dir_not_set`. |
 
 <!-- screenshot: settings-mcp.png -->
 
@@ -87,7 +93,7 @@ keeps no cache.
 - Turning the server off, unticking a mailbox or turning changes off applies to the next call.
 - A read that was already running when you revoked access still completes.
 - Tools that change tags and folders check the permissions again right before they write.
-  `save_attachment` does the same before it writes the file.
+  `save_attachment` and `export_messages` do the same before they write the file.
 - The first setup of a client and a new token need a client restart.
 - A newly shared mailbox reaches the tools at once. It appears in the resource list of the client
   only after a client restart.
@@ -120,6 +126,14 @@ tag or folder once a mailbox has 500 tags and folders in total.
 The app and the server take turns on the file of tags and folders with a lock, so the changes of
 the agent appear in the app without a restart.
 
+## What can the agent read beyond the messages?
+
+The read tools work on every mailbox you tick and need no other setting. Since version 0.6.0 they
+include `get_attachment_text`, which returns the text that the app extracted from an attachment,
+and `search_all_mailboxes`, which searches every ticked mailbox at once. A mailbox that is not
+ticked never appears in the results of `search_all_mailboxes`. `get_statistics` and
+`search_similar` read the same index as a search.
+
 ## How is the export directory protected?
 
 You choose the folder with **Choose…** and remove it with **Clear**. The app refuses these folders:
@@ -136,8 +150,23 @@ directly inside it under a cleaned name. An existing file is replaced only when 
 messages larger than 256 MiB are refused. The saved file carries the mark of a downloaded file, so
 the system treats it like any download.
 
+## How does export_messages write its file?
+
+`export_messages` uses the same export directory and the same checks as `save_attachment`. It
+needs no other permission, and **Allow changes to tags and folders** does not affect it.
+
+- It writes exactly one file directly inside the export directory, either an `.mbox` file or a
+  `.zip` file of `.eml` messages. The server cleans the name given in `file_name` the same way as
+  an attachment name.
+- An existing file is replaced only when the agent passes `overwrite: true`.
+- The file is written under a temporary name and renamed once it is complete, so a half-written
+  export never appears under the final name.
+- One call exports 10,000 messages and 2 GiB of messages at most.
+- It never changes the `.mbox` file, the tags or the folders.
+
 > Warning: The agent may save any attachment it reads into this folder, including one that a
-> malicious email asks for. Avoid a folder that opens, runs or syncs files automatically.
+> malicious email asks for, and it may export the messages of every mailbox you share. Avoid a
+> folder that opens, runs or syncs files automatically.
 
 ## How does the server handle prompt injection?
 

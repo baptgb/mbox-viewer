@@ -24,7 +24,7 @@ import {
   type MockMessage,
 } from "./mockData";
 import { codedError, plainError } from "./mockMessages";
-import { mockSearch, mockSearchIds } from "./mockSearch";
+import { mockSearch, mockSearchIds, mockSimilar, mockStatistics } from "./mockSearch";
 import type {
   AnnotationsView,
   IndexingProgress,
@@ -504,6 +504,18 @@ export const mockApi: Api = {
     const mb = getMailbox(mailboxId);
     if (mb.info.status !== "ready") return { total: 0, items: [], highlight_terms: [], warnings: [], took_ms: 0 };
     return mockSearch(mb.messages, query, offset, limit, sort ?? "date_desc", Date.now(), mb.ann);
+  },
+
+  async getStatistics(mailboxId, query, groupBy, limit) {
+    const mb = getMailbox(mailboxId);
+    if (mb.info.status !== "ready") return { total: 0, group_by: groupBy, buckets: [] };
+    return mockStatistics(mb.messages, query, groupBy, limit, Date.now(), mb.ann);
+  },
+
+  async searchSimilar(mailboxId, id, limit) {
+    const mb = getMailbox(mailboxId);
+    getMsg(mb, id);
+    return mockSimilar(mb.messages, id, limit).map((summary) => decorate(mb, summary));
   },
 
   async getMessage(mailboxId, id): Promise<MessageDetail> {

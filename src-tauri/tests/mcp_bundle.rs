@@ -29,7 +29,10 @@ fn entries(path: &Path) -> BTreeMap<String, (Vec<u8>, Option<u32>, u64)> {
         let mut entry = archive.by_index(i).expect("entry");
         let mut bytes = Vec::new();
         entry.read_to_end(&mut bytes).expect("read entry");
-        out.insert(entry.name().to_string(), (bytes, entry.unix_mode(), entry.size()));
+        out.insert(
+            entry.name().to_string(),
+            (bytes, entry.unix_mode(), entry.size()),
+        );
     }
     out
 }
@@ -59,12 +62,22 @@ fn export_writes_a_bundle_of_the_running_binary() {
     let tmp = tempfile::tempdir().expect("tmp");
     let dest = tmp.path().join("Mbox Viewer.mcpb");
     let output = export(&["--export-mcpb", dest.to_str().expect("utf-8 path")]);
-    assert!(output.status.success(), "stderr: {}", String::from_utf8_lossy(&output.stderr));
+    assert!(
+        output.status.success(),
+        "stderr: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
     assert_eq!(output.status.code(), Some(0));
     // The printed path is absolute, without `..`, and names the written file.
-    let printed = String::from_utf8_lossy(&output.stdout).trim_end().to_string();
+    let printed = String::from_utf8_lossy(&output.stdout)
+        .trim_end()
+        .to_string();
     assert_same_file(Path::new(&printed), &dest);
-    assert!(output.stderr.is_empty(), "{}", String::from_utf8_lossy(&output.stderr));
+    assert!(
+        output.stderr.is_empty(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
 
     let platform = BundlePlatform::current();
     let entries = entries(&dest);
@@ -79,7 +92,10 @@ fn export_writes_a_bundle_of_the_running_binary() {
     let exe_bytes = std::fs::read(&exe).expect("read exe");
     let (server, mode, size) = &entries[platform.server_entry()];
     assert_eq!(*size, exe_bytes.len() as u64);
-    assert!(server == &exe_bytes, "the bundled server differs from the running binary");
+    assert!(
+        server == &exe_bytes,
+        "the bundled server differs from the running binary"
+    );
     assert_eq!(mode.map(|m| m & 0o777), Some(0o755));
 
     let (icon, _, icon_size) = &entries["icon.png"];
@@ -91,7 +107,10 @@ fn export_writes_a_bundle_of_the_running_binary() {
     assert_eq!(manifest["manifest_version"], "0.3");
     assert_eq!(manifest["version"], env!("CARGO_PKG_VERSION"));
     assert_eq!(manifest["server"]["entry_point"], platform.server_entry());
-    assert_eq!(manifest["compatibility"]["platforms"], serde_json::json!([platform.name()]));
+    assert_eq!(
+        manifest["compatibility"]["platforms"],
+        serde_json::json!([platform.name()])
+    );
     assert_eq!(manifest["user_config"]["token"]["sensitive"], true);
 
     // No token anywhere: neither in the archive bytes nor in any decompressed entry.
@@ -121,13 +140,26 @@ fn export_refuses_usage_errors_and_existing_files_with_exit_code_2() {
         vec!["--export-mcpb".into(), String::new()],
         vec!["--export-mcpb".into(), "a.mcpb".into(), "b.mcpb".into()],
         vec!["--export-mcpb".into(), "--mcp".into()],
-        vec!["--export-mcpb".into(), missing_parent.to_string_lossy().into_owned()],
-        vec!["--export-mcpb".into(), existing.to_string_lossy().into_owned()],
-        vec!["--export-mcpb".into(), tmp.path().to_string_lossy().into_owned()],
+        vec![
+            "--export-mcpb".into(),
+            missing_parent.to_string_lossy().into_owned(),
+        ],
+        vec![
+            "--export-mcpb".into(),
+            existing.to_string_lossy().into_owned(),
+        ],
+        vec![
+            "--export-mcpb".into(),
+            tmp.path().to_string_lossy().into_owned(),
+        ],
         // A path ending in a separator names a folder: refused before anything is written.
         vec![
             "--export-mcpb".into(),
-            format!("{}{}", tmp.path().join("newdir").display(), std::path::MAIN_SEPARATOR),
+            format!(
+                "{}{}",
+                tmp.path().join("newdir").display(),
+                std::path::MAIN_SEPARATOR
+            ),
         ],
     ];
     for args in cases {
@@ -136,7 +168,10 @@ fn export_refuses_usage_errors_and_existing_files_with_exit_code_2() {
         assert_eq!(output.status.code(), Some(2), "{args:?}");
         assert!(output.stdout.is_empty(), "{args:?}");
         let stderr = String::from_utf8_lossy(&output.stderr);
-        assert!(stderr.starts_with("mbox-viewer --export-mcpb: "), "{args:?}: {stderr}");
+        assert!(
+            stderr.starts_with("mbox-viewer --export-mcpb: "),
+            "{args:?}: {stderr}"
+        );
     }
     assert_eq!(std::fs::read(&existing).expect("read"), b"keep me");
     assert!(!tmp.path().join("nope").exists());
@@ -147,7 +182,11 @@ fn export_refuses_usage_errors_and_existing_files_with_exit_code_2() {
         .map(|e| e.file_name().to_string_lossy().into_owned())
         .collect();
     names.sort();
-    assert_eq!(names, vec!["existing.mcpb".to_string()], "nothing else is written");
+    assert_eq!(
+        names,
+        vec!["existing.mcpb".to_string()],
+        "nothing else is written"
+    );
 }
 
 #[test]
@@ -159,8 +198,15 @@ fn export_prints_a_normalised_path_for_a_relative_destination() {
         .current_dir(tmp.path())
         .output()
         .expect("run mbox-viewer");
-    assert_eq!(output.status.code(), Some(0), "stderr: {}", String::from_utf8_lossy(&output.stderr));
-    let printed = String::from_utf8_lossy(&output.stdout).trim_end().to_string();
+    assert_eq!(
+        output.status.code(),
+        Some(0),
+        "stderr: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let printed = String::from_utf8_lossy(&output.stdout)
+        .trim_end()
+        .to_string();
     assert!(!printed.contains(".."), "{printed}");
     assert!(printed.ends_with("trav.mcpb"), "{printed}");
     assert_same_file(Path::new(&printed), &tmp.path().join("trav.mcpb"));

@@ -93,6 +93,10 @@ pub struct ParsedMessage {
     pub attachments: Vec<Attachment>,
     /// Searchable text of the attached messages (`message/rfc822`), not displayed.
     pub attached_text: Option<String>,
+    /// Text extracted from the real attachments (PDF, Office, OpenDocument, text…, see
+    /// `mbox::extract`), joined by blank lines and bounded by [`MAX_MESSAGE_ATTACHMENT_TEXT`].
+    /// Only filled by [`parse_message_for_index`]; `None` from [`parse_message`].
+    pub attachment_text: Option<String>,
     /// Every header, decoded, in message order.
     pub headers: Vec<Header>,
     /// Size of the raw message in bytes.
@@ -138,8 +142,28 @@ pub fn unescape_mboxrd(raw: &[u8]) -> Cow<'_, [u8]> {
     out.map_or(Cow::Borrowed(raw), Cow::Owned)
 }
 
+/// Maximum total size (bytes) of `ParsedMessage::attachment_text` for one message.
+pub const MAX_MESSAGE_ATTACHMENT_TEXT: usize = 8 * 1024 * 1024;
+/// Maximum number of attachments of one message whose text is extracted.
+pub const MAX_EXTRACTED_ATTACHMENTS: usize = 64;
+/// Reading time allowed for all the attachments of one message (safety net, see
+/// `mbox::extract::TIME_BUDGET`): the attachment being read when it runs out is cut, and no
+/// further attachment is read.
+const MESSAGE_EXTRACTION_BUDGET: std::time::Duration = std::time::Duration::from_secs(30);
+
 /// Parses a raw message (optional `From ` envelope at the start). Never returns an error.
 pub fn parse_message(raw: &[u8]) -> ParsedMessage {
+    parse_message_with(raw, false)
+}
+
+/// [`parse_message`] plus `attachment_text`: the text of the real attachments (not the images
+/// shown in the body), extracted by `mbox::extract::attachment_text` in the same parse. Used by
+/// the indexer. Never returns an error and never panics on a corrupt attachment.
+pub fn parse_message_for_index(raw: &[u8]) -> ParsedMessage {
+    parse_message_with(raw, true)
+}
+
+fn parse_message_with(raw: &[u8], with_attachment_text: bool) -> ParsedMessage {
     let (envelope, content) = prepare(raw);
     let envelope_date = envelope.and_then(envelope_timestamp);
     let mut parsed = ParsedMessage {
@@ -200,10 +224,11 @@ pub fn parse_message(raw: &[u8]) -> ParsedMessage {
     if parsed.headers.is_empty() && parsed.text_body.is_none() {
         parsed.text_body = degraded_text(&content);
     }
-    parsed.attachments = collect_attachments(root, html.as_deref())
-        .into_iter()
-        .map(|(_, a)| a)
-        .collect();
+    let attachments = collect_attachments(root, html.as_deref());
+    if with_attachment_text {
+        parsed.attachment_text = extract_attachments_text(&message, &attachments);
+    }
+    parsed.attachments = attachments.into_iter().map(|(_, a)| a).collect();
     parsed.html_body = html;
     let mut attached = String::new();
     collect_attached_text(root, 1, &mut attached);
@@ -211,6 +236,69 @@ pub fn parse_message(raw: &[u8]) -> ParsedMessage {
         parsed.attached_text = Some(attached);
     }
     parsed
+}
+
+/// Text of the real attachments of `message` (see [`parse_message_for_index`]).
+fn extract_attachments_text(
+    message: &mail_parser::Message<'_>,
+    attachments: &[(PartId, Attachment)],
+) -> Option<String> {
+    use super::extract::{Candidate, MAX_INPUT_BYTES, candidate, detect_format, extract_within};
+
+    let mut spent = std::time::Duration::ZERO;
+    let mut out = String::new();
+    let mut extracted = 0usize;
+    for (part_id, attachment) in attachments.iter().filter(|(_, a)| !a.is_inline) {
+        if extracted >= MAX_EXTRACTED_ATTACHMENTS
+            || out.len() >= MAX_MESSAGE_ATTACHMENT_TEXT
+            || spent >= MESSAGE_EXTRACTION_BUDGET
+        {
+            break;
+        }
+        let known = candidate(&attachment.mime_type, attachment.filename.as_deref());
+        if known == Candidate::Unsupported {
+            continue;
+        }
+        let Some(part) = message.part(*part_id) else {
+            continue;
+        };
+        if let Candidate::Known(format) = known
+            && !format.reads_prefix()
+            && part.decoded_len() > MAX_INPUT_BYTES
+        {
+            // Too large to be read: not even decoded.
+            continue;
+        }
+        let bytes = part.decoded();
+        let format = match known {
+            Candidate::Known(format) => Some(format),
+            _ => detect_format(&bytes, "", None),
+        };
+        let Some(format) = format else {
+            continue;
+        };
+        let (text, took) = extract_within(format, &bytes, MESSAGE_EXTRACTION_BUDGET - spent);
+        spent += took;
+        let Some(text) = text else {
+            continue;
+        };
+        extracted += 1;
+        if text.text.trim().is_empty() {
+            continue;
+        }
+        if !out.is_empty() {
+            out.push_str("\n\n");
+        }
+        let room = MAX_MESSAGE_ATTACHMENT_TEXT.saturating_sub(out.len());
+        let mut end = text.text.len().min(room);
+        while end > 0 && !text.text.is_char_boundary(end) {
+            end -= 1;
+        }
+        out.push_str(text.text.get(..end).unwrap_or_default());
+    }
+    let trimmed = out.trim_end().len();
+    out.truncate(trimmed);
+    (!out.is_empty()).then_some(out)
 }
 
 /// Appends to `out` (bounded by `MAX_ATTACHED_TEXT`) the text of the messages attached to `message`.
@@ -324,7 +412,9 @@ const MAX_STATUS_SCAN: usize = 256 * 1024;
 /// 256 KiB) are examined; an unreadable value means "not deleted".
 pub fn is_expunged(raw: &[u8]) -> bool {
     let (_, content) = split_envelope(raw);
-    let headers = content.get(..content.len().min(MAX_STATUS_SCAN)).unwrap_or(content);
+    let headers = content
+        .get(..content.len().min(MAX_STATUS_SCAN))
+        .unwrap_or(content);
     for line in headers.split(|b| *b == b'\n') {
         let line = line.strip_suffix(b"\r").unwrap_or(line);
         if line.is_empty() {
@@ -333,7 +423,10 @@ pub fn is_expunged(raw: &[u8]) -> bool {
         let Some(colon) = memchr::memchr(b':', line) else {
             continue;
         };
-        let (name, value) = (line.get(..colon).unwrap_or_default(), line.get(colon + 1..).unwrap_or_default());
+        let (name, value) = (
+            line.get(..colon).unwrap_or_default(),
+            line.get(colon + 1..).unwrap_or_default(),
+        );
         if !name.trim_ascii_end().eq_ignore_ascii_case(MOZILLA_STATUS) {
             continue;
         }
@@ -1152,7 +1245,8 @@ mod tests {
         assert_eq!(m.subject.as_deref(), Some("café and naïve"));
         // Valid raw UTF-8 in the headers: unchanged.
         let m = parse_message(
-            "Subject: déjà vu UTF-8\nContent-Type: text/plain; charset=iso-8859-1\n\nx\n".as_bytes(),
+            "Subject: déjà vu UTF-8\nContent-Type: text/plain; charset=iso-8859-1\n\nx\n"
+                .as_bytes(),
         );
         assert_eq!(m.subject.as_deref(), Some("déjà vu UTF-8"));
     }
@@ -1222,10 +1316,7 @@ mod tests {
         let raw = b"Content-Type: multipart/alternative; boundary=b\n\n--b\nContent-Type: text/plain\n\n\n\
                     --b\nContent-Type: text/html\n\n<p>HTML only</p>\n--b--\n";
         let m = parse_message(raw);
-        assert_eq!(
-            m.text_body.as_deref().map(str::trim),
-            Some("HTML only")
-        );
+        assert_eq!(m.text_body.as_deref().map(str::trim), Some("HTML only"));
     }
 
     #[test]
@@ -1538,7 +1629,10 @@ mod tests {
         let m = parse_message(b"just some text without a header");
         assert_eq!(m.subject, None);
         assert!(m.headers.is_empty());
-        assert_eq!(m.text_body.as_deref(), Some("just some text without a header"));
+        assert_eq!(
+            m.text_body.as_deref(),
+            Some("just some text without a header")
+        );
     }
 
     #[test]
@@ -1645,8 +1739,7 @@ mod tests {
                     let raw = &prefix[o as usize..(o + l) as usize];
                     let parsed = parse_message(raw);
                     for (i, expected) in parsed.attachments.iter().enumerate() {
-                        let (attachment, _) =
-                            attachment_bytes(raw, i).expect("listed attachment");
+                        let (attachment, _) = attachment_bytes(raw, i).expect("listed attachment");
                         assert_eq!(&attachment, expected);
                     }
                 }
@@ -1766,7 +1859,10 @@ mod tests {
     #[test]
     fn takeout_sample_threads_and_headers() {
         let m = parse_fixture("gmail-takeout-sample.mbox");
-        assert_eq!(m[0].subject.as_deref(), Some("Atlas project kickoff meeting"));
+        assert_eq!(
+            m[0].subject.as_deref(),
+            Some("Atlas project kickoff meeting")
+        );
         assert_eq!(
             m[0].from[0].address.as_deref(),
             Some("alice.martin@example.fr")
@@ -1800,7 +1896,9 @@ mod tests {
 
     #[test]
     fn thunderbird_expunged_flag_is_detected_in_headers_only() {
-        let msg = |headers: &str| format!("From - Mon Jan 01 00:00:00 2024\n{headers}\nSubject: s\n\nbody\n");
+        let msg = |headers: &str| {
+            format!("From - Mon Jan 01 00:00:00 2024\n{headers}\nSubject: s\n\nbody\n")
+        };
         assert!(is_expunged(msg("X-Mozilla-Status: 0009").as_bytes()));
         assert!(is_expunged(msg("x-mozilla-status :  0008\r").as_bytes()));
         assert!(is_expunged(b"X-Mozilla-Status: 8\n\nno envelope\n"));

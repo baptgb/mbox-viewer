@@ -42,6 +42,10 @@ any server and does not store anything outside your computer.
 - Persistent index: reopening an already indexed mbox is instant (reindexing is offered when
   the file has changed).
 - Full-text search with Gmail operators, accent and case insensitive, with highlighted snippets.
+- Search inside attachments: the text of PDF, Word, PowerPoint, Excel, OpenDocument, plain text,
+  CSV, Markdown, HTML, RTF and `.eml` attachments is indexed locally (`attachment:` searches it alone).
+- Facets panel: top senders, months and labels of the current search, one click to narrow it.
+- Similar messages in the reading pane, found from the words of the open message.
 - Reading: headers, Gmail labels, text or HTML body, attachments (open or save), raw source,
   messages of the same thread.
 - Tags and virtual folders to classify the archive without touching the file.
@@ -183,6 +187,7 @@ exclude, parentheses to group, `"…"` for an exact phrase and `word*` for a pre
 |---|---|
 | `from:` `to:` `cc:` `bcc:` | `from:alice`, `to:bob@example.com` |
 | `subject:` `body:` | `subject:"meeting notes"` |
+| `attachment:` | `attachment:invoice`, `attachment:"purchase order"` (text inside attachments) |
 | `has:attachment`, `filename:` | `has:attachment`, `filename:pdf`, `filename:invoice` |
 | `label:`, `is:`, `in:` | `label:Projects/Atlas`, `is:unread`, `is:starred`, `in:sent` |
 | `after:` `before:` | `after:2024/01/01 before:2024/07/01` |
@@ -196,6 +201,24 @@ so `12/03/2024` is 12 March), `YYYY/MM` and `YYYY`. Dates are in local time; `af
 inclusive and `before:` is exclusive. An unknown operator is searched as text and flagged with a
 warning. The chevron in the search bar opens an advanced search form that writes this syntax for
 you, and `?` shows the operator help.
+
+**Attachments**: since 0.6.0, a plain word also matches the text of PDF, `.docx`, `.pptx`,
+`.xlsx`, `.odt`, `.ods`, `.odp`, `.txt`, `.csv`, `.md`, `.html` and `.eml` attachments (with a
+lower weight than the subject and body), and `attachment:` searches only that text. A row whose
+only match is in an attachment shows an **In attachment** badge. The text is extracted locally at
+indexing time: attachments up to 20 MiB, up to 2 MiB of text each, no OCR for scanned pages.
+Upgrading to 0.6.0 rebuilds each index once (**Index needs rebuilding**); tags and folders are
+kept.
+
+**Facets**: the **Filters** button in the list header shows the top senders, the months (a strip
+of small bars) and the labels of the current search with their counts. Clicking one adds
+`from:"…"`, `label:"…"` or an `after:`/`before:` month range to the query (AND); the chip under
+**Active filters** removes it.
+
+**Similar messages**: under the body of the open message, the reading pane lists the closest
+messages of the mailbox (from the distinctive words of the subject, body and attachment names),
+leaving out the message itself, the other messages of its conversation and its copies with the
+same Message-ID.
 
 ## Sort and classify
 
@@ -390,21 +413,30 @@ from `cmd.exe`: the npm `claude.ps1` shim can swallow the `--`.
 | `list_labels` | Gmail labels with their message counts | Read |
 | `list_tags_and_folders` | Tags and virtual folders with their message counts | Read |
 | `suggest_senders` | Up to 10 sender addresses starting with a prefix | Read |
+| `get_attachment_text` | Text extracted from one attachment (PDF, Office, OpenDocument, RTF, text, HTML, `.eml`) | Read |
+| `get_statistics` | Message counts of a query by `sender`, `domain`, `month`, `label` or `weekday` | Read |
+| `search_similar` | Messages similar to one message (up to 50) | Read |
+| `search_all_mailboxes` | One query over every shared mailbox, results merged with their mailbox id | Read |
 | `create_tag` | Creates a tag (returns the existing one when the name is taken) | Write |
 | `set_message_tags` | Adds or removes tags on messages | Write |
 | `create_folder` | Creates a virtual folder | Write |
 | `add_to_folder`, `remove_from_folder` | Adds messages to a folder or removes them from it | Write |
 | `save_attachment` | Saves one attachment into the export directory and returns the written path | Export |
+| `export_messages` | Writes messages (`ids` or `query`) into the export directory as one `.mbox` or a zip of `.eml` files | Export |
 
 **Read** tools work on every shared mailbox. **Write** tools need **Allow changes to tags and
 folders**, otherwise they
 answer `writes_not_allowed`; they only touch tags and folders, never the `.mbox` file.
-**Export** needs an export directory, otherwise it answers `export_dir_not_set`: the file name
-is sanitized, the file always lands inside that directory, and an existing file is only replaced
-when the agent asks for it.
+**Export** tools need an export directory, otherwise they answer `export_dir_not_set`: the file
+name is sanitized, the file always lands inside that directory, and an existing file is only
+replaced when the agent asks for it. `export_messages` writes at most 10,000 messages and 2 GiB
+per call, atomically.
 
-Each shared mailbox is also exposed as an MCP resource (`mbox://<mailbox id>`), and every message
-through the template `mbox://<mailbox id>/messages/<id>` (plain text). Claude Desktop and Claude
+Each shared mailbox is also exposed as an MCP resource (`mbox://<mailbox id>`), with its tags at
+`mbox://<mailbox id>/tags` and its folders at `mbox://<mailbox id>/folders`, and every message
+through the template `mbox://<mailbox id>/messages/<id>` (plain text). Three MCP prompts are
+offered: `summarize_thread` (`mailbox`, `id`), `find_messages_about` (`topic`) and
+`who_writes_about` (`topic`); Claude Code shows them as slash commands. Claude Desktop and Claude
 Code read the list of resources when they connect: a mailbox you share later appears there only
 after restarting the client, while the tools see it at once.
 
@@ -418,8 +450,12 @@ Answers are bounded to keep the agent's context small:
 - `get_thread`: 10 messages by default, **50 at most**, 2,000 characters per message and 40,000
   in total.
 - `set_message_tags`, `add_to_folder`, `remove_from_folder`: 200 messages per call.
+- `get_attachment_text`: 20,000 characters by default, **200,000 at most**.
+- `get_statistics`: 20 buckets by default, **100 at most**. `search_similar`: **50 at most**.
+  `search_all_mailboxes`: 20 results per page by default, **50 at most**.
+- `export_messages`: **10,000 messages** and **2 GiB** per call.
 - Never raw HTML (converted to text, so remote images and tracking content are never loaded) and
-  never attachment content in an answer.
+  never attachment bytes in an answer (attachment text only through `get_attachment_text`).
 
 ### Security model
 
@@ -487,8 +523,8 @@ after **Mbox Viewer** in the same folder). Claude Code shows them under
 
 Version 0.5.1 and later can list, search and read the mailboxes indexed by the app from a
 terminal. The command line is the app executable started with a command flag: it opens no window,
-needs no token, works while the app is open and only reads (it never indexes, so open and index
-each mailbox in the app first).
+needs no token, works while the app is open and only reads, except `--export`, which writes one new
+file into the folder you name (it never indexes, so open and index each mailbox in the app first).
 
 ```sh
 mbox-viewer --list-mailboxes
@@ -497,11 +533,20 @@ mbox-viewer --message "All mail" 1834217
 mbox-viewer --thread "All mail" 1834217
 mbox-viewer --labels "All mail"
 mbox-viewer --tags-and-folders "All mail"
+mbox-viewer --search-all 'subject:"annual report"'
+mbox-viewer --stats "All mail" 'after:2024/01/01' --group-by sender
+mbox-viewer --similar "All mail" 1834217
+mbox-viewer --attachment-text "All mail" 1834217 0
+mbox-viewer --export "All mail" --query 'label:Projects/Atlas' --format mbox --out ~/Exports
+mbox-viewer --export "All mail" --ids 1834217,1790544 --format eml_zip --out ~/Exports
 ```
 
 `<mailbox>` is the id printed by `--list-mailboxes`, the mailbox name or the start of it (case
 does not matter). `--search` takes `--limit` (1 to 1000, default 50), `--offset` and `--sort`
-(`date_desc`, `date_asc` or `relevance`), and `--message` takes `--max-chars`. `--json` prints
+(`date_desc`, `date_asc` or `relevance`), and `--message` takes `--max-chars`. `--stats` takes
+`--group-by` (`sender`, `domain`, `month`, `label` or `weekday`); `--export` takes `--query` or
+`--ids` (comma-separated), `--format` (`mbox` or `eml_zip`) and `--out` (an existing folder), and
+writes at most 10,000 messages and 2 GiB. `--search-all` searches every ready mailbox of the app. `--json` prints
 the same JSON as the matching [MCP tool](#tools), without the token budget caps of MCP for
 `--search` pages and `--labels`. Exit codes: 0 success, 1 mailbox or message not found, mailbox
 not ready or unreadable, 2 wrong arguments, 3 unreadable data folder, 4 output that cannot be
