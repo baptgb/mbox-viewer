@@ -1,9 +1,15 @@
 name: Build installers
 
-# Manual only. Releases are published by hand on GitHub with the installers built locally by
-# scripts/package.sh (universal .dmg, NSIS .exe and SHA256SUMS.txt). This workflow reproduces
-# the builds on GitHub-hosted runners and uploads the bundles as workflow artifacts.
+# Two ways to run it:
+# - push a tag vX.Y.Z: both installers are built on native runners (macOS universal .dmg,
+#   Windows NSIS .exe) and attached to the GitHub release of that tag (created as a draft when
+#   it does not exist yet; existing assets with the same name are replaced). Publish the draft
+#   from the Releases page.
+# - start it by hand from the Actions tab: the bundles are only uploaded as workflow artifacts.
+# scripts/package.sh remains available to build the same installers on a Mac.
 on:
+  push:
+    tags: ["v*"]
   workflow_dispatch:
 
 jobs:
@@ -41,14 +47,14 @@ jobs:
 
       - run: npm ci
 
-      # Default case (run from a branch): build the bundles, no GitHub release.
+      # Started by hand from a branch: build the bundles, no GitHub release.
       - name: Build bundles
         if: github.ref_type != 'tag'
         run: npm run tauri build -- ${{ matrix.args }}
 
-      # Only when the workflow is started on a tag ref: tauri-action builds the bundles and
-      # attaches them to a draft release named after the tag.
-      - name: Build and publish a draft release
+      # Tag push: tauri-action builds the bundles and attaches them to the release of the tag
+      # (a draft is created when the release does not exist yet).
+      - name: Build and attach the installers to the release
         if: github.ref_type == 'tag'
         uses: tauri-apps/tauri-action@v0
         env:

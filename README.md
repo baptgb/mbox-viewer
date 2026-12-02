@@ -256,9 +256,10 @@ Vite (`src/`). Design notes: [design spec](docs/superpowers/specs/2026-12-01-mbo
 
 - [`ci.yml`](.github/workflows/ci.yml): on every push to `main` and every pull request, on
   macOS: frontend build, `cargo test`, `cargo clippy -D warnings`, `tsc` and `vitest`.
-- [`release.yml`](.github/workflows/release.yml): started manually; builds the universal macOS
-  `.dmg` and the Windows `.exe` on GitHub runners and uploads them as workflow artifacts.
-  Releases are published by hand with the installers built by `scripts/package.sh`.
+- [`release.yml`](.github/workflows/release.yml): on a `vX.Y.Z` tag, builds the universal macOS
+  `.dmg` and the Windows NSIS `.exe` on native runners and attaches them to the GitHub release
+  of that tag (created as a draft if needed). Started by hand, it only uploads the bundles as
+  workflow artifacts. `scripts/package.sh` builds the same installers on a Mac.
 
 ## License
 
