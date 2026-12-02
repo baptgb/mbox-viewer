@@ -54,7 +54,7 @@ has kind `index` but no `index: ` prefix). The mock builds the same text (`src/a
 | mailbox not ready (kind `index`) | `mailbox_not_ready` | `name`, `status` | `mailbox "{name}" is not ready ({status})` |
 | attachment opening declined | `attachment_open_declined` | | `attachment opening not confirmed` |
 | indexing could not start | `indexing_start_failed` | `error` | `indexing could not start: {error}` |
-| `set_settings`: `mcp.export_dir` not an absolute path to an existing directory, or the disk root, the home folder, or inside the app data or logs folders | `invalid_export_dir` | | `The export directory must be an absolute path to an existing directory, other than the disk root, the home folder or the app data folders` |
+| `set_settings`: `mcp.export_dir` not an absolute path to an existing directory, or the disk root, the home folder, a folder under a hidden folder of the home folder, an autostart folder (LaunchAgents, LaunchDaemons, StartupItems, Windows Startup), or inside the app data or logs folders | `invalid_export_dir` | | `The export directory must be an absolute path to an existing directory, other than the disk root, the home folder or the app data folders` |
 
 ## Search warnings (`SearchResponse.warnings`, shown as chips)
 

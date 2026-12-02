@@ -2,7 +2,7 @@
 // The token belongs to the backend: it is never edited, logged or displayed here (first 4
 // characters only) and reaches the clipboard only inside the snippets of the copy buttons.
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { getApi, type McpConfigSnippets, type MailboxInfo } from "../api";
 import { t, tn, type MessageKey } from "../i18n";
 import { errorMessage } from "../lib/errors";
@@ -47,14 +47,11 @@ export function McpSection() {
     };
   }, [token, reportError]);
 
-  async function save(patch: McpPatch): Promise<boolean> {
+  // Routine saves raise no toast: the control itself shows the new state, and toasts would pile
+  // up over the panel (they sit above the dialog and outside its focus trap). Errors are reported.
+  async function save(patch: McpPatch): Promise<void> {
     const err = await updateMcp(patch);
-    if (err) {
-      reportError(err);
-      return false;
-    }
-    pushToast("success", t("toast.mcpSaved"));
-    return true;
+    if (err) reportError(err);
   }
 
   function toggleMailbox(id: string, on: boolean) {
@@ -74,7 +71,6 @@ export function McpSection() {
     if (dir === null) return;
     const err = await updateMcp({ export_dir: dir });
     setExportError(err ? errorMessage(err) : null);
-    if (!err) pushToast("success", t("toast.mcpSaved"));
   }
 
   async function clearExportDir() {
@@ -104,6 +100,7 @@ export function McpSection() {
   const removed = mcp.allowed_mailboxes.filter((id) => !known.has(id));
   const visible = mailboxes.filter((m) => mcp.allowed_mailboxes.includes(m.id));
   const copyReady = mcp.enabled && snippets !== null;
+  const temporary = snippets !== null && !snippets.executable_warning && isTemporaryLocation(snippets.executable);
 
   return (
     <fieldset className="settings-group mcp" data-testid="mcp-section">
@@ -233,11 +230,10 @@ export function McpSection() {
           </div>
         ))}
         {copyReady && snippets && (
-          <p
-            className={isTemporaryLocation(snippets.executable) ? "mcp-warning" : "dlg-hint"}
-            data-testid="mcp-executable"
-          >
-            {isTemporaryLocation(snippets.executable)
+          // the backend warning (above) wins; the local heuristic only covers what it does not flag
+          // (a Windows temporary directory), so a location is never warned about twice
+          <p className={temporary ? "mcp-warning" : "dlg-hint"} data-testid="mcp-executable">
+            {temporary
               ? `${t("settings.mcp.executableTemporary")} (${snippets.executable})`
               : t("settings.mcp.executable", { path: snippets.executable })}
           </p>
@@ -297,6 +293,14 @@ function TokenRow({ token }: { token: string }) {
     if (confirming) cancelRef.current?.focus();
   }, [confirming]);
 
+  // Escape backs out of the confirmation only (the Modal leaves `data-escape-local` areas alone)
+  function onConfirmKey(e: KeyboardEvent<HTMLDivElement>) {
+    if (e.key !== "Escape") return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (!busy) close();
+  }
+
   function close() {
     setConfirming(false);
     // the confirmation disappears: the focus goes back to the button that opened it
@@ -317,9 +321,11 @@ function TokenRow({ token }: { token: string }) {
         {t("settings.mcp.token")}
       </h3>
       <div className="mcp-row">
-        <code className="mcp-token" data-testid="mcp-token" aria-label={t("settings.mcp.tokenLabel", { start: token.slice(0, 4) })}>
+        {/* a <code> element cannot be named: the bullets are hidden, the label is read instead */}
+        <code className="mcp-token" data-testid="mcp-token" aria-hidden="true">
           {maskToken(token)}
         </code>
+        <span className="visually-hidden">{t("settings.mcp.tokenLabel", { start: token.slice(0, 4) })}</span>
         {!confirming && (
           <button ref={openRef} type="button" className="btn" onClick={() => setConfirming(true)}>
             {t("settings.mcp.regenerate")}
@@ -327,7 +333,14 @@ function TokenRow({ token }: { token: string }) {
         )}
       </div>
       {confirming && (
-        <div className="mcp-confirm" role="group" aria-labelledby={`${ids}-confirm`} data-testid="mcp-regenerate-confirm">
+        <div
+          className="mcp-confirm"
+          role="group"
+          aria-labelledby={`${ids}-confirm`}
+          data-testid="mcp-regenerate-confirm"
+          data-escape-local=""
+          onKeyDown={onConfirmKey}
+        >
           <p id={`${ids}-confirm`} className="mcp-warning">
             {t("settings.mcp.regenerateConfirm")}
           </p>

@@ -661,6 +661,37 @@ test.describe("Annotations: tags and folders", () => {
     await expect(dialog).toHaveCount(0);
   });
 
+  test("tags written by the MCP server appear when the window regains the focus", async ({ page }) => {
+    await gotoApp(page);
+    await rows(page).first().click();
+    await expect(page.getByTestId("message-view")).toBeVisible();
+    const id = Number(await rows(page).first().getAttribute("data-id"));
+    // the agent creates a tag and applies it, in another process: the app is not told
+    await page.evaluate(async (messageId) => {
+      type View = { tags: Array<{ id: string; name: string }> };
+      const api = (window as unknown as {
+        __mboxMock: {
+          api: {
+            listMailboxes(): Promise<Array<{ id: string }>>;
+            createTag(mailboxId: string, name: string, color: number): Promise<View>;
+            setMessageTags(mailboxId: string, ids: number[], add: string[], remove: string[]): Promise<View>;
+          };
+        };
+      }).__mboxMock.api;
+      const [mailbox] = await api.listMailboxes();
+      if (!mailbox) throw new Error("mailbox expected");
+      const view = await api.createTag(mailbox.id, "FromAgent", 3);
+      const tag = view.tags.find((x) => x.name === "FromAgent");
+      if (!tag) throw new Error("tag expected");
+      await api.setMessageTags(mailbox.id, [messageId], [tag.id], []);
+    }, id);
+    await expect(sidebarTag(page, "FromAgent")).toHaveCount(0);
+    await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+    await expect(sidebarTag(page, "FromAgent")).toContainText("1");
+    await expect(rows(page).first().getByTestId("row-tags")).toHaveAttribute("title", /FromAgent/);
+    await expect(page.getByTestId("message-view").getByTestId("reader-tag").filter({ hasText: "FromAgent" })).toBeVisible();
+  });
+
   test("copy an address from the reading pane", async ({ page, context }) => {
     await context.grantPermissions(["clipboard-read", "clipboard-write"]);
     await gotoApp(page);
@@ -775,5 +806,39 @@ test.describe("MCP server settings", () => {
     const after = page.getByTestId("settings-dialog").getByTestId("mcp-section");
     await expect(after.getByRole("checkbox", { name: "Enable the MCP server" })).toBeChecked();
     await expect(after.getByRole("checkbox", { name: "All mail" })).toBeChecked();
+  });
+
+  test("toggles raise no toast over the panel; Escape cancels the regenerate confirmation only", async ({ page }) => {
+    await gotoApp(page);
+    await page.getByTestId("settings-button").click();
+    const dialog = page.getByTestId("settings-dialog");
+    const section = dialog.getByTestId("mcp-section");
+    await section.getByRole("checkbox", { name: "Enable the MCP server" }).check();
+    const writes = section.getByRole("checkbox", { name: "Allow changes to tags and folders" });
+    await writes.check();
+    await writes.uncheck();
+    await section.getByRole("checkbox", { name: "All mail" }).check();
+    await expect(page.getByTestId("toast")).toHaveCount(0);
+
+    // nothing covers "Regenerate token…": a click there reaches the button
+    const regenerate = section.getByRole("button", { name: "Regenerate token…" });
+    await regenerate.scrollIntoViewIfNeeded();
+    const hit = await regenerate.evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      return el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
+    });
+    expect(hit).toBe(true);
+
+    await regenerate.focus();
+    await page.keyboard.press("Enter");
+    const confirm = section.getByTestId("mcp-regenerate-confirm");
+    await expect(confirm.getByRole("button", { name: "Cancel" })).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(confirm).toHaveCount(0);
+    await expect(dialog).toBeVisible();
+    await expect(regenerate).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
+    await expect(page.getByTestId("settings-button")).toBeFocused();
   });
 });

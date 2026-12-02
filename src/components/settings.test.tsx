@@ -227,7 +227,36 @@ describe("Settings panel: MCP server section", () => {
     expect(document.body.textContent ?? "").not.toContain(token);
     expect(document.body.textContent ?? "").not.toMatch(HEX64);
     expect(within(sec).getByTestId("mcp-executable")).toHaveTextContent("/Applications/Mbox Viewer.app/Contents/MacOS/mbox-viewer");
-    expect(screen.getAllByTestId("toast").some((x) => x.textContent?.includes("MCP settings saved"))).toBe(true);
+  });
+
+  it("routine saves raise no toast: nothing piles up over the panel", async () => {
+    await renderApp();
+    const sec = section();
+    await enable(sec);
+    const writes = within(sec).getByRole("checkbox", { name: "Allow changes to tags and folders" });
+    fireEvent.click(writes);
+    await waitFor(() => expect(useStore.getState().settings.mcp.allow_writes).toBe(true));
+    fireEvent.click(writes);
+    await waitFor(() => expect(useStore.getState().settings.mcp.allow_writes).toBe(false));
+    const mailbox = within(sec).getAllByTestId("mcp-mailbox")[0];
+    if (!mailbox) throw new Error("mailbox option expected");
+    fireEvent.click(within(mailbox).getByRole("checkbox"));
+    await waitFor(() => expect(useStore.getState().settings.mcp.allowed_mailboxes).toHaveLength(1));
+    fireEvent.click(within(sec).getByRole("button", { name: "Choose…" }));
+    await waitFor(() => expect(within(sec).getByTestId("mcp-export-path")).toHaveTextContent(MOCK_EXPORT_DIR));
+    fireEvent.click(within(sec).getByRole("button", { name: "Clear the export directory" }));
+    await waitFor(() => expect(within(sec).getByTestId("mcp-export-path")).toHaveTextContent("None"));
+    expect(screen.queryAllByTestId("toast")).toHaveLength(0);
+  });
+
+  it("the masked token is announced by its label, not as bullet characters", async () => {
+    await renderApp();
+    const sec = section();
+    await enable(sec);
+    const token = useStore.getState().settings.mcp.token ?? "";
+    const row = within(sec).getByTestId("mcp-token-row");
+    expect(within(sec).getByTestId("mcp-token")).toHaveAttribute("aria-hidden", "true");
+    expect(within(row).getByText(`Access token starting with ${token.slice(0, 4)}`)).toHaveClass("visually-hidden");
   });
 
   it("each copy button copies its snippet with a toast; the token never shows on screen", async () => {
@@ -391,6 +420,24 @@ describe("Settings panel: MCP server section", () => {
     expect(screen.getAllByTestId("toast").some((x) => x.textContent?.includes("New token"))).toBe(true);
   });
 
+  it("Escape in the regenerate confirmation cancels it and keeps the panel open", async () => {
+    await renderApp();
+    const regen = vi.spyOn(mockApi, "regenerateMcpToken");
+    const sec = section();
+    await enable(sec);
+    fireEvent.click(within(sec).getByRole("button", { name: "Regenerate token…" }));
+    const cancel = within(within(sec).getByTestId("mcp-regenerate-confirm")).getByRole("button", { name: "Cancel" });
+    expect(cancel).toHaveFocus();
+    fireEvent.keyDown(cancel, { key: "Escape" });
+    expect(screen.getByTestId("settings-dialog")).toBeInTheDocument();
+    expect(within(sec).queryByTestId("mcp-regenerate-confirm")).toBeNull();
+    await waitFor(() => expect(within(sec).getByRole("button", { name: "Regenerate token…" })).toHaveFocus());
+    expect(regen).not.toHaveBeenCalled();
+    // a second Escape, outside the confirmation, closes the panel as usual
+    fireEvent.keyDown(within(sec).getByRole("button", { name: "Regenerate token…" }), { key: "Escape" });
+    expect(screen.queryByTestId("settings-dialog")).toBeNull();
+  });
+
   it("the audit log button asks the backend to reveal the file", async () => {
     await renderApp();
     const reveal = vi.spyOn(mockApi, "revealMcpAuditLog");
@@ -430,6 +477,24 @@ describe("Settings panel: MCP server section", () => {
     expect(warning).toHaveTextContent("Move Mbox Viewer to the Applications folder");
     const copyDesktop = within(sec).getByTestId("mcp-copy-desktop");
     expect(warning.compareDocumentPosition(copyDesktop) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("a disk image location is warned about once, by the backend warning only", async () => {
+    await renderApp();
+    await mockApi.setSettings({ ...(await mockApi.getSettings()), mcp: { ...DEFAULT_MCP, enabled: true } });
+    const real = await mockApi.mcpConfigSnippets();
+    const executable = "/Volumes/Mbox Viewer/Mbox Viewer.app/Contents/MacOS/mbox-viewer";
+    vi.spyOn(mockApi, "mcpConfigSnippets").mockResolvedValue({ ...real, executable, executable_warning: "removable_volume" });
+    await act(async () => {
+      await useStore.getState().loadSettings();
+    });
+    const sec = section();
+    await within(sec).findByTestId("mcp-executable-warning");
+    const line = within(sec).getByTestId("mcp-executable");
+    expect(line).toHaveTextContent(executable);
+    expect(line).not.toHaveTextContent("temporary location");
+    expect(line).toHaveClass("dlg-hint");
+    expect(within(sec).getByTestId("mcp-config").querySelectorAll(".mcp-warning")).toHaveLength(1);
   });
 
   it("unquotable_path: only the JSON configuration can be copied", async () => {

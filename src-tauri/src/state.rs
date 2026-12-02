@@ -459,8 +459,22 @@ impl AppState {
     /// On a write failure, the previous settings stay in force. The MCP policy follows the
     /// backend-owned rules of [`crate::settings::merge_incoming`] (token ignored, generated when
     /// enabling, export directory validated).
-    pub fn set_settings(&self, settings: Settings) -> Result<Settings> {
+    ///
+    /// A shared mailbox id is kept only if it is registered or already shared: a stale copy of
+    /// the settings held by the frontend can never share a removed mailbox again (its id is a
+    /// hash of the path, so reopening the file would expose it silently). Lock order: settings,
+    /// then the registry; `remove` drops the registry entry before unsharing, so a concurrent
+    /// removal is honoured in either order.
+    pub fn set_settings(&self, mut settings: Settings) -> Result<Settings> {
         let mut current = self.lock_settings();
+        {
+            let map = self.lock_map();
+            let stored = &current.mcp.allowed_mailboxes;
+            settings
+                .mcp
+                .allowed_mailboxes
+                .retain(|id| map.contains_key(id) || stored.contains(id));
+        }
         let rules = crate::settings::ExportDirRules::for_data_dir(&self.data_dir);
         let next = crate::settings::merge_incoming(&current, settings, &rules)?;
         crate::settings::save(&self.data_dir, &next)?;
@@ -2721,16 +2735,18 @@ fn extension_for_mime(mime: &str) -> &'static str {
 /// Extensions refused by `open_attachment`: executables, scripts, shortcuts, installers, Office
 /// add-ins, mountable disk images (classic quarantine bypass).
 const DANGEROUS_EXTENSIONS: &[&str] = &[
-    "app", "appimage", "application", "appinstaller", "appref-ms", "applescript", "appx",
-    "appxbundle", "bash", "bat", "chm", "cmd", "com", "command", "cpl", "csh", "desktop",
-    "diagcab", "dll", "dmg", "exe", "fileloc", "gadget", "hta", "img", "inf", "inetloc", "ins",
-    "iso", "isp", "jar", "jnlp", "js", "jse", "ksh", "library-ms", "lnk", "mpkg", "msc", "msi",
-    "msix", "msixbundle", "msp", "pif", "pkg", "pl", "ppam", "ps1", "ps1xml", "psc1", "psd1",
-    "psm1", "py", "rb", "rdp", "reg", "run", "scf", "sct", "scpt", "scptd", "scr",
-    "search-ms", "searchconnector-ms", "settingcontent-ms", "sh", "shb", "sparsebundle",
-    "sparseimage", "sys", "terminal", "tool", "url", "vb", "vbe", "vbs", "vhd", "vhdx",
-    "webloc", "website", "workflow", "ws", "wsb", "wsc", "wsf", "wsh", "xbap", "xlam", "xll",
-    "xpi", "zsh",
+    "accda", "accde", "accdr", "ade", "adp", "afploc", "app", "appimage", "application",
+    "appinstaller", "appref-ms", "applescript", "appx", "appxbundle", "atloc", "bash", "bat",
+    "chm", "cmd", "cnt", "com", "command", "cpl", "csh", "deskthemepack", "desktop", "diagcab",
+    "dll", "dmg", "exe", "fileloc", "ftploc", "gadget", "hlp", "hta", "img", "inf", "inetloc",
+    "ins", "iqy", "iso", "isp", "jar", "jnlp", "js", "jse", "ksh", "library-ms", "lnk",
+    "mailloc", "mcf", "mda", "mde", "mpkg", "msc", "msi", "msix", "msixbundle", "msp", "mst",
+    "msu", "ocx", "pif", "pkg", "pl", "ppam", "ps1", "ps1xml", "psc1", "psd1", "psm1", "py",
+    "pyw", "pyz", "pyzw", "rb", "rdp", "reg", "run", "scf", "sct", "scpt", "scptd", "scr",
+    "search-ms", "searchconnector-ms", "settingcontent-ms", "sh", "shb", "shs", "slk",
+    "sparsebundle", "sparseimage", "sys", "terminal", "theme", "themepack", "tool", "url", "vb",
+    "vbe", "vbs", "vhd", "vhdx", "webloc", "website", "workflow", "ws", "wsb", "wsc", "wsf",
+    "wsh", "xbap", "xlam", "xll", "xnk", "xpi", "zsh",
 ];
 
 /// Extensions opened only after confirmation: archives (arbitrary content), documents with
@@ -3213,6 +3229,8 @@ mod tests {
         settings.mcp.enabled = true;
         settings.mcp.allowed_mailboxes = vec![info.id.clone(), "fedcba9876543210".into()];
         let stored = env.state.set_settings(settings).expect("set");
+        // An id that is neither registered nor already shared is never added.
+        assert_eq!(stored.mcp.allowed_mailboxes, vec![info.id.clone()]);
         let token = stored.mcp.token.clone().expect("token generated");
         let regenerated = env.state.regenerate_mcp_token().expect("regenerate");
         let new_token = regenerated.mcp.token.clone().expect("token");
@@ -3221,8 +3239,45 @@ mod tests {
         assert_eq!(regenerated.mcp.allowed_mailboxes, stored.mcp.allowed_mailboxes);
         env.state.remove(&info.id).expect("remove");
         let after = env.state.settings();
-        assert_eq!(after.mcp.allowed_mailboxes, vec!["fedcba9876543210".to_string()]);
+        assert!(after.mcp.allowed_mailboxes.is_empty());
         assert_eq!(crate::settings::load(&env.data), after, "persisted");
+    }
+
+    #[test]
+    fn stale_settings_copy_cannot_share_a_removed_mailbox_again() {
+        use crate::settings::Language;
+        let env = env();
+        let path = copy_fixture(&env, "gmail-takeout-sample.mbox");
+        let (info, _) = open_ready(&env, &path);
+        let mut settings = env.state.settings();
+        settings.mcp.enabled = true;
+        settings.mcp.allowed_mailboxes = vec![info.id.clone()];
+        // The frontend keeps this copy of the settings while the mailbox is removed.
+        let frontend_copy = env.state.set_settings(settings).expect("share");
+        assert_eq!(frontend_copy.mcp.allowed_mailboxes, vec![info.id.clone()]);
+        env.state.remove(&info.id).expect("remove");
+        assert!(env.state.settings().mcp.allowed_mailboxes.is_empty());
+        // Any later setting change sends the stale list back.
+        let stored = env
+            .state
+            .set_settings(Settings {
+                language: Language::Fr,
+                ..frontend_copy
+            })
+            .expect("language change");
+        assert!(stored.mcp.allowed_mailboxes.is_empty(), "{stored:?}");
+        assert!(crate::settings::load(&env.data).mcp.allowed_mailboxes.is_empty());
+        // Reopening the same file (same id) does not share it again.
+        let (reopened, _) = open_ready(&env, &path);
+        assert_eq!(reopened.id, info.id);
+        assert!(env.state.settings().mcp.allowed_mailboxes.is_empty());
+        // An id saved before this rule (stored but no longer registered) is kept until unticked.
+        let mut legacy = env.state.settings();
+        legacy.mcp.allowed_mailboxes = vec!["fedcba9876543210".into()];
+        crate::settings::save(&env.data, &legacy).expect("save");
+        let state = AppState::load(env.data.clone());
+        let kept = state.set_settings(state.settings()).expect("set");
+        assert_eq!(kept.mcp.allowed_mailboxes, vec!["fedcba9876543210".to_string()]);
     }
 
     #[cfg(unix)]
@@ -4528,7 +4583,10 @@ mod tests {
             "a.dmg", "a.iso", "a.img", "a.vhd", "a.vhdx", "a.msix", "a.appx", "a.appinstaller",
             "a.chm", "a.jnlp", "a.fileloc", "a.scptd", "a.xll", "a.library-ms", "a.search-ms",
             "a.diagcab", "a.wsb", "a.website", "a.xbap", "A.EXE", "a.exe.", "a.exe ",
-            "invoice.pdf.exe",
+            "invoice.pdf.exe", "update.msu", "a.mst", "tool.pyw", "a.pyz", "a.pyzw", "access.ade",
+            "a.adp", "a.mde", "a.mda", "a.accde", "a.accdr", "a.accda", "query.iqy", "sheet.slk",
+            "x.theme", "x.themepack", "x.deskthemepack", "a.shs", "a.xnk", "a.hlp", "a.ocx",
+            "a.cnt", "a.mcf", "x.afploc", "x.ftploc", "x.mailloc", "x.atloc",
         ] {
             assert_eq!(attachment_risk(name), AttachmentRisk::Blocked, "{name}");
             assert!(is_dangerous_filename(name), "{name}");

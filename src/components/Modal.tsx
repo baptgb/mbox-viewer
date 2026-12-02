@@ -1,5 +1,6 @@
-// Modal dialog shared by the annotation dialogs and the settings panel: focus trap, Esc closes,
-// no global shortcut behind it, focus given back on close.
+// Modal dialog shared by the annotation dialogs and the settings panel: focus trap, Esc closes
+// (except inside a `data-escape-local` element, which handles Escape itself), no global shortcut
+// behind it, focus given back on close.
 
 import { useEffect, useId, useRef, type ReactNode } from "react";
 import "./Annotations.css";
@@ -53,6 +54,8 @@ export function Modal({
       const dlg = ref.current;
       if (!dlg) return;
       if (e.key === "Escape") {
+        // an inline step inside the dialog (e.g. a confirmation) backs out of itself first
+        if (e.target instanceof Element && dlg.contains(e.target) && e.target.closest("[data-escape-local]")) return;
         e.preventDefault();
         e.stopPropagation();
         onCloseRef.current();

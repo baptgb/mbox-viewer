@@ -3,7 +3,8 @@
 // pickMboxFiles, whose indexing is simulated (~3 s of indexing-progress events).
 //
 // Control from the console / Playwright: `window.__mboxMock.openFiles([...])`,
-// `window.__mboxMock.reset({ empty: true })`. URL parameter `?mock=empty`: start without any mailbox.
+// `window.__mboxMock.reset({ empty: true })`, `window.__mboxMock.api` (mock API called without the
+// store, e.g. to play the MCP server). URL parameter `?mock=empty`: start without any mailbox.
 
 import { safeFileName } from "../lib/attachments";
 import { fold } from "../lib/fold";
@@ -687,5 +688,7 @@ if (typeof window !== "undefined") {
   (window as unknown as { __mboxMock?: unknown }).__mboxMock = {
     openFiles: emitMockOpenFiles,
     reset: resetMock,
+    // calls that bypass the store, like the MCP server writing the annotations file (E2E)
+    api: mockApi,
   };
 }

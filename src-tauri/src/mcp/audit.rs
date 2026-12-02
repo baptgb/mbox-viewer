@@ -64,18 +64,17 @@ impl AuditLog {
         self.dir.join(super::paths::AUDIT_FILE)
     }
 
-    /// Checks that a line can be appended (directory and file creatable, append possible),
-    /// without writing anything: called before running a call, so that a call that could not be
-    /// logged is refused before it acts.
+    /// Checks what an append needs (directory, lock file opened for writing and locked, audit
+    /// file opened in append mode) without writing a line: called before running a call, so
+    /// that a call that could not be logged is refused before it acts. Mutating calls also
+    /// append an intent line before acting (`tools::call_tool`), which covers a full disk.
     pub fn ensure_writable(&self) -> std::io::Result<()> {
-        std::fs::create_dir_all(&self.dir)?;
+        let _lock = self.lock()?;
         open_append(&self.path()).map(drop)
     }
 
-    /// Appends `entry` (one line, one `write_all`), rotating the file first if it is too big.
-    pub fn append(&self, entry: &AuditEntry) -> std::io::Result<()> {
-        let mut line = serde_json::to_vec(entry).map_err(std::io::Error::other)?;
-        line.push(b'\n');
+    /// Opens and takes the advisory lock (released when the file is dropped).
+    fn lock(&self) -> std::io::Result<std::fs::File> {
         std::fs::create_dir_all(&self.dir)?;
         let lock = std::fs::OpenOptions::new()
             .create(true)
@@ -83,6 +82,14 @@ impl AuditLog {
             .write(true)
             .open(self.dir.join(LOCK_FILE))?;
         lock.lock()?;
+        Ok(lock)
+    }
+
+    /// Appends `entry` (one line, one `write_all`), rotating the file first if it is too big.
+    pub fn append(&self, entry: &AuditEntry) -> std::io::Result<()> {
+        let mut line = serde_json::to_vec(entry).map_err(std::io::Error::other)?;
+        line.push(b'\n');
+        let _lock = self.lock()?;
         let path = self.path();
         if std::fs::metadata(&path).is_ok_and(|m| m.len() >= ROTATE_BYTES) {
             std::fs::rename(&path, self.dir.join(ROTATED_FILE))?;
@@ -170,6 +177,24 @@ mod tests {
         log.append(&AuditEntry::new("list_labels", None, Value::Null)).expect("append");
         assert_eq!(std::fs::metadata(dir.path().join(ROTATED_FILE)).expect("rotated").len(), ROTATE_BYTES);
         assert_eq!(lines(&log.path()).len(), 1);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn unwritable_lock_file_fails_the_preflight() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = tempfile::tempdir().expect("tmp");
+        let log = AuditLog::new(dir.path());
+        log.ensure_writable().expect("writable");
+        let lock = dir.path().join(LOCK_FILE);
+        assert!(lock.exists(), "the preflight takes the lock like an append");
+        std::fs::set_permissions(&lock, std::fs::Permissions::from_mode(0o444)).expect("chmod");
+        // Root ignores file modes: nothing to check then.
+        if std::fs::OpenOptions::new().write(true).open(&lock).is_ok() {
+            return;
+        }
+        assert!(log.ensure_writable().is_err(), "an append would fail: the call must be refused first");
+        assert!(log.append(&AuditEntry::new("list_labels", None, Value::Null)).is_err());
     }
 
     #[test]

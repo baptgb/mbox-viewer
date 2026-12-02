@@ -185,6 +185,13 @@ export interface AppState {
   targetIds(id?: number | null): number[];
 
   loadAnnotations(): Promise<void>;
+  /**
+   * Picks up the annotation changes written outside the app (MCP server, contracts: "MCP server
+   * (v0.4)"): reloads the tags and folders and, only if they changed, the displayed rows and the
+   * open message. Silent: run on window focus, when the page becomes visible again, when a search
+   * returns an unknown tag or folder id, and after a refused mutation.
+   */
+  syncAnnotations(): Promise<void>;
   // Annotation mutations: reject with an AppError (to be displayed by the caller, see `guard`).
   createTag(name: string, color: number): Promise<TagInfo>;
   updateTag(tagId: string, patch: { name?: string; color?: number }): Promise<void>;
@@ -235,6 +242,8 @@ let detailSeq = 0;
 let toastSeq = 0;
 let annotationsSeq = 0;
 let settingsSeq = 0;
+/** syncAnnotations in progress (focus and visibilitychange fire together). */
+let syncing: Promise<void> | null = null;
 
 const LANGUAGES: readonly Language[] = ["system", "en", "fr"];
 const DEFAULT_SETTINGS: Settings = { language: "system", mcp: DEFAULT_MCP };
@@ -455,6 +464,9 @@ export const useStore = create<AppState>()((set, get) => ({
     }
     const mailboxes = get().mailboxes.filter((m) => m.id !== id);
     set({ mailboxes });
+    // The backend unshares the removed mailbox from the MCP server: reload the settings so a
+    // stale allowed_mailboxes list is never sent back on the next change.
+    await get().loadSettings();
     if (mb) get().pushToast("info", t("toast.removed", { name: mb.name }));
     if (get().activeMailboxId === id) {
       const next = mailboxes.find((m) => m.status === "ready") ?? mailboxes[0];
@@ -525,6 +537,7 @@ export const useStore = create<AppState>()((set, get) => ({
         selectedIds: selectedId !== null ? [selectedId] : [],
         anchorId: selectedId,
       });
+      syncIfUnknown(r.items);
     } catch (e) {
       if (seq !== searchSeq) return;
       set({ searchStatus: "error", searchError: errorMessage(e), results: [], total: 0, warnings: [] });
@@ -549,6 +562,7 @@ export const useStore = create<AppState>()((set, get) => ({
           loadingMore: false,
         };
       });
+      syncIfUnknown(r.items);
     } catch (e) {
       if (seq !== searchSeq) return;
       set({ loadingMore: false });
@@ -680,6 +694,32 @@ export const useStore = create<AppState>()((set, get) => ({
       if (seq !== annotationsSeq) return;
       get().reportError(e);
     }
+  },
+
+  async syncAnnotations() {
+    if (syncing) return syncing;
+    const run = async () => {
+      const mailboxId = get().activeMailboxId;
+      // not loaded yet: the running search loads them
+      if (!mailboxId || get().annotations?.mailbox_id !== mailboxId) return;
+      const seq = ++annotationsSeq;
+      let view: AnnotationsView;
+      try {
+        view = await (await getApi()).getAnnotations(mailboxId);
+      } catch {
+        // background refresh: the next user action reports a backend that does not answer
+        return;
+      }
+      if (seq !== annotationsSeq || get().activeMailboxId !== mailboxId) return;
+      if (sameView(view, get().annotations)) return;
+      set({ annotations: view });
+      // assignments changed: the tag dots, the reader chips and a `tag:`/`folder:` view follow
+      await Promise.all([refreshActiveSearch(), refreshOpenMessage()]);
+    };
+    syncing = run().finally(() => {
+      syncing = null;
+    });
+    return syncing;
   },
 
   async createTag(name, color) {
@@ -945,8 +985,19 @@ export async function connectBackendEvents(): Promise<() => void> {
     api.onMailtoRequested((address) => void useStore.getState().copyAddress(address)),
     api.onOpenSettings(() => useStore.getState().setSettingsOpen(true)),
   ]);
+  // The MCP server runs in another process and writes the annotations file directly: the user
+  // usually comes back from the AI client, so its changes are picked up when the window regains
+  // the focus or the page becomes visible again.
+  const sync = () => void useStore.getState().syncAnnotations();
+  const onVisible = () => {
+    if (document.visibilityState === "visible") sync();
+  };
+  window.addEventListener("focus", sync);
+  document.addEventListener("visibilitychange", onVisible);
   return () => {
     for (const off of offs) off();
+    window.removeEventListener("focus", sync);
+    document.removeEventListener("visibilitychange", onVisible);
   };
 }
 
@@ -977,6 +1028,9 @@ async function mutateAnnotations(
   try {
     view = await fn(await getApi(), mailboxId);
   } catch (e) {
+    // refused (name taken, unknown id…) possibly because the MCP server changed the annotations:
+    // the user then sees what the error is about
+    void useStore.getState().syncAnnotations();
     throw toAppError(e);
   }
   if (useStore.getState().activeMailboxId !== mailboxId) return null;
@@ -1031,6 +1085,40 @@ async function refreshActiveSearch(): Promise<void> {
   }
 }
 
+/**
+ * Reloads the open message without the "loading" state (its tag and folder chips, and its thread,
+ * after an outside change). Dropped if another message was opened meanwhile.
+ */
+async function refreshOpenMessage(): Promise<void> {
+  const s = useStore.getState();
+  const { activeMailboxId: mailboxId, openId } = s;
+  if (!mailboxId || openId === null || s.detailStatus !== "ready") return;
+  const seq = detailSeq;
+  try {
+    const detail = await (await getApi()).getMessage(mailboxId, openId);
+    if (seq !== detailSeq || useStore.getState().openId !== openId) return;
+    useStore.setState({ detail });
+  } catch {
+    // the displayed message stays as it was; opening it again reports the error
+  }
+}
+
+function sameView(a: AnnotationsView, b: AnnotationsView | null): boolean {
+  return b !== null && JSON.stringify(a) === JSON.stringify(b);
+}
+
+/** Rows carrying a tag or folder id the loaded view does not know: it is out of date. */
+function syncIfUnknown(items: readonly MessageSummary[]) {
+  const s = useStore.getState();
+  const view = s.annotations;
+  if (!view || view.mailbox_id !== s.activeMailboxId) return;
+  const tags = new Set(view.tags.map((x) => x.id));
+  const folders = new Set(view.folders.map((x) => x.id));
+  if (items.some((m) => m.tag_ids.some((id) => !tags.has(id)) || m.folder_ids.some((id) => !folders.has(id)))) {
+    void s.syncAnnotations();
+  }
+}
+
 /** A renamed tag or folder: the current query that mentions it is rewritten and re-run. */
 function followRename(kind: AnnotationKind, oldName: string, newName: string) {
   const s = useStore.getState();
@@ -1047,6 +1135,7 @@ function followDelete(kind: AnnotationKind, name: string) {
 /** Resets the store (tests). */
 export function resetStore() {
   autoRebuilding.clear();
+  syncing = null;
   searchSeq++;
   detailSeq++;
   annotationsSeq++;

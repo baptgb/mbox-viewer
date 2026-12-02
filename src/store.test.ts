@@ -270,6 +270,78 @@ describe("store: tag:/folder: views after an annotation mutation", () => {
   });
 });
 
+describe("store: annotation changes made outside the app (MCP server)", () => {
+  beforeEach(async () => {
+    setLang("en");
+    resetMock();
+    resetStore();
+    await s().init();
+    await s().loadAnnotations();
+  });
+  afterEach(() => vi.restoreAllMocks());
+
+  /** What the MCP server does: writes to the annotations file without going through the store. */
+  async function agentTags(name: string, ids: number[]): Promise<string> {
+    const mailboxId = s().activeMailboxId ?? "";
+    const view = await mockApi.createTag(mailboxId, name, 3);
+    const id = view.tags.find((x) => x.name === name)?.id ?? "";
+    await mockApi.setMessageTags(mailboxId, ids, [id], []);
+    return id;
+  }
+
+  it("window focus reloads the tags and folders, then the rows and the open message", async () => {
+    const off = await connectBackendEvents();
+    const first = s().results[0]?.id ?? -1;
+    await s().openMessage(first);
+    const id = await agentTags("FromAgent", [first]);
+    expect(s().annotations?.tags.some((x) => x.id === id)).toBe(false);
+    window.dispatchEvent(new Event("focus"));
+    await vi.waitFor(() => expect(s().annotations?.tags.find((x) => x.id === id)?.count).toBe(1));
+    await vi.waitFor(() => expect(s().results.find((m) => m.id === first)?.tag_ids).toContain(id));
+    await vi.waitFor(() => expect(s().detail?.summary.tag_ids).toContain(id));
+    expect(s().searchStatus).toBe("ready");
+    expect(s().openId).toBe(first);
+    off();
+  });
+
+  it("the page becoming visible again reloads them too", async () => {
+    const off = await connectBackendEvents();
+    const first = s().results[0]?.id ?? -1;
+    const id = await agentTags("FromAgent", [first]);
+    document.dispatchEvent(new Event("visibilitychange"));
+    await vi.waitFor(() => expect(s().annotations?.tags.some((x) => x.id === id)).toBe(true));
+    await vi.waitFor(() => expect(s().results.find((m) => m.id === first)?.tag_ids).toContain(id));
+    off();
+  });
+
+  it("nothing changed: focus does not search again", async () => {
+    const off = await connectBackendEvents();
+    const search = vi.spyOn(mockApi, "search");
+    const get = vi.spyOn(mockApi, "getAnnotations");
+    window.dispatchEvent(new Event("focus"));
+    await vi.waitFor(() => expect(get).toHaveBeenCalled());
+    await new Promise((r) => setTimeout(r, 20));
+    expect(search).not.toHaveBeenCalled();
+    off();
+    window.dispatchEvent(new Event("focus"));
+    expect(get).toHaveBeenCalledTimes(1);
+  });
+
+  it("a search result carrying an unknown tag id reloads the annotations", async () => {
+    const first = s().results[0]?.id ?? -1;
+    const id = await agentTags("FromAgent", [first]);
+    await s().runSearch("tag:FromAgent");
+    expect(s().results.map((m) => m.id)).toEqual([first]);
+    await vi.waitFor(() => expect(s().annotations?.tags.some((x) => x.id === id)).toBe(true));
+  });
+
+  it("a mutation refused because of an outside change reloads the annotations", async () => {
+    const id = await agentTags("FromAgent", []);
+    await expect(s().createTag("FromAgent", 1)).rejects.toMatchObject({ code: "tag_exists" });
+    await vi.waitFor(() => expect(s().annotations?.tags.some((x) => x.id === id)).toBe(true));
+  });
+});
+
 describe("store: copying addresses", () => {
   beforeEach(async () => {
     setLang("en");

@@ -130,7 +130,8 @@ pub fn tool_definitions() -> Vec<Tool> {
                 "Read one message: headers (from, to, cc, date, subject, message_id, labels, tags, \
                  folders), its plain text (HTML converted to text, at most max_chars characters, \
                  with truncated), text_source (plain or html), the list of attachments (index, \
-                 filename, mime, size) and flags such as hidden_html_suspected or \
+                 filename, mime, size) and flags such as hidden_html_suspected, \
+                 alternative_mismatch (the text is then the HTML part the user reads) or \
                  invisible_chars_removed. Never returns HTML or attachment bytes.{UNTRUSTED}"
             ),
             schema(

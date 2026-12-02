@@ -63,8 +63,10 @@ provider is the agent's responsibility; the user chooses what to ask.
   {"MBOX_VIEWER_MCP_TOKEN": "<token>"}}}}` built with `serde_json`, `claude_code_command` is
   `claude mcp add --scope user mbox-viewer -e MBOX_VIEWER_MCP_TOKEN=<token> -- <quoted exe> --mcp`
   (POSIX single quotes on macOS, double quotes on Windows), `generic_command` runs the server with
-  the token in its environment, and `executable_warning` flags a location that will not last
-  (`translocated`, `removable_volume`, `dev_build`, `unquotable_path`).
+  the token in its environment (`MBOX_VIEWER_MCP_TOKEN=<token> <quoted exe> --mcp` on macOS;
+  `set "MBOX_VIEWER_MCP_TOKEN=<token>" && <quoted exe> --mcp` on Windows, for `cmd.exe` only, not
+  PowerShell), and `executable_warning` flags a location that will not last (`translocated`,
+  `removable_volume`, `dev_build`, `unquotable_path`).
 - `reveal_mcp_audit_log()` reveals the audit file in Finder / Explorer from the Rust side.
 - The frontend picks `export_dir` with the native directory dialog (`Api.pickDirectory`).
 

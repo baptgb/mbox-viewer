@@ -118,21 +118,66 @@ pub fn generate_mcp_token() -> Result<String> {
     Ok(bytes.iter().map(|b| format!("{b:02x}")).collect())
 }
 
-/// Directories an export directory may neither be nor be inside (app data, logs).
+/// Directories an export directory may neither be nor be inside.
 #[derive(Debug, Clone, Default)]
 pub struct ExportDirRules {
+    /// App data and logs directories (an agent could otherwise overwrite `settings.json` and
+    /// grant itself more rights, or tamper with the audit log).
     pub forbidden_roots: Vec<PathBuf>,
+    /// The user's home directory: refused itself, and so is any folder under a hidden folder
+    /// directly inside it (`~/.ssh`, `~/.config/autostart`…).
+    pub home: Option<PathBuf>,
+    /// Folders where one saved file runs code at the next login ([`autostart_dirs`]).
+    pub forbidden_subtrees: Vec<PathBuf>,
 }
 
 impl ExportDirRules {
     /// Rules for the app data directory `data_dir`: itself, its `logs` subdirectory and the
-    /// platform logs directory of the app.
+    /// platform logs directory of the app, the home directory and the autostart folders.
     pub fn for_data_dir(data_dir: &Path) -> Self {
         let mut forbidden_roots = vec![data_dir.to_path_buf(), data_dir.join("logs")];
         forbidden_roots.extend(crate::mcp::paths::default_data_dir());
         forbidden_roots.extend(crate::mcp::paths::default_logs_dir());
-        ExportDirRules { forbidden_roots }
+        let home = dirs::home_dir();
+        let mut forbidden_subtrees = home.as_deref().map(autostart_dirs).unwrap_or_default();
+        if cfg!(target_os = "macos") {
+            forbidden_subtrees.extend(
+                ["/Library/LaunchAgents", "/Library/LaunchDaemons", "/Library/StartupItems"]
+                    .map(PathBuf::from),
+            );
+        }
+        if cfg!(windows) {
+            // FOLDERID_CommonStartup.
+            let program_data = std::env::var_os("ProgramData")
+                .map_or_else(|| PathBuf::from("C:\\ProgramData"), PathBuf::from);
+            forbidden_subtrees.push(program_data.join("Microsoft/Windows/Start Menu/Programs/StartUp"));
+            // FOLDERID_Startup (also covered below through the home directory).
+            if let Some(roaming) = dirs::config_dir() {
+                forbidden_subtrees.push(roaming.join("Microsoft/Windows/Start Menu/Programs/Startup"));
+            }
+        }
+        ExportDirRules {
+            forbidden_roots,
+            home,
+            forbidden_subtrees,
+        }
     }
+}
+
+/// Per-user folders under `home` where one saved file runs code at the next login: launchd jobs
+/// and login items (macOS), the Startup folder (Windows). Hidden folders of the home directory
+/// (`~/.ssh`, `~/.config/autostart`) are refused by [`ExportDirRules::home`].
+pub fn autostart_dirs(home: &Path) -> Vec<PathBuf> {
+    let mut out = Vec::new();
+    if cfg!(target_os = "macos") {
+        for dir in ["Library/LaunchAgents", "Library/LaunchDaemons", "Library/StartupItems"] {
+            out.push(home.join(dir));
+        }
+    }
+    if cfg!(windows) {
+        out.push(home.join("AppData/Roaming/Microsoft/Windows/Start Menu/Programs/Startup"));
+    }
+    out
 }
 
 /// Canonical form of `path` if it exists, otherwise `path` itself.
@@ -140,11 +185,25 @@ fn canonical_or_self(path: &Path) -> PathBuf {
     crate::state::canonical_path(path).unwrap_or_else(|_| path.to_path_buf())
 }
 
+/// Components of `path`, lowercased: the file systems of macOS and Windows ignore case by default.
+fn folded(path: &Path) -> Vec<String> {
+    path.components()
+        .map(|c| c.as_os_str().to_string_lossy().to_lowercase())
+        .collect()
+}
+
+/// `path` is `root` or inside it (case-insensitive, both canonicalised when they exist).
+fn is_within(path: &[String], root: &Path) -> bool {
+    let root = folded(&canonical_or_self(root));
+    path.len() >= root.len() && path.get(..root.len()) == Some(root.as_slice())
+}
+
 /// Validates an export directory and returns its canonical form: absolute, existing directory,
-/// not the file system root, not the user's home directory itself (a dotfile written there can
-/// run code), not equal to or inside the app data or logs directories (otherwise an agent could
-/// overwrite `settings.json` and grant itself more rights, or tamper with the audit log).
-/// Error: `invalid_export_dir`.
+/// not the file system root, not the user's home directory itself nor a folder under one of its
+/// hidden folders (a dotfile can run code, `~/.ssh` holds credentials), not inside an autostart
+/// folder (a saved file runs at the next login), not equal to or inside the app data or logs
+/// directories (otherwise an agent could overwrite `settings.json` and grant itself more
+/// rights, or tamper with the audit log). Comparisons ignore case. Error: `invalid_export_dir`.
 pub fn validate_export_dir(raw: &str, rules: &ExportDirRules) -> Result<PathBuf> {
     let invalid = || AppError::coded(ErrorCode::InvalidExportDir, []);
     let path = Path::new(raw);
@@ -155,16 +214,26 @@ pub fn validate_export_dir(raw: &str, rules: &ExportDirRules) -> Result<PathBuf>
     if !canonical.is_dir() || canonical.parent().is_none() {
         return Err(invalid());
     }
-    if let Some(home) = dirs::home_dir()
-        && canonical == canonical_or_self(&home)
-    {
-        return Err(invalid());
-    }
-    for root in &rules.forbidden_roots {
-        let root = canonical_or_self(root);
-        if canonical.starts_with(&root) {
+    let parts = folded(&canonical);
+    if let Some(home) = &rules.home {
+        let home = folded(&canonical_or_self(home));
+        if parts == home {
             return Err(invalid());
         }
+        if parts.len() > home.len()
+            && parts.get(..home.len()) == Some(home.as_slice())
+            && parts.get(home.len()).is_some_and(|first| first.starts_with('.'))
+        {
+            return Err(invalid());
+        }
+    }
+    if rules
+        .forbidden_roots
+        .iter()
+        .chain(&rules.forbidden_subtrees)
+        .any(|root| is_within(&parts, root))
+    {
+        return Err(invalid());
     }
     Ok(canonical)
 }
@@ -398,6 +467,40 @@ mod tests {
         let mut bad = merged.clone();
         bad.mcp.export_dir = Some(data.to_string_lossy().into_owned());
         assert!(merge_incoming(&merged, bad, &rules).is_err());
+    }
+
+    #[test]
+    fn export_dir_refuses_autostart_and_hidden_folders() {
+        let tmp = tempfile::tempdir().expect("tmp");
+        let home = tmp.path().join("home");
+        let rules = ExportDirRules {
+            forbidden_roots: Vec::new(),
+            home: Some(home.clone()),
+            forbidden_subtrees: autostart_dirs(&home),
+        };
+        for ok in ["Documents/exports", "Library/Mobile Documents/x"] {
+            let dir = home.join(ok);
+            std::fs::create_dir_all(&dir).expect("mkdir");
+            assert!(validate_export_dir(&dir.to_string_lossy(), &rules).is_ok(), "{ok}");
+        }
+        let mut refused = vec![".ssh", ".config/autostart", ".local/bin", ".hidden/deeper"];
+        if cfg!(target_os = "macos") {
+            refused.extend(["Library/LaunchAgents", "Library/LaunchDaemons", "Library/StartupItems", "Library/LaunchAgents/sub"]);
+        }
+        if cfg!(windows) {
+            refused.push("AppData/Roaming/Microsoft/Windows/Start Menu/Programs/Startup");
+        }
+        for bad in refused {
+            let dir = home.join(bad);
+            std::fs::create_dir_all(&dir).expect("mkdir");
+            let err = validate_export_dir(&dir.to_string_lossy(), &rules).expect_err(bad);
+            assert_eq!(err.code(), Some(ErrorCode::InvalidExportDir), "{bad}");
+        }
+        // The real rules cover the system-wide autostart folders too.
+        let real = ExportDirRules::for_data_dir(tmp.path());
+        if cfg!(target_os = "macos") {
+            assert!(real.forbidden_subtrees.iter().any(|p| p == Path::new("/Library/LaunchDaemons")));
+        }
     }
 
     #[test]

@@ -165,10 +165,12 @@ impl ReadyMailbox {
         Ok((bytes, length))
     }
 
-    /// Annotations of the mailbox, loaded without side effects and resolved for this index.
+    /// Annotations of the mailbox, loaded without side effects and resolved in full for this
+    /// index (counts of `list_tags_and_folders`): O(annotated messages), see
+    /// [`ReadyMailbox::annotations_for_query`] and [`ReadyMailbox::resolve_page`] for the
+    /// per-request paths.
     pub fn annotations(&self) -> AnnotationStore {
-        let mut store =
-            AnnotationStore::load_read_only(AnnotationStore::path_for(&self.data_dir, &self.meta.id));
+        let mut store = self.annotations_unresolved();
         if !store.is_unavailable() {
             match self.index.ids_for_keys(&store.annotated_keys()) {
                 Ok(pairs) => store.set_resolution(pairs),
@@ -176,6 +178,48 @@ impl ReadyMailbox {
             }
         }
         store
+    }
+
+    /// Annotations of the mailbox, loaded without side effects and not resolved yet.
+    fn annotations_unresolved(&self) -> AnnotationStore {
+        AnnotationStore::load_read_only(AnnotationStore::path_for(&self.data_dir, &self.meta.id))
+    }
+
+    /// Annotations with only the keys carrying a tag or folder named by `query` resolved (none
+    /// for a query without `tag:` / `folder:` terms), ready for `resolve_query`.
+    pub fn annotations_for_query(&self, query: &crate::query::Node) -> AnnotationStore {
+        let mut store = self.annotations_unresolved();
+        let keys = store.keys_for_query(query);
+        let pairs = if keys.is_empty() {
+            Vec::new()
+        } else {
+            self.index.ids_for_keys(&keys).unwrap_or_else(|e| {
+                log::warn!("annotations of {} not resolved: {e}", self.meta.id);
+                Vec::new()
+            })
+        };
+        store.set_resolution(pairs);
+        store
+    }
+
+    /// Annotations with the keys of the messages `ids` resolved (decoration of a page):
+    /// O(page) whatever the number of annotated messages.
+    pub fn annotations_for_page(&self, ids: &[u64]) -> AnnotationStore {
+        let mut store = self.annotations_unresolved();
+        store.set_resolution(Vec::new());
+        self.resolve_page(&mut store, ids);
+        store
+    }
+
+    /// Adds the keys of the messages `ids` to the resolution of `store`.
+    pub fn resolve_page(&self, store: &mut AnnotationStore, ids: &[u64]) {
+        if store.data().messages.is_empty() || ids.is_empty() {
+            return;
+        }
+        match self.index.keys_for_ids(ids) {
+            Ok(pairs) => store.extend_resolution(pairs),
+            Err(e) => log::warn!("annotations of {} not resolved: {e}", self.meta.id),
+        }
     }
 
     pub fn annotations_path(&self) -> PathBuf {

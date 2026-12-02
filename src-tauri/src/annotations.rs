@@ -727,6 +727,37 @@ impl AnnotationStore {
         self.data.messages.keys().cloned().collect()
     }
 
+    /// Annotated keys carrying a tag or folder named by a `tag:` / `folder:` term of `root`
+    /// (to be resolved before [`AnnotationStore::resolve_query`] without resolving every key).
+    pub fn keys_for_query(&self, root: &Node) -> Vec<String> {
+        let mut tags: HashSet<&str> = HashSet::new();
+        let mut folders: HashSet<&str> = HashSet::new();
+        let mut stack = vec![root];
+        while let Some(node) = stack.pop() {
+            match node {
+                Node::And(children) | Node::Or(children) => stack.extend(children),
+                Node::Not(inner) => stack.push(inner),
+                Node::Tag(name) => tags.extend(self.tag_by_name(name).map(|t| t.id.as_str())),
+                Node::Folder(name) => {
+                    folders.extend(self.folder_by_name(name).map(|f| f.id.as_str()));
+                }
+                _ => {}
+            }
+        }
+        if tags.is_empty() && folders.is_empty() {
+            return Vec::new();
+        }
+        self.data
+            .messages
+            .iter()
+            .filter(|(_, refs)| {
+                refs.tags.iter().any(|t| tags.contains(t.as_str()))
+                    || refs.folders.iter().any(|f| folders.contains(f.as_str()))
+            })
+            .map(|(key, _)| key.clone())
+            .collect()
+    }
+
     /// Position keys inherited from v0.2.0 (`seq:<id>`) and their `id`, to be migrated.
     pub fn legacy_position_keys(&self) -> Vec<(String, u64)> {
         self.data

@@ -397,7 +397,6 @@ const en = {
   "settings.mcp.auditLog": "Show audit log",
   "settings.mcp.auditLogHint": "Every agent request is recorded, never the message contents.",
   "toast.mcpCopied": "Configuration copied",
-  "toast.mcpSaved": "MCP settings saved",
   "toast.mcpRegenerated": "New token: copy the configuration again into your clients.",
   "error.invalid_export_dir":
     "The export folder must be an existing folder, other than the disk root, your home folder or the app data folders.",
@@ -798,7 +797,6 @@ const fr: Record<MessageKey, string> = {
   "settings.mcp.auditLog": "Afficher le journal d'audit",
   "settings.mcp.auditLogHint": "Chaque requête de l'agent est enregistrée, jamais le contenu des messages.",
   "toast.mcpCopied": "Configuration copiée",
-  "toast.mcpSaved": "Réglages MCP enregistrés",
   "toast.mcpRegenerated": "Nouveau jeton : copiez de nouveau la configuration dans vos clients.",
   "error.invalid_export_dir":
     "Le dossier d'export doit être un dossier existant, autre que la racine du disque, votre dossier personnel ou les dossiers de données de l'app.",

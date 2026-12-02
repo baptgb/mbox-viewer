@@ -198,8 +198,9 @@ The token only changes when you click **Regenerate token…**.
 
 ### Claude Desktop
 
-In Claude Desktop, open **Settings › Developer › Edit Config**. It opens
-`claude_desktop_config.json`:
+In Claude Desktop, open **Settings › Developer › Edit Config**. It creates
+`claude_desktop_config.json` if needed and shows it in Finder / Explorer; open it in a text
+editor:
 
 - macOS: `~/Library/Application Support/Claude/claude_desktop_config.json`
 - Windows: `%APPDATA%\Claude\claude_desktop_config.json`
@@ -244,6 +245,10 @@ from `cmd.exe`: the npm `claude.ps1` shim can swallow the `--`.
   values). A client that cannot set environment variables can pass `--token <token>` instead,
   but command-line arguments are visible to other accounts of the computer in the process list,
   so prefer the variable. If both are given and differ, the server stops with an error.
+- On Windows, the command copied by **Copy for other clients** is for `cmd.exe`. In PowerShell,
+  run `$env:MBOX_VIEWER_MCP_TOKEN = "<token>"; & "<path to the Mbox Viewer executable>" --mcp`
+  instead. In a client configuration, give the command, `--mcp` and the environment variable
+  separately, as in the Claude Desktop JSON.
 
 ### Tools
 
@@ -314,8 +319,9 @@ already read your files. What it gives you:
 - **One process per client**: each client starts its own server; they share the same settings.
 - **macOS privacy prompts**: the server runs as a child of the client app, so the macOS prompt for
   a mailbox stored in `~/Documents`, `~/Desktop` or `~/Downloads` names the client (for example
-  Claude), not Mbox Viewer. If access is refused, the agent gets an I/O error; allow it in
-  **System Settings › Privacy & Security › Files and Folders**.
+  Claude), not Mbox Viewer. If access is refused, the agent sees the mailbox as `missing` (or
+  `stale` once it tries to read a message) and tools answer `mailbox_not_ready`; allow the client
+  in **System Settings › Privacy & Security › Files and Folders**, then restart it.
 
 What the agent sends to its model provider is the agent's business: the server only answers the
 calls it receives.
@@ -335,7 +341,7 @@ arguments (query, ids), the result count or the error. Message content is never 
 | Tools answer `mcp_disabled` | The server is turned off in Settings. Turn it on again: no client restart needed. |
 | Tools answer `invalid_token` | The token was regenerated. Copy the configuration again, paste it, and restart the client. |
 | Tools answer `mailbox_not_allowed` | That mailbox is not ticked in the **MCP server (AI agents)** section. |
-| Tools answer `mailbox_not_ready` | The mailbox is being indexed, or its file changed. Open it in Mbox Viewer and let indexing finish (the server never indexes). |
+| Tools answer `mailbox_not_ready` | The mailbox is being indexed, or its file changed. Open it in Mbox Viewer and let indexing finish (the server never indexes). On macOS, if the status stays `missing` or `stale` while the file is still there and Mbox Viewer opens it fine, the client was denied access to its folder: allow the client (for example Claude) in **System Settings › Privacy & Security › Files and Folders**, then restart the client. |
 | Tools answer `writes_not_allowed` or `export_dir_not_set` | Turn on **Allow changes to tags and folders**, or choose an export directory. |
 | A newly shared mailbox is missing from the resources | Restart the client (the tools already see it). |
 
