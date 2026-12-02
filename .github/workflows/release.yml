@@ -22,7 +22,33 @@ on:
   workflow_dispatch:
 
 jobs:
+  # Tag runs: create the draft release once, before the build matrix. When the three platform
+  # jobs each let tauri-action create it, two of them could race and create a duplicate draft
+  # (it happened for v0.5.0: the DMG landed in a second draft). With the release in place, every
+  # job only attaches its files to it.
+  prepare:
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ github.ref_name }}
+    steps:
+      - name: Create the draft release of the tag if it does not exist
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "release $TAG already exists"
+          else
+            gh release create "$TAG" --draft --title "Mbox Viewer ${TAG#v}" \
+              --notes "Draft created by the build workflow. The notes are written at publication."
+          fi
+
   build:
+    needs: prepare
+    # Manual runs skip prepare; the build still runs.
+    if: ${{ !cancelled() && (needs.prepare.result == 'success' || needs.prepare.result == 'skipped') }}
     permissions:
       contents: write
     strategy:
@@ -183,6 +209,8 @@ jobs:
           GH_REPO: ${{ github.repository }}
           TAG: ${{ github.ref_name }}
         run: |
+          # tauri-action also uploads the macOS app tarball meant for the updater; drop it.
+          gh release delete-asset "$TAG" "Mbox.Viewer_universal.app.tar.gz" --yes 2>/dev/null || true
           gh release download "$TAG" --dir downloaded \
             --pattern '*.dmg' --pattern '*.exe' --pattern '*.msi' \
             --pattern '*.AppImage' --pattern '*.deb' --pattern '*.mcpb'
