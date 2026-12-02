@@ -3,6 +3,7 @@
 
 import type {
   AnnotationsView,
+  Settings,
   IndexingProgress,
   MailboxInfo,
   MessageDetail,
@@ -48,6 +49,13 @@ export interface Api {
   /** A mailto: link was clicked in the HTML body (macOS path through the backend): copy the address. */
   onMailtoRequested(cb: (address: string) => void): Promise<Unsubscribe>;
 
+
+  /** Persisted user settings (interface language). */
+  getSettings(): Promise<Settings>;
+  /** Stores the settings; the backend rebuilds its native menu in the new language. */
+  setSettings(settings: Settings): Promise<Settings>;
+  /** The native menu asked to open the settings panel. */
+  onOpenSettings(cb: () => void): Promise<Unsubscribe>;
   /** Copies text to the system clipboard. */
   copyText(text: string): Promise<void>;
 

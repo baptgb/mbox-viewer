@@ -1,7 +1,13 @@
 // TypeScript mirror of the Rust DTOs (serde, snake_case). Source of truth: src-tauri/src/*.rs.
 // Do not rename a field here without changing the corresponding Rust code (and vice versa).
 
+/** Structured error. `code`/`params` are set for user-facing errors (see docs/messages.md); the UI
+ *  translates known codes through i18n and falls back to `message` (English). */
 export interface AppError {
+  /** Stable identifier for translation, or null for errors without a dedicated code. */
+  code: string | null;
+  /** Named parameters of the message (all values are strings). */
+  params: Record<string, string>;
   kind:
     | "io"
     | "mailbox_not_found"
@@ -60,11 +66,18 @@ export interface MessageSummary {
   folder_ids: string[];
 }
 
+/** A query warning: stable `code` + `params` for translation, `message` in English as a fallback. */
+export interface Warning {
+  code: string;
+  params: Record<string, string>;
+  message: string;
+}
+
 export interface SearchResponse {
   total: number;
   items: MessageSummary[];
   highlight_terms: string[];
-  warnings: string[];
+  warnings: Warning[];
   took_ms: number;
 }
 
@@ -93,6 +106,22 @@ export interface IndexingProgress {
 
 export type MailboxStatus = "indexing" | "ready" | "missing" | "stale" | "error";
 
+export type StatusReason =
+  | "cancelled"
+  | "missing"
+  | "modified"
+  | "incomplete"
+  | "old_format"
+  | "unreadable_index"
+  | "internal";
+
+/** Interface language preference: "system" follows the OS locale. */
+export type Language = "system" | "en" | "fr";
+
+export interface Settings {
+  language: Language;
+}
+
 export interface MailboxInfo {
   id: string;
   path: string;
@@ -100,7 +129,10 @@ export interface MailboxInfo {
   size_bytes: number;
   modified_at: number;
   status: MailboxStatus;
+  /** English text for logs and fallback display. */
   status_message: string | null;
+  /** Stable reason for the `stale` / `error` / `missing` status, translated by the UI. */
+  status_reason: StatusReason | null;
   message_count: number;
   error_count: number;
   indexed_at: number | null;
@@ -145,6 +177,8 @@ export const EVENTS = {
   openFiles: "open-files", // payload: string[] (.mbox paths to open: menu, file association, argv)
   /** Click on a mailto: link in the HTML body (intercepted on the Rust side on macOS): the UI copies the address. */
   mailtoRequested: "mailto-requested", // payload: { address: string }
+  /** The native menu asked to show the settings panel (Preferences… / Settings…). */
+  openSettings: "open-settings", // payload: none
 } as const;
 
 // --- Annotations layer (virtual folders, tags) -------------------------------------------------

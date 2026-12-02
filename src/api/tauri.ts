@@ -13,6 +13,7 @@ import type { Api } from "./index";
 import {
   EVENTS,
   type AnnotationsView,
+  type Settings,
   type IndexingProgress,
   type MailboxInfo,
   type MessageDetail,
@@ -84,4 +85,7 @@ export const tauriApi: Api = {
     invoke<AnnotationsView>("remove_from_folder", { mailboxId, folderId, ids }),
   addSearchToFolder: (mailboxId, folderId, query) =>
     invoke<AnnotationsView>("add_search_to_folder", { mailboxId, folderId, query }),
+  getSettings: () => invoke<Settings>("get_settings"),
+  setSettings: (settings) => invoke<Settings>("set_settings", { settings }),
+  onOpenSettings: (cb) => listen<void>(EVENTS.openSettings, () => cb()),
 };

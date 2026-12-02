@@ -7,6 +7,7 @@ pub mod index;
 pub mod links;
 pub mod mbox;
 pub mod query;
+pub mod settings;
 pub mod state;
 
 use std::ffi::OsString;
@@ -110,6 +111,8 @@ pub fn run() {
             commands::add_to_folder,
             commands::remove_from_folder,
             commands::add_search_to_folder,
+            commands::get_settings,
+            commands::set_settings,
         ]);
 
     match builder.build(tauri::generate_context!()) {

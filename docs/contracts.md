@@ -166,3 +166,43 @@ annotated keys; assignments (`set_message_tags`, `*_folder`) require a ready mai
   `core:window:allow-set-title`, `log:default`. The "Save As" and confirmation dialogs are opened
   on the Rust side, attached to the calling window (modal).
 - `Api.openExternal`: `http`/`https` only on the front side (toast otherwise).
+
+## i18n layer (v0.3): language setting and structured codes
+
+The interface stays bilingual (English, French) through `src/i18n.ts`, and the user picks the
+language in the app. Backend strings keep their English text (logs, fallback) but every
+user-facing error, search warning and mailbox status reason also carries a stable code that the
+UI translates. Codes are listed in `docs/messages.md`.
+
+### Settings
+
+- `Settings { language: "system" | "en" | "fr" }` (Rust `settings::Settings`, TS `Settings`),
+  persisted in `app_local_data_dir/settings.json` (atomic write, missing file = defaults).
+- Commands: `get_settings()` → `Settings`; `set_settings(settings)` → `Settings` (persists, rebuilds
+  the native menu in the new language immediately, drives the language of native dialogs).
+- Event `open-settings` (no payload): emitted when the user picks "Preferences…" (macOS app
+  menu, Cmd+,) or "Settings…" (Windows, File menu, Ctrl+,) in the native menu.
+- Resolution of `"system"`: French when the OS locale starts with `fr`, English otherwise, on
+  both sides (`sys-locale` in Rust, `navigator.language` in the webview).
+- Mock: stored in `localStorage`.
+
+### Structured errors
+
+`AppError` serialises as `{ kind, message, code, params }`: `code` is a stable string for
+user-facing errors (`docs/messages.md`, column "code"), `null` otherwise; `params` is an object of
+string values. `kind` and `message` keep their meaning (message in English).
+
+### Structured search warnings
+
+`SearchResponse.warnings` becomes `Warning[]` with `Warning { code, params, message }`. Every
+warning site in `query/` and `index/` gets a code (`docs/messages.md`); a warning without a
+dedicated code uses `code = "other"` with its English `message`. Deduplication is by `(code,
+params)`.
+
+### Mailbox status reason
+
+`MailboxInfo.status_reason: StatusReason | null` with `StatusReason` = `cancelled | missing |
+modified | incomplete | old_format | unreadable_index | internal`, set whenever `status_message`
+is one of the `MSG_*` constants. `status_message` stays (English). The UI reads
+`status_reason` only (no more pattern matching on English text) and falls back to
+`status_message` when the reason is `null`.

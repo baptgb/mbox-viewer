@@ -13,6 +13,7 @@ use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
 use tauri_plugin_opener::OpenerExt;
 
 use crate::annotations::AnnotationsView;
+use crate::settings::Settings;
 use crate::error::{AppError, Result};
 use crate::index::indexer::IndexingProgress;
 use crate::index::{MessageSummary, SearchResponse, SortOrder, Suggestion};
@@ -466,4 +467,20 @@ pub async fn add_search_to_folder(
 ) -> Result<AnnotationsView> {
     let state = state.inner().clone();
     blocking(move || state.add_search_to_folder(&mailbox_id, &folder_id, &query)).await
+}
+
+// ---------------------------------------------------------------------------------------------
+// Settings (interface language) — contract: docs/contracts.md, "i18n layer (v0.3)".
+
+#[tauri::command]
+pub async fn get_settings(state: State<'_, AppState>) -> Result<Settings> {
+    let _ = state;
+    todo!("commands::get_settings")
+}
+
+/// Persists the settings, rebuilds the native menu in the new language and returns the stored value.
+#[tauri::command]
+pub async fn set_settings(app: AppHandle, state: State<'_, AppState>, settings: Settings) -> Result<Settings> {
+    let _ = (app, state, settings);
+    todo!("commands::set_settings")
 }
