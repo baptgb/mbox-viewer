@@ -1,0 +1,38 @@
+name: Publish website
+
+# Publishes the static landing site (site/) to GitHub Pages at https://baptgb.github.io/mbox-viewer/
+# on every push to main that touches it. The README screenshots are copied into the site so that
+# docs/screenshots stays the single source of the images.
+on:
+  push:
+    branches: ["main"]
+    paths: ["site/**", "docs/screenshots/**", ".github/workflows/pages.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Assemble the site
+        run: |
+          mkdir -p site/screenshots
+          cp docs/screenshots/*.png site/screenshots/
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - id: deployment
+        uses: actions/deploy-pages@v4

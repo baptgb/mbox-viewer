@@ -12,6 +12,7 @@ multi-GB Gmail Takeout exports) and gives you instant, Gmail-style search over t
 file is never modified.
 
 **Works on:** macOS 10.15+ (Intel and Apple Silicon) and Windows 10/11 (x64).
+**Website:** [baptgb.github.io/mbox-viewer](https://baptgb.github.io/mbox-viewer/)
 **Download:** [GitHub Releases](https://github.com/baptgb/mbox-viewer/releases).
 
 ## Screenshots

@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://baptgb.github.io/mbox-viewer/sitemap.xml

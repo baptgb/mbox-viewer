@@ -1,0 +1,273 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mbox Viewer : ouvrir, chercher et trier un fichier mbox</title>
+<meta name="description" content="Application gratuite et open source pour macOS et Windows : ouvrez, cherchez et triez vos fichiers mbox (Gmail Takeout, Thunderbird). Tout reste en local.">
+<link rel="canonical" href="https://baptgb.github.io/mbox-viewer/fr/">
+<link rel="alternate" hreflang="en" href="https://baptgb.github.io/mbox-viewer/">
+<link rel="alternate" hreflang="fr" href="https://baptgb.github.io/mbox-viewer/fr/">
+<link rel="alternate" hreflang="x-default" href="https://baptgb.github.io/mbox-viewer/">
+<!-- google-site-verification meta goes here -->
+<meta name="theme-color" content="#f4f7fb" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0c1322" media="(prefers-color-scheme: dark)">
+<link rel="icon" type="image/png" href="../favicon.png">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Mbox Viewer">
+<meta property="og:title" content="Mbox Viewer : ouvrir, chercher et trier un fichier mbox">
+<meta property="og:description" content="Application de bureau gratuite et open source pour macOS et Windows. Ouvrir, chercher et trier un fichier mbox. Tout reste sur votre ordinateur.">
+<meta property="og:url" content="https://baptgb.github.io/mbox-viewer/fr/">
+<meta property="og:image" content="https://baptgb.github.io/mbox-viewer/screenshots/main.png">
+<meta property="og:image:width" content="2560">
+<meta property="og:image:height" content="1640">
+<meta property="og:image:alt" content="Mbox Viewer affichant une boîte de réception avec un message ouvert">
+<meta property="og:locale" content="fr_FR">
+<meta property="og:locale:alternate" content="en_US">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Mbox Viewer : ouvrir, chercher et trier un fichier mbox">
+<meta name="twitter:description" content="Application de bureau gratuite et open source pour macOS et Windows. Ouvrir, chercher et trier un fichier mbox. Tout reste sur votre ordinateur.">
+<meta name="twitter:image" content="https://baptgb.github.io/mbox-viewer/screenshots/main.png">
+<meta name="twitter:image:alt" content="Mbox Viewer affichant une boîte de réception avec un message ouvert">
+<link rel="stylesheet" href="../style.css">
+<script type="application/ld+json" id="ld-app">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "Mbox Viewer",
+  "description": "Application de bureau qui ouvre, cherche et trie les fichiers mbox. Tout reste sur votre ordinateur.",
+  "url": "https://baptgb.github.io/mbox-viewer/fr/",
+  "operatingSystem": "macOS, Windows",
+  "applicationCategory": "UtilitiesApplication",
+  "softwareVersion": "0.3.1",
+  "downloadUrl": "https://github.com/baptgb/mbox-viewer/releases/latest",
+  "license": "https://github.com/baptgb/mbox-viewer/blob/main/LICENSE",
+  "inLanguage": ["en", "fr"],
+  "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+  "image": "https://baptgb.github.io/mbox-viewer/screenshots/main.png",
+  "screenshot": [
+    "https://baptgb.github.io/mbox-viewer/screenshots/main.png",
+    "https://baptgb.github.io/mbox-viewer/screenshots/search.png",
+    "https://baptgb.github.io/mbox-viewer/screenshots/tags-folders.png",
+    "https://baptgb.github.io/mbox-viewer/screenshots/dark.png"
+  ]
+}
+</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "inLanguage": "fr",
+  "mainEntity": [
+    {"@type": "Question", "name": "Mbox Viewer est-il gratuit ?", "acceptedAnswer": {"@type": "Answer", "text": "Oui. Mbox Viewer est gratuit et open source, sous licence MIT. Pas de version payante, pas de compte, pas de publicité."}},
+    {"@type": "Question", "name": "Modifie-t-il mon fichier mbox ?", "acceptedAnswer": {"@type": "Answer", "text": "Non. Le fichier mbox est ouvert en lecture seule et n'est jamais modifié. L'index de recherche, les tags et les dossiers virtuels sont stockés à part."}},
+    {"@type": "Question", "name": "Où sont stockées mes données ?", "acceptedAnswer": {"@type": "Answer", "text": "Uniquement sur votre ordinateur. Sur macOS dans ~/Library/Application Support/com.mboxviewer.viewer/, sur Windows dans %LOCALAPPDATA%\\com.mboxviewer.viewer\\. Les tags et dossiers sont dans le sous-dossier annotations."}},
+    {"@type": "Question", "name": "Envoie-t-il quelque chose sur Internet ?", "acceptedAnswer": {"@type": "Answer", "text": "Non. L'application n'a ni compte, ni télémétrie, ni vérification de mise à jour, et n'établit aucune connexion réseau d'elle-même. Les images distantes des e-mails sont bloquées par défaut."}},
+    {"@type": "Question", "name": "Comment ouvrir mon archive Gmail ?", "acceptedAnswer": {"@type": "Answer", "text": "Exportez Gmail depuis takeout.google.com, décompressez l'archive et ouvrez avec Mbox Viewer le fichier .mbox qu'elle contient. Les libellés Gmail sont conservés et interrogeables avec label:, is: et in:."}},
+    {"@type": "Question", "name": "Gère-t-il les gros fichiers ?", "acceptedAnswer": {"@type": "Answer", "text": "Oui. Les exports Gmail Takeout de plusieurs Go sont indexés une seule fois, avec une barre de progression, et rouvrir une mbox déjà indexée est instantané."}},
+    {"@type": "Question", "name": "Quelles langues sont disponibles ?", "acceptedAnswer": {"@type": "Answer", "text": "Anglais et français. L'application suit la langue du système par défaut, et la langue se change dans les Paramètres."}}
+  ]
+}
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Aller au contenu</a>
+
+<header class="site-header">
+  <div class="wrap">
+    <a class="brand" href="./" aria-label="Accueil Mbox Viewer">
+      <img src="../favicon.png" width="32" height="32" alt="">
+      <span>Mbox Viewer</span>
+    </a>
+    <nav class="site-nav" aria-label="Navigation principale">
+      <a class="hide-sm" href="#features">Fonctions</a>
+      <a class="hide-sm" href="#install">Installation</a>
+      <a class="hide-sm" href="#faq">FAQ</a>
+      <a href="../" hreflang="en" lang="en">English</a>
+      <a href="https://github.com/baptgb/mbox-viewer">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+  <section class="hero" aria-labelledby="title">
+    <div class="wrap">
+      <h1 id="title">Mbox Viewer fait une seule chose, et la fait bien&nbsp;: ouvrir, chercher et trier un fichier mbox.</h1>
+      <p class="lede">Une application de bureau gratuite et open source pour macOS et Windows. Tout reste sur votre ordinateur : pas de compte, pas de cloud.</p>
+      <p class="scope">Tout le reste est volontairement hors sujet : pas d'envoi, pas de synchronisation, pas de messagerie à configurer.</p>
+      <div class="downloads">
+        <a class="btn btn-primary" id="dl-mac" href="https://github.com/baptgb/mbox-viewer/releases/latest">
+          Télécharger pour macOS
+          <small>.dmg, macOS 10.15+, Intel et Apple Silicon</small>
+        </a>
+        <a class="btn btn-secondary" id="dl-win" href="https://github.com/baptgb/mbox-viewer/releases/latest">
+          Télécharger pour Windows
+          <small>.exe, Windows 10 et 11 (x64)</small>
+        </a>
+      </div>
+      <p class="release-note">Version <span id="version">0.3.1</span>, licence MIT. <a href="https://github.com/baptgb/mbox-viewer/releases">Toutes les versions et sommes de contrôle</a></p>
+    </div>
+  </section>
+
+  <section class="showcase" aria-label="Captures d'écran">
+    <div class="wrap">
+      <figure class="shot-main">
+        <img src="../screenshots/main.png" width="2560" height="1640" fetchpriority="high"
+             alt="Fenêtre de Mbox Viewer : libellés Gmail, tags et dossiers dans la barre latérale, liste des messages au centre et message ouvert à droite">
+      </figure>
+      <div class="shots">
+        <figure>
+          <img src="../screenshots/search.png" width="2560" height="1640" loading="lazy" decoding="async"
+               alt="Recherche from:olivia mockups has:attachment qui renvoie un résultat, mots trouvés surlignés">
+          <figcaption>Opérateurs à la Gmail, résultats surlignés.</figcaption>
+        </figure>
+        <figure>
+          <img src="../screenshots/tags-folders.png" width="2560" height="1640" loading="lazy" decoding="async"
+               alt="Menu contextuel d'un message avec le sous-menu Tags ouvert, listant les tags Client Atlas et To review">
+          <figcaption>Tags et dossiers virtuels depuis le menu contextuel.</figcaption>
+        </figure>
+        <figure>
+          <img src="../screenshots/dark.png" width="2560" height="1640" loading="lazy" decoding="async"
+               alt="Mbox Viewer en thème sombre">
+          <figcaption>Suit le thème clair ou sombre du système.</figcaption>
+        </figure>
+      </div>
+    </div>
+  </section>
+
+  <section class="block" id="features" aria-labelledby="features-title">
+    <div class="wrap">
+      <h2 id="features-title">Ce qu'il fait</h2>
+      <p class="section-intro">Les archives de messagerie finissent en fichiers mbox. Mbox Viewer en ouvre un comme une archive en lecture seule, l'indexe une fois, et vous permet de retrouver et classer les messages sans rien importer dans un logiciel de messagerie.</p>
+
+      <div class="features">
+        <div class="feature">
+          <h3>Ouvrir des archives mbox</h3>
+          <p>Ouvrez un fichier <code>.mbox</code> ou <code>.mbx</code> avec le bouton Ouvrir, par glisser-déposer ou d'un double-clic. Plusieurs boîtes peuvent être ouvertes en même temps.</p>
+          <ul>
+            <li><strong>Gmail Takeout</strong>, libellés compris.</li>
+            <li>Dossiers <strong>Thunderbird</strong>, après avoir ajouté l'extension <code>.mbox</code> à une copie.</li>
+            <li>Exports <strong>Apple Mail</strong> (Boîte aux lettres, Exporter la boîte aux lettres).</li>
+          </ul>
+        </div>
+        <div class="feature">
+          <h3>Trier et classer</h3>
+          <p>Posez des tags sur les messages (un nom et une couleur parmi 16) et rangez-les dans des dossiers virtuels. Enregistrez tous les résultats d'une recherche dans un dossier en un clic, puis affinez par glisser-déposer ou clic droit.</p>
+          <p>Tags et dossiers sont stockés à côté de l'index, pas dans la mbox, et survivent à une réindexation.</p>
+        </div>
+        <div class="feature">
+          <h3>Confidentiel par conception</h3>
+          <ul>
+            <li><strong>Uniquement en local</strong> : pas de compte, pas de télémétrie, pas de vérification de mise à jour, aucune connexion réseau de sa part.</li>
+            <li><strong>Images distantes bloquées</strong> par défaut : les pixels espions restent muets.</li>
+            <li><strong>Aucun script</strong> : les e-mails HTML sont nettoyés et affichés dans un cadre isolé.</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="search-feature" id="search">
+        <div>
+          <h3>Recherche instantanée, à la Gmail</h3>
+          <p>Recherche plein texte dans toute l'archive, insensible aux accents et à la casse (<code>reunion</code> trouve « Réunion »), avec extraits surlignés.</p>
+          <p>Plusieurs termes sont tous requis. Utilisez <code>OR</code> pour une alternative, <code>-</code> pour exclure, des parenthèses pour grouper, des guillemets pour une phrase exacte et <code>mot*</code> pour un préfixe. Un formulaire de recherche avancée écrit la syntaxe pour vous.</p>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <caption class="sr-only">Opérateurs de recherche</caption>
+            <thead><tr><th scope="col">Opérateur</th><th scope="col">Exemple</th></tr></thead>
+            <tbody>
+              <tr><td><code>from:</code> <code>to:</code> <code>cc:</code> <code>bcc:</code></td><td><code>from:alice</code>, <code>to:bob@example.com</code></td></tr>
+              <tr><td><code>subject:</code> <code>body:</code></td><td><code>subject:"compte rendu"</code></td></tr>
+              <tr><td><code>has:attachment</code> <code>filename:</code></td><td><code>filename:pdf</code>, <code>filename:facture</code></td></tr>
+              <tr><td><code>label:</code> <code>is:</code> <code>in:</code></td><td><code>label:Projects/Atlas</code>, <code>is:unread</code>, <code>in:sent</code></td></tr>
+              <tr><td><code>after:</code> <code>before:</code></td><td><code>after:2024/01/01 before:2024/07/01</code></td></tr>
+              <tr><td><code>older_than:</code> <code>newer_than:</code></td><td><code>newer_than:7d</code> (jours, semaines, mois, années)</td></tr>
+              <tr><td><code>larger:</code> <code>smaller:</code></td><td><code>larger:5M</code>, <code>smaller:500K</code></td></tr>
+              <tr><td><code>thread:</code></td><td>messages du même fil</td></tr>
+              <tr><td><code>tag:</code> <code>folder:</code></td><td><code>tag:"Client Atlas"</code>, <code>folder:Factures</code> <code>-tag:payé</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="block" id="install" aria-labelledby="install-title">
+    <div class="wrap">
+      <h2 id="install-title">Installation</h2>
+      <p class="section-intro">Les versions ne sont pas signées avec un Apple Developer ID ni un certificat Windows : les deux systèmes vous avertissent au premier lancement. Les lancements suivants se font normalement.</p>
+      <div class="install">
+        <div>
+          <h3>macOS 10.15 ou plus récent</h3>
+          <ol>
+            <li>Ouvrez <code>Mbox Viewer_&lt;version&gt;_universal.dmg</code> et glissez Mbox Viewer dans Applications.</li>
+            <li>Gatekeeper bloque le premier lancement. Dans le Terminal, lancez :
+              <pre><code>xattr -cr "/Applications/Mbox Viewer.app"</code></pre>
+              Cela corrige aussi le message indiquant que l'application « est endommagée ». Sinon, faites Contrôle-clic sur l'application puis Ouvrir (macOS 14 et antérieur), ou passez par Réglages Système, Confidentialité et sécurité, Ouvrir quand même (macOS 15 et plus récent).</li>
+          </ol>
+        </div>
+        <div>
+          <h3>Windows 10 et 11 (x64)</h3>
+          <ol>
+            <li>Lancez <code>Mbox Viewer_&lt;version&gt;_x64-setup.exe</code>. Il s'installe pour l'utilisateur courant, sans droits d'administrateur.</li>
+            <li>SmartScreen affiche « Windows a protégé votre ordinateur ». Cliquez sur <strong>Informations complémentaires</strong>, puis <strong>Exécuter quand même</strong>.</li>
+            <li>Si le runtime WebView2 manque (il est déjà présent sur Windows 11 et la plupart des Windows 10), l'installateur le télécharge, ce qui demande une connexion Internet.</li>
+          </ol>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="block" id="faq" aria-labelledby="faq-title">
+    <div class="wrap">
+      <h2 id="faq-title">Questions</h2>
+      <div class="faq">
+        <details>
+          <summary>Mbox Viewer est-il gratuit&nbsp;?</summary>
+          <p>Oui. Il est gratuit et open source, sous licence MIT. Pas de version payante, pas de compte, pas de publicité. Le code source est sur <a href="https://github.com/baptgb/mbox-viewer">GitHub</a>.</p>
+        </details>
+        <details>
+          <summary>Modifie-t-il mon fichier mbox&nbsp;?</summary>
+          <p>Non. Le fichier mbox est ouvert en lecture seule et n'est jamais modifié. L'index de recherche, les tags et les dossiers virtuels sont stockés à part. Si le fichier change, l'application propose de le réindexer.</p>
+        </details>
+        <details>
+          <summary>Où sont stockées mes données&nbsp;?</summary>
+          <p>Uniquement sur votre ordinateur : dans <code>~/Library/Application Support/com.mboxviewer.viewer/</code> sur macOS et dans <code>%LOCALAPPDATA%\com.mboxviewer.viewer\</code> sur Windows. Les tags et dossiers sont dans le sous-dossier <code>annotations</code> ; sauvegardez-le s'ils comptent pour vous, car les index se reconstruisent mais pas les annotations.</p>
+        </details>
+        <details>
+          <summary>Envoie-t-il quelque chose sur Internet&nbsp;?</summary>
+          <p>Non. L'application n'a ni compte, ni télémétrie, ni vérification de mise à jour, et n'établit aucune connexion réseau d'elle-même. Les images distantes des e-mails restent bloquées sauf si vous choisissez de les afficher, et les liens ne s'ouvrent dans votre navigateur que si vous cliquez dessus.</p>
+        </details>
+        <details>
+          <summary>Comment ouvrir mon archive Gmail&nbsp;?</summary>
+          <p>Rendez-vous sur <a href="https://takeout.google.com">takeout.google.com</a>, sélectionnez uniquement Gmail et lancez l'export. Décompressez l'archive téléchargée : elle contient un fichier <code>.mbox</code>, par exemple <code>All mail Including Spam and Trash.mbox</code>. Ouvrez-le avec Mbox Viewer. Les libellés Gmail sont conservés et interrogeables avec <code>label:</code>, <code>is:</code> et <code>in:</code>.</p>
+        </details>
+        <details>
+          <summary>Gère-t-il les gros fichiers&nbsp;?</summary>
+          <p>Oui. Les exports Gmail Takeout de plusieurs Go sont indexés une seule fois, avec une barre de progression annulable. L'index est conservé : rouvrir une mbox déjà indexée est instantané.</p>
+        </details>
+        <details>
+          <summary>Quelles langues sont disponibles&nbsp;?</summary>
+          <p>Anglais et français. L'application suit la langue du système par défaut ; choisissez English ou Français dans les Paramètres, le changement s'applique aussitôt, menus et boîtes de dialogue compris.</p>
+        </details>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <ul>
+      <li><a href="https://github.com/baptgb/mbox-viewer">GitHub</a></li>
+      <li><a href="https://github.com/baptgb/mbox-viewer/releases">Versions</a></li>
+      <li><a href="https://github.com/baptgb/mbox-viewer/blob/main/CHANGELOG.md">Journal des modifications</a></li>
+      <li><a href="https://github.com/baptgb/mbox-viewer/blob/main/LICENSE">Licence MIT</a></li>
+      <li><a href="../" hreflang="en" lang="en">English version</a></li>
+    </ul>
+    <p>Mbox Viewer, gratuit et open source.</p>
+  </div>
+</footer>
+<script src="../main.js" defer></script>
+</body>
+</html>
