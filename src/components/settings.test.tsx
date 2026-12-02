@@ -1,8 +1,8 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "../App";
-import { MOCK_EXPORT_DIR, mockApi, resetMock } from "../api/mock";
-import type { Language, Settings } from "../api/types";
+import { MOCK_BUNDLE_PATH, MOCK_EXPORT_DIR, mockApi, resetMock } from "../api/mock";
+import type { Language, McpExecutableWarning, Settings } from "../api/types";
 import { setLang } from "../i18n";
 import { resetStore, useStore } from "../store";
 
@@ -183,12 +183,30 @@ describe("Settings panel: MCP server section", () => {
 
   async function enable(sec: HTMLElement) {
     fireEvent.click(within(sec).getByRole("checkbox", { name: "Enable the MCP server" }));
-    await waitFor(() => expect(within(sec).getByRole("button", { name: "Copy for Claude Desktop" })).toBeEnabled());
+    await waitFor(() => expect(within(sec).getByRole("button", { name: "Export the Claude Desktop extension" })).toBeEnabled());
+  }
+
+  /** Opens the collapsed "Other ways to connect" block that holds the snippet copy buttons. */
+  function showOtherWays(sec: HTMLElement) {
+    const details = within(sec).getByTestId("mcp-other-ways");
+    if (!details.hasAttribute("open")) fireEvent.click(within(details).getByText("Other ways to connect"));
+    expect(details).toHaveAttribute("open");
+  }
+
+  /** Settings stored with MCP on and the snippets the next `mcpConfigSnippets` calls return. */
+  async function enabledWithWarning(warning: McpExecutableWarning | null) {
+    await mockApi.setSettings({ ...(await mockApi.getSettings()), mcp: { ...DEFAULT_MCP, enabled: true } });
+    const real = await mockApi.mcpConfigSnippets();
+    vi.spyOn(mockApi, "mcpConfigSnippets").mockResolvedValue({ ...real, executable_warning: warning });
+    await act(async () => {
+      await useStore.getState().loadSettings();
+    });
   }
 
   it("starts disabled: explanation, toggles in order, copy buttons disabled, no token shown", async () => {
     await renderApp();
     const sec = section();
+    showOtherWays(sec);
     expect(sec.tagName).toBe("FIELDSET");
     expect(sec).toHaveAccessibleName("MCP server (AI agents)");
     expect(sec).toHaveTextContent("Lets a local AI agent search and read the mailboxes you choose.");
@@ -196,7 +214,7 @@ describe("Settings panel: MCP server section", () => {
     for (const name of ["Copy for Claude Desktop", "Copy for Claude Code", "Copy for other clients"]) {
       expect(within(sec).getByRole("button", { name })).toBeDisabled();
     }
-    expect(sec).toHaveTextContent("Enable the server to copy a configuration.");
+    expect(sec).toHaveTextContent("Enable the server to export the extension or copy a configuration.");
     expect(within(sec).queryByTestId("mcp-token")).toBeNull();
     expect(within(sec).getByRole("checkbox", { name: "Allow changes to tags and folders" })).not.toBeChecked();
     expect(sec).toHaveTextContent("prompt injection");
@@ -264,6 +282,7 @@ describe("Settings panel: MCP server section", () => {
     const copy = vi.spyOn(mockApi, "copyText").mockResolvedValue();
     const sec = section();
     await enable(sec);
+    showOtherWays(sec);
     const snippets = await mockApi.mcpConfigSnippets();
     const cases: Array<[string, string, string]> = [
       ["Copy for Claude Desktop", snippets.claude_desktop_json, "Edit Config"],
@@ -285,6 +304,7 @@ describe("Settings panel: MCP server section", () => {
     vi.spyOn(mockApi, "copyText").mockRejectedValue({ kind: "other", message: "Could not copy to the clipboard", code: null, params: {} });
     const sec = section();
     await enable(sec);
+    showOtherWays(sec);
     fireEvent.click(within(sec).getByRole("button", { name: "Copy for Claude Code" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Could not copy to the clipboard");
   });
@@ -294,6 +314,7 @@ describe("Settings panel: MCP server section", () => {
     const copy = vi.spyOn(mockApi, "copyText").mockResolvedValue();
     const sec = section();
     await enable(sec);
+    showOtherWays(sec);
     fireEvent.click(within(sec).getByRole("button", { name: "Copy for Claude Desktop" }));
     await waitFor(() => expect(copy).toHaveBeenCalledTimes(1));
     const first = copy.mock.calls[0]?.[0];
@@ -518,6 +539,137 @@ describe("Settings panel: MCP server section", () => {
     expect(within(sec).getByTestId("mcp-copy-generic")).toBeDisabled();
   });
 
+  it("connect a client: export, copy token, manual path, then the other ways collapsed", async () => {
+    await renderApp();
+    const sec = section();
+    const config = within(sec).getByTestId("mcp-config");
+    expect(within(config).getByRole("heading", { name: "Connect a client" })).toBeInTheDocument();
+    const steps = within(config).getByRole("list");
+    expect(steps.tagName).toBe("OL");
+    const items = within(steps).getAllByRole("listitem");
+    expect(items).toHaveLength(3);
+    const [exportStep, tokenStep, manualStep] = items;
+    if (!exportStep || !tokenStep || !manualStep) throw new Error("three steps expected");
+    const exportButton = within(exportStep).getByRole("button", { name: "Export the Claude Desktop extension" });
+    expect(exportButton).toHaveClass("btn-primary");
+    expect(exportButton).toHaveAccessibleDescription("Double-click the exported .mcpb file: Claude Desktop installs it and asks for the token.");
+    expect(within(tokenStep).getByRole("button", { name: "Copy token" })).toBeInTheDocument();
+    expect(manualStep).toHaveTextContent("Settings > Desktop App > Extensions > Manage > Local MCP Server > Edit Config");
+    expect(manualStep).toHaveTextContent("mcpServers is a top-level key of claude_desktop_config.json");
+    // the snippet copy buttons come after the steps, in a native details block closed by default
+    const details = within(config).getByTestId("mcp-other-ways");
+    expect(details.tagName).toBe("DETAILS");
+    expect(details).not.toHaveAttribute("open");
+    expect(details.querySelector("summary")).toHaveTextContent("Other ways to connect");
+    expect(steps.compareDocumentPosition(details) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    for (const id of ["mcp-copy-desktop", "mcp-copy-code", "mcp-copy-generic"]) expect(details).toContainElement(within(sec).getByTestId(id));
+  });
+
+  it("export and copy token are disabled while MCP is off", async () => {
+    await renderApp();
+    const exportBundle = vi.spyOn(mockApi, "exportMcpBundle");
+    const sec = section();
+    expect(within(sec).getByRole("button", { name: "Export the Claude Desktop extension" })).toBeDisabled();
+    expect(within(sec).getByRole("button", { name: "Copy token" })).toBeDisabled();
+    await enable(sec);
+    expect(within(sec).getByRole("button", { name: "Copy token" })).toBeEnabled();
+    fireEvent.click(within(sec).getByRole("checkbox", { name: "Enable the MCP server" }));
+    await waitFor(() => expect(within(sec).getByRole("button", { name: "Export the Claude Desktop extension" })).toBeDisabled());
+    expect(within(sec).getByRole("button", { name: "Copy token" })).toBeDisabled();
+    expect(exportBundle).not.toHaveBeenCalled();
+  });
+
+  it("export asks the backend for the bundle and toasts the written path", async () => {
+    await renderApp();
+    const exportBundle = vi.spyOn(mockApi, "exportMcpBundle");
+    const sec = section();
+    await enable(sec);
+    const button = within(sec).getByRole("button", { name: "Export the Claude Desktop extension" });
+    fireEvent.click(button);
+    // no second "Save as" dialog while the first export runs
+    expect(button).toBeDisabled();
+    fireEvent.click(button);
+    const toast = await screen.findByText(/Mbox Viewer\.mcpb/);
+    expect(toast.closest("[data-testid=toast]")).toHaveTextContent(MOCK_BUNDLE_PATH);
+    expect(toast.closest("[data-testid=toast]")).toHaveTextContent("Claude Desktop extension exported");
+    expect(exportBundle).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(button).toBeEnabled());
+  });
+
+  it("a cancelled export raises no toast", async () => {
+    await renderApp();
+    const exportBundle = vi.spyOn(mockApi, "exportMcpBundle").mockResolvedValue(null);
+    const sec = section();
+    await enable(sec);
+    const button = within(sec).getByRole("button", { name: "Export the Claude Desktop extension" });
+    fireEvent.click(button);
+    await waitFor(() => expect(exportBundle).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(button).toBeEnabled());
+    expect(screen.queryAllByTestId("toast")).toHaveLength(0);
+  });
+
+  it("a failed export is reported, translated by its code", async () => {
+    await renderApp();
+    vi.spyOn(mockApi, "exportMcpBundle").mockRejectedValue({ kind: "other", message: "English text", code: "mcp_disabled", params: {} });
+    const sec = section();
+    await enable(sec);
+    fireEvent.click(within(sec).getByRole("button", { name: "Export the Claude Desktop extension" }));
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Turn on the MCP server first.");
+    expect(alert).not.toHaveTextContent("English text");
+  });
+
+  it("copy token copies exactly the token, with a toast, and never shows it", async () => {
+    await renderApp();
+    const copy = vi.spyOn(mockApi, "copyText").mockResolvedValue();
+    const sec = section();
+    await enable(sec);
+    const token = useStore.getState().settings.mcp.token ?? "";
+    expect(token).toMatch(HEX64);
+    fireEvent.click(within(sec).getByRole("button", { name: "Copy token" }));
+    await waitFor(() => expect(copy).toHaveBeenCalledWith(token));
+    expect(copy).toHaveBeenCalledTimes(1);
+    const toast = await screen.findByText("Token copied");
+    expect(toast.closest("[data-testid=toast]")).not.toBeNull();
+    expect(document.body.textContent ?? "").not.toMatch(HEX64);
+  });
+
+  it("a failed token copy is reported", async () => {
+    await renderApp();
+    vi.spyOn(mockApi, "copyText").mockRejectedValue({ kind: "other", message: "Could not copy to the clipboard", code: null, params: {} });
+    const sec = section();
+    await enable(sec);
+    fireEvent.click(within(sec).getByRole("button", { name: "Copy token" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Could not copy to the clipboard");
+  });
+
+  it.each([
+    ["translocated", "temporary location"],
+    ["removable_volume", "disk image"],
+  ] as const)("%s: the export is disabled and the warning says why", async (warning, text) => {
+    await renderApp();
+    await enabledWithWarning(warning);
+    const sec = section();
+    const shown = await within(sec).findByTestId("mcp-executable-warning");
+    expect(shown).toHaveTextContent(text);
+    expect(shown).toHaveTextContent("export the extension");
+    await waitFor(() => expect(within(sec).getByTestId("mcp-copy-desktop")).toBeEnabled());
+    expect(within(sec).getByRole("button", { name: "Export the Claude Desktop extension" })).toBeDisabled();
+    expect(within(sec).getByRole("button", { name: "Copy token" })).toBeEnabled();
+  });
+
+  it.each([
+    ["dev_build", "development build"],
+    // the bundle carries its own copy of the executable: the original path is never quoted
+    ["unquotable_path", "Export the extension instead"],
+  ] as const)("%s: the warning shows but the export stays available", async (warning, text) => {
+    await renderApp();
+    await enabledWithWarning(warning);
+    const sec = section();
+    expect(await within(sec).findByTestId("mcp-executable-warning")).toHaveTextContent(text);
+    await waitFor(() => expect(within(sec).getByRole("button", { name: "Export the Claude Desktop extension" })).toBeEnabled());
+  });
+
   it("is translated into French", async () => {
     await renderApp();
     const dialog = openPanel();
@@ -526,5 +678,10 @@ describe("Settings panel: MCP server section", () => {
     expect(sec).toHaveAccessibleName("Serveur MCP (agents IA)");
     expect(within(sec).getByRole("checkbox", { name: "Activer le serveur MCP" })).toBeInTheDocument();
     expect(within(sec).getByRole("button", { name: "Afficher le journal d'audit" })).toBeInTheDocument();
+    expect(within(sec).getByRole("heading", { name: "Connecter un client" })).toBeInTheDocument();
+    expect(within(sec).getByRole("button", { name: "Exporter l'extension Claude Desktop" })).toBeDisabled();
+    expect(within(sec).getByRole("button", { name: "Copier le jeton" })).toBeDisabled();
+    expect(within(sec).getByTestId("mcp-other-ways").querySelector("summary")).toHaveTextContent("Autres façons de se connecter");
+    expect(sec).toHaveTextContent("Settings > Desktop App > Extensions > Manage > Local MCP Server > Edit Config");
   });
 });

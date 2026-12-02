@@ -441,6 +441,7 @@ td:last-child code { color: var(--ink); }
   font-weight: 650;
   color: var(--muted);
 }
+.card > .snippet-hint { margin: 4px 0 0; font-size: 0.88rem; color: var(--muted); }
 .agent-card pre { margin: 8px 0 0; line-height: 1.5; }
 .agent-card pre:focus-visible { outline-offset: 1px; }
 .card > .agent-note { margin: 16px 0 0; font-size: 0.93rem; color: var(--muted); }

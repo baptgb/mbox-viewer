@@ -1,5 +1,39 @@
 # Changelog
 
+## 0.4.1 (2026-12-02)
+
+### New
+
+- **Claude Desktop extension**: **Settings › MCP server (AI agents) › Export the Claude Desktop
+  extension** saves a `.mcpb` bundle ([MCP Bundles](https://github.com/modelcontextprotocol/mcpb))
+  holding a copy of the app executable, a manifest and an icon. Double-click it to install Mbox
+  Viewer in Claude Desktop, then paste the access token into the form Claude Desktop shows (a new
+  **Copy token** button copies it alone). The token is never written into the bundle: Claude
+  Desktop asks for it as a sensitive setting. No configuration file to edit. The section now
+  shows these steps under **Connect a client**; the configuration copy buttons moved under
+  **Other ways to connect**. On Windows, an app folder whose path cannot be written in a command
+  line still allows the export. On macOS, the export asks you to move the app to the Applications
+  folder first when it runs from a quarantined download, a disk image or an external disk. Any
+  valid file name works, and a temporary file left by an export that was force quit is cleaned up
+  by the next export to the same folder.
+- **Bundles on every release**: the release workflow runs the freshly built executable with the
+  new `--export-mcpb <path>` option and attaches `Mbox Viewer_<version>_macos.mcpb` and
+  `Mbox Viewer_<version>_windows.mcpb` to the GitHub release, next to the installers (and
+  uploads them as workflow artifacts on manual runs). `scripts/package.sh` exports the macOS
+  bundle into `release/` and lists `.mcpb` files in `SHA256SUMS.txt`. The option never replaces
+  an existing file, even one created while the bundle is being written, refuses a path ending in
+  a separator before writing anything, and prints the bundle path with `..` and symbolic links
+  resolved.
+
+### Fixes
+
+- **Claude Desktop instructions**: the README and the website now give the current menu path
+  for the manual method (**Settings › Desktop App › Extensions › Manage › Local MCP Server ›
+  Edit Config**) and explain that `mcpServers` is a top-level key to add next to the existing
+  keys of `claude_desktop_config.json`, with a before and after example. The extension is now
+  the recommended method, and the troubleshooting table covers a bundle refused by macOS and a
+  token asked again after an update.
+
 ## 0.4.0 (2026-12-02)
 
 ### New

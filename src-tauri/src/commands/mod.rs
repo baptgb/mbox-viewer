@@ -543,10 +543,77 @@ pub async fn reveal_mcp_audit_log(app: AppHandle) -> Result<()> {
     .await
 }
 
-/// Writes the Claude Desktop extension bundle (.mcpb) through a native "Save as" dialog.
-/// Returns the written path, or `None` when the user cancels. Requires `Settings.mcp.enabled`.
+/// Writes the Claude Desktop extension bundle (.mcpb) through a native "Save as" dialog opened
+/// here (Downloads directory, "Mbox Viewer.mcpb"), never a path provided by the webview.
+/// Returns the written path, or `None` when the user cancels. Requires `Settings.mcp.enabled`
+/// (`mcp_disabled` otherwise); refused with `bundle_temporary_location` when the app runs
+/// translocated or from a mounted volume (disk image or external disk). The bundle never holds
+/// the token, and it is not an MCP
+/// call: nothing is audited.
 #[tauri::command]
-pub async fn export_mcp_bundle(app: AppHandle, state: State<'_, AppState>) -> Result<Option<String>> {
-    let _ = (app, state);
-    todo!("commands::export_mcp_bundle")
+pub async fn export_mcp_bundle(
+    app: AppHandle,
+    window: WebviewWindow,
+    state: State<'_, AppState>,
+) -> Result<Option<String>> {
+    use crate::mcp::bundle;
+    use crate::messages::ErrorCode;
+
+    if !state.settings().mcp.enabled {
+        return Err(AppError::coded(ErrorCode::McpDisabled, []));
+    }
+    blocking(move || {
+        let exe = std::env::current_exe()?;
+        let exe = crate::state::canonical_path(&exe).unwrap_or(exe);
+        if let Some(refused) = bundle::location_error(&exe, crate::mcp::snippets::Platform::current()) {
+            return Err(refused);
+        }
+        let Some(dest) = ask_bundle_path(&app, &window) else {
+            return Ok(None);
+        };
+        let report = bundle::write_bundle_replacing(
+            &dest,
+            &exe,
+            env!("CARGO_PKG_VERSION"),
+            bundle::BundlePlatform::current(),
+        )?;
+        log::info!(
+            "Claude Desktop extension written ({} bytes, manifest {})",
+            report.size,
+            report.manifest_version
+        );
+        Ok(Some(report.path.to_string_lossy().into_owned()))
+    })
+    .await
+}
+
+/// Native "Save as" dialog for the extension bundle, modal for `parent` (blocking call: outside
+/// the main thread only). The dialog itself confirms the replacement of an existing file.
+fn ask_bundle_path<R: Runtime>(app: &AppHandle<R>, parent: &WebviewWindow<R>) -> Option<PathBuf> {
+    use crate::mcp::bundle::{DEFAULT_FILE_NAME, FILE_EXTENSION};
+
+    let (title, filter) = match crate::locale::current(app) {
+        Lang::Fr => ("Exporter l'extension Claude Desktop", "Extension Claude Desktop"),
+        Lang::En => ("Export the Claude Desktop extension", "Claude Desktop extension"),
+    };
+    let mut dialog = app
+        .dialog()
+        .file()
+        .set_parent(parent)
+        .set_title(title)
+        .set_file_name(DEFAULT_FILE_NAME)
+        .add_filter(filter, &[FILE_EXTENSION])
+        .set_can_create_directories(true);
+    match app.path().download_dir() {
+        Ok(dir) => dialog = dialog.set_directory(dir),
+        Err(e) => log::debug!("Downloads directory not found: {e}"),
+    }
+    let picked = dialog.blocking_save_file()?;
+    match picked.into_path() {
+        Ok(path) => Some(path),
+        Err(e) => {
+            log::warn!("unusable save path: {e}");
+            None
+        }
+    }
 }

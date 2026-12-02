@@ -36,10 +36,12 @@ pub enum ErrorCode {
     AttachmentOpenDeclined,
     IndexingStartFailed,
     InvalidExportDir,
+    McpDisabled,
+    BundleTemporaryLocation,
 }
 
 impl ErrorCode {
-    pub const ALL: [ErrorCode; 14] = [
+    pub const ALL: [ErrorCode; 16] = [
         ErrorCode::NameEmpty,
         ErrorCode::NameTooLong,
         ErrorCode::NameControlChars,
@@ -54,6 +56,8 @@ impl ErrorCode {
         ErrorCode::AttachmentOpenDeclined,
         ErrorCode::IndexingStartFailed,
         ErrorCode::InvalidExportDir,
+        ErrorCode::McpDisabled,
+        ErrorCode::BundleTemporaryLocation,
     ];
 
     /// `(code, English template)`: the table of `docs/messages.md`, section "Annotations".
@@ -88,6 +92,17 @@ impl ErrorCode {
                 "invalid_export_dir",
                 "The export directory must be an absolute path to an existing directory, other \
                  than the disk root, the home folder or the app data folders",
+            ),
+            ErrorCode::McpDisabled => (
+                "mcp_disabled",
+                "The MCP server is turned off: turn it on before exporting the Claude Desktop \
+                 extension",
+            ),
+            ErrorCode::BundleTemporaryLocation => (
+                "bundle_temporary_location",
+                "Mbox Viewer is running from a quarantined download, a disk image or an external \
+                 disk: move it to the Applications folder and open it from there before \
+                 exporting the Claude Desktop extension",
             ),
         }
     }

@@ -64,6 +64,10 @@ const DEFAULT_SETTINGS: Settings = { language: "system", mcp: { ...DEFAULT_MCP, 
 const MOCK_EXECUTABLE = "/Applications/Mbox Viewer.app/Contents/MacOS/mbox-viewer";
 /** Directory "chosen" by `pickDirectory`. */
 export const MOCK_EXPORT_DIR = "/Users/emma/Documents/Mail exports";
+/** Path "written" by `exportMcpBundle` (the backend asks through a native "Save as" dialog). */
+export const MOCK_BUNDLE_PATH = "/Users/demo/Downloads/Mbox Viewer.mcpb";
+/** Time taken by `exportMcpBundle` (the backend copies the whole executable into the zip). */
+const BUNDLE_EXPORT_MS = 150;
 
 function isLanguage(v: unknown): v is Language {
   return typeof v === "string" && (LANGUAGES as readonly string[]).includes(v);
@@ -551,7 +555,14 @@ export const mockApi: Api = {
       claude_code_command: `claude mcp add --scope user mbox-viewer -e ${env} -- ${shellQuote(exe)} --mcp`,
       generic_command: `${env} ${shellQuote(exe)} --mcp`,
       executable_warning: executableWarning(exe),
+      bundle_hint: "export",
     };
+  },
+
+  async exportMcpBundle() {
+    if (!readSettings().mcp.enabled) throw codedError("other", "mcp_disabled");
+    await new Promise((resolve) => setTimeout(resolve, BUNDLE_EXPORT_MS));
+    return MOCK_BUNDLE_PATH;
   },
 
   async pickDirectory() {

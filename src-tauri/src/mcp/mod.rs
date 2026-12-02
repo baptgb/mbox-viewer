@@ -19,6 +19,7 @@
 //!   errors to stderr (exit code 2), every call to the audit log `<logs>/mcp-audit.jsonl`.
 
 pub mod audit;
+pub mod bundle;
 pub mod catalog;
 mod logger;
 pub mod params;
@@ -140,8 +141,10 @@ pub fn startup_error(message: &str) -> i32 {
     EXIT_CONFIG
 }
 
+/// Windows release builds (GUI subsystem): attaches to the console of the parent process so
+/// that stderr (and stdout) reach it. No effect elsewhere.
 #[cfg(windows)]
-fn attach_parent_console() {
+pub(crate) fn attach_parent_console() {
     #[link(name = "kernel32")]
     unsafe extern "system" {
         fn AttachConsole(process_id: u32) -> i32;
@@ -153,7 +156,7 @@ fn attach_parent_console() {
 }
 
 #[cfg(not(windows))]
-fn attach_parent_console() {}
+pub(crate) fn attach_parent_console() {}
 
 /// Runs the MCP server on stdin/stdout until the client closes the connection (stdin EOF).
 /// Returns the process exit code: 0 on a clean shutdown, 1 on a transport failure, 2 on a

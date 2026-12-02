@@ -1,9 +1,10 @@
 // "MCP server" section of the settings panel (spec: docs/superpowers/specs/2026-12-02-mcp-server-design.md, §5).
 // The token belongs to the backend: it is never edited, logged or displayed here (first 4
-// characters only) and reaches the clipboard only inside the snippets of the copy buttons.
+// characters only) and reaches the clipboard only through the copy buttons ("Copy token" and the
+// snippets of "Other ways to connect").
 
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
-import { getApi, type McpConfigSnippets, type MailboxInfo } from "../api";
+import { getApi, type McpConfigSnippets, type McpExecutableWarning, type MailboxInfo } from "../api";
 import { t, tn, type MessageKey } from "../i18n";
 import { errorMessage } from "../lib/errors";
 import { isTemporaryLocation, maskToken } from "../lib/mcp";
@@ -17,6 +18,13 @@ const COPY_BUTTONS: ReadonlyArray<{ kind: SnippetKind; label: MessageKey; hint: 
   { kind: "generic_command", label: "settings.mcp.copyGeneric", hint: "settings.mcp.copyGenericHint", testId: "mcp-copy-generic" },
 ];
 
+/**
+ * Locations the bundle is not exported from: a temporary copy of the app (translocated, disk image
+ * or external disk), as the backend refuses them (`bundle_temporary_location`). An unquotable path
+ * is fine: the bundle carries its own copy of the executable.
+ */
+const EXPORT_BLOCKED: ReadonlySet<McpExecutableWarning> = new Set(["translocated", "removable_volume"]);
+
 export function McpSection() {
   const mcp = useStore((s) => s.settings.mcp);
   const mailboxes = useStore((s) => s.mailboxes);
@@ -27,6 +35,7 @@ export function McpSection() {
 
   const [snippets, setSnippets] = useState<McpConfigSnippets | null>(null);
   const [exportError, setExportError] = useState<string | null>(null);
+  const [exporting, setExporting] = useState(false);
 
   // the snippets carry the token: fetched again whenever it changes, dropped while disabled
   const token = mcp.enabled ? mcp.token : null;
@@ -88,6 +97,29 @@ export function McpSection() {
     }
   }
 
+  async function copyToken() {
+    if (!token) return;
+    try {
+      await (await getApi()).copyText(token);
+      pushToast("success", t("toast.mcpTokenCopied"));
+    } catch (e) {
+      reportError(e);
+    }
+  }
+
+  async function exportBundle() {
+    setExporting(true);
+    try {
+      const path = await (await getApi()).exportMcpBundle();
+      if (path !== null) pushToast("success", t("toast.mcpBundleExportedPath", { path }), t("toast.mcpBundleExported"));
+    } catch (e) {
+      // reportError translates a coded error (mcp_disabled…) through errorMessage()
+      reportError(e);
+    } finally {
+      setExporting(false);
+    }
+  }
+
   async function revealAuditLog() {
     try {
       await (await getApi()).revealMcpAuditLog();
@@ -100,6 +132,7 @@ export function McpSection() {
   const removed = mcp.allowed_mailboxes.filter((id) => !known.has(id));
   const visible = mailboxes.filter((m) => mcp.allowed_mailboxes.includes(m.id));
   const copyReady = mcp.enabled && snippets !== null;
+  const exportReady = copyReady && !(snippets.executable_warning && EXPORT_BLOCKED.has(snippets.executable_warning));
   const temporary = snippets !== null && !snippets.executable_warning && isTemporaryLocation(snippets.executable);
 
   return (
@@ -211,24 +244,66 @@ export function McpSection() {
             {t(`settings.mcp.exeWarning.${snippets.executable_warning}`)}
           </p>
         )}
-        {COPY_BUTTONS.map((b) => (
-          <div key={b.kind} className="mcp-copy">
-            <button
-              type="button"
-              className="btn"
-              // unquotable_path: the backend leaves the command strings empty, only the JSON is copyable
-              disabled={!copyReady || !snippets?.[b.kind]}
-              onClick={() => void copy(b.kind, b.hint)}
-              aria-describedby={`${ids}-${b.kind}`}
-              data-testid={b.testId}
-            >
-              {t(b.label)}
-            </button>
-            <span id={`${ids}-${b.kind}`} className="dlg-hint">
-              {t(b.hint)}
-            </span>
-          </div>
-        ))}
+        <ol className="mcp-steps" data-testid="mcp-steps">
+          <li>
+            <div className="mcp-copy">
+              <button
+                type="button"
+                className="btn btn-primary"
+                disabled={!exportReady || exporting}
+                onClick={() => void exportBundle()}
+                aria-describedby={`${ids}-bundle`}
+                data-testid="mcp-export-bundle"
+              >
+                {t("settings.mcp.exportBundle")}
+              </button>
+              <span id={`${ids}-bundle`} className="dlg-hint">
+                {t("settings.mcp.exportBundleHint")}
+              </span>
+            </div>
+          </li>
+          <li>
+            <div className="mcp-copy">
+              <button
+                type="button"
+                className="btn"
+                disabled={!token}
+                onClick={() => void copyToken()}
+                aria-describedby={`${ids}-copy-token`}
+                data-testid="mcp-copy-token"
+              >
+                {t("settings.mcp.copyToken")}
+              </button>
+              <span id={`${ids}-copy-token`} className="dlg-hint">
+                {t("settings.mcp.copyTokenHint")}
+              </span>
+            </div>
+          </li>
+          <li className="dlg-hint" data-testid="mcp-manual-config">
+            {t("settings.mcp.manualConfig")}
+          </li>
+        </ol>
+        <details className="mcp-more" data-testid="mcp-other-ways">
+          <summary>{t("settings.mcp.otherWays")}</summary>
+          {COPY_BUTTONS.map((b) => (
+            <div key={b.kind} className="mcp-copy">
+              <button
+                type="button"
+                className="btn"
+                // unquotable_path: the backend leaves the command strings empty, only the JSON is copyable
+                disabled={!copyReady || !snippets?.[b.kind]}
+                onClick={() => void copy(b.kind, b.hint)}
+                aria-describedby={`${ids}-${b.kind}`}
+                data-testid={b.testId}
+              >
+                {t(b.label)}
+              </button>
+              <span id={`${ids}-${b.kind}`} className="dlg-hint">
+                {t(b.hint)}
+              </span>
+            </div>
+          ))}
+        </details>
         {copyReady && snippets && (
           // the backend warning (above) wins; the local heuristic only covers what it does not flag
           // (a Windows temporary directory), so a location is never warned about twice

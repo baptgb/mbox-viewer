@@ -268,10 +268,12 @@ Spec: `docs/superpowers/specs/2026-12-02-mcp-server-design.md`. Backend: `src-ta
     path containing `"`, `%`, `$` or a backtick cannot be quoted for both cmd.exe and PowerShell:
     both command strings are then empty.
   - `executable_warning: "translocated" | "removable_volume" | "dev_build" | "unquotable_path" |
-    null`: path under `/AppTranslocation/` (changes after a reboot), under `/Volumes/` (disk image,
-    gone on eject), development build, or the Windows quoting case above. The UI shows a warning
+    null`: path under `/AppTranslocation/` (changes after a reboot), under `/Volumes/` (disk image
+    or external disk, gone on eject), development build, or the Windows quoting case above. The UI shows a warning
     above the copy buttons (for example "Move Mbox Viewer to the Applications folder, open it from
-    there, then copy the configuration.").
+    there, then copy the configuration."). `translocated` and `removable_volume` also disable the
+    extension export (v0.4.1, the backend refuses it with `bundle_temporary_location`);
+    `dev_build` and `unquotable_path` do not (the bundle carries its own copy of the executable).
 - `reveal_mcp_audit_log()` → `null` (`Api.revealMcpAuditLog(): Promise<void>`): creates an empty
   `<logs dir>/mcp-audit.jsonl` if missing and reveals it in Finder / Explorer from the Rust side
   (`reveal_item_in_dir`); the webview gets no opener reveal/open-path permission and passes no
@@ -434,9 +436,22 @@ the token declared as a sensitive `user_config` field). The token is never embed
   (default `~/Downloads/Mbox Viewer.mcpb`), writes the bundle for the current platform (a copy of
   the running executable under `server/`, `manifest.json`, `icon.png`), returns the written path or
   `null` when cancelled. Requires `Settings.mcp.enabled` (error code `mcp_disabled` otherwise).
+  Refused before the dialog, error code `bundle_temporary_location`, when the app runs translocated or
+  from a mounted volume, disk image or external disk alike (`executable_warning` `translocated` /
+  `removable_volume`). Written to a temporary file `.mbox-viewer-<pid>-<n>.mcpb.tmp` next to the
+  destination (a bounded name, so any valid file name works), then renamed over the destination;
+  nothing is audited (not an MCP call). Before writing, temporary files of that exact shape left in
+  the destination folder by a killed export (regular files not modified for 15 minutes) are
+  removed, best effort.
 - CLI mode `mbox-viewer --export-mcpb <path>` (no window): writes the same bundle to `<path>`
   without any policy check (used by CI and `scripts/package.sh`), exit code 0 or 2 with a message
-  on stderr. `--export-mcpb` requires an absolute or relative path; the parent directory must exist.
+  on stderr. `--export-mcpb` requires an absolute or relative path to a file; the parent directory
+  must exist, and a path ending in a separator (or in `/.`) is refused before anything is written
+  (`<path> is a folder path: give a file name`). An existing file is never replaced (exit 2), even
+  one created while the bundle is written: the finished temporary file is hard-linked to the
+  destination (atomic, fails when it exists), or copied into a file created exclusively where the
+  file system has no hard links. stdout gets the absolute path of the bundle, with symbolic links
+  and `..` resolved in its folder (the same path is returned by `export_mcp_bundle`).
 - `McpConfigSnippets` gains `bundle_hint: "download" | "export"` (always `"export"` from the app).
 - `Api.exportMcpBundle(): Promise<string | null>`; mock returns a fixed path. `Api.copyText` is used
   for a new "Copy token" button (the token is copied alone).

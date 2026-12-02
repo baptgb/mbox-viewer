@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Builds the macOS (universal .dmg) and Windows (NSIS .exe installer, cross-compiled with
-# cargo-xwin) deliverables from macOS, then copies them to ./release/.
+# cargo-xwin) deliverables from macOS, then copies them to ./release/. The macOS build also
+# exports the Claude Desktop bundle (.mcpb) with `--export-mcpb`; the Windows bundle needs the
+# Windows executable to run, so it is only built by the release workflow.
 # Usage: scripts/package.sh [mac|win|all]   (default: all)
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -25,6 +27,10 @@ if [[ "$TARGET" == "mac" || "$TARGET" == "all" ]]; then
   hdiutil create -volname "Mbox Viewer" -srcfolder "$STAGE" -ov -format UDZO -fs HFS+ "$DMG" >/dev/null
   hdiutil verify "$DMG" >/dev/null
   rm -rf "$STAGE"
+  MCPB="release/Mbox Viewer_${VERSION}_macos.mcpb"
+  echo "▶ Exporting the Claude Desktop bundle: $MCPB"
+  rm -f "$MCPB"
+  "src-tauri/target/universal-apple-darwin/release/mbox-viewer" --export-mcpb "$MCPB"
 fi
 
 if [[ "$TARGET" == "win" || "$TARGET" == "all" ]]; then
@@ -34,8 +40,10 @@ if [[ "$TARGET" == "win" || "$TARGET" == "all" ]]; then
   npm run tauri build -- --runner cargo-xwin --target x86_64-pc-windows-msvc --bundles nsis
   VERSION="$(node -p "require('./src-tauri/tauri.conf.json').version")"
   cp -f "src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/Mbox Viewer_${VERSION}_x64-setup.exe" release/
+  echo "Note: Windows Claude Desktop bundle (.mcpb) skipped: the Windows executable cannot run on"
+  echo "      macOS to export it. The release workflow builds Mbox Viewer_${VERSION}_windows.mcpb."
 fi
 
-(cd release && shasum -a 256 *.dmg *.exe > SHA256SUMS.txt 2>/dev/null || true)
+(cd release && shasum -a 256 *.dmg *.exe *.mcpb > SHA256SUMS.txt 2>/dev/null || true)
 echo "✔ Deliverables:"
 ls -la release/

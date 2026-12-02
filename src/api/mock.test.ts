@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { mockApi, resetMock } from "./mock";
+import { MOCK_BUNDLE_PATH, mockApi, resetMock } from "./mock";
 import type { IndexingProgress, Language, MailboxInfo, McpSettings, Settings } from "./types";
 
 describe("mockApi", () => {
@@ -197,6 +197,24 @@ describe("mockApi MCP settings (mirror of the backend rules)", () => {
 
   it("mcpConfigSnippets fails while no token exists", async () => {
     await expect(mockApi.mcpConfigSnippets()).rejects.toMatchObject({ kind: "other" });
+  });
+
+  it("mcpConfigSnippets: the bundle is exported from the app", async () => {
+    await mockApi.setSettings({ ...(await base()), mcp: { ...(await base()).mcp, enabled: true } });
+    expect((await mockApi.mcpConfigSnippets()).bundle_hint).toBe("export");
+  });
+
+  it("exportMcpBundle returns the written .mcpb path while MCP is on", async () => {
+    await mockApi.setSettings({ ...(await base()), mcp: { ...(await base()).mcp, enabled: true } });
+    await expect(mockApi.exportMcpBundle()).resolves.toBe(MOCK_BUNDLE_PATH);
+    expect(MOCK_BUNDLE_PATH).toMatch(/\.mcpb$/);
+  });
+
+  it("exportMcpBundle fails with the coded mcp_disabled error while MCP is off", async () => {
+    await expect(mockApi.exportMcpBundle()).rejects.toMatchObject({ kind: "other", code: "mcp_disabled", params: {} });
+    const on = await mockApi.setSettings({ ...(await base()), mcp: { ...(await base()).mcp, enabled: true } });
+    await mockApi.setSettings({ ...on, mcp: { ...on.mcp, enabled: false } });
+    await expect(mockApi.exportMcpBundle()).rejects.toMatchObject({ code: "mcp_disabled" });
   });
 
   it("revealMcpAuditLog resolves without doing anything", async () => {

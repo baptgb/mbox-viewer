@@ -184,33 +184,82 @@ which mailboxes to share and what to ask. It is **off by default**.
    the app can be shared, and nothing is shared until you tick one.
 4. Optional: turn on **Allow changes to tags and folders**, and choose an **Export directory for
    attachments** (the only place where the agent may save attachments).
-5. Click **Copy for Claude Desktop**, **Copy for Claude Code** or **Copy for other clients** and
-   paste the result into your client as shown below. The copied text holds the absolute path of
-   the app executable and your token, so you never type them.
+5. For Claude Desktop, click **Export the Claude Desktop extension**, then **Copy token**, as
+   shown in [Claude Desktop](#claude-desktop). For the other clients, click
+   **Copy for Claude Desktop**, **Copy for Claude Code** or **Copy for other clients** and paste
+   the result into your client as shown below. The copied text holds the absolute path of the app
+   executable and your token, so you never type them.
 
-Copy the configuration once the app sits in its final place: on macOS, the Settings panel warns
-you when the app runs from the disk image or a quarantined download, whose path is temporary.
+Copy the configuration or export the extension once the app sits in its final place: on macOS,
+the Settings panel warns you when the app runs from the disk image or a quarantined download,
+whose path is temporary, and the extension cannot be exported from there.
 On Windows, if the path of the app contains `"`, `%`, `$` or a backtick, it cannot be quoted
-safely in a command line: only **Copy for Claude Desktop** is available (its JSON also works in
-Cursor and most clients), or install the app in another folder.
+safely in a command line: only **Export the Claude Desktop extension** and **Copy for Claude
+Desktop** are available (its JSON also works in Cursor and most clients), or install the app in
+another folder.
 Turning the server off keeps the token: turning it on again needs no change in your clients.
 The token only changes when you click **Regenerate token…**.
 
 ### Claude Desktop
 
-In Claude Desktop, open **Settings › Developer › Edit Config**. It creates
+**Recommended: install the Mbox Viewer extension.** Claude Desktop installs local MCP servers
+from `.mcpb` files ([MCP Bundles](https://github.com/modelcontextprotocol/mcpb)): no file to edit,
+and Claude Desktop keeps the token in its own storage for extension settings.
+
+1. In Mbox Viewer, open **Settings**, section **MCP server (AI agents)**, with the server enabled,
+   and click **Export the Claude Desktop extension**. Save the file (`Mbox Viewer.mcpb` in your
+   Downloads folder by default).
+2. Double-click the `.mcpb` file. Claude Desktop opens and shows the install dialog: click
+   **Install**.
+3. Claude Desktop asks for the access token. Back in Mbox Viewer, click **Copy token**, paste the
+   token into the form and save. Check that the extension is enabled.
+
+The bundle holds a copy of the Mbox Viewer executable, a manifest and an icon, never the token.
+Claude Desktop runs that copy with `--mcp`; it reads the settings, mailboxes and indexes of the
+installed app, so open Mbox Viewer at least once and share mailboxes as described above. After
+updating Mbox Viewer, export and install the extension again so that both run the same version.
+
+You can also download the bundle for your platform from the
+[release page](https://github.com/baptgb/mbox-viewer/releases): each release has
+`Mbox Viewer_<version>_macos.mcpb` and `Mbox Viewer_<version>_windows.mcpb`, built by CI next to
+the installers. Take the one that matches the version of your installed app, then follow steps 2
+and 3. On macOS, a downloaded bundle carries the quarantine flag of the download, which can make
+macOS refuse to run the server (see [Troubleshooting](#troubleshooting)); a bundle exported from
+the app has no such flag.
+
+**Manual method: edit the configuration file.** In Claude Desktop, open
+**Settings › Desktop App › Extensions › Manage › Local MCP Server › Edit Config**. It creates
 `claude_desktop_config.json` if needed and shows it in Finder / Explorer; open it in a text
 editor:
 
 - macOS: `~/Library/Application Support/Claude/claude_desktop_config.json`
 - Windows: `%APPDATA%\Claude\claude_desktop_config.json`
 
-Merge the copied entry into the `mcpServers` object (create the object if the file is empty, keep
-the servers already there), save, then **fully quit** Claude (`⌘Q` on macOS, **File › Exit** or
-the tray icon on Windows; closing the window is not enough) and open it again.
+`mcpServers` is a **top-level key** of that file: add it next to the keys already there (Claude
+Desktop keeps its own preferences in the same file), never inside another key, and do not
+replace the whole file with the copied text. If `mcpServers` already exists, add the
+`mbox-viewer` entry inside it and keep the servers already there. **Copy for Claude Desktop**
+copies a complete document holding only `mcpServers`: paste it as is into an empty file,
+otherwise take its `"mcpServers"` part and mind the commas between keys. For example, with a
+file that already holds preferences:
+
+Before:
 
 ```json
 {
+  "preferences": {
+    "menuBarEnabled": false
+  }
+}
+```
+
+After:
+
+```json
+{
+  "preferences": {
+    "menuBarEnabled": false
+  },
   "mcpServers": {
     "mbox-viewer": {
       "command": "<path to the Mbox Viewer executable>",
@@ -220,6 +269,10 @@ the tray icon on Windows; closing the window is not enough) and open it again.
   }
 }
 ```
+
+Save, then **fully quit** Claude (`⌘Q` on macOS, **File › Exit** or the tray icon on Windows;
+closing the window is not enough) and open it again. Use one method or the other, not both: two
+servers would show up.
 
 On macOS the executable is usually `/Applications/Mbox Viewer.app/Contents/MacOS/mbox-viewer`. On
 Windows the copied snippet already doubles the backslashes of the path, as JSON requires.
@@ -305,7 +358,8 @@ already read your files. What it gives you:
 - **A revocable key, not a secret**: the token proves that you copied the configuration from the
   app. It is stored in clear text in the client configuration (`claude_desktop_config.json`,
   `~/.claude.json`, `~/.cursor/mcp.json`) and in your shell history after `claude mcp add`, so
-  any program running as you can read it. **Regenerate token…** revokes every client at once.
+  any program running as you can read it. The Claude Desktop extension keeps it in Claude
+  Desktop's storage for extension settings instead, and the bundle file never contains it. **Regenerate token…** revokes every client at once.
   Turning the server off, or unticking a mailbox, takes effect on the agent's next call. The
   token travels in an environment variable rather than on the command line, where other accounts
   of the computer could read it.
@@ -339,15 +393,18 @@ arguments (query, ids), the result count or the error. Message content is never 
 |---|---|
 | The client shows the server as failed | The token is missing from the configuration (the server stops before the handshake and says so on stderr), or the app was moved since you copied the configuration (on macOS, an app started from the disk image or from Downloads runs from a random temporary path). Move the app to its final place, then copy the configuration again. |
 | Tools answer `mcp_disabled` | The server is turned off in Settings. Turn it on again: no client restart needed. |
-| Tools answer `invalid_token` | The token was regenerated. Copy the configuration again, paste it, and restart the client. |
+| Tools answer `invalid_token` | The token was regenerated. Copy the configuration again, paste it, and restart the client. For the Claude Desktop extension, click **Copy token** and paste the new token into the extension's settings in Claude Desktop. |
 | Tools answer `mailbox_not_allowed` | That mailbox is not ticked in the **MCP server (AI agents)** section. |
 | Tools answer `mailbox_not_ready` | The mailbox is being indexed, or its file changed. Open it in Mbox Viewer and let indexing finish (the server never indexes). On macOS, if the status stays `missing` or `stale` while the file is still there and Mbox Viewer opens it fine, the client was denied access to its folder: allow the client (for example Claude) in **System Settings › Privacy & Security › Files and Folders**, then restart the client. |
 | Tools answer `writes_not_allowed` or `export_dir_not_set` | Turn on **Allow changes to tags and folders**, or choose an export directory. |
 | A newly shared mailbox is missing from the resources | Restart the client (the tools already see it). |
+| macOS refuses the extension installed from a downloaded bundle (Claude Desktop shows it as failed, or macOS says the server cannot be opened or is damaged) | The `.mcpb` downloaded from the release page carried the quarantine flag, and the server inside is signed ad hoc only. Remove the flag from the extracted extension folder, then restart Claude Desktop: `xattr -cr "$HOME/Library/Application Support/Claude/Claude Extensions/<folder>"`, where `<folder>` is the folder whose name contains `mbox-viewer` (list them with `ls "$HOME/Library/Application Support/Claude/Claude Extensions"`). Or export the extension from the app instead: a bundle created on your Mac has no quarantine flag. |
+| Claude Desktop asks for the token again after an update | Installing a new version of the extension (exported after an update of Mbox Viewer, or downloaded from the release page) can ask for its settings again. Click **Copy token** in Mbox Viewer and paste it: the token is the same unless you clicked **Regenerate token…**. |
 
 Client logs: Claude Desktop writes the server's messages to
 `~/Library/Logs/Claude/mcp-server-mbox-viewer.log` on macOS and
-`%APPDATA%\Claude\logs\mcp-server-mbox-viewer.log` on Windows. Claude Code shows them under
+`%APPDATA%\Claude\logs\mcp-server-mbox-viewer.log` on Windows (for the extension, a file named
+after **Mbox Viewer** in the same folder). Claude Code shows them under
 `/mcp` and with `claude --debug`.
 
 ## Settings and language
@@ -441,11 +498,13 @@ Vite (`src/`). Design notes: [design spec](docs/superpowers/specs/2026-12-01-mbo
 `scripts/package.sh [mac|win|all]` builds the installers and copies them to `release/`, with a
 `SHA256SUMS.txt` file:
 
-- **macOS**: universal `.app` (`aarch64` + `x86_64`), then a `.dmg` built with `hdiutil`.
-  Prerequisite: `rustup target add aarch64-apple-darwin x86_64-apple-darwin`.
+- **macOS**: universal `.app` (`aarch64` + `x86_64`), then a `.dmg` built with `hdiutil`, and the
+  Claude Desktop bundle `Mbox Viewer_<version>_macos.mcpb` (written by the universal binary with
+  `--export-mcpb`). Prerequisite: `rustup target add aarch64-apple-darwin x86_64-apple-darwin`.
 - **Windows (cross-compiled)**: NSIS `.exe` installer. Prerequisites:
   `rustup target add x86_64-pc-windows-msvc`, `cargo install cargo-xwin`,
-  `brew install nsis llvm` (with `/opt/homebrew/opt/llvm/bin` on the `PATH`).
+  `brew install nsis llvm` (with `/opt/homebrew/opt/llvm/bin` on the `PATH`). The Windows
+  bundle is skipped: the Windows executable cannot run on macOS to export it (CI builds it).
 
 ### GitHub Actions
 
@@ -453,8 +512,10 @@ Vite (`src/`). Design notes: [design spec](docs/superpowers/specs/2026-12-01-mbo
   macOS: frontend build, `cargo test`, `cargo clippy -D warnings`, `tsc` and `vitest`.
 - [`release.yml`](.github/workflows/release.yml): on a `vX.Y.Z` tag, builds the universal macOS
   `.dmg` and the Windows NSIS `.exe` on native runners and attaches them to the GitHub release
-  of that tag (created as a draft if needed). Started by hand, it only uploads the bundles as
-  workflow artifacts. `scripts/package.sh` builds the same installers on a Mac.
+  of that tag (created as a draft if needed), together with the Claude Desktop bundles
+  `Mbox Viewer_<version>_macos.mcpb` and `Mbox Viewer_<version>_windows.mcpb` (exported by the
+  freshly built executable with `--export-mcpb`). Started by hand, it only uploads the installers
+  and bundles as workflow artifacts. `scripts/package.sh` builds the same installers on a Mac.
 
 ## License
 

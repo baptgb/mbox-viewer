@@ -763,6 +763,9 @@ test.describe("MCP server settings", () => {
     const copyDesktop = section.getByRole("button", { name: "Copy for Claude Desktop" });
 
     await expect(enable).not.toBeChecked();
+    // the snippet copy buttons sit in the collapsed "Other ways to connect" block
+    await expect(copyDesktop).toHaveCount(0);
+    await section.getByText("Other ways to connect").click();
     await expect(copyDesktop).toBeDisabled();
     await expect(section.getByTestId("mcp-token")).toHaveCount(0);
 
@@ -787,11 +790,14 @@ test.describe("MCP server settings", () => {
     expect(token).toMatch(/^[0-9a-f]{64}$/);
     // the token reaches the clipboard only: it is never displayed
     await expect(page.locator("body")).not.toContainText(token);
+    await section.getByRole("button", { name: "Copy token" }).click();
+    await expect(page.getByTestId("toast").filter({ hasText: "Token copied" })).toBeVisible();
+    await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(token);
 
     await enable.uncheck();
     await expect(copyDesktop).toBeDisabled();
     await expect(section.getByTestId("mcp-token")).toHaveCount(0);
-    await expect(section).toContainText("Enable the server to copy a configuration.");
+    await expect(section).toContainText("Enable the server to export the extension or copy a configuration.");
 
     await enable.check();
     await expect(copyDesktop).toBeEnabled();
@@ -806,6 +812,21 @@ test.describe("MCP server settings", () => {
     const after = page.getByTestId("settings-dialog").getByTestId("mcp-section");
     await expect(after.getByRole("checkbox", { name: "Enable the MCP server" })).toBeChecked();
     await expect(after.getByRole("checkbox", { name: "All mail" })).toBeChecked();
+  });
+
+  test("export the Claude Desktop extension: disabled while off, then a toast with the written .mcpb path", async ({ page }) => {
+    await gotoApp(page);
+    await page.getByTestId("settings-button").click();
+    const section = page.getByTestId("settings-dialog").getByTestId("mcp-section");
+    const exportButton = section.getByRole("button", { name: "Export the Claude Desktop extension" });
+    await expect(exportButton).toBeDisabled();
+    await section.getByRole("checkbox", { name: "Enable the MCP server" }).check();
+    await expect(exportButton).toBeEnabled();
+    await exportButton.click();
+    const toast = page.getByTestId("toast").filter({ hasText: "Claude Desktop extension exported" });
+    await expect(toast).toBeVisible();
+    await expect(toast).toContainText(".mcpb");
+    await expect(exportButton).toBeEnabled();
   });
 
   test("toggles raise no toast over the panel; Escape cancels the regenerate confirmation only", async ({ page }) => {

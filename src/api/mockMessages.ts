@@ -35,6 +35,9 @@ export const ERRORS = {
   indexing_start_failed: "indexing could not start: {error}",
   invalid_export_dir:
     "The export directory must be an absolute path to an existing directory, other than the disk root, the home folder or the app data folders",
+  mcp_disabled: "The MCP server is turned off: turn it on before exporting the Claude Desktop extension",
+  bundle_temporary_location:
+    "Mbox Viewer is running from a quarantined download, a disk image or an external disk: move it to the Applications folder and open it from there before exporting the Claude Desktop extension",
 } as const;
 
 export type ErrorCode = keyof typeof ERRORS;

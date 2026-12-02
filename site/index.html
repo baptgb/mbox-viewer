@@ -40,7 +40,7 @@
   "url": "https://baptgb.github.io/mbox-viewer/",
   "operatingSystem": "macOS, Windows",
   "applicationCategory": "UtilitiesApplication",
-  "softwareVersion": "0.4.0",
+  "softwareVersion": "0.4.1",
   "downloadUrl": "https://github.com/baptgb/mbox-viewer/releases/latest",
   "license": "https://github.com/baptgb/mbox-viewer/blob/main/LICENSE",
   "inLanguage": ["en", "fr"],
@@ -66,7 +66,7 @@
     {"@type": "Question", "name": "How do I open my Gmail archive?", "acceptedAnswer": {"@type": "Answer", "text": "Export Mail from takeout.google.com, extract the archive and open the .mbox file it contains with Mbox Viewer. Gmail labels are kept and searchable with label:, is: and in:."}},
     {"@type": "Question", "name": "Can it handle large files?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. Multi-GB Gmail Takeout exports are indexed once, with a progress bar, and reopening an already indexed mbox is instant."}},
     {"@type": "Question", "name": "Which languages does it support?", "acceptedAnswer": {"@type": "Answer", "text": "English and French. The app follows the system language by default and can be switched in Settings."}},
-    {"@type": "Question", "name": "Can an AI agent use it?", "acceptedAnswer": {"@type": "Answer", "text": "Yes, since version 0.4.0. Mbox Viewer includes a local MCP server for Claude Desktop, Claude Code, Cursor or any MCP client. It is off by default: turn it on in Settings, MCP server (AI agents), tick the mailboxes the agent may see and copy the configuration into your client. The agent can search and read those mailboxes, and tag or file messages only if you allow changes. Every call is logged. What the agent reads goes to its model provider, so share only what you are willing to send."}}
+    {"@type": "Question", "name": "Can an AI agent use it?", "acceptedAnswer": {"@type": "Answer", "text": "Yes, since version 0.4.0. Mbox Viewer includes a local MCP server for Claude Desktop, Claude Code, Cursor or any MCP client. It is off by default: turn it on in Settings, MCP server (AI agents) and tick the mailboxes the agent may see. For Claude Desktop, click Export the Claude Desktop extension there (or download the .mcpb bundle for your platform from the release page), double-click the file and paste the access token that Copy token gives you; other clients take a configuration you copy from the same section. The agent can search and read those mailboxes, and tag or file messages only if you allow changes. Every call is logged. What the agent reads goes to its model provider, so share only what you are willing to send."}}
   ]
 }
 </script>
@@ -106,7 +106,7 @@
           <small>.exe, Windows 10 and 11 (x64)</small>
         </a>
       </div>
-      <p class="release-note">Version <span id="version" data-version>0.4.0</span>, MIT license. <a href="https://github.com/baptgb/mbox-viewer/releases">All releases and checksums</a></p>
+      <p class="release-note">Version <span id="version" data-version>0.4.1</span>, MIT license. <a href="https://github.com/baptgb/mbox-viewer/releases">All releases and checksums</a></p>
     </div>
   </section>
 
@@ -251,11 +251,13 @@
         <article class="card agent-card">
           <h3>Set it up in a minute</h3>
           <ol class="agent-steps">
-            <li>In Mbox Viewer, open Settings, MCP server (AI agents). Enable it and tick the mailboxes to share.</li>
-            <li>Click a copy button: the app fills in its own path and your access token.</li>
-            <li>Paste into your client, then fully quit and reopen it.</li>
+            <li>In Mbox Viewer, open Settings, MCP server (AI agents). Enable it, tick the mailboxes to share and click <strong>Export the Claude Desktop extension</strong>, or download the <code>.mcpb</code> bundle for your platform from the <a href="https://github.com/baptgb/mbox-viewer/releases/latest">release page</a>.</li>
+            <li>Double-click the <code>.mcpb</code> file: Claude Desktop shows its install dialog. Click Install.</li>
+            <li>Click <strong>Copy token</strong> in Mbox Viewer and paste the token into the form Claude Desktop shows. No file to edit.</li>
           </ol>
-          <p class="snippet-label">Claude Desktop: Settings, Developer, Edit Config, then merge into <code>mcpServers</code></p>
+          <p class="agent-note">Release bundles are named <code>Mbox Viewer_&lt;version&gt;_macos.mcpb</code> and <code>Mbox Viewer_&lt;version&gt;_windows.mcpb</code>: take the one that matches your installed version.</p>
+          <p class="snippet-label">Alternative: the Claude Desktop configuration file</p>
+          <p class="snippet-hint">Settings, Desktop App, Extensions, Manage, Local MCP Server, Edit Config. Add <code>mcpServers</code> as a top-level key next to the keys already in the file (Copy for Claude Desktop fills in the path and token), then fully quit and reopen Claude.</p>
           <pre tabindex="0" aria-label="Claude Desktop configuration"><code>{
   "mcpServers": {
     "mbox-viewer": {
@@ -265,7 +267,7 @@
     }
   }
 }</code></pre>
-          <p class="snippet-label">Claude Code</p>
+          <p class="snippet-label">Claude Code (Copy for Claude Code)</p>
           <pre tabindex="0" aria-label="Claude Code command"><code>claude mcp add --scope user mbox-viewer -e MBOX_VIEWER_MCP_TOKEN=&lt;token&gt; -- '&lt;path to mbox-viewer&gt;' --mcp</code></pre>
           <p class="agent-note">Cursor: the same JSON in <code>~/.cursor/mcp.json</code>. Config file locations, Windows paths and troubleshooting: <a href="https://github.com/baptgb/mbox-viewer#use-it-from-an-ai-agent-mcp">full guide in the README</a>.</p>
         </article>
@@ -408,7 +410,7 @@
         </details>
         <details>
           <summary>Can an AI agent use it?</summary>
-          <p>Yes, since version 0.4.0. Mbox Viewer includes a local MCP server for Claude Desktop, Claude Code, Cursor or any MCP client. It is off by default: turn it on in Settings, MCP server (AI agents), tick the mailboxes the agent may see and copy the configuration into your client. The agent can search and read those mailboxes, and tag or file messages only if you allow changes. Every call is logged. What the agent reads goes to its model provider, so share only what you are willing to send. <a href="#agent">How to set it up</a></p>
+          <p>Yes, since version 0.4.0. Mbox Viewer includes a local MCP server for Claude Desktop, Claude Code, Cursor or any MCP client. It is off by default: turn it on in Settings, MCP server (AI agents) and tick the mailboxes the agent may see. For Claude Desktop, click Export the Claude Desktop extension there (or download the .mcpb bundle for your platform from the release page), double-click the file and paste the access token that Copy token gives you; other clients take a configuration you copy from the same section. The agent can search and read those mailboxes, and tag or file messages only if you allow changes. Every call is logged. What the agent reads goes to its model provider, so share only what you are willing to send. <a href="#agent">How to set it up</a></p>
         </details>
       </div>
     </div>
@@ -424,7 +426,7 @@
       <li><a href="https://github.com/baptgb/mbox-viewer/blob/main/LICENSE">MIT license</a></li>
       <li><a href="fr/" hreflang="fr" lang="fr">Version française</a></li>
     </ul>
-    <p>Mbox Viewer <span data-version>0.4.0</span>, free and open source.</p>
+    <p>Mbox Viewer <span data-version>0.4.1</span>, free and open source.</p>
   </div>
 </footer>
 <script src="main.js" defer></script>

@@ -40,6 +40,8 @@ tokio = { version = "1", features = ["rt", "macros", "sync"] }
 getrandom = "0.3"
 subtle = "2.6"
 dirs = "7"
+# MCP bundles (v0.4.1): .mcpb zip writer, deflate through flate2 + zlib-rs (pure Rust, cross-compiles).
+zip = { version = "8.6", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 
 [target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
 tauri-plugin-single-instance = "2"

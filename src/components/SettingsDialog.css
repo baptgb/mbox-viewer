@@ -133,6 +133,44 @@
     grid-template-columns: 1fr;
   }
 }
+.mcp-steps {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding-left: 1.4em;
+}
+.mcp-steps > li::marker {
+  color: var(--text-2);
+  font-size: var(--fs-s);
+}
+.mcp-steps > li.dlg-hint {
+  margin-top: 0;
+}
+.mcp-more {
+  display: grid;
+  gap: 6px;
+}
+.mcp-more > summary {
+  width: fit-content;
+  padding: 2px 0;
+  font-size: var(--fs-s);
+  color: var(--text-2);
+  cursor: pointer;
+}
+.mcp-more > summary:hover {
+  color: var(--text);
+}
+.mcp-more > summary:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: var(--radius-s);
+}
+.mcp-more[open] > summary {
+  margin-bottom: 6px;
+}
+.mcp-more > .mcp-copy + .mcp-copy {
+  margin-top: 6px;
+}
 .mcp-token {
   padding: 2px 6px;
   border: 1px solid var(--border);
