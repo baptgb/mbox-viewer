@@ -85,9 +85,70 @@ describe("store", () => {
     expect(s().toasts[s().toasts.length - 1]).toMatchObject({ kind: "error", title: "File read error", message: "I/O: file locked" });
   });
 
-  it("openPaths refuses non-.mbox files", async () => {
+  it("openPaths leaves unknown paths to the backend, which refuses an unsupported file (translated code)", async () => {
+    const open = vi.spyOn(mockApi, "openMailbox");
     await s().openPaths(["/tmp/notes.txt"]);
-    expect(s().toasts[s().toasts.length - 1]?.message).toBe("notes.txt is not an .mbox file");
+    expect(open).toHaveBeenCalledWith("/tmp/notes.txt");
+    expect(s().toasts[s().toasts.length - 1]).toMatchObject({
+      kind: "error",
+      message: "A .txt file can't be opened. Open an mbox file, an .eml or .emlx message, or a folder of messages.",
+    });
+    setLang("fr");
+    await s().openPaths(["/Users/emma/Empty folder"]);
+    expect(s().toasts[s().toasts.length - 1]?.message).toBe("Le dossier ne contient aucun fichier .eml ou .emlx.");
+    await s().openPaths(["/Volumes/Backup/Huge export"]);
+    expect(s().toasts[s().toasts.length - 1]?.message).toBe(
+      "Le dossier contient plus de 500\u202f000 fichiers de messages. Répartissez-les dans plusieurs dossiers et ouvrez-les un par un.",
+    );
+    vi.restoreAllMocks();
+  });
+
+  it("openPaths opens a single .eml or .emlx file and a folder as mailboxes of their kind", async () => {
+    await s().openPaths(["/Users/emma/Desktop/Lease signed.eml"]);
+    expect(s().mailboxes.find((m) => m.id === s().activeMailboxId)).toMatchObject({ kind: "eml", name: "Lease signed" });
+    await s().openPaths(["/Users/emma/Desktop/42.emlx"]);
+    expect(s().mailboxes.find((m) => m.id === s().activeMailboxId)?.kind).toBe("emlx");
+    await s().openPaths(["/Users/emma/Mail.backup"]);
+    expect(s().mailboxes.find((m) => m.id === s().activeMailboxId)).toMatchObject({ kind: "folder", name: "Mail.backup" });
+    expect(s().toasts.some((x) => x.kind === "error")).toBe(false);
+    expect(s().recentPaths[0]).toBe("/Users/emma/Mail.backup");
+  });
+
+  it("openPaths turns several message files dropped at once into ONE mailbox (open_messages)", async () => {
+    const before = s().mailboxes.length;
+    const single = vi.spyOn(mockApi, "openMailbox");
+    const grouped = vi.spyOn(mockApi, "openMessages");
+    await s().openPaths(["/Users/emma/Desktop/Trip/a.eml", "/Users/emma/Archives/x.mbox", "/Users/emma/Desktop/Trip/b.emlx"]);
+    expect(grouped).toHaveBeenCalledTimes(1);
+    expect(grouped).toHaveBeenCalledWith(["/Users/emma/Desktop/Trip/a.eml", "/Users/emma/Desktop/Trip/b.emlx"]);
+    expect(single).toHaveBeenCalledTimes(1);
+    expect(single).toHaveBeenCalledWith("/Users/emma/Archives/x.mbox");
+    expect(s().mailboxes).toHaveLength(before + 2);
+    expect(s().mailboxes.find((m) => m.name === "Trip")).toMatchObject({ kind: "folder", path: "/Users/emma/Desktop/Trip" });
+    // opened in order (the group at the place of its first file): the last one is selected
+    expect(s().mailboxes.find((m) => m.id === s().activeMailboxId)?.name).toBe("x");
+    // a group of files cannot be reopened from its folder path: it is not a recent entry
+    expect(s().recentPaths).not.toContain("/Users/emma/Desktop/Trip");
+    vi.restoreAllMocks();
+  });
+
+  it("pickAndOpen groups the message files picked together", async () => {
+    vi.spyOn(mockApi, "pickMailFiles").mockResolvedValueOnce(["/m/one.eml", "/m/two.eml"]);
+    const grouped = vi.spyOn(mockApi, "openMessages");
+    await s().pickAndOpen();
+    expect(grouped).toHaveBeenCalledWith(["/m/one.eml", "/m/two.eml"]);
+    expect(s().mailboxes.find((m) => m.id === s().activeMailboxId)?.name).toBe("m");
+    vi.restoreAllMocks();
+  });
+
+  it("pickFolderAndOpen opens the chosen folder; a cancelled picker opens nothing", async () => {
+    const before = s().mailboxes.length;
+    vi.spyOn(mockApi, "pickFolder").mockResolvedValueOnce(null);
+    await s().pickFolderAndOpen();
+    expect(s().mailboxes).toHaveLength(before);
+    vi.restoreAllMocks();
+    await s().pickFolderAndOpen();
+    expect(s().mailboxes.find((m) => m.id === s().activeMailboxId)).toMatchObject({ kind: "folder", name: "Exported messages" });
   });
 
   it("openPaths accepts the same extensions as the dialogs (.mbx)", async () => {

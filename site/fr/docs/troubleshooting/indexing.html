@@ -169,6 +169,22 @@
         "@type": "Answer",
         "text": "Non. Mbox Viewer ouvre le fichier en lecture seule et n'y écrit jamais. L'index se trouve dans le dossier de données de l'application."
       }
+    },
+    {
+      "@type": "Question",
+      "name": "Pourquoi un dossier importé indique-t-il Fichier modifié ?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Le dossier n'a plus le même nombre de fichiers .eml et .emlx, la même taille totale ou la même date de modification la plus récente. Cliquez sur Réindexer pour importer de nouveau le dossier et reconstruire son index."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Pourquoi un dossier est-il refusé quand je le dépose ?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Le dossier ne contient aucun fichier .eml ou .emlx, ou il en contient plus de 500 000. Dans un dossier, Mbox Viewer ne lit que ces deux extensions et il ignore les fichiers cachés."
+      }
     }
   ]
 }
@@ -212,6 +228,7 @@
         <li><a href="../../../fr/docs/getting-started/export-from-gmail.html">Exporter vos e-mails Gmail avec Google Takeout</a></li>
         <li><a href="../../../fr/docs/getting-started/export-from-thunderbird.html">Exporter depuis Thunderbird</a></li>
         <li><a href="../../../fr/docs/getting-started/export-from-apple-mail.html">Exporter depuis Apple Mail</a></li>
+        <li><a href="../../../fr/docs/getting-started/open-eml-files-and-folders.html">Ouvrir des fichiers .eml et des dossiers</a></li>
         <li><a href="../../../fr/docs/getting-started/where-your-data-lives.html">Où sont stockées vos données</a></li>
       </ul>
     </div>
@@ -288,7 +305,7 @@
       <h1>Problèmes d'indexation</h1>
       <nav class="doc-toc" aria-labelledby="toc-title">
         <p class="doc-toc-title" id="toc-title">Sur cette page</p>
-        <ol><li><a href="#que-signifie-chaque-etat">Que signifie chaque état ?</a></li><li><a href="#pourquoi-l-application-reindexe-t-elle-un-fichier-auquel-je-n-ai-pas-touche">Pourquoi l'application réindexe-t-elle un fichier auquel je n'ai pas touché ?</a></li><li><a href="#que-deviennent-mes-tags-quand-je-reindexe">Que deviennent mes tags quand je réindexe ?</a></li><li><a href="#comment-corriger-fichier-introuvable">Comment corriger Fichier introuvable ?</a></li><li><a href="#pourquoi-la-boite-mail-contient-elle-moins-de-messages-que-prevu">Pourquoi la boîte mail contient-elle moins de messages que prévu ?</a></li><li><a href="#que-se-passe-t-il-avec-les-tres-gros-messages-et-les-tres-gros-fichiers">Que se passe-t-il avec les très gros messages et les très gros fichiers ?</a></li><li><a href="#ou-sont-stockes-les-index">Où sont stockés les index ?</a></li><li><a href="#faq">Questions fréquentes</a></li><li><a href="#related">Pages liées</a></li></ol>
+        <ol><li><a href="#que-signifie-chaque-etat">Que signifie chaque état ?</a></li><li><a href="#pourquoi-l-application-reindexe-t-elle-un-fichier-auquel-je-n-ai-pas-touche">Pourquoi l'application réindexe-t-elle un fichier auquel je n'ai pas touché ?</a></li><li><a href="#que-se-passe-t-il-avec-les-fichiers-eml-et-les-dossiers-importes">Que se passe-t-il avec les fichiers .eml et les dossiers importés ?</a></li><li><a href="#que-deviennent-mes-tags-quand-je-reindexe">Que deviennent mes tags quand je réindexe ?</a></li><li><a href="#comment-corriger-fichier-introuvable">Comment corriger Fichier introuvable ?</a></li><li><a href="#pourquoi-la-boite-mail-contient-elle-moins-de-messages-que-prevu">Pourquoi la boîte mail contient-elle moins de messages que prévu ?</a></li><li><a href="#que-se-passe-t-il-avec-les-tres-gros-messages-et-les-tres-gros-fichiers">Que se passe-t-il avec les très gros messages et les très gros fichiers ?</a></li><li><a href="#ou-sont-stockes-les-index">Où sont stockés les index ?</a></li><li><a href="#faq">Questions fréquentes</a></li><li><a href="#related">Pages liées</a></li></ol>
       </nav>
       <div class="doc-content">
 <p>Mbox Viewer lit un fichier <code>.mbox</code> une fois et construit un index de recherche dans son dossier
@@ -368,6 +385,54 @@ copier le fichier d&#39;un dossier hors du profil.</p>
 alors <strong>Index à reconstruire</strong> et la reconstruction démarre dès que vous l&#39;ouvrez. Une indexation
 interrompue parce que vous avez quitté l&#39;application redémarre de la même façon. Après
 <strong>Annuler l&#39;indexation</strong>, cliquez sur <strong>Réindexer</strong> quand vous voulez indexer le fichier.</p>
+<h2 id="que-se-passe-t-il-avec-les-fichiers-eml-et-les-dossiers-importes">Que se passe-t-il avec les fichiers .eml et les dossiers importés ?</h2>
+<p>Un fichier <code>.eml</code>, un fichier <code>.emlx</code> ou un dossier qui en contient est d&#39;abord importé dans
+<code>imports/&lt;identifiant de boîte&gt;.mbox</code>, dans le dossier de données, puis cette copie est indexée.
+L&#39;import suit les règles décrites dans
+<a href="../../../fr/docs/getting-started/open-eml-files-and-folders.html">Ouvrir des fichiers .eml et des dossiers</a>.</p>
+<div class="table-scroll doc-table" tabindex="0" role="region" aria-label="Symptôme, Cause, Que faire">
+<table>
+<thead>
+<tr>
+<th>Symptôme</th>
+<th>Cause</th>
+<th>Que faire</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Un fichier <code>.eml</code> ou <code>.emlx</code> affiche <strong>Fichier modifié</strong></td>
+<td>Sa taille ou sa date de modification a changé.</td>
+<td>Cliquez sur <strong>Réindexer</strong> pour l&#39;importer de nouveau.</td>
+</tr>
+<tr>
+<td>Un dossier affiche <strong>Fichier modifié</strong></td>
+<td>Le nombre de fichiers <code>.eml</code> et <code>.emlx</code>, leur taille totale ou la date de modification la plus récente a changé.</td>
+<td>Cliquez sur <strong>Réindexer</strong> pour importer de nouveau le dossier.</td>
+</tr>
+<tr>
+<td>Un dossier déposé est refusé</td>
+<td>Il ne contient aucun fichier <code>.eml</code> ou <code>.emlx</code>.</td>
+<td>Vérifiez l&#39;extension des fichiers de messages, ou déposez le dossier qui les contient.</td>
+</tr>
+<tr>
+<td>Un dossier déposé est refusé</td>
+<td>Il contient plus de 500 000 fichiers de messages.</td>
+<td>Répartissez-le dans plusieurs dossiers et ouvrez-les un par un.</td>
+</tr>
+<tr>
+<td>Des messages manquent</td>
+<td>Leurs fichiers sont cachés, ont une autre extension ou se trouvent derrière un lien symbolique qui mène hors du dossier.</td>
+<td>Copiez les fichiers dans le dossier sous un nom qui se termine par <code>.eml</code>.</td>
+</tr>
+<tr>
+<td>Le dossier de données grossit après un import</td>
+<td>La copie importée occupe à peu près la taille des fichiers de messages.</td>
+<td><strong>Retirer de la liste</strong> supprime la copie avec l&#39;index.</td>
+</tr>
+</tbody></table>
+</div>
+<p>Réindexer une source importée relit la source et écrit une nouvelle copie. Vos tags et vos
+dossiers virtuels restent sur leurs messages, car ils sont rattachés au Message-ID.</p>
 <h2 id="que-deviennent-mes-tags-quand-je-reindexe">Que deviennent mes tags quand je réindexe ?</h2>
 <p>Vos tags et vos dossiers virtuels sont conservés. Ils sont stockés dans
 <code>annotations/&lt;identifiant de la boîte mail&gt;.json</code>, à l&#39;écart de l&#39;index, et chacun est rattaché
@@ -424,8 +489,9 @@ messages manquent au compte pour les raisons suivantes :</p>
 </tr>
 </tbody></table>
 </div>
-<p>Un dossier Maildir ou un fichier <code>.pst</code> n&#39;est pas un fichier mbox et donne une boîte mail vide.
-Exportez d&#39;abord le courrier au format mbox. La page
+<p>Un fichier <code>.pst</code> n&#39;est pas un fichier mbox et donne une boîte mail vide. Un dossier Maildir ne
+s&#39;ouvre que si ses fichiers de messages se terminent par <code>.eml</code>. Sinon, exportez d&#39;abord le
+courrier au format mbox. La page
 <a href="../../../fr/docs/getting-started/export-from-gmail.html">Exporter vos e-mails Gmail avec Google Takeout</a> explique la marche à
 suivre pour Gmail.</p>
 <h2 id="que-se-passe-t-il-avec-les-tres-gros-messages-et-les-tres-gros-fichiers">Que se passe-t-il avec les très gros messages et les très gros fichiers ?</h2>
@@ -512,14 +578,23 @@ ce qu&#39;il faut joindre.</p>
         <summary>L'indexation modifie-t-elle mon fichier mbox ?</summary>
         <div class="faq-answer"><p>Non. Mbox Viewer ouvre le fichier en lecture seule et n&#39;y écrit jamais. L&#39;index se trouve dans le dossier de données de l&#39;application.</p></div>
       </details>
+      <details>
+        <summary>Pourquoi un dossier importé indique-t-il Fichier modifié ?</summary>
+        <div class="faq-answer"><p>Le dossier n&#39;a plus le même nombre de fichiers <code>.eml</code> et <code>.emlx</code>, la même taille totale ou la même date de modification la plus récente. Cliquez sur <strong>Réindexer</strong> pour importer de nouveau le dossier et reconstruire son index.</p></div>
+      </details>
+      <details>
+        <summary>Pourquoi un dossier est-il refusé quand je le dépose ?</summary>
+        <div class="faq-answer"><p>Le dossier ne contient aucun fichier <code>.eml</code> ou <code>.emlx</code>, ou il en contient plus de 500 000. Dans un dossier, Mbox Viewer ne lit que ces deux extensions et il ignore les fichiers cachés.</p></div>
+      </details>
       </div>
     </section>
     <section class="doc-related" aria-labelledby="related">
       <h2 id="related">Pages liées</h2>
       <ul>
         <li><a href="../../../fr/docs/getting-started/open-your-first-mbox.html">Ouvrir votre premier fichier mbox</a><span>Ouvrez un fichier .mbox dans Mbox Viewer, suivez l'indexation qui n'a lieu qu'une fois et découvrez ce que montre la barre latérale ensuite.</span></li>
+        <li><a href="../../../fr/docs/getting-started/open-eml-files-and-folders.html">Ouvrir des fichiers .eml et des dossiers</a><span>Ouvrez un fichier .eml, un fichier .emlx d'Apple Mail ou tout un dossier. Mbox Viewer importe les messages dans une copie mbox et l'indexe.</span></li>
         <li><a href="../../../fr/docs/troubleshooting/search-finds-nothing.html">La recherche ne trouve rien</a><span>Comprenez pourquoi une recherche dans Mbox Viewer ne renvoie rien ou trop peu, et corrigez la requête, les dates, les formes des mots ou la boîte mail choisie.</span></li>
-        <li><a href="../../../fr/docs/about/limits.html">Limites et problèmes connus</a><span>Cette page réunit les limites de taille de Mbox Viewer 0.4.1 et les problèmes connus sur macOS, sur Windows et avec les agents IA.</span></li>
+        <li><a href="../../../fr/docs/about/limits.html">Limites et problèmes connus</a><span>Cette page réunit les limites de taille de Mbox Viewer 0.5.0 et les problèmes connus sur macOS, sur Windows et avec les agents IA.</span></li>
         <li><a href="../../../fr/docs/sort-and-classify/tags.html">Classer les messages avec des tags</a><span>Classez vos messages dans Mbox Viewer avec des tags de 16 couleurs, puis retrouvez-les d'un clic ou avec l'opérateur tag. Le fichier mbox reste intact.</span></li>
       </ul>
     </section>
@@ -540,7 +615,7 @@ ce qu&#39;il faut joindre.</p>
       <li><a href="https://github.com/baptgb/mbox-viewer/blob/main/LICENSE">Licence MIT</a></li>
       <li><a href="../../../docs/troubleshooting/indexing.html" hreflang="en" lang="en">English version</a></li>
     </ul>
-    <p>Mbox Viewer <span data-version>0.4.1</span> est gratuit et open source.</p>
+    <p>Mbox Viewer <span data-version>0.5.0</span> est gratuit et open source.</p>
   </div>
 </footer>
 <script src="../../../docs/docs.js" defer></script>

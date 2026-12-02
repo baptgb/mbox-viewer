@@ -8,6 +8,11 @@
 //!   and in `indexes/<id>/mailbox-meta.json`, with the current index format. Message bodies are
 //!   reread only after checking that signature again: a changed or missing file would make the
 //!   stored offsets point at the wrong bytes.
+//! - Imported sources (v0.5, `kind` other than `mbox`): the messages are read from
+//!   `imports/<id>.mbox`, whose signature must be the one recorded in `mailbox-meta.json`
+//!   (`import`). The source itself is checked cheaply: a message file must keep its size and
+//!   mtime; a folder must still exist (it is not walked on every request: the app detects a
+//!   changed folder when it starts or opens it).
 //! - The tantivy index is opened inside the request and dropped before the reply; no index is
 //!   kept across requests, so the app can always swap a rebuilt index into place (Windows cannot
 //!   rename a directory whose files another process keeps open or mapped). "Read-only" is
@@ -22,8 +27,9 @@ use crate::index::MailboxIndex;
 use crate::index::indexer::read_meta;
 use crate::index::schema::INDEX_FORMAT_VERSION;
 use crate::mbox::read_message_at;
+use crate::import::MailboxKind;
 use crate::state::{
-    INDEXES_DIR, MailboxMeta, REGISTRY_FILE, STAGING_SUFFIX, file_signature, file_stem_name,
+    INDEXES_DIR, MailboxMeta, REGISTRY_FILE, STAGING_SUFFIX, display_name, file_signature,
     is_valid_mailbox_id,
 };
 
@@ -64,9 +70,9 @@ impl Registry {
     }
 }
 
-/// Display name of a registered mailbox (file name without extension).
+/// Display name of a registered mailbox (file name without extension, folder name).
 pub fn name_of(meta: &MailboxMeta) -> String {
-    file_stem_name(Path::new(&meta.path))
+    display_name(Path::new(&meta.path), meta.kind)
 }
 
 pub fn index_dir(data_dir: &Path, id: &str) -> PathBuf {
@@ -80,17 +86,26 @@ fn staging_dir(data_dir: &Path, id: &str) -> PathBuf {
 /// Status of a registered mailbox seen from the server: `ready`, `indexing`, `missing` (file
 /// not found), `stale` (file modified since indexing, or outdated index) or `error`.
 pub fn status_of(data_dir: &Path, meta: &MailboxMeta) -> &'static str {
-    let Ok(signature) = file_signature(Path::new(&meta.path)) else {
-        return "missing";
-    };
-    if signature != (meta.size_bytes, meta.modified_at) {
-        return "stale";
+    let source = Path::new(&meta.path);
+    if meta.kind == MailboxKind::Folder {
+        if !source.is_dir() {
+            return "missing";
+        }
+    } else {
+        let Ok(signature) = file_signature(source) else {
+            return "missing";
+        };
+        if signature != (meta.size_bytes, meta.modified_at) {
+            return "stale";
+        }
     }
     match read_meta(&index_dir(data_dir, &meta.id)) {
         Some(index_meta)
             if index_meta.id == meta.id
-                && (index_meta.size_bytes, index_meta.modified_at) == signature
-                && index_meta.index_format == INDEX_FORMAT_VERSION =>
+                && index_meta.kind == meta.kind
+                && index_meta.source_signature() == meta.source_signature()
+                && index_meta.index_format == INDEX_FORMAT_VERSION
+                && data_signature(data_dir, &index_meta).is_some() =>
         {
             "ready"
         }
@@ -100,12 +115,29 @@ pub fn status_of(data_dir: &Path, meta: &MailboxMeta) -> &'static str {
     }
 }
 
+/// Signature `(size, mtime)` that the file holding the messages must have for the index
+/// `index_meta` (the mbox file, or the import of a message source); `None` if the file is
+/// missing or does not match.
+fn data_signature(data_dir: &Path, index_meta: &MailboxMeta) -> Option<(u64, i64)> {
+    let expected = if index_meta.kind.is_imported() {
+        let import = index_meta.import?;
+        (import.size_bytes, import.modified_at)
+    } else {
+        (index_meta.size_bytes, index_meta.modified_at)
+    };
+    let actual = file_signature(&index_meta.data_path(data_dir)).ok()?;
+    (actual == expected).then_some(expected)
+}
+
 /// A ready mailbox with its index opened for the duration of one request.
 pub struct ReadyMailbox {
     pub meta: MailboxMeta,
     pub name: String,
+    /// File the messages are read from (the mbox file, or the import of a message source).
     pub path: PathBuf,
     pub index: MailboxIndex,
+    /// `(size, mtime)` that `path` must still have when a message is reread.
+    expected: (u64, i64),
     data_dir: PathBuf,
 }
 
@@ -119,6 +151,9 @@ impl ReadyMailbox {
             return Err(ToolError::mailbox_not_ready(&name, status));
         }
         let dir = index_dir(data_dir, &meta.id);
+        let expected = read_meta(&dir)
+            .and_then(|index_meta| data_signature(data_dir, &index_meta))
+            .ok_or_else(|| ToolError::mailbox_not_ready(&name, "stale"))?;
         let index = MailboxIndex::open(&dir)
             .or_else(|_| MailboxIndex::open(&dir))
             .map_err(|e| {
@@ -128,8 +163,9 @@ impl ReadyMailbox {
         Ok(ReadyMailbox {
             meta: meta.clone(),
             name,
-            path: PathBuf::from(&meta.path),
+            path: meta.data_path(data_dir),
             index,
+            expected,
             data_dir: data_dir.to_path_buf(),
         })
     }
@@ -154,7 +190,7 @@ impl ReadyMailbox {
     pub fn read(&self, id: u64, cap: u64) -> Result<(Vec<u8>, u64), ToolError> {
         let (offset, length) = self.location(id)?;
         match file_signature(&self.path) {
-            Ok(signature) if signature == (self.meta.size_bytes, self.meta.modified_at) => {}
+            Ok(signature) if signature == self.expected => {}
             Ok(_) => return Err(ToolError::mailbox_not_ready(&self.name, "stale")),
             Err(_) => return Err(ToolError::mailbox_not_ready(&self.name, "missing")),
         }

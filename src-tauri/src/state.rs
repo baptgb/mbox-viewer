@@ -2,8 +2,11 @@
 //!
 //! Persistence: `app_data_dir/mailboxes.json` (list of `MailboxMeta`),
 //! `app_data_dir/indexes/<id>/` (tantivy index + `mailbox-meta.json`) and
-//! `app_data_dir/annotations/<id>.json` (tags and virtual folders, see [`crate::annotations`]).
-//! `mailbox_id` = first 16 hex digits of blake3(canonical path).
+//! `app_data_dir/annotations/<id>.json` (tags and virtual folders, see [`crate::annotations`]) and
+//! `app_data_dir/imports/<id>.mbox` (messages of a `.eml` / `.emlx` / folder source, see
+//! [`crate::import`]).
+//! `mailbox_id` = first 16 hex digits of blake3(canonical path) (of the folder and the sorted
+//! files for several message files opened at once).
 //!
 //! Every operation is usable without a Tauri runtime: events go through the [`Emitter`] trait
 //! (implemented by `AppHandle` in `commands`, by a collector in tests). `AppState` is a handle
@@ -26,6 +29,7 @@ use crate::annotations::{
 };
 use crate::commands::{InlineImage, MessageDetail};
 use crate::error::{AppError, Result};
+use crate::import::{DataSignature, MailboxKind, SourceSignature};
 use crate::messages::ErrorCode;
 use crate::settings::Settings;
 use crate::index::indexer::{IndexingPhase, IndexingProgress, index_mailbox, read_meta};
@@ -92,6 +96,10 @@ const MSG_INCOMPLETE: &str = "Indexing incomplete";
 const MSG_OLD_FORMAT: &str = "Index format outdated";
 const MSG_UNREADABLE_INDEX: &str = "Index unreadable";
 const MSG_INTERNAL: &str = "Internal error during indexing";
+const MSG_NO_MAIL_FILES: &str = "No .eml or .emlx file left in the folder";
+const MSG_TOO_MANY_FILES: &str = "Too many mail files in the folder";
+/// Minimum delay between two background checks of a folder source triggered by a search.
+const SOURCE_CHECK_INTERVAL: std::time::Duration = std::time::Duration::from_secs(60);
 
 /// Stable reason of a `stale` / `error` / `missing` status (`MailboxInfo.status_reason`),
 /// translated by the UI; `status_message` keeps the English text ([`StatusReason::message`]).
@@ -105,10 +113,14 @@ pub enum StatusReason {
     OldFormat,
     UnreadableIndex,
     Internal,
+    /// Folder source without any mail file left.
+    NoMailFiles,
+    /// Folder source above [`crate::import::MAX_IMPORT_FILES`] mail files.
+    TooManyFiles,
 }
 
 impl StatusReason {
-    pub const ALL: [StatusReason; 7] = [
+    pub const ALL: [StatusReason; 9] = [
         StatusReason::Cancelled,
         StatusReason::Missing,
         StatusReason::Modified,
@@ -116,6 +128,8 @@ impl StatusReason {
         StatusReason::OldFormat,
         StatusReason::UnreadableIndex,
         StatusReason::Internal,
+        StatusReason::NoMailFiles,
+        StatusReason::TooManyFiles,
     ];
 
     /// English `status_message` of the reason (`MSG_*`).
@@ -128,6 +142,8 @@ impl StatusReason {
             StatusReason::OldFormat => MSG_OLD_FORMAT,
             StatusReason::UnreadableIndex => MSG_UNREADABLE_INDEX,
             StatusReason::Internal => MSG_INTERNAL,
+            StatusReason::NoMailFiles => MSG_NO_MAIL_FILES,
+            StatusReason::TooManyFiles => MSG_TOO_MANY_FILES,
         }
     }
 
@@ -155,11 +171,16 @@ pub enum MailboxStatus {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct MailboxInfo {
     pub id: String,
+    /// Source path as opened by the user (mbox file, message file or folder), never the import.
     pub path: String,
-    /// File name without extension.
+    /// File name without extension (folder name for a `folder`).
     pub name: String,
+    /// Source of the mailbox (v0.5; missing in an older registry = `mbox`).
+    #[serde(default)]
+    pub kind: MailboxKind,
+    /// Size of the file (total size of the mail files for a `folder`).
     pub size_bytes: u64,
-    /// mtime of the file, Unix seconds.
+    /// mtime of the file, Unix seconds (newest mail file for a `folder`).
     pub modified_at: i64,
     pub status: MailboxStatus,
     /// English text of the status (logs, fallback display).
@@ -177,6 +198,34 @@ pub struct MailboxInfo {
     /// Filled in during indexing: `indexing` status, or `ready` while reindexing a still valid
     /// index (the old index stays browsable until it is replaced).
     pub progress: Option<IndexingProgress>,
+    /// Number of files of a selection (several message files opened at once, `folder` kind),
+    /// `None` otherwise: tells a selection from the whole folder, which has the same name.
+    #[serde(default)]
+    pub selected_files: Option<u64>,
+    /// Bookkeeping of an imported source (never sent to the frontend).
+    #[serde(skip)]
+    pub source: SourceState,
+}
+
+/// Internal state of the source of a mailbox, kept with its [`MailboxInfo`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SourceState {
+    /// Number of mail files of the source (1 for a file).
+    pub files: u64,
+    /// Files of a selection (several message files opened at once), empty otherwise.
+    pub members: Arc<Vec<PathBuf>>,
+    /// Signature of the imported mbox file the index was built from (imported kinds).
+    pub import: Option<DataSignature>,
+}
+
+impl Default for SourceState {
+    fn default() -> Self {
+        SourceState {
+            files: 1,
+            members: Arc::default(),
+            import: None,
+        }
+    }
 }
 
 /// Persisted metadata (`mailboxes.json` and `indexes/<id>/mailbox-meta.json`).
@@ -194,6 +243,46 @@ pub struct MailboxMeta {
     /// [`INDEX_FORMAT_VERSION`] of the index (missing = 0: index older than v0.2).
     #[serde(default)]
     pub index_format: u32,
+    /// Source of the mailbox (v0.5; missing = `mbox`). For the other kinds, `path` is the
+    /// source, `size_bytes` / `modified_at` its signature, and the messages are read from
+    /// `imports/<id>.mbox`.
+    #[serde(default)]
+    pub kind: MailboxKind,
+    /// Number of mail files of the source, part of its signature (missing = 1).
+    #[serde(default = "one")]
+    pub source_files: u64,
+    /// Several message files opened at once (`folder` kind): their list is kept in
+    /// `imports/<id>.members.json` ([`crate::import::members_path`]), not here, so that the
+    /// registry stays small.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub selection: bool,
+    /// Signature of the imported mbox file the index was built from (imported kinds).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub import: Option<DataSignature>,
+}
+
+fn one() -> u64 {
+    1
+}
+
+impl MailboxMeta {
+    /// Signature of the source recorded in this metadata.
+    pub fn source_signature(&self) -> SourceSignature {
+        SourceSignature {
+            size: self.size_bytes,
+            mtime: self.modified_at,
+            files: self.source_files,
+        }
+    }
+
+    /// File the messages are read from: the mbox file itself, or the import of the source.
+    pub fn data_path(&self, data_dir: &Path) -> PathBuf {
+        if self.kind.is_imported() {
+            crate::import::import_path(data_dir, &self.id)
+        } else {
+            PathBuf::from(&self.path)
+        }
+    }
 }
 
 /// Mailbox loaded in memory.
@@ -411,6 +500,16 @@ pub struct AppState {
     promotions: Arc<IndexPromotions>,
     /// User settings (`settings.json`), restored by [`AppState::load`].
     settings: Arc<Mutex<Settings>>,
+    /// Background checks of folder sources (see [`AppState::schedule_source_check`]).
+    source_checks: Arc<Mutex<HashMap<String, SourceCheck>>>,
+}
+
+/// Last background check of a folder source.
+struct SourceCheck {
+    /// Set to stop the walk (mailbox removed).
+    cancel: Arc<AtomicBool>,
+    running: bool,
+    started: std::time::Instant,
 }
 
 impl AppState {
@@ -427,6 +526,7 @@ impl AppState {
             indexing_queue: Arc::new(IndexingQueue::default()),
             promotions: Arc::new(IndexPromotions::default()),
             settings: Arc::new(Mutex::new(Settings::default())),
+            source_checks: Arc::new(Mutex::new(HashMap::new())),
         }
     }
 
@@ -546,6 +646,27 @@ impl AppState {
         let known: HashSet<String> = self.lock_map().keys().cloned().collect();
         self.cleanup_orphan_index_dirs(&known);
         self.cleanup_orphan_annotations(&known);
+        self.cleanup_orphan_imports(&known);
+    }
+
+    /// Deletes from `imports/` the imports of an unknown mailbox and the staging imports left
+    /// by an interrupted job.
+    fn cleanup_orphan_imports(&self, known: &HashSet<String>) {
+        let root = self.data_dir.join(crate::import::IMPORTS_DIR);
+        let Ok(entries) = std::fs::read_dir(&root) else {
+            return;
+        };
+        for entry in entries.filter_map(std::result::Result::ok) {
+            let name = entry.file_name().to_string_lossy().into_owned();
+            let owner = name.split('.').next().unwrap_or_default();
+            let orphan = !known.contains(owner);
+            let staging = name.ends_with(crate::import::STAGING_IMPORT_SUFFIX);
+            if !(orphan || staging) || !entry.path().is_file() {
+                continue;
+            }
+            log::info!("deleting the orphan import {}", entry.path().display());
+            remove_file_if_exists(&entry.path());
+        }
     }
 
     fn cleanup_orphan_index_dirs(&self, known: &HashSet<String>) {
@@ -626,58 +747,213 @@ impl AppState {
 
     // ---------------------------------------------------------------- registry
 
-    /// Opens (registers) a mailbox. The index is reused if it is up to date, otherwise indexing
-    /// runs in the background. Returns immediately (`ready` or `indexing`).
+    /// Opens (registers) a mailbox: an mbox file, a `.eml` / `.emlx` message or a folder of
+    /// them ([`crate::import::detect_kind`]; another extension → `unsupported_file`). The index
+    /// is reused if it is up to date, otherwise indexing (preceded by the import of a message
+    /// source) runs in the background. Returns immediately (`ready` or `indexing`).
+    /// An Apple Mail export bundle (`Name.mbox/` folder holding a `mbox` file) opens its inner
+    /// mbox file ([`crate::import::apple_mail_export`]).
     pub fn open_mailbox(&self, path: &Path, emitter: Arc<dyn Emitter>) -> Result<MailboxInfo> {
-        let canonical = canonical_path(path).map_err(|e| {
-            AppError::Io(std::io::Error::new(
-                e.kind(),
-                format!("{}: {e}", path.display()),
-            ))
-        })?;
-        if !canonical.is_file() {
-            return Err(AppError::Other(format!(
-                "{} is not a file",
-                canonical.display()
-            )));
+        let canonical = canonical_or_error(path)?;
+        let canonical = crate::import::apple_mail_export(&canonical).unwrap_or(canonical);
+        let kind = crate::import::detect_kind(&canonical)?;
+        self.open_source(&canonical, kind, Vec::new(), emitter)
+    }
+
+    /// Opens several `.eml` / `.emlx` files as ONE mailbox: a `folder` mailbox on their common
+    /// parent folder (its name) that imports only these files. A single file is opened like
+    /// [`AppState::open_mailbox`]. A folder among the paths (its name may end in `.eml`) is
+    /// opened as its own mailbox, announced with `mailbox-updated`. Another kind of path →
+    /// `unsupported_file`, checked before anything is opened; files whose only common folder is
+    /// the root of a disk → `files_in_different_folders`. The content of each file is checked
+    /// by the import (a file without a header block is counted as an error), not here.
+    /// Returns the mailbox of the files (of the first folder when there is no file), or the
+    /// first error.
+    pub fn open_messages(&self, paths: &[PathBuf], emitter: Arc<dyn Emitter>) -> Result<MailboxInfo> {
+        let mut files = Vec::with_capacity(paths.len());
+        let mut folders = Vec::new();
+        for path in paths {
+            let canonical = canonical_or_error(path)?;
+            let kind = crate::import::detect_kind(&canonical)?;
+            match kind {
+                MailboxKind::Eml | MailboxKind::Emlx => files.push(canonical),
+                MailboxKind::Folder => folders.push(canonical),
+                MailboxKind::Mbox => {
+                    return Err(crate::import::unsupported_file(
+                        canonical.extension().unwrap_or_default(),
+                    ));
+                }
+            }
         }
-        let id = Self::mailbox_id_for(&canonical);
-        let (size, mtime) = file_signature(&canonical)?;
+        files.sort();
+        files.dedup();
+        let parent = match files.as_slice() {
+            [] | [_] => None,
+            _ => Some(
+                crate::import::common_parent(&files)
+                    .ok_or_else(|| AppError::coded(ErrorCode::FilesInDifferentFolders, []))?,
+            ),
+        };
+        let mut first_error = None;
+        let mut first_folder = None;
+        folders.dedup();
+        for folder in &folders {
+            match self.open_mailbox(folder, Arc::clone(&emitter)) {
+                Ok(info) => {
+                    emitter.emit_mailbox(&info);
+                    first_folder.get_or_insert(info);
+                }
+                Err(e) => {
+                    log::warn!("{}: {e}", folder.display());
+                    first_error.get_or_insert(e);
+                }
+            }
+        }
+        let opened = match (files.as_slice(), parent) {
+            ([], _) => match first_folder {
+                Some(info) => Ok(info),
+                None => Err(first_error
+                    .take()
+                    .unwrap_or_else(|| AppError::coded(ErrorCode::NoMailFilesInFolder, []))),
+            },
+            ([single], _) => crate::import::detect_kind(single)
+                .and_then(|kind| self.open_source(single, kind, Vec::new(), Arc::clone(&emitter))),
+            (_, Some(parent)) => self.open_source(&parent, MailboxKind::Folder, files, Arc::clone(&emitter)),
+            (_, None) => Err(AppError::coded(ErrorCode::FilesInDifferentFolders, [])),
+        };
+        match (opened, first_error) {
+            (Ok(info), None) => Ok(info),
+            (Ok(info), Some(e)) => {
+                emitter.emit_mailbox(&info);
+                Err(e)
+            }
+            (Err(e), _) => Err(e),
+        }
+    }
+
+    /// Opens the paths received at once from the system (argv, Finder, File > Open menu) the
+    /// way the frontend does with the same `open-files` list: in order, one mailbox per path,
+    /// except the `.eml` / `.emlx` files when there are two or more, opened together as ONE
+    /// mailbox ([`AppState::open_messages`]) at the place of the first one.
+    pub fn open_paths(&self, paths: &[PathBuf], emitter: Arc<dyn Emitter>) -> Vec<(PathBuf, Result<MailboxInfo>)> {
+        let is_message = |p: &PathBuf| p.is_file() && crate::import::message_kind(p).is_some();
+        let messages: Vec<PathBuf> = paths.iter().filter(|p| is_message(p)).cloned().collect();
+        let grouped = messages.len() >= 2;
+        let mut results = Vec::with_capacity(paths.len());
+        for path in paths {
+            if grouped && is_message(path) {
+                if messages.first() == Some(path) {
+                    results.push((path.clone(), self.open_messages(&messages, Arc::clone(&emitter))));
+                }
+                continue;
+            }
+            results.push((path.clone(), self.open_mailbox(path, Arc::clone(&emitter))));
+        }
+        results
+    }
+
+    /// Registers the source `canonical` of kind `kind` (`members`: selection of a `folder`).
+    /// A file is checked at once (a `stat`). A folder is never walked here: it is only probed
+    /// for a first mail file ([`crate::import::probe_folder`]); an index already built for it
+    /// is reused with the signature it recorded and checked by a background walk, and a new
+    /// import lists the folder inside the indexing job (cancellable, with progress).
+    fn open_source(
+        &self,
+        canonical: &Path,
+        kind: MailboxKind,
+        members: Vec<PathBuf>,
+        emitter: Arc<dyn Emitter>,
+    ) -> Result<MailboxInfo> {
+        let selection = !members.is_empty();
+        let id = if selection {
+            selection_id(canonical, &members)
+        } else {
+            Self::mailbox_id_for(canonical)
+        };
+        let signature = match kind {
+            MailboxKind::Folder => {
+                if selection {
+                    require_folder(canonical)?;
+                } else {
+                    crate::import::probe_folder(canonical)?;
+                }
+                None
+            }
+            MailboxKind::Eml | MailboxKind::Emlx => {
+                crate::import::check_message_file(canonical, kind)?;
+                Some(crate::import::source_signature(canonical, kind, &[], &AtomicBool::new(false))?)
+            }
+            MailboxKind::Mbox => {
+                Some(crate::import::source_signature(canonical, kind, &[], &AtomicBool::new(false))?)
+            }
+        };
+        if selection {
+            crate::import::write_members(&self.data_dir, &id, &members)?;
+        }
+        let source = SourceSpec {
+            kind,
+            members: Arc::new(members),
+        };
 
         let mut map = self.lock_map();
         if let Some(entry) = map.get(&id) {
-            let up_to_date = entry.info.size_bytes == size && entry.info.modified_at == mtime;
+            let up_to_date = signature.is_none_or(|sig| info_signature(&entry.info) == sig);
             match entry.info.status {
                 MailboxStatus::Indexing => return Ok(entry.info.clone()),
                 MailboxStatus::Ready if up_to_date && entry.index.is_some() => {
-                    return Ok(entry.info.clone());
+                    let info = entry.info.clone();
+                    drop(map);
+                    if kind == MailboxKind::Folder {
+                        // Opened again on purpose: a changed folder is imported again.
+                        self.schedule_source_check(&id, true, Some(emitter));
+                    }
+                    return Ok(info);
                 }
                 _ => {}
             }
         }
 
-        if !map.contains_key(&id) {
-            self.adopt_annotations(&map, &id, size, mtime);
+        let known = map.contains_key(&id);
+        // A folder not registered yet: the signature recorded with its index on disk stands for
+        // it until the background check.
+        let signature = signature.or_else(|| {
+            (!known)
+                .then(|| read_meta(&self.index_dir(&id)).map(|meta| meta.source_signature()))
+                .flatten()
+        });
+        if let (false, Some(sig)) = (known, signature) {
+            self.adopt_annotations(&map, &id, sig.size, sig.mtime);
         }
-        let info = match self.try_reuse_index(&id, &canonical, size, mtime) {
+        let reused = match signature {
+            Some(sig) => self.try_reuse_index(&id, canonical, kind, sig, &source.members),
+            None => Err(StatusReason::Incomplete),
+        };
+        let (info, check) = match reused {
             Ok((info, index)) => {
                 log::info!("{}: existing index reused", canonical.display());
                 map.insert(
-                    id,
+                    id.clone(),
                     MailboxEntry {
                         info: info.clone(),
                         index: Some(index),
                         cancel: None,
                     },
                 );
-                info
+                (info, kind == MailboxKind::Folder)
             }
             Err(reason) => {
                 log::info!("{}: indexing ({})", canonical.display(), reason.message());
-                self.start_job(&mut map, &id, &canonical, size, mtime, emitter, false)?
+                let signature = signature.unwrap_or_default();
+                let info =
+                    self.start_job(&mut map, &id, canonical, &source, signature, Arc::clone(&emitter), false)?;
+                (info, false)
             }
         };
         self.persist(&map);
+        drop(map);
+        if check {
+            self.schedule_source_check(&id, true, Some(emitter));
+        }
         Ok(info)
     }
 
@@ -708,6 +984,9 @@ impl AppState {
         if let Some(cancel) = &entry.cancel {
             self.signal_cancel(cancel);
         }
+        if let Some(check) = self.lock_source_checks().remove(mailbox_id) {
+            check.cancel.store(true, Ordering::SeqCst);
+        }
         let signature = (entry.info.size_bytes, entry.info.modified_at);
         drop(entry);
         let lock = self.job_lock(mailbox_id);
@@ -722,6 +1001,14 @@ impl AppState {
                     dir.display()
                 );
             }
+        }
+        // Imported copy of a message source (any kind: a leftover is never kept).
+        for file in [
+            crate::import::import_path(&self.data_dir, mailbox_id),
+            crate::import::staging_import_path(&self.data_dir, mailbox_id),
+            crate::import::members_path(&self.data_dir, mailbox_id),
+        ] {
+            remove_file_if_exists(&file);
         }
         self.remove_annotations(mailbox_id, signature);
         self.unshare_from_mcp(mailbox_id);
@@ -860,12 +1147,24 @@ impl AppState {
 
     /// Rebuilds the index (cancels a possible running job).
     pub fn reindex(&self, mailbox_id: &str, emitter: Arc<dyn Emitter>) -> Result<MailboxInfo> {
+        let (path, source) = self
+            .with_entry(mailbox_id, |entry| {
+                (PathBuf::from(&entry.info.path), SourceSpec::of(&entry.info))
+            })
+            .ok_or_else(|| AppError::MailboxNotFound(mailbox_id.to_string()))?;
+        // A folder is not walked here: the job lists it (cancellable), and a folder found empty
+        // or too large ends in `error` (`no_mail_files` / `too_many_files`).
+        let signature = if source.kind == MailboxKind::Folder {
+            require_folder(&path).map(|()| SourceSignature::default())
+        } else {
+            crate::import::source_signature(&path, source.kind, &source.members, &AtomicBool::new(false))
+        };
         let mut map = self.lock_map();
         let entry = map
             .get_mut(mailbox_id)
             .ok_or_else(|| AppError::MailboxNotFound(mailbox_id.to_string()))?;
-        let path = PathBuf::from(&entry.info.path);
-        let (size, mtime) = match file_signature(&path) {
+        let signature = match signature {
+            Ok(_) if source.kind == MailboxKind::Folder => info_signature(&entry.info),
             Ok(sig) => sig,
             Err(e) => {
                 entry.info.status = MailboxStatus::Missing;
@@ -882,16 +1181,24 @@ impl AppState {
         if let Some(cancel) = entry.cancel.take() {
             self.signal_cancel(&cancel);
         }
-        // A still valid index (unchanged file) stays browsable during the rebuild and is kept if
-        // the rebuild is cancelled or fails.
+        // A still valid index stays browsable during the rebuild and is kept if the rebuild is
+        // cancelled or fails: an unchanged mbox file, or any imported source (its messages are
+        // read from the import, owned by the app, which is only replaced with the new index).
         let keep_previous = entry.info.status == MailboxStatus::Ready
             && entry.index.is_some()
-            && entry.info.size_bytes == size
-            && entry.info.modified_at == mtime;
+            && (source.kind.is_imported() || info_signature(&entry.info) == signature);
         if !keep_previous {
             entry.index = None;
         }
-        let info = self.start_job(&mut map, mailbox_id, &path, size, mtime, emitter, keep_previous)?;
+        let info = self.start_job(
+            &mut map,
+            mailbox_id,
+            &path,
+            &source,
+            signature,
+            emitter,
+            keep_previous,
+        )?;
         self.persist(&map);
         Ok(info)
     }
@@ -906,6 +1213,133 @@ impl AppState {
             self.signal_cancel(cancel);
         }
         Ok(())
+    }
+
+    // ---------------------------------------------------------- folder sources
+
+    /// Walks the folder source of a ready mailbox again in a background thread and applies the
+    /// result ([`AppState::check_source`]). Never while a check of the mailbox is running and,
+    /// unless `force`, at most once per [`SOURCE_CHECK_INTERVAL`]. `reimport`: a changed folder
+    /// is imported again at once (reindex) instead of becoming `stale`. Other kinds: no effect
+    /// (a file is checked on each read).
+    pub fn schedule_source_check(&self, mailbox_id: &str, force: bool, reimport: Option<Arc<dyn Emitter>>) {
+        let is_folder = self
+            .lock_map()
+            .get(mailbox_id)
+            .is_some_and(|e| e.info.kind == MailboxKind::Folder);
+        if !is_folder {
+            return;
+        }
+        let Some(cancel) = self.begin_source_check(mailbox_id, force) else {
+            return;
+        };
+        let state = self.clone();
+        let id = mailbox_id.to_string();
+        let job_cancel = Arc::clone(&cancel);
+        let spawned = std::thread::Builder::new()
+            .name(format!("source-check-{id}"))
+            .spawn(move || {
+                state.check_source(&id, &job_cancel, reimport);
+                state.end_source_check(&id, &job_cancel);
+            });
+        if let Err(e) = spawned {
+            log::warn!("cannot check the source of {mailbox_id}: {e}");
+            self.end_source_check(mailbox_id, &cancel);
+        }
+    }
+
+    /// Walks the source of every ready folder mailbox, one after the other (started in a
+    /// background thread after the registry is restored, which trusts the recorded signatures).
+    pub fn check_folder_sources(&self) {
+        let ids: Vec<String> = self
+            .lock_map()
+            .values()
+            .filter(|e| e.info.kind == MailboxKind::Folder && e.index.is_some())
+            .map(|e| e.info.id.clone())
+            .collect();
+        for id in ids {
+            if let Some(cancel) = self.begin_source_check(&id, true) {
+                self.check_source(&id, &cancel, None);
+                self.end_source_check(&id, &cancel);
+            }
+        }
+    }
+
+    /// Token of a new check of `mailbox_id`; `None` if one is running or, unless `force`, ran
+    /// less than [`SOURCE_CHECK_INTERVAL`] ago.
+    fn begin_source_check(&self, mailbox_id: &str, force: bool) -> Option<Arc<AtomicBool>> {
+        let mut checks = self.lock_source_checks();
+        if let Some(check) = checks.get(mailbox_id)
+            && (check.running || (!force && check.started.elapsed() < SOURCE_CHECK_INTERVAL))
+        {
+            return None;
+        }
+        let cancel = Arc::new(AtomicBool::new(false));
+        checks.insert(
+            mailbox_id.to_string(),
+            SourceCheck {
+                cancel: Arc::clone(&cancel),
+                running: true,
+                started: std::time::Instant::now(),
+            },
+        );
+        Some(cancel)
+    }
+
+    fn end_source_check(&self, mailbox_id: &str, cancel: &Arc<AtomicBool>) {
+        if let Some(check) = self.lock_source_checks().get_mut(mailbox_id)
+            && Arc::ptr_eq(&check.cancel, cancel)
+        {
+            check.running = false;
+        }
+    }
+
+    /// Compares the folder source of a ready mailbox with the signature its index was built
+    /// from (walk outside the registry lock, stopped by `cancel`). Changed: `stale` /
+    /// `modified` (or a reindex with `reimport`); gone: `missing`; no mail file left or above the
+    /// cap: `error` / `no_mail_files` or `too_many_files`.
+    fn check_source(&self, mailbox_id: &str, cancel: &AtomicBool, reimport: Option<Arc<dyn Emitter>>) {
+        let checked = {
+            let map = self.lock_map();
+            map.get(mailbox_id)
+                .filter(|e| e.info.kind == MailboxKind::Folder && e.info.status == MailboxStatus::Ready)
+                .and_then(|e| {
+                    let index = e.index.clone()?;
+                    Some((
+                        PathBuf::from(&e.info.path),
+                        Arc::clone(&e.info.source.members),
+                        index,
+                        info_signature(&e.info),
+                    ))
+                })
+        };
+        let Some((path, members, index, recorded)) = checked else {
+            return;
+        };
+        let current = crate::import::source_signature(&path, MailboxKind::Folder, &members, cancel);
+        match current {
+            Ok(sig) if sig == recorded => {}
+            Ok(sig) => match reimport {
+                Some(emitter) => {
+                    log::info!("{}: folder changed, imported again", path.display());
+                    if let Err(e) = self.reindex(mailbox_id, emitter) {
+                        log::warn!("{}: {e}", path.display());
+                    }
+                }
+                None => self.invalidate(mailbox_id, &index, MailboxStatus::Stale, StatusReason::Modified, Some(sig)),
+            },
+            Err(AppError::Cancelled) => {}
+            Err(AppError::Coded { code: ErrorCode::NoMailFilesInFolder, .. }) => {
+                self.invalidate(mailbox_id, &index, MailboxStatus::Error, StatusReason::NoMailFiles, None);
+            }
+            Err(AppError::Coded { code: ErrorCode::TooManyFiles, .. }) => {
+                self.invalidate(mailbox_id, &index, MailboxStatus::Error, StatusReason::TooManyFiles, None);
+            }
+            Err(AppError::Io(e)) if e.kind() == std::io::ErrorKind::NotFound => {
+                self.invalidate(mailbox_id, &index, MailboxStatus::Missing, StatusReason::Missing, None);
+            }
+            Err(e) => log::warn!("cannot check {}: {e}", path.display()),
+        }
     }
 
     /// Open index of a ready mailbox.
@@ -945,6 +1379,11 @@ impl AppState {
         sort: Option<SortOrder>,
     ) -> Result<SearchResponse> {
         let index = self.get_index(mailbox_id)?;
+        if offset == 0 {
+            // A new search on a folder: its source is walked again in the background, at most
+            // once per `SOURCE_CHECK_INTERVAL`.
+            self.schedule_source_check(mailbox_id, false, None);
+        }
         let mut parsed = crate::query::parse(query);
         let warnings = self.resolve_annotation_nodes(mailbox_id, &index, &mut parsed.root)?;
         let opts = SearchOptions {
@@ -976,20 +1415,55 @@ impl AppState {
 
     /// Like [`AppState::raw_bytes`], limited to the first `cap` bytes of the message.
     fn raw_bytes_capped(&self, mailbox_id: &str, id: u64, cap: u64) -> Result<Vec<u8>> {
-        let (index, path, size, mtime) = self.ready_mailbox(mailbox_id)?;
+        let ready = self.ready_mailbox(mailbox_id)?;
+        let (index, path) = (ready.index, ready.data_path);
         let (offset, length) = index.location(id)?.ok_or(AppError::MessageNotFound(id))?;
         let length = length.min(cap);
-        match file_signature(&path) {
-            Ok(sig) if sig == (size, mtime) => {}
-            Ok(sig) => {
-                self.invalidate(mailbox_id, &index, MailboxStatus::Stale, Some(sig));
+        let actual = file_signature(&path);
+        // A single message file is checked like an mbox file (a `stat`), so the app and the MCP
+        // server agree on its status.
+        if let Some((source, expected)) = &ready.source_file {
+            match file_signature(source) {
+                Ok(sig) if sig == *expected => {}
+                Ok((size, mtime)) => {
+                    let sig = SourceSignature { size, mtime, files: 1 };
+                    self.invalidate(mailbox_id, &index, MailboxStatus::Stale, StatusReason::Modified, Some(sig));
+                    return Err(AppError::Other(format!(
+                        "{} has been modified since indexing: reindex the mailbox",
+                        source.display()
+                    )));
+                }
+                Err(AppError::Io(e)) if e.kind() == std::io::ErrorKind::NotFound => {
+                    self.invalidate(mailbox_id, &index, MailboxStatus::Missing, StatusReason::Missing, None);
+                    return Err(AppError::Io(e));
+                }
+                Err(e) => return Err(e),
+            }
+        }
+        if ready.imported {
+            // The import (owned by the app) changed or vanished: it is rebuilt by a reindex,
+            // started by the frontend as soon as the mailbox is opened (`incomplete`).
+            if !matches!((&actual, ready.expected), (Ok(sig), Some(expected)) if *sig == expected) {
+                self.invalidate(mailbox_id, &index, MailboxStatus::Stale, StatusReason::Incomplete, None);
+                return Err(AppError::Other(format!(
+                    "the imported copy {} has changed since indexing: reindex the mailbox",
+                    path.display()
+                )));
+            }
+            return read_message_at(&path, offset, length);
+        }
+        match actual {
+            Ok(sig) if Some(sig) == ready.expected => {}
+            Ok((size, mtime)) => {
+                let sig = SourceSignature { size, mtime, files: 1 };
+                self.invalidate(mailbox_id, &index, MailboxStatus::Stale, StatusReason::Modified, Some(sig));
                 return Err(AppError::Other(format!(
                     "{} has been modified since indexing: reindex the mailbox",
                     path.display()
                 )));
             }
             Err(AppError::Io(e)) if e.kind() == std::io::ErrorKind::NotFound => {
-                self.invalidate(mailbox_id, &index, MailboxStatus::Missing, None);
+                self.invalidate(mailbox_id, &index, MailboxStatus::Missing, StatusReason::Missing, None);
                 return Err(AppError::Io(e));
             }
             Err(e) => return Err(e),
@@ -997,16 +1471,18 @@ impl AppState {
         read_message_at(&path, offset, length)
     }
 
-    /// File modified (`Stale`, new signature) or gone (`Missing`), discovered while rereading a
-    /// message: the index (outdated positions) is removed, a possible running job is abandoned,
-    /// the registry is updated and `mailbox-updated` is emitted.
+    /// Source modified (`Stale`, new signature), gone (`Missing`) or no longer importable
+    /// (`Error`), discovered while rereading a message or by a background check of a folder:
+    /// the index is removed, a possible running job is abandoned, the registry is updated and
+    /// `mailbox-updated` is emitted.
     /// No effect if the entry changed in the meantime (index different from `index`).
     fn invalidate(
         &self,
         mailbox_id: &str,
         index: &Arc<MailboxIndex>,
         status: MailboxStatus,
-        signature: Option<(u64, i64)>,
+        reason: StatusReason,
+        signature: Option<SourceSignature>,
     ) {
         let info = {
             let mut map = self.lock_map();
@@ -1022,16 +1498,11 @@ impl AppState {
             entry.index = None;
             entry.info.status = status;
             entry.info.progress = None;
-            set_reason(
-                &mut entry.info,
-                match status {
-                    MailboxStatus::Missing => StatusReason::Missing,
-                    _ => StatusReason::Modified,
-                },
-            );
-            if let Some((size, mtime)) = signature {
-                entry.info.size_bytes = size;
-                entry.info.modified_at = mtime;
+            set_reason(&mut entry.info, reason);
+            if let Some(sig) = signature {
+                entry.info.size_bytes = sig.size;
+                entry.info.modified_at = sig.mtime;
+                entry.info.source.files = sig.files;
             }
             let info = entry.info.clone();
             self.persist(&map);
@@ -1502,6 +1973,10 @@ impl AppState {
         self.mailboxes.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
+    fn lock_source_checks(&self) -> MutexGuard<'_, HashMap<String, SourceCheck>> {
+        self.source_checks.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
     fn lock_annotations(&self) -> MutexGuard<'_, AnnotationSlots> {
         self.annotations.lock().unwrap_or_else(PoisonError::into_inner)
     }
@@ -1514,32 +1989,48 @@ impl AppState {
             .clone()
     }
 
-    /// `(index, path, size, mtime)` of a ready mailbox.
-    fn ready_mailbox(&self, mailbox_id: &str) -> Result<(Arc<MailboxIndex>, PathBuf, u64, i64)> {
+    /// Index of a ready mailbox and the file its messages are read from.
+    fn ready_mailbox(&self, mailbox_id: &str) -> Result<ReadyData> {
         let index = self.get_index(mailbox_id)?;
         let map = self.lock_map();
         let entry = map
             .get(mailbox_id)
             .ok_or_else(|| AppError::MailboxNotFound(mailbox_id.to_string()))?;
-        Ok((
-            index,
-            PathBuf::from(&entry.info.path),
-            entry.info.size_bytes,
-            entry.info.modified_at,
-        ))
+        let imported = entry.info.kind.is_imported();
+        let recorded = (entry.info.size_bytes, entry.info.modified_at);
+        Ok(if imported {
+            ReadyData {
+                index,
+                data_path: crate::import::import_path(&self.data_dir, mailbox_id),
+                expected: entry.info.source.import.map(|s| (s.size_bytes, s.modified_at)),
+                imported,
+                source_file: matches!(entry.info.kind, MailboxKind::Eml | MailboxKind::Emlx)
+                    .then(|| (PathBuf::from(&entry.info.path), recorded)),
+            }
+        } else {
+            ReadyData {
+                index,
+                data_path: PathBuf::from(&entry.info.path),
+                expected: Some(recorded),
+                imported,
+                source_file: None,
+            }
+        })
     }
 
-    /// Reuses the index on disk if `mailbox-meta.json` matches the file; otherwise the reason.
+    /// Reuses the index on disk if `mailbox-meta.json` matches the source (and, for an imported
+    /// source, its import is intact); otherwise the reason.
     fn try_reuse_index(
         &self,
         id: &str,
         path: &Path,
-        size: u64,
-        mtime: i64,
+        kind: MailboxKind,
+        signature: SourceSignature,
+        members: &Arc<Vec<PathBuf>>,
     ) -> std::result::Result<(MailboxInfo, Arc<MailboxIndex>), StatusReason> {
         let index_dir = self.index_dir(id);
         let meta = read_meta(&index_dir).ok_or(StatusReason::Incomplete)?;
-        if meta.size_bytes != size || meta.modified_at != mtime {
+        if meta.source_signature() != signature || meta.kind != kind {
             return Err(StatusReason::Modified);
         }
         if meta.index_format != INDEX_FORMAT_VERSION {
@@ -1548,12 +2039,20 @@ impl AppState {
         if meta.id != id {
             return Err(StatusReason::UnreadableIndex);
         }
+        if kind.is_imported() {
+            let import = crate::import::import_path(&self.data_dir, id);
+            let intact = file_signature(&import).ok().is_some_and(|(size, mtime)| {
+                meta.import == Some(DataSignature { size_bytes: size, modified_at: mtime })
+            });
+            if !intact {
+                return Err(StatusReason::Incomplete);
+            }
+        }
         let index = MailboxIndex::open(&index_dir).map_err(|e| {
             log::warn!("{}: {e}", index_dir.display());
             StatusReason::UnreadableIndex
         })?;
-        let info =
-            ready_info(id, path, &meta, &index).ok_or(StatusReason::UnreadableIndex)?;
+        let info = ready_info(id, path, &meta, &index, members).ok_or(StatusReason::UnreadableIndex)?;
         Ok((info, Arc::new(index)))
     }
 
@@ -1566,11 +2065,12 @@ impl AppState {
         map: &mut HashMap<String, MailboxEntry>,
         id: &str,
         path: &Path,
-        size: u64,
-        mtime: i64,
+        source: &SourceSpec,
+        signature: SourceSignature,
         emitter: Arc<dyn Emitter>,
         keep_previous: bool,
     ) -> Result<MailboxInfo> {
+        let size = signature.size;
         let previous = map.get_mut(id).and_then(|entry| {
             // A job still running for this mailbox is replaced.
             if let Some(cancel) = entry.cancel.take() {
@@ -1586,7 +2086,9 @@ impl AppState {
         let mut info = match &previous {
             Some((info, _)) => info.clone(),
             None => {
-                let mut info = base_info(id, path, size, mtime);
+                let mut info = base_info(id, path, source.kind, size, signature.mtime);
+                info.source.files = signature.files;
+                set_members(&mut info, Arc::clone(&source.members));
                 info.status = MailboxStatus::Indexing;
                 info
             }
@@ -1601,6 +2103,7 @@ impl AppState {
         let state = self.clone();
         let job_id = id.to_string();
         let job_path = path.to_path_buf();
+        let job_source = source.clone();
         let job_cancel = Arc::clone(&cancel);
         std::thread::Builder::new()
             .name(format!("indexer-{id}"))
@@ -1608,6 +2111,7 @@ impl AppState {
                 let job = Job {
                     id: &job_id,
                     path: &job_path,
+                    source: &job_source,
                     size,
                     cancel: &job_cancel,
                     emitter: emitter.as_ref(),
@@ -1637,6 +2141,7 @@ impl AppState {
         let Job {
             id,
             path,
+            source,
             size,
             cancel,
             emitter,
@@ -1663,9 +2168,14 @@ impl AppState {
             }
             // A panic (bug) must not leave the mailbox stuck in `indexing`.
             std::panic::catch_unwind(AssertUnwindSafe(|| {
-                index_mailbox(id, path, &staging_dir, cancel, &mut |progress| {
-                    self.on_job_progress(id, cancel, progress, emitter);
-                })
+                if source.kind.is_imported() {
+                    self.import_and_index(job, &staging_dir)
+                } else {
+                    index_mailbox(id, path, &staging_dir, cancel, &mut |progress| {
+                        self.on_job_progress(id, cancel, progress, emitter);
+                    })
+                    .map(drop)
+                }
             }))
             .unwrap_or_else(|panic| {
                 log::error!(
@@ -1678,6 +2188,10 @@ impl AppState {
                 Err(AppError::Other(MSG_INTERNAL.to_string()))
             })
         };
+        let staging_import = crate::import::staging_import_path(&self.data_dir, id);
+        if result.is_err() {
+            remove_file_if_exists(&staging_import);
+        }
         drop(permit);
 
         // Index substitution: the entry is first detached from the old index (closed as soon as
@@ -1694,6 +2208,7 @@ impl AppState {
                         drop(map);
                         drop(promotions);
                         discard_staging(&staging_dir);
+                        remove_file_if_exists(&staging_import);
                         return; // mailbox removed or job replaced in the meantime
                     };
                     if entry.index.take().is_some() {
@@ -1705,19 +2220,26 @@ impl AppState {
                         });
                     }
                 }
-                // The index is opened outside the map lock.
-                promote_staged_index(&index_dir, &staging_dir).map(|()| {
-                    let meta = read_meta(&index_dir);
-                    let index = MailboxIndex::open(&index_dir);
-                    let info = match (&meta, &index) {
-                        (Some(meta), Ok(index)) => ready_info(id, path, meta, index),
-                        _ => None,
-                    };
-                    (meta, index, info)
-                })
+                // The index is opened outside the map lock. The import goes first: its offsets
+                // are those of the new index (a failure leaves a signature mismatch, detected
+                // on the next read).
+                promote_staged_import(source.kind, &staging_import, &self.data_dir, id)
+                    .and_then(|()| promote_staged_index(&index_dir, &staging_dir))
+                    .map(|()| {
+                        let meta = read_meta(&index_dir);
+                        let index = MailboxIndex::open(&index_dir);
+                        let info = match (&meta, &index) {
+                            (Some(meta), Ok(index)) => ready_info(id, path, meta, index, &source.members),
+                            _ => None,
+                        };
+                        (meta, index, info)
+                    })
             }
             Err(e) => Err(e),
         };
+        if promoted.is_err() {
+            remove_file_if_exists(&staging_import);
+        }
 
         // The previous index was detached but the swap failed (Windows: another process, such as
         // the MCP server, has files of the index open): the intact index is reopened and stays
@@ -1728,9 +2250,8 @@ impl AppState {
                 discard_staging(&staging_dir);
                 let meta = read_meta(&index_dir);
                 match (meta, MailboxIndex::open(&index_dir)) {
-                    (Some(meta), Ok(index)) => {
-                        ready_info(id, path, &meta, &index).map(|info| (info, Arc::new(index)))
-                    }
+                    (Some(meta), Ok(index)) => ready_info(id, path, &meta, &index, &source.members)
+                        .map(|info| (info, Arc::new(index))),
                     _ => None,
                 }
             }
@@ -1742,6 +2263,7 @@ impl AppState {
             drop(map);
             drop(promotion);
             discard_staging(&staging_dir);
+            remove_file_if_exists(&staging_import);
             return; // mailbox removed or job replaced in the meantime
         };
         entry.cancel = None;
@@ -1764,6 +2286,13 @@ impl AppState {
             Ok((None, _, _)) => set_error(entry, MSG_INCOMPLETE.to_string()),
             Ok((_, Err(e), _)) => set_error(entry, e.to_string()),
             Ok((Some(_), Ok(_), None)) => set_error(entry, MSG_UNREADABLE_INDEX.to_string()),
+            // The folder can no longer be imported: shown even if a previous index was kept.
+            Err(AppError::Coded { code: ErrorCode::NoMailFilesInFolder, .. }) => {
+                set_error(entry, MSG_NO_MAIL_FILES.to_string());
+            }
+            Err(AppError::Coded { code: ErrorCode::TooManyFiles, .. }) => {
+                set_error(entry, MSG_TOO_MANY_FILES.to_string());
+            }
             // Reindexing cancelled or failed: the previous, intact index stays in service.
             Err(e) if entry.index.is_some() => {
                 if !matches!(e, AppError::Cancelled) {
@@ -1778,6 +2307,78 @@ impl AppState {
         drop(map);
         drop(promotion);
         emitter.emit_mailbox(&info);
+    }
+
+    /// Indexing of an imported source: the mail files are listed again (signature taken before
+    /// reading them: a change during the import makes the index outdated at the next opening),
+    /// written into the staging import (phase `scanning`, `messages` = files read), indexed, and
+    /// `mailbox-meta.json` records the source and the signature of the import.
+    fn import_and_index(&self, job: &Job<'_>, staging_dir: &Path) -> Result<()> {
+        let Job {
+            id,
+            path,
+            source,
+            size,
+            cancel,
+            emitter,
+            ..
+        } = *job;
+        let started = std::time::Instant::now();
+        self.on_job_progress(id, cancel, initial_progress(id, IndexingPhase::Scanning, size), emitter);
+        let listing = crate::import::list_source(path, source.kind, &source.members, cancel)?;
+        let files = listing.files;
+        let signature = crate::import::signature_of(&files);
+        if source.kind == MailboxKind::Folder {
+            // The signature of a folder is only known now: annotations set aside for it (or left
+            // by a moved folder) are taken back as `open_source` does for a file.
+            let map = self.lock_map();
+            if map.get(id).is_some_and(|e| is_current(e, cancel)) {
+                self.adopt_annotations(&map, id, signature.size, signature.mtime);
+            }
+        }
+        let staging_import = crate::import::staging_import_path(&self.data_dir, id);
+        let outcome = crate::import::write_import(&files, &staging_import, cancel, &mut |p| {
+            let mut progress = initial_progress(id, IndexingPhase::Scanning, signature.size);
+            progress.bytes_read = p.bytes_read;
+            progress.messages = p.files_read;
+            progress.errors = p.errors.saturating_add(listing.unreadable);
+            progress.elapsed_ms = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
+            self.on_job_progress(id, cancel, progress, emitter);
+        })?;
+        log::info!(
+            "{}: {} file(s) imported, {} skipped, {} unreadable entries",
+            path.display(),
+            outcome.messages,
+            outcome.errors,
+            listing.unreadable
+        );
+        index_mailbox(id, &staging_import, staging_dir, cancel, &mut |progress| {
+            self.on_job_progress(id, cancel, progress, emitter);
+        })?;
+        let recorded = (|| -> Result<()> {
+            let mut meta = read_meta(staging_dir)
+                .ok_or_else(|| AppError::Other(MSG_INCOMPLETE.to_string()))?;
+            let (import_size, import_mtime) = file_signature(&staging_import)?;
+            meta.path = path.to_string_lossy().into_owned();
+            meta.size_bytes = signature.size;
+            meta.modified_at = signature.mtime;
+            meta.source_files = signature.files;
+            meta.kind = source.kind;
+            meta.selection = !source.members.is_empty();
+            meta.import = Some(DataSignature {
+                size_bytes: import_size,
+                modified_at: import_mtime,
+            });
+            meta.error_count = meta
+                .error_count
+                .saturating_add(outcome.errors)
+                .saturating_add(listing.unreadable);
+            write_json_atomic(&staging_dir.join(crate::index::indexer::META_FILE), &meta)
+        })();
+        if recorded.is_err() {
+            discard_staging(staging_dir);
+        }
+        recorded
     }
 
     /// Records the progress (if the job is still the current job) and emits it.
@@ -1839,19 +2440,48 @@ impl AppState {
         log::info!("{} mailbox(es) restored", map.len());
     }
 
+    /// Entry of a registered mailbox. A file is checked at once (a `stat`); a folder is never
+    /// walked here (the map lock is held and the app is starting): it only has to exist, its
+    /// recorded signature is trusted, and [`AppState::check_folder_sources`] walks it in the
+    /// background.
     fn restored_entry(&self, registered: &MailboxMeta) -> MailboxEntry {
         let path = PathBuf::from(&registered.path);
+        let kind = registered.kind;
+        let members = if registered.selection {
+            match crate::import::read_members(&self.data_dir, &registered.id) {
+                Ok(members) => Some(members),
+                Err(e) => {
+                    log::warn!("files of the selection {} unreadable: {e}", registered.id);
+                    None
+                }
+            }
+        } else {
+            Some(Vec::new())
+        };
         let mut info = base_info(
             &registered.id,
             &path,
+            kind,
             registered.size_bytes,
             registered.modified_at,
         );
         info.message_count = registered.message_count;
         info.error_count = registered.error_count;
         info.indexed_at = (registered.indexed_at > 0).then_some(registered.indexed_at);
-
-        let Ok((size, mtime)) = file_signature(&path) else {
+        info.source = SourceState {
+            files: registered.source_files,
+            members: Arc::default(),
+            import: registered.import,
+        };
+        let signature = match (kind, members) {
+            (_, None) => None,
+            (MailboxKind::Folder, Some(members)) => {
+                set_members(&mut info, Arc::new(members));
+                path.is_dir().then(|| registered.source_signature())
+            }
+            (_, Some(_)) => crate::import::source_signature(&path, kind, &[], &AtomicBool::new(false)).ok(),
+        };
+        let Some(signature) = signature else {
             info.status = MailboxStatus::Missing;
             set_reason(&mut info, StatusReason::Missing);
             return MailboxEntry {
@@ -1860,15 +2490,17 @@ impl AppState {
                 cancel: None,
             };
         };
-        match self.try_reuse_index(&registered.id, &path, size, mtime) {
+        let members = Arc::clone(&info.source.members);
+        match self.try_reuse_index(&registered.id, &path, kind, signature, &members) {
             Ok((ready, index)) => MailboxEntry {
                 info: ready,
                 index: Some(index),
                 cancel: None,
             },
             Err(reason) => {
-                info.size_bytes = size;
-                info.modified_at = mtime;
+                info.size_bytes = signature.size;
+                info.modified_at = signature.mtime;
+                info.source.files = signature.files;
                 info.status = MailboxStatus::Stale;
                 set_reason(&mut info, reason);
                 MailboxEntry {
@@ -1894,6 +2526,10 @@ impl AppState {
                 indexed_at: e.info.indexed_at.unwrap_or(0),
                 app_version: APP_VERSION.to_string(),
                 index_format: INDEX_FORMAT_VERSION,
+                kind: e.info.kind,
+                source_files: e.info.source.files,
+                selection: !e.info.source.members.is_empty(),
+                import: e.info.source.import,
             })
             .collect();
         metas.sort_by(|a, b| a.path.cmp(&b.path).then_with(|| a.id.cmp(&b.id)));
@@ -2020,14 +2656,7 @@ pub fn file_signature(path: &Path) -> Result<(u64, i64)> {
             format!("{}: {e}", path.display()),
         ))
     })?;
-    let mtime = match meta.modified() {
-        Ok(t) => match t.duration_since(std::time::UNIX_EPOCH) {
-            Ok(d) => i64::try_from(d.as_secs()).unwrap_or(i64::MAX),
-            Err(e) => -i64::try_from(e.duration().as_secs()).unwrap_or(i64::MAX),
-        },
-        Err(_) => 0,
-    };
-    Ok((meta.len(), mtime))
+    Ok((meta.len(), crate::import::mtime_secs(&meta)))
 }
 
 /// Serialises `value` as JSON into `path` atomically.
@@ -2145,7 +2774,9 @@ fn same_content(path: &Path, bytes: &[u8]) -> std::io::Result<Option<bool>> {
 #[derive(Clone, Copy)]
 struct Job<'a> {
     id: &'a str,
+    /// Source path (mbox file, message file or folder).
     path: &'a Path,
+    source: &'a SourceSpec,
     /// Size of the file (pending progress).
     size: u64,
     cancel: &'a Arc<AtomicBool>,
@@ -2266,7 +2897,7 @@ pub fn migrate_data_dir(legacy: &[PathBuf], data_dir: &Path) {
         return;
     }
     // Indexes and annotations first: the registry is only moved once they are in place.
-    for name in [INDEXES_DIR, ANNOTATIONS_DIR, REGISTRY_FILE] {
+    for name in [INDEXES_DIR, ANNOTATIONS_DIR, crate::import::IMPORTS_DIR, REGISTRY_FILE] {
         let from = source.join(name);
         let to = data_dir.join(name);
         if !from.exists() {
@@ -2296,6 +2927,85 @@ fn is_older_than(path: &Path, age: std::time::Duration) -> bool {
         .ok()
         .and_then(|t| t.elapsed().ok())
         .is_none_or(|elapsed| elapsed > age)
+}
+
+/// Deletes a file; a missing file is fine, another failure is logged.
+fn remove_file_if_exists(path: &Path) {
+    match std::fs::remove_file(path) {
+        Ok(()) => {}
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+        Err(e) => log::warn!("cannot delete {}: {e}", path.display()),
+    }
+}
+
+/// Puts the import written by a job in place (imported kinds only).
+fn promote_staged_import(kind: MailboxKind, staging: &Path, data_dir: &Path, id: &str) -> Result<()> {
+    if !kind.is_imported() {
+        return Ok(());
+    }
+    std::fs::rename(staging, crate::import::import_path(data_dir, id))?;
+    Ok(())
+}
+
+/// Source of a mailbox as given to an indexing job.
+#[derive(Debug, Clone)]
+struct SourceSpec {
+    kind: MailboxKind,
+    /// Selection of a `folder` (several files opened at once), empty otherwise.
+    members: Arc<Vec<PathBuf>>,
+}
+
+impl SourceSpec {
+    fn of(info: &MailboxInfo) -> Self {
+        SourceSpec {
+            kind: info.kind,
+            members: Arc::clone(&info.source.members),
+        }
+    }
+}
+
+/// Index of a ready mailbox and the file its messages are reread from.
+struct ReadyData {
+    index: Arc<MailboxIndex>,
+    /// mbox file, or import of a message source.
+    data_path: PathBuf,
+    /// Expected `(size, mtime)` of `data_path` (`None`: unknown import, to rebuild).
+    expected: Option<(u64, i64)>,
+    imported: bool,
+    /// Single message source (`eml`, `emlx`) and its expected `(size, mtime)`.
+    source_file: Option<(PathBuf, (u64, i64))>,
+}
+
+/// Source signature recorded in `info`.
+fn info_signature(info: &MailboxInfo) -> SourceSignature {
+    SourceSignature {
+        size: info.size_bytes,
+        mtime: info.modified_at,
+        files: info.source.files,
+    }
+}
+
+/// Identifier of a selection of message files (`members`) in the folder `parent`: distinct
+/// from the identifier of the folder itself.
+fn selection_id(parent: &Path, members: &[PathBuf]) -> String {
+    let mut hasher = blake3::Hasher::new();
+    hasher.update(parent.to_string_lossy().as_bytes());
+    for member in members {
+        hasher.update(b"\n");
+        hasher.update(member.to_string_lossy().as_bytes());
+    }
+    let hex = hasher.finalize().to_hex();
+    hex.as_str().get(..16).unwrap_or(hex.as_str()).to_string()
+}
+
+/// Canonical path of `path`, as an I/O error naming the path otherwise.
+fn canonical_or_error(path: &Path) -> Result<PathBuf> {
+    canonical_path(path).map_err(|e| {
+        AppError::Io(std::io::Error::new(
+            e.kind(),
+            format!("{}: {e}", path.display()),
+        ))
+    })
 }
 
 fn remove_dir_if_exists(dir: &Path) -> Result<()> {
@@ -2356,11 +3066,28 @@ pub(crate) fn file_stem_name(path: &Path) -> String {
         .unwrap_or_else(|| path.to_string_lossy().into_owned())
 }
 
-fn base_info(id: &str, path: &Path, size: u64, mtime: i64) -> MailboxInfo {
+/// Display name of a mailbox: file name without extension, folder name for a `folder`.
+/// The `mbox` file inside an Apple Mail export bundle (`Inbox.mbox/mbox`) is named after the
+/// bundle (`Inbox`).
+pub(crate) fn display_name(path: &Path, kind: MailboxKind) -> String {
+    match (kind, path.file_name()) {
+        (MailboxKind::Folder, Some(name)) => name.to_string_lossy().into_owned(),
+        (MailboxKind::Mbox, Some(name)) if name == "mbox" => match path.parent() {
+            Some(bundle) if bundle.extension().is_some_and(|ext| ext.eq_ignore_ascii_case("mbox")) => {
+                file_stem_name(bundle)
+            }
+            _ => file_stem_name(path),
+        },
+        _ => file_stem_name(path),
+    }
+}
+
+fn base_info(id: &str, path: &Path, kind: MailboxKind, size: u64, mtime: i64) -> MailboxInfo {
     MailboxInfo {
         id: id.to_string(),
         path: path.to_string_lossy().into_owned(),
-        name: file_stem_name(path),
+        name: display_name(path, kind),
+        kind,
         size_bytes: size,
         modified_at: mtime,
         status: MailboxStatus::Error,
@@ -2373,11 +3100,19 @@ fn base_info(id: &str, path: &Path, size: u64, mtime: i64) -> MailboxInfo {
         date_max: None,
         labels: Vec::new(),
         progress: None,
+        selected_files: None,
+        source: SourceState::default(),
     }
 }
 
 /// `ready` info of a complete index; `None` if the index is inconsistent with `mailbox-meta.json`.
-fn ready_info(id: &str, path: &Path, meta: &MailboxMeta, index: &MailboxIndex) -> Option<MailboxInfo> {
+fn ready_info(
+    id: &str,
+    path: &Path,
+    meta: &MailboxMeta,
+    index: &MailboxIndex,
+    members: &Arc<Vec<PathBuf>>,
+) -> Option<MailboxInfo> {
     let stats = index
         .stats()
         .inspect_err(|e| log::warn!("statistics of index {id}: {e}"))
@@ -2394,7 +3129,13 @@ fn ready_info(id: &str, path: &Path, meta: &MailboxMeta, index: &MailboxIndex) -
         log::warn!("labels of index {id}: {e}");
         Vec::new()
     });
-    let mut info = base_info(id, path, meta.size_bytes, meta.modified_at);
+    let mut info = base_info(id, path, meta.kind, meta.size_bytes, meta.modified_at);
+    info.source = SourceState {
+        files: meta.source_files,
+        members: Arc::default(),
+        import: meta.import,
+    };
+    set_members(&mut info, Arc::clone(members));
     info.status = MailboxStatus::Ready;
     info.message_count = meta.message_count;
     info.error_count = meta.error_count;
@@ -2403,6 +3144,27 @@ fn ready_info(id: &str, path: &Path, meta: &MailboxMeta, index: &MailboxIndex) -
     info.date_max = stats.date_max;
     info.labels = labels;
     Some(info)
+}
+
+/// Files of a selection (empty otherwise), and their number sent to the frontend.
+fn set_members(info: &mut MailboxInfo, members: Arc<Vec<PathBuf>>) {
+    info.selected_files = (!members.is_empty()).then_some(members.len() as u64);
+    info.source.members = members;
+}
+
+/// `Ok` if `path` is a folder, an I/O error (`NotFound` if it is something else) otherwise.
+fn require_folder(path: &Path) -> Result<()> {
+    let meta = std::fs::metadata(path).map_err(|e| {
+        AppError::Io(std::io::Error::new(e.kind(), format!("{}: {e}", path.display())))
+    })?;
+    if meta.is_dir() {
+        Ok(())
+    } else {
+        Err(AppError::Io(std::io::Error::new(
+            std::io::ErrorKind::NotFound,
+            format!("{} is not a folder", path.display()),
+        )))
+    }
 }
 
 /// Sets the English text and the stable reason of the status.
@@ -2791,6 +3553,9 @@ pub fn is_dangerous_filename(name: &str) -> bool {
 }
 
 #[cfg(test)]
+mod import_tests;
+
+#[cfg(test)]
 mod tests {
     use super::*;
     use crate::index::indexer::META_FILE;
@@ -3133,7 +3898,9 @@ mod tests {
                 "incomplete",
                 "old_format",
                 "unreadable_index",
-                "internal"
+                "internal",
+                "no_mail_files",
+                "too_many_files"
             ]
         );
         for reason in StatusReason::ALL {
@@ -3150,6 +3917,8 @@ mod tests {
             ("MSG_OLD_FORMAT", StatusReason::OldFormat),
             ("MSG_UNREADABLE_INDEX", StatusReason::UnreadableIndex),
             ("MSG_INTERNAL", StatusReason::Internal),
+            ("MSG_NO_MAIL_FILES", StatusReason::NoMailFiles),
+            ("MSG_TOO_MANY_FILES", StatusReason::TooManyFiles),
         ] {
             let name = serde_json::to_value(reason).expect("json");
             let row = format!(
@@ -3163,7 +3932,7 @@ mod tests {
 
     #[test]
     fn mailbox_info_serialises_status_reason() {
-        let mut info = base_info("0123456789abcdef", Path::new("/x/inbox.mbox"), 1, 2);
+        let mut info = base_info("0123456789abcdef", Path::new("/x/inbox.mbox"), MailboxKind::Mbox, 1, 2);
         let json = serde_json::to_value(&info).expect("json");
         assert_eq!(json["status_reason"], serde_json::Value::Null);
         info.status = MailboxStatus::Stale;
@@ -3176,7 +3945,7 @@ mod tests {
     #[test]
     fn set_error_derives_the_reason_from_the_message() {
         let mut entry = MailboxEntry {
-            info: base_info("0123456789abcdef", Path::new("/x/inbox.mbox"), 1, 2),
+            info: base_info("0123456789abcdef", Path::new("/x/inbox.mbox"), MailboxKind::Mbox, 1, 2),
             index: None,
             cancel: None,
         };

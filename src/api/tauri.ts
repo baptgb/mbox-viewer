@@ -9,6 +9,7 @@ import { open } from "@tauri-apps/plugin-dialog";
 import { writeText } from "@tauri-apps/plugin-clipboard-manager";
 import { openUrl } from "@tauri-apps/plugin-opener";
 
+import { mailFileFilters } from "../lib/sources";
 import type { Api } from "./index";
 import {
   EVENTS,
@@ -25,6 +26,7 @@ import {
 
 export const tauriApi: Api = {
   openMailbox: (path) => invoke<MailboxInfo>("open_mailbox", { path }),
+  openMessages: (paths) => invoke<MailboxInfo>("open_messages", { paths }),
   listMailboxes: () => invoke<MailboxInfo[]>("list_mailboxes"),
   removeMailbox: (mailboxId) => invoke<void>("remove_mailbox", { mailboxId }),
   reindexMailbox: (mailboxId) => invoke<MailboxInfo>("reindex_mailbox", { mailboxId }),
@@ -39,14 +41,14 @@ export const tauriApi: Api = {
     invoke<void>("open_attachment", { mailboxId, id, attachmentIndex }),
   suggestSenders: (mailboxId, prefix) => invoke<Suggestion[]>("suggest_senders", { mailboxId, prefix }),
 
-  async pickMboxFiles() {
-    const result = await open({
-      multiple: true,
-      directory: false,
-      filters: [{ name: "Mailbox", extensions: ["mbox", "mbx"] }],
-    });
+  async pickMailFiles() {
+    const result = await open({ multiple: true, directory: false, filters: mailFileFilters() });
     if (!result) return [];
     return Array.isArray(result) ? result : [result];
+  },
+  async pickFolder() {
+    const result = await open({ directory: true, multiple: false });
+    return typeof result === "string" ? result : null;
   },
   openExternal: (url) => openUrl(url),
 

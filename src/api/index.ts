@@ -16,7 +16,13 @@ import type {
 export type Unsubscribe = () => void;
 
 export interface Api {
+  /**
+   * Opens an mbox file, a single `.eml` / `.emlx` message or a folder of them (the backend decides
+   * from the path; anything else is refused with code `unsupported_file`).
+   */
   openMailbox(path: string): Promise<MailboxInfo>;
+  /** Imports several `.eml` / `.emlx` files opened at once into ONE mailbox (`open_messages`). */
+  openMessages(paths: string[]): Promise<MailboxInfo>;
   listMailboxes(): Promise<MailboxInfo[]>;
   removeMailbox(mailboxId: string): Promise<void>;
   reindexMailbox(mailboxId: string): Promise<MailboxInfo>;
@@ -35,8 +41,10 @@ export interface Api {
   openAttachment(mailboxId: string, id: number, attachmentIndex: number): Promise<void>;
   suggestSenders(mailboxId: string, prefix: string): Promise<Suggestion[]>;
 
-  /** Native dialog to pick .mbox files; [] if cancelled. */
-  pickMboxFiles(): Promise<string[]>;
+  /** Native dialog to pick mail files (.mbox, .mbx, .eml, .emlx); [] if cancelled. */
+  pickMailFiles(): Promise<string[]>;
+  /** Native folder picker for a folder of .eml / .emlx files; null if cancelled. */
+  pickFolder(): Promise<string | null>;
   /** Opens an http(s)/mailto URL in the default browser or mail client. */
   openExternal(url: string): Promise<void>;
 

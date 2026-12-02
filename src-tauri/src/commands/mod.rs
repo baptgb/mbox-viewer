@@ -159,6 +159,16 @@ pub async fn open_mailbox(app: AppHandle, state: State<'_, AppState>, path: Stri
     blocking(move || state.open_mailbox(Path::new(&path), emitter)).await
 }
 
+/// Opens several `.eml` / `.emlx` files as ONE mailbox named after their common parent folder
+/// (`AppState::open_messages`). Returns the immediate state.
+#[tauri::command]
+pub async fn open_messages(app: AppHandle, state: State<'_, AppState>, paths: Vec<String>) -> Result<MailboxInfo> {
+    let state = state.inner().clone();
+    let emitter = emitter_for(&app);
+    let paths: Vec<std::path::PathBuf> = paths.into_iter().map(std::path::PathBuf::from).collect();
+    blocking(move || state.open_messages(&paths, emitter)).await
+}
+
 /// List of the mailboxes. First call of the frontend (listeners set up): the files received
 /// from the system before it loaded are then emitted via `open-files`.
 #[tauri::command]

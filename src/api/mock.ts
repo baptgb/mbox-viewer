@@ -1,6 +1,9 @@
 // Mock implementation of the API (browser, vitest tests, Playwright E2E).
 // Two mailboxes: "All mail" (ready, ~45 messages) and "Projects 2019", opened through
-// pickMboxFiles, whose indexing is simulated (~3 s of indexing-progress events).
+// pickMailFiles, whose indexing is simulated (~3 s of indexing-progress events). `pickFolder`
+// returns "Exported messages", a folder of .eml files imported like the backend does (v0.5).
+// Any path that is not an .mbox, .mbx, .eml or .emlx file is taken as a folder; a folder whose
+// name contains "empty" holds no mail file, one whose name contains "huge" is over the file cap.
 //
 // Control from the console / Playwright: `window.__mboxMock.openFiles([...])`,
 // `window.__mboxMock.reset({ empty: true })`, `window.__mboxMock.api` (mock API called without the
@@ -13,8 +16,10 @@ import type { Api, Unsubscribe } from "./index";
 import { MockAnnotations } from "./mockAnnotations";
 import {
   ARCHIVE_MAILBOX_PATH,
+  FOLDER_MAILBOX_PATH,
   MAIN_MAILBOX_PATH,
   buildArchiveMessages,
+  buildFolderMessages,
   buildMainMessages,
   type MockMessage,
 } from "./mockData";
@@ -26,6 +31,7 @@ import type {
   Language,
   LabelCount,
   MailboxInfo,
+  MailboxKind,
   McpConfigSnippets,
   McpExecutableWarning,
   McpSettings,
@@ -150,9 +156,53 @@ function mailboxId(path: string): string {
   return `mock-${h.toString(16).padStart(8, "0")}`;
 }
 
+function lastSegment(path: string): string {
+  return path.replace(/[\\/]+$/, "").split(/[\\/]/).pop() || path;
+}
+
 function basename(path: string): string {
-  const file = path.split(/[\\/]/).pop() ?? path;
-  return file.replace(/\.(mbox|mbx)$/i, "") || file;
+  const file = lastSegment(path);
+  return file.replace(/\.(mbox|mbx|eml|emlx)$/i, "") || file;
+}
+
+/** Cap on the mail files of a folder import (backend: 500,000). */
+const MAX_IMPORT_FILES = 500_000;
+
+/** What the backend makes of a path: its kind, or a coded error (unsupported file, folder refused). */
+function sourceKind(path: string): MailboxKind {
+  const name = lastSegment(path);
+  if (/\.(mbox|mbx)$/i.test(name)) return "mbox";
+  if (/\.eml$/i.test(name)) return "eml";
+  if (/\.emlx$/i.test(name)) return "emlx";
+  // the mock has no file system: a name with a common document extension is an unsupported file,
+  // anything else a folder (a folder name may contain a dot, such as "Mail.backup")
+  const other = /\.(txt|pdf|zip|doc|docx|png|jpg|jpeg|json|csv|html?)$/i.exec(name);
+  if (other) throw unsupportedFile(other[1] ?? "");
+  if (/empty/i.test(name)) throw codedError("other", "no_mail_files_in_folder");
+  if (/huge/i.test(name)) {
+    throw codedError("other", "too_many_files", { max: String(MAX_IMPORT_FILES) }, { max: MAX_IMPORT_FILES.toLocaleString("en-US") });
+  }
+  return "folder";
+}
+
+function unsupportedFile(extension: string) {
+  return codedError("other", "unsupported_file", { extension: extension.toLowerCase() });
+}
+
+/** Deepest folder containing every path; like the backend, a disk root is refused. */
+function commonParent(paths: readonly string[]): string {
+  const split = paths.map((p) => p.split(/[\\/]/).slice(0, -1));
+  const first = split[0] ?? [];
+  let n = first.length;
+  for (const parts of split) {
+    let i = 0;
+    while (i < n && parts[i] === first[i]) i++;
+    n = i;
+  }
+  // "/a" splits into ["", "a"] and "C:\a" into ["C:", "a"]: one segment left is the root
+  if (n <= 1) throw codedError("other", "files_in_different_folders");
+  const sep = paths[0]?.includes("\\") && !paths[0]?.includes("/") ? "\\" : "/";
+  return first.slice(0, n).join(sep);
 }
 
 function labelCounts(messages: readonly MockMessage[]): LabelCount[] {
@@ -161,12 +211,13 @@ function labelCounts(messages: readonly MockMessage[]): LabelCount[] {
   return [...counts].map(([label, count]) => ({ label, count })).sort((x, y) => y.count - x.count);
 }
 
-function readyInfo(path: string, messages: MockMessage[], now: number): MailboxInfo {
+function readyInfo(path: string, messages: MockMessage[], now: number, kind: MailboxKind = "mbox", key: string = path): MailboxInfo {
   const dates = messages.map((m) => m.summary.date).filter((d): d is number => d !== null);
   return {
-    id: mailboxId(path),
+    id: mailboxId(key),
     path,
     name: basename(path),
+    kind,
     size_bytes: messages.reduce((n, m) => n + m.summary.size, 0),
     modified_at: Math.floor(now / 1000) - 86400 * 3,
     status: "ready",
@@ -179,6 +230,7 @@ function readyInfo(path: string, messages: MockMessage[], now: number): MailboxI
     date_max: dates.length ? Math.max(...dates) : null,
     labels: labelCounts(messages),
     progress: null,
+    selected_files: null,
   };
 }
 
@@ -241,7 +293,8 @@ function startIndexing(mb: MockMailbox) {
     }
     mb.timer = null;
     emitProgress({ ...progress, phase: "done", elapsed_ms: Date.now() - started });
-    mb.info = { ...readyInfo(mb.info.path, mb.messages, Date.now()), indexed_at: Math.floor(Date.now() / 1000) };
+    // same identity and source kind: only the counters and dates are rebuilt
+    mb.info = { ...readyInfo(mb.info.path, mb.messages, Date.now(), mb.info.kind), id: mb.info.id, indexed_at: Math.floor(Date.now() / 1000) };
     emitUpdated(mb);
   };
   mb.timer = setTimeout(tick, INDEXING_DURATION_MS / INDEXING_STEPS);
@@ -338,10 +391,10 @@ function decorate(mb: MockMailbox, summary: MessageSummary): MessageSummary {
   return { ...summary, ...mb.ann.decorate(summary.id) };
 }
 
-function addMailbox(path: string, messages: MockMessage[], ready: boolean): MockMailbox {
+function addMailbox(path: string, messages: MockMessage[], ready: boolean, kind: MailboxKind = "mbox", key: string = path): MockMailbox {
   const ann = new MockAnnotations(() => messages.length);
   if (path === MAIN_MAILBOX_PATH) seedAnnotations(ann, messages);
-  const mb: MockMailbox = { info: readyInfo(path, messages, Date.now()), messages, timer: null, ann };
+  const mb: MockMailbox = { info: readyInfo(path, messages, Date.now(), kind, key), messages, timer: null, ann };
   mailboxes.set(mb.info.id, mb);
   if (!ready) startIndexing(mb);
   return mb;
@@ -383,12 +436,36 @@ function mutate(mailboxId: string, fn: (ann: MockAnnotations) => void, needsInde
 
 export const mockApi: Api = {
   async openMailbox(path) {
-    if (!/\.(mbox|mbx)$/i.test(path)) throw plainError("io", `unsupported format: ${path}`);
     if (/missing/i.test(path)) throw plainError("io", `file not found: ${path}`);
+    const kind = sourceKind(path);
     const existing = mailboxes.get(mailboxId(path));
     if (existing) return clone(existing.info);
-    const messages = path === MAIN_MAILBOX_PATH ? buildMainMessages(Date.now()) : buildArchiveMessages(Date.now());
-    return clone(addMailbox(path, messages, false).info);
+    const now = Date.now();
+    const messages =
+      kind === "folder"
+        ? buildFolderMessages(now)
+        : kind !== "mbox"
+          ? buildFolderMessages(now, 1)
+          : path === MAIN_MAILBOX_PATH
+            ? buildMainMessages(now)
+            : buildArchiveMessages(now);
+    return clone(addMailbox(path, messages, false, kind).info);
+  },
+
+  async openMessages(paths) {
+    const files = [...new Set(paths)].sort();
+    for (const p of files) {
+      const kind = sourceKind(p);
+      if (kind !== "eml" && kind !== "emlx") throw unsupportedFile(/\.([^.\\/]+)$/.exec(p)?.[1] ?? "");
+    }
+    // one mailbox per set of files, whatever their order
+    const key = `messages:${files.join("\n")}`;
+    const existing = mailboxes.get(mailboxId(key));
+    if (existing) return clone(existing.info);
+    // like the backend: a `folder` mailbox on their common parent folder, importing these files only
+    const mb = addMailbox(commonParent(files), buildFolderMessages(Date.now(), files.length), false, "folder", key);
+    mb.info = { ...mb.info, selected_files: files.length };
+    return clone(mb.info);
   },
 
   async listMailboxes() {
@@ -489,8 +566,12 @@ export const mockApi: Api = {
       .slice(0, 10);
   },
 
-  async pickMboxFiles() {
+  async pickMailFiles() {
     return [ARCHIVE_MAILBOX_PATH];
+  },
+
+  async pickFolder() {
+    return FOLDER_MAILBOX_PATH;
   },
 
   async openExternal(url) {

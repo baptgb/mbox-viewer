@@ -164,6 +164,14 @@
     },
     {
       "@type": "Question",
+      "name": "Puis-je ouvrir des messages que Thunderbird a enregistrés en fichiers .eml ?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Oui. Sélectionnez les messages dans Thunderbird, choisissez Fichier › Enregistrer sous › Fichier et enregistrez-les dans un dossier vide. Déposez ce dossier sur Mbox Viewer, qui importe tous les fichiers .eml dans une seule boîte mail."
+      }
+    },
+    {
+      "@type": "Question",
       "name": "Faut-il un module complémentaire pour exporter depuis Thunderbird ?",
       "acceptedAnswer": {
         "@type": "Answer",
@@ -212,6 +220,7 @@
         <li><a href="../../../fr/docs/getting-started/export-from-gmail.html">Exporter vos e-mails Gmail avec Google Takeout</a></li>
         <li><a href="../../../fr/docs/getting-started/export-from-thunderbird.html" aria-current="page">Exporter depuis Thunderbird</a></li>
         <li><a href="../../../fr/docs/getting-started/export-from-apple-mail.html">Exporter depuis Apple Mail</a></li>
+        <li><a href="../../../fr/docs/getting-started/open-eml-files-and-folders.html">Ouvrir des fichiers .eml et des dossiers</a></li>
         <li><a href="../../../fr/docs/getting-started/where-your-data-lives.html">Où sont stockées vos données</a></li>
       </ul>
     </div>
@@ -288,7 +297,7 @@
       <h1>Exporter depuis Thunderbird</h1>
       <nav class="doc-toc" aria-labelledby="toc-title">
         <p class="doc-toc-title" id="toc-title">Sur cette page</p>
-        <ol><li><a href="#ou-se-trouve-le-profil-thunderbird">Où se trouve le profil Thunderbird ?</a></li><li><a href="#quel-fichier-correspond-a-quel-dossier">Quel fichier correspond à quel dossier ?</a></li><li><a href="#comment-copier-et-renommer-le-fichier">Comment copier et renommer le fichier ?</a></li><li><a href="#que-fait-mbox-viewer-des-fichiers-thunderbird">Que fait Mbox Viewer des fichiers Thunderbird ?</a></li><li><a href="#que-faire-si-le-compte-utilise-maildir">Que faire si le compte utilise maildir ?</a></li><li><a href="#faq">Questions fréquentes</a></li><li><a href="#related">Pages liées</a></li></ol>
+        <ol><li><a href="#ou-se-trouve-le-profil-thunderbird">Où se trouve le profil Thunderbird ?</a></li><li><a href="#quel-fichier-correspond-a-quel-dossier">Quel fichier correspond à quel dossier ?</a></li><li><a href="#comment-copier-et-renommer-le-fichier">Comment copier et renommer le fichier ?</a></li><li><a href="#que-fait-mbox-viewer-des-fichiers-thunderbird">Que fait Mbox Viewer des fichiers Thunderbird ?</a></li><li><a href="#puis-je-ouvrir-des-messages-enregistres-en-fichiers-eml">Puis-je ouvrir des messages enregistrés en fichiers .eml ?</a></li><li><a href="#que-faire-si-le-compte-utilise-maildir">Que faire si le compte utilise maildir ?</a></li><li><a href="#faq">Questions fréquentes</a></li><li><a href="#related">Pages liées</a></li></ol>
       </nav>
       <div class="doc-content">
 <p>Thunderbird enregistre déjà chaque dossier de courrier sous la forme d&#39;un fichier mbox dans votre
@@ -399,12 +408,32 @@ retrouverait plus le dossier. Renommez toujours la copie.</p>
 <p>Un fichier Thunderbird ne contient aucun libellé Gmail, et <code>label:</code> n&#39;y trouve donc rien. Classez
 plutôt ses messages avec des <a href="../../../fr/docs/sort-and-classify/tags.html">tags</a> et des
 <a href="../../../fr/docs/sort-and-classify/virtual-folders.html">dossiers virtuels</a>.</p>
+<h2 id="puis-je-ouvrir-des-messages-enregistres-en-fichiers-eml">Puis-je ouvrir des messages enregistrés en fichiers .eml ?</h2>
+<p>Oui. Thunderbird enregistre un message en fichier <code>.eml</code> avec <strong>Fichier › Enregistrer sous ›
+Fichier</strong>. Quand plusieurs messages sont sélectionnés, il écrit un fichier <code>.eml</code> par message dans
+le dossier que vous choisissez.</p>
+<ol>
+<li>Sélectionnez les messages dans Thunderbird.</li>
+<li>Choisissez <strong>Fichier › Enregistrer sous › Fichier</strong> et désignez un dossier vide comme
+<code>Documents/Factures</code>.</li>
+<li>Déposez ce dossier sur la fenêtre de Mbox Viewer.</li>
+</ol>
+<p>Mbox Viewer importe tous les fichiers <code>.eml</code> du dossier dans une seule boîte mail, qui porte le nom
+du dossier. La page <a href="../../../fr/docs/getting-started/open-eml-files-and-folders.html">Ouvrir des fichiers .eml et des dossiers</a>
+détaille l&#39;import.</p>
 <h2 id="que-faire-si-le-compte-utilise-maildir">Que faire si le compte utilise maildir ?</h2>
 <p>Un compte Thunderbird peut enregistrer chaque message dans son propre fichier (stockage
 « un fichier par message », ou maildir). Un tel profil contient un répertoire par dossier au lieu
-d&#39;un fichier mbox, et Mbox Viewer ne peut pas l&#39;ouvrir. Exportez le dossier avec le module
-ImportExportTools NG, qui écrit un fichier mbox classique. Vous pouvez aussi déplacer les messages
-dans un dossier local qui utilise le stockage mbox par défaut.</p>
+d&#39;un fichier mbox. Mbox Viewer n&#39;importe d&#39;un dossier que les fichiers dont le nom se termine par
+<code>.eml</code> ou <code>.emlx</code>, et il ignore tous les autres.</p>
+<ul>
+<li>Si les fichiers de messages du dossier maildir se terminent par <code>.eml</code>, copiez le dossier hors
+du profil et déposez la copie sur Mbox Viewer.</li>
+<li>Sinon, exportez le dossier avec le module ImportExportTools NG. Il écrit un fichier mbox
+classique, ou un fichier <code>.eml</code> par message dans un dossier que Mbox Viewer sait importer.</li>
+</ul>
+<p>Vous pouvez aussi déplacer les messages dans un dossier local qui utilise le stockage mbox par
+défaut.</p>
       </div>
     <section class="doc-faq" aria-labelledby="faq">
       <h2 id="faq">Questions fréquentes</h2>
@@ -442,6 +471,10 @@ dans un dossier local qui utilise le stockage mbox par défaut.</p>
         <div class="faq-answer"><p>Oui. Quittez Thunderbird pour qu&#39;aucune écriture n&#39;ait lieu pendant la copie. Un fichier copié au milieu d&#39;une écriture peut se terminer par un message incomplet.</p></div>
       </details>
       <details>
+        <summary>Puis-je ouvrir des messages que Thunderbird a enregistrés en fichiers .eml ?</summary>
+        <div class="faq-answer"><p>Oui. Sélectionnez les messages dans Thunderbird, choisissez <strong>Fichier › Enregistrer sous › Fichier</strong> et enregistrez-les dans un dossier vide. Déposez ce dossier sur Mbox Viewer, qui importe tous les fichiers <code>.eml</code> dans une seule boîte mail.</p></div>
+      </details>
+      <details>
         <summary>Faut-il un module complémentaire pour exporter depuis Thunderbird ?</summary>
         <div class="faq-answer"><p>Non. Copiez le fichier du dossier, aucun module n&#39;est nécessaire. Le module ImportExportTools NG sait aussi exporter un dossier en fichier mbox si vous préférez passer par un menu.</p></div>
       </details>
@@ -451,8 +484,9 @@ dans un dossier local qui utilise le stockage mbox par défaut.</p>
       <h2 id="related">Pages liées</h2>
       <ul>
         <li><a href="../../../fr/docs/getting-started/open-your-first-mbox.html">Ouvrir votre premier fichier mbox</a><span>Ouvrez un fichier .mbox dans Mbox Viewer, suivez l'indexation qui n'a lieu qu'une fois et découvrez ce que montre la barre latérale ensuite.</span></li>
-        <li><a href="../../../fr/docs/getting-started/export-from-apple-mail.html">Exporter depuis Apple Mail</a><span>Exportez une boîte aux lettres d'Apple Mail, sortez le fichier mbox du dossier exporté, renommez-le et ouvrez-le dans Mbox Viewer.</span></li>
-        <li><a href="../../../fr/docs/getting-started/where-your-data-lives.html">Où sont stockées vos données</a><span>Mbox Viewer range ses index, ses tags, ses réglages et ses journaux dans deux dossiers. Cette page dit où ils sont sur macOS et Windows et quoi sauvegarder.</span></li>
+        <li><a href="../../../fr/docs/getting-started/open-eml-files-and-folders.html">Ouvrir des fichiers .eml et des dossiers</a><span>Ouvrez un fichier .eml, un fichier .emlx d'Apple Mail ou tout un dossier. Mbox Viewer importe les messages dans une copie mbox et l'indexe.</span></li>
+        <li><a href="../../../fr/docs/getting-started/export-from-apple-mail.html">Exporter depuis Apple Mail</a><span>Exportez une boîte aux lettres d'Apple Mail et ouvrez son fichier mbox, ou ouvrez directement les fichiers .emlx que Mail garde pour chaque message.</span></li>
+        <li><a href="../../../fr/docs/getting-started/where-your-data-lives.html">Où sont stockées vos données</a><span>Mbox Viewer range ses index, ses imports, ses tags et ses journaux dans deux dossiers. Cette page dit où ils sont sur macOS et Windows et quoi sauvegarder.</span></li>
         <li><a href="../../../fr/docs/sort-and-classify/tags.html">Classer les messages avec des tags</a><span>Classez vos messages dans Mbox Viewer avec des tags de 16 couleurs, puis retrouvez-les d'un clic ou avec l'opérateur tag. Le fichier mbox reste intact.</span></li>
       </ul>
     </section>
@@ -473,7 +507,7 @@ dans un dossier local qui utilise le stockage mbox par défaut.</p>
       <li><a href="https://github.com/baptgb/mbox-viewer/blob/main/LICENSE">Licence MIT</a></li>
       <li><a href="../../../docs/getting-started/export-from-thunderbird.html" hreflang="en" lang="en">English version</a></li>
     </ul>
-    <p>Mbox Viewer <span data-version>0.4.1</span> est gratuit et open source.</p>
+    <p>Mbox Viewer <span data-version>0.5.0</span> est gratuit et open source.</p>
   </div>
 </footer>
 <script src="../../../docs/docs.js" defer></script>

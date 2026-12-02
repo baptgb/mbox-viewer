@@ -122,8 +122,10 @@ every Mbox Viewer process in Activity Monitor or Task Manager, then start the ap
 ## Which files does the app open?
 
 The app opens files with the `.mbox` or `.mbx` extension. A double-click works for `.mbox` files
-on both systems because the installer associates that extension with Mbox Viewer. A file with
-another extension is refused with the message "is not an .mbox file".
+on both systems because the installer associates that extension with Mbox Viewer. The app also
+imports `.eml` and `.emlx` files and folders of them, as described in
+[Open .eml files and folders](/docs/getting-started/open-eml-files-and-folders). A file with any
+other extension is refused with a message that names the file.
 
 Thunderbird stores each folder as an mbox file without an extension, and an Apple Mail export
 contains a file named `mbox`. Copy such a file and add `.mbox` to the name of the copy. A Thunderbird

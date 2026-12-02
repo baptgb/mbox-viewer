@@ -86,6 +86,11 @@
 .mb-size {
   color: var(--text-3);
 }
+.mb-source {
+  display: block;
+  text-overflow: ellipsis;
+  color: var(--text-3);
+}
 .mb-more {
   flex: none;
   margin-right: 4px;

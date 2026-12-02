@@ -6,6 +6,7 @@ order: 2
 updated: 2026-12-02
 related:
   - getting-started/open-your-first-mbox
+  - getting-started/open-eml-files-and-folders
   - troubleshooting/search-finds-nothing
   - about/limits
   - sort-and-classify/tags
@@ -59,6 +60,15 @@ faq:
     a: >-
       Non. Mbox Viewer ouvre le fichier en lecture seule et n'y écrit jamais. L'index se trouve
       dans le dossier de données de l'application.
+  - q: Pourquoi un dossier importé indique-t-il Fichier modifié ?
+    a: >-
+      Le dossier n'a plus le même nombre de fichiers `.eml` et `.emlx`, la même taille totale ou la
+      même date de modification la plus récente. Cliquez sur **Réindexer** pour importer de nouveau
+      le dossier et reconstruire son index.
+  - q: Pourquoi un dossier est-il refusé quand je le dépose ?
+    a: >-
+      Le dossier ne contient aucun fichier `.eml` ou `.emlx`, ou il en contient plus de 500 000. Dans
+      un dossier, Mbox Viewer ne lit que ces deux extensions et il ignore les fichiers cachés.
 ---
 
 Mbox Viewer lit un fichier `.mbox` une fois et construit un index de recherche dans son dossier
@@ -106,6 +116,25 @@ alors **Index à reconstruire** et la reconstruction démarre dès que vous l'ou
 interrompue parce que vous avez quitté l'application redémarre de la même façon. Après
 **Annuler l'indexation**, cliquez sur **Réindexer** quand vous voulez indexer le fichier.
 
+## Que se passe-t-il avec les fichiers .eml et les dossiers importés ?
+
+Un fichier `.eml`, un fichier `.emlx` ou un dossier qui en contient est d'abord importé dans
+`imports/<identifiant de boîte>.mbox`, dans le dossier de données, puis cette copie est indexée.
+L'import suit les règles décrites dans
+[Ouvrir des fichiers .eml et des dossiers](/docs/getting-started/open-eml-files-and-folders).
+
+| Symptôme | Cause | Que faire |
+|---|---|---|
+| Un fichier `.eml` ou `.emlx` affiche **Fichier modifié** | Sa taille ou sa date de modification a changé. | Cliquez sur **Réindexer** pour l'importer de nouveau. |
+| Un dossier affiche **Fichier modifié** | Le nombre de fichiers `.eml` et `.emlx`, leur taille totale ou la date de modification la plus récente a changé. | Cliquez sur **Réindexer** pour importer de nouveau le dossier. |
+| Un dossier déposé est refusé | Il ne contient aucun fichier `.eml` ou `.emlx`. | Vérifiez l'extension des fichiers de messages, ou déposez le dossier qui les contient. |
+| Un dossier déposé est refusé | Il contient plus de 500 000 fichiers de messages. | Répartissez-le dans plusieurs dossiers et ouvrez-les un par un. |
+| Des messages manquent | Leurs fichiers sont cachés, ont une autre extension ou se trouvent derrière un lien symbolique qui mène hors du dossier. | Copiez les fichiers dans le dossier sous un nom qui se termine par `.eml`. |
+| Le dossier de données grossit après un import | La copie importée occupe à peu près la taille des fichiers de messages. | **Retirer de la liste** supprime la copie avec l'index. |
+
+Réindexer une source importée relit la source et écrit une nouvelle copie. Vos tags et vos
+dossiers virtuels restent sur leurs messages, car ils sont rattachés au Message-ID.
+
 ## Que deviennent mes tags quand je réindexe ?
 
 Vos tags et vos dossiers virtuels sont conservés. Ils sont stockés dans
@@ -147,8 +176,9 @@ messages manquent au compte pour les raisons suivantes :
 | Un message ne peut pas être analysé. | Il est indexé avec ce qui a pu être lu, et son objet peut devenir « (unreadable message) ». |
 | Le fichier ne contient aucune ligne `From ` valide. | La boîte mail est vide et affiche « Cette boîte mail ne contient aucun message. » |
 
-Un dossier Maildir ou un fichier `.pst` n'est pas un fichier mbox et donne une boîte mail vide.
-Exportez d'abord le courrier au format mbox. La page
+Un fichier `.pst` n'est pas un fichier mbox et donne une boîte mail vide. Un dossier Maildir ne
+s'ouvre que si ses fichiers de messages se terminent par `.eml`. Sinon, exportez d'abord le
+courrier au format mbox. La page
 [Exporter vos e-mails Gmail avec Google Takeout](/docs/getting-started/export-from-gmail) explique la marche à
 suivre pour Gmail.
 

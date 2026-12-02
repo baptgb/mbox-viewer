@@ -392,6 +392,59 @@ test.describe("Opening a second mailbox", () => {
   });
 });
 
+test.describe("Mail sources (v0.5)", () => {
+  test("Welcome: open a folder of .eml files, imported then searchable", async ({ page }) => {
+    await page.goto("/?mock=empty");
+    await expect(page.getByTestId("welcome")).toBeVisible();
+    await page.getByTestId("welcome-open-folder").click();
+
+    const mailbox = page.getByTestId("sidebar-mailbox");
+    await expect(mailbox).toHaveCount(1);
+    await expect(mailbox).toContainText("Exported messages");
+    await expect(mailbox).toHaveAttribute("data-kind", "folder");
+    await expect(mailbox).toHaveAttribute("title", "Imported from /Users/emma/Documents/Exported messages");
+    await expect(mailbox.locator("[data-icon=folder]")).toBeVisible();
+    await expect(mailbox).toHaveAttribute("data-status", "ready", { timeout: 10_000 });
+    await expect(mailbox).toContainText("Imported from a folder");
+    await expect(page.getByTestId("result-count")).toHaveText("6 messages");
+
+    await search(page, "lease");
+    await expect(rows(page)).toHaveCount(2);
+  });
+
+  test("toolbar: the Open menu offers files or a folder", async ({ page }) => {
+    await gotoApp(page);
+    await page.getByTestId("open-menu-button").click();
+    const menu = page.getByTestId("open-menu");
+    await expect(menu.getByRole("menuitem", { name: "Open mbox or eml file(s)" })).toBeVisible();
+    await menu.getByRole("menuitem", { name: "Open a folder of .eml files" }).click();
+    await expect(menu).toHaveCount(0);
+    const folder = page.getByTestId("sidebar-mailbox").filter({ hasText: "Exported messages" });
+    await expect(folder).toHaveAttribute("data-kind", "folder");
+    await expect(folder).toHaveAttribute("aria-current", "true");
+    await expect(page.getByTestId("sidebar-mailbox").filter({ hasText: "All mail" })).toHaveAttribute("data-kind", "mbox");
+  });
+
+  test("several .eml files opened together make one mailbox named after their folder", async ({ page }) => {
+    await gotoApp(page);
+    const before = await page.getByTestId("sidebar-mailbox").count();
+    // same path as a drop or the system's open-files event
+    await page.evaluate(() =>
+      (window as unknown as { __mboxMock: { openFiles(paths: string[]): void } }).__mboxMock.openFiles([
+        "/Users/emma/Desktop/Trip/a.eml",
+        "/Users/emma/Desktop/Trip/day 2/b.eml",
+      ]),
+    );
+    await expect(page.getByTestId("sidebar-mailbox")).toHaveCount(before + 1);
+    const trip = page.getByTestId("sidebar-mailbox").filter({ hasText: "Trip" });
+    await expect(trip).toHaveAttribute("data-kind", "folder");
+    // a selection is told apart from the whole folder, which has the same name
+    await expect(trip.locator(".mb-name")).toHaveText("Trip (2 files)");
+    await expect(trip).toHaveAttribute("title", "Imported from /Users/emma/Desktop/Trip");
+    await expect(trip).toHaveAttribute("data-status", "ready", { timeout: 10_000 });
+  });
+});
+
 test.describe("Dark theme", () => {
   test.use({ colorScheme: "dark" });
 

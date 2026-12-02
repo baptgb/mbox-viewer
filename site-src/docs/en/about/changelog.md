@@ -17,8 +17,8 @@ faq:
       Good to know.
   - q: What is the latest version of Mbox Viewer?
     a: >-
-      The latest version is 0.4.1. It was released on 2 December 2026. It adds the export of a Claude
-      Desktop extension as a `.mcpb` bundle, and this documentation describes that version.
+      The latest version is 0.5.0. It was released on 2 December 2026. It opens `.eml` files, Apple
+      Mail `.emlx` files and folders of them, and this documentation describes that version.
   - q: Does Mbox Viewer tell me when an update is available?
     a: >-
       No. The app has no update check and makes no network connection of its own. Watch the
@@ -41,6 +41,10 @@ faq:
       Yes. The `.mcpb` bundle holds a copy of the app executable, so export it again from
       **Settings › MCP server (AI agents)** and open the new file. If Claude Desktop asks for the
       token, click **Copy token** in Mbox Viewer and paste it.
+  - q: Which version added support for .eml files and folders?
+    a: >-
+      Version 0.5.0 added it. Mbox Viewer now imports a single `.eml` or `.emlx` file or a whole
+      folder of them into an mbox copy. It then indexes that copy like any mbox file.
   - q: Which version added the MCP server for AI agents?
     a: >-
       Version 0.4.0 added the local MCP server. Since that version, Claude Desktop, Claude Code,
@@ -55,7 +59,7 @@ The changelog of Mbox Viewer is the file
 [CHANGELOG.md](https://github.com/baptgb/mbox-viewer/blob/main/CHANGELOG.md) in the GitHub
 repository. The [releases page](https://github.com/baptgb/mbox-viewer/releases) holds the
 installers of each version. This page summarises each release and explains how to follow and
-install new ones. The documentation describes version 0.4.1.
+install new ones. The documentation describes version 0.5.0.
 
 ## Where are the changelog and the downloads?
 
@@ -68,6 +72,7 @@ install new ones. The documentation describes version 0.4.1.
 
 | Version | Date | Main changes |
 |---|---|---|
+| 0.5.0 | 2 December 2026 | The app opens `.eml` files, Apple Mail `.emlx` files and folders of them. It imports them into an mbox copy in its data folder and indexes that copy. |
 | 0.4.1 | 2 December 2026 | The Settings dialog exports a Claude Desktop extension as a `.mcpb` bundle. Each release attaches a bundle for macOS and one for Windows. |
 | 0.4.0 | 2 December 2026 | A local MCP server lets AI agents search the mailboxes you share. It is off by default and writes every call to an audit log. |
 | 0.3.1 | 2 December 2026 | A plain click on a label, tag or folder in the sidebar shows only that item. `⌘`+click or `Ctrl`+click and `Shift`+click combine several items. |

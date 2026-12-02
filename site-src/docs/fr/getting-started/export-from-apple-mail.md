@@ -1,11 +1,12 @@
 ---
 title: Exporter depuis Apple Mail
-description: Exportez une boîte aux lettres d'Apple Mail, sortez le fichier mbox du dossier exporté, renommez-le et ouvrez-le dans Mbox Viewer.
+description: Exportez une boîte aux lettres d'Apple Mail et ouvrez son fichier mbox, ou ouvrez directement les fichiers .emlx que Mail garde pour chaque message.
 section: getting-started
 order: 6
 updated: 2026-12-02
 related:
   - getting-started/open-your-first-mbox
+  - getting-started/open-eml-files-and-folders
   - getting-started/export-from-gmail
   - getting-started/install-macos
   - mcp/claude-desktop
@@ -15,11 +16,11 @@ faq:
       Sélectionnez la boîte aux lettres dans la barre latérale de Mail et choisissez
       **Boîte aux lettres › Exporter la boîte aux lettres…**. Choisissez un dossier de destination
       et confirmez. Mail crée un dossier qui porte le nom de la boîte suivi de `.mbox`.
-  - q: Pourquoi Mbox Viewer n'ouvre-t-il pas le dossier Nom.mbox exporté ?
+  - q: Mbox Viewer peut-il ouvrir directement le dossier Nom.mbox exporté ?
     a: >-
-      L'export est un dossier, alors que Mbox Viewer ouvre des fichiers. Les messages se trouvent
-      dans un fichier nommé `mbox` à l'intérieur de ce dossier. Copiez ce fichier à l'extérieur et
-      renommez-le avant de l'ouvrir.
+      Oui. Déposez le dossier exporté sur la fenêtre de Mbox Viewer. L'application ouvre le fichier
+      nommé `mbox` qu'il contient et donne à la boîte mail le nom du dossier. Un dossier nommé
+      `Travail.mbox` donne une boîte mail nommée Travail.
   - q: Quel fichier prendre dans le dossier exporté ?
     a: >-
       Prenez le fichier nommé `mbox`, qui n'a pas d'extension. Il contient tous les messages de la
@@ -46,6 +47,11 @@ faq:
       Oui. Exportez chaque boîte, sortez chaque fichier `mbox` et donnez à chaque copie un nom
       distinct. Sélectionnez toutes les copies dans la fenêtre d'ouverture de Mbox Viewer, et Mbox
       Viewer les indexe deux par deux.
+  - q: Puis-je ouvrir les fichiers .emlx d'Apple Mail sans exporter ?
+    a: >-
+      Oui. Mbox Viewer ouvre un fichier `.emlx` isolé et importe tous les fichiers `.emlx` d'un
+      dossier déposé sur sa fenêtre. Copiez d'abord le dossier de la boîte hors de `~/Library/Mail`,
+      car macOS protège ce dossier et Mail le modifie sans cesse.
   - q: Pourquoi macOS demande-t-il une autorisation quand un agent IA lit le fichier ?
     a: >-
       macOS protège les dossiers Documents, Bureau et Téléchargements. Quand un client MCP lit une
@@ -55,8 +61,11 @@ faq:
 
 Apple Mail exporte une boîte aux lettres sous la forme d'un dossier nommé `Nom.mbox`, qui contient
 un fichier nommé `mbox`. Choisissez **Boîte aux lettres › Exporter la boîte aux lettres…** dans
-Mail et copiez le fichier `mbox` hors du dossier exporté. Renommez ensuite la copie avec
-l'extension `.mbox` et ouvrez-la dans Mbox Viewer.
+Mail, puis déposez le dossier exporté sur la fenêtre de Mbox Viewer. Vous pouvez aussi copier le
+fichier `mbox` hors du dossier exporté, renommer la copie avec l'extension `.mbox` et l'ouvrir dans
+Mbox Viewer. Vous pouvez aussi vous passer de l'export et
+ouvrir les fichiers `.emlx` que Mail garde pour chaque message, comme le montre la fin de cette
+page.
 
 ## Comment exporter la boîte aux lettres depuis Mail ?
 
@@ -71,8 +80,10 @@ fichier nommé `mbox` à l'intérieur.
 
 ## Comment sortir le fichier mbox ?
 
-Mbox Viewer ouvre des fichiers et non des dossiers, et le nom du fichier doit se terminer par
-`.mbox` ou `.mbx`.
+Déposer le dossier exporté `Travail.mbox` sur la fenêtre de Mbox Viewer ouvre le fichier `mbox`
+qu'il contient, et la boîte mail s'appelle Travail. Sortez le fichier quand vous voulez en garder
+une copie ailleurs. La fenêtre d'ouverture liste les fichiers dont le nom se termine par `.mbox` ou
+`.mbx` : la copie doit donc porter l'une de ces extensions.
 
 1. Ouvrez le dossier exporté `Travail.mbox` dans le Finder. Si le Finder l'affiche comme un seul
    élément, faites un Contrôle-clic dessus et choisissez **Afficher le contenu du paquet**.
@@ -118,3 +129,30 @@ Si vous comptez laisser un agent IA lire la boîte mail, évitez `~/Documents`, 
 `~/Downloads`. Vous pouvez aussi autoriser le client dans **Réglages Système › Confidentialité et
 sécurité › Fichiers et dossiers** quand macOS le demande. La page
 [Configurer Claude Desktop](/docs/mcp/claude-desktop) explique la mise en place.
+
+## Puis-je ouvrir directement les fichiers .emlx de Mail ?
+
+Oui. Apple Mail range chaque message dans un fichier `.emlx` sous `~/Library/Mail/`, à l'intérieur
+d'un dossier dont le nom commence par `V` suivi d'un numéro qui dépend de la version de macOS.
+Chaque boîte aux lettres y est un dossier qui porte son nom suivi de `.mbox`. Ses fichiers `.emlx`
+se trouvent dans des sous-dossiers `Messages` placés plus bas dans l'arborescence. Mbox Viewer ouvre ces fichiers
+sans passer par un export :
+
+1. Dans le Finder, choisissez **Aller › Aller au dossier…** et saisissez `~/Library/Mail`.
+2. Repérez le dossier de la boîte, par exemple `Travail.mbox`, et copiez-le dans Documents.
+3. Déposez la copie sur la fenêtre de Mbox Viewer.
+
+Mbox Viewer importe tous les fichiers `.emlx` de la copie, sous-dossiers compris, dans un fichier
+mbox qui lui appartient, puis l'indexe. Un fichier `.emlx` isolé s'ouvre de la même façon. Les
+règles de l'import sont décrites dans
+[Ouvrir des fichiers .eml et des dossiers](/docs/getting-started/open-eml-files-and-folders).
+
+> Remarque : travaillez sur une copie. macOS protège `~/Library/Mail`, et l'application risque de
+> ne pas avoir le droit de le lire. Mail modifie en outre ses fichiers en permanence, ce qui
+> marquerait la boîte **Fichier modifié** à répétition.
+
+Un fichier `.emlx` se termine par une liste de propriétés qui contient entre autres les drapeaux
+posés dans Mail.
+Mbox Viewer ignore cette liste et ne lit que le message. Mail range parfois à part les pièces
+jointes d'un message et nomme alors le fichier du message `.partial.emlx`. Un tel message est
+importé sans les pièces jointes rangées à part.

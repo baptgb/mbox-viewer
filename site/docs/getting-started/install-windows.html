@@ -220,6 +220,7 @@
         <li><a href="../../docs/getting-started/export-from-gmail.html">Export your mail from Gmail with Takeout</a></li>
         <li><a href="../../docs/getting-started/export-from-thunderbird.html">Export from Thunderbird</a></li>
         <li><a href="../../docs/getting-started/export-from-apple-mail.html">Export from Apple Mail</a></li>
+        <li><a href="../../docs/getting-started/open-eml-files-and-folders.html">Open .eml files and folders</a></li>
         <li><a href="../../docs/getting-started/where-your-data-lives.html">Where your data lives</a></li>
       </ul>
     </div>
@@ -366,7 +367,8 @@ the hash with the line of <code>SHA256SUMS.txt</code> for the same file:</p>
 <h2 id="which-files-does-the-app-open">Which files does the app open?</h2>
 <p>The installer associates <code>.mbox</code> files with Mbox Viewer, so a double-click on one opens it. The
 app accepts <code>.mbox</code> and <code>.mbx</code> files from <strong>File › Open…</strong> (<code>Ctrl+O</code>), from the <strong>Open</strong> button
-and by drag and drop. Windows hides file extensions by default. If a Thunderbird or Apple Mail
+and by drag and drop. It also imports the <code>.eml</code> files you open or drop the same way, and the folders you drop onto the
+window. Windows hides file extensions by default. If a Thunderbird or Apple Mail
 export has no extension, show the extensions in File Explorer before you rename the file.
 <a href="../../docs/getting-started/open-your-first-mbox.html">Open your first mbox</a> covers each way to open a file.</p>
 <h2 id="where-does-the-app-keep-its-data-on-windows">Where does the app keep its data on Windows?</h2>
@@ -462,7 +464,7 @@ continues from here.</p>
       <h2 id="related">Related pages</h2>
       <ul>
         <li><a href="../../docs/getting-started/open-your-first-mbox.html">Open your first mbox</a><span>Open an .mbox file in Mbox Viewer, follow the one-time indexing, and learn what the sidebar shows when the mailbox is ready to search.</span></li>
-        <li><a href="../../docs/getting-started/where-your-data-lives.html">Where your data lives</a><span>Mbox Viewer writes its indexes, tags, virtual folders and logs to two folders. This page gives their paths on macOS and Windows and says what to back up.</span></li>
+        <li><a href="../../docs/getting-started/where-your-data-lives.html">Where your data lives</a><span>Mbox Viewer writes its indexes, imports, tags and logs to two folders. This page gives their paths on macOS and Windows and says what to back up.</span></li>
         <li><a href="../../docs/getting-started/install-macos.html">Install Mbox Viewer on macOS</a><span>Install Mbox Viewer on macOS 10.15 or later from the .dmg, then clear the Gatekeeper warning on first launch with one Terminal command.</span></li>
         <li><a href="../../docs/mcp/claude-desktop.html">Set up Claude Desktop</a><span>Connect Claude Desktop to Mbox Viewer in three steps. Export the .mcpb extension from Settings, install it with a double-click and paste the token.</span></li>
       </ul>
@@ -484,7 +486,7 @@ continues from here.</p>
       <li><a href="https://github.com/baptgb/mbox-viewer/blob/main/LICENSE">MIT license</a></li>
       <li><a href="../../fr/docs/getting-started/install-windows.html" hreflang="fr" lang="fr">Version française</a></li>
     </ul>
-    <p>Mbox Viewer <span data-version>0.4.1</span> is free and open source.</p>
+    <p>Mbox Viewer <span data-version>0.5.0</span> is free and open source.</p>
   </div>
 </footer>
 <script src="../../docs/docs.js" defer></script>

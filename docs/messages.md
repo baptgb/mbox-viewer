@@ -30,6 +30,8 @@ English text. The mock (`src/api/mock*.ts`) produces the same codes, params and 
 | `MSG_OLD_FORMAT` | `old_format` | `Index format outdated` |
 | `MSG_UNREADABLE_INDEX` | `unreadable_index` | `Index unreadable` |
 | `MSG_INTERNAL` | `internal` | `Internal error during indexing` |
+| `MSG_NO_MAIL_FILES` | `no_mail_files` | `No .eml or .emlx file left in the folder` |
+| `MSG_TOO_MANY_FILES` | `too_many_files` | `Too many mail files in the folder` |
 
 Other constants: `UNREADABLE_SUBJECT` = `(unreadable message)`, `TRUNCATION_MARKER` =
 `[… content truncated …]`, default attachment name `attachment-{n}{ext}`.
@@ -57,6 +59,21 @@ has kind `index` but no `index: ` prefix). The mock builds the same text (`src/a
 | `set_settings`: `mcp.export_dir` not an absolute path to an existing directory, or the disk root, the home folder, a folder under a hidden folder of the home folder, an autostart folder (LaunchAgents, LaunchDaemons, StartupItems, Windows Startup), or inside the app data or logs folders | `invalid_export_dir` | | `The export directory must be an absolute path to an existing directory, other than the disk root, the home folder or the app data folders` |
 | `export_mcp_bundle`: `Settings.mcp.enabled` is false | `mcp_disabled` | | `The MCP server is turned off: turn it on before exporting the Claude Desktop extension` |
 | `export_mcp_bundle`: the app runs translocated (`/AppTranslocation/`) or from a mounted volume (`/Volumes/`: disk image or external disk) | `bundle_temporary_location` | | `Mbox Viewer is running from a quarantined download, a disk image or an external disk: move it to the Applications folder and open it from there before exporting the Claude Desktop extension` |
+
+## Opening a source (`src-tauri/src/import/`, `state.rs`, v0.5), `AppError::Coded` of kind `other`
+
+`open_mailbox` and `open_messages` refuse these sources before anything is imported. Numeric
+params are plain digits; the English message groups them like `folder_cap`. A folder is only
+probed for a first mail file when it is opened: a folder found empty or too large later (by the
+indexing job, a reindex or the background check) gets the `error` status with the reason
+`no_mail_files` or `too_many_files` (table "Mailbox `status_message`").
+
+| Situation | code | params | Message |
+|---|---|---|---|
+| folder (or selection) without any `.eml` or `.emlx` file | `no_mail_files_in_folder` | | `The folder contains no .eml or .emlx file` |
+| folder with more than 500,000 mail files (`import::MAX_IMPORT_FILES`) | `too_many_files` | `max` (plain digits) | `The folder contains more than {max} mail files` |
+| file extension other than `.mbox`, `.mbx`, `.eml`, `.emlx` (or none), or a `.eml` / `.emlx` file that does not start with a header block | `unsupported_file` | `extension` (lowercase, without the dot) | `Cannot open this .{extension} file: open an mbox file, an .eml or .emlx message, or a folder of messages` |
+| several message files whose only common folder is the root of a disk, or that are on different Windows drives | `files_in_different_folders` | | `The files are in different places: open files from a single folder` |
 
 ## Search warnings (`SearchResponse.warnings`, shown as chips)
 
@@ -97,5 +114,8 @@ point): the `language` setting wins; `system` follows the system locale (`sys-lo
 it starts with `fr`, English otherwise. `set_settings` rebuilds the menu immediately. Both tables
 live in `src-tauri/src/lib.rs`. The native dialogs (File > Open, "Save attachment", risky
 attachment confirmation in `src-tauri/src/commands/mod.rs`) follow the same language.
+File menu items "Open…" / "Ouvrir…" (Cmd/Ctrl+O, filter "Mail files" / "Fichiers de messagerie" on
+`mbox`, `mbx`, `eml`, `emlx`) and "Open Folder…" / "Ouvrir un dossier…" (Cmd/Ctrl+Shift+O, folder
+picker titled "Open a folder of messages" / "Ouvrir un dossier de messages").
 Settings item: "Preferences…" / "Préférences…" (macOS application menu, Cmd+,), "Settings…" /
 "Paramètres…" (File menu on Windows and Linux, Ctrl+,).

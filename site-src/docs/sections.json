@@ -4,8 +4,8 @@
     "order": 1,
     "title": { "en": "Getting started", "fr": "Premiers pas" },
     "description": {
-      "en": "These pages explain how to install the app, export your mail to an mbox file and open it.",
-      "fr": "Ces pages expliquent comment installer l'application, exporter votre courrier dans un fichier mbox et l'ouvrir."
+      "en": "These pages explain how to install the app, export your mail to an mbox file and open it. They also cover .eml files and folders.",
+      "fr": "Ces pages expliquent comment installer l'application, exporter votre courrier dans un fichier mbox et l'ouvrir. Elles traitent aussi des fichiers .eml et des dossiers."
     }
   },
   {

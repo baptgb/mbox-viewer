@@ -87,6 +87,14 @@ export const MailboxIcon = (p: IconProps) => (
     <path d="M2.5 4.5 8 9l5.5-4.5" />
   </Svg>
 );
+/** An mbox file: several messages stacked (the plain envelope stands for a single message). */
+export const MboxIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <rect x="1.5" y="5" width="11" height="8" rx="1.3" />
+    <path d="M2 6 7 9.6 12 6" />
+    <path d="M4 3h9.2a1.3 1.3 0 0 1 1.3 1.3v6.2" />
+  </Svg>
+);
 export const PlusIcon = (p: IconProps) => (
   <Svg {...p}>
     <path d="M8 3v10M3 8h10" />

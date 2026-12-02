@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MOCK_BUNDLE_PATH, mockApi, resetMock } from "./mock";
+import { FOLDER_MAILBOX_PATH } from "./mockData";
 import type { IndexingProgress, Language, MailboxInfo, McpSettings, Settings } from "./types";
 
 describe("mockApi", () => {
@@ -44,7 +45,7 @@ describe("mockApi", () => {
     const updates: MailboxInfo[] = [];
     const off1 = await mockApi.onIndexingProgress((p) => progress.push(p));
     const off2 = await mockApi.onMailboxUpdated((m) => updates.push(m));
-    const [path] = await mockApi.pickMboxFiles();
+    const [path] = await mockApi.pickMailFiles();
     const info = await mockApi.openMailbox(path ?? "");
     expect(info.status).toBe("indexing");
     expect((await mockApi.openMailbox(path ?? "")).id).toBe(info.id);
@@ -60,7 +61,7 @@ describe("mockApi", () => {
     vi.useFakeTimers();
     const [mb] = await mockApi.listMailboxes();
     expect(mb?.status_reason).toBeNull();
-    const [path] = await mockApi.pickMboxFiles();
+    const [path] = await mockApi.pickMailFiles();
     const info = await mockApi.openMailbox(path ?? "");
     expect(info.status_reason).toBeNull();
     await mockApi.cancelIndexing(info.id);
@@ -70,6 +71,87 @@ describe("mockApi", () => {
     await vi.advanceTimersByTimeAsync(3500);
     const ready = (await mockApi.listMailboxes()).find((m) => m.id === info.id);
     expect(ready).toMatchObject({ status: "ready", status_message: null, status_reason: null });
+  });
+});
+
+describe("mockApi mail sources (v0.5)", () => {
+  beforeEach(() => resetMock());
+  afterEach(() => vi.useRealTimers());
+
+  it("mbox files have kind `mbox`", async () => {
+    const [mb] = await mockApi.listMailboxes();
+    expect(mb?.kind).toBe("mbox");
+    expect((await mockApi.openMailbox("/tmp/Archive.mbx")).kind).toBe("mbox");
+  });
+
+  it("a single .eml or .emlx file is a mailbox named after the file", async () => {
+    const eml = await mockApi.openMailbox("/Users/emma/Desktop/Lease signed.eml");
+    expect(eml).toMatchObject({ kind: "eml", name: "Lease signed", path: "/Users/emma/Desktop/Lease signed.eml", status: "indexing" });
+    const emlx = await mockApi.openMailbox("/Users/emma/Library/Mail/V10/INBOX.mbox/Messages/12345.emlx");
+    expect(emlx).toMatchObject({ kind: "emlx", name: "12345" });
+    expect((await mockApi.listMailboxes()).find((m) => m.id === emlx.id)?.kind).toBe("emlx");
+  });
+
+  it("the folder picker returns the demo folder, opened as a `folder` mailbox", async () => {
+    vi.useFakeTimers();
+    const folder = await mockApi.pickFolder();
+    expect(folder).toBe(FOLDER_MAILBOX_PATH);
+    const info = await mockApi.openMailbox(folder ?? "");
+    expect(info).toMatchObject({ kind: "folder", name: "Exported messages", path: FOLDER_MAILBOX_PATH, status: "indexing" });
+    expect((await mockApi.openMailbox(folder ?? "")).id).toBe(info.id);
+    await vi.advanceTimersByTimeAsync(3500);
+    const ready = (await mockApi.listMailboxes()).find((m) => m.id === info.id);
+    expect(ready?.status).toBe("ready");
+    expect(ready?.kind).toBe("folder");
+    expect(ready?.message_count).toBeGreaterThan(1);
+    // imported messages carry no Gmail label
+    expect(ready?.labels).toEqual([]);
+  });
+
+  it("any path without a mail extension is taken as a folder (a folder name may contain a dot)", async () => {
+    expect((await mockApi.openMailbox("/Users/emma/Mail.backup")).kind).toBe("folder");
+  });
+
+  it("refuses an unsupported file, an empty folder and a folder over the cap with coded errors", async () => {
+    await expect(mockApi.openMailbox("/tmp/notes.txt")).rejects.toEqual({
+      kind: "other",
+      code: "unsupported_file",
+      params: { extension: "txt" },
+      message: "Cannot open this .txt file: open an mbox file, an .eml or .emlx message, or a folder of messages",
+    });
+    await expect(mockApi.openMailbox("/Users/emma/Empty folder")).rejects.toEqual({
+      kind: "other",
+      code: "no_mail_files_in_folder",
+      params: {},
+      message: "The folder contains no .eml or .emlx file",
+    });
+    await expect(mockApi.openMailbox("/Volumes/Backup/Huge export")).rejects.toMatchObject({
+      code: "too_many_files",
+      params: { max: "500000" },
+      message: "The folder contains more than 500,000 mail files",
+    });
+  });
+
+  it("openMessages imports several message files into ONE mailbox named after their common folder", async () => {
+    const before = (await mockApi.listMailboxes()).length;
+    const paths = ["/Users/emma/Desktop/Trip/a.eml", "/Users/emma/Desktop/Trip/day 2/b.eml", "/Users/emma/Desktop/Trip/c.emlx"];
+    const info = await mockApi.openMessages(paths);
+    // like the backend: a `folder` mailbox on the common parent folder, importing these files only
+    expect(info).toMatchObject({ name: "Trip", path: "/Users/emma/Desktop/Trip", kind: "folder", status: "indexing", selected_files: 3 });
+    expect((await mockApi.listMailboxes()).length).toBe(before + 1);
+    expect((await mockApi.openMessages([...paths].reverse())).id).toBe(info.id);
+    vi.useFakeTimers();
+    await mockApi.reindexMailbox(info.id);
+    await vi.advanceTimersByTimeAsync(3500);
+    expect((await mockApi.listMailboxes()).find((m) => m.id === info.id)).toMatchObject({ kind: "folder", status: "ready" });
+    await expect(mockApi.openMessages(["/a/x.eml", "/a/y.PDF"])).rejects.toMatchObject({ code: "unsupported_file", params: { extension: "pdf" } });
+  });
+
+  it("openMessages refuses files whose only common folder is the root of a disk", async () => {
+    const refused = { code: "files_in_different_folders", message: "The files are in different places: open files from a single folder" };
+    await expect(mockApi.openMessages(["/tmp/a.eml", "/Users/emma/b.eml"])).rejects.toMatchObject(refused);
+    await expect(mockApi.openMessages(["C:\\a.eml", "D:\\b.eml"])).rejects.toMatchObject(refused);
+    expect((await mockApi.openMessages(["/x/a.eml", "/x/b.eml"])).name).toBe("x");
   });
 });
 

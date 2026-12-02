@@ -36,9 +36,15 @@
   color: var(--text-2);
   line-height: 1.5;
 }
+.welcome-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 10px;
+}
 .welcome-btn {
   height: 34px;
-  margin-top: 10px;
   padding: 0 16px;
 }
 .welcome-drop-hint {

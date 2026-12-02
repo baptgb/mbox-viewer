@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Où sont stockées vos données | Mbox Viewer</title>
-<meta name="description" content="Mbox Viewer range ses index, ses tags, ses réglages et ses journaux dans deux dossiers. Cette page dit où ils sont sur macOS et Windows et quoi sauvegarder.">
+<meta name="description" content="Mbox Viewer range ses index, ses imports, ses tags et ses journaux dans deux dossiers. Cette page dit où ils sont sur macOS et Windows et quoi sauvegarder.">
 <link rel="canonical" href="https://baptgb.github.io/mbox-viewer/fr/docs/getting-started/where-your-data-lives.html">
 <link rel="alternate" hreflang="en" href="https://baptgb.github.io/mbox-viewer/docs/getting-started/where-your-data-lives.html">
 <link rel="alternate" hreflang="fr" href="https://baptgb.github.io/mbox-viewer/fr/docs/getting-started/where-your-data-lives.html">
@@ -12,7 +12,7 @@
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Mbox Viewer">
 <meta property="og:title" content="Où sont stockées vos données">
-<meta property="og:description" content="Mbox Viewer range ses index, ses tags, ses réglages et ses journaux dans deux dossiers. Cette page dit où ils sont sur macOS et Windows et quoi sauvegarder.">
+<meta property="og:description" content="Mbox Viewer range ses index, ses imports, ses tags et ses journaux dans deux dossiers. Cette page dit où ils sont sur macOS et Windows et quoi sauvegarder.">
 <meta property="og:url" content="https://baptgb.github.io/mbox-viewer/fr/docs/getting-started/where-your-data-lives.html">
 <meta property="og:image" content="https://baptgb.github.io/mbox-viewer/screenshots/main.png">
 <meta property="og:image:width" content="2560">
@@ -22,7 +22,7 @@
 <meta property="og:locale:alternate" content="en_US">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Où sont stockées vos données">
-<meta name="twitter:description" content="Mbox Viewer range ses index, ses tags, ses réglages et ses journaux dans deux dossiers. Cette page dit où ils sont sur macOS et Windows et quoi sauvegarder.">
+<meta name="twitter:description" content="Mbox Viewer range ses index, ses imports, ses tags et ses journaux dans deux dossiers. Cette page dit où ils sont sur macOS et Windows et quoi sauvegarder.">
 <meta name="twitter:image" content="https://baptgb.github.io/mbox-viewer/screenshots/main.png">
 <meta name="twitter:image:alt" content="Mbox Viewer affichant une boîte de réception avec un message ouvert">
 <meta name="theme-color" content="#f4f7fb" media="(prefers-color-scheme: light)">
@@ -36,7 +36,7 @@
   "@context": "https://schema.org",
   "@type": "TechArticle",
   "headline": "Où sont stockées vos données",
-  "description": "Mbox Viewer range ses index, ses tags, ses réglages et ses journaux dans deux dossiers. Cette page dit où ils sont sur macOS et Windows et quoi sauvegarder.",
+  "description": "Mbox Viewer range ses index, ses imports, ses tags et ses journaux dans deux dossiers. Cette page dit où ils sont sur macOS et Windows et quoi sauvegarder.",
   "inLanguage": "fr",
   "datePublished": "2026-12-02",
   "dateModified": "2026-12-02",
@@ -103,7 +103,7 @@
       "name": "Mbox Viewer modifie-t-il mes fichiers mbox ?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Non. L'application et son serveur MCP ouvrent les fichiers .mbox en lecture seule. Les index, les tags, les dossiers virtuels et les réglages sont écrits dans le dossier de données de l'application."
+        "text": "Non. L'application et son serveur MCP ouvrent les fichiers .mbox en lecture seule, et l'import des fichiers .eml et .emlx se contente de les lire. Les index, les copies importées, les tags, les dossiers virtuels et les réglages sont écrits dans le dossier de données de l'application."
       }
     },
     {
@@ -136,6 +136,14 @@
       "acceptedAnswer": {
         "@type": "Answer",
         "text": "Non. Tout reste sur votre ordinateur. L'application n'a ni compte, ni télémétrie, ni vérification des mises à jour, et elle n'établit aucune connexion réseau d'elle-même."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Où sont rangées les copies importées des fichiers .eml et des dossiers ?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Elles se trouvent dans le dossier imports du dossier de données, à raison d'un fichier <identifiant de boîte>.mbox par source importée. Retirer de la liste supprime la copie, et Réindexer la réécrit à partir de la source. Une copie occupe à peu près la place de sa source."
       }
     },
     {
@@ -220,6 +228,7 @@
         <li><a href="../../../fr/docs/getting-started/export-from-gmail.html">Exporter vos e-mails Gmail avec Google Takeout</a></li>
         <li><a href="../../../fr/docs/getting-started/export-from-thunderbird.html">Exporter depuis Thunderbird</a></li>
         <li><a href="../../../fr/docs/getting-started/export-from-apple-mail.html">Exporter depuis Apple Mail</a></li>
+        <li><a href="../../../fr/docs/getting-started/open-eml-files-and-folders.html">Ouvrir des fichiers .eml et des dossiers</a></li>
         <li><a href="../../../fr/docs/getting-started/where-your-data-lives.html" aria-current="page">Où sont stockées vos données</a></li>
       </ul>
     </div>
@@ -299,11 +308,11 @@
         <ol><li><a href="#quels-dossiers-mbox-viewer-utilise-t-il">Quels dossiers Mbox Viewer utilise-t-il ?</a></li><li><a href="#que-contient-le-dossier-de-donnees">Que contient le dossier de données ?</a></li><li><a href="#que-contient-le-dossier-des-journaux">Que contient le dossier des journaux ?</a></li><li><a href="#que-deviennent-les-donnees-quand-je-retire-une-boite-mail">Que deviennent les données quand je retire une boîte mail ?</a></li><li><a href="#comment-sauvegarder-et-restaurer-mes-tags-et-mes-dossiers">Comment sauvegarder et restaurer mes tags et mes dossiers ?</a></li><li><a href="#comment-effacer-toute-trace-de-l-application">Comment effacer toute trace de l'application ?</a></li><li><a href="#faq">Questions fréquentes</a></li><li><a href="#related">Pages liées</a></li></ol>
       </nav>
       <div class="doc-content">
-<p>Mbox Viewer range ses index, ses tags, ses dossiers virtuels et ses réglages dans un dossier de
-données, et ses journaux dans un dossier de journaux. Sur macOS, il s&#39;agit de
+<p>Mbox Viewer range ses index, ses copies importées, ses tags, ses dossiers virtuels et ses réglages
+dans un dossier de données, et ses journaux dans un dossier de journaux. Sur macOS, il s&#39;agit de
 <code>~/Library/Application Support/com.mboxviewer.viewer/</code> et de <code>~/Library/Logs/com.mboxviewer.viewer/</code>.
 Sous Windows, les deux se trouvent sous <code>%LOCALAPPDATA%\com.mboxviewer.viewer\</code>. Vos fichiers
-<code>.mbox</code> restent là où vous les avez mis et ne sont jamais modifiés.</p>
+<code>.mbox</code>, <code>.eml</code> et <code>.emlx</code> restent là où vous les avez mis et ne sont jamais modifiés.</p>
 <h2 id="quels-dossiers-mbox-viewer-utilise-t-il">Quels dossiers Mbox Viewer utilise-t-il ?</h2>
 <div class="table-scroll doc-table" tabindex="0" role="region" aria-label="Contenu, macOS, Windows">
 <table>
@@ -354,6 +363,16 @@ index sont en effet volumineux et peuvent être reconstruits sur n&#39;importe q
 <td>Oui, avec <strong>Réindexer</strong></td>
 </tr>
 <tr>
+<td><code>imports/&lt;identifiant de boîte&gt;.mbox</code></td>
+<td>La copie mbox d&#39;un fichier <code>.eml</code>, d&#39;un fichier <code>.emlx</code> ou d&#39;un dossier importé, qui occupe environ la taille de la source et le double pendant une réindexation</td>
+<td>Oui, avec <strong>Réindexer</strong>, tant que la source existe</td>
+</tr>
+<tr>
+<td><code>imports/&lt;identifiant de boîte&gt;.members.json</code></td>
+<td>La liste des fichiers <code>.eml</code> ouverts ensemble comme une seule boîte mail</td>
+<td>Oui, en rouvrant les fichiers</td>
+</tr>
+<tr>
 <td><code>annotations/&lt;identifiant de boîte&gt;.json</code></td>
 <td>Les tags et les dossiers virtuels d&#39;une boîte mail</td>
 <td>Non</td>
@@ -375,7 +394,8 @@ index sont en effet volumineux et peuvent être reconstruits sur n&#39;importe q
 </tr>
 </tbody></table>
 </div>
-<p>L&#39;identifiant de boîte est calculé à partir du chemin complet du fichier mbox. C&#39;est pourquoi un
+<p>L&#39;identifiant de boîte est calculé à partir du chemin complet du fichier mbox, ou du fichier
+<code>.eml</code>, du fichier <code>.emlx</code> ou du dossier importé. C&#39;est pourquoi un
 fichier ouvert à un nouvel emplacement reçoit un nouvel index. Ses tags et ses dossiers le suivent
 tant que la taille et la date de modification correspondent.</p>
 <p>Sur macOS, <code>settings.json</code> n&#39;est lisible et modifiable que par votre compte. Il contient le jeton
@@ -417,7 +437,8 @@ changé.</p>
 </aside>
 <h2 id="que-deviennent-les-donnees-quand-je-retire-une-boite-mail">Que deviennent les données quand je retire une boîte mail ?</h2>
 <p><strong>Retirer de la liste</strong>, dans le menu de la boîte mail, supprime l&#39;index de cette boîte et la
-retire de <code>mailboxes.json</code>. Le fichier mbox reste sur le disque. Les tags et les dossiers virtuels
+retire de <code>mailboxes.json</code>. Pour une source importée, il supprime aussi la copie placée dans
+<code>imports</code>. Le fichier mbox, ou les fichiers <code>.eml</code> et <code>.emlx</code>, restent sur le disque. Les tags et les dossiers virtuels
 passent dans <code>annotations/removed/</code> et reviennent si vous ouvrez un fichier de même taille et de
 même date de modification.</p>
 <p>Quand un fichier a été déplacé ou renommé, ouvrez-le à son nouvel emplacement. Mbox Viewer copie
@@ -460,7 +481,7 @@ l&#39;extension Mbox Viewer de Claude Desktop. Aucune de ces étapes ne touche �
       <div class="faq">
       <details open>
         <summary>Mbox Viewer modifie-t-il mes fichiers mbox ?</summary>
-        <div class="faq-answer"><p>Non. L&#39;application et son serveur MCP ouvrent les fichiers <code>.mbox</code> en lecture seule. Les index, les tags, les dossiers virtuels et les réglages sont écrits dans le dossier de données de l&#39;application.</p></div>
+        <div class="faq-answer"><p>Non. L&#39;application et son serveur MCP ouvrent les fichiers <code>.mbox</code> en lecture seule, et l&#39;import des fichiers <code>.eml</code> et <code>.emlx</code> se contente de les lire. Les index, les copies importées, les tags, les dossiers virtuels et les réglages sont écrits dans le dossier de données de l&#39;application.</p></div>
       </details>
       <details>
         <summary>Où sont enregistrés mes tags et mes dossiers virtuels ?</summary>
@@ -477,6 +498,10 @@ l&#39;extension Mbox Viewer de Claude Desktop. Aucune de ces étapes ne touche �
       <details>
         <summary>Mbox Viewer stocke-t-il quelque chose en ligne ?</summary>
         <div class="faq-answer"><p>Non. Tout reste sur votre ordinateur. L&#39;application n&#39;a ni compte, ni télémétrie, ni vérification des mises à jour, et elle n&#39;établit aucune connexion réseau d&#39;elle-même.</p></div>
+      </details>
+      <details>
+        <summary>Où sont rangées les copies importées des fichiers .eml et des dossiers ?</summary>
+        <div class="faq-answer"><p>Elles se trouvent dans le dossier <code>imports</code> du dossier de données, à raison d&#39;un fichier <code>&lt;identifiant de boîte&gt;.mbox</code> par source importée. <strong>Retirer de la liste</strong> supprime la copie, et <strong>Réindexer</strong> la réécrit à partir de la source. Une copie occupe à peu près la place de sa source.</p></div>
       </details>
       <details>
         <summary>Où se trouvent les fichiers journaux ?</summary>
@@ -506,6 +531,7 @@ l&#39;extension Mbox Viewer de Claude Desktop. Aucune de ces étapes ne touche �
         <li><a href="../../../fr/docs/getting-started/install-macos.html">Installer Mbox Viewer sur macOS</a><span>Installez Mbox Viewer sur macOS 10.15 ou plus récent depuis le .dmg, puis levez l'alerte de Gatekeeper au premier lancement avec une commande.</span></li>
         <li><a href="../../../fr/docs/getting-started/install-windows.html">Installer Mbox Viewer sur Windows</a><span>Installez Mbox Viewer sur Windows 10 ou 11 (x64) sans droits d'administrateur et passez l'alerte SmartScreen que déclenche l'installateur non signé.</span></li>
         <li><a href="../../../fr/docs/getting-started/open-your-first-mbox.html">Ouvrir votre premier fichier mbox</a><span>Ouvrez un fichier .mbox dans Mbox Viewer, suivez l'indexation qui n'a lieu qu'une fois et découvrez ce que montre la barre latérale ensuite.</span></li>
+        <li><a href="../../../fr/docs/getting-started/open-eml-files-and-folders.html">Ouvrir des fichiers .eml et des dossiers</a><span>Ouvrez un fichier .eml, un fichier .emlx d'Apple Mail ou tout un dossier. Mbox Viewer importe les messages dans une copie mbox et l'indexe.</span></li>
         <li><a href="../../../fr/docs/sort-and-classify/tags.html">Classer les messages avec des tags</a><span>Classez vos messages dans Mbox Viewer avec des tags de 16 couleurs, puis retrouvez-les d'un clic ou avec l'opérateur tag. Le fichier mbox reste intact.</span></li>
         <li><a href="../../../fr/docs/mcp/overview.html">À quoi sert le serveur MCP</a><span>Le serveur MCP local de Mbox Viewer permet à Claude Desktop, Claude Code, Cursor ou un autre agent IA de chercher dans les boîtes mail que vous choisissez.</span></li>
       </ul>
@@ -527,7 +553,7 @@ l&#39;extension Mbox Viewer de Claude Desktop. Aucune de ces étapes ne touche �
       <li><a href="https://github.com/baptgb/mbox-viewer/blob/main/LICENSE">Licence MIT</a></li>
       <li><a href="../../../docs/getting-started/where-your-data-lives.html" hreflang="en" lang="en">English version</a></li>
     </ul>
-    <p>Mbox Viewer <span data-version>0.4.1</span> est gratuit et open source.</p>
+    <p>Mbox Viewer <span data-version>0.5.0</span> est gratuit et open source.</p>
   </div>
 </footer>
 <script src="../../../docs/docs.js" defer></script>

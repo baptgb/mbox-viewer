@@ -1,17 +1,19 @@
 import { useState, type ReactNode } from "react";
-import type { IndexingProgress, MailboxInfo } from "../api";
+import type { IndexingProgress, MailboxInfo, MailboxKind } from "../api";
 import { getLocale, t, tn } from "../i18n";
 import { formatSize } from "../lib/format";
 import { labelHue, sidebarLabels, systemLabel, type SystemLabel } from "../lib/labels";
-import { indexNeedsRebuild, statusText } from "../lib/mailbox";
+import { indexNeedsRebuild, mailboxLabel, statusText } from "../lib/mailbox";
 import { labelTerm, queryHasTerm, selectTerm, sidebarSelectHandlers } from "../lib/query";
 import { useStore } from "../store";
 import {
   DraftIcon,
+  FolderIcon,
   HelpIcon,
   ImportantIcon,
   InboxIcon,
   MailboxIcon,
+  MboxIcon,
   MoreIcon,
   PlusIcon,
   SendIcon,
@@ -30,6 +32,24 @@ const SYSTEM_ICONS: Partial<Record<SystemLabel, ReactNode>> = {
   sent: <SendIcon />,
   drafts: <DraftIcon />,
 };
+
+/** Icon of the mailbox source: an mbox file, a single message (envelope) or a folder of messages. */
+function KindIcon({ kind }: { kind: MailboxKind }) {
+  switch (kind) {
+    case "folder":
+      return <FolderIcon className="mb-icon" data-icon="folder" />;
+    case "eml":
+    case "emlx":
+      return <MailboxIcon className="mb-icon" data-icon="envelope" />;
+    default:
+      return <MboxIcon className="mb-icon" data-icon="mbox" />;
+  }
+}
+
+/** Tooltip of a mailbox: its path, or where its messages were imported from. */
+function sourceTitle(m: MailboxInfo): string {
+  return m.kind === "mbox" ? m.path : t("sidebar.importedFrom", { path: m.path });
+}
 
 function percent(m: MailboxInfo): number {
   const p = m.progress;
@@ -114,10 +134,13 @@ function MailboxStatusLine({ m }: { m: MailboxInfo }) {
         return <ProgressLine label={t("sidebar.reindexing", { percent: pct })} pct={pct} />;
       }
       return (
-        <span className="mb-meta">
-          {tn("sidebar.messages", m.message_count)}
-          <span className="mb-size">{formatSize(m.size_bytes, getLocale())}</span>
-        </span>
+        <>
+          <span className="mb-meta">
+            {tn("sidebar.messages", m.message_count)}
+            <span className="mb-size">{formatSize(m.size_bytes, getLocale())}</span>
+          </span>
+          {m.kind === "folder" && <span className="mb-meta mb-source">{t("sidebar.source.folder")}</span>}
+        </>
       );
   }
 }
@@ -167,8 +190,9 @@ export function Sidebar() {
               className="mb-main"
               data-testid="sidebar-mailbox"
               data-status={m.status}
+              data-kind={m.kind}
               aria-current={m.id === activeId ? "true" : undefined}
-              title={m.path}
+              title={sourceTitle(m)}
               onClick={() => {
                 if (m.id === activeId) {
                   if (activeQuery) void runSearch("");
@@ -179,17 +203,17 @@ export function Sidebar() {
                 openMenu(m.id, e.clientX, e.clientY);
               }}
             >
-              <MailboxIcon className="mb-icon" />
+              <KindIcon kind={m.kind} />
               <span className="mb-text">
-                <span className="mb-name">{m.name}</span>
+                <span className="mb-name">{mailboxLabel(m)}</span>
                 <MailboxStatusLine m={m} />
               </span>
             </button>
             <button
               type="button"
               className="icon-btn mb-more"
-              aria-label={t("sidebar.actions", { name: m.name })}
-              title={t("sidebar.actions", { name: m.name })}
+              aria-label={t("sidebar.actions", { name: mailboxLabel(m) })}
+              title={t("sidebar.actions", { name: mailboxLabel(m) })}
               aria-haspopup="menu"
               aria-expanded={menu?.id === m.id}
               onClick={(e) => {
@@ -253,7 +277,7 @@ export function Sidebar() {
         <ContextMenu
           x={menu.x}
           y={menu.y}
-          label={t("sidebar.actions", { name: menuMailbox.name })}
+          label={t("sidebar.actions", { name: mailboxLabel(menuMailbox) })}
           entries={mailboxMenuEntries(menuMailbox)}
           onClose={() => setMenu(null)}
           testId="mailbox-menu"

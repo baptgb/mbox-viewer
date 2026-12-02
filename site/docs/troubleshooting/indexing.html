@@ -169,6 +169,22 @@
         "@type": "Answer",
         "text": "No. Mbox Viewer opens the file read-only and never writes to it. The index lives in the data folder of the app."
       }
+    },
+    {
+      "@type": "Question",
+      "name": "Why does an imported folder say File changed?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "The folder no longer has the same number of .eml and .emlx files, the same total size or the same newest modification date. Click Reindex to import the folder again and rebuild its index."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Why is a folder refused when I drop it?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "The folder holds no .eml or .emlx file, or it holds more than 500,000 of them. Mbox Viewer reads only these two extensions inside a folder, and it skips hidden files."
+      }
     }
   ]
 }
@@ -212,6 +228,7 @@
         <li><a href="../../docs/getting-started/export-from-gmail.html">Export your mail from Gmail with Takeout</a></li>
         <li><a href="../../docs/getting-started/export-from-thunderbird.html">Export from Thunderbird</a></li>
         <li><a href="../../docs/getting-started/export-from-apple-mail.html">Export from Apple Mail</a></li>
+        <li><a href="../../docs/getting-started/open-eml-files-and-folders.html">Open .eml files and folders</a></li>
         <li><a href="../../docs/getting-started/where-your-data-lives.html">Where your data lives</a></li>
       </ul>
     </div>
@@ -288,7 +305,7 @@
       <h1>Indexing problems</h1>
       <nav class="doc-toc" aria-labelledby="toc-title">
         <p class="doc-toc-title" id="toc-title">On this page</p>
-        <ol><li><a href="#what-does-each-status-mean">What does each status mean?</a></li><li><a href="#why-does-the-app-reindex-a-file-i-did-not-touch">Why does the app reindex a file I did not touch?</a></li><li><a href="#what-happens-to-my-tags-when-i-reindex">What happens to my tags when I reindex?</a></li><li><a href="#how-do-i-fix-file-not-found">How do I fix File not found?</a></li><li><a href="#why-does-the-mailbox-have-fewer-messages-than-expected">Why does the mailbox have fewer messages than expected?</a></li><li><a href="#what-about-very-large-messages-and-files">What about very large messages and files?</a></li><li><a href="#where-are-the-indexes-stored">Where are the indexes stored?</a></li><li><a href="#faq">Frequently asked questions</a></li><li><a href="#related">Related pages</a></li></ol>
+        <ol><li><a href="#what-does-each-status-mean">What does each status mean?</a></li><li><a href="#why-does-the-app-reindex-a-file-i-did-not-touch">Why does the app reindex a file I did not touch?</a></li><li><a href="#what-about-imported-eml-files-and-folders">What about imported .eml files and folders?</a></li><li><a href="#what-happens-to-my-tags-when-i-reindex">What happens to my tags when I reindex?</a></li><li><a href="#how-do-i-fix-file-not-found">How do I fix File not found?</a></li><li><a href="#why-does-the-mailbox-have-fewer-messages-than-expected">Why does the mailbox have fewer messages than expected?</a></li><li><a href="#what-about-very-large-messages-and-files">What about very large messages and files?</a></li><li><a href="#where-are-the-indexes-stored">Where are the indexes stored?</a></li><li><a href="#faq">Frequently asked questions</a></li><li><a href="#related">Related pages</a></li></ol>
       </nav>
       <div class="doc-content">
 <p>Mbox Viewer reads an <code>.mbox</code> file once and builds a search index in its data folder. While it
@@ -364,6 +381,53 @@ out of the profile as shown in <a href="../../docs/getting-started/export-from-t
 <strong>Index needs rebuilding</strong> and the rebuild starts as soon as you open it. Indexing that stopped
 because you quit the app restarts the same way. After <strong>Cancel indexing</strong>, click <strong>Reindex</strong> when you
 want to index the file.</p>
+<h2 id="what-about-imported-eml-files-and-folders">What about imported .eml files and folders?</h2>
+<p>An <code>.eml</code> file, an <code>.emlx</code> file or a folder of them is first imported into
+<code>imports/&lt;mailbox id&gt;.mbox</code> in the data folder, and that copy is then indexed. The import follows
+the rules of <a href="../../docs/getting-started/open-eml-files-and-folders.html">Open .eml files and folders</a>.</p>
+<div class="table-scroll doc-table" tabindex="0" role="region" aria-label="Symptom, Cause, What to do">
+<table>
+<thead>
+<tr>
+<th>Symptom</th>
+<th>Cause</th>
+<th>What to do</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>A single <code>.eml</code> or <code>.emlx</code> file shows <strong>File changed</strong></td>
+<td>Its size or modification date changed.</td>
+<td>Click <strong>Reindex</strong> to import it again.</td>
+</tr>
+<tr>
+<td>A folder shows <strong>File changed</strong></td>
+<td>Its number of <code>.eml</code> and <code>.emlx</code> files, their total size or the newest modification date changed.</td>
+<td>Click <strong>Reindex</strong> to import the folder again.</td>
+</tr>
+<tr>
+<td>A dropped folder is refused</td>
+<td>It holds no <code>.eml</code> or <code>.emlx</code> file.</td>
+<td>Check the extensions of the message files, or drop the folder that contains them.</td>
+</tr>
+<tr>
+<td>A dropped folder is refused</td>
+<td>It holds more than 500,000 mail files.</td>
+<td>Split it into several folders and open each one.</td>
+</tr>
+<tr>
+<td>Some messages are missing</td>
+<td>Their files are hidden, have another extension, or sit behind a symbolic link that leads out of the folder.</td>
+<td>Copy the files into the folder under a name that ends in <code>.eml</code>.</td>
+</tr>
+<tr>
+<td>The data folder grows after an import</td>
+<td>The imported copy takes about the size of the mail files.</td>
+<td><strong>Remove from list</strong> deletes the copy with the index.</td>
+</tr>
+</tbody></table>
+</div>
+<p>Reindexing an imported source rereads the source and writes a new copy. Your tags and virtual
+folders stay on their messages, because they are tied to the Message-ID.</p>
 <h2 id="what-happens-to-my-tags-when-i-reindex">What happens to my tags when I reindex?</h2>
 <p>Your tags and virtual folders survive. They are stored in <code>annotations/&lt;mailbox id&gt;.json</code>, apart
 from the index, and each one is tied to the <strong>Message-ID</strong> header of its message. A message
@@ -416,8 +480,8 @@ appear in the count for these reasons:</p>
 </tr>
 </tbody></table>
 </div>
-<p>A file that is not an mbox file, such as a Maildir folder or a <code>.pst</code> file, gives an empty mailbox.
-Export the mail to mbox first. Gmail users can follow
+<p>A file that is not an mbox file, such as a <code>.pst</code> file, gives an empty mailbox. A Maildir folder
+opens only when its message files end in <code>.eml</code>. Otherwise export the mail to mbox first. Gmail users can follow
 <a href="../../docs/getting-started/export-from-gmail.html">Export your mail from Gmail</a>.</p>
 <h2 id="what-about-very-large-messages-and-files">What about very large messages and files?</h2>
 <p>Files of several gigabytes, such as a Gmail Takeout export, index normally. The app reads the file as
@@ -499,14 +563,23 @@ The other details to include are listed in <a href="../../docs/troubleshooting/r
         <summary>Does indexing modify my mbox file?</summary>
         <div class="faq-answer"><p>No. Mbox Viewer opens the file read-only and never writes to it. The index lives in the data folder of the app.</p></div>
       </details>
+      <details>
+        <summary>Why does an imported folder say File changed?</summary>
+        <div class="faq-answer"><p>The folder no longer has the same number of <code>.eml</code> and <code>.emlx</code> files, the same total size or the same newest modification date. Click <strong>Reindex</strong> to import the folder again and rebuild its index.</p></div>
+      </details>
+      <details>
+        <summary>Why is a folder refused when I drop it?</summary>
+        <div class="faq-answer"><p>The folder holds no <code>.eml</code> or <code>.emlx</code> file, or it holds more than 500,000 of them. Mbox Viewer reads only these two extensions inside a folder, and it skips hidden files.</p></div>
+      </details>
       </div>
     </section>
     <section class="doc-related" aria-labelledby="related">
       <h2 id="related">Related pages</h2>
       <ul>
         <li><a href="../../docs/getting-started/open-your-first-mbox.html">Open your first mbox</a><span>Open an .mbox file in Mbox Viewer, follow the one-time indexing, and learn what the sidebar shows when the mailbox is ready to search.</span></li>
+        <li><a href="../../docs/getting-started/open-eml-files-and-folders.html">Open .eml files and folders</a><span>Open a single .eml or Apple Mail .emlx file, or a whole folder of them. Mbox Viewer imports the messages into an mbox copy and indexes it.</span></li>
         <li><a href="../../docs/troubleshooting/search-finds-nothing.html">Search finds nothing</a><span>Find out why a search in Mbox Viewer returns no result or too few, and how to fix the query, the dates, the word forms or the selected mailbox.</span></li>
-        <li><a href="../../docs/about/limits.html">Limits and known issues</a><span>Mbox Viewer 0.4.1 parses the first 64 MiB of a message and adds up to 500,000 results to a folder. This page lists every limit and the known issues.</span></li>
+        <li><a href="../../docs/about/limits.html">Limits and known issues</a><span>Mbox Viewer 0.5.0 parses the first 64 MiB of a message and adds up to 500,000 results to a folder. This page lists every limit and the known issues.</span></li>
         <li><a href="../../docs/sort-and-classify/tags.html">Tag messages</a><span>Tag messages in Mbox Viewer with a name and one of 16 colors, then find them with tag:&quot;Name&quot;. The mbox file is never modified.</span></li>
       </ul>
     </section>
@@ -527,7 +600,7 @@ The other details to include are listed in <a href="../../docs/troubleshooting/r
       <li><a href="https://github.com/baptgb/mbox-viewer/blob/main/LICENSE">MIT license</a></li>
       <li><a href="../../fr/docs/troubleshooting/indexing.html" hreflang="fr" lang="fr">Version française</a></li>
     </ul>
-    <p>Mbox Viewer <span data-version>0.4.1</span> is free and open source.</p>
+    <p>Mbox Viewer <span data-version>0.5.0</span> is free and open source.</p>
   </div>
 </footer>
 <script src="../../docs/docs.js" defer></script>

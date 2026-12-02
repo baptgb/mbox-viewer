@@ -649,3 +649,70 @@ describe("App", () => {
     await waitFor(() => expect(useStore.getState().activeQuery).toBe("invoice label:Invoices"));
   });
 });
+
+describe("mail sources (v0.5)", () => {
+  it("Welcome: the folder button imports the picked folder", async () => {
+    resetMock({ empty: true });
+    render(<App />);
+    fireEvent.click(await screen.findByTestId("welcome-open-folder"));
+    const item = await screen.findByTestId("sidebar-mailbox");
+    expect(item).toHaveTextContent("Exported messages");
+    expect(item).toHaveAttribute("data-kind", "folder");
+  });
+
+  it("toolbar: the Open button picks files, its menu offers files or a folder", async () => {
+    render(<App />);
+    await screen.findByTestId("sidebar-mailbox");
+    const pickFiles = vi.spyOn(mockApi, "pickMailFiles");
+    const pickFolder = vi.spyOn(mockApi, "pickFolder");
+    fireEvent.click(screen.getByTestId("open-button"));
+    await waitFor(() => expect(pickFiles).toHaveBeenCalledTimes(1));
+
+    const toggle = screen.getByTestId("open-menu-button");
+    expect(toggle).toHaveAttribute("aria-haspopup", "menu");
+    expect(toggle).toHaveAttribute("aria-label", "More ways to open");
+    fireEvent.click(toggle);
+    const menu = await screen.findByTestId("open-menu");
+    expect(within(menu).getByRole("menuitem", { name: "Open mbox or eml file(s)" })).toBeInTheDocument();
+    fireEvent.click(within(menu).getByRole("menuitem", { name: "Open a folder of .eml files" }));
+    await waitFor(() => expect(pickFolder).toHaveBeenCalledTimes(1));
+    expect(screen.queryByTestId("open-menu")).toBeNull();
+    await waitFor(() => expect(screen.getAllByTestId("sidebar-mailbox").some((m) => m.getAttribute("data-kind") === "folder")).toBe(true));
+  });
+
+  it("sidebar: an icon per kind, the source path in the tooltip and the folder status text", async () => {
+    render(<App />);
+    await screen.findByTestId("sidebar-mailbox");
+    await act(async () => {
+      await useStore.getState().openPaths(["/Users/emma/Desktop/Lease signed.eml"]);
+      await useStore.getState().openPaths(["/Users/emma/Documents/Exported messages"]);
+    });
+    const items = await screen.findAllByTestId("sidebar-mailbox");
+    const byKind = (kind: string) => items.find((m) => m.getAttribute("data-kind") === kind);
+    const mbox = byKind("mbox");
+    const eml = byKind("eml");
+    const folder = byKind("folder");
+    if (!mbox || !eml || !folder) throw new Error("three mailboxes expected");
+
+    expect(mbox.querySelector("[data-icon=mbox]")).not.toBeNull();
+    expect(eml.querySelector("[data-icon=envelope]")).not.toBeNull();
+    expect(folder.querySelector("[data-icon=folder]")).not.toBeNull();
+
+    expect(mbox).toHaveAttribute("title", "/Users/emma/Takeout/Mail/All mail.mbox");
+    expect(eml).toHaveAttribute("title", "Imported from /Users/emma/Desktop/Lease signed.eml");
+    expect(folder).toHaveAttribute("title", "Imported from /Users/emma/Documents/Exported messages");
+
+    // ready folder mailbox: "Imported from a folder" under the counters
+    act(() => {
+      const st = useStore.getState();
+      const info = st.mailboxes.find((m) => m.kind === "folder");
+      if (info) st.applyMailboxUpdate({ ...info, status: "ready", progress: null });
+    });
+    await waitFor(() => expect(within(folder).getByText("Imported from a folder")).toBeInTheDocument());
+    expect(within(mbox).queryByText("Imported from a folder")).toBeNull();
+
+    act(() => setLang("fr"));
+    act(() => useStore.setState({ lang: "fr" }));
+    await waitFor(() => expect(within(folder).getByText("Importé depuis un dossier")).toBeInTheDocument());
+  });
+});

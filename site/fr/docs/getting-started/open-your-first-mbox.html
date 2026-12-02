@@ -103,7 +103,7 @@
       "name": "Quels types de fichiers Mbox Viewer ouvre-t-il ?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Mbox Viewer ouvre les fichiers dont le nom se termine par .mbox ou .mbx. Un fichier avec une autre extension, ou sans extension, est refusé avec le message « n'est pas un fichier .mbox ». Renommez-le d'abord."
+        "text": "Mbox Viewer ouvre directement les fichiers .mbox et .mbx. Il importe aussi dans une copie mbox les fichiers .eml et .emlx isolés et les dossiers qui en contiennent. Un fichier avec une autre extension, ou sans extension, est refusé. Renommez donc un fichier mbox sans extension avant de l'ouvrir."
       }
     },
     {
@@ -220,6 +220,7 @@
         <li><a href="../../../fr/docs/getting-started/export-from-gmail.html">Exporter vos e-mails Gmail avec Google Takeout</a></li>
         <li><a href="../../../fr/docs/getting-started/export-from-thunderbird.html">Exporter depuis Thunderbird</a></li>
         <li><a href="../../../fr/docs/getting-started/export-from-apple-mail.html">Exporter depuis Apple Mail</a></li>
+        <li><a href="../../../fr/docs/getting-started/open-eml-files-and-folders.html">Ouvrir des fichiers .eml et des dossiers</a></li>
         <li><a href="../../../fr/docs/getting-started/where-your-data-lives.html">Où sont stockées vos données</a></li>
       </ul>
     </div>
@@ -330,6 +331,9 @@ services et des logiciels de messagerie savent en produire un :</p>
 </div>
 <p>L&#39;application ouvre les fichiers dont le nom se termine par <code>.mbox</code> ou <code>.mbx</code>. Thunderbird et Apple
 Mail produisent des fichiers sans extension. Renommez donc la copie avant de l&#39;ouvrir.</p>
+<p>Les messages enregistrés en fichiers <code>.eml</code>, les fichiers <code>.emlx</code> d&#39;Apple Mail et les dossiers qui
+en contiennent s&#39;ouvrent aussi. Mbox Viewer les importe d&#39;abord dans une copie mbox, comme
+l&#39;explique la page <a href="../../../fr/docs/getting-started/open-eml-files-and-folders.html">Ouvrir des fichiers .eml et des dossiers</a>.</p>
 <h2 id="comment-ouvrir-le-fichier">Comment ouvrir le fichier ?</h2>
 <p>Chacune de ces méthodes fonctionne, et la fenêtre d&#39;ouverture accepte plusieurs fichiers à la fois :</p>
 <div class="table-scroll doc-table" tabindex="0" role="region" aria-label="Méthode, Action">
@@ -342,7 +346,7 @@ Mail produisent des fichiers sans extension. Renommez donc la copie avant de l&#
 </thead>
 <tbody><tr>
 <td>Écran d&#39;accueil</td>
-<td>Cliquez sur <strong>Ouvrir un fichier .mbox</strong> ou déposez le fichier sur la fenêtre</td>
+<td>Cliquez sur <strong>Ouvrir des fichiers mbox ou eml</strong> ou déposez le fichier sur la fenêtre</td>
 </tr>
 <tr>
 <td>Barre du haut</td>
@@ -362,6 +366,11 @@ Mail produisent des fichiers sans extension. Renommez donc la copie avant de l&#
 </tr>
 </tbody></table>
 </div>
+<p>Pour ouvrir un dossier de fichiers <code>.eml</code> ou <code>.emlx</code>, cliquez sur <strong>Ouvrir un dossier de fichiers
+.eml</strong> sur l&#39;écran d&#39;accueil ou dans le menu de la flèche à côté de <strong>Ouvrir</strong>. Vous pouvez aussi
+choisir <strong>Fichier › Ouvrir un dossier…</strong> (<code>⌘⇧O</code> sur macOS, <code>Ctrl+Maj+O</code> sur Windows) ou déposer le
+dossier sur la fenêtre. Plusieurs fichiers <code>.eml</code> sélectionnés ou déposés ensemble donnent une seule
+boîte mail.</p>
 <p>L&#39;écran d&#39;accueil liste aussi jusqu&#39;à 8 fichiers sous <strong>Ouverts récemment</strong>. Un clic sur l&#39;un
 d&#39;eux le rouvre.</p>
 <h2 id="que-se-passe-t-il-pendant-l-indexation">Que se passe-t-il pendant l&#39;indexation ?</h2>
@@ -464,8 +473,16 @@ des messages.</p>
 </tr>
 </thead>
 <tbody><tr>
-<td>Extensions acceptées</td>
+<td>Extensions ouvertes directement</td>
 <td><code>.mbox</code> et <code>.mbx</code></td>
+</tr>
+<tr>
+<td>Extensions importées dans une copie mbox</td>
+<td><code>.eml</code> et <code>.emlx</code>, seuls ou dans un dossier</td>
+</tr>
+<tr>
+<td>Fichiers de messages dans un dossier importé</td>
+<td>500 000</td>
 </tr>
 <tr>
 <td>Fichiers associés à l&#39;application</td>
@@ -494,7 +511,7 @@ pas de la mémoire.</p>
       <div class="faq">
       <details open>
         <summary>Quels types de fichiers Mbox Viewer ouvre-t-il ?</summary>
-        <div class="faq-answer"><p>Mbox Viewer ouvre les fichiers dont le nom se termine par <code>.mbox</code> ou <code>.mbx</code>. Un fichier avec une autre extension, ou sans extension, est refusé avec le message « n&#39;est pas un fichier .mbox ». Renommez-le d&#39;abord.</p></div>
+        <div class="faq-answer"><p>Mbox Viewer ouvre directement les fichiers <code>.mbox</code> et <code>.mbx</code>. Il importe aussi dans une copie mbox les fichiers <code>.eml</code> et <code>.emlx</code> isolés et les dossiers qui en contiennent. Un fichier avec une autre extension, ou sans extension, est refusé. Renommez donc un fichier mbox sans extension avant de l&#39;ouvrir.</p></div>
       </details>
       <details>
         <summary>Combien de temps dure l'indexation ?</summary>
@@ -539,8 +556,9 @@ pas de la mémoire.</p>
       <ul>
         <li><a href="../../../fr/docs/getting-started/export-from-gmail.html">Exporter vos e-mails Gmail avec Google Takeout</a><span>Exportez votre courrier Gmail en fichier mbox avec Google Takeout, puis ouvrez-le dans Mbox Viewer avec ses libellés, son état lu, ses suivis et ses fils.</span></li>
         <li><a href="../../../fr/docs/getting-started/export-from-thunderbird.html">Exporter depuis Thunderbird</a><span>Trouvez le fichier mbox d'un dossier Thunderbird dans votre profil, copiez-le, ajoutez l'extension .mbox et ouvrez la copie dans Mbox Viewer.</span></li>
-        <li><a href="../../../fr/docs/getting-started/export-from-apple-mail.html">Exporter depuis Apple Mail</a><span>Exportez une boîte aux lettres d'Apple Mail, sortez le fichier mbox du dossier exporté, renommez-le et ouvrez-le dans Mbox Viewer.</span></li>
-        <li><a href="../../../fr/docs/getting-started/where-your-data-lives.html">Où sont stockées vos données</a><span>Mbox Viewer range ses index, ses tags, ses réglages et ses journaux dans deux dossiers. Cette page dit où ils sont sur macOS et Windows et quoi sauvegarder.</span></li>
+        <li><a href="../../../fr/docs/getting-started/export-from-apple-mail.html">Exporter depuis Apple Mail</a><span>Exportez une boîte aux lettres d'Apple Mail et ouvrez son fichier mbox, ou ouvrez directement les fichiers .emlx que Mail garde pour chaque message.</span></li>
+        <li><a href="../../../fr/docs/getting-started/open-eml-files-and-folders.html">Ouvrir des fichiers .eml et des dossiers</a><span>Ouvrez un fichier .eml, un fichier .emlx d'Apple Mail ou tout un dossier. Mbox Viewer importe les messages dans une copie mbox et l'indexe.</span></li>
+        <li><a href="../../../fr/docs/getting-started/where-your-data-lives.html">Où sont stockées vos données</a><span>Mbox Viewer range ses index, ses imports, ses tags et ses journaux dans deux dossiers. Cette page dit où ils sont sur macOS et Windows et quoi sauvegarder.</span></li>
         <li><a href="../../../fr/docs/reading/reading-pane.html">Le volet de lecture</a><span>Le volet de lecture affiche le message choisi. Cette page explique comment le masquer, passer au suivant, bloquer les images distantes ou voir la source.</span></li>
       </ul>
     </section>
@@ -561,7 +579,7 @@ pas de la mémoire.</p>
       <li><a href="https://github.com/baptgb/mbox-viewer/blob/main/LICENSE">Licence MIT</a></li>
       <li><a href="../../../docs/getting-started/open-your-first-mbox.html" hreflang="en" lang="en">English version</a></li>
     </ul>
-    <p>Mbox Viewer <span data-version>0.4.1</span> est gratuit et open source.</p>
+    <p>Mbox Viewer <span data-version>0.5.0</span> est gratuit et open source.</p>
   </div>
 </footer>
 <script src="../../../docs/docs.js" defer></script>

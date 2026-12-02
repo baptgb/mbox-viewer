@@ -72,6 +72,13 @@
     <xhtml:link rel="alternate" hreflang="x-default" href="https://baptgb.github.io/mbox-viewer/docs/getting-started/export-from-apple-mail.html"/>
   </url>
   <url>
+    <loc>https://baptgb.github.io/mbox-viewer/docs/getting-started/open-eml-files-and-folders.html</loc>
+    <lastmod>2026-12-02</lastmod>
+    <xhtml:link rel="alternate" hreflang="en" href="https://baptgb.github.io/mbox-viewer/docs/getting-started/open-eml-files-and-folders.html"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://baptgb.github.io/mbox-viewer/fr/docs/getting-started/open-eml-files-and-folders.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://baptgb.github.io/mbox-viewer/docs/getting-started/open-eml-files-and-folders.html"/>
+  </url>
+  <url>
     <loc>https://baptgb.github.io/mbox-viewer/docs/getting-started/where-your-data-lives.html</loc>
     <lastmod>2026-12-02</lastmod>
     <xhtml:link rel="alternate" hreflang="en" href="https://baptgb.github.io/mbox-viewer/docs/getting-started/where-your-data-lives.html"/>
@@ -336,6 +343,13 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://baptgb.github.io/mbox-viewer/docs/getting-started/export-from-apple-mail.html"/>
     <xhtml:link rel="alternate" hreflang="fr" href="https://baptgb.github.io/mbox-viewer/fr/docs/getting-started/export-from-apple-mail.html"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://baptgb.github.io/mbox-viewer/docs/getting-started/export-from-apple-mail.html"/>
+  </url>
+  <url>
+    <loc>https://baptgb.github.io/mbox-viewer/fr/docs/getting-started/open-eml-files-and-folders.html</loc>
+    <lastmod>2026-12-02</lastmod>
+    <xhtml:link rel="alternate" hreflang="en" href="https://baptgb.github.io/mbox-viewer/docs/getting-started/open-eml-files-and-folders.html"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://baptgb.github.io/mbox-viewer/fr/docs/getting-started/open-eml-files-and-folders.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://baptgb.github.io/mbox-viewer/docs/getting-started/open-eml-files-and-folders.html"/>
   </url>
   <url>
     <loc>https://baptgb.github.io/mbox-viewer/fr/docs/getting-started/where-your-data-lives.html</loc>

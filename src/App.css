@@ -166,6 +166,20 @@ mark {
   background: var(--accent);
   filter: brightness(1.08);
 }
+/* Split button: main action on the left, menu of the other actions on the right. */
+.split-btn {
+  display: inline-flex;
+}
+.split-btn .split-main {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+.split-btn .split-toggle {
+  padding: 0 6px;
+  border-left-width: 0;
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+}
 .btn-quiet {
   border-color: transparent;
   background: transparent;

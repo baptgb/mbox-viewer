@@ -88,14 +88,21 @@
     {
       "@type": "TechArticle",
       "headline": "Exporter depuis Apple Mail",
-      "description": "Exportez une boîte aux lettres d'Apple Mail, sortez le fichier mbox du dossier exporté, renommez-le et ouvrez-le dans Mbox Viewer.",
+      "description": "Exportez une boîte aux lettres d'Apple Mail et ouvrez son fichier mbox, ou ouvrez directement les fichiers .emlx que Mail garde pour chaque message.",
       "url": "https://baptgb.github.io/mbox-viewer/fr/docs/getting-started/export-from-apple-mail.html",
       "dateModified": "2026-12-02"
     },
     {
       "@type": "TechArticle",
+      "headline": "Ouvrir des fichiers .eml et des dossiers",
+      "description": "Ouvrez un fichier .eml, un fichier .emlx d'Apple Mail ou tout un dossier. Mbox Viewer importe les messages dans une copie mbox et l'indexe.",
+      "url": "https://baptgb.github.io/mbox-viewer/fr/docs/getting-started/open-eml-files-and-folders.html",
+      "dateModified": "2026-12-02"
+    },
+    {
+      "@type": "TechArticle",
       "headline": "Où sont stockées vos données",
-      "description": "Mbox Viewer range ses index, ses tags, ses réglages et ses journaux dans deux dossiers. Cette page dit où ils sont sur macOS et Windows et quoi sauvegarder.",
+      "description": "Mbox Viewer range ses index, ses imports, ses tags et ses journaux dans deux dossiers. Cette page dit où ils sont sur macOS et Windows et quoi sauvegarder.",
       "url": "https://baptgb.github.io/mbox-viewer/fr/docs/getting-started/where-your-data-lives.html",
       "dateModified": "2026-12-02"
     },
@@ -298,7 +305,7 @@
     {
       "@type": "TechArticle",
       "headline": "Limites et problèmes connus",
-      "description": "Cette page réunit les limites de taille de Mbox Viewer 0.4.1 et les problèmes connus sur macOS, sur Windows et avec les agents IA.",
+      "description": "Cette page réunit les limites de taille de Mbox Viewer 0.5.0 et les problèmes connus sur macOS, sur Windows et avec les agents IA.",
       "url": "https://baptgb.github.io/mbox-viewer/fr/docs/about/limits.html",
       "dateModified": "2026-12-02"
     },
@@ -378,6 +385,7 @@
         <li><a href="../../fr/docs/getting-started/export-from-gmail.html">Exporter vos e-mails Gmail avec Google Takeout</a></li>
         <li><a href="../../fr/docs/getting-started/export-from-thunderbird.html">Exporter depuis Thunderbird</a></li>
         <li><a href="../../fr/docs/getting-started/export-from-apple-mail.html">Exporter depuis Apple Mail</a></li>
+        <li><a href="../../fr/docs/getting-started/open-eml-files-and-folders.html">Ouvrir des fichiers .eml et des dossiers</a></li>
         <li><a href="../../fr/docs/getting-started/where-your-data-lives.html">Où sont stockées vos données</a></li>
       </ul>
     </div>
@@ -455,15 +463,16 @@
       <p class="doc-lede">Cette documentation explique comment installer Mbox Viewer sur macOS et Windows, puis comment ouvrir un fichier mbox. Elle montre aussi comment chercher dans l'archive, classer les messages avec des tags et des dossiers virtuels, et brancher un agent IA sur le serveur MCP local. Chaque page se termine par les réponses aux questions les plus fréquentes.</p>
       <section class="doc-hub-section" aria-labelledby="getting-started">
         <h2 id="getting-started">Premiers pas</h2>
-        <p>Ces pages expliquent comment installer l'application, exporter votre courrier dans un fichier mbox et l'ouvrir.</p>
+        <p>Ces pages expliquent comment installer l'application, exporter votre courrier dans un fichier mbox et l'ouvrir. Elles traitent aussi des fichiers .eml et des dossiers.</p>
         <ul class="doc-cards">
           <li><a href="../../fr/docs/getting-started/install-macos.html">Installer Mbox Viewer sur macOS</a><p>Installez Mbox Viewer sur macOS 10.15 ou plus récent depuis le .dmg, puis levez l'alerte de Gatekeeper au premier lancement avec une commande.</p></li>
           <li><a href="../../fr/docs/getting-started/install-windows.html">Installer Mbox Viewer sur Windows</a><p>Installez Mbox Viewer sur Windows 10 ou 11 (x64) sans droits d'administrateur et passez l'alerte SmartScreen que déclenche l'installateur non signé.</p></li>
           <li><a href="../../fr/docs/getting-started/open-your-first-mbox.html">Ouvrir votre premier fichier mbox</a><p>Ouvrez un fichier .mbox dans Mbox Viewer, suivez l'indexation qui n'a lieu qu'une fois et découvrez ce que montre la barre latérale ensuite.</p></li>
           <li><a href="../../fr/docs/getting-started/export-from-gmail.html">Exporter vos e-mails Gmail avec Google Takeout</a><p>Exportez votre courrier Gmail en fichier mbox avec Google Takeout, puis ouvrez-le dans Mbox Viewer avec ses libellés, son état lu, ses suivis et ses fils.</p></li>
           <li><a href="../../fr/docs/getting-started/export-from-thunderbird.html">Exporter depuis Thunderbird</a><p>Trouvez le fichier mbox d'un dossier Thunderbird dans votre profil, copiez-le, ajoutez l'extension .mbox et ouvrez la copie dans Mbox Viewer.</p></li>
-          <li><a href="../../fr/docs/getting-started/export-from-apple-mail.html">Exporter depuis Apple Mail</a><p>Exportez une boîte aux lettres d'Apple Mail, sortez le fichier mbox du dossier exporté, renommez-le et ouvrez-le dans Mbox Viewer.</p></li>
-          <li><a href="../../fr/docs/getting-started/where-your-data-lives.html">Où sont stockées vos données</a><p>Mbox Viewer range ses index, ses tags, ses réglages et ses journaux dans deux dossiers. Cette page dit où ils sont sur macOS et Windows et quoi sauvegarder.</p></li>
+          <li><a href="../../fr/docs/getting-started/export-from-apple-mail.html">Exporter depuis Apple Mail</a><p>Exportez une boîte aux lettres d'Apple Mail et ouvrez son fichier mbox, ou ouvrez directement les fichiers .emlx que Mail garde pour chaque message.</p></li>
+          <li><a href="../../fr/docs/getting-started/open-eml-files-and-folders.html">Ouvrir des fichiers .eml et des dossiers</a><p>Ouvrez un fichier .eml, un fichier .emlx d'Apple Mail ou tout un dossier. Mbox Viewer importe les messages dans une copie mbox et l'indexe.</p></li>
+          <li><a href="../../fr/docs/getting-started/where-your-data-lives.html">Où sont stockées vos données</a><p>Mbox Viewer range ses index, ses imports, ses tags et ses journaux dans deux dossiers. Cette page dit où ils sont sur macOS et Windows et quoi sauvegarder.</p></li>
         </ul>
       </section>
       <section class="doc-hub-section" aria-labelledby="search">
@@ -534,7 +543,7 @@
         <p>Ces pages décrivent la confidentialité, les limites connues, le journal des modifications et la compilation depuis les sources.</p>
         <ul class="doc-cards">
           <li><a href="../../fr/docs/about/privacy.html">Confidentialité</a><p>Mbox Viewer fonctionne hors ligne et garde votre courrier sur votre ordinateur. Voyez ce qu'il stocke, ce qu'il bloque et ce qu'un agent IA peut lire.</p></li>
-          <li><a href="../../fr/docs/about/limits.html">Limites et problèmes connus</a><p>Cette page réunit les limites de taille de Mbox Viewer 0.4.1 et les problèmes connus sur macOS, sur Windows et avec les agents IA.</p></li>
+          <li><a href="../../fr/docs/about/limits.html">Limites et problèmes connus</a><p>Cette page réunit les limites de taille de Mbox Viewer 0.5.0 et les problèmes connus sur macOS, sur Windows et avec les agents IA.</p></li>
           <li><a href="../../fr/docs/about/changelog.html">Journal des modifications et versions</a><p>Trouvez le journal des modifications et les installateurs de Mbox Viewer, puis mettez l'application à jour sans perdre vos tags.</p></li>
           <li><a href="../../fr/docs/about/build-from-source.html">Compiler depuis les sources</a><p>Compilez Mbox Viewer depuis son code source avec Node 22, Rust et Tauri 2, lancez les tests et produisez les installateurs macOS et Windows.</p></li>
         </ul>
@@ -552,7 +561,7 @@
       <li><a href="https://github.com/baptgb/mbox-viewer/blob/main/LICENSE">Licence MIT</a></li>
       <li><a href="../../docs/" hreflang="en" lang="en">English version</a></li>
     </ul>
-    <p>Mbox Viewer <span data-version>0.4.1</span> est gratuit et open source.</p>
+    <p>Mbox Viewer <span data-version>0.5.0</span> est gratuit et open source.</p>
   </div>
 </footer>
 <script src="../../docs/docs.js" defer></script>

@@ -18,7 +18,7 @@ const KIND_PREFIX: Readonly<Record<AppError["kind"], string>> = {
   other: "",
 };
 
-/** English templates per error code (docs/messages.md, checked by mockMessages.test.ts). */
+/** English templates per error code (docs/messages.md, sections "Annotations" and "Opening a source", checked by mockMessages.test.ts). */
 export const ERRORS = {
   name_empty: "The name cannot be empty",
   name_too_long: "The name cannot exceed {max} characters",
@@ -38,6 +38,10 @@ export const ERRORS = {
   mcp_disabled: "The MCP server is turned off: turn it on before exporting the Claude Desktop extension",
   bundle_temporary_location:
     "Mbox Viewer is running from a quarantined download, a disk image or an external disk: move it to the Applications folder and open it from there before exporting the Claude Desktop extension",
+  no_mail_files_in_folder: "The folder contains no .eml or .emlx file",
+  too_many_files: "The folder contains more than {max} mail files",
+  unsupported_file: "Cannot open this .{extension} file: open an mbox file, an .eml or .emlx message, or a folder of messages",
+  files_in_different_folders: "The files are in different places: open files from a single folder",
 } as const;
 
 export type ErrorCode = keyof typeof ERRORS;

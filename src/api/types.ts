@@ -113,7 +113,9 @@ export type StatusReason =
   | "incomplete"
   | "old_format"
   | "unreadable_index"
-  | "internal";
+  | "internal"
+  | "no_mail_files"
+  | "too_many_files";
 
 /** Interface language preference: "system" follows the OS locale. */
 export type Language = "system" | "en" | "fr";
@@ -173,10 +175,19 @@ export interface McpConfigSnippets {
  */
 export type McpExecutableWarning = "translocated" | "removable_volume" | "dev_build" | "unquotable_path";
 
+/**
+ * Source of a mailbox (v0.5): an mbox file, or messages imported into an mbox file owned by the
+ * app (a single `.eml`, a single Apple Mail `.emlx`, a folder of them, or several message files
+ * opened at once).
+ */
+export type MailboxKind = "mbox" | "eml" | "emlx" | "folder";
+
 export interface MailboxInfo {
   id: string;
+  /** Source path as opened by the user (mbox file, message file or folder), never the import. */
   path: string;
   name: string;
+  kind: MailboxKind;
   size_bytes: number;
   modified_at: number;
   status: MailboxStatus;
@@ -191,6 +202,11 @@ export interface MailboxInfo {
   date_max: number | null;
   labels: LabelCount[];
   progress: IndexingProgress | null;
+  /**
+   * Number of files of a selection (several message files opened at once, `folder` kind), null
+   * otherwise: tells a selection from the whole folder, which has the same name.
+   */
+  selected_files: number | null;
 }
 
 export interface InlineImage {
@@ -225,7 +241,7 @@ export interface MessageDetail {
 export const EVENTS = {
   indexingProgress: "indexing-progress", // payload: IndexingProgress
   mailboxUpdated: "mailbox-updated", // payload: MailboxInfo
-  openFiles: "open-files", // payload: string[] (.mbox paths to open: menu, file association, argv)
+  openFiles: "open-files", // payload: string[] (mailbox paths to open: menu, file association, argv)
   /** Click on a mailto: link in the HTML body (intercepted on the Rust side on macOS): the UI copies the address. */
   mailtoRequested: "mailto-requested", // payload: { address: string }
   /** The native menu asked to show the settings panel (Preferences… / Settings…). */

@@ -88,14 +88,21 @@
     {
       "@type": "TechArticle",
       "headline": "Export from Apple Mail",
-      "description": "Export a mailbox from Apple Mail with Mailbox › Export Mailbox…, take the mbox file out of the exported folder, rename it and open it in Mbox Viewer.",
+      "description": "Export a mailbox from Apple Mail and open its mbox file in Mbox Viewer, or open the .emlx files that Mail keeps for each message directly.",
       "url": "https://baptgb.github.io/mbox-viewer/docs/getting-started/export-from-apple-mail.html",
       "dateModified": "2026-12-02"
     },
     {
       "@type": "TechArticle",
+      "headline": "Open .eml files and folders",
+      "description": "Open a single .eml or Apple Mail .emlx file, or a whole folder of them. Mbox Viewer imports the messages into an mbox copy and indexes it.",
+      "url": "https://baptgb.github.io/mbox-viewer/docs/getting-started/open-eml-files-and-folders.html",
+      "dateModified": "2026-12-02"
+    },
+    {
+      "@type": "TechArticle",
       "headline": "Where your data lives",
-      "description": "Mbox Viewer writes its indexes, tags, virtual folders and logs to two folders. This page gives their paths on macOS and Windows and says what to back up.",
+      "description": "Mbox Viewer writes its indexes, imports, tags and logs to two folders. This page gives their paths on macOS and Windows and says what to back up.",
       "url": "https://baptgb.github.io/mbox-viewer/docs/getting-started/where-your-data-lives.html",
       "dateModified": "2026-12-02"
     },
@@ -298,7 +305,7 @@
     {
       "@type": "TechArticle",
       "headline": "Limits and known issues",
-      "description": "Mbox Viewer 0.4.1 parses the first 64 MiB of a message and adds up to 500,000 results to a folder. This page lists every limit and the known issues.",
+      "description": "Mbox Viewer 0.5.0 parses the first 64 MiB of a message and adds up to 500,000 results to a folder. This page lists every limit and the known issues.",
       "url": "https://baptgb.github.io/mbox-viewer/docs/about/limits.html",
       "dateModified": "2026-12-02"
     },
@@ -378,6 +385,7 @@
         <li><a href="../docs/getting-started/export-from-gmail.html">Export your mail from Gmail with Takeout</a></li>
         <li><a href="../docs/getting-started/export-from-thunderbird.html">Export from Thunderbird</a></li>
         <li><a href="../docs/getting-started/export-from-apple-mail.html">Export from Apple Mail</a></li>
+        <li><a href="../docs/getting-started/open-eml-files-and-folders.html">Open .eml files and folders</a></li>
         <li><a href="../docs/getting-started/where-your-data-lives.html">Where your data lives</a></li>
       </ul>
     </div>
@@ -455,15 +463,16 @@
       <p class="doc-lede">This documentation explains how to install Mbox Viewer on macOS and Windows and how to open an mbox file. It also shows how to search the archive, sort messages with tags and virtual folders, and connect an AI agent through the local MCP server. Every page ends with answers to the questions people ask most often.</p>
       <section class="doc-hub-section" aria-labelledby="getting-started">
         <h2 id="getting-started">Getting started</h2>
-        <p>These pages explain how to install the app, export your mail to an mbox file and open it.</p>
+        <p>These pages explain how to install the app, export your mail to an mbox file and open it. They also cover .eml files and folders.</p>
         <ul class="doc-cards">
           <li><a href="../docs/getting-started/install-macos.html">Install Mbox Viewer on macOS</a><p>Install Mbox Viewer on macOS 10.15 or later from the .dmg, then clear the Gatekeeper warning on first launch with one Terminal command.</p></li>
           <li><a href="../docs/getting-started/install-windows.html">Install Mbox Viewer on Windows</a><p>Install Mbox Viewer on Windows 10 or 11 (x64) without administrator rights, and get past the SmartScreen warning that the unsigned installer triggers.</p></li>
           <li><a href="../docs/getting-started/open-your-first-mbox.html">Open your first mbox</a><p>Open an .mbox file in Mbox Viewer, follow the one-time indexing, and learn what the sidebar shows when the mailbox is ready to search.</p></li>
           <li><a href="../docs/getting-started/export-from-gmail.html">Export your mail from Gmail with Takeout</a><p>Export your Gmail mail as an mbox file with Google Takeout, then open it in Mbox Viewer with its labels, read status, stars and threads.</p></li>
           <li><a href="../docs/getting-started/export-from-thunderbird.html">Export from Thunderbird</a><p>Find the mbox file of a Thunderbird folder in your profile, copy it, add the .mbox extension and open the copy in Mbox Viewer.</p></li>
-          <li><a href="../docs/getting-started/export-from-apple-mail.html">Export from Apple Mail</a><p>Export a mailbox from Apple Mail with Mailbox › Export Mailbox…, take the mbox file out of the exported folder, rename it and open it in Mbox Viewer.</p></li>
-          <li><a href="../docs/getting-started/where-your-data-lives.html">Where your data lives</a><p>Mbox Viewer writes its indexes, tags, virtual folders and logs to two folders. This page gives their paths on macOS and Windows and says what to back up.</p></li>
+          <li><a href="../docs/getting-started/export-from-apple-mail.html">Export from Apple Mail</a><p>Export a mailbox from Apple Mail and open its mbox file in Mbox Viewer, or open the .emlx files that Mail keeps for each message directly.</p></li>
+          <li><a href="../docs/getting-started/open-eml-files-and-folders.html">Open .eml files and folders</a><p>Open a single .eml or Apple Mail .emlx file, or a whole folder of them. Mbox Viewer imports the messages into an mbox copy and indexes it.</p></li>
+          <li><a href="../docs/getting-started/where-your-data-lives.html">Where your data lives</a><p>Mbox Viewer writes its indexes, imports, tags and logs to two folders. This page gives their paths on macOS and Windows and says what to back up.</p></li>
         </ul>
       </section>
       <section class="doc-hub-section" aria-labelledby="search">
@@ -534,7 +543,7 @@
         <p>These pages describe privacy, known limits, the changelog and how to build the app from source.</p>
         <ul class="doc-cards">
           <li><a href="../docs/about/privacy.html">Privacy and offline use</a><p>Mbox Viewer works offline and keeps your mail on your computer. See what it stores, what it blocks and what an AI agent can read.</p></li>
-          <li><a href="../docs/about/limits.html">Limits and known issues</a><p>Mbox Viewer 0.4.1 parses the first 64 MiB of a message and adds up to 500,000 results to a folder. This page lists every limit and the known issues.</p></li>
+          <li><a href="../docs/about/limits.html">Limits and known issues</a><p>Mbox Viewer 0.5.0 parses the first 64 MiB of a message and adds up to 500,000 results to a folder. This page lists every limit and the known issues.</p></li>
           <li><a href="../docs/about/changelog.html">Changelog and releases</a><p>Find the changelog and the installers of Mbox Viewer, see what each version changed, and install a new version without losing your tags.</p></li>
           <li><a href="../docs/about/build-from-source.html">Build from source</a><p>Build Mbox Viewer from its source code with Node 22, Rust and Tauri 2, run the tests, and produce the macOS and Windows installers.</p></li>
         </ul>
@@ -552,7 +561,7 @@
       <li><a href="https://github.com/baptgb/mbox-viewer/blob/main/LICENSE">MIT license</a></li>
       <li><a href="../fr/docs/" hreflang="fr" lang="fr">Version française</a></li>
     </ul>
-    <p>Mbox Viewer <span data-version>0.4.1</span> is free and open source.</p>
+    <p>Mbox Viewer <span data-version>0.5.0</span> is free and open source.</p>
   </div>
 </footer>
 <script src="../docs/docs.js" defer></script>

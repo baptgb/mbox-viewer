@@ -3,6 +3,7 @@
 pub mod annotations;
 pub mod commands;
 pub mod error;
+pub mod import;
 pub mod index;
 pub mod links;
 pub mod locale;
@@ -79,6 +80,15 @@ pub fn run() {
             state.set_status_emitter(Arc::new(app.handle().clone()));
             state.cleanup_orphan_indexes();
             state.cleanup_temp();
+            // Folder sources are restored with their recorded signature and walked here, off
+            // the startup path (a changed folder becomes `stale` through `mailbox-updated`).
+            let checker = state.clone();
+            if let Err(e) = std::thread::Builder::new()
+                .name("source-checks".to_string())
+                .spawn(move || checker.check_folder_sources())
+            {
+                log::warn!("cannot check the folder sources: {e}");
+            }
             app.manage(state.clone());
             log::info!(
                 "settings: language {:?}, interface {:?}",
@@ -103,6 +113,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             commands::open_mailbox,
+            commands::open_messages,
             commands::list_mailboxes,
             commands::remove_mailbox,
             commands::reindex_mailbox,
@@ -228,23 +239,31 @@ fn open_in_background(app: &AppHandle, paths: Vec<PathBuf>) {
     }
 }
 
-/// Command-line arguments designating existing `.mbox` files, resolved relative to `cwd`
-/// (current directory of the process that received them).
+/// Extensions of the mail files opened from the command line and offered by File > Open.
+const MAIL_FILE_EXTENSIONS: [&str; 4] = ["mbox", "mbx", "eml", "emlx"];
+
+/// Command-line arguments designating existing mail files (`.mbox`, `.mbx`, `.eml`, `.emlx`) or
+/// folders (folder sources), resolved relative to `cwd` (current directory of the process that
+/// received them).
 fn mbox_args(args: impl Iterator<Item = OsString>, cwd: &Path) -> Vec<PathBuf> {
     args.map(|arg| cwd.join(arg))
         .filter(|p| {
-            p.extension()
-                .is_some_and(|ext| ext.eq_ignore_ascii_case("mbox"))
-                && p.is_file()
+            p.is_dir()
+                || p.extension().is_some_and(|ext| {
+                    MAIL_FILE_EXTENSIONS
+                        .iter()
+                        .any(|known| ext.eq_ignore_ascii_case(known))
+                }) && p.is_file()
         })
         .collect()
 }
 
-/// Registers (and indexes if needed) each path, logging the failures.
+/// Registers (and indexes if needed) the paths (message files together, see
+/// `AppState::open_paths`), logging the failures.
 fn open_paths_now(app: &AppHandle, state: &AppState, paths: &[PathBuf]) {
-    for path in paths {
-        let emitter: Arc<dyn Emitter> = Arc::new(app.clone());
-        match state.open_mailbox(path, emitter) {
+    let emitter: Arc<dyn Emitter> = Arc::new(app.clone());
+    for (path, result) in state.open_paths(paths, emitter) {
+        match result {
             Ok(info) => log::info!("{} opened ({:?})", path.display(), info.status),
             Err(e) => log::warn!("cannot open {}: {e}", path.display()),
         }
@@ -264,6 +283,10 @@ pub(crate) mod menu {
     use crate::state::APP_VERSION;
 
     pub const ID_OPEN: &str = "file-open";
+    /// "Open Folder…": native folder picker, then `open-files` with the folder path.
+    pub const ID_OPEN_FOLDER: &str = "file-open-folder";
+    /// Accelerator of [`ID_OPEN_FOLDER`].
+    pub const OPEN_FOLDER_ACCELERATOR: &str = "CmdOrCtrl+Shift+O";
     /// "Preferences…" (macOS application menu) / "Settings…" (File menu elsewhere): emits
     /// `open-settings` to the main window.
     pub const ID_SETTINGS: &str = "app-settings";
@@ -278,6 +301,7 @@ pub(crate) mod menu {
     struct Labels {
         file: &'static str,
         open: &'static str,
+        open_folder: &'static str,
         close_window: &'static str,
         quit: &'static str,
         edit: &'static str,
@@ -296,6 +320,8 @@ pub(crate) mod menu {
         about: &'static str,
         about_comments: &'static str,
         dialog_title: &'static str,
+        folder_dialog_title: &'static str,
+        mail_files_filter: &'static str,
         #[cfg(target_os = "macos")]
         preferences: &'static str,
         #[cfg(not(target_os = "macos"))]
@@ -315,6 +341,7 @@ pub(crate) mod menu {
     const FR: Labels = Labels {
         file: "Fichier",
         open: "Ouvrir…",
+        open_folder: "Ouvrir un dossier…",
         close_window: "Fermer la fenêtre",
         quit: "Quitter Mbox Viewer",
         edit: "Édition",
@@ -332,7 +359,9 @@ pub(crate) mod menu {
         help: "Aide",
         about: "À propos de Mbox Viewer",
         about_comments: "Ouvre, indexe et recherche des fichiers mbox.",
-        dialog_title: "Ouvrir des fichiers mbox",
+        dialog_title: "Ouvrir des fichiers de messagerie",
+        folder_dialog_title: "Ouvrir un dossier de messages",
+        mail_files_filter: "Fichiers de messagerie",
         #[cfg(target_os = "macos")]
         preferences: "Préférences…",
         #[cfg(not(target_os = "macos"))]
@@ -352,6 +381,7 @@ pub(crate) mod menu {
     const EN: Labels = Labels {
         file: "File",
         open: "Open…",
+        open_folder: "Open Folder…",
         close_window: "Close Window",
         quit: "Quit Mbox Viewer",
         edit: "Edit",
@@ -369,7 +399,9 @@ pub(crate) mod menu {
         help: "Help",
         about: "About Mbox Viewer",
         about_comments: "Open, index and search mbox files.",
-        dialog_title: "Open mbox files",
+        dialog_title: "Open mail files",
+        folder_dialog_title: "Open a folder of messages",
+        mail_files_filter: "Mail files",
         #[cfg(target_os = "macos")]
         preferences: "Preferences…",
         #[cfg(not(target_os = "macos"))]
@@ -420,6 +452,9 @@ pub(crate) mod menu {
         let open = MenuItemBuilder::with_id(ID_OPEN, l.open)
             .accelerator("CmdOrCtrl+O")
             .build(app)?;
+        let open_folder = MenuItemBuilder::with_id(ID_OPEN_FOLDER, l.open_folder)
+            .accelerator(OPEN_FOLDER_ACCELERATOR)
+            .build(app)?;
         #[cfg(target_os = "macos")]
         let settings_label = l.preferences;
         #[cfg(not(target_os = "macos"))]
@@ -428,7 +463,7 @@ pub(crate) mod menu {
             .accelerator(SETTINGS_ACCELERATOR)
             .build(app)?;
 
-        let file = SubmenuBuilder::new(app, l.file).item(&open);
+        let file = SubmenuBuilder::new(app, l.file).item(&open).item(&open_folder);
         #[cfg(not(target_os = "macos"))]
         let file = file.item(&settings);
         let file = file.separator().close_window_with_text(l.close_window);
@@ -523,7 +558,7 @@ pub(crate) mod menu {
                 .dialog()
                 .file()
                 .set_title(labels(app).dialog_title)
-                .add_filter("Mailbox", &["mbox", "mbx"]);
+                .add_filter(labels(app).mail_files_filter, &crate::MAIL_FILE_EXTENSIONS);
             if let Some(window) = app.get_webview_window(crate::MAIN_WINDOW) {
                 dialog = dialog.set_parent(&window);
             }
@@ -535,6 +570,22 @@ pub(crate) mod menu {
                     .collect();
                 if let Some(pending) = handle.try_state::<PendingOpenFiles>() {
                     queue_open_files(&handle, &pending, &paths);
+                }
+            });
+            return;
+        }
+        if event.id() == ID_OPEN_FOLDER {
+            let handle = app.clone();
+            let mut dialog = app.dialog().file().set_title(labels(app).folder_dialog_title);
+            if let Some(window) = app.get_webview_window(crate::MAIN_WINDOW) {
+                dialog = dialog.set_parent(&window);
+            }
+            dialog.pick_folder(move |picked| {
+                let Some(folder) = picked.and_then(|p| p.into_path().ok()) else {
+                    return;
+                };
+                if let Some(pending) = handle.try_state::<PendingOpenFiles>() {
+                    queue_open_files(&handle, &pending, &[folder]);
                 }
             });
         }
@@ -550,6 +601,10 @@ pub(crate) mod menu {
             assert_eq!(labels_for(Lang::Fr).undo, "Annuler");
             assert_eq!(labels_for(Lang::En).file, "File");
             assert_eq!(labels_for(Lang::En).fullscreen, "Full Screen");
+            assert_eq!(labels_for(Lang::En).open_folder, "Open Folder…");
+            assert_eq!(labels_for(Lang::Fr).open_folder, "Ouvrir un dossier…");
+            assert_ne!(ID_OPEN_FOLDER, ID_OPEN);
+            assert_eq!(OPEN_FOLDER_ACCELERATOR, "CmdOrCtrl+Shift+O");
         }
 
         #[test]
@@ -575,12 +630,14 @@ mod tests {
     use super::*;
 
     #[test]
-    fn mbox_args_keeps_existing_mbox_files_only() {
+    fn mbox_args_keeps_existing_mail_files_only() {
         let tmp = tempfile::tempdir().expect("tempdir");
         let a = tmp.path().join("a.mbox");
         let b = tmp.path().join("B.MBOX");
         let c = tmp.path().join("c.txt");
-        for p in [&a, &b, &c] {
+        let d = tmp.path().join("d.eml");
+        let e = tmp.path().join("e.EMLX");
+        for p in [&a, &b, &c, &d, &e] {
             std::fs::write(p, b"").expect("write");
         }
         let elsewhere = tempfile::tempdir().expect("tempdir");
@@ -590,9 +647,15 @@ mod tests {
             b.clone().into_os_string(),
             c.into_os_string(),
             tmp.path().join("absent.mbox").into_os_string(),
+            d.clone().into_os_string(),
+            e.clone().into_os_string(),
+            tmp.path().into(),
         ];
-        // Absolute paths: the current directory plays no part.
-        assert_eq!(mbox_args(args.into_iter(), elsewhere.path()), vec![a, b]);
+        // Absolute paths: the current directory plays no part. A directory is a folder source.
+        assert_eq!(
+            mbox_args(args.into_iter(), elsewhere.path()),
+            vec![a, b, d, e, tmp.path().to_path_buf()]
+        );
     }
 
     #[test]

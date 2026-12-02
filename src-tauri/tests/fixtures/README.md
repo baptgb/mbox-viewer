@@ -39,6 +39,18 @@ encoded words, legacy and CJK charsets, and the labels of a French Gmail export
 | `thunderbird-expunged.mbox` | 5 | Thunderbird folder that was not compacted: `X-Mozilla-Status` with the `0x0008` bit (messages 1 and 3, one with a lowercase header ending with `\r`) → not indexed, ids 0, 2, 4 kept; `X-Mozilla-Status2` ignored; non-hexadecimal value → kept |
 | `envelope-variants.mbox` | 4 | Gmail Takeout (`+0000` before the year), Thunderbird (`From - …`), `MAILER-DAEMON`, classic (`Sat Jan  3 01:05:34 1996`) envelopes; no `Date` header → envelope date |
 
+## Message files (`eml/`, import of v0.5)
+
+Used by `src/import/` and `src/state/import_tests.rs`, which build folder trees from them in a
+temporary directory (nested folders, hidden files, symbolic links, non-mail files).
+
+| File | What is covered |
+|---|---|
+| `eml/simple.eml` | LF message; body lines starting with `From `, `>From ` and a full envelope line after a blank line (mboxrd escaping, no split) |
+| `eml/crlf-bom.eml` | UTF-8 BOM and CRLF line endings; `Return-Path` used as the envelope sender |
+| `eml/apple.emlx` | Apple Mail format: byte count line (padded with spaces), the message, then an XML property list that must not be imported |
+| `eml/not-mail.eml` | plain notes with a `.eml` extension: refused (`unsupported_file`) or skipped and counted as an error inside a folder |
+
 ## `gmail-takeout-sample.mbox`: realistic sample (30 messages)
 
 Gmail Takeout format: `From <id>@xxx Mon Jan 08 09:15:00 +0000 2024` envelopes, `X-GM-THRID`

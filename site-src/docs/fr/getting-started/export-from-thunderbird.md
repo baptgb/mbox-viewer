@@ -6,6 +6,7 @@ order: 5
 updated: 2026-12-02
 related:
   - getting-started/open-your-first-mbox
+  - getting-started/open-eml-files-and-folders
   - getting-started/export-from-apple-mail
   - getting-started/where-your-data-lives
   - sort-and-classify/tags
@@ -49,6 +50,11 @@ faq:
     a: >-
       Oui. Quittez Thunderbird pour qu'aucune écriture n'ait lieu pendant la copie. Un fichier copié
       au milieu d'une écriture peut se terminer par un message incomplet.
+  - q: Puis-je ouvrir des messages que Thunderbird a enregistrés en fichiers .eml ?
+    a: >-
+      Oui. Sélectionnez les messages dans Thunderbird, choisissez **Fichier › Enregistrer sous ›
+      Fichier** et enregistrez-les dans un dossier vide. Déposez ce dossier sur Mbox Viewer, qui
+      importe tous les fichiers `.eml` dans une seule boîte mail.
   - q: Faut-il un module complémentaire pour exporter depuis Thunderbird ?
     a: >-
       Non. Copiez le fichier du dossier, aucun module n'est nécessaire. Le module ImportExportTools NG sait aussi
@@ -127,10 +133,32 @@ Un fichier Thunderbird ne contient aucun libellé Gmail, et `label:` n'y trouve 
 plutôt ses messages avec des [tags](/docs/sort-and-classify/tags) et des
 [dossiers virtuels](/docs/sort-and-classify/virtual-folders).
 
+## Puis-je ouvrir des messages enregistrés en fichiers .eml ?
+
+Oui. Thunderbird enregistre un message en fichier `.eml` avec **Fichier › Enregistrer sous ›
+Fichier**. Quand plusieurs messages sont sélectionnés, il écrit un fichier `.eml` par message dans
+le dossier que vous choisissez.
+
+1. Sélectionnez les messages dans Thunderbird.
+2. Choisissez **Fichier › Enregistrer sous › Fichier** et désignez un dossier vide comme
+   `Documents/Factures`.
+3. Déposez ce dossier sur la fenêtre de Mbox Viewer.
+
+Mbox Viewer importe tous les fichiers `.eml` du dossier dans une seule boîte mail, qui porte le nom
+du dossier. La page [Ouvrir des fichiers .eml et des dossiers](/docs/getting-started/open-eml-files-and-folders)
+détaille l'import.
+
 ## Que faire si le compte utilise maildir ?
 
 Un compte Thunderbird peut enregistrer chaque message dans son propre fichier (stockage
 « un fichier par message », ou maildir). Un tel profil contient un répertoire par dossier au lieu
-d'un fichier mbox, et Mbox Viewer ne peut pas l'ouvrir. Exportez le dossier avec le module
-ImportExportTools NG, qui écrit un fichier mbox classique. Vous pouvez aussi déplacer les messages
-dans un dossier local qui utilise le stockage mbox par défaut.
+d'un fichier mbox. Mbox Viewer n'importe d'un dossier que les fichiers dont le nom se termine par
+`.eml` ou `.emlx`, et il ignore tous les autres.
+
+- Si les fichiers de messages du dossier maildir se terminent par `.eml`, copiez le dossier hors
+  du profil et déposez la copie sur Mbox Viewer.
+- Sinon, exportez le dossier avec le module ImportExportTools NG. Il écrit un fichier mbox
+  classique, ou un fichier `.eml` par message dans un dossier que Mbox Viewer sait importer.
+
+Vous pouvez aussi déplacer les messages dans un dossier local qui utilise le stockage mbox par
+défaut.

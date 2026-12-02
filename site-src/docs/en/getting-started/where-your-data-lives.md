@@ -1,20 +1,22 @@
 ---
 title: Where your data lives
-description: Mbox Viewer writes its indexes, tags, virtual folders and logs to two folders. This page gives their paths on macOS and Windows and says what to back up.
+description: Mbox Viewer writes its indexes, imports, tags and logs to two folders. This page gives their paths on macOS and Windows and says what to back up.
 section: getting-started
-order: 7
+order: 8
 updated: 2026-12-02
 related:
   - getting-started/install-macos
   - getting-started/install-windows
   - getting-started/open-your-first-mbox
+  - getting-started/open-eml-files-and-folders
   - sort-and-classify/tags
   - mcp/overview
 faq:
   - q: Does Mbox Viewer modify my mbox files?
     a: >-
-      No. The app and its MCP server open `.mbox` files read-only. Indexes, tags, virtual folders
-      and settings are written to the app data folder instead.
+      No. The app and its MCP server open `.mbox` files read-only, and the import of `.eml` and
+      `.emlx` files only reads them. Indexes, imported copies, tags, virtual folders and settings are
+      written to the app data folder instead.
   - q: Where are my tags and virtual folders stored?
     a: >-
       They are in the `annotations` folder of the app data folder. Each mailbox has its own `<mailbox id>.json` file. On macOS that is `~/Library/Application Support/com.mboxviewer.viewer/annotations/`,
@@ -31,6 +33,11 @@ faq:
     a: >-
       No. Everything stays on your computer. The app has no account, no telemetry and no update
       check, and it makes no network connection of its own.
+  - q: Where are the imported copies of .eml files and folders stored?
+    a: >-
+      They are in the `imports` folder of the app data folder. Each imported source has its own
+      `<mailbox id>.mbox` file there. **Remove from list** deletes the copy, and **Reindex** writes it again from the
+      source. A copy takes about as much space as its source.
   - q: Where are the log files?
     a: >-
       On macOS they are in `~/Library/Logs/com.mboxviewer.viewer/`. On Windows they are in
@@ -54,11 +61,11 @@ faq:
       mbox files on any disk, since only the indexes and annotations live in the app data folder.
 ---
 
-Mbox Viewer keeps its indexes, tags, virtual folders and settings in one app data folder, and its
-logs in one logs folder. On macOS these are `~/Library/Application Support/com.mboxviewer.viewer/`
+Mbox Viewer keeps its indexes, imported copies, tags, virtual folders and settings in one app data
+folder, and its logs in one logs folder. On macOS these are `~/Library/Application Support/com.mboxviewer.viewer/`
 and `~/Library/Logs/com.mboxviewer.viewer/`. On Windows both are under
-`%LOCALAPPDATA%\com.mboxviewer.viewer\`. Your `.mbox` files stay where you put them and are never
-modified.
+`%LOCALAPPDATA%\com.mboxviewer.viewer\`. Your `.mbox`, `.eml` and `.emlx` files stay where you put
+them and are never modified.
 
 ## Which folders does Mbox Viewer use?
 
@@ -77,13 +84,15 @@ large and can be rebuilt on any computer.
 |---|---|---|
 | `mailboxes.json` | The list of open mailboxes with their path, size, date and status | Yes, by opening the files again |
 | `indexes/<mailbox id>/` | The search index of one mailbox and its `mailbox-meta.json` | Yes, with **Reindex** |
+| `imports/<mailbox id>.mbox` | The mbox copy of an imported `.eml` file, `.emlx` file or folder, which takes about the size of the source and twice that during a reindex | Yes, with **Reindex**, while the source exists |
+| `imports/<mailbox id>.members.json` | The list of the `.eml` files that you opened together as one mailbox | Yes, by opening the files again |
 | `annotations/<mailbox id>.json` | The tags and virtual folders of one mailbox | No |
 | `annotations/removed/` | Tags and folders of removed mailboxes, kept for a later reopening | No |
 | `settings.json` | Language, reading preferences and MCP server settings, token included | Partly |
 | `.lock` | Prevents two copies of the app from using the folder at once | Yes |
 
-The mailbox id is derived from the full path of the mbox file. That is why a file opened at a new
-location gets a new index. Its tags and folders follow it when the size and modification date
+The mailbox id is derived from the full path of the mbox file, or of the `.eml` file, `.emlx` file
+or folder that was imported. That is why a file opened at a new location gets a new index. Its tags and folders follow it when the size and modification date
 still match.
 
 On macOS, `settings.json` is readable and writable by your account only. It holds the MCP access
@@ -107,7 +116,8 @@ Finder or File Explorer. An agent reads only what [the MCP server](/docs/mcp/ove
 ## What happens to the data when I remove a mailbox?
 
 **Remove from list** in the mailbox menu deletes the index of that mailbox and removes it from
-`mailboxes.json`. The mbox file stays on disk. The tags and virtual folders move to
+`mailboxes.json`. For an imported source, it also deletes the copy in `imports`. The mbox file, or
+the `.eml` and `.emlx` files, stay on disk. The tags and virtual folders move to
 `annotations/removed/` and come back if you open a file with the same size and modification date.
 
 When a file is moved or renamed, open it at its new location. Mbox Viewer copies the tags and

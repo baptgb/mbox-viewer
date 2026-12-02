@@ -6,6 +6,7 @@ order: 5
 updated: 2026-12-02
 related:
   - getting-started/open-your-first-mbox
+  - getting-started/open-eml-files-and-folders
   - getting-started/export-from-apple-mail
   - getting-started/where-your-data-lives
 faq:
@@ -44,6 +45,11 @@ faq:
     a: >-
       Yes. Quit Thunderbird so that no write happens while the file is copied. A file copied in the
       middle of a write can end with a partial message.
+  - q: Can I open messages that Thunderbird saved as .eml files?
+    a: >-
+      Yes. Select the messages in Thunderbird, choose **File › Save As › File** and save them into an
+      empty folder. Drop that folder onto Mbox Viewer, which imports every `.eml` file into one
+      mailbox.
   - q: Do I need an add-on to export from Thunderbird?
     a: >-
       No. Copying the folder file is enough. The ImportExportTools NG add-on can also export a
@@ -115,9 +121,27 @@ copy "%APPDATA%\Thunderbird\Profiles\<profile>\Mail\Local Folders\Inbox" "%USERP
 A Thunderbird file carries no Gmail labels, so `label:` finds nothing in it. Use tags and virtual
 folders to classify its messages instead.
 
+## Can I open single messages saved as .eml files?
+
+Yes. Thunderbird saves a message as an `.eml` file with **File › Save As › File**. When several
+messages are selected, it saves one `.eml` file per message into the folder you choose.
+
+1. Select the messages in Thunderbird.
+2. Choose **File › Save As › File** and pick an empty folder such as `Documents/Invoices`.
+3. Drop that folder onto the Mbox Viewer window.
+
+Mbox Viewer imports every `.eml` file of the folder into one mailbox named after the folder. The
+details of the import are in [Open .eml files and folders](/docs/getting-started/open-eml-files-and-folders).
+
 ## What if the account uses maildir?
 
 A Thunderbird account can store each message in its own file ("File per message (maildir)"). Such
-a profile has a directory per folder instead of an mbox file, and Mbox Viewer cannot open it.
-Export the folder with the ImportExportTools NG add-on, which writes a regular mbox file, or move
-the messages into a Local Folders folder that uses the default mbox storage.
+a profile has a directory per folder instead of an mbox file. Mbox Viewer imports a folder only for
+its files whose name ends in `.eml` or `.emlx`, and skips every other file.
+
+- If the message files of the maildir folder end in `.eml`, copy the folder out of the profile and
+  drop the copy onto Mbox Viewer.
+- Otherwise, export the folder with the ImportExportTools NG add-on. It writes a regular mbox file,
+  or one `.eml` file per message into a folder that Mbox Viewer can import.
+
+You can also move the messages into a Local Folders folder that uses the default mbox storage.

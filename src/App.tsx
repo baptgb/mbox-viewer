@@ -2,17 +2,18 @@ import { useEffect } from "react";
 import { DragGhost } from "./components/AnnotationBits";
 import { AnnotationDialogs } from "./components/AnnotationDialogs";
 import { HelpDialog } from "./components/HelpDialog";
-import { FolderOpenIcon, GearIcon, MailboxIcon, PaneIcon } from "./components/Icons";
+import { GearIcon, MailboxIcon, PaneIcon } from "./components/Icons";
 import { MailboxState } from "./components/MailboxState";
 import { MessageList } from "./components/MessageList";
 import { MessageView } from "./components/MessageView";
+import { OpenButton } from "./components/OpenButton";
 import { SearchBar } from "./components/SearchBar";
 import { SettingsDialog } from "./components/SettingsDialog";
 import { Sidebar } from "./components/Sidebar";
 import { TagPicker } from "./components/TagPicker";
 import { Toasts } from "./components/Toasts";
 import { Welcome } from "./components/Welcome";
-import { isMac, t } from "./i18n";
+import { t } from "./i18n";
 import { focusSearchInput, isEditableTarget } from "./lib/focus";
 import { connectBackendEvents, useLang, useStore, type AppState } from "./store";
 import "./App.css";
@@ -134,7 +135,6 @@ export default function App() {
   const hasMailboxes = useStore((s) => s.mailboxes.length > 0);
   const readerVisible = useStore((s) => s.readerVisible);
   const toggleReader = useStore((s) => s.toggleReader);
-  const pickAndOpen = useStore((s) => s.pickAndOpen);
   const setSettingsOpen = useStore((s) => s.setSettingsOpen);
 
   // Subscribes the whole tree to the interface language: a change re-renders every component,
@@ -161,8 +161,6 @@ export default function App() {
     };
   }, []);
 
-  const shortcut = isMac() ? "⌘O" : "Ctrl+O";
-
   return (
     <div className="app">
       <header className="toolbar">
@@ -187,16 +185,7 @@ export default function App() {
               <PaneIcon />
             </button>
           )}
-          <button
-            type="button"
-            className="btn"
-            onClick={() => void pickAndOpen()}
-            title={t("toolbar.openTitle", { shortcut })}
-            data-testid="open-button"
-          >
-            <FolderOpenIcon />
-            {t("toolbar.open")}
-          </button>
+          <OpenButton />
           <button
             type="button"
             className="icon-btn"

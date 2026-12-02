@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Limites et problèmes connus | Mbox Viewer</title>
-<meta name="description" content="Cette page réunit les limites de taille de Mbox Viewer 0.4.1 et les problèmes connus sur macOS, sur Windows et avec les agents IA.">
+<meta name="description" content="Cette page réunit les limites de taille de Mbox Viewer 0.5.0 et les problèmes connus sur macOS, sur Windows et avec les agents IA.">
 <link rel="canonical" href="https://baptgb.github.io/mbox-viewer/fr/docs/about/limits.html">
 <link rel="alternate" hreflang="en" href="https://baptgb.github.io/mbox-viewer/docs/about/limits.html">
 <link rel="alternate" hreflang="fr" href="https://baptgb.github.io/mbox-viewer/fr/docs/about/limits.html">
@@ -12,7 +12,7 @@
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Mbox Viewer">
 <meta property="og:title" content="Limites et problèmes connus">
-<meta property="og:description" content="Cette page réunit les limites de taille de Mbox Viewer 0.4.1 et les problèmes connus sur macOS, sur Windows et avec les agents IA.">
+<meta property="og:description" content="Cette page réunit les limites de taille de Mbox Viewer 0.5.0 et les problèmes connus sur macOS, sur Windows et avec les agents IA.">
 <meta property="og:url" content="https://baptgb.github.io/mbox-viewer/fr/docs/about/limits.html">
 <meta property="og:image" content="https://baptgb.github.io/mbox-viewer/screenshots/main.png">
 <meta property="og:image:width" content="2560">
@@ -22,7 +22,7 @@
 <meta property="og:locale:alternate" content="en_US">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Limites et problèmes connus">
-<meta name="twitter:description" content="Cette page réunit les limites de taille de Mbox Viewer 0.4.1 et les problèmes connus sur macOS, sur Windows et avec les agents IA.">
+<meta name="twitter:description" content="Cette page réunit les limites de taille de Mbox Viewer 0.5.0 et les problèmes connus sur macOS, sur Windows et avec les agents IA.">
 <meta name="twitter:image" content="https://baptgb.github.io/mbox-viewer/screenshots/main.png">
 <meta name="twitter:image:alt" content="Mbox Viewer affichant une boîte de réception avec un message ouvert">
 <meta name="theme-color" content="#f4f7fb" media="(prefers-color-scheme: light)">
@@ -36,7 +36,7 @@
   "@context": "https://schema.org",
   "@type": "TechArticle",
   "headline": "Limites et problèmes connus",
-  "description": "Cette page réunit les limites de taille de Mbox Viewer 0.4.1 et les problèmes connus sur macOS, sur Windows et avec les agents IA.",
+  "description": "Cette page réunit les limites de taille de Mbox Viewer 0.5.0 et les problèmes connus sur macOS, sur Windows et avec les agents IA.",
   "inLanguage": "fr",
   "datePublished": "2026-12-02",
   "dateModified": "2026-12-02",
@@ -212,6 +212,7 @@
         <li><a href="../../../fr/docs/getting-started/export-from-gmail.html">Exporter vos e-mails Gmail avec Google Takeout</a></li>
         <li><a href="../../../fr/docs/getting-started/export-from-thunderbird.html">Exporter depuis Thunderbird</a></li>
         <li><a href="../../../fr/docs/getting-started/export-from-apple-mail.html">Exporter depuis Apple Mail</a></li>
+        <li><a href="../../../fr/docs/getting-started/open-eml-files-and-folders.html">Ouvrir des fichiers .eml et des dossiers</a></li>
         <li><a href="../../../fr/docs/getting-started/where-your-data-lives.html">Où sont stockées vos données</a></li>
       </ul>
     </div>
@@ -291,13 +292,15 @@
         <ol><li><a href="#que-fait-mbox-viewer-et-qu-est-ce-qui-sort-de-son-perimetre">Que fait Mbox Viewer, et qu'est-ce qui sort de son périmètre ?</a></li><li><a href="#quelles-limites-s-appliquent-aux-fichiers-et-aux-messages">Quelles limites s'appliquent aux fichiers et aux messages ?</a></li><li><a href="#quelles-limites-s-appliquent-a-la-recherche-aux-tags-et-aux-dossiers">Quelles limites s'appliquent à la recherche, aux tags et aux dossiers ?</a></li><li><a href="#quelles-limites-s-appliquent-aux-agents-ia">Quelles limites s'appliquent aux agents IA ?</a></li><li><a href="#quels-sont-les-problemes-connus">Quels sont les problèmes connus ?</a></li><li><a href="#ou-suivre-les-evolutions">Où suivre les évolutions ?</a></li><li><a href="#faq">Questions fréquentes</a></li><li><a href="#related">Pages liées</a></li></ol>
       </nav>
       <div class="doc-content">
-<p>Mbox Viewer 0.4.1 ouvre des fichiers mbox de toute taille, mais il borne les messages pris un par
+<p>Mbox Viewer 0.5.0 ouvre des fichiers mbox de toute taille, mais il borne les messages pris un par
 un, certaines actions groupées et les réponses qu&#39;il donne aux agents IA. Ces bornes gardent
 l&#39;application réactive et limitent la mémoire utilisée. Les tableaux ci-dessous donnent chaque
 limite avec sa valeur tirée du code source. Les dernières sections listent les problèmes connus et
 la façon de les contourner.</p>
 <h2 id="que-fait-mbox-viewer-et-qu-est-ce-qui-sort-de-son-perimetre">Que fait Mbox Viewer, et qu&#39;est-ce qui sort de son périmètre ?</h2>
-<p>L&#39;application ouvre, cherche et classe les fichiers <code>.mbox</code> et <code>.mbx</code>. Elle fonctionne sur
+<p>L&#39;application ouvre, cherche et classe les fichiers <code>.mbox</code> et <code>.mbx</code>. Elle importe aussi dans une
+copie mbox les fichiers <code>.eml</code> et <code>.emlx</code> et les dossiers qui en contiennent, comme l&#39;explique la
+page <a href="../../../fr/docs/getting-started/open-eml-files-and-folders.html">Ouvrir des fichiers .eml et des dossiers</a>. Elle fonctionne sur
 macOS 10.15 Catalina ou plus récent et sur Windows 10 et 11 en version x64. L&#39;interface existe en
 anglais et en français.</p>
 <p>Ces fonctions sont volontairement exclues :</p>
@@ -305,8 +308,8 @@ anglais et en français.</p>
 <li>L&#39;application n&#39;envoie pas de courrier et ne permet ni de répondre ni de transférer.</li>
 <li>L&#39;application ne se connecte à aucun serveur de messagerie, compte IMAP ou service en ligne.</li>
 <li>L&#39;application ne modifie pas le fichier <code>.mbox</code>, qu&#39;elle ouvre en lecture seule.</li>
-<li>L&#39;application ne lit pas les dossiers Maildir, les fichiers <code>.pst</code> ou les fichiers <code>.eml</code>
-isolés.</li>
+<li>L&#39;application ne lit pas les fichiers <code>.pst</code>, ni les fichiers de messages d&#39;un dossier Maildir
+dont le nom ne se termine pas par <code>.eml</code>.</li>
 <li>L&#39;application ne met pas un index à jour par petites touches. Un fichier modifié est réindexé
 en entier.</li>
 </ul>
@@ -324,6 +327,16 @@ en entier.</li>
 <td>Taille d&#39;un fichier <code>.mbox</code></td>
 <td>Aucune limite fixe</td>
 <td>Le fichier est lu en flux.</td>
+</tr>
+<tr>
+<td>Fichiers de messages dans un dossier importé</td>
+<td>500 000</td>
+<td>Le dossier est refusé et rien n&#39;est importé.</td>
+</tr>
+<tr>
+<td>Espace disque libre pour un import</td>
+<td>Environ la taille de la source, et le double pendant une réindexation</td>
+<td>L&#39;import s&#39;arrête sur une erreur de disque, et une réindexation garde la copie précédente.</td>
 </tr>
 <tr>
 <td>Boîtes mail indexées en même temps</td>
@@ -576,7 +589,7 @@ une limite bloque votre travail, décrivez votre cas dans une discussion. La pag
       <li><a href="https://github.com/baptgb/mbox-viewer/blob/main/LICENSE">Licence MIT</a></li>
       <li><a href="../../../docs/about/limits.html" hreflang="en" lang="en">English version</a></li>
     </ul>
-    <p>Mbox Viewer <span data-version>0.4.1</span> est gratuit et open source.</p>
+    <p>Mbox Viewer <span data-version>0.5.0</span> est gratuit et open source.</p>
   </div>
 </footer>
 <script src="../../../docs/docs.js" defer></script>

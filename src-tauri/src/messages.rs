@@ -38,10 +38,14 @@ pub enum ErrorCode {
     InvalidExportDir,
     McpDisabled,
     BundleTemporaryLocation,
+    NoMailFilesInFolder,
+    TooManyFiles,
+    UnsupportedFile,
+    FilesInDifferentFolders,
 }
 
 impl ErrorCode {
-    pub const ALL: [ErrorCode; 16] = [
+    pub const ALL: [ErrorCode; 20] = [
         ErrorCode::NameEmpty,
         ErrorCode::NameTooLong,
         ErrorCode::NameControlChars,
@@ -58,9 +62,14 @@ impl ErrorCode {
         ErrorCode::InvalidExportDir,
         ErrorCode::McpDisabled,
         ErrorCode::BundleTemporaryLocation,
+        ErrorCode::NoMailFilesInFolder,
+        ErrorCode::TooManyFiles,
+        ErrorCode::UnsupportedFile,
+        ErrorCode::FilesInDifferentFolders,
     ];
 
-    /// `(code, English template)`: the table of `docs/messages.md`, section "Annotations".
+    /// `(code, English template)`: the tables of `docs/messages.md`, sections "Annotations" and
+    /// "Opening a source".
     fn spec(self) -> (&'static str, &'static str) {
         match self {
             ErrorCode::NameEmpty => ("name_empty", "The name cannot be empty"),
@@ -104,6 +113,22 @@ impl ErrorCode {
                  disk: move it to the Applications folder and open it from there before \
                  exporting the Claude Desktop extension",
             ),
+            ErrorCode::NoMailFilesInFolder => (
+                "no_mail_files_in_folder",
+                "The folder contains no .eml or .emlx file",
+            ),
+            ErrorCode::TooManyFiles => {
+                ("too_many_files", "The folder contains more than {max} mail files")
+            }
+            ErrorCode::UnsupportedFile => (
+                "unsupported_file",
+                "Cannot open this .{extension} file: open an mbox file, an .eml or .emlx \
+                 message, or a folder of messages",
+            ),
+            ErrorCode::FilesInDifferentFolders => (
+                "files_in_different_folders",
+                "The files are in different places: open files from a single folder",
+            ),
         }
     }
 
@@ -126,11 +151,11 @@ impl ErrorCode {
         }
     }
 
-    /// English text. The folder cap numbers are shown with digit grouping (params stay plain
-    /// digits).
+    /// English text. The numbers of the folder cap and of the import cap are shown with digit
+    /// grouping (params stay plain digits).
     pub fn render(self, params: &Params) -> String {
         render(self.template(), params, |name, value| match (self, name) {
-            (ErrorCode::FolderCap, "count" | "max") => match value.parse::<u64>() {
+            (ErrorCode::FolderCap, "count" | "max") | (ErrorCode::TooManyFiles, "max") => match value.parse::<u64>() {
                 Ok(n) => group_thousands(n),
                 Err(_) => value.to_string(),
             },
@@ -439,6 +464,7 @@ mod tests {
     fn templates_only_use_documented_param_names() {
         let names = [
             "max", "name", "color", "id", "count", "status", "error", "op", "value", "term",
+            "extension",
         ];
         for template in ErrorCode::ALL
             .iter()
@@ -459,6 +485,20 @@ mod tests {
                 assert_eq!(code.kind(), "other", "{code:?}");
             }
         }
+    }
+
+    #[test]
+    fn import_errors_render_their_params() {
+        assert_eq!(
+            ErrorCode::TooManyFiles.render(&params([("max", "500000".to_string())])),
+            "The folder contains more than 500 000 mail files"
+        );
+        assert_eq!(
+            ErrorCode::UnsupportedFile.render(&params([("extension", "pdf".to_string())])),
+            "Cannot open this .pdf file: open an mbox file, an .eml or .emlx message, or a folder \
+             of messages"
+        );
+        assert_eq!(ErrorCode::NoMailFilesInFolder.kind(), "other");
     }
 
     #[test]

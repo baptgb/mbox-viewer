@@ -1,6 +1,6 @@
 # Mbox Viewer documentation (English)
 
-> Mbox Viewer is a free, open source desktop app for macOS and Windows that opens, searches and sorts mbox files on your computer. It never modifies the mbox file, sends nothing over the Internet and includes a local MCP server that AI agents can use.
+> Mbox Viewer is a free, open source desktop app for macOS and Windows that opens, searches and sorts mbox files on your computer. It also imports .eml files, Apple Mail .emlx files and folders of them into an mbox copy. It never modifies your mail files, sends nothing over the Internet and includes a local MCP server that AI agents can use.
 
 Source: https://baptgb.github.io/mbox-viewer/docs/
 
@@ -204,7 +204,8 @@ Get-FileHash -Algorithm SHA256 "$env:USERPROFILE\Downloads\Mbox Viewer_*_x64-set
 
 The installer associates `.mbox` files with Mbox Viewer, so a double-click on one opens it. The
 app accepts `.mbox` and `.mbx` files from **File › Open…** (`Ctrl+O`), from the **Open** button
-and by drag and drop. Windows hides file extensions by default. If a Thunderbird or Apple Mail
+and by drag and drop. It also imports the `.eml` files you open or drop the same way, and the folders you drop onto the
+window. Windows hides file extensions by default. If a Thunderbird or Apple Mail
 export has no extension, show the extensions in File Explorer before you rename the file.
 [Open your first mbox](https://baptgb.github.io/mbox-viewer/docs/getting-started/open-your-first-mbox.html) covers each way to open a file.
 
@@ -313,17 +314,26 @@ clients can produce one:
 The app opens files whose name ends in `.mbox` or `.mbx`. Thunderbird and Apple Mail produce files
 without an extension, so rename the copy before you open it.
 
+Single messages saved as `.eml` files, Apple Mail `.emlx` files and whole folders of them open too.
+Mbox Viewer imports them into an mbox copy first, as explained in
+[Open .eml files and folders](https://baptgb.github.io/mbox-viewer/docs/getting-started/open-eml-files-and-folders.html).
+
 ## How do I open the file?
 
 Any of these methods works, and the open dialog accepts several files at once:
 
 | Method | What to do |
 |---|---|
-| Welcome screen | Click **Open an .mbox file**, or drop the file onto the window |
+| Welcome screen | Click **Open mbox or eml file(s)**, or drop the file onto the window |
 | Top bar | Click **Open** |
 | Sidebar | Click **+** next to **Mailboxes** |
 | Menu | Choose **File › Open…** (`⌘O` on macOS, `Ctrl+O` on Windows) |
 | Finder or File Explorer | Double-click a `.mbox` file |
+
+To open a folder of `.eml` or `.emlx` files, click **Open a folder of .eml files** on the welcome
+screen or in the menu of the arrow next to **Open**. You can also choose **File › Open Folder…**
+(`⌘⇧O` on macOS, `Ctrl+Shift+O` on Windows) or drop the folder onto the window. Several `.eml`
+files selected or dropped together become one mailbox.
 
 The welcome screen also lists up to 8 files under **Recently opened**. A click on one opens it
 again.
@@ -384,7 +394,9 @@ A mailbox can show one of these statuses in the sidebar:
 
 | Item | Limit |
 |---|---|
-| Accepted extensions | `.mbox` and `.mbx` |
+| Extensions opened directly | `.mbox` and `.mbx` |
+| Extensions imported into an mbox copy | `.eml` and `.emlx`, alone or in a folder |
+| Mail files in one imported folder | 500,000 |
 | Files associated with the app | `.mbox` |
 | Part of a message that is parsed | First 64 MiB |
 | Attachments listed in a very large message | Up to 256 MiB into the message |
@@ -397,7 +409,7 @@ limited by your disk rather than by memory.
 
 ### Which file types can Mbox Viewer open?
 
-Mbox Viewer opens files whose name ends in `.mbox` or `.mbx`. A file with another extension, or none, is refused with the message "is not an .mbox file", so rename it first.
+Mbox Viewer opens `.mbox` and `.mbx` files directly. It also imports single `.eml` and `.emlx` files and folders of them into an mbox copy. A file with another extension, or none, is refused, so rename an mbox file without an extension before you open it.
 
 ### How long does indexing take?
 
@@ -630,12 +642,30 @@ copy "%APPDATA%\Thunderbird\Profiles\<profile>\Mail\Local Folders\Inbox" "%USERP
 A Thunderbird file carries no Gmail labels, so `label:` finds nothing in it. Use tags and virtual
 folders to classify its messages instead.
 
+## Can I open single messages saved as .eml files?
+
+Yes. Thunderbird saves a message as an `.eml` file with **File › Save As › File**. When several
+messages are selected, it saves one `.eml` file per message into the folder you choose.
+
+1. Select the messages in Thunderbird.
+2. Choose **File › Save As › File** and pick an empty folder such as `Documents/Invoices`.
+3. Drop that folder onto the Mbox Viewer window.
+
+Mbox Viewer imports every `.eml` file of the folder into one mailbox named after the folder. The
+details of the import are in [Open .eml files and folders](https://baptgb.github.io/mbox-viewer/docs/getting-started/open-eml-files-and-folders.html).
+
 ## What if the account uses maildir?
 
 A Thunderbird account can store each message in its own file ("File per message (maildir)"). Such
-a profile has a directory per folder instead of an mbox file, and Mbox Viewer cannot open it.
-Export the folder with the ImportExportTools NG add-on, which writes a regular mbox file, or move
-the messages into a Local Folders folder that uses the default mbox storage.
+a profile has a directory per folder instead of an mbox file. Mbox Viewer imports a folder only for
+its files whose name ends in `.eml` or `.emlx`, and skips every other file.
+
+- If the message files of the maildir folder end in `.eml`, copy the folder out of the profile and
+  drop the copy onto Mbox Viewer.
+- Otherwise, export the folder with the ImportExportTools NG add-on. It writes a regular mbox file,
+  or one `.eml` file per message into a folder that Mbox Viewer can import.
+
+You can also move the messages into a Local Folders folder that uses the default mbox storage.
 
 ## Frequently asked questions
 
@@ -671,6 +701,10 @@ Only when Thunderbird keeps the messages on your computer. Turn on **Keep messag
 
 Yes. Quit Thunderbird so that no write happens while the file is copied. A file copied in the middle of a write can end with a partial message.
 
+### Can I open messages that Thunderbird saved as .eml files?
+
+Yes. Select the messages in Thunderbird, choose **File › Save As › File** and save them into an empty folder. Drop that folder onto Mbox Viewer, which imports every `.eml` file into one mailbox.
+
 ### Do I need an add-on to export from Thunderbird?
 
 No. Copying the folder file is enough. The ImportExportTools NG add-on can also export a folder as an mbox file if you prefer a menu command.
@@ -682,11 +716,13 @@ No. Copying the folder file is enough. The ImportExportTools NG add-on can also 
 URL: https://baptgb.github.io/mbox-viewer/docs/getting-started/export-from-apple-mail.html
 Last updated: 2026-12-02
 
-Export a mailbox from Apple Mail with Mailbox › Export Mailbox…, take the mbox file out of the exported folder, rename it and open it in Mbox Viewer.
+Export a mailbox from Apple Mail and open its mbox file in Mbox Viewer, or open the .emlx files that Mail keeps for each message directly.
 
 Apple Mail exports a mailbox as a folder named `Name.mbox` that contains a file named `mbox`.
-Choose **Mailbox › Export Mailbox…** in Mail, copy the `mbox` file out of the exported folder,
-rename the copy with a `.mbox` extension, and open it in Mbox Viewer.
+Choose **Mailbox › Export Mailbox…** in Mail, then drop the exported folder onto the Mbox Viewer
+window. You can also copy the `mbox` file out of the exported folder, rename the copy with a
+`.mbox` extension, and open it in Mbox Viewer. You can also skip the export
+and open the `.emlx` files that Mail keeps for each message, as shown at the end of this page.
 
 ## How do I export the mailbox from Mail?
 
@@ -700,7 +736,10 @@ Mail creates a folder named `Work.mbox` in the destination. The messages are in 
 
 ## How do I take the mbox file out?
 
-Mbox Viewer opens files, not folders, and it needs the file name to end in `.mbox` or `.mbx`.
+Dropping the exported `Work.mbox` folder onto the Mbox Viewer window opens the `mbox` file inside
+it, and the mailbox is named Work. Take the file out when you want to keep a copy of it in another
+place. The open dialog lists files whose name ends in `.mbox` or `.mbx`, so the copy needs one of
+these extensions.
 
 1. Open the exported `Work.mbox` folder in Finder. If Finder shows it as a single item,
    Control-click it and choose **Show Package Contents**.
@@ -742,15 +781,39 @@ If you plan to let an AI agent read the mailbox, avoid `~/Documents`, `~/Desktop
 `~/Downloads`, or allow the client in **System Settings › Privacy & Security › Files and
 Folders** when macOS asks. The rest of the setup is in [Set up Claude Desktop](https://baptgb.github.io/mbox-viewer/docs/mcp/claude-desktop.html).
 
+## Can I open the .emlx files of Mail directly?
+
+Yes. Apple Mail stores each message as an `.emlx` file in `~/Library/Mail/`, inside a folder whose
+name starts with `V` and a number that depends on the macOS version. Each mailbox is a folder
+named after it with `.mbox` added, and its `.emlx` files sit in `Messages` subfolders deeper
+inside. Mbox Viewer opens these files without an export:
+
+1. In Finder, choose **Go › Go to Folder…** and enter `~/Library/Mail`.
+2. Find the folder of the mailbox, for example `Work.mbox`, and copy it to Documents.
+3. Drop the copy onto the Mbox Viewer window.
+
+Mbox Viewer imports every `.emlx` file of the copy, subfolders included, into an mbox file of its
+own, then indexes it. A single `.emlx` file opens the same way. The rules of the import are in
+[Open .eml files and folders](https://baptgb.github.io/mbox-viewer/docs/getting-started/open-eml-files-and-folders.html).
+
+> Note: Work on a copy. macOS protects `~/Library/Mail`, so the app may not be allowed to read it,
+> and Mail changes its files all the time, which would mark the mailbox **File changed** again and
+> again.
+
+An `.emlx` file ends with a list of properties, such as the flags set in Mail. Mbox Viewer ignores
+that list and reads only the message. Mail sometimes keeps the attachments of a message apart and
+names the message file `.partial.emlx`. Such a message is imported without the attachments that
+Mail stored apart.
+
 ## Frequently asked questions
 
 ### How do I export a mailbox from Apple Mail?
 
 Select the mailbox in the Mail sidebar and choose **Mailbox › Export Mailbox…**. Pick a destination folder and confirm. Mail writes a folder named after the mailbox with `.mbox` added.
 
-### Why can Mbox Viewer not open the exported Name.mbox folder?
+### Can Mbox Viewer open the exported Name.mbox folder directly?
 
-The export is a folder, and Mbox Viewer opens files. The messages are in a file named `mbox` inside that folder, so copy that file out and rename it before you open it.
+Yes. Drop the exported folder onto the Mbox Viewer window. The app opens the file named `mbox` inside it and names the mailbox after the folder. A folder named `Work.mbox` gives a mailbox named Work.
 
 ### Which file do I take from the exported folder?
 
@@ -776,9 +839,171 @@ No. Export writes a copy of the mailbox and leaves the messages in Mail. Mbox Vi
 
 Yes. Export each mailbox, take out each `mbox` file and give each copy its own name. Select all the copies in the open dialog, and Mbox Viewer indexes them two at a time.
 
+### Can I open the .emlx files of Apple Mail without exporting?
+
+Yes. Mbox Viewer opens a single `.emlx` file, and it imports every `.emlx` file of a folder you drop onto its window. Copy the mailbox folder out of `~/Library/Mail` first, because macOS protects that folder and Mail keeps changing it.
+
 ### Why does macOS ask for permission when an AI agent reads the file?
 
 macOS protects the Documents, Desktop and Downloads folders. When an MCP client reads a mailbox stored there, macOS asks on behalf of that client, such as Claude, and not on behalf of Mbox Viewer.
+
+---
+
+# Open .eml files and folders
+
+URL: https://baptgb.github.io/mbox-viewer/docs/getting-started/open-eml-files-and-folders.html
+Last updated: 2026-12-02
+
+Open a single .eml or Apple Mail .emlx file, or a whole folder of them. Mbox Viewer imports the messages into an mbox copy and indexes it.
+
+Mbox Viewer opens single `.eml` files, Apple Mail `.emlx` files and whole folders of them, as
+well as `.mbox` files. It imports the messages into an mbox file of its own, then indexes that copy
+like any mbox file. Search, tags, virtual folders and the MCP server then work on the imported
+mailbox exactly as on an mbox file.
+
+## Which sources can I open?
+
+| Source | What Mbox Viewer reads | Mailbox name |
+|---|---|---|
+| One `.eml` file | One message in the standard format of an email, without an mbox envelope | The file name without its extension |
+| One `.emlx` file | One message saved by Apple Mail. The app reads the byte count on the first line and the message that follows. It ignores the property list at the end. | The file name without its extension |
+| Several `.eml` files at once | Every selected file, in one mailbox | The name of the folder that contains them |
+| A folder | Every `.eml` and `.emlx` file in the folder and its subfolders | The folder name |
+
+Most mail clients save a message as an `.eml` file when you drag it to the desktop or choose
+**Save As**. Apple Mail keeps each message of its own storage as an `.emlx` file.
+
+## How do I open an .eml file or a folder?
+
+| What to open | How |
+|---|---|
+| One `.eml` or `.emlx` file | Click **Open** and select the file, or drop it onto the window |
+| Several `.eml` files | Select them together in the open dialog, or drop them together onto the window |
+| A folder | Click **Open a folder of .eml files** on the welcome screen or in the menu of the arrow next to **Open**, choose **File › Open Folder…** (`⌘⇧O` on macOS, `Ctrl+Shift+O` on Windows), or drop the folder onto the window |
+
+Mbox Viewer imports the messages first. The import writes them to an mbox file in the app data
+folder, then indexing starts as described in
+[Open your first mbox](https://baptgb.github.io/mbox-viewer/docs/getting-started/open-your-first-mbox.html). The progress bar and the
+**Indexing… N%** status work the same way.
+
+When you select or drop several `.eml` files at once, they become one mailbox. The mailbox is named
+after the folder that contains them. For files from different folders, it is the deepest folder
+that contains all of them.
+
+## Which files does a folder import include?
+
+Mbox Viewer walks through the folder and all its subfolders:
+
+- It imports every file whose name ends in `.eml` or `.emlx`.
+- It skips hidden files, such as `.DS_Store`, and every file with another extension.
+- It skips hidden folders. On a Mac this includes `~/Library`, so opening your home folder does not
+  import the messages that Apple Mail keeps there.
+- It counts a subfolder it cannot read as an error. The mailbox then shows its number of errors.
+- It adds the messages in the alphabetical order of their paths.
+- It does not follow a symbolic link that leads out of the folder.
+- It reads the files one by one, so a large folder does not fill the memory.
+
+A folder with no `.eml` or `.emlx` file is refused with an error, and so is a folder with more than
+500,000 of them. Split a larger folder into several folders and open each one.
+
+## How is the imported copy built?
+
+The import writes each message into `imports/<mailbox id>.mbox` in the
+[app data folder](https://baptgb.github.io/mbox-viewer/docs/getting-started/where-your-data-lives.html). Each message starts with a standard
+`From ` envelope line:
+
+| Part of the envelope | Value |
+|---|---|
+| Sender | The address of the sender, or `MAILER-DAEMON` when the message has none |
+| Date | The `Date` header of the message, or the modification date of the file when the header is missing |
+
+The import follows the mboxrd convention: it adds a `>` in front of each body line that starts with `From `.
+The app removes that `>` again when it shows the message, so the text you read is the original
+one. The copy belongs to the app, and you never need to open or edit it.
+
+> Note: Your `.eml` and `.emlx` files are never modified. The import only reads them.
+
+## How does Mbox Viewer notice that the source changed?
+
+The app records a signature of the source when it imports it. It compares the signature of a
+`.eml` or `.emlx` file at every start, at every opening and each time you read a message. It checks
+a folder in the background after each start and each opening. A search checks the folder again at
+most once a minute.
+
+| Source | Signature |
+|---|---|
+| `.eml` or `.emlx` file | The size and the modification date of the file |
+| Folder | The number of `.eml` and `.emlx` files, their total size and the newest modification date among them |
+
+When the signature differs, the mailbox shows **File changed**. Opening the folder again imports it
+again at once. Otherwise, choose **Reindex** in the mailbox menu to import the source again and
+rebuild the index. A folder that no longer holds any mail file shows an error instead. Your tags and virtual folders stay on their
+messages, because they are tied to the Message-ID. When the file or folder is gone, the mailbox
+shows **File not found**.
+
+## What happens when I remove the mailbox?
+
+**Remove from list** deletes the index and the imported copy in `imports`. Your `.eml` and `.emlx`
+files and their folder stay on disk. Opening the same source again imports it again.
+
+## What are the limits?
+
+| Item | Limit |
+|---|---|
+| Mail files in one folder, subfolders included | 500,000 |
+| Extensions read inside a folder | `.eml` and `.emlx` |
+| Symbolic links leading out of the folder | Not followed |
+| Disk space of the imported copy | About the total size of the mail files |
+| Flags and colors set in Apple Mail | Not read |
+
+The other limits of a mailbox, such as the 64 MiB parsed per message, are listed in
+[Limits and known issues](https://baptgb.github.io/mbox-viewer/docs/about/limits.html).
+
+## Frequently asked questions
+
+### Which files can Mbox Viewer open?
+
+Mbox Viewer opens `.mbox` and `.mbx` files, single `.eml` and `.emlx` files, and folders that contain `.eml` or `.emlx` files. An `.eml` file, an `.emlx` file or a folder is first imported into an mbox copy, then indexed like any mbox file.
+
+### Does Mbox Viewer modify my .eml files?
+
+No. The app only reads the `.eml` and `.emlx` files and the folders that hold them. It writes the imported copy to the `imports` folder of its app data folder.
+
+### Why does an imported folder use disk space in the app data folder?
+
+The import is a full copy of the messages in mbox format. The app stores it as `imports/<mailbox id>.mbox`. It takes about as much space as the mail files themselves, and the search index comes on top of it. A reindex writes the new copy next to the old one, so it needs about twice the size of the source until it ends.
+
+### Which files inside a folder are imported?
+
+Every file whose name ends in `.eml` or `.emlx` is imported, in the folder and in all its subfolders. Hidden files and folders are skipped, and so are files with any other extension. The messages are added in the order of their paths.
+
+### Why is my folder refused?
+
+The folder contains no `.eml` or `.emlx` file, or it contains more than 500,000 of them. In both cases nothing is imported, and the app shows an error that names the reason.
+
+### What happens when I add messages to the folder later?
+
+The mailbox shows **File changed** once the app has checked the folder again. Mbox Viewer compares the number of mail files, their total size and the newest modification date. Choose **Reindex** to import the folder again and search the new messages.
+
+### Are symbolic links followed during an import?
+
+Not when they lead out of the folder. A symbolic link that points outside the folder you opened is not followed, so the import never reads files from elsewhere on the disk.
+
+### Do my tags survive a new import?
+
+Yes. As in an mbox file, tags and virtual folders are tied to the Message-ID of each message. A message keeps its tags when the folder is imported again.
+
+### Which date does a message without a Date header get?
+
+It gets the modification date of its file. The import writes that date in the envelope line of the message, and the index uses it for sorting and for `before:` and `after:`.
+
+### Can an AI agent search an imported folder?
+
+Yes. An imported source is a regular mailbox, so you can share it with the MCP server like any other. The agent sees it under the name shown in the sidebar.
+
+### Does Remove from list delete my .eml files?
+
+No. **Remove from list** deletes the index and the imported copy in `imports`. The `.eml` and `.emlx` files and their folder stay where they are.
 
 ---
 
@@ -787,13 +1012,13 @@ macOS protects the Documents, Desktop and Downloads folders. When an MCP client 
 URL: https://baptgb.github.io/mbox-viewer/docs/getting-started/where-your-data-lives.html
 Last updated: 2026-12-02
 
-Mbox Viewer writes its indexes, tags, virtual folders and logs to two folders. This page gives their paths on macOS and Windows and says what to back up.
+Mbox Viewer writes its indexes, imports, tags and logs to two folders. This page gives their paths on macOS and Windows and says what to back up.
 
-Mbox Viewer keeps its indexes, tags, virtual folders and settings in one app data folder, and its
-logs in one logs folder. On macOS these are `~/Library/Application Support/com.mboxviewer.viewer/`
+Mbox Viewer keeps its indexes, imported copies, tags, virtual folders and settings in one app data
+folder, and its logs in one logs folder. On macOS these are `~/Library/Application Support/com.mboxviewer.viewer/`
 and `~/Library/Logs/com.mboxviewer.viewer/`. On Windows both are under
-`%LOCALAPPDATA%\com.mboxviewer.viewer\`. Your `.mbox` files stay where you put them and are never
-modified.
+`%LOCALAPPDATA%\com.mboxviewer.viewer\`. Your `.mbox`, `.eml` and `.emlx` files stay where you put
+them and are never modified.
 
 ## Which folders does Mbox Viewer use?
 
@@ -812,13 +1037,15 @@ large and can be rebuilt on any computer.
 |---|---|---|
 | `mailboxes.json` | The list of open mailboxes with their path, size, date and status | Yes, by opening the files again |
 | `indexes/<mailbox id>/` | The search index of one mailbox and its `mailbox-meta.json` | Yes, with **Reindex** |
+| `imports/<mailbox id>.mbox` | The mbox copy of an imported `.eml` file, `.emlx` file or folder, which takes about the size of the source and twice that during a reindex | Yes, with **Reindex**, while the source exists |
+| `imports/<mailbox id>.members.json` | The list of the `.eml` files that you opened together as one mailbox | Yes, by opening the files again |
 | `annotations/<mailbox id>.json` | The tags and virtual folders of one mailbox | No |
 | `annotations/removed/` | Tags and folders of removed mailboxes, kept for a later reopening | No |
 | `settings.json` | Language, reading preferences and MCP server settings, token included | Partly |
 | `.lock` | Prevents two copies of the app from using the folder at once | Yes |
 
-The mailbox id is derived from the full path of the mbox file. That is why a file opened at a new
-location gets a new index. Its tags and folders follow it when the size and modification date
+The mailbox id is derived from the full path of the mbox file, or of the `.eml` file, `.emlx` file
+or folder that was imported. That is why a file opened at a new location gets a new index. Its tags and folders follow it when the size and modification date
 still match.
 
 On macOS, `settings.json` is readable and writable by your account only. It holds the MCP access
@@ -842,7 +1069,8 @@ Finder or File Explorer. An agent reads only what [the MCP server](https://baptg
 ## What happens to the data when I remove a mailbox?
 
 **Remove from list** in the mailbox menu deletes the index of that mailbox and removes it from
-`mailboxes.json`. The mbox file stays on disk. The tags and virtual folders move to
+`mailboxes.json`. For an imported source, it also deletes the copy in `imports`. The mbox file, or
+the `.eml` and `.emlx` files, stay on disk. The tags and virtual folders move to
 `annotations/removed/` and come back if you open a file with the same size and modification date.
 
 When a file is moved or renamed, open it at its new location. Mbox Viewer copies the tags and
@@ -872,7 +1100,7 @@ Mbox Viewer extension from Claude Desktop. Your `.mbox` files are not touched by
 
 ### Does Mbox Viewer modify my mbox files?
 
-No. The app and its MCP server open `.mbox` files read-only. Indexes, tags, virtual folders and settings are written to the app data folder instead.
+No. The app and its MCP server open `.mbox` files read-only, and the import of `.eml` and `.emlx` files only reads them. Indexes, imported copies, tags, virtual folders and settings are written to the app data folder instead.
 
 ### Where are my tags and virtual folders stored?
 
@@ -889,6 +1117,10 @@ Yes. Use **Remove from list** in the mailbox menu, which deletes the index of th
 ### Does Mbox Viewer store anything online?
 
 No. Everything stays on your computer. The app has no account, no telemetry and no update check, and it makes no network connection of its own.
+
+### Where are the imported copies of .eml files and folders stored?
+
+They are in the `imports` folder of the app data folder. Each imported source has its own `<mailbox id>.mbox` file there. **Remove from list** deletes the copy, and **Reindex** writes it again from the source. A copy takes about as much space as its source.
 
 ### Where are the log files?
 
@@ -4286,8 +4518,10 @@ every Mbox Viewer process in Activity Monitor or Task Manager, then start the ap
 ## Which files does the app open?
 
 The app opens files with the `.mbox` or `.mbx` extension. A double-click works for `.mbox` files
-on both systems because the installer associates that extension with Mbox Viewer. A file with
-another extension is refused with the message "is not an .mbox file".
+on both systems because the installer associates that extension with Mbox Viewer. The app also
+imports `.eml` and `.emlx` files and folders of them, as described in
+[Open .eml files and folders](https://baptgb.github.io/mbox-viewer/docs/getting-started/open-eml-files-and-folders.html). A file with any
+other extension is refused with a message that names the file.
 
 Thunderbird stores each folder as an mbox file without an extension, and an Apple Mail export
 contains a file named `mbox`. Copy such a file and add `.mbox` to the name of the copy. A Thunderbird
@@ -4402,6 +4636,24 @@ A new version of Mbox Viewer can also change the index format. In that case the 
 because you quit the app restarts the same way. After **Cancel indexing**, click **Reindex** when you
 want to index the file.
 
+## What about imported .eml files and folders?
+
+An `.eml` file, an `.emlx` file or a folder of them is first imported into
+`imports/<mailbox id>.mbox` in the data folder, and that copy is then indexed. The import follows
+the rules of [Open .eml files and folders](https://baptgb.github.io/mbox-viewer/docs/getting-started/open-eml-files-and-folders.html).
+
+| Symptom | Cause | What to do |
+|---|---|---|
+| A single `.eml` or `.emlx` file shows **File changed** | Its size or modification date changed. | Click **Reindex** to import it again. |
+| A folder shows **File changed** | Its number of `.eml` and `.emlx` files, their total size or the newest modification date changed. | Click **Reindex** to import the folder again. |
+| A dropped folder is refused | It holds no `.eml` or `.emlx` file. | Check the extensions of the message files, or drop the folder that contains them. |
+| A dropped folder is refused | It holds more than 500,000 mail files. | Split it into several folders and open each one. |
+| Some messages are missing | Their files are hidden, have another extension, or sit behind a symbolic link that leads out of the folder. | Copy the files into the folder under a name that ends in `.eml`. |
+| The data folder grows after an import | The imported copy takes about the size of the mail files. | **Remove from list** deletes the copy with the index. |
+
+Reindexing an imported source rereads the source and writes a new copy. Your tags and virtual
+folders stay on their messages, because they are tied to the Message-ID.
+
 ## What happens to my tags when I reindex?
 
 Your tags and virtual folders survive. They are stored in `annotations/<mailbox id>.json`, apart
@@ -4439,8 +4691,8 @@ appear in the count for these reasons:
 | A message cannot be parsed. | It is indexed with what could be read, and its subject can be "(unreadable message)". |
 | The file has no valid `From ` line at all. | The mailbox is empty and shows "This mailbox has no messages." |
 
-A file that is not an mbox file, such as a Maildir folder or a `.pst` file, gives an empty mailbox.
-Export the mail to mbox first. Gmail users can follow
+A file that is not an mbox file, such as a `.pst` file, gives an empty mailbox. A Maildir folder
+opens only when its message files end in `.eml`. Otherwise export the mail to mbox first. Gmail users can follow
 [Export your mail from Gmail](https://baptgb.github.io/mbox-viewer/docs/getting-started/export-from-gmail.html).
 
 ## What about very large messages and files?
@@ -4506,6 +4758,14 @@ Mbox Viewer counts every message it finds in the file. It skips the messages tha
 ### Does indexing modify my mbox file?
 
 No. Mbox Viewer opens the file read-only and never writes to it. The index lives in the data folder of the app.
+
+### Why does an imported folder say File changed?
+
+The folder no longer has the same number of `.eml` and `.emlx` files, the same total size or the same newest modification date. Click **Reindex** to import the folder again and rebuild its index.
+
+### Why is a folder refused when I drop it?
+
+The folder holds no `.eml` or `.emlx` file, or it holds more than 500,000 of them. Mbox Viewer reads only these two extensions inside a folder, and it skips hidden files.
 
 ---
 
@@ -5171,16 +5431,18 @@ No. Mbox Viewer adds no encryption of its own. The index and the annotations are
 URL: https://baptgb.github.io/mbox-viewer/docs/about/limits.html
 Last updated: 2026-12-02
 
-Mbox Viewer 0.4.1 parses the first 64 MiB of a message and adds up to 500,000 results to a folder. This page lists every limit and the known issues.
+Mbox Viewer 0.5.0 parses the first 64 MiB of a message and adds up to 500,000 results to a folder. This page lists every limit and the known issues.
 
-Mbox Viewer 0.4.1 opens mbox files of any size, but it bounds single messages, some bulk actions and
+Mbox Viewer 0.5.0 opens mbox files of any size, but it bounds single messages, some bulk actions and
 the answers it gives to AI agents. These bounds keep the app responsive and the memory use low. The
 tables below list each limit with its value from the source code. The last sections list the known
 issues and their workarounds.
 
 ## What can Mbox Viewer do, and what is out of scope?
 
-The app opens, searches and sorts `.mbox` and `.mbx` files. It runs on macOS 10.15 Catalina or later
+The app opens, searches and sorts `.mbox` and `.mbx` files. It also imports `.eml` and `.emlx`
+files and folders of them into an mbox copy, as described in
+[Open .eml files and folders](https://baptgb.github.io/mbox-viewer/docs/getting-started/open-eml-files-and-folders.html). It runs on macOS 10.15 Catalina or later
 and on Windows 10 and 11 in their x64 editions. The interface is available in English and French.
 
 Some features are out of scope on purpose. Mbox Viewer does not:
@@ -5188,7 +5450,7 @@ Some features are out of scope on purpose. Mbox Viewer does not:
 - send, reply to or forward mail;
 - connect to a mail server, an IMAP account or a cloud service;
 - change the `.mbox` file, which it opens read-only;
-- read Maildir folders, `.pst` files or single `.eml` files;
+- read `.pst` files, or the message files of a Maildir folder that do not end in `.eml`;
 - update an index incrementally, so a modified file is indexed again in full.
 
 ## Which limits apply to files and messages?
@@ -5196,6 +5458,8 @@ Some features are out of scope on purpose. Mbox Viewer does not:
 | Item | Limit | What happens beyond it |
 |---|---|---|
 | Size of a `.mbox` file | No fixed limit | The file is read as a stream. |
+| Mail files in one imported folder | 500,000 | The folder is refused and nothing is imported. |
+| Free disk space for an import | About the size of the source, and twice that during a reindex | The import stops with a disk error, and a reindex keeps the previous copy. |
 | Mailboxes indexed at the same time | 2 | The others wait as **Queued**. |
 | Part of a message that is parsed | 64 MiB | Only the beginning is indexed and shown. |
 | Body shown in the reading pane | 8 MiB | The body ends with `[… content truncated …]`. |
@@ -5314,7 +5578,7 @@ The changelog of Mbox Viewer is the file
 [CHANGELOG.md](https://github.com/baptgb/mbox-viewer/blob/main/CHANGELOG.md) in the GitHub
 repository. The [releases page](https://github.com/baptgb/mbox-viewer/releases) holds the
 installers of each version. This page summarises each release and explains how to follow and
-install new ones. The documentation describes version 0.4.1.
+install new ones. The documentation describes version 0.5.0.
 
 ## Where are the changelog and the downloads?
 
@@ -5327,6 +5591,7 @@ install new ones. The documentation describes version 0.4.1.
 
 | Version | Date | Main changes |
 |---|---|---|
+| 0.5.0 | 2 December 2026 | The app opens `.eml` files, Apple Mail `.emlx` files and folders of them. It imports them into an mbox copy in its data folder and indexes that copy. |
 | 0.4.1 | 2 December 2026 | The Settings dialog exports a Claude Desktop extension as a `.mcpb` bundle. Each release attaches a bundle for macOS and one for Windows. |
 | 0.4.0 | 2 December 2026 | A local MCP server lets AI agents search the mailboxes you share. It is off by default and writes every call to an audit log. |
 | 0.3.1 | 2 December 2026 | A plain click on a label, tag or folder in the sidebar shows only that item. `⌘`+click or `Ctrl`+click and `Shift`+click combine several items. |
@@ -5372,7 +5637,7 @@ The changelog is the file `CHANGELOG.md` at the root of the GitHub repository. I
 
 ### What is the latest version of Mbox Viewer?
 
-The latest version is 0.4.1. It was released on 2 December 2026. It adds the export of a Claude Desktop extension as a `.mcpb` bundle, and this documentation describes that version.
+The latest version is 0.5.0. It was released on 2 December 2026. It opens `.eml` files, Apple Mail `.emlx` files and folders of them, and this documentation describes that version.
 
 ### Does Mbox Viewer tell me when an update is available?
 
@@ -5393,6 +5658,10 @@ The new version changed the format of the index. The app then shows **Index need
 ### Do I need to export the Claude Desktop extension again after an update?
 
 Yes. The `.mcpb` bundle holds a copy of the app executable, so export it again from **Settings › MCP server (AI agents)** and open the new file. If Claude Desktop asks for the token, click **Copy token** in Mbox Viewer and paste it.
+
+### Which version added support for .eml files and folders?
+
+Version 0.5.0 added it. Mbox Viewer now imports a single `.eml` or `.emlx` file or a whole folder of them into an mbox copy. It then indexes that copy like any mbox file.
 
 ### Which version added the MCP server for AI agents?
 

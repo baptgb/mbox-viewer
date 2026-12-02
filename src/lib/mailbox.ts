@@ -1,5 +1,5 @@
 import type { MailboxInfo, StatusReason } from "../api/types";
-import { t } from "../i18n";
+import { t, tn } from "../i18n";
 
 type WithReason = Pick<MailboxInfo, "status" | "status_reason" | "status_message">;
 
@@ -29,4 +29,12 @@ export function indexNeedsRebuild(m: WithReason): boolean {
  */
 export function needsAutoRebuild(m: WithReason): boolean {
   return m.status === "stale" && m.status_reason !== null && AUTO_REBUILD.has(m.status_reason);
+}
+
+/**
+ * Name shown for a mailbox: a selection of message files carries its number of files, so that it
+ * is not confused with the whole folder, which has the same name.
+ */
+export function mailboxLabel(m: Pick<MailboxInfo, "name" | "selected_files">): string {
+  return m.selected_files != null ? tn("sidebar.selection", m.selected_files, { name: m.name }) : m.name;
 }

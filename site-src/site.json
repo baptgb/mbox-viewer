@@ -9,8 +9,8 @@
     "fr": "Mbox Viewer affichant une boîte de réception avec un message ouvert"
   },
   "llms": {
-    "summary": "Mbox Viewer is a free, open source desktop app for macOS and Windows that opens, searches and sorts mbox files on your computer. It never modifies the mbox file, sends nothing over the Internet and includes a local MCP server that AI agents can use.",
-    "details": "The documentation below covers installation, opening archives from Gmail Takeout, Thunderbird and Apple Mail, the search operators, tags and virtual folders, the reading pane, the MCP server for AI agents, settings and troubleshooting. Each page ends with a list of frequently asked questions. A French version of every page lives under /fr/docs/."
+    "summary": "Mbox Viewer is a free, open source desktop app for macOS and Windows that opens, searches and sorts mbox files on your computer. It also imports .eml files, Apple Mail .emlx files and folders of them into an mbox copy. It never modifies your mail files, sends nothing over the Internet and includes a local MCP server that AI agents can use.",
+    "details": "The documentation below covers installation, opening archives from Gmail Takeout, Thunderbird and Apple Mail, opening .eml files and folders, the search operators, tags and virtual folders, the reading pane, the MCP server for AI agents, settings and troubleshooting. Each page ends with a list of frequently asked questions. A French version of every page lives under /fr/docs/."
   },
   "strings": {
     "en": {

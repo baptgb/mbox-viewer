@@ -650,6 +650,52 @@ function seedsForArchive(): Seed[] {
   return out;
 }
 
+/** Messages saved as .eml files (no Gmail label: an imported message carries none). */
+const FOLDER_SEEDS: ReadonlyArray<Omit<Seed, "labels" | "to">> = [
+  {
+    thread: "lease",
+    from: a("Harbor Lettings", "lettings@harbor.example"),
+    subject: "Signed lease agreement",
+    hoursAgo: 24 * 400,
+    text: "Please find the signed lease attached.\n\nKind regards,\nHarbor Lettings",
+    attachments: [{ filename: "lease.pdf", mime: PDF, size: 182_000 }],
+  },
+  { thread: "lease", from: ME, subject: "Re: Signed lease agreement", hoursAgo: 24 * 399, text: "Received, thank you." },
+  {
+    thread: "insurance",
+    from: a("Northwind Insurance", "contracts@northwind.example"),
+    subject: "Your home insurance certificate",
+    hoursAgo: 24 * 380,
+    text: "Your certificate for the new address is attached.",
+    attachments: [{ filename: "certificate.pdf", mime: PDF, size: 64_000 }],
+  },
+  {
+    thread: "movers",
+    from: a("Swift Movers", "booking@swiftmovers.example"),
+    subject: "Moving day confirmed: 14 March",
+    hoursAgo: 24 * 370,
+    text: "The team arrives at 8 am. Please keep the hallway clear.",
+  },
+  {
+    thread: "deposit",
+    from: a("Harbor Lettings", "lettings@harbor.example"),
+    subject: "Deposit protection reference",
+    hoursAgo: 24 * 360,
+    text: "Your deposit is protected under reference HL-20931.",
+  },
+  {
+    thread: "broadband",
+    from: a("Fibrelink", "welcome@fibrelink.example"),
+    subject: "Broadband installation booked",
+    hoursAgo: 24 * 350,
+    text: "An engineer will visit between 1 pm and 5 pm.",
+  },
+];
+
+function seedsForFolder(count: number): Seed[] {
+  return FOLDER_SEEDS.slice(0, Math.max(1, count)).map((s) => ({ ...s, to: [s.from === ME ? LIAM : ME], labels: [] }));
+}
+
 function rfc2822(d: Date): string {
   return d.toUTCString().replace("GMT", "+0000");
 }
@@ -743,5 +789,12 @@ export function buildArchiveMessages(now: number): MockMessage[] {
   return build(seedsForArchive(), "archives.example", now);
 }
 
+/** Messages imported from .eml / .emlx files: `count` messages (at least 1, at most the demo set). */
+export function buildFolderMessages(now: number, count: number = FOLDER_SEEDS.length): MockMessage[] {
+  return build(seedsForFolder(count), "home.example", now);
+}
+
 export const MAIN_MAILBOX_PATH = "/Users/emma/Takeout/Mail/All mail.mbox";
 export const ARCHIVE_MAILBOX_PATH = "/Users/emma/Archives/Projects 2019.mbox";
+/** Folder "chosen" by `pickFolder`: .eml files saved from a mail client. */
+export const FOLDER_MAILBOX_PATH = "/Users/emma/Documents/Exported messages";

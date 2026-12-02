@@ -212,6 +212,7 @@
         <li><a href="../../../fr/docs/getting-started/export-from-gmail.html">Exporter vos e-mails Gmail avec Google Takeout</a></li>
         <li><a href="../../../fr/docs/getting-started/export-from-thunderbird.html">Exporter depuis Thunderbird</a></li>
         <li><a href="../../../fr/docs/getting-started/export-from-apple-mail.html">Exporter depuis Apple Mail</a></li>
+        <li><a href="../../../fr/docs/getting-started/open-eml-files-and-folders.html">Ouvrir des fichiers .eml et des dossiers</a></li>
         <li><a href="../../../fr/docs/getting-started/where-your-data-lives.html">Où sont stockées vos données</a></li>
       </ul>
     </div>
@@ -384,8 +385,10 @@ dans le Moniteur d&#39;activité ou le Gestionnaire des tâches, puis relancez l
 <h2 id="quels-fichiers-l-application-ouvre-t-elle">Quels fichiers l&#39;application ouvre-t-elle ?</h2>
 <p>L&#39;application ouvre les fichiers dont l&#39;extension est <code>.mbox</code> ou <code>.mbx</code>. Le double-clic marche
 pour les fichiers <code>.mbox</code> sur les deux systèmes, car l&#39;installateur associe cette extension à Mbox
-Viewer. Un fichier avec une autre extension est refusé avec le message « n&#39;est pas un fichier
-.mbox ».</p>
+Viewer. L&#39;application importe aussi les fichiers <code>.eml</code> et <code>.emlx</code> et les dossiers qui en
+contiennent, comme l&#39;explique la page
+<a href="../../../fr/docs/getting-started/open-eml-files-and-folders.html">Ouvrir des fichiers .eml et des dossiers</a>. Un
+fichier d&#39;une autre extension est refusé avec un message qui donne son nom.</p>
 <p>Thunderbird stocke chaque dossier dans un fichier mbox sans extension, et un export d&#39;Apple Mail
 contient un fichier nommé <code>mbox</code>. Copiez ce fichier et ajoutez <code>.mbox</code> au nom de la copie. Le
 fichier <code>Inbox</code> de Thunderbird devient ainsi <code>Inbox.mbox</code>. La page
@@ -492,7 +495,7 @@ corrections ci-dessus n&#39;ont rien donné, ouvrez un ticket comme l&#39;expliq
       <li><a href="https://github.com/baptgb/mbox-viewer/blob/main/LICENSE">Licence MIT</a></li>
       <li><a href="../../../docs/troubleshooting/app-does-not-open.html" hreflang="en" lang="en">English version</a></li>
     </ul>
-    <p>Mbox Viewer <span data-version>0.4.1</span> est gratuit et open source.</p>
+    <p>Mbox Viewer <span data-version>0.5.0</span> est gratuit et open source.</p>
   </div>
 </footer>
 <script src="../../../docs/docs.js" defer></script>

@@ -866,7 +866,62 @@ def takeout_sample() -> None:
     write("gmail-takeout-sample.mbox", "".join(b.messages))
 
 
+def eml_fixtures() -> None:
+    """Message files for the import of `.eml` / `.emlx` sources (`src-tauri/src/import/`)."""
+    os.makedirs(os.path.join(HERE, "eml"), exist_ok=True)
+    write(
+        "eml/simple.eml",
+        """From: Alice Martin <alice@example.com>
+To: Sam Owner <sam.owner@example.net>
+Subject: Simple message
+Date: Tue, 02 Jan 2024 10:00:00 +0100
+Message-ID: <simple-1@example.com>
+Content-Type: text/plain; charset=utf-8
+
+Hello Sam,
+
+From the start, this line begins with From.
+>From a quoted line, escaped once in mboxrd.
+
+From bob@example.com Mon Jan  1 10:00:00 2024
+The line above looks like an envelope after a blank line.
+""",
+    )
+    write(
+        "eml/crlf-bom.eml",
+        b"\xef\xbb\xbf"
+        + """Return-Path: <bounce@lists.example>
+From: Bob Dupont <bob@example.com>
+To: sam.owner@example.net
+Subject: CRLF with a BOM
+Date: Wed, 03 Jan 2024 08:30:00 +0000
+Message-ID: <crlf-bom-1@example.com>
+
+First line of the body.
+Second line of the body.
+""".replace("\n", "\r\n").encode("utf-8"),
+    )
+    message = """From: Claire Lefevre <claire@example.org>
+To: sam.owner@example.net
+Subject: Apple Mail message
+Date: Thu, 04 Jan 2024 18:45:00 +0100
+Message-ID: <emlx-1@example.org>
+
+Sent from Apple Mail, stored as an emlx file.
+""".encode("utf-8")
+    plist = (
+        b'<?xml version="1.0" encoding="UTF-8"?>\n'
+        b'<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" '
+        b'"http://www.apple.com/DTDs/PropertyList-1.0.dtd">\n'
+        b'<plist version="1.0">\n<dict>\n\t<key>flags</key>\n\t<integer>8590195713</integer>\n'
+        b"</dict>\n</plist>\n"
+    )
+    write("eml/apple.emlx", str(len(message)).encode("ascii") + b"        \n" + message + plist)
+    write("eml/not-mail.eml", "These are plain notes, not an email.\nSecond line.\n")
+
+
 if __name__ == "__main__":
     simple_fixtures()
     takeout_sample()
+    eml_fixtures()
     print("fixtures generated in", HERE)

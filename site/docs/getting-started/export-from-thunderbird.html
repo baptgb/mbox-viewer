@@ -164,6 +164,14 @@
     },
     {
       "@type": "Question",
+      "name": "Can I open messages that Thunderbird saved as .eml files?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Yes. Select the messages in Thunderbird, choose File › Save As › File and save them into an empty folder. Drop that folder onto Mbox Viewer, which imports every .eml file into one mailbox."
+      }
+    },
+    {
+      "@type": "Question",
       "name": "Do I need an add-on to export from Thunderbird?",
       "acceptedAnswer": {
         "@type": "Answer",
@@ -212,6 +220,7 @@
         <li><a href="../../docs/getting-started/export-from-gmail.html">Export your mail from Gmail with Takeout</a></li>
         <li><a href="../../docs/getting-started/export-from-thunderbird.html" aria-current="page">Export from Thunderbird</a></li>
         <li><a href="../../docs/getting-started/export-from-apple-mail.html">Export from Apple Mail</a></li>
+        <li><a href="../../docs/getting-started/open-eml-files-and-folders.html">Open .eml files and folders</a></li>
         <li><a href="../../docs/getting-started/where-your-data-lives.html">Where your data lives</a></li>
       </ul>
     </div>
@@ -288,7 +297,7 @@
       <h1>Export from Thunderbird</h1>
       <nav class="doc-toc" aria-labelledby="toc-title">
         <p class="doc-toc-title" id="toc-title">On this page</p>
-        <ol><li><a href="#where-is-the-thunderbird-profile">Where is the Thunderbird profile?</a></li><li><a href="#which-file-holds-which-folder">Which file holds which folder?</a></li><li><a href="#how-do-i-copy-and-rename-the-file">How do I copy and rename the file?</a></li><li><a href="#what-does-mbox-viewer-do-with-thunderbird-files">What does Mbox Viewer do with Thunderbird files?</a></li><li><a href="#what-if-the-account-uses-maildir">What if the account uses maildir?</a></li><li><a href="#faq">Frequently asked questions</a></li><li><a href="#related">Related pages</a></li></ol>
+        <ol><li><a href="#where-is-the-thunderbird-profile">Where is the Thunderbird profile?</a></li><li><a href="#which-file-holds-which-folder">Which file holds which folder?</a></li><li><a href="#how-do-i-copy-and-rename-the-file">How do I copy and rename the file?</a></li><li><a href="#what-does-mbox-viewer-do-with-thunderbird-files">What does Mbox Viewer do with Thunderbird files?</a></li><li><a href="#can-i-open-single-messages-saved-as-eml-files">Can I open single messages saved as .eml files?</a></li><li><a href="#what-if-the-account-uses-maildir">What if the account uses maildir?</a></li><li><a href="#faq">Frequently asked questions</a></li><li><a href="#related">Related pages</a></li></ol>
       </nav>
       <div class="doc-content">
 <p>Thunderbird already stores each mail folder as an mbox file in your profile. Quit Thunderbird,
@@ -392,11 +401,27 @@ folder. Always rename the copy.</p>
 </div>
 <p>A Thunderbird file carries no Gmail labels, so <code>label:</code> finds nothing in it. Use tags and virtual
 folders to classify its messages instead.</p>
+<h2 id="can-i-open-single-messages-saved-as-eml-files">Can I open single messages saved as .eml files?</h2>
+<p>Yes. Thunderbird saves a message as an <code>.eml</code> file with <strong>File › Save As › File</strong>. When several
+messages are selected, it saves one <code>.eml</code> file per message into the folder you choose.</p>
+<ol>
+<li>Select the messages in Thunderbird.</li>
+<li>Choose <strong>File › Save As › File</strong> and pick an empty folder such as <code>Documents/Invoices</code>.</li>
+<li>Drop that folder onto the Mbox Viewer window.</li>
+</ol>
+<p>Mbox Viewer imports every <code>.eml</code> file of the folder into one mailbox named after the folder. The
+details of the import are in <a href="../../docs/getting-started/open-eml-files-and-folders.html">Open .eml files and folders</a>.</p>
 <h2 id="what-if-the-account-uses-maildir">What if the account uses maildir?</h2>
 <p>A Thunderbird account can store each message in its own file (&quot;File per message (maildir)&quot;). Such
-a profile has a directory per folder instead of an mbox file, and Mbox Viewer cannot open it.
-Export the folder with the ImportExportTools NG add-on, which writes a regular mbox file, or move
-the messages into a Local Folders folder that uses the default mbox storage.</p>
+a profile has a directory per folder instead of an mbox file. Mbox Viewer imports a folder only for
+its files whose name ends in <code>.eml</code> or <code>.emlx</code>, and skips every other file.</p>
+<ul>
+<li>If the message files of the maildir folder end in <code>.eml</code>, copy the folder out of the profile and
+drop the copy onto Mbox Viewer.</li>
+<li>Otherwise, export the folder with the ImportExportTools NG add-on. It writes a regular mbox file,
+or one <code>.eml</code> file per message into a folder that Mbox Viewer can import.</li>
+</ul>
+<p>You can also move the messages into a Local Folders folder that uses the default mbox storage.</p>
       </div>
     <section class="doc-faq" aria-labelledby="faq">
       <h2 id="faq">Frequently asked questions</h2>
@@ -434,6 +459,10 @@ the messages into a Local Folders folder that uses the default mbox storage.</p>
         <div class="faq-answer"><p>Yes. Quit Thunderbird so that no write happens while the file is copied. A file copied in the middle of a write can end with a partial message.</p></div>
       </details>
       <details>
+        <summary>Can I open messages that Thunderbird saved as .eml files?</summary>
+        <div class="faq-answer"><p>Yes. Select the messages in Thunderbird, choose <strong>File › Save As › File</strong> and save them into an empty folder. Drop that folder onto Mbox Viewer, which imports every <code>.eml</code> file into one mailbox.</p></div>
+      </details>
+      <details>
         <summary>Do I need an add-on to export from Thunderbird?</summary>
         <div class="faq-answer"><p>No. Copying the folder file is enough. The ImportExportTools NG add-on can also export a folder as an mbox file if you prefer a menu command.</p></div>
       </details>
@@ -443,8 +472,9 @@ the messages into a Local Folders folder that uses the default mbox storage.</p>
       <h2 id="related">Related pages</h2>
       <ul>
         <li><a href="../../docs/getting-started/open-your-first-mbox.html">Open your first mbox</a><span>Open an .mbox file in Mbox Viewer, follow the one-time indexing, and learn what the sidebar shows when the mailbox is ready to search.</span></li>
-        <li><a href="../../docs/getting-started/export-from-apple-mail.html">Export from Apple Mail</a><span>Export a mailbox from Apple Mail with Mailbox › Export Mailbox…, take the mbox file out of the exported folder, rename it and open it in Mbox Viewer.</span></li>
-        <li><a href="../../docs/getting-started/where-your-data-lives.html">Where your data lives</a><span>Mbox Viewer writes its indexes, tags, virtual folders and logs to two folders. This page gives their paths on macOS and Windows and says what to back up.</span></li>
+        <li><a href="../../docs/getting-started/open-eml-files-and-folders.html">Open .eml files and folders</a><span>Open a single .eml or Apple Mail .emlx file, or a whole folder of them. Mbox Viewer imports the messages into an mbox copy and indexes it.</span></li>
+        <li><a href="../../docs/getting-started/export-from-apple-mail.html">Export from Apple Mail</a><span>Export a mailbox from Apple Mail and open its mbox file in Mbox Viewer, or open the .emlx files that Mail keeps for each message directly.</span></li>
+        <li><a href="../../docs/getting-started/where-your-data-lives.html">Where your data lives</a><span>Mbox Viewer writes its indexes, imports, tags and logs to two folders. This page gives their paths on macOS and Windows and says what to back up.</span></li>
       </ul>
     </section>
     <footer class="doc-meta">
@@ -464,7 +494,7 @@ the messages into a Local Folders folder that uses the default mbox storage.</p>
       <li><a href="https://github.com/baptgb/mbox-viewer/blob/main/LICENSE">MIT license</a></li>
       <li><a href="../../fr/docs/getting-started/export-from-thunderbird.html" hreflang="fr" lang="fr">Version française</a></li>
     </ul>
-    <p>Mbox Viewer <span data-version>0.4.1</span> is free and open source.</p>
+    <p>Mbox Viewer <span data-version>0.5.0</span> is free and open source.</p>
   </div>
 </footer>
 <script src="../../docs/docs.js" defer></script>

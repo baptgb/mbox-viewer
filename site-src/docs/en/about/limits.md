@@ -1,6 +1,6 @@
 ---
 title: Limits and known issues
-description: Mbox Viewer 0.4.1 parses the first 64 MiB of a message and adds up to 500,000 results to a folder. This page lists every limit and the known issues.
+description: Mbox Viewer 0.5.0 parses the first 64 MiB of a message and adds up to 500,000 results to a folder. This page lists every limit and the known issues.
 section: about
 order: 2
 updated: 2026-12-02
@@ -50,14 +50,16 @@ faq:
       app once.
 ---
 
-Mbox Viewer 0.4.1 opens mbox files of any size, but it bounds single messages, some bulk actions and
+Mbox Viewer 0.5.0 opens mbox files of any size, but it bounds single messages, some bulk actions and
 the answers it gives to AI agents. These bounds keep the app responsive and the memory use low. The
 tables below list each limit with its value from the source code. The last sections list the known
 issues and their workarounds.
 
 ## What can Mbox Viewer do, and what is out of scope?
 
-The app opens, searches and sorts `.mbox` and `.mbx` files. It runs on macOS 10.15 Catalina or later
+The app opens, searches and sorts `.mbox` and `.mbx` files. It also imports `.eml` and `.emlx`
+files and folders of them into an mbox copy, as described in
+[Open .eml files and folders](/docs/getting-started/open-eml-files-and-folders). It runs on macOS 10.15 Catalina or later
 and on Windows 10 and 11 in their x64 editions. The interface is available in English and French.
 
 Some features are out of scope on purpose. Mbox Viewer does not:
@@ -65,7 +67,7 @@ Some features are out of scope on purpose. Mbox Viewer does not:
 - send, reply to or forward mail;
 - connect to a mail server, an IMAP account or a cloud service;
 - change the `.mbox` file, which it opens read-only;
-- read Maildir folders, `.pst` files or single `.eml` files;
+- read `.pst` files, or the message files of a Maildir folder that do not end in `.eml`;
 - update an index incrementally, so a modified file is indexed again in full.
 
 ## Which limits apply to files and messages?
@@ -73,6 +75,8 @@ Some features are out of scope on purpose. Mbox Viewer does not:
 | Item | Limit | What happens beyond it |
 |---|---|---|
 | Size of a `.mbox` file | No fixed limit | The file is read as a stream. |
+| Mail files in one imported folder | 500,000 | The folder is refused and nothing is imported. |
+| Free disk space for an import | About the size of the source, and twice that during a reindex | The import stops with a disk error, and a reindex keeps the previous copy. |
 | Mailboxes indexed at the same time | 2 | The others wait as **Queued**. |
 | Part of a message that is parsed | 64 MiB | Only the beginning is indexed and shown. |
 | Body shown in the reading pane | 8 MiB | The body ends with `[… content truncated …]`. |

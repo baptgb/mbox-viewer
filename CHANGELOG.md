@@ -1,5 +1,59 @@
 # Changelog
 
+## 0.5.0 (2026-12-02)
+
+### New
+
+- **Open .eml files**: a single `.eml` file (one message in the standard email format, without an
+  mbox envelope) opens as a mailbox named after the file. Several `.eml` files picked or dropped
+  together become one mailbox named after their common parent folder. The sidebar shows the number
+  of files next to that name, for example "archive (3 files)", so it is not confused with the whole
+  folder. Files whose only common folder is the root of a disk, or that sit on different Windows
+  drives, are refused with an error that asks for files from a single folder. A folder dropped
+  together with the files opens as its own mailbox, even when its name ends in `.eml`.
+- **Open Apple Mail .emlx files**: a single `.emlx` file opens the same way. The app reads the byte
+  count on the first line and the message that follows, and ignores the property list at the end
+  (flags and colors set in Mail are not read). When the byte count is wrong, the message ends where
+  the property list starts and the file is counted as an error. A count of zero is refused.
+- **Open a folder**: click **Open a folder of .eml files** (welcome screen, or the arrow next to
+  **Open**), choose **File › Open Folder…** (`⌘⇧O` / `Ctrl+Shift+O`) or drop a folder onto the
+  window. Every `.eml` and `.emlx` file inside it, subfolders included, opens in the order of
+  their paths as one mailbox named after the folder. Hidden
+  files and folders are skipped, including folders hidden by macOS such as `~/Library`, so opening
+  the home folder does not import the Apple Mail store. Files with other extensions are skipped
+  too. A symbolic link that leads out of the folder is not followed. A subfolder that cannot be
+  read counts as an error instead of disappearing silently. A folder with no mail file is refused
+  with an error. A folder with more than 500,000 mail files ends in an error and nothing is
+  imported. Files are read one at a time, so a large folder is never held in memory. The folder is
+  listed inside the indexing job, so the progress bar and **Cancel** work from the start, and the
+  app starts without walking the folders it already knows.
+- **Open an Apple Mail export directly**: dropping the `Name.mbox` folder written by **Mailbox ›
+  Export Mailbox…** opens the `mbox` file inside it, and the mailbox is named after the folder.
+- **Same features as an mbox file**: search, tags, virtual folders and the MCP server work on these
+  mailboxes unchanged.
+
+### Good to know
+
+- **The source is imported**: the app writes the messages into an mbox file of its own,
+  `imports/<mailbox id>.mbox` in its data folder, then indexes that copy. Each message gets a
+  standard `From ` envelope line with the sender (or `MAILER-DAEMON` when there is none) and the
+  `Date` header (or the modification date of the file when the header is missing). Body lines
+  that start with `From ` are escaped with `>` following the mboxrd convention. The copy takes
+  about as much disk space as the mail files, and twice that while a reindex writes the new copy.
+  The `.eml` and `.emlx` files are only read. **Cancel**, **Remove from list** and **Reindex** stop
+  the import within a fraction of a second, even in the middle of a very large file, whose progress
+  is shown as it is copied.
+- **Changes to the source**: the mailbox shows **File changed** when an `.eml` or `.emlx` file
+  changes size or modification date, checked like an mbox file at startup, on opening and each
+  time a message is read. A folder is checked in the background after startup and after opening,
+  and again by a search at most once a minute: it shows **File changed** when its number of mail
+  files, their total size or the newest modification date changes, and an error when no mail file
+  is left or when it grows past 500,000 files. Opening a changed folder again imports it again.
+  **Reindex** imports the source again. Tags and virtual folders stay on their messages because
+  they are tied to the Message-ID.
+- **Remove from list** deletes the imported copy along with the index. The source files stay where
+  they are.
+
 ## 0.4.1 (2026-12-02)
 
 ### New

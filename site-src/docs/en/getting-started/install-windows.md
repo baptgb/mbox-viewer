@@ -103,7 +103,8 @@ Get-FileHash -Algorithm SHA256 "$env:USERPROFILE\Downloads\Mbox Viewer_*_x64-set
 
 The installer associates `.mbox` files with Mbox Viewer, so a double-click on one opens it. The
 app accepts `.mbox` and `.mbx` files from **File › Open…** (`Ctrl+O`), from the **Open** button
-and by drag and drop. Windows hides file extensions by default. If a Thunderbird or Apple Mail
+and by drag and drop. It also imports the `.eml` files you open or drop the same way, and the folders you drop onto the
+window. Windows hides file extensions by default. If a Thunderbird or Apple Mail
 export has no extension, show the extensions in File Explorer before you rename the file.
 [Open your first mbox](/docs/getting-started/open-your-first-mbox) covers each way to open a file.
 

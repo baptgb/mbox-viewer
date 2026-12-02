@@ -107,7 +107,9 @@ Get-FileHash -Algorithm SHA256 "$env:USERPROFILE\Downloads\Mbox Viewer_*_x64-set
 
 L'installateur associe les fichiers `.mbox` à Mbox Viewer, et un double-clic sur l'un d'eux
 l'ouvre donc dans l'application. Mbox Viewer accepte les fichiers `.mbox` et `.mbx` depuis
-**Fichier › Ouvrir…** (`Ctrl+O`), depuis le bouton **Ouvrir** et par glisser-déposer.
+**Fichier › Ouvrir…** (`Ctrl+O`), depuis le bouton **Ouvrir** et par glisser-déposer. Il importe
+aussi les fichiers `.eml` que vous ouvrez ou déposez de la même façon, et les dossiers que vous
+déposez sur la fenêtre.
 
 Windows masque les extensions de fichier par défaut. Si un export de Thunderbird ou d'Apple Mail
 n'a pas d'extension, affichez les extensions dans l'Explorateur de fichiers avant de renommer le

@@ -6,6 +6,7 @@ order: 2
 updated: 2026-12-02
 related:
   - getting-started/open-your-first-mbox
+  - getting-started/open-eml-files-and-folders
   - troubleshooting/search-finds-nothing
   - about/limits
   - sort-and-classify/tags
@@ -56,6 +57,15 @@ faq:
     a: >-
       No. Mbox Viewer opens the file read-only and never writes to it. The index lives in the data
       folder of the app.
+  - q: Why does an imported folder say File changed?
+    a: >-
+      The folder no longer has the same number of `.eml` and `.emlx` files, the same total size or
+      the same newest modification date. Click **Reindex** to import the folder again and rebuild
+      its index.
+  - q: Why is a folder refused when I drop it?
+    a: >-
+      The folder holds no `.eml` or `.emlx` file, or it holds more than 500,000 of them. Mbox Viewer
+      reads only these two extensions inside a folder, and it skips hidden files.
 ---
 
 Mbox Viewer reads an `.mbox` file once and builds a search index in its data folder. While it
@@ -99,6 +109,24 @@ A new version of Mbox Viewer can also change the index format. In that case the 
 because you quit the app restarts the same way. After **Cancel indexing**, click **Reindex** when you
 want to index the file.
 
+## What about imported .eml files and folders?
+
+An `.eml` file, an `.emlx` file or a folder of them is first imported into
+`imports/<mailbox id>.mbox` in the data folder, and that copy is then indexed. The import follows
+the rules of [Open .eml files and folders](/docs/getting-started/open-eml-files-and-folders).
+
+| Symptom | Cause | What to do |
+|---|---|---|
+| A single `.eml` or `.emlx` file shows **File changed** | Its size or modification date changed. | Click **Reindex** to import it again. |
+| A folder shows **File changed** | Its number of `.eml` and `.emlx` files, their total size or the newest modification date changed. | Click **Reindex** to import the folder again. |
+| A dropped folder is refused | It holds no `.eml` or `.emlx` file. | Check the extensions of the message files, or drop the folder that contains them. |
+| A dropped folder is refused | It holds more than 500,000 mail files. | Split it into several folders and open each one. |
+| Some messages are missing | Their files are hidden, have another extension, or sit behind a symbolic link that leads out of the folder. | Copy the files into the folder under a name that ends in `.eml`. |
+| The data folder grows after an import | The imported copy takes about the size of the mail files. | **Remove from list** deletes the copy with the index. |
+
+Reindexing an imported source rereads the source and writes a new copy. Your tags and virtual
+folders stay on their messages, because they are tied to the Message-ID.
+
 ## What happens to my tags when I reindex?
 
 Your tags and virtual folders survive. They are stored in `annotations/<mailbox id>.json`, apart
@@ -136,8 +164,8 @@ appear in the count for these reasons:
 | A message cannot be parsed. | It is indexed with what could be read, and its subject can be "(unreadable message)". |
 | The file has no valid `From ` line at all. | The mailbox is empty and shows "This mailbox has no messages." |
 
-A file that is not an mbox file, such as a Maildir folder or a `.pst` file, gives an empty mailbox.
-Export the mail to mbox first. Gmail users can follow
+A file that is not an mbox file, such as a `.pst` file, gives an empty mailbox. A Maildir folder
+opens only when its message files end in `.eml`. Otherwise export the mail to mbox first. Gmail users can follow
 [Export your mail from Gmail](/docs/getting-started/export-from-gmail).
 
 ## What about very large messages and files?

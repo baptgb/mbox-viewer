@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import type { MailboxInfo, StatusReason } from "../api/types";
 import { setLang } from "../i18n";
-import { indexNeedsRebuild, needsAutoRebuild, statusText } from "./mailbox";
+import { indexNeedsRebuild, mailboxLabel, needsAutoRebuild, statusText } from "./mailbox";
 
 type M = Pick<MailboxInfo, "status" | "status_reason" | "status_message">;
 const mb = (status: MailboxInfo["status"], status_reason: StatusReason | null, status_message: string | null = null): M => ({
@@ -51,5 +51,26 @@ describe("mailbox status reason", () => {
     expect(indexNeedsRebuild(mb("stale", "modified"))).toBe(false);
     expect(indexNeedsRebuild(mb("stale", null))).toBe(false);
     expect(indexNeedsRebuild(mb("error", "incomplete"))).toBe(false);
+  });
+});
+
+describe("folder sources", () => {
+  afterEach(() => setLang("en"));
+
+  it("translates the reasons of a folder that can no longer be imported", () => {
+    setLang("en");
+    expect(statusText(mb("error", "no_mail_files"))).toMatch(/no longer contains any \.eml/);
+    expect(statusText(mb("error", "too_many_files"))).toMatch(/more mail files than the app can import/);
+    setLang("fr");
+    expect(statusText(mb("error", "no_mail_files"))).toMatch(/ne contient plus aucun fichier/);
+  });
+
+  it("tells a selection of files apart from the whole folder", () => {
+    setLang("en");
+    expect(mailboxLabel({ name: "archive", selected_files: null })).toBe("archive");
+    expect(mailboxLabel({ name: "archive", selected_files: 3 })).toBe("archive (3 files)");
+    expect(mailboxLabel({ name: "archive", selected_files: 1 })).toBe("archive (1 file)");
+    setLang("fr");
+    expect(mailboxLabel({ name: "archive", selected_files: 3 })).toBe("archive (3 fichiers)");
   });
 });

@@ -8,6 +8,7 @@ related:
   - getting-started/export-from-gmail
   - getting-started/export-from-thunderbird
   - getting-started/export-from-apple-mail
+  - getting-started/open-eml-files-and-folders
   - search/search-basics
   - reading/reading-pane
 screenshots:
@@ -28,8 +29,9 @@ screenshots:
 faq:
   - q: Which file types can Mbox Viewer open?
     a: >-
-      Mbox Viewer opens files whose name ends in `.mbox` or `.mbx`. A file with another extension,
-      or none, is refused with the message "is not an .mbox file", so rename it first.
+      Mbox Viewer opens `.mbox` and `.mbx` files directly. It also imports single `.eml` and
+      `.emlx` files and folders of them into an mbox copy. A file with another extension, or none,
+      is refused, so rename an mbox file without an extension before you open it.
   - q: How long does indexing take?
     a: >-
       Indexing reads the whole file once, so the time grows with the size of the archive. The design target is at least 50 MB per second on an Apple Silicon Mac, which means about 30 seconds for 1 GB. The
@@ -89,17 +91,26 @@ clients can produce one:
 The app opens files whose name ends in `.mbox` or `.mbx`. Thunderbird and Apple Mail produce files
 without an extension, so rename the copy before you open it.
 
+Single messages saved as `.eml` files, Apple Mail `.emlx` files and whole folders of them open too.
+Mbox Viewer imports them into an mbox copy first, as explained in
+[Open .eml files and folders](/docs/getting-started/open-eml-files-and-folders).
+
 ## How do I open the file?
 
 Any of these methods works, and the open dialog accepts several files at once:
 
 | Method | What to do |
 |---|---|
-| Welcome screen | Click **Open an .mbox file**, or drop the file onto the window |
+| Welcome screen | Click **Open mbox or eml file(s)**, or drop the file onto the window |
 | Top bar | Click **Open** |
 | Sidebar | Click **+** next to **Mailboxes** |
 | Menu | Choose **File › Open…** (`⌘O` on macOS, `Ctrl+O` on Windows) |
 | Finder or File Explorer | Double-click a `.mbox` file |
+
+To open a folder of `.eml` or `.emlx` files, click **Open a folder of .eml files** on the welcome
+screen or in the menu of the arrow next to **Open**. You can also choose **File › Open Folder…**
+(`⌘⇧O` on macOS, `Ctrl+Shift+O` on Windows) or drop the folder onto the window. Several `.eml`
+files selected or dropped together become one mailbox.
 
 The welcome screen also lists up to 8 files under **Recently opened**. A click on one opens it
 again.
@@ -160,7 +171,9 @@ A mailbox can show one of these statuses in the sidebar:
 
 | Item | Limit |
 |---|---|
-| Accepted extensions | `.mbox` and `.mbx` |
+| Extensions opened directly | `.mbox` and `.mbx` |
+| Extensions imported into an mbox copy | `.eml` and `.emlx`, alone or in a folder |
+| Mail files in one imported folder | 500,000 |
 | Files associated with the app | `.mbox` |
 | Part of a message that is parsed | First 64 MiB |
 | Attachments listed in a very large message | Up to 256 MiB into the message |

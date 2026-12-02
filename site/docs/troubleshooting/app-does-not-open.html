@@ -212,6 +212,7 @@
         <li><a href="../../docs/getting-started/export-from-gmail.html">Export your mail from Gmail with Takeout</a></li>
         <li><a href="../../docs/getting-started/export-from-thunderbird.html">Export from Thunderbird</a></li>
         <li><a href="../../docs/getting-started/export-from-apple-mail.html">Export from Apple Mail</a></li>
+        <li><a href="../../docs/getting-started/open-eml-files-and-folders.html">Open .eml files and folders</a></li>
         <li><a href="../../docs/getting-started/where-your-data-lives.html">Where your data lives</a></li>
       </ul>
     </div>
@@ -377,8 +378,10 @@ reads anything, and the log contains &quot;is already used by another instance o
 every Mbox Viewer process in Activity Monitor or Task Manager, then start the app again.</p>
 <h2 id="which-files-does-the-app-open">Which files does the app open?</h2>
 <p>The app opens files with the <code>.mbox</code> or <code>.mbx</code> extension. A double-click works for <code>.mbox</code> files
-on both systems because the installer associates that extension with Mbox Viewer. A file with
-another extension is refused with the message &quot;is not an .mbox file&quot;.</p>
+on both systems because the installer associates that extension with Mbox Viewer. The app also
+imports <code>.eml</code> and <code>.emlx</code> files and folders of them, as described in
+<a href="../../docs/getting-started/open-eml-files-and-folders.html">Open .eml files and folders</a>. A file with any
+other extension is refused with a message that names the file.</p>
 <p>Thunderbird stores each folder as an mbox file without an extension, and an Apple Mail export
 contains a file named <code>mbox</code>. Copy such a file and add <code>.mbox</code> to the name of the copy. A Thunderbird
 <code>Inbox</code> file becomes <code>Inbox.mbox</code>. The pages <a href="../../docs/getting-started/export-from-thunderbird.html">Export from Thunderbird</a>
@@ -482,7 +485,7 @@ as described in <a href="../../docs/troubleshooting/report-a-problem.html">Repor
       <li><a href="https://github.com/baptgb/mbox-viewer/blob/main/LICENSE">MIT license</a></li>
       <li><a href="../../fr/docs/troubleshooting/app-does-not-open.html" hreflang="fr" lang="fr">Version française</a></li>
     </ul>
-    <p>Mbox Viewer <span data-version>0.4.1</span> is free and open source.</p>
+    <p>Mbox Viewer <span data-version>0.5.0</span> is free and open source.</p>
   </div>
 </footer>
 <script src="../../docs/docs.js" defer></script>

@@ -17,8 +17,9 @@ faq:
       Changes, Fixes et Good to know. Le fichier est rédigé en anglais.
   - q: Quelle est la dernière version de Mbox Viewer ?
     a: >-
-      La dernière version est la 0.4.1. Elle a été publiée le 2 décembre 2026. Elle permet d'exporter une
-      extension Claude Desktop sous forme de paquet `.mcpb`, et cette documentation la décrit.
+      La dernière version est la 0.5.0. Elle a été publiée le 2 décembre 2026. Elle ouvre les
+      fichiers `.eml`, les fichiers `.emlx` d'Apple Mail et les dossiers qui en contiennent, et
+      cette documentation la décrit.
   - q: Mbox Viewer me prévient-il quand une mise à jour sort ?
     a: >-
       Non. L'application ne vérifie pas les mises à jour et n'ouvre aucune connexion réseau
@@ -43,6 +44,11 @@ faq:
       nouveau depuis **Paramètres › Serveur MCP (agents IA)**, puis ouvrez le nouveau fichier. Si
       Claude Desktop redemande le jeton, cliquez sur **Copier le jeton** dans Mbox Viewer et
       collez-le.
+  - q: Quelle version a ajouté la prise en charge des fichiers .eml et des dossiers ?
+    a: >-
+      C'est la version 0.5.0. Depuis cette version, Mbox Viewer importe un fichier `.eml` ou `.emlx`
+      isolé, ou un dossier qui en contient, dans une copie mbox qu'il indexe comme n'importe quel
+      fichier mbox.
   - q: Quelle version a ajouté le serveur MCP pour les agents IA ?
     a: >-
       C'est la version 0.4.0. Depuis, Claude Desktop, Claude Code, Cursor et les autres clients MCP
@@ -57,7 +63,7 @@ Le journal des modifications de Mbox Viewer est le fichier
 [CHANGELOG.md](https://github.com/baptgb/mbox-viewer/blob/main/CHANGELOG.md) du dépôt GitHub. Il
 est rédigé en anglais. La [page des versions](https://github.com/baptgb/mbox-viewer/releases) propose
 les installateurs de chaque version. Cette page résume les versions publiées et explique comment
-suivre et installer les suivantes. La documentation décrit la version 0.4.1.
+suivre et installer les suivantes. La documentation décrit la version 0.5.0.
 
 ## Où trouver le journal des modifications et les téléchargements ?
 
@@ -70,6 +76,7 @@ suivre et installer les suivantes. La documentation décrit la version 0.4.1.
 
 | Version | Date | Principaux changements |
 |---|---|---|
+| 0.5.0 | 2 décembre 2026 | L'application ouvre les fichiers `.eml`, les fichiers `.emlx` d'Apple Mail et les dossiers qui en contiennent. Elle les importe dans une copie mbox rangée dans son dossier de données, puis indexe cette copie. |
 | 0.4.1 | 2 décembre 2026 | Les Paramètres exportent une extension Claude Desktop sous forme de paquet `.mcpb`. Chaque version publiée joint un paquet pour macOS et un pour Windows. |
 | 0.4.0 | 2 décembre 2026 | Un serveur MCP local permet aux agents IA de chercher dans les boîtes mail que vous partagez. Il est désactivé par défaut et consigne chaque appel dans un journal d'audit. |
 | 0.3.1 | 2 décembre 2026 | Un simple clic sur un libellé, un tag ou un dossier de la barre latérale n'affiche plus que cet élément. `⌘`+clic, `Ctrl`+clic et `Maj`+clic permettent d'en combiner plusieurs. |

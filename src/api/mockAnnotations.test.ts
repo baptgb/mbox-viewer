@@ -172,7 +172,7 @@ describe("mock: annotations", () => {
   });
 
   it("mailbox not ready: CRUD allowed, assignments refused (index error)", async () => {
-    const [path] = await mockApi.pickMboxFiles();
+    const [path] = await mockApi.pickMailFiles();
     const info = await mockApi.openMailbox(path ?? "");
     expect(info.status).toBe("indexing");
     const v = await mockApi.createTag(info.id, "Draft", 3);

@@ -1,6 +1,6 @@
 ---
 title: Limites et problèmes connus
-description: Cette page réunit les limites de taille de Mbox Viewer 0.4.1 et les problèmes connus sur macOS, sur Windows et avec les agents IA.
+description: Cette page réunit les limites de taille de Mbox Viewer 0.5.0 et les problèmes connus sur macOS, sur Windows et avec les agents IA.
 section: about
 order: 2
 updated: 2026-12-02
@@ -52,7 +52,7 @@ faq:
       d'installation expliquent comment autoriser l'application une fois.
 ---
 
-Mbox Viewer 0.4.1 ouvre des fichiers mbox de toute taille, mais il borne les messages pris un par
+Mbox Viewer 0.5.0 ouvre des fichiers mbox de toute taille, mais il borne les messages pris un par
 un, certaines actions groupées et les réponses qu'il donne aux agents IA. Ces bornes gardent
 l'application réactive et limitent la mémoire utilisée. Les tableaux ci-dessous donnent chaque
 limite avec sa valeur tirée du code source. Les dernières sections listent les problèmes connus et
@@ -60,7 +60,9 @@ la façon de les contourner.
 
 ## Que fait Mbox Viewer, et qu'est-ce qui sort de son périmètre ?
 
-L'application ouvre, cherche et classe les fichiers `.mbox` et `.mbx`. Elle fonctionne sur
+L'application ouvre, cherche et classe les fichiers `.mbox` et `.mbx`. Elle importe aussi dans une
+copie mbox les fichiers `.eml` et `.emlx` et les dossiers qui en contiennent, comme l'explique la
+page [Ouvrir des fichiers .eml et des dossiers](/docs/getting-started/open-eml-files-and-folders). Elle fonctionne sur
 macOS 10.15 Catalina ou plus récent et sur Windows 10 et 11 en version x64. L'interface existe en
 anglais et en français.
 
@@ -69,8 +71,8 @@ Ces fonctions sont volontairement exclues :
 - L'application n'envoie pas de courrier et ne permet ni de répondre ni de transférer.
 - L'application ne se connecte à aucun serveur de messagerie, compte IMAP ou service en ligne.
 - L'application ne modifie pas le fichier `.mbox`, qu'elle ouvre en lecture seule.
-- L'application ne lit pas les dossiers Maildir, les fichiers `.pst` ou les fichiers `.eml`
-  isolés.
+- L'application ne lit pas les fichiers `.pst`, ni les fichiers de messages d'un dossier Maildir
+  dont le nom ne se termine pas par `.eml`.
 - L'application ne met pas un index à jour par petites touches. Un fichier modifié est réindexé
   en entier.
 
@@ -79,6 +81,8 @@ Ces fonctions sont volontairement exclues :
 | Élément | Limite | Au-delà |
 |---|---|---|
 | Taille d'un fichier `.mbox` | Aucune limite fixe | Le fichier est lu en flux. |
+| Fichiers de messages dans un dossier importé | 500 000 | Le dossier est refusé et rien n'est importé. |
+| Espace disque libre pour un import | Environ la taille de la source, et le double pendant une réindexation | L'import s'arrête sur une erreur de disque, et une réindexation garde la copie précédente. |
 | Boîtes mail indexées en même temps | 2 | Les autres attendent avec l'état **En attente**. |
 | Partie analysée d'un message | 64 Mio | Seul le début est indexé et affiché. |
 | Corps affiché dans le volet de lecture | 8 Mio | Le corps se termine par `[… content truncated …]`. |

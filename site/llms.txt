@@ -1,8 +1,8 @@
 # Mbox Viewer
 
-> Mbox Viewer is a free, open source desktop app for macOS and Windows that opens, searches and sorts mbox files on your computer. It never modifies the mbox file, sends nothing over the Internet and includes a local MCP server that AI agents can use.
+> Mbox Viewer is a free, open source desktop app for macOS and Windows that opens, searches and sorts mbox files on your computer. It also imports .eml files, Apple Mail .emlx files and folders of them into an mbox copy. It never modifies your mail files, sends nothing over the Internet and includes a local MCP server that AI agents can use.
 
-The documentation below covers installation, opening archives from Gmail Takeout, Thunderbird and Apple Mail, the search operators, tags and virtual folders, the reading pane, the MCP server for AI agents, settings and troubleshooting. Each page ends with a list of frequently asked questions. A French version of every page lives under /fr/docs/.
+The documentation below covers installation, opening archives from Gmail Takeout, Thunderbird and Apple Mail, opening .eml files and folders, the search operators, tags and virtual folders, the reading pane, the MCP server for AI agents, settings and troubleshooting. Each page ends with a list of frequently asked questions. A French version of every page lives under /fr/docs/.
 
 - [Documentation home](https://baptgb.github.io/mbox-viewer/docs/): These guides explain how to install Mbox Viewer, open and search mbox files, sort messages and connect an AI agent over MCP.
 
@@ -13,8 +13,9 @@ The documentation below covers installation, opening archives from Gmail Takeout
 - [Open your first mbox](https://baptgb.github.io/mbox-viewer/docs/getting-started/open-your-first-mbox.html): Open an .mbox file in Mbox Viewer, follow the one-time indexing, and learn what the sidebar shows when the mailbox is ready to search.
 - [Export your mail from Gmail with Takeout](https://baptgb.github.io/mbox-viewer/docs/getting-started/export-from-gmail.html): Export your Gmail mail as an mbox file with Google Takeout, then open it in Mbox Viewer with its labels, read status, stars and threads.
 - [Export from Thunderbird](https://baptgb.github.io/mbox-viewer/docs/getting-started/export-from-thunderbird.html): Find the mbox file of a Thunderbird folder in your profile, copy it, add the .mbox extension and open the copy in Mbox Viewer.
-- [Export from Apple Mail](https://baptgb.github.io/mbox-viewer/docs/getting-started/export-from-apple-mail.html): Export a mailbox from Apple Mail with Mailbox › Export Mailbox…, take the mbox file out of the exported folder, rename it and open it in Mbox Viewer.
-- [Where your data lives](https://baptgb.github.io/mbox-viewer/docs/getting-started/where-your-data-lives.html): Mbox Viewer writes its indexes, tags, virtual folders and logs to two folders. This page gives their paths on macOS and Windows and says what to back up.
+- [Export from Apple Mail](https://baptgb.github.io/mbox-viewer/docs/getting-started/export-from-apple-mail.html): Export a mailbox from Apple Mail and open its mbox file in Mbox Viewer, or open the .emlx files that Mail keeps for each message directly.
+- [Open .eml files and folders](https://baptgb.github.io/mbox-viewer/docs/getting-started/open-eml-files-and-folders.html): Open a single .eml or Apple Mail .emlx file, or a whole folder of them. Mbox Viewer imports the messages into an mbox copy and indexes it.
+- [Where your data lives](https://baptgb.github.io/mbox-viewer/docs/getting-started/where-your-data-lives.html): Mbox Viewer writes its indexes, imports, tags and logs to two folders. This page gives their paths on macOS and Windows and says what to back up.
 
 ## Search
 
@@ -64,7 +65,7 @@ The documentation below covers installation, opening archives from Gmail Takeout
 ## About
 
 - [Privacy and offline use](https://baptgb.github.io/mbox-viewer/docs/about/privacy.html): Mbox Viewer works offline and keeps your mail on your computer. See what it stores, what it blocks and what an AI agent can read.
-- [Limits and known issues](https://baptgb.github.io/mbox-viewer/docs/about/limits.html): Mbox Viewer 0.4.1 parses the first 64 MiB of a message and adds up to 500,000 results to a folder. This page lists every limit and the known issues.
+- [Limits and known issues](https://baptgb.github.io/mbox-viewer/docs/about/limits.html): Mbox Viewer 0.5.0 parses the first 64 MiB of a message and adds up to 500,000 results to a folder. This page lists every limit and the known issues.
 - [Changelog and releases](https://baptgb.github.io/mbox-viewer/docs/about/changelog.html): Find the changelog and the installers of Mbox Viewer, see what each version changed, and install a new version without losing your tags.
 - [Build from source](https://baptgb.github.io/mbox-viewer/docs/about/build-from-source.html): Build Mbox Viewer from its source code with Node 22, Rust and Tauri 2, run the tests, and produce the macOS and Windows installers.
 
@@ -76,8 +77,9 @@ The documentation below covers installation, opening archives from Gmail Takeout
 - [Ouvrir votre premier fichier mbox](https://baptgb.github.io/mbox-viewer/fr/docs/getting-started/open-your-first-mbox.html): Ouvrez un fichier .mbox dans Mbox Viewer, suivez l'indexation qui n'a lieu qu'une fois et découvrez ce que montre la barre latérale ensuite.
 - [Exporter vos e-mails Gmail avec Google Takeout](https://baptgb.github.io/mbox-viewer/fr/docs/getting-started/export-from-gmail.html): Exportez votre courrier Gmail en fichier mbox avec Google Takeout, puis ouvrez-le dans Mbox Viewer avec ses libellés, son état lu, ses suivis et ses fils.
 - [Exporter depuis Thunderbird](https://baptgb.github.io/mbox-viewer/fr/docs/getting-started/export-from-thunderbird.html): Trouvez le fichier mbox d'un dossier Thunderbird dans votre profil, copiez-le, ajoutez l'extension .mbox et ouvrez la copie dans Mbox Viewer.
-- [Exporter depuis Apple Mail](https://baptgb.github.io/mbox-viewer/fr/docs/getting-started/export-from-apple-mail.html): Exportez une boîte aux lettres d'Apple Mail, sortez le fichier mbox du dossier exporté, renommez-le et ouvrez-le dans Mbox Viewer.
-- [Où sont stockées vos données](https://baptgb.github.io/mbox-viewer/fr/docs/getting-started/where-your-data-lives.html): Mbox Viewer range ses index, ses tags, ses réglages et ses journaux dans deux dossiers. Cette page dit où ils sont sur macOS et Windows et quoi sauvegarder.
+- [Exporter depuis Apple Mail](https://baptgb.github.io/mbox-viewer/fr/docs/getting-started/export-from-apple-mail.html): Exportez une boîte aux lettres d'Apple Mail et ouvrez son fichier mbox, ou ouvrez directement les fichiers .emlx que Mail garde pour chaque message.
+- [Ouvrir des fichiers .eml et des dossiers](https://baptgb.github.io/mbox-viewer/fr/docs/getting-started/open-eml-files-and-folders.html): Ouvrez un fichier .eml, un fichier .emlx d'Apple Mail ou tout un dossier. Mbox Viewer importe les messages dans une copie mbox et l'indexe.
+- [Où sont stockées vos données](https://baptgb.github.io/mbox-viewer/fr/docs/getting-started/where-your-data-lives.html): Mbox Viewer range ses index, ses imports, ses tags et ses journaux dans deux dossiers. Cette page dit où ils sont sur macOS et Windows et quoi sauvegarder.
 - [Les bases de la recherche](https://baptgb.github.io/mbox-viewer/fr/docs/search/search-basics.html): Tapez des mots dans la barre de recherche pour retrouver un message dans un fichier mbox. Chaque mot doit figurer, et les accents et majuscules sont ignorés.
 - [Référence des opérateurs](https://baptgb.github.io/mbox-viewer/fr/docs/search/operators.html): Cette page liste chaque opérateur de recherche de Mbox Viewer avec un exemple et explique comment OR, le signe moins et les parenthèses les associent.
 - [Dates, tailles et pièces jointes](https://baptgb.github.io/mbox-viewer/fr/docs/search/dates-sizes-attachments.html): Mbox Viewer filtre les messages par date, par âge, par taille et par pièce jointe. Cette page donne les formats et les unités que chaque opérateur accepte.
@@ -106,7 +108,7 @@ The documentation below covers installation, opening archives from Gmail Takeout
 - [Problèmes avec le serveur MCP](https://baptgb.github.io/mbox-viewer/fr/docs/troubleshooting/mcp.html): Réparez un agent IA qui n'atteint pas Mbox Viewer. Chaque code d'erreur du serveur MCP est listé avec sa cause, sa correction et le journal à lire.
 - [Signaler un problème](https://baptgb.github.io/mbox-viewer/fr/docs/troubleshooting/report-a-problem.html): Signalez un bug de Mbox Viewer sur GitHub avec la version, le système, les étapes et les bonnes lignes de journal. Posez vos questions dans GitHub Discussions.
 - [Confidentialité](https://baptgb.github.io/mbox-viewer/fr/docs/about/privacy.html): Mbox Viewer fonctionne hors ligne et garde votre courrier sur votre ordinateur. Voyez ce qu'il stocke, ce qu'il bloque et ce qu'un agent IA peut lire.
-- [Limites et problèmes connus](https://baptgb.github.io/mbox-viewer/fr/docs/about/limits.html): Cette page réunit les limites de taille de Mbox Viewer 0.4.1 et les problèmes connus sur macOS, sur Windows et avec les agents IA.
+- [Limites et problèmes connus](https://baptgb.github.io/mbox-viewer/fr/docs/about/limits.html): Cette page réunit les limites de taille de Mbox Viewer 0.5.0 et les problèmes connus sur macOS, sur Windows et avec les agents IA.
 - [Journal des modifications et versions](https://baptgb.github.io/mbox-viewer/fr/docs/about/changelog.html): Trouvez le journal des modifications et les installateurs de Mbox Viewer, puis mettez l'application à jour sans perdre vos tags.
 - [Compiler depuis les sources](https://baptgb.github.io/mbox-viewer/fr/docs/about/build-from-source.html): Compilez Mbox Viewer depuis son code source avec Node 22, Rust et Tauri 2, lancez les tests et produisez les installateurs macOS et Windows.
 

@@ -477,6 +477,7 @@ pub fn mailbox_item(ctx: &Ctx, meta: &crate::state::MailboxMeta) -> Value {
     m.insert("id".into(), json!(meta.id));
     m.insert("name".into(), json!(h.line(&name_of(meta), MAX_HEADER_CHARS)));
     m.insert("path".into(), json!(h.line(&meta.path, MAX_HEADER_CHARS)));
+    m.insert("kind".into(), json!(meta.kind));
     let status = status_of(&ctx.dirs.data, meta);
     m.insert("status".into(), json!(status));
     m.insert("message_count".into(), json!(meta.message_count));

@@ -132,8 +132,10 @@ dans le Moniteur d'activité ou le Gestionnaire des tâches, puis relancez l'app
 
 L'application ouvre les fichiers dont l'extension est `.mbox` ou `.mbx`. Le double-clic marche
 pour les fichiers `.mbox` sur les deux systèmes, car l'installateur associe cette extension à Mbox
-Viewer. Un fichier avec une autre extension est refusé avec le message « n'est pas un fichier
-.mbox ».
+Viewer. L'application importe aussi les fichiers `.eml` et `.emlx` et les dossiers qui en
+contiennent, comme l'explique la page
+[Ouvrir des fichiers .eml et des dossiers](/docs/getting-started/open-eml-files-and-folders). Un
+fichier d'une autre extension est refusé avec un message qui donne son nom.
 
 Thunderbird stocke chaque dossier dans un fichier mbox sans extension, et un export d'Apple Mail
 contient un fichier nommé `mbox`. Copiez ce fichier et ajoutez `.mbox` au nom de la copie. Le

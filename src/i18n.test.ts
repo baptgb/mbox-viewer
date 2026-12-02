@@ -44,9 +44,9 @@ describe("i18n", () => {
   it("translates and interpolates", () => {
     setLang("fr");
     expect(getLang()).toBe("fr");
-    expect(t("toast.unsupported", { name: "notes.txt" })).toBe("notes.txt n'est pas un fichier .mbox");
+    expect(t("sidebar.importedFrom", { path: "/Mail/Export" })).toBe("Importé depuis /Mail/Export");
     setLang("en");
-    expect(t("toast.unsupported", { name: "notes.txt" })).toBe("notes.txt is not an .mbox file");
+    expect(t("sidebar.importedFrom", { path: "/Mail/Export" })).toBe("Imported from /Mail/Export");
   });
 
   it("translate(): dynamic key, null when the key does not exist", () => {
@@ -72,12 +72,12 @@ describe("i18n", () => {
   });
 
   it("every code of docs/messages.md has a translation (error.<code>, warning.<code>, stale.<reason>)", () => {
-    const errors = codesOf("## Annotations");
+    const errors = [...codesOf("## Annotations"), ...codesOf("## Opening a source")];
     const warnings = codesOf("## Search warnings").filter((c) => c !== "other");
     const reasons = [...messagesDoc.matchAll(/^\| `MSG_[A-Z_]+` \| `([a-z_]+)` \|/gm)].map((m) => m[1] ?? "");
     expect(errors.length).toBeGreaterThanOrEqual(13);
     expect(warnings.length).toBeGreaterThanOrEqual(17);
-    expect(reasons).toHaveLength(7);
+    expect(reasons).toHaveLength(9);
     const keys = new Set(Object.keys(MESSAGES.en));
     const missing = [
       ...errors.map((c) => `error.${c}`),

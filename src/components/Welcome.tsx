@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { getApi } from "../api";
 import { t } from "../i18n";
 import { useStore } from "../store";
-import { FolderOpenIcon, MailboxIcon } from "./Icons";
+import { FolderIcon, FolderOpenIcon, MailboxIcon } from "./Icons";
 import "./Welcome.css";
 
 function fileName(path: string): string {
@@ -11,6 +11,7 @@ function fileName(path: string): string {
 
 export function Welcome() {
   const pickAndOpen = useStore((s) => s.pickAndOpen);
+  const pickFolderAndOpen = useStore((s) => s.pickFolderAndOpen);
   const openMailbox = useStore((s) => s.openMailbox);
   const recent = useStore((s) => s.recentPaths);
   const [dragging, setDragging] = useState(false);
@@ -47,10 +48,16 @@ export function Welcome() {
         </div>
         <h1>{t("welcome.title")}</h1>
         <p className="welcome-body">{t("welcome.body")}</p>
-        <button type="button" className="btn btn-primary welcome-btn" onClick={() => void pickAndOpen()} data-testid="welcome-open">
-          <FolderOpenIcon />
-          {t("welcome.open")}
-        </button>
+        <div className="welcome-actions">
+          <button type="button" className="btn btn-primary welcome-btn" onClick={() => void pickAndOpen()} data-testid="welcome-open">
+            <FolderOpenIcon />
+            {t("welcome.open")}
+          </button>
+          <button type="button" className="btn welcome-btn" onClick={() => void pickFolderAndOpen()} data-testid="welcome-open-folder">
+            <FolderIcon />
+            {t("welcome.openFolder")}
+          </button>
+        </div>
         <p className="welcome-drop-hint">{t("welcome.drop")}</p>
       </div>
 

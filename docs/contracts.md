@@ -6,6 +6,7 @@
 |---|---|---|
 | Errors | `src-tauri/src/error.rs`, `messages.rs` | `AppError` → `{kind, message, code, params}`; codes and English templates |
 | mbox | `src-tauri/src/mbox/splitter.rs`, `message.rs` | `MboxSplitter`, `RawMessage`, `ParsedMessage`, `parse_message`, `attachment_bytes`, `attachments_bytes` (several attachments in a single parse) |
+| Import | `src-tauri/src/import/mod.rs`, `writer.rs` | `MailboxKind`, `detect_kind`, `list_source`, `SourceSignature`, `write_import` (v0.5, "Mail sources") |
 | Query | `src-tauri/src/query/mod.rs` | `parse`, `parse_with`, AST `Node`/`Term`/`TextField`, `Query` |
 | Index | `src-tauri/src/index/mod.rs`, `indexer.rs` | `MailboxIndex`, `IndexWriterHandle`, `SearchOptions`, `MessageSummary`, `SearchResponse`, `index_mailbox`, `IndexingProgress` |
 | State | `src-tauri/src/state.rs` | `AppState`, `MailboxInfo`, `MailboxMeta`, `MailboxStatus` |
@@ -23,6 +24,7 @@ in `docs/messages.md`, which is authoritative for their exact wording.
 | Command | Parameters | Returns | Notes |
 |---|---|---|---|
 | `open_mailbox` | `path` | `MailboxInfo` | Registers the mailbox, starts indexing if the index is missing or outdated; returns immediately (status `indexing` or `ready`). Opening the same path twice = same `id`, no double indexing. |
+| `open_messages` | `paths` | `MailboxInfo` | v0.5: several `.eml` / `.emlx` files opened at once (dialog, drop, `open-files`) become ONE mailbox, `kind` `folder`, `path` and `name` = their common parent folder, importing these files only (`selected_files` = their number). A folder among the paths is opened as its own mailbox and announced with `mailbox-updated`. Same errors and behavior as `open_mailbox`, plus `files_in_different_folders` (see "Mail sources (v0.5)"). |
 | `list_mailboxes` | (none) | `MailboxInfo[]` | Restores `mailboxes.json` at startup; missing files → `missing`, modified files → `stale`. The reason for a `stale` status is in `status_reason` (English text in `status_message`, `MSG_*` constants of `state.rs`, see `docs/messages.md`; `src/lib/mailbox.ts` reads the reason only): `modified` (reindexing on the user's initiative), `old_format` and `incomplete` (file unchanged: the frontend starts `reindex_mailbox` as soon as the mailbox is opened), `unreadable_index`. The frontend calls it **after** attaching its listeners: the first call releases the `open-files` received before (argv, second instance, Finder open at launch). |
 | `remove_mailbox` | `mailboxId` | (none) | Cancels the running indexing, deletes the index and the persisted entry. The annotations file is set aside (see "Persistence"), not deleted. |
 | `reindex_mailbox` | `mailboxId` | `MailboxInfo` | Rebuilds the index (in a separate directory). File unchanged: the mailbox stays `ready` and browsable with `progress` filled in until the swap; during the final swap (a few ms), commands that read the index or the annotations wait for the new index instead of failing; cancellation/failure → the old index is kept. Otherwise status `indexing`. |
@@ -49,7 +51,7 @@ Error: the `invoke` promise is rejected with `AppError` (`{kind, message, code, 
 | `indexing-progress` | `IndexingProgress` | ≤ 10×/s during indexing, then the final phase. Phase `queued`: at most 2 concurrent indexing jobs (`state::MAX_CONCURRENT_INDEXING`), the next ones wait and start in arrival order (cancellable through `cancel_indexing` / `remove_mailbox`); the UI shows "Queued". |
 | `mailbox-updated` | `MailboxInfo` | status change (ready/error/cancelled/removed…), including a modified (`stale`) or vanished (`missing`) file detected while rereading a message |
 | `open-settings` | (none, `null`) | "Preferences…" / "Settings…" item of the native menu (see "i18n layer (v0.3)") |
-| `open-files` | `string[]` | File › Open menu (after the native dialog on the Rust side), `.mbox` association (macOS `RunEvent::Opened`, Windows argv at launch or from a second instance, single-instance plugin), deferred until the first `list_mailboxes` |
+| `open-files` | `string[]` | File › Open and File › Open Folder menus (after the native dialog on the Rust side), `.mbox` association (macOS `RunEvent::Opened`, Windows argv at launch or from a second instance, single-instance plugin), deferred until the first `list_mailboxes` |
 
 Drag and drop uses the native webview event (`onDragDropEvent`), not a custom event.
 
@@ -218,8 +220,9 @@ free texts are all kept.
 ### Mailbox status reason
 
 `MailboxInfo.status_reason: StatusReason | null` with `StatusReason` = `cancelled | missing |
-modified | incomplete | old_format | unreadable_index | internal`, set whenever `status_message`
-is one of the `MSG_*` constants. `status_message` stays (English). The UI reads
+modified | incomplete | old_format | unreadable_index | internal | no_mail_files |
+too_many_files` (the last two since v0.5, `error` status of a folder source that can no longer be
+imported), set whenever `status_message` is one of the `MSG_*` constants. `status_message` stays (English). The UI reads
 `status_reason` only (no more pattern matching on English text) and falls back to
 `status_message` when the reason is `null`.
 
@@ -333,7 +336,7 @@ id of `list_mailboxes`.
 
 | Tool | Parameters | Returns | Annotations |
 |---|---|---|---|
-| `list_mailboxes` | | `{ mailboxes: [{ id, name, path, status, message_count, date_min?, date_max?, labels?: [{ name, count }], labels_more? }], hint? }` (shared and registered mailboxes; `hint` when none) | read-only |
+| `list_mailboxes` | | `{ mailboxes: [{ id, name, path, kind, status, message_count, date_min?, date_max?, labels?: [{ name, count }], labels_more? }], hint? }` (shared and registered mailboxes; `hint` when none) | read-only |
 | `search_messages` | `mailbox`, `query?` (≤ 2000, empty = all), `limit?` (1..50, default 20), `offset?` (0..10000), `sort?` (`date_desc` default, `date_asc`, `relevance`) | `{ total, offset, limit, next_offset (null at the end), items: [{ id, date, from[], to[], subject, snippet (no markup, ≤ 200), has_attachment, labels[], tags[], folders[], flags[] }], warnings?: [{ code, message }], truncated? }` | read-only |
 | `get_message` | `mailbox`, `id`, `max_chars?` (1000..20000, default 20000) | `{ id, date, from[], to[], cc[], subject, message_id, labels[], tags[], folders[], attachments: [{ index, filename, mime, size }] (≤ 100, inline images excluded), text, text_source ("plain" or "html"), truncated, max_chars, flags[] }` (`hidden_html_suspected` when the HTML hides text: the `hidden` attribute, or in a `style` attribute or `<style>` rule, CSS comments removed, `display:none`, `visibility:hidden\|collapse`, a font size below 4px / 3pt / 0.3em / 30%, an opacity below 0.1, `max-height:0`, a zero height or width with `overflow:hidden`, an offset or `text-indent` of -500px or more, a transparent text colour or one equal to the background colour); `alternative_mismatch` when the plain alternative diverges from the HTML part the user reads (at least 5 distinct words and 30% of its words absent from the HTML text): `text` is then converted from the HTML and `text_source` is `"html"`; never HTML, raw headers, images or attachment bytes | read-only |
 | `get_thread` | `mailbox`, `id`, `limit?` (1..50, default 10) | `{ thread_id, total, limit, omitted, messages: [summary + text (≤ 2000 each, 40000 in total), truncated] }`, a window of the thread around `id`, date order, each message read on at most 2 MiB | read-only |
@@ -463,3 +466,113 @@ the token declared as a sensitive `user_config` field). The token is never embed
   homepage and documentation URLs, icon `icon.png`.
 - Release assets: `Mbox Viewer_<version>_macos.mcpb` and `Mbox Viewer_<version>_windows.mcpb`,
   built by `release.yml` with `--export-mcpb` and attached next to the installers.
+
+## Mail sources (v0.5)
+
+Spec: `src-tauri/src/import/mod.rs` (module doc). Codes: `docs/messages.md`, "Opening a source".
+
+- `open_mailbox(path)` also opens a single `.eml` file, a single Apple Mail `.emlx` file or a
+  folder of them (recursive, sorted by path, hidden and non-mail files skipped). The source is
+  imported into `app_local_data_dir/imports/<mailbox_id>.mbox`, then indexed like any mbox file.
+  Errors: `unsupported_file` (param `extension`), `no_mail_files_in_folder`, `too_many_files`
+  (param `max`, cap 500,000 files).
+- `MailboxInfo.kind: MailboxKind` (`"mbox" | "eml" | "emlx" | "folder"`, Rust
+  `import::MailboxKind`, serde snake_case; registries older than v0.5 read as `mbox`).
+  `MailboxInfo.path` and `name` stay the source (file stem or folder name), never the import.
+- `MailboxInfo.selected_files: number | null`: number of files of a selection (several message
+  files opened at once), `null` otherwise. The sidebar shows a selection as "archive (3 files)"
+  (`sidebar.selection_one` / `_other`, `mailboxLabel` in `src/lib/mailbox.ts`), so it is not
+  confused with the whole folder, which has the same `name` and `path`.
+- A changed source (file: size and mtime; folder: number of mail files, total size, newest mtime)
+  gives the usual `stale` / `modified` status; `reindex_mailbox` imports it again.
+  `remove_mailbox` deletes the import.
+- An Apple Mail "Export Mailbox" bundle (a folder `Name.mbox` holding a file named `mbox`) opens
+  its inner `mbox` file as an `mbox` mailbox named after the bundle (`Name`); the same name is
+  given when that inner file is opened directly.
+- Frontend (`src/lib/sources.ts`, `planOpen`): paths opened together are sent in order, one
+  `open_mailbox` per path, except the `.eml` / `.emlx` files when there are two or more, which form
+  a single `open_messages` call at the place of the first one. The frontend does not check other
+  extensions (a folder name may contain a dot): the backend decides.
+- `Api.pickMailFiles()` (renamed from `pickMboxFiles`): native dialog filtered on `mbox`, `mbx`,
+  `eml`, `emlx`. `Api.pickFolder()`: native folder picker (`directory: true`), `null` if cancelled.
+  `Api.openMessages(paths)` calls `open_messages`.
+
+### Backend details (`src-tauri/src/import/`, `state.rs`)
+
+- Kind decision (`import::detect_kind`, after `import::apple_mail_export`): a directory is a
+  `folder`; a file is decided by its
+  extension, case-insensitive. `.eml` and `.emlx` are messages, and `.mbox`, `.mbx` or no
+  extension (Thunderbird folders) are mbox files. Any other extension is refused with
+  `unsupported_file`, and so is a `.eml` / `.emlx` file that does not start with a header block
+  (UTF-8 BOM, CRLF and a leading mbox `From ` line are tolerated). The check runs before anything
+  is registered.
+- Folder listing: every `.eml` / `.emlx` file inside, recursively, sorted by path. Names starting
+  with `.` are skipped, and so are files and folders with the Windows hidden attribute or the
+  macOS `UF_HIDDEN` flag (`chflags hidden`, set on `~/Library`). Symbolic links and Windows
+  junctions are never followed, so nothing outside the folder is read. More than 500,000 mail
+  files (`import::MAX_IMPORT_FILES`) give `too_many_files`; none gives `no_mail_files_in_folder`.
+  A subfolder or an entry that cannot be read (permissions, path too long, I/O error) is skipped
+  and counted in `error_count`, and so is, on Windows only, a mail file named after a DOS device
+  (`CON`, `PRN`, `AUX`, `NUL`, `COM1`-`COM9`, `LPT1`-`LPT9`, whatever the extension).
+- Opening a folder (`open_mailbox`) never walks it: `import::probe_folder` only looks for a first
+  mail file (`no_mail_files_in_folder` if there is none; after 10,000 subfolders without one it
+  gives up and leaves the decision to the job). The listing runs once, inside the indexing job
+  (phase `scanning`, cancellable), and gives the signature recorded in `mailbox-meta.json`. A
+  folder already indexed is reused with its recorded signature and walked again in a background
+  thread; opening it again on purpose reimports it at once if it changed.
+- `open_messages(paths)`: every path must be a `.eml` / `.emlx` message or a folder, otherwise
+  `unsupported_file`, checked before anything is opened. A folder is opened as its own mailbox
+  (`mailbox-updated`); the call returns the mailbox of the files (the first folder when there is
+  no file) or the first error. One file opens like `open_mailbox`. Two or more open a `folder`
+  mailbox on their deepest common parent folder that imports only these files. When that folder
+  is the root of a disk (or the files are on different Windows drives), the call fails with
+  `files_in_different_folders`. The files are listed in `imports/<id>.members.json` (registry:
+  `selection: true`, so `mailboxes.json` stays small), links and files moved out of the folder
+  left out. Their content is checked by the import: a file without a header block is counted in
+  `error_count` instead of refusing the selection. Its `id` hashes the folder and the sorted
+  files, so it differs from the `id` of the whole folder, and the same selection always gets the
+  same `id`.
+- Import (inside the indexing job, phase `scanning`): `IndexingProgress.messages` counts the files
+  read, `bytes_read` / `total_bytes` are source bytes, reported inside a large file too. `cancel`
+  is checked after every 256 KiB chunk, so cancelling, removing or reindexing never waits for the
+  end of a large file. Files are streamed one at a time. Each
+  message gets an envelope `From <sender> <asctime date>`: the sender comes from `Return-Path`,
+  else the `From` address, else `MAILER-DAEMON`, and the date comes from the `Date` header, else
+  the file mtime, in UTC. Lines matching `^>*From ` get one more `>` (mboxrd), so the indexed
+  text is the text of the file. The `.emlx` byte count bounds the message and its property list
+  is ignored. A count of zero makes the file "not a message". A count that does not end where the
+  property list starts (or at the end of the file) is replaced by the start of the last `<?xml`
+  line, and the file is counted in `error_count`. An unreadable file or a file without a header block is skipped and counted in
+  `error_count`. The import is written to `imports/<id>.mbox.staging` and renamed to
+  `imports/<id>.mbox` when the new index is put in place, so a reindex keeps the previous import
+  and index browsable.
+- Registry and `mailbox-meta.json` (`MailboxMeta`): `kind` (missing = `mbox`), `source_files`
+  (number of mail files, missing = 1), `selection` (several files opened at once, listed in
+  `imports/<id>.members.json`; omitted when false) and
+  `import: { size_bytes, modified_at } | null` (the import the index was built from). For an
+  imported source, `path` is the source and `size_bytes` / `modified_at` its signature.
+- Staleness of a file source (`mbox`, `eml`, `emlx`): its size and mtime are compared when the app
+  starts, on `open_mailbox`, on `reindex_mailbox` and on each message read (like the MCP server),
+  giving `stale` / `modified` or `missing` at once.
+- Staleness of a folder source: never walked on the startup path nor on each read. At startup the
+  folder only has to exist (otherwise `missing`) and its recorded signature is trusted; a
+  background thread (`AppState::check_folder_sources`, started by `lib.rs`) then walks every
+  folder mailbox. A new search (`offset` 0) walks it again in the background, at most once a
+  minute. A change gives `stale` / `modified` through `mailbox-updated`; a folder without any mail
+  file left, or above the cap, gives `error` with reason `no_mail_files` or `too_many_files`.
+  `reindex_mailbox` only checks that the folder exists (`missing` otherwise) and lists it in the
+  job, which ends the same way.
+- Messages are reread from the import after checking its signature. An import that changed or
+  vanished gives `stale` with reason `incomplete` (the frontend reindexes at once). A reindex of an
+  imported source keeps the previous index browsable until the new one replaces it.
+- `remove_mailbox` deletes `imports/<id>.mbox`, a leftover staging import and the selection list,
+  stops a running background check, and never touches the source. Startup cleanup deletes the
+  imports of unknown mailboxes and every staging import.
+- Native menu: File > "Open…" filters on `mbox`, `mbx`, `eml`, `emlx`; File > "Open Folder…"
+  (Cmd/Ctrl+Shift+O, "Ouvrir un dossier…") opens a native folder picker and emits `open-files`
+  with the folder path. Paths received together from the system (argv, Finder, second instance)
+  are pre-registered by `AppState::open_paths` with the frontend grouping rule. Command-line
+  arguments keep existing `.mbox`, `.mbx`, `.eml`, `.emlx` files and existing folders.
+- MCP server: `list_mailboxes` items carry `kind`. Messages of an imported source are read from
+  its import, whose signature must match `mailbox-meta.json`; a message file source must keep its
+  size and mtime, and a folder must still exist.

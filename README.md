@@ -12,8 +12,9 @@ It is also the mbox tool built for AI agents. A local MCP server lets Claude Des
 or any MCP client search and read the mailboxes you choose, and nothing leaves your computer.
 
 A desktop app for macOS and Windows. It indexes `.mbox` archives on your computer (including
-multi-GB Gmail Takeout exports) and gives you instant, Gmail-style search over them. The `.mbox`
-file is never modified.
+multi-GB Gmail Takeout exports) and gives you instant, Gmail-style search over them. It also opens
+single `.eml` files, Apple Mail `.emlx` files and folders of them. Your mail files are never
+modified.
 
 **Works on:** macOS 10.15+ (Intel and Apple Silicon) and Windows 10/11 (x64).
 **Website:** [baptgb.github.io/mbox-viewer](https://baptgb.github.io/mbox-viewer/)
@@ -89,9 +90,9 @@ On both systems, `.mbox` files are associated with the app: double-click one to 
 ## Open an mbox
 
 Use the **Open** button, **File › Open…** (`⌘O` / `Ctrl+O`), drag and drop onto the window, or
-double-click a `.mbox` file. Accepted extensions: `.mbox` and `.mbx`. A progress bar is shown
-while indexing, and indexing can be cancelled. Several mailboxes can be open at once; they are
-listed in the sidebar.
+double-click a `.mbox` file. Accepted extensions: `.mbox` and `.mbx`, plus `.eml` and `.emlx`
+(see below). A progress bar is shown while indexing, and indexing can be cancelled. Several
+mailboxes can be open at once; they are listed in the sidebar.
 
 Where mbox files come from:
 
@@ -104,7 +105,36 @@ Where mbox files come from:
   not yet compacted are skipped.
 - **Apple Mail**: **Mailbox › Export Mailbox…** creates a folder named `Name.mbox` that contains
   a file named `mbox` without extension. Copy that file out, rename it (for example `Name.mbox`)
-  and open the copy.
+  and open the copy. The `.emlx` files that Mail keeps under `~/Library/Mail` also open directly
+  (copy the mailbox folder elsewhere first).
+
+### Open .eml files and folders
+
+Three more sources open as a regular mailbox, so search, tags, virtual folders and the MCP server
+work on them unchanged:
+
+| Source | Mailbox name |
+|---|---|
+| A single `.eml` file (one message, no mbox envelope) | The file name without its extension |
+| A single Apple Mail `.emlx` file (byte count line, message, then a property list that is ignored) | The file name without its extension |
+| A folder (**Open a folder of .eml files**, **File › Open Folder…** with `⌘⇧O` / `Ctrl+Shift+O`, or drop it onto the window): every `.eml` and `.emlx` file inside, subfolders included, in path order | The folder name |
+
+Several `.eml` files picked or dropped together become one mailbox named after their common parent
+folder. Inside a folder, hidden files and files with other extensions are skipped, and a symbolic
+link that leads out of the folder is not followed. A folder with no mail file, or with more than
+500,000 of them, is refused with an error. Files are read one at a time, so a large folder is not
+loaded into memory.
+
+The source is **imported**: the app writes its messages into an mbox file of its own,
+`imports/<mailbox id>.mbox` in the app data folder, with a standard `From ` envelope line per
+message (the sender, or `MAILER-DAEMON` when there is none, and the `Date` header, or the
+modification date of the file when the header is missing) and mboxrd `>From` escaping. That copy
+is then indexed like any mbox file. The source files are only read.
+
+The mailbox shows **File changed** when the source changes. For an `.eml` or `.emlx` file, the app
+compares its size and modification date. For a folder, it compares the number of mail files, their
+total size and the newest modification date. **Reindex** then imports the source again. **Remove
+from list** deletes the imported copy along with the index.
 
 ## Search
 
@@ -461,15 +491,18 @@ the native menus and dialogs, and is remembered in `settings.json`.
 |---|---|---|
 | Mailbox registry and indexes | `~/Library/Application Support/com.mboxviewer.viewer/` | `%LOCALAPPDATA%\com.mboxviewer.viewer\` |
 | Tags and virtual folders | same folder, `annotations/` | same folder, `annotations\` |
+| Imported `.eml` / `.emlx` files and folders | same folder, `imports/<mailbox id>.mbox` | same folder, `imports\<mailbox id>.mbox` |
 | Settings (language, MCP server) | same folder, `settings.json` | same folder, `settings.json` |
 | Logs | `~/Library/Logs/com.mboxviewer.viewer/` | `%LOCALAPPDATA%\com.mboxviewer.viewer\logs\` |
 | MCP audit log | logs folder, `mcp-audit.jsonl` | logs folder, `mcp-audit.jsonl` |
 | Opened attachments (temporary) | system temporary folder, `mbox-viewer-attachments/` | `%TEMP%\mbox-viewer-attachments\` |
 
-`.mbox` files are never modified. Indexes can always be rebuilt (a new version of the app may
-rebuild them on first launch); annotations cannot, so back up the `annotations` folder if you
-care about them. Removing a mailbox from the sidebar deletes its index; its annotations are set
-aside in `annotations/removed/` and come back if the same file is opened again.
+`.mbox`, `.eml` and `.emlx` files are never modified. Indexes can always be rebuilt (a new version
+of the app may rebuild them on first launch), and imported copies too, as long as their source
+still exists; annotations cannot, so back up the `annotations` folder if you care about them.
+Removing a mailbox from the sidebar deletes its index (and its imported copy, for an `.eml` or
+`.emlx` file or a folder); its annotations are set aside in `annotations/removed/` and come back if
+the same file is opened again.
 
 **Uninstall**: on macOS, delete `/Applications/Mbox Viewer.app`, then the folders above. On
 Windows, use **Settings › Apps › Mbox Viewer › Uninstall**, then delete

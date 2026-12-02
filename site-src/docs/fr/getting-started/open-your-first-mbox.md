@@ -8,6 +8,7 @@ related:
   - getting-started/export-from-gmail
   - getting-started/export-from-thunderbird
   - getting-started/export-from-apple-mail
+  - getting-started/open-eml-files-and-folders
   - getting-started/where-your-data-lives
   - reading/reading-pane
 screenshots:
@@ -29,9 +30,10 @@ screenshots:
 faq:
   - q: Quels types de fichiers Mbox Viewer ouvre-t-il ?
     a: >-
-      Mbox Viewer ouvre les fichiers dont le nom se termine par `.mbox` ou `.mbx`. Un fichier avec
-      une autre extension, ou sans extension, est refusé avec le message « n'est pas un fichier
-      .mbox ». Renommez-le d'abord.
+      Mbox Viewer ouvre directement les fichiers `.mbox` et `.mbx`. Il importe aussi dans une copie
+      mbox les fichiers `.eml` et `.emlx` isolés et les dossiers qui en contiennent. Un fichier avec
+      une autre extension, ou sans extension, est refusé. Renommez donc un fichier mbox sans
+      extension avant de l'ouvrir.
   - q: Combien de temps dure l'indexation ?
     a: >-
       L'indexation lit tout le fichier une fois, et sa durée augmente donc avec la taille de
@@ -98,17 +100,27 @@ services et des logiciels de messagerie savent en produire un :
 L'application ouvre les fichiers dont le nom se termine par `.mbox` ou `.mbx`. Thunderbird et Apple
 Mail produisent des fichiers sans extension. Renommez donc la copie avant de l'ouvrir.
 
+Les messages enregistrés en fichiers `.eml`, les fichiers `.emlx` d'Apple Mail et les dossiers qui
+en contiennent s'ouvrent aussi. Mbox Viewer les importe d'abord dans une copie mbox, comme
+l'explique la page [Ouvrir des fichiers .eml et des dossiers](/docs/getting-started/open-eml-files-and-folders).
+
 ## Comment ouvrir le fichier ?
 
 Chacune de ces méthodes fonctionne, et la fenêtre d'ouverture accepte plusieurs fichiers à la fois :
 
 | Méthode | Action |
 |---|---|
-| Écran d'accueil | Cliquez sur **Ouvrir un fichier .mbox** ou déposez le fichier sur la fenêtre |
+| Écran d'accueil | Cliquez sur **Ouvrir des fichiers mbox ou eml** ou déposez le fichier sur la fenêtre |
 | Barre du haut | Cliquez sur **Ouvrir** |
 | Barre latérale | Cliquez sur **+** à côté de **Boîtes mail** |
 | Menu | Choisissez **Fichier › Ouvrir…** (`⌘O` sur macOS, `Ctrl+O` sur Windows) |
 | Finder ou Explorateur de fichiers | Double-cliquez sur un fichier `.mbox` |
+
+Pour ouvrir un dossier de fichiers `.eml` ou `.emlx`, cliquez sur **Ouvrir un dossier de fichiers
+.eml** sur l'écran d'accueil ou dans le menu de la flèche à côté de **Ouvrir**. Vous pouvez aussi
+choisir **Fichier › Ouvrir un dossier…** (`⌘⇧O` sur macOS, `Ctrl+Maj+O` sur Windows) ou déposer le
+dossier sur la fenêtre. Plusieurs fichiers `.eml` sélectionnés ou déposés ensemble donnent une seule
+boîte mail.
 
 L'écran d'accueil liste aussi jusqu'à 8 fichiers sous **Ouverts récemment**. Un clic sur l'un
 d'eux le rouvre.
@@ -173,7 +185,9 @@ Une boîte mail peut afficher l'un de ces états dans la barre latérale :
 
 | Élément | Limite |
 |---|---|
-| Extensions acceptées | `.mbox` et `.mbx` |
+| Extensions ouvertes directement | `.mbox` et `.mbx` |
+| Extensions importées dans une copie mbox | `.eml` et `.emlx`, seuls ou dans un dossier |
+| Fichiers de messages dans un dossier importé | 500 000 |
 | Fichiers associés à l'application | `.mbox` |
 | Partie analysée de chaque message | Les 64 premiers Mio |
 | Pièces jointes listées dans un très gros message | Toutes jusqu'à 256 Mio, puis celles des 64 premiers Mio |

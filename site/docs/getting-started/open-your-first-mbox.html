@@ -103,7 +103,7 @@
       "name": "Which file types can Mbox Viewer open?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Mbox Viewer opens files whose name ends in .mbox or .mbx. A file with another extension, or none, is refused with the message \"is not an .mbox file\", so rename it first."
+        "text": "Mbox Viewer opens .mbox and .mbx files directly. It also imports single .eml and .emlx files and folders of them into an mbox copy. A file with another extension, or none, is refused, so rename an mbox file without an extension before you open it."
       }
     },
     {
@@ -220,6 +220,7 @@
         <li><a href="../../docs/getting-started/export-from-gmail.html">Export your mail from Gmail with Takeout</a></li>
         <li><a href="../../docs/getting-started/export-from-thunderbird.html">Export from Thunderbird</a></li>
         <li><a href="../../docs/getting-started/export-from-apple-mail.html">Export from Apple Mail</a></li>
+        <li><a href="../../docs/getting-started/open-eml-files-and-folders.html">Open .eml files and folders</a></li>
         <li><a href="../../docs/getting-started/where-your-data-lives.html">Where your data lives</a></li>
       </ul>
     </div>
@@ -329,6 +330,9 @@ clients can produce one:</p>
 </div>
 <p>The app opens files whose name ends in <code>.mbox</code> or <code>.mbx</code>. Thunderbird and Apple Mail produce files
 without an extension, so rename the copy before you open it.</p>
+<p>Single messages saved as <code>.eml</code> files, Apple Mail <code>.emlx</code> files and whole folders of them open too.
+Mbox Viewer imports them into an mbox copy first, as explained in
+<a href="../../docs/getting-started/open-eml-files-and-folders.html">Open .eml files and folders</a>.</p>
 <h2 id="how-do-i-open-the-file">How do I open the file?</h2>
 <p>Any of these methods works, and the open dialog accepts several files at once:</p>
 <div class="table-scroll doc-table" tabindex="0" role="region" aria-label="Method, What to do">
@@ -341,7 +345,7 @@ without an extension, so rename the copy before you open it.</p>
 </thead>
 <tbody><tr>
 <td>Welcome screen</td>
-<td>Click <strong>Open an .mbox file</strong>, or drop the file onto the window</td>
+<td>Click <strong>Open mbox or eml file(s)</strong>, or drop the file onto the window</td>
 </tr>
 <tr>
 <td>Top bar</td>
@@ -361,6 +365,10 @@ without an extension, so rename the copy before you open it.</p>
 </tr>
 </tbody></table>
 </div>
+<p>To open a folder of <code>.eml</code> or <code>.emlx</code> files, click <strong>Open a folder of .eml files</strong> on the welcome
+screen or in the menu of the arrow next to <strong>Open</strong>. You can also choose <strong>File › Open Folder…</strong>
+(<code>⌘⇧O</code> on macOS, <code>Ctrl+Shift+O</code> on Windows) or drop the folder onto the window. Several <code>.eml</code>
+files selected or dropped together become one mailbox.</p>
 <p>The welcome screen also lists up to 8 files under <strong>Recently opened</strong>. A click on one opens it
 again.</p>
 <h2 id="what-happens-during-indexing">What happens during indexing?</h2>
@@ -459,8 +467,16 @@ part of the message view is listed under <a href="../../docs/reading/reading-pan
 </tr>
 </thead>
 <tbody><tr>
-<td>Accepted extensions</td>
+<td>Extensions opened directly</td>
 <td><code>.mbox</code> and <code>.mbx</code></td>
+</tr>
+<tr>
+<td>Extensions imported into an mbox copy</td>
+<td><code>.eml</code> and <code>.emlx</code>, alone or in a folder</td>
+</tr>
+<tr>
+<td>Mail files in one imported folder</td>
+<td>500,000</td>
 </tr>
 <tr>
 <td>Files associated with the app</td>
@@ -488,7 +504,7 @@ limited by your disk rather than by memory.</p>
       <div class="faq">
       <details open>
         <summary>Which file types can Mbox Viewer open?</summary>
-        <div class="faq-answer"><p>Mbox Viewer opens files whose name ends in <code>.mbox</code> or <code>.mbx</code>. A file with another extension, or none, is refused with the message &quot;is not an .mbox file&quot;, so rename it first.</p></div>
+        <div class="faq-answer"><p>Mbox Viewer opens <code>.mbox</code> and <code>.mbx</code> files directly. It also imports single <code>.eml</code> and <code>.emlx</code> files and folders of them into an mbox copy. A file with another extension, or none, is refused, so rename an mbox file without an extension before you open it.</p></div>
       </details>
       <details>
         <summary>How long does indexing take?</summary>
@@ -533,7 +549,8 @@ limited by your disk rather than by memory.</p>
       <ul>
         <li><a href="../../docs/getting-started/export-from-gmail.html">Export your mail from Gmail with Takeout</a><span>Export your Gmail mail as an mbox file with Google Takeout, then open it in Mbox Viewer with its labels, read status, stars and threads.</span></li>
         <li><a href="../../docs/getting-started/export-from-thunderbird.html">Export from Thunderbird</a><span>Find the mbox file of a Thunderbird folder in your profile, copy it, add the .mbox extension and open the copy in Mbox Viewer.</span></li>
-        <li><a href="../../docs/getting-started/export-from-apple-mail.html">Export from Apple Mail</a><span>Export a mailbox from Apple Mail with Mailbox › Export Mailbox…, take the mbox file out of the exported folder, rename it and open it in Mbox Viewer.</span></li>
+        <li><a href="../../docs/getting-started/export-from-apple-mail.html">Export from Apple Mail</a><span>Export a mailbox from Apple Mail and open its mbox file in Mbox Viewer, or open the .emlx files that Mail keeps for each message directly.</span></li>
+        <li><a href="../../docs/getting-started/open-eml-files-and-folders.html">Open .eml files and folders</a><span>Open a single .eml or Apple Mail .emlx file, or a whole folder of them. Mbox Viewer imports the messages into an mbox copy and indexes it.</span></li>
         <li><a href="../../docs/search/search-basics.html">Search basics</a><span>Type words in the search bar to find messages in an mbox file. Every word must match, and accents and case are ignored.</span></li>
         <li><a href="../../docs/reading/reading-pane.html">The reading pane</a><span>The reading pane shows the message you select. You can hide it, move between messages with j and k, block remote images and view the original source.</span></li>
       </ul>
@@ -555,7 +572,7 @@ limited by your disk rather than by memory.</p>
       <li><a href="https://github.com/baptgb/mbox-viewer/blob/main/LICENSE">MIT license</a></li>
       <li><a href="../../fr/docs/getting-started/open-your-first-mbox.html" hreflang="fr" lang="fr">Version française</a></li>
     </ul>
-    <p>Mbox Viewer <span data-version>0.4.1</span> is free and open source.</p>
+    <p>Mbox Viewer <span data-version>0.5.0</span> is free and open source.</p>
   </div>
 </footer>
 <script src="../../docs/docs.js" defer></script>

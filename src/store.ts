@@ -32,12 +32,12 @@ import { hasExplicitScheme, httpUrl } from "./lib/linkify";
 import { needsAutoRebuild } from "./lib/mailbox";
 import { DEFAULT_MCP, normalizeMcp } from "./lib/mcp";
 import { pushHistory } from "./lib/query";
+import { planOpen } from "./lib/sources";
 import { isStringArray, loadJson, saveJson } from "./lib/storage";
 
 export const PAGE_SIZE = 50;
 /** Cap on `limit` applied by the `search` command (contract). */
 const MAX_SEARCH_LIMIT = 200;
-export const MBOX_EXTENSION = /\.(mbox|mbx)$/i;
 const RECENT_MAX = 8;
 
 const KEY_PREFS = "mbox-viewer.prefs";
@@ -156,9 +156,17 @@ export interface AppState {
   init(): Promise<void>;
   applyProgress(p: IndexingProgress): void;
   applyMailboxUpdate(m: MailboxInfo): void;
+  /**
+   * Opens what was picked, dropped or received through `open-files`: mbox files, .eml / .emlx
+   * files and folders (the backend decides); several message files together become one mailbox.
+   */
   openPaths(paths: readonly string[]): Promise<void>;
   openMailbox(path: string): Promise<void>;
+  /** Several .eml / .emlx files opened at once: ONE mailbox (`open_messages`). */
+  openMessages(paths: string[]): Promise<void>;
   pickAndOpen(): Promise<void>;
+  /** Folder picker, then the folder is imported as a mailbox. */
+  pickFolderAndOpen(): Promise<void>;
   selectMailbox(id: string): void;
   removeMailbox(id: string): Promise<void>;
   reindexMailbox(id: string): Promise<void>;
@@ -408,14 +416,9 @@ export const useStore = create<AppState>()((set, get) => ({
   },
 
   async openPaths(paths) {
-    for (const path of paths) {
-      // same extensions as the open dialogs (native menu and Open button)
-      if (MBOX_EXTENSION.test(path.trim())) {
-        await get().openMailbox(path);
-      } else {
-        const name = path.split(/[\\/]/).pop() || path;
-        get().pushToast("error", t("toast.unsupported", { name }));
-      }
+    for (const request of planOpen(paths)) {
+      if (request.type === "path") await get().openMailbox(request.path);
+      else await get().openMessages(request.paths);
     }
   },
 
@@ -432,11 +435,33 @@ export const useStore = create<AppState>()((set, get) => ({
     }
   },
 
+  async openMessages(paths) {
+    try {
+      const api = await getApi();
+      const info = await api.openMessages(paths);
+      // not a recent entry: its path is the common folder, whose opening would import the whole
+      // folder instead of the files picked together
+      set((s) => ({ mailboxes: upsert(s.mailboxes, info) }));
+      get().selectMailbox(info.id);
+    } catch (e) {
+      get().reportError(e);
+    }
+  },
+
   async pickAndOpen() {
     try {
       const api = await getApi();
-      const paths = await api.pickMboxFiles();
-      for (const p of paths) await get().openMailbox(p);
+      await get().openPaths(await api.pickMailFiles());
+    } catch (e) {
+      get().reportError(e);
+    }
+  },
+
+  async pickFolderAndOpen() {
+    try {
+      const api = await getApi();
+      const folder = await api.pickFolder();
+      if (folder) await get().openMailbox(folder);
     } catch (e) {
       get().reportError(e);
     }

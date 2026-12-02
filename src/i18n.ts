@@ -11,7 +11,11 @@ const en = {
   "app.name": "Mbox Viewer",
 
   "toolbar.open": "Open",
-  "toolbar.openTitle": "Open an .mbox file ({shortcut})",
+  "toolbar.openTitle": "Open mbox or eml files ({shortcut})",
+  "toolbar.openMenu": "More ways to open",
+  "open.files": "Open mbox or eml file(s)",
+  "open.folder": "Open a folder of .eml files",
+  "dialog.mailFiles": "Mail files",
   "toolbar.hideReader": "Hide reading pane",
   "toolbar.showReader": "Show reading pane",
 
@@ -47,9 +51,13 @@ const en = {
   "sidebar.labels": "Labels",
   "sidebar.allMessages": "All messages",
   "sidebar.help": "Search help",
-  "sidebar.add": "Open an .mbox file",
+  "sidebar.add": "Open mbox or eml files",
+  "sidebar.importedFrom": "Imported from {path}",
+  "sidebar.source.folder": "Imported from a folder",
   "sidebar.messages_one": "{count} message",
   "sidebar.messages_other": "{count} messages",
+  "sidebar.selection_one": "{name} ({count} file)",
+  "sidebar.selection_other": "{name} ({count} files)",
   "sidebar.actions": "Actions for {name}",
   "sidebar.reindex": "Reindex",
   "sidebar.remove": "Remove from list",
@@ -104,6 +112,8 @@ const en = {
   "stale.cancelled": "Indexing was cancelled before it finished. Reindex the file to search it.",
   "stale.missing": "The file can't be found. Move it back to its original location or remove the mailbox.",
   "stale.internal": "Indexing stopped because of an internal error. Try reindexing the file.",
+  "stale.no_mail_files": "The folder no longer contains any .eml or .emlx file. Put the messages back and reindex it, or remove the mailbox.",
+  "stale.too_many_files": "The folder now contains more mail files than the app can import. Split it into smaller folders and open each one.",
   "index.error": "Indexing failed: {message}",
   "index.errorUnknown": "Indexing failed.",
 
@@ -143,13 +153,13 @@ const en = {
 
   "welcome.title": "Open a mail archive",
   "welcome.body":
-    "Choose an .mbox file (Gmail Takeout, Thunderbird, Apple Mail export…). It is indexed once, then search is instant.",
-  "welcome.open": "Open an .mbox file",
-  "welcome.drop": "or drop it onto this window",
+    "Choose an .mbox file (Gmail Takeout, Thunderbird, Apple Mail export…), .eml messages or a folder of them. The mail is indexed once, then search is instant.",
+  "welcome.open": "Open mbox or eml file(s)",
+  "welcome.openFolder": "Open a folder of .eml files",
+  "welcome.drop": "or drop files or a folder onto this window",
   "welcome.recent": "Recently opened",
   "welcome.privacy": "Your emails stay on this computer: nothing is sent online.",
 
-  "toast.unsupported": "{name} is not an .mbox file",
   "toast.indexed": "“{name}” is ready: {count} messages",
   "toast.removed": "“{name}” removed from the list",
   "toast.cancelled": "Indexing of “{name}” cancelled",
@@ -200,7 +210,7 @@ const en = {
   "help.sc.move": "Previous or next message",
   "help.sc.open": "Open the selected message",
   "help.sc.close": "Close the message or dialog",
-  "help.sc.file": "Open an .mbox file",
+  "help.sc.file": "Open mbox or eml files",
   "help.close": "Close",
   "help.useExample": "Try this example",
 
@@ -412,6 +422,10 @@ const en = {
   "error.mcp_disabled": "Turn on the MCP server first.",
   "error.bundle_temporary_location":
     "Mbox Viewer is running from a quarantined download, a disk image or an external disk. Move it to the Applications folder and open it from there before exporting the extension.",
+  "error.no_mail_files_in_folder": "The folder contains no .eml or .emlx file.",
+  "error.too_many_files": "The folder contains more than {max} mail files. Split it into smaller folders and open each one.",
+  "error.unsupported_file": "A .{extension} file can't be opened. Open an mbox file, an .eml or .emlx message, or a folder of messages.",
+  "error.files_in_different_folders": "These files are in different places. Open files that are in the same folder.",
 
   "units.enter": "Enter",
   "units.escape": "Esc",
@@ -423,7 +437,11 @@ const fr: Record<MessageKey, string> = {
   "app.name": "Mbox Viewer",
 
   "toolbar.open": "Ouvrir",
-  "toolbar.openTitle": "Ouvrir un fichier .mbox ({shortcut})",
+  "toolbar.openTitle": "Ouvrir des fichiers mbox ou eml ({shortcut})",
+  "toolbar.openMenu": "Autres façons d'ouvrir",
+  "open.files": "Ouvrir des fichiers mbox ou eml",
+  "open.folder": "Ouvrir un dossier de fichiers .eml",
+  "dialog.mailFiles": "Fichiers mail",
   "toolbar.hideReader": "Masquer le volet de lecture",
   "toolbar.showReader": "Afficher le volet de lecture",
 
@@ -459,9 +477,13 @@ const fr: Record<MessageKey, string> = {
   "sidebar.labels": "Libellés",
   "sidebar.allMessages": "Tous les messages",
   "sidebar.help": "Aide sur la recherche",
-  "sidebar.add": "Ouvrir un fichier .mbox",
+  "sidebar.add": "Ouvrir des fichiers mbox ou eml",
+  "sidebar.importedFrom": "Importé depuis {path}",
+  "sidebar.source.folder": "Importé depuis un dossier",
   "sidebar.messages_one": "{count} message",
   "sidebar.messages_other": "{count} messages",
+  "sidebar.selection_one": "{name} ({count} fichier)",
+  "sidebar.selection_other": "{name} ({count} fichiers)",
   "sidebar.actions": "Actions pour {name}",
   "sidebar.reindex": "Réindexer",
   "sidebar.remove": "Retirer de la liste",
@@ -516,6 +538,8 @@ const fr: Record<MessageKey, string> = {
   "stale.cancelled": "L'indexation a été annulée avant la fin. Réindexez le fichier pour y rechercher.",
   "stale.missing": "Le fichier est introuvable. Replacez-le à son emplacement d'origine ou retirez la boîte mail.",
   "stale.internal": "L'indexation s'est interrompue à cause d'une erreur interne. Essayez de réindexer le fichier.",
+  "stale.no_mail_files": "Le dossier ne contient plus aucun fichier .eml ou .emlx. Remettez-y les messages et réindexez-le, ou retirez la boîte mail.",
+  "stale.too_many_files": "Le dossier contient désormais plus de fichiers de messages que l'application ne peut en importer. Répartissez-les dans plusieurs dossiers et ouvrez-les un par un.",
   "index.error": "L'indexation a échoué : {message}",
   "index.errorUnknown": "L'indexation a échoué.",
 
@@ -555,13 +579,13 @@ const fr: Record<MessageKey, string> = {
 
   "welcome.title": "Ouvrez une archive mail",
   "welcome.body":
-    "Choisissez un fichier .mbox (export Gmail Takeout, Thunderbird, Apple Mail…). Il est indexé une fois, puis la recherche est instantanée.",
-  "welcome.open": "Ouvrir un fichier .mbox",
-  "welcome.drop": "ou déposez-le dans cette fenêtre",
+    "Choisissez un fichier .mbox (export Gmail Takeout, Thunderbird, Apple Mail…), des messages .eml ou un dossier qui en contient. Le courrier est indexé une fois, puis la recherche est instantanée.",
+  "welcome.open": "Ouvrir des fichiers mbox ou eml",
+  "welcome.openFolder": "Ouvrir un dossier de fichiers .eml",
+  "welcome.drop": "ou déposez des fichiers ou un dossier dans cette fenêtre",
   "welcome.recent": "Ouverts récemment",
   "welcome.privacy": "Vos emails restent sur cet ordinateur : rien n'est envoyé en ligne.",
 
-  "toast.unsupported": "{name} n'est pas un fichier .mbox",
   "toast.indexed": "« {name} » est prêt : {count} messages",
   "toast.removed": "« {name} » retiré de la liste",
   "toast.cancelled": "Indexation de « {name} » annulée",
@@ -612,7 +636,7 @@ const fr: Record<MessageKey, string> = {
   "help.sc.move": "Message précédent ou suivant",
   "help.sc.open": "Ouvrir le message sélectionné",
   "help.sc.close": "Fermer le message ou la fenêtre",
-  "help.sc.file": "Ouvrir un fichier .mbox",
+  "help.sc.file": "Ouvrir des fichiers mbox ou eml",
   "help.close": "Fermer",
   "help.useExample": "Essayer cet exemple",
 
@@ -824,6 +848,10 @@ const fr: Record<MessageKey, string> = {
   "error.mcp_disabled": "Activez d'abord le serveur MCP.",
   "error.bundle_temporary_location":
     "Mbox Viewer s'exécute depuis un téléchargement en quarantaine, une image disque ou un disque externe. Déplacez-le dans le dossier Applications et ouvrez-le depuis cet endroit avant d'exporter l'extension.",
+  "error.no_mail_files_in_folder": "Le dossier ne contient aucun fichier .eml ou .emlx.",
+  "error.too_many_files": "Le dossier contient plus de {max} fichiers de messages. Répartissez-les dans plusieurs dossiers et ouvrez-les un par un.",
+  "error.unsupported_file": "Impossible d'ouvrir un fichier .{extension}. Ouvrez un fichier mbox, un message .eml ou .emlx, ou un dossier de messages.",
+  "error.files_in_different_folders": "Ces fichiers sont à des endroits différents. Ouvrez des fichiers situés dans un même dossier.",
 
   "units.enter": "Entrée",
   "units.escape": "Échap",

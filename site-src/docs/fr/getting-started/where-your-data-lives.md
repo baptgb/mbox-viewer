@@ -1,21 +1,23 @@
 ---
 title: Où sont stockées vos données
-description: Mbox Viewer range ses index, ses tags, ses réglages et ses journaux dans deux dossiers. Cette page dit où ils sont sur macOS et Windows et quoi sauvegarder.
+description: Mbox Viewer range ses index, ses imports, ses tags et ses journaux dans deux dossiers. Cette page dit où ils sont sur macOS et Windows et quoi sauvegarder.
 section: getting-started
-order: 7
+order: 8
 updated: 2026-12-02
 related:
   - getting-started/install-macos
   - getting-started/install-windows
   - getting-started/open-your-first-mbox
+  - getting-started/open-eml-files-and-folders
   - sort-and-classify/tags
   - mcp/overview
 faq:
   - q: Mbox Viewer modifie-t-il mes fichiers mbox ?
     a: >-
-      Non. L'application et son serveur MCP ouvrent les fichiers `.mbox` en lecture seule. Les
-      index, les tags, les dossiers virtuels et les réglages sont écrits dans le dossier de données
-      de l'application.
+      Non. L'application et son serveur MCP ouvrent les fichiers `.mbox` en lecture seule, et
+      l'import des fichiers `.eml` et `.emlx` se contente de les lire. Les index, les copies
+      importées, les tags, les dossiers virtuels et les réglages sont écrits dans le dossier de
+      données de l'application.
   - q: Où sont enregistrés mes tags et mes dossiers virtuels ?
     a: >-
       Ils se trouvent dans le dossier `annotations` du dossier de données, avec un fichier
@@ -36,6 +38,12 @@ faq:
     a: >-
       Non. Tout reste sur votre ordinateur. L'application n'a ni compte, ni télémétrie, ni
       vérification des mises à jour, et elle n'établit aucune connexion réseau d'elle-même.
+  - q: Où sont rangées les copies importées des fichiers .eml et des dossiers ?
+    a: >-
+      Elles se trouvent dans le dossier `imports` du dossier de données, à raison d'un fichier
+      `<identifiant de boîte>.mbox` par source importée. **Retirer de la liste** supprime la copie,
+      et **Réindexer** la réécrit à partir de la source. Une copie occupe à peu près la place de sa
+      source.
   - q: Où se trouvent les fichiers journaux ?
     a: >-
       Sur macOS, ils se trouvent dans `~/Library/Logs/com.mboxviewer.viewer/`. Sous Windows, ils
@@ -62,11 +70,11 @@ faq:
       index et les annotations vivent dans le dossier de données.
 ---
 
-Mbox Viewer range ses index, ses tags, ses dossiers virtuels et ses réglages dans un dossier de
-données, et ses journaux dans un dossier de journaux. Sur macOS, il s'agit de
+Mbox Viewer range ses index, ses copies importées, ses tags, ses dossiers virtuels et ses réglages
+dans un dossier de données, et ses journaux dans un dossier de journaux. Sur macOS, il s'agit de
 `~/Library/Application Support/com.mboxviewer.viewer/` et de `~/Library/Logs/com.mboxviewer.viewer/`.
 Sous Windows, les deux se trouvent sous `%LOCALAPPDATA%\com.mboxviewer.viewer\`. Vos fichiers
-`.mbox` restent là où vous les avez mis et ne sont jamais modifiés.
+`.mbox`, `.eml` et `.emlx` restent là où vous les avez mis et ne sont jamais modifiés.
 
 ## Quels dossiers Mbox Viewer utilise-t-il ?
 
@@ -85,12 +93,15 @@ index sont en effet volumineux et peuvent être reconstruits sur n'importe quel 
 |---|---|---|
 | `mailboxes.json` | La liste des boîtes mail ouvertes avec leur chemin, leur taille, leur date et leur état | Oui, en rouvrant les fichiers |
 | `indexes/<identifiant de boîte>/` | L'index de recherche d'une boîte mail et son `mailbox-meta.json` | Oui, avec **Réindexer** |
+| `imports/<identifiant de boîte>.mbox` | La copie mbox d'un fichier `.eml`, d'un fichier `.emlx` ou d'un dossier importé, qui occupe environ la taille de la source et le double pendant une réindexation | Oui, avec **Réindexer**, tant que la source existe |
+| `imports/<identifiant de boîte>.members.json` | La liste des fichiers `.eml` ouverts ensemble comme une seule boîte mail | Oui, en rouvrant les fichiers |
 | `annotations/<identifiant de boîte>.json` | Les tags et les dossiers virtuels d'une boîte mail | Non |
 | `annotations/removed/` | Les tags et les dossiers des boîtes retirées, gardés pour une réouverture | Non |
 | `settings.json` | La langue, les préférences de lecture et les réglages du serveur MCP, jeton compris | En partie |
 | `.lock` | Le verrou qui empêche deux exemplaires de l'application d'utiliser le dossier en même temps | Oui |
 
-L'identifiant de boîte est calculé à partir du chemin complet du fichier mbox. C'est pourquoi un
+L'identifiant de boîte est calculé à partir du chemin complet du fichier mbox, ou du fichier
+`.eml`, du fichier `.emlx` ou du dossier importé. C'est pourquoi un
 fichier ouvert à un nouvel emplacement reçoit un nouvel index. Ses tags et ses dossiers le suivent
 tant que la taille et la date de modification correspondent.
 
@@ -117,7 +128,8 @@ Le bouton **Afficher le journal d'audit**, dans la section **Serveur MCP (agents
 ## Que deviennent les données quand je retire une boîte mail ?
 
 **Retirer de la liste**, dans le menu de la boîte mail, supprime l'index de cette boîte et la
-retire de `mailboxes.json`. Le fichier mbox reste sur le disque. Les tags et les dossiers virtuels
+retire de `mailboxes.json`. Pour une source importée, il supprime aussi la copie placée dans
+`imports`. Le fichier mbox, ou les fichiers `.eml` et `.emlx`, restent sur le disque. Les tags et les dossiers virtuels
 passent dans `annotations/removed/` et reviennent si vous ouvrez un fichier de même taille et de
 même date de modification.
 

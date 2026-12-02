@@ -179,6 +179,10 @@ fn run(
         indexed_at: chrono::Utc::now().timestamp(),
         app_version: APP_VERSION.to_string(),
         index_format: super::schema::INDEX_FORMAT_VERSION,
+        kind: crate::import::MailboxKind::Mbox,
+        source_files: 1,
+        selection: false,
+        import: None,
     };
     write_json_atomic(&index_dir.join(META_FILE), &meta)?;
     log::info!(
