@@ -47,6 +47,8 @@ pub enum ExecutableWarning {
 /// Ready-to-copy client configurations, mirrored in `src/api/types.ts`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct McpConfigSnippets {
+    /// How the Claude Desktop bundle (.mcpb) is obtained: always `"export"` from the app.
+    pub bundle_hint: String,
     /// Canonical absolute path of the running executable.
     pub executable: String,
     /// `["--mcp"]` (the token goes in the environment, see [`snippets::TOKEN_ENV`]).

@@ -96,4 +96,5 @@ export const tauriApi: Api = {
     return typeof result === "string" ? result : null;
   },
   revealMcpAuditLog: () => invoke<void>("reveal_mcp_audit_log"),
+  exportMcpBundle: () => invoke<string | null>("export_mcp_bundle"),
 };

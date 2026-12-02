@@ -155,3 +155,24 @@ test that launches the server over stdio with the `rmcp` client, lists tools, se
 fixture, reads a message, tags it with writes enabled and is refused with writes disabled.
 Frontend: settings store (mcp fields), Settings panel section (toggles, copy buttons), mock.
 E2E: enable MCP in Settings, allow a mailbox, copy the snippet, disable.
+
+## 8. MCPB bundles (v0.4.1)
+
+Claude Desktop installs local MCP servers most easily from a `.mcpb` bundle (MCP Bundles, formerly
+DXT): a zip with a `manifest.json`, opened by double-click; the app shows an install dialog and a
+form for the `user_config` fields, and stores sensitive values securely. Editing
+`claude_desktop_config.json` by hand stays possible (the `mcpServers` object is a top-level key of
+that file) and remains documented as the manual method. The current menu path in Claude Desktop is
+Settings > Desktop App > Extensions > Manage > Local MCP Server > Edit Config.
+
+Decisions:
+- The app exports the bundle itself ("Export the Claude Desktop extension" in Settings): it copies
+  its own executable into the bundle, so the bundle matches the installed version, and a locally
+  created file carries no quarantine attribute.
+- The token is never written into the bundle: it is a sensitive `user_config` field that the user
+  pastes once (a "Copy token" button sits next to the export button).
+- The same code runs as `mbox-viewer --export-mcpb <path>` so that CI attaches a macOS and a
+  Windows bundle to every release.
+- The bundle contains: `manifest.json`, `server/mbox-viewer` (or `.exe`), `icon.png`. The server
+  inside the bundle is the full app binary started with `--mcp`; it reads the data directory of
+  the installed app, so Mbox Viewer must have been run at least once and have shared mailboxes.

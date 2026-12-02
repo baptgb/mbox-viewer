@@ -128,6 +128,7 @@ pub fn run() {
             commands::set_settings,
             commands::regenerate_mcp_token,
             commands::mcp_config_snippets,
+            commands::export_mcp_bundle,
             commands::reveal_mcp_audit_log,
         ]);
 

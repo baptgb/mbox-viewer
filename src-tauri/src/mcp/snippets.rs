@@ -101,6 +101,7 @@ pub fn build(exe: &Path, token: &str, platform: Platform, dev_build: bool) -> Mc
         None => (String::new(), String::new()),
     };
     McpConfigSnippets {
+        bundle_hint: "export".to_string(),
         executable_warning: executable_warning(&executable, platform, dev_build),
         executable,
         args: vec!["--mcp".to_string()],

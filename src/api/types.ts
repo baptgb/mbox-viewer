@@ -152,6 +152,8 @@ export interface Settings {
  * `{ command, args, env: { MBOX_VIEWER_MCP_TOKEN } }`.
  */
 export interface McpConfigSnippets {
+  /** How the Claude Desktop bundle (.mcpb) is obtained: "export" from the app (always, in the app). */
+  bundle_hint: "download" | "export";
   /** Absolute path of the running app binary. */
   executable: string;
   args: string[];

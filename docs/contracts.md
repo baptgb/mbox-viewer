@@ -422,3 +422,29 @@ withheld (`internal`).
 - App side: when swapping a rebuilt index into place fails after the previous index was detached
   (Windows: files open in another process), the intact previous index is reopened and the mailbox
   stays `ready` (warning in the log) instead of an error.
+
+## MCP bundles (v0.4.1)
+
+Spec: `docs/superpowers/specs/2026-12-02-mcp-server-design.md`, section "MCPB bundles". A bundle is
+the `.mcpb` format of https://github.com/modelcontextprotocol/mcpb (zip with `manifest.json`): the
+straightforward way to install a local MCP server in Claude Desktop (double-click, a form asks for
+the token declared as a sensitive `user_config` field). The token is never embedded in a bundle.
+
+- Command `export_mcp_bundle()` → `string | null`: native "Save as" dialog on the Rust side
+  (default `~/Downloads/Mbox Viewer.mcpb`), writes the bundle for the current platform (a copy of
+  the running executable under `server/`, `manifest.json`, `icon.png`), returns the written path or
+  `null` when cancelled. Requires `Settings.mcp.enabled` (error code `mcp_disabled` otherwise).
+- CLI mode `mbox-viewer --export-mcpb <path>` (no window): writes the same bundle to `<path>`
+  without any policy check (used by CI and `scripts/package.sh`), exit code 0 or 2 with a message
+  on stderr. `--export-mcpb` requires an absolute or relative path; the parent directory must exist.
+- `McpConfigSnippets` gains `bundle_hint: "download" | "export"` (always `"export"` from the app).
+- `Api.exportMcpBundle(): Promise<string | null>`; mock returns a fixed path. `Api.copyText` is used
+  for a new "Copy token" button (the token is copied alone).
+- Manifest (manifest_version 0.3): name `mbox-viewer`, display_name `Mbox Viewer`, version = app
+  version, server.type `binary`, entry_point `server/mbox-viewer` (`.exe` on Windows),
+  mcp_config.command `${__dirname}/server/mbox-viewer` with a `win32` platform override, args
+  `["--mcp"]`, env `MBOX_VIEWER_MCP_TOKEN` = `${user_config.token}`, user_config.token (string,
+  sensitive, required), compatibility.platforms `["darwin"]` or `["win32"]`, tools list, license MIT,
+  homepage and documentation URLs, icon `icon.png`.
+- Release assets: `Mbox Viewer_<version>_macos.mcpb` and `Mbox Viewer_<version>_windows.mcpb`,
+  built by `release.yml` with `--export-mcpb` and attached next to the installers.

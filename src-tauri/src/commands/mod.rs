@@ -542,3 +542,11 @@ pub async fn reveal_mcp_audit_log(app: AppHandle) -> Result<()> {
     })
     .await
 }
+
+/// Writes the Claude Desktop extension bundle (.mcpb) through a native "Save as" dialog.
+/// Returns the written path, or `None` when the user cancels. Requires `Settings.mcp.enabled`.
+#[tauri::command]
+pub async fn export_mcp_bundle(app: AppHandle, state: State<'_, AppState>) -> Result<Option<String>> {
+    let _ = (app, state);
+    todo!("commands::export_mcp_bundle")
+}
