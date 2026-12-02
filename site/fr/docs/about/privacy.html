@@ -1,0 +1,502 @@
+<!doctype html>
+<html lang="fr" class="no-js">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Confidentialité | Mbox Viewer</title>
+<meta name="description" content="Mbox Viewer fonctionne hors ligne et garde votre courrier sur votre ordinateur. Voyez ce qu'il stocke, ce qu'il bloque et ce qu'un agent IA peut lire.">
+<link rel="canonical" href="https://baptgb.github.io/mbox-viewer/fr/docs/about/privacy.html">
+<link rel="alternate" hreflang="en" href="https://baptgb.github.io/mbox-viewer/docs/about/privacy.html">
+<link rel="alternate" hreflang="fr" href="https://baptgb.github.io/mbox-viewer/fr/docs/about/privacy.html">
+<link rel="alternate" hreflang="x-default" href="https://baptgb.github.io/mbox-viewer/docs/about/privacy.html">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Mbox Viewer">
+<meta property="og:title" content="Confidentialité">
+<meta property="og:description" content="Mbox Viewer fonctionne hors ligne et garde votre courrier sur votre ordinateur. Voyez ce qu'il stocke, ce qu'il bloque et ce qu'un agent IA peut lire.">
+<meta property="og:url" content="https://baptgb.github.io/mbox-viewer/fr/docs/about/privacy.html">
+<meta property="og:image" content="https://baptgb.github.io/mbox-viewer/screenshots/main.png">
+<meta property="og:image:width" content="2560">
+<meta property="og:image:height" content="1640">
+<meta property="og:image:alt" content="Mbox Viewer affichant une boîte de réception avec un message ouvert">
+<meta property="og:locale" content="fr_FR">
+<meta property="og:locale:alternate" content="en_US">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Confidentialité">
+<meta name="twitter:description" content="Mbox Viewer fonctionne hors ligne et garde votre courrier sur votre ordinateur. Voyez ce qu'il stocke, ce qu'il bloque et ce qu'un agent IA peut lire.">
+<meta name="twitter:image" content="https://baptgb.github.io/mbox-viewer/screenshots/main.png">
+<meta name="twitter:image:alt" content="Mbox Viewer affichant une boîte de réception avec un message ouvert">
+<meta name="theme-color" content="#f4f7fb" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0c1322" media="(prefers-color-scheme: dark)">
+<link rel="icon" type="image/png" href="../../../favicon.png">
+<link rel="apple-touch-icon" href="../../../apple-touch-icon.png">
+<link rel="stylesheet" href="../../../style.css">
+<script>document.documentElement.className = "js";</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "Confidentialité",
+  "description": "Mbox Viewer fonctionne hors ligne et garde votre courrier sur votre ordinateur. Voyez ce qu'il stocke, ce qu'il bloque et ce qu'un agent IA peut lire.",
+  "inLanguage": "fr",
+  "datePublished": "2026-12-02",
+  "dateModified": "2026-12-02",
+  "url": "https://baptgb.github.io/mbox-viewer/fr/docs/about/privacy.html",
+  "mainEntityOfPage": "https://baptgb.github.io/mbox-viewer/fr/docs/about/privacy.html",
+  "image": "https://baptgb.github.io/mbox-viewer/screenshots/main.png",
+  "author": {
+    "@type": "Organization",
+    "name": "Mbox Viewer",
+    "url": "https://baptgb.github.io/mbox-viewer/"
+  },
+  "publisher": {
+    "@type": "Organization",
+    "name": "Mbox Viewer",
+    "url": "https://baptgb.github.io/mbox-viewer/"
+  },
+  "isPartOf": {
+    "@type": "WebSite",
+    "name": "Mbox Viewer",
+    "url": "https://baptgb.github.io/mbox-viewer/"
+  },
+  "about": {
+    "@type": "SoftwareApplication",
+    "name": "Mbox Viewer",
+    "operatingSystem": "macOS, Windows",
+    "applicationCategory": "UtilitiesApplication"
+  }
+}
+</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  "itemListElement": [
+    {
+      "@type": "ListItem",
+      "position": 1,
+      "name": "Accueil",
+      "item": "https://baptgb.github.io/mbox-viewer/fr/"
+    },
+    {
+      "@type": "ListItem",
+      "position": 2,
+      "name": "Documentation",
+      "item": "https://baptgb.github.io/mbox-viewer/fr/docs/"
+    },
+    {
+      "@type": "ListItem",
+      "position": 3,
+      "name": "Confidentialité",
+      "item": "https://baptgb.github.io/mbox-viewer/fr/docs/about/privacy.html"
+    }
+  ]
+}
+</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "inLanguage": "fr",
+  "mainEntity": [
+    {
+      "@type": "Question",
+      "name": "Mbox Viewer envoie-t-il mes e-mails quelque part ?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Non. Mbox Viewer n'établit aucune connexion réseau de lui-même. Il n'a ni compte, ni télémétrie, ni vérification des mises à jour, et il lit vos fichiers .mbox sur votre ordinateur uniquement."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Mbox Viewer modifie-t-il mon fichier mbox ?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Non. L'application ouvre le fichier en lecture seule. L'index, les tags et les dossiers virtuels sont rangés dans le dossier de données de l'application."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Pourquoi des images manquent-elles dans certains e-mails HTML ?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Mbox Viewer bloque les images distantes par défaut, car un expéditeur peut s'en servir pour savoir que vous avez ouvert le message. Cliquez sur Afficher les images pour les charger dans le message affiché, ou sur Toujours afficher les images pour ne plus les bloquer."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Un e-mail peut-il exécuter du code dans Mbox Viewer ?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Non. Les e-mails HTML sont nettoyés, puis affichés dans un cadre isolé où les scripts ne s'exécutent jamais. Un lien ne s'ouvre dans votre navigateur que si vous cliquez dessus."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Mbox Viewer peut-il ouvrir une pièce jointe dangereuse ?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "L'application refuse d'ouvrir directement les exécutables, les scripts, les installateurs et les images disque. Enregistrez-les d'abord si vous en avez besoin. Elle demande une confirmation avant d'ouvrir une archive, un document à macros ou un fichier HTML."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Que voit un agent IA de mon courrier ?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Un agent ne voit rien tant que vous n'avez pas activé le serveur MCP et coché une boîte mail. Il lit ensuite les seules boîtes cochées, et ce qu'il lit part chez le fournisseur de son modèle comme tout fichier que vous lui confiez."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Les fichiers journaux contiennent-ils mes e-mails ?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Non. Les journaux ne contiennent jamais le corps des messages ni les pièces jointes. Le journal d'audit MCP note l'outil, la boîte mail et un résumé des arguments, qui peut inclure la requête de recherche."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Comment effacer de l'application toute trace de mon courrier ?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Retirez la boîte mail de la barre latérale pour supprimer son index, puis supprimez le dossier de données et le dossier des journaux de l'application. Votre fichier .mbox reste à sa place."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Mon courrier est-il chiffré sur le disque ?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Non. Mbox Viewer n'ajoute aucun chiffrement. L'index et les annotations sont aussi protégés que le reste de votre dossier utilisateur. Activez FileVault sur macOS ou BitLocker sur Windows pour chiffrer le disque."
+      }
+    }
+  ]
+}
+</script>
+</head>
+<body class="docs">
+<!-- Generated by scripts/build-docs.cjs from site-src/docs/fr/about/privacy.md. Edit the source, then run npm run docs:build. -->
+<a class="skip" href="#main">Aller au contenu</a>
+
+<header class="site-header">
+  <div class="wrap">
+    <a class="brand" href="../../../fr/" aria-label="Accueil Mbox Viewer">
+      <img src="../../../favicon.png" width="32" height="32" alt="">
+      <span>Mbox Viewer</span>
+    </a>
+    <nav class="site-nav" aria-label="Navigation principale">
+      <a class="hide-sm" href="../../../fr/#features">Fonctions</a>
+      <a class="hide-sm" href="../../../fr/#agent">Agents IA</a>
+      <a class="hide-sm" href="../../../fr/#install">Installation</a>
+      <a class="hide-sm" href="../../../fr/#faq">FAQ</a>
+      <a class="is-current" href="../../../fr/docs/">Documentation</a>
+      <a href="../../../docs/about/privacy.html" hreflang="en" lang="en">English</a>
+      <a href="https://github.com/baptgb/mbox-viewer">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<div class="wrap doc-layout">
+  <button type="button" class="doc-menu-btn" aria-expanded="false" aria-controls="doc-sidebar">
+    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+    <span>Menu de la documentation</span>
+  </button>
+  <nav class="doc-sidebar" id="doc-sidebar" aria-label="Documentation">
+    <p class="doc-nav-home"><a href="../../../fr/docs/">Accueil de la documentation</a></p>
+    <div class="doc-nav-section">
+      <p class="doc-nav-title" id="nav-getting-started">Premiers pas</p>
+      <ul aria-labelledby="nav-getting-started">
+        <li><a href="../../../fr/docs/getting-started/install-macos.html">Installer Mbox Viewer sur macOS</a></li>
+        <li><a href="../../../fr/docs/getting-started/install-windows.html">Installer Mbox Viewer sur Windows</a></li>
+        <li><a href="../../../fr/docs/getting-started/open-your-first-mbox.html">Ouvrir votre premier fichier mbox</a></li>
+        <li><a href="../../../fr/docs/getting-started/export-from-gmail.html">Exporter vos e-mails Gmail avec Google Takeout</a></li>
+        <li><a href="../../../fr/docs/getting-started/export-from-thunderbird.html">Exporter depuis Thunderbird</a></li>
+        <li><a href="../../../fr/docs/getting-started/export-from-apple-mail.html">Exporter depuis Apple Mail</a></li>
+        <li><a href="../../../fr/docs/getting-started/where-your-data-lives.html">Où sont stockées vos données</a></li>
+      </ul>
+    </div>
+    <div class="doc-nav-section">
+      <p class="doc-nav-title" id="nav-search">Recherche</p>
+      <ul aria-labelledby="nav-search">
+        <li><a href="../../../fr/docs/search/search-basics.html">Les bases de la recherche</a></li>
+        <li><a href="../../../fr/docs/search/operators.html">Référence des opérateurs</a></li>
+        <li><a href="../../../fr/docs/search/dates-sizes-attachments.html">Dates, tailles et pièces jointes</a></li>
+        <li><a href="../../../fr/docs/search/labels.html">Libellés Gmail et libellés système</a></li>
+        <li><a href="../../../fr/docs/search/save-a-search-as-a-folder.html">Enregistrer une recherche dans un dossier</a></li>
+      </ul>
+    </div>
+    <div class="doc-nav-section">
+      <p class="doc-nav-title" id="nav-sort-and-classify">Trier et classer</p>
+      <ul aria-labelledby="nav-sort-and-classify">
+        <li><a href="../../../fr/docs/sort-and-classify/tags.html">Classer les messages avec des tags</a></li>
+        <li><a href="../../../fr/docs/sort-and-classify/virtual-folders.html">Dossiers virtuels</a></li>
+        <li><a href="../../../fr/docs/sort-and-classify/multiple-selection.html">Sélectionner plusieurs messages et glisser-déposer</a></li>
+        <li><a href="../../../fr/docs/sort-and-classify/keyboard-shortcuts.html">Raccourcis clavier</a></li>
+      </ul>
+    </div>
+    <div class="doc-nav-section">
+      <p class="doc-nav-title" id="nav-reading">Lecture</p>
+      <ul aria-labelledby="nav-reading">
+        <li><a href="../../../fr/docs/reading/reading-pane.html">Le volet de lecture</a></li>
+        <li><a href="../../../fr/docs/reading/attachments.html">Pièces jointes</a></li>
+        <li><a href="../../../fr/docs/reading/threads.html">Conversations et fils de discussion</a></li>
+        <li><a href="../../../fr/docs/reading/addresses-and-links.html">Copier les adresses et ouvrir les liens</a></li>
+      </ul>
+    </div>
+    <div class="doc-nav-section">
+      <p class="doc-nav-title" id="nav-mcp">Agents IA (MCP)</p>
+      <ul aria-labelledby="nav-mcp">
+        <li><a href="../../../fr/docs/mcp/overview.html">À quoi sert le serveur MCP</a></li>
+        <li><a href="../../../fr/docs/mcp/claude-desktop.html">Configurer Claude Desktop avec Mbox Viewer</a></li>
+        <li><a href="../../../fr/docs/mcp/claude-code.html">Configurer Claude Code</a></li>
+        <li><a href="../../../fr/docs/mcp/other-clients.html">Configurer Cursor et les autres clients</a></li>
+        <li><a href="../../../fr/docs/mcp/permissions.html">Autorisations et modèle de sécurité</a></li>
+        <li><a href="../../../fr/docs/mcp/tools.html">Référence des outils</a></li>
+        <li><a href="../../../fr/docs/mcp/audit-log.html">Journal d'audit</a></li>
+      </ul>
+    </div>
+    <div class="doc-nav-section">
+      <p class="doc-nav-title" id="nav-settings">Paramètres</p>
+      <ul aria-labelledby="nav-settings">
+        <li><a href="../../../fr/docs/settings/language.html">Langue et préférences</a></li>
+        <li><a href="../../../fr/docs/settings/reference.html">Référence des paramètres</a></li>
+      </ul>
+    </div>
+    <div class="doc-nav-section">
+      <p class="doc-nav-title" id="nav-troubleshooting">Dépannage</p>
+      <ul aria-labelledby="nav-troubleshooting">
+        <li><a href="../../../fr/docs/troubleshooting/app-does-not-open.html">L'application ne s'ouvre pas</a></li>
+        <li><a href="../../../fr/docs/troubleshooting/indexing.html">Problèmes d'indexation</a></li>
+        <li><a href="../../../fr/docs/troubleshooting/search-finds-nothing.html">La recherche ne trouve rien</a></li>
+        <li><a href="../../../fr/docs/troubleshooting/mcp.html">Problèmes avec le serveur MCP</a></li>
+        <li><a href="../../../fr/docs/troubleshooting/report-a-problem.html">Signaler un problème</a></li>
+      </ul>
+    </div>
+    <div class="doc-nav-section">
+      <p class="doc-nav-title" id="nav-about">À propos</p>
+      <ul aria-labelledby="nav-about">
+        <li><a href="../../../fr/docs/about/privacy.html" aria-current="page">Confidentialité</a></li>
+        <li><a href="../../../fr/docs/about/limits.html">Limites et problèmes connus</a></li>
+        <li><a href="../../../fr/docs/about/changelog.html">Journal des modifications et versions</a></li>
+        <li><a href="../../../fr/docs/about/build-from-source.html">Compiler depuis les sources</a></li>
+      </ul>
+    </div>
+  </nav>
+  <main id="main" class="doc-main">
+    <nav class="breadcrumbs" aria-label="Fil d'Ariane"><ol><li><a href="../../../fr/">Accueil</a></li><li><a href="../../../fr/docs/">Documentation</a></li><li><a href="../../../fr/docs/#about">À propos</a></li><li aria-current="page">Confidentialité</li></ol></nav>
+    <article class="doc-article">
+      <h1>Confidentialité</h1>
+      <nav class="doc-toc" aria-labelledby="toc-title">
+        <p class="doc-toc-title" id="toc-title">Sur cette page</p>
+        <ol><li><a href="#que-stocke-l-application-et-ou">Que stocke l'application, et où ?</a></li><li><a href="#l-application-se-connecte-t-elle-a-internet">L'application se connecte-t-elle à Internet ?</a></li><li><a href="#comment-l-application-vous-protege-t-elle-d-un-e-mail-malveillant">Comment l'application vous protège-t-elle d'un e-mail malveillant ?</a></li><li><a href="#que-peut-lire-un-agent-ia">Que peut lire un agent IA ?</a></li><li><a href="#que-contiennent-les-journaux">Que contiennent les journaux ?</a></li><li><a href="#comment-supprimer-mes-donnees">Comment supprimer mes données ?</a></li><li><a href="#faq">Questions fréquentes</a></li><li><a href="#related">Pages liées</a></li></ol>
+      </nav>
+      <div class="doc-content">
+<p>Mbox Viewer garde votre courrier sur votre ordinateur. L&#39;application n&#39;a ni compte, ni télémétrie,
+ni vérification des mises à jour, et elle n&#39;établit aucune connexion réseau d&#39;elle-même. Elle lit
+les fichiers <code>.mbox</code> en lecture seule et écrit son index, ses réglages, les tags et les dossiers
+virtuels dans un dossier de données de votre compte utilisateur. Les images distantes sont
+bloquées et les scripts contenus dans les e-mails ne s&#39;exécutent jamais. Un agent IA ne peut lire
+votre courrier qu&#39;après que vous avez activé le serveur MCP et coché une boîte mail.</p>
+<h2 id="que-stocke-l-application-et-ou">Que stocke l&#39;application, et où ?</h2>
+<div class="table-scroll doc-table" tabindex="0" role="region" aria-label="Élément, macOS, Windows">
+<table>
+<thead>
+<tr>
+<th>Élément</th>
+<th>macOS</th>
+<th>Windows</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Liste des boîtes mail et index</td>
+<td><code>~/Library/Application Support/com.mboxviewer.viewer/</code></td>
+<td><code>%LOCALAPPDATA%\com.mboxviewer.viewer\</code></td>
+</tr>
+<tr>
+<td>Tags et dossiers virtuels</td>
+<td><code>annotations/</code> dans le même dossier</td>
+<td><code>annotations\</code> dans le même dossier</td>
+</tr>
+<tr>
+<td>Réglages et jeton MCP</td>
+<td><code>settings.json</code> dans le même dossier</td>
+<td><code>settings.json</code> dans le même dossier</td>
+</tr>
+<tr>
+<td>Journaux et journal d&#39;audit MCP</td>
+<td><code>~/Library/Logs/com.mboxviewer.viewer/</code></td>
+<td><code>%LOCALAPPDATA%\com.mboxviewer.viewer\logs\</code></td>
+</tr>
+<tr>
+<td>Pièces jointes que vous ouvrez</td>
+<td><code>mbox-viewer-attachments/</code> dans le dossier temporaire du système</td>
+<td><code>%TEMP%\mbox-viewer-attachments\</code></td>
+</tr>
+</tbody></table>
+</div>
+<p>L&#39;index contient le texte de vos messages, car la recherche en a besoin. Traitez le dossier de
+données avec le même soin que les fichiers <code>.mbox</code>. Sur macOS, <code>settings.json</code> n&#39;est lisible et
+modifiable que par votre compte. La page
+<a href="../../../fr/docs/getting-started/where-your-data-lives.html">Où sont stockées vos données</a> décrit chaque fichier.</p>
+<h2 id="l-application-se-connecte-t-elle-a-internet">L&#39;application se connecte-t-elle à Internet ?</h2>
+<p>L&#39;application ne se connecte jamais d&#39;elle-même. Trois actions peuvent atteindre le réseau, et
+c&#39;est vous qui lancez chacune d&#39;elles :</p>
+<ul>
+<li><strong>Afficher les images</strong> charge les images distantes du message affiché. Le réglage <strong>Toujours
+afficher les images distantes</strong> les charge pour tous les messages.</li>
+<li>Un clic sur un lien <code>http</code> ou <code>https</code> l&#39;ouvre dans votre navigateur par défaut.</li>
+<li>Sur Windows, l&#39;installateur télécharge le composant WebView2 quand l&#39;ordinateur ne l&#39;a pas.</li>
+</ul>
+<p>Un lien <code>mailto:</code> copie l&#39;adresse au lieu d&#39;ouvrir un logiciel de messagerie. Les autres types de
+liens sont ignorés.</p>
+<h2 id="comment-l-application-vous-protege-t-elle-d-un-e-mail-malveillant">Comment l&#39;application vous protège-t-elle d&#39;un e-mail malveillant ?</h2>
+<div class="table-scroll doc-table" tabindex="0" role="region" aria-label="Risque, Ce que fait Mbox Viewer">
+<table>
+<thead>
+<tr>
+<th>Risque</th>
+<th>Ce que fait Mbox Viewer</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Pixels espions</td>
+<td>Les images distantes sont bloquées par défaut, et le message indique combien l&#39;ont été.</td>
+</tr>
+<tr>
+<td>Scripts dans le HTML</td>
+<td>Le HTML est nettoyé, puis affiché dans un cadre isolé où les scripts ne s&#39;exécutent jamais.</td>
+</tr>
+<tr>
+<td>Liens piégés</td>
+<td>Un lien ne s&#39;ouvre que sur un clic, et seuls les liens <code>http</code>, <code>https</code> et <code>mailto:</code> fonctionnent.</td>
+</tr>
+<tr>
+<td>Pièces jointes dangereuses</td>
+<td>Les exécutables, les scripts, les installateurs et les images disque ne peuvent pas être ouverts directement.</td>
+</tr>
+<tr>
+<td>Pièces jointes à risque</td>
+<td>Les archives, les documents à macros et les fichiers HTML ne s&#39;ouvrent qu&#39;après votre confirmation.</td>
+</tr>
+<tr>
+<td>Fichiers ouverts</td>
+<td>Une pièce jointe ouverte porte l&#39;attribut de quarantaine de macOS ou la marque Mark-of-the-Web de Windows.</td>
+</tr>
+</tbody></table>
+</div>
+<p>La page <a href="../../../fr/docs/reading/attachments.html">Pièces jointes</a> explique comment ouvrir et enregistrer les
+fichiers.</p>
+<h2 id="que-peut-lire-un-agent-ia">Que peut lire un agent IA ?</h2>
+<p>Le serveur MCP est désactivé par défaut. Une fois activé, un agent de votre ordinateur ne peut
+lire que les boîtes mail que vous cochez sous <strong>Boîtes mail visibles par l&#39;agent</strong>. Il ne peut pas
+modifier les tags ou les dossiers tant que <strong>Autoriser les modifications des tags et des
+dossiers</strong> reste décoché. Il ne peut enregistrer des pièces jointes que dans le
+<strong>Dossier d&#39;export des pièces jointes</strong> que vous choisissez.</p>
+<p>Le serveur ne répond qu&#39;à un client local qui détient le jeton d&#39;accès. Il n&#39;ouvre aucun port
+réseau et n&#39;affiche aucune fenêtre. Ses réponses ne contiennent jamais de HTML brut ni le contenu
+d&#39;une pièce jointe.</p>
+<aside class="doc-callout doc-callout-warning" role="note">
+<p><strong>Attention :</strong> ce que l&#39;agent lit part chez le fournisseur de son modèle, comme tout fichier que
+vous confiez à l&#39;agent. Ne partagez que les boîtes mail que vous acceptez de lui faire traiter,
+et lisez les conditions de confidentialité de votre client.</p>
+</aside>
+<aside class="doc-callout doc-callout-warning" role="note">
+<p><strong>Attention :</strong> un e-mail peut contenir un texte écrit pour manipuler l&#39;agent, ce qu&#39;on appelle
+une injection de prompt. Laissez les modifications interdites et le dossier d&#39;export vide tant
+que vous n&#39;en avez pas besoin, et relisez ce que l&#39;agent propose.</p>
+</aside>
+<p>Chaque appel de l&#39;agent est noté dans le fichier <code>mcp-audit.jsonl</code> du dossier des journaux. Le journal
+d&#39;audit ne contient jamais le contenu des messages. La page
+<a href="../../../fr/docs/mcp/permissions.html">Autorisations et modèle de sécurité</a> décrit chaque règle.</p>
+<h2 id="que-contiennent-les-journaux">Que contiennent les journaux ?</h2>
+<p>Les journaux ne contiennent jamais le corps des messages, les pièces jointes ou le jeton MCP. Ils
+peuvent contenir les chemins de vos fichiers <code>.mbox</code> et les noms de vos boîtes mail. Le journal
+d&#39;audit note aussi un résumé des arguments de chaque appel de l&#39;agent, qui peut inclure une
+requête de recherche ou des identifiants de messages. Relisez un journal avant de le partager. La
+page <a href="../../../fr/docs/troubleshooting/report-a-problem.html">Signaler un problème</a> liste ce qu&#39;il faut retirer.</p>
+<h2 id="comment-supprimer-mes-donnees">Comment supprimer mes données ?</h2>
+<ol>
+<li>Dans la barre latérale, faites un clic droit sur chaque boîte mail et choisissez
+<strong>Retirer de la liste</strong>. Son index est supprimé, et ses tags et dossiers sont mis de côté dans
+<code>annotations/removed/</code>.</li>
+<li>Quittez Mbox Viewer.</li>
+<li>Supprimez le dossier de données et le dossier des journaux listés plus haut.</li>
+<li>Supprimez l&#39;application elle-même, ou désinstallez-la sur Windows depuis
+<strong>Paramètres › Applications</strong>.</li>
+</ol>
+<p>Ces étapes ne touchent jamais à vos fichiers <code>.mbox</code>. Supprimez-les vous-même si vous n&#39;en avez
+plus besoin.</p>
+      </div>
+    <section class="doc-faq" aria-labelledby="faq">
+      <h2 id="faq">Questions fréquentes</h2>
+      <div class="faq">
+      <details open>
+        <summary>Mbox Viewer envoie-t-il mes e-mails quelque part ?</summary>
+        <div class="faq-answer"><p>Non. Mbox Viewer n&#39;établit aucune connexion réseau de lui-même. Il n&#39;a ni compte, ni télémétrie, ni vérification des mises à jour, et il lit vos fichiers <code>.mbox</code> sur votre ordinateur uniquement.</p></div>
+      </details>
+      <details>
+        <summary>Mbox Viewer modifie-t-il mon fichier mbox ?</summary>
+        <div class="faq-answer"><p>Non. L&#39;application ouvre le fichier en lecture seule. L&#39;index, les tags et les dossiers virtuels sont rangés dans le dossier de données de l&#39;application.</p></div>
+      </details>
+      <details>
+        <summary>Pourquoi des images manquent-elles dans certains e-mails HTML ?</summary>
+        <div class="faq-answer"><p>Mbox Viewer bloque les images distantes par défaut, car un expéditeur peut s&#39;en servir pour savoir que vous avez ouvert le message. Cliquez sur <strong>Afficher les images</strong> pour les charger dans le message affiché, ou sur <strong>Toujours afficher les images</strong> pour ne plus les bloquer.</p></div>
+      </details>
+      <details>
+        <summary>Un e-mail peut-il exécuter du code dans Mbox Viewer ?</summary>
+        <div class="faq-answer"><p>Non. Les e-mails HTML sont nettoyés, puis affichés dans un cadre isolé où les scripts ne s&#39;exécutent jamais. Un lien ne s&#39;ouvre dans votre navigateur que si vous cliquez dessus.</p></div>
+      </details>
+      <details>
+        <summary>Mbox Viewer peut-il ouvrir une pièce jointe dangereuse ?</summary>
+        <div class="faq-answer"><p>L&#39;application refuse d&#39;ouvrir directement les exécutables, les scripts, les installateurs et les images disque. Enregistrez-les d&#39;abord si vous en avez besoin. Elle demande une confirmation avant d&#39;ouvrir une archive, un document à macros ou un fichier HTML.</p></div>
+      </details>
+      <details>
+        <summary>Que voit un agent IA de mon courrier ?</summary>
+        <div class="faq-answer"><p>Un agent ne voit rien tant que vous n&#39;avez pas activé le serveur MCP et coché une boîte mail. Il lit ensuite les seules boîtes cochées, et ce qu&#39;il lit part chez le fournisseur de son modèle comme tout fichier que vous lui confiez.</p></div>
+      </details>
+      <details>
+        <summary>Les fichiers journaux contiennent-ils mes e-mails ?</summary>
+        <div class="faq-answer"><p>Non. Les journaux ne contiennent jamais le corps des messages ni les pièces jointes. Le journal d&#39;audit MCP note l&#39;outil, la boîte mail et un résumé des arguments, qui peut inclure la requête de recherche.</p></div>
+      </details>
+      <details>
+        <summary>Comment effacer de l'application toute trace de mon courrier ?</summary>
+        <div class="faq-answer"><p>Retirez la boîte mail de la barre latérale pour supprimer son index, puis supprimez le dossier de données et le dossier des journaux de l&#39;application. Votre fichier <code>.mbox</code> reste à sa place.</p></div>
+      </details>
+      <details>
+        <summary>Mon courrier est-il chiffré sur le disque ?</summary>
+        <div class="faq-answer"><p>Non. Mbox Viewer n&#39;ajoute aucun chiffrement. L&#39;index et les annotations sont aussi protégés que le reste de votre dossier utilisateur. Activez FileVault sur macOS ou BitLocker sur Windows pour chiffrer le disque.</p></div>
+      </details>
+      </div>
+    </section>
+    <section class="doc-related" aria-labelledby="related">
+      <h2 id="related">Pages liées</h2>
+      <ul>
+        <li><a href="../../../fr/docs/mcp/permissions.html">Autorisations et modèle de sécurité</a><span>Le serveur MCP ne partage que les boîtes mail cochées, reste en lecture seule sauf autorisation et n'enregistre de pièces jointes que dans un dossier choisi.</span></li>
+        <li><a href="../../../fr/docs/reading/attachments.html">Pièces jointes</a><span>Ouvrez ou enregistrez les pièces jointes dans Mbox Viewer, retrouvez un fichier par son nom et voyez quels types l'application refuse d'ouvrir.</span></li>
+        <li><a href="../../../fr/docs/reading/reading-pane.html">Le volet de lecture</a><span>Le volet de lecture affiche le message choisi. Cette page explique comment le masquer, passer au suivant, bloquer les images distantes ou voir la source.</span></li>
+        <li><a href="../../../fr/docs/getting-started/where-your-data-lives.html">Où sont stockées vos données</a><span>Mbox Viewer range ses index, ses tags, ses réglages et ses journaux dans deux dossiers. Cette page dit où ils sont sur macOS et Windows et quoi sauvegarder.</span></li>
+      </ul>
+    </section>
+    <footer class="doc-meta">
+      <p>Dernière mise à jour : <time datetime="2026-12-02">2 décembre 2026</time></p>
+      <p><a href="https://github.com/baptgb/mbox-viewer/blob/main/site-src/docs/fr/about/privacy.md">Modifier cette page sur GitHub</a></p>
+    </footer>
+    </article>
+  </main>
+</div>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <ul>
+      <li><a href="https://github.com/baptgb/mbox-viewer">GitHub</a></li>
+      <li><a href="https://github.com/baptgb/mbox-viewer/releases">Versions</a></li>
+      <li><a href="https://github.com/baptgb/mbox-viewer/blob/main/CHANGELOG.md">Journal des modifications</a></li>
+      <li><a href="https://github.com/baptgb/mbox-viewer/blob/main/LICENSE">Licence MIT</a></li>
+      <li><a href="../../../docs/about/privacy.html" hreflang="en" lang="en">English version</a></li>
+    </ul>
+    <p>Mbox Viewer <span data-version>0.4.1</span> est gratuit et open source.</p>
+  </div>
+</footer>
+<script src="../../../docs/docs.js" defer></script>
+</body>
+</html>

@@ -1,0 +1,500 @@
+<!doctype html>
+<html lang="fr" class="no-js">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>L'application ne s'ouvre pas | Mbox Viewer</title>
+<meta name="description" content="Mbox Viewer n'est pas signé, et macOS comme Windows bloquent son premier lancement. Retrouvez chaque symptôme au démarrage et la correction exacte.">
+<link rel="canonical" href="https://baptgb.github.io/mbox-viewer/fr/docs/troubleshooting/app-does-not-open.html">
+<link rel="alternate" hreflang="en" href="https://baptgb.github.io/mbox-viewer/docs/troubleshooting/app-does-not-open.html">
+<link rel="alternate" hreflang="fr" href="https://baptgb.github.io/mbox-viewer/fr/docs/troubleshooting/app-does-not-open.html">
+<link rel="alternate" hreflang="x-default" href="https://baptgb.github.io/mbox-viewer/docs/troubleshooting/app-does-not-open.html">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Mbox Viewer">
+<meta property="og:title" content="L'application ne s'ouvre pas">
+<meta property="og:description" content="Mbox Viewer n'est pas signé, et macOS comme Windows bloquent son premier lancement. Retrouvez chaque symptôme au démarrage et la correction exacte.">
+<meta property="og:url" content="https://baptgb.github.io/mbox-viewer/fr/docs/troubleshooting/app-does-not-open.html">
+<meta property="og:image" content="https://baptgb.github.io/mbox-viewer/screenshots/main.png">
+<meta property="og:image:width" content="2560">
+<meta property="og:image:height" content="1640">
+<meta property="og:image:alt" content="Mbox Viewer affichant une boîte de réception avec un message ouvert">
+<meta property="og:locale" content="fr_FR">
+<meta property="og:locale:alternate" content="en_US">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="L'application ne s'ouvre pas">
+<meta name="twitter:description" content="Mbox Viewer n'est pas signé, et macOS comme Windows bloquent son premier lancement. Retrouvez chaque symptôme au démarrage et la correction exacte.">
+<meta name="twitter:image" content="https://baptgb.github.io/mbox-viewer/screenshots/main.png">
+<meta name="twitter:image:alt" content="Mbox Viewer affichant une boîte de réception avec un message ouvert">
+<meta name="theme-color" content="#f4f7fb" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0c1322" media="(prefers-color-scheme: dark)">
+<link rel="icon" type="image/png" href="../../../favicon.png">
+<link rel="apple-touch-icon" href="../../../apple-touch-icon.png">
+<link rel="stylesheet" href="../../../style.css">
+<script>document.documentElement.className = "js";</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "L'application ne s'ouvre pas",
+  "description": "Mbox Viewer n'est pas signé, et macOS comme Windows bloquent son premier lancement. Retrouvez chaque symptôme au démarrage et la correction exacte.",
+  "inLanguage": "fr",
+  "datePublished": "2026-12-02",
+  "dateModified": "2026-12-02",
+  "url": "https://baptgb.github.io/mbox-viewer/fr/docs/troubleshooting/app-does-not-open.html",
+  "mainEntityOfPage": "https://baptgb.github.io/mbox-viewer/fr/docs/troubleshooting/app-does-not-open.html",
+  "image": "https://baptgb.github.io/mbox-viewer/screenshots/main.png",
+  "author": {
+    "@type": "Organization",
+    "name": "Mbox Viewer",
+    "url": "https://baptgb.github.io/mbox-viewer/"
+  },
+  "publisher": {
+    "@type": "Organization",
+    "name": "Mbox Viewer",
+    "url": "https://baptgb.github.io/mbox-viewer/"
+  },
+  "isPartOf": {
+    "@type": "WebSite",
+    "name": "Mbox Viewer",
+    "url": "https://baptgb.github.io/mbox-viewer/"
+  },
+  "about": {
+    "@type": "SoftwareApplication",
+    "name": "Mbox Viewer",
+    "operatingSystem": "macOS, Windows",
+    "applicationCategory": "UtilitiesApplication"
+  }
+}
+</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  "itemListElement": [
+    {
+      "@type": "ListItem",
+      "position": 1,
+      "name": "Accueil",
+      "item": "https://baptgb.github.io/mbox-viewer/fr/"
+    },
+    {
+      "@type": "ListItem",
+      "position": 2,
+      "name": "Documentation",
+      "item": "https://baptgb.github.io/mbox-viewer/fr/docs/"
+    },
+    {
+      "@type": "ListItem",
+      "position": 3,
+      "name": "L'application ne s'ouvre pas",
+      "item": "https://baptgb.github.io/mbox-viewer/fr/docs/troubleshooting/app-does-not-open.html"
+    }
+  ]
+}
+</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "inLanguage": "fr",
+  "mainEntity": [
+    {
+      "@type": "Question",
+      "name": "Pourquoi macOS dit-il que Mbox Viewer est endommagé ?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "macOS affiche ce message parce que l'application n'a qu'une signature ad hoc et que le téléchargement porte l'attribut de quarantaine. L'application est intacte. Lancez xattr -cr \"/Applications/Mbox Viewer.app\" dans le Terminal, puis rouvrez-la."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Pourquoi Windows affiche-t-il « Windows a protégé votre ordinateur » ?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "SmartScreen affiche cet avertissement parce que l'installateur n'a pas de signature Authenticode. Cliquez sur Informations complémentaires, puis sur Exécuter quand même. L'avertissement ne concerne que l'installateur."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Faut-il des droits d'administrateur pour installer Mbox Viewer sur Windows ?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Non. L'installateur place l'application dans votre compte utilisateur et ne demande aucun droit d'administrateur. Il a besoin d'Internet seulement quand le composant WebView2 manque."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Pourquoi rien ne se passe-t-il quand je lance Mbox Viewer une deuxième fois ?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Un seul exemplaire de Mbox Viewer tourne à la fois. Le deuxième lancement ramène la fenêtre déjà ouverte au premier plan, puis il s'arrête. Regardez derrière la fenêtre active ou cliquez sur l'icône de l'application dans le Dock ou la barre des tâches."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Sur quels systèmes Mbox Viewer fonctionne-t-il ?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Mbox Viewer fonctionne sur macOS 10.15 Catalina ou plus récent, sur les Mac Intel comme Apple Silicon. Il tourne aussi sur Windows 10 et Windows 11 en version x64. Il n'existe pas d'installateur pour Linux."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Pourquoi un double-clic sur mon fichier de courrier n'ouvre-t-il pas Mbox Viewer ?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "L'application est associée à la seule extension .mbox. Un dossier Thunderbird ou le fichier mbox d'un export Apple Mail n'a pas d'extension. Copiez-le, puis donnez par exemple le nom Inbox.mbox à la copie."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Où se trouve le fichier journal de l'application ?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Le journal s'appelle Mbox Viewer.log et se trouve dans le dossier des journaux. Ce dossier est ~/Library/Logs/com.mboxviewer.viewer/ sur macOS et %LOCALAPPDATA%\\com.mboxviewer.viewer\\logs\\ sur Windows."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Réinstaller l'application efface-t-il mes tags et mes dossiers ?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Non. La réinstallation remplace seulement l'application. Les index, les réglages, les tags et les dossiers virtuels restent dans le dossier de données, auquel l'installateur ne touche pas."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Que faire si aucune de ces solutions ne marche ?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Ouvrez un ticket sur GitHub avec la version de l'application, celle de votre système, les étapes suivies et les dernières lignes du journal. La page Signaler un problème détaille ce qu'il faut joindre."
+      }
+    }
+  ]
+}
+</script>
+</head>
+<body class="docs">
+<!-- Generated by scripts/build-docs.cjs from site-src/docs/fr/troubleshooting/app-does-not-open.md. Edit the source, then run npm run docs:build. -->
+<a class="skip" href="#main">Aller au contenu</a>
+
+<header class="site-header">
+  <div class="wrap">
+    <a class="brand" href="../../../fr/" aria-label="Accueil Mbox Viewer">
+      <img src="../../../favicon.png" width="32" height="32" alt="">
+      <span>Mbox Viewer</span>
+    </a>
+    <nav class="site-nav" aria-label="Navigation principale">
+      <a class="hide-sm" href="../../../fr/#features">Fonctions</a>
+      <a class="hide-sm" href="../../../fr/#agent">Agents IA</a>
+      <a class="hide-sm" href="../../../fr/#install">Installation</a>
+      <a class="hide-sm" href="../../../fr/#faq">FAQ</a>
+      <a class="is-current" href="../../../fr/docs/">Documentation</a>
+      <a href="../../../docs/troubleshooting/app-does-not-open.html" hreflang="en" lang="en">English</a>
+      <a href="https://github.com/baptgb/mbox-viewer">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<div class="wrap doc-layout">
+  <button type="button" class="doc-menu-btn" aria-expanded="false" aria-controls="doc-sidebar">
+    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+    <span>Menu de la documentation</span>
+  </button>
+  <nav class="doc-sidebar" id="doc-sidebar" aria-label="Documentation">
+    <p class="doc-nav-home"><a href="../../../fr/docs/">Accueil de la documentation</a></p>
+    <div class="doc-nav-section">
+      <p class="doc-nav-title" id="nav-getting-started">Premiers pas</p>
+      <ul aria-labelledby="nav-getting-started">
+        <li><a href="../../../fr/docs/getting-started/install-macos.html">Installer Mbox Viewer sur macOS</a></li>
+        <li><a href="../../../fr/docs/getting-started/install-windows.html">Installer Mbox Viewer sur Windows</a></li>
+        <li><a href="../../../fr/docs/getting-started/open-your-first-mbox.html">Ouvrir votre premier fichier mbox</a></li>
+        <li><a href="../../../fr/docs/getting-started/export-from-gmail.html">Exporter vos e-mails Gmail avec Google Takeout</a></li>
+        <li><a href="../../../fr/docs/getting-started/export-from-thunderbird.html">Exporter depuis Thunderbird</a></li>
+        <li><a href="../../../fr/docs/getting-started/export-from-apple-mail.html">Exporter depuis Apple Mail</a></li>
+        <li><a href="../../../fr/docs/getting-started/where-your-data-lives.html">Où sont stockées vos données</a></li>
+      </ul>
+    </div>
+    <div class="doc-nav-section">
+      <p class="doc-nav-title" id="nav-search">Recherche</p>
+      <ul aria-labelledby="nav-search">
+        <li><a href="../../../fr/docs/search/search-basics.html">Les bases de la recherche</a></li>
+        <li><a href="../../../fr/docs/search/operators.html">Référence des opérateurs</a></li>
+        <li><a href="../../../fr/docs/search/dates-sizes-attachments.html">Dates, tailles et pièces jointes</a></li>
+        <li><a href="../../../fr/docs/search/labels.html">Libellés Gmail et libellés système</a></li>
+        <li><a href="../../../fr/docs/search/save-a-search-as-a-folder.html">Enregistrer une recherche dans un dossier</a></li>
+      </ul>
+    </div>
+    <div class="doc-nav-section">
+      <p class="doc-nav-title" id="nav-sort-and-classify">Trier et classer</p>
+      <ul aria-labelledby="nav-sort-and-classify">
+        <li><a href="../../../fr/docs/sort-and-classify/tags.html">Classer les messages avec des tags</a></li>
+        <li><a href="../../../fr/docs/sort-and-classify/virtual-folders.html">Dossiers virtuels</a></li>
+        <li><a href="../../../fr/docs/sort-and-classify/multiple-selection.html">Sélectionner plusieurs messages et glisser-déposer</a></li>
+        <li><a href="../../../fr/docs/sort-and-classify/keyboard-shortcuts.html">Raccourcis clavier</a></li>
+      </ul>
+    </div>
+    <div class="doc-nav-section">
+      <p class="doc-nav-title" id="nav-reading">Lecture</p>
+      <ul aria-labelledby="nav-reading">
+        <li><a href="../../../fr/docs/reading/reading-pane.html">Le volet de lecture</a></li>
+        <li><a href="../../../fr/docs/reading/attachments.html">Pièces jointes</a></li>
+        <li><a href="../../../fr/docs/reading/threads.html">Conversations et fils de discussion</a></li>
+        <li><a href="../../../fr/docs/reading/addresses-and-links.html">Copier les adresses et ouvrir les liens</a></li>
+      </ul>
+    </div>
+    <div class="doc-nav-section">
+      <p class="doc-nav-title" id="nav-mcp">Agents IA (MCP)</p>
+      <ul aria-labelledby="nav-mcp">
+        <li><a href="../../../fr/docs/mcp/overview.html">À quoi sert le serveur MCP</a></li>
+        <li><a href="../../../fr/docs/mcp/claude-desktop.html">Configurer Claude Desktop avec Mbox Viewer</a></li>
+        <li><a href="../../../fr/docs/mcp/claude-code.html">Configurer Claude Code</a></li>
+        <li><a href="../../../fr/docs/mcp/other-clients.html">Configurer Cursor et les autres clients</a></li>
+        <li><a href="../../../fr/docs/mcp/permissions.html">Autorisations et modèle de sécurité</a></li>
+        <li><a href="../../../fr/docs/mcp/tools.html">Référence des outils</a></li>
+        <li><a href="../../../fr/docs/mcp/audit-log.html">Journal d'audit</a></li>
+      </ul>
+    </div>
+    <div class="doc-nav-section">
+      <p class="doc-nav-title" id="nav-settings">Paramètres</p>
+      <ul aria-labelledby="nav-settings">
+        <li><a href="../../../fr/docs/settings/language.html">Langue et préférences</a></li>
+        <li><a href="../../../fr/docs/settings/reference.html">Référence des paramètres</a></li>
+      </ul>
+    </div>
+    <div class="doc-nav-section">
+      <p class="doc-nav-title" id="nav-troubleshooting">Dépannage</p>
+      <ul aria-labelledby="nav-troubleshooting">
+        <li><a href="../../../fr/docs/troubleshooting/app-does-not-open.html" aria-current="page">L'application ne s'ouvre pas</a></li>
+        <li><a href="../../../fr/docs/troubleshooting/indexing.html">Problèmes d'indexation</a></li>
+        <li><a href="../../../fr/docs/troubleshooting/search-finds-nothing.html">La recherche ne trouve rien</a></li>
+        <li><a href="../../../fr/docs/troubleshooting/mcp.html">Problèmes avec le serveur MCP</a></li>
+        <li><a href="../../../fr/docs/troubleshooting/report-a-problem.html">Signaler un problème</a></li>
+      </ul>
+    </div>
+    <div class="doc-nav-section">
+      <p class="doc-nav-title" id="nav-about">À propos</p>
+      <ul aria-labelledby="nav-about">
+        <li><a href="../../../fr/docs/about/privacy.html">Confidentialité</a></li>
+        <li><a href="../../../fr/docs/about/limits.html">Limites et problèmes connus</a></li>
+        <li><a href="../../../fr/docs/about/changelog.html">Journal des modifications et versions</a></li>
+        <li><a href="../../../fr/docs/about/build-from-source.html">Compiler depuis les sources</a></li>
+      </ul>
+    </div>
+  </nav>
+  <main id="main" class="doc-main">
+    <nav class="breadcrumbs" aria-label="Fil d'Ariane"><ol><li><a href="../../../fr/">Accueil</a></li><li><a href="../../../fr/docs/">Documentation</a></li><li><a href="../../../fr/docs/#troubleshooting">Dépannage</a></li><li aria-current="page">L'application ne s'ouvre pas</li></ol></nav>
+    <article class="doc-article">
+      <h1>L'application ne s'ouvre pas</h1>
+      <nav class="doc-toc" aria-labelledby="toc-title">
+        <p class="doc-toc-title" id="toc-title">Sur cette page</p>
+        <ol><li><a href="#quel-symptome-voyez-vous">Quel symptôme voyez-vous ?</a></li><li><a href="#comment-corriger-endommage-sur-macos">Comment corriger « endommagé » sur macOS ?</a></li><li><a href="#comment-autoriser-l-application-sans-le-terminal-sur-macos">Comment autoriser l'application sans le Terminal sur macOS ?</a></li><li><a href="#comment-passer-smartscreen-sur-windows">Comment passer SmartScreen sur Windows ?</a></li><li><a href="#pourquoi-un-deuxieme-lancement-ne-fait-il-rien">Pourquoi un deuxième lancement ne fait-il rien ?</a></li><li><a href="#quels-fichiers-l-application-ouvre-t-elle">Quels fichiers l'application ouvre-t-elle ?</a></li><li><a href="#ou-trouver-le-fichier-journal">Où trouver le fichier journal ?</a></li><li><a href="#et-si-l-application-ne-demarre-toujours-pas">Et si l'application ne démarre toujours pas ?</a></li><li><a href="#faq">Questions fréquentes</a></li><li><a href="#related">Pages liées</a></li></ol>
+      </nav>
+      <div class="doc-content">
+<p>Quand Mbox Viewer refuse de démarrer, le système d&#39;exploitation en est presque toujours la cause.
+L&#39;application n&#39;est signée ni avec un Developer ID d&#39;Apple ni avec un certificat Authenticode de
+Windows. Gatekeeper sur macOS et SmartScreen sur Windows bloquent donc le premier lancement tant
+que vous ne l&#39;avez pas autorisé une fois. Sur Windows, l&#39;application a aussi besoin du composant
+WebView2 pour afficher sa fenêtre. Cherchez votre symptôme dans le tableau ci-dessous et appliquez
+la correction indiquée. Les lancements suivants se font normalement.</p>
+<h2 id="quel-symptome-voyez-vous">Quel symptôme voyez-vous ?</h2>
+<div class="table-scroll doc-table" tabindex="0" role="region" aria-label="Symptôme, Cause, Correction">
+<table>
+<thead>
+<tr>
+<th>Symptôme</th>
+<th>Cause</th>
+<th>Correction</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>macOS indique que « Mbox Viewer » est endommagé et ne peut pas être ouvert.</td>
+<td>Le téléchargement porte l&#39;attribut de quarantaine et l&#39;application n&#39;a qu&#39;une signature ad hoc.</td>
+<td>Lancez la commande <code>xattr</code> donnée plus bas.</td>
+</tr>
+<tr>
+<td>macOS refuse d&#39;ouvrir une application d&#39;un développeur non identifié.</td>
+<td>Gatekeeper bloque les applications non signées à leur premier lancement.</td>
+<td>Autorisez l&#39;application une fois avec l&#39;une des méthodes ci-dessous.</td>
+</tr>
+<tr>
+<td>Windows affiche « Windows a protégé votre ordinateur » au lancement de l&#39;installateur.</td>
+<td>L&#39;installateur n&#39;a pas de signature Authenticode.</td>
+<td>Cliquez sur <strong>Informations complémentaires</strong>, puis sur <strong>Exécuter quand même</strong>.</td>
+</tr>
+<tr>
+<td>L&#39;installateur Windows s&#39;arrête pendant le téléchargement d&#39;un composant.</td>
+<td>Le composant WebView2 manque et l&#39;ordinateur n&#39;est pas connecté.</td>
+<td>Connectez-vous à Internet et relancez l&#39;installateur.</td>
+</tr>
+<tr>
+<td>Un deuxième lancement n&#39;affiche rien de nouveau.</td>
+<td>Mbox Viewer tourne déjà.</td>
+<td>Passez à la fenêtre déjà ouverte.</td>
+</tr>
+<tr>
+<td>Un double-clic sur un fichier de courrier ouvre un autre programme.</td>
+<td>Le fichier n&#39;a pas l&#39;extension <code>.mbox</code>.</td>
+<td>Renommez une copie du fichier en <code>Nom.mbox</code>.</td>
+</tr>
+</tbody></table>
+</div>
+<h2 id="comment-corriger-endommage-sur-macos">Comment corriger « endommagé » sur macOS ?</h2>
+<p>Ouvrez le Terminal et lancez cette commande :</p>
+<pre tabindex="0"><code class="language-sh">xattr -cr &quot;/Applications/Mbox Viewer.app&quot;
+</code></pre>
+<p>La commande retire l&#39;attribut de quarantaine que macOS pose sur les fichiers téléchargés. Elle ne
+change rien d&#39;autre, et l&#39;application s&#39;ouvre ensuite normalement. Si vous rangez l&#39;application
+dans un autre dossier, remplacez le chemin par l&#39;emplacement réel de <code>Mbox Viewer.app</code>.</p>
+<h2 id="comment-autoriser-l-application-sans-le-terminal-sur-macos">Comment autoriser l&#39;application sans le Terminal sur macOS ?</h2>
+<p>La méthode dépend de votre version de macOS :</p>
+<ol>
+<li>Sur macOS 14 et les versions antérieures, faites un Contrôle-clic sur l&#39;application dans
+Applications et choisissez <strong>Ouvrir</strong>. Cliquez ensuite de nouveau sur <strong>Ouvrir</strong> dans la
+fenêtre qui s&#39;affiche.</li>
+<li>Sur macOS 15 et les versions plus récentes, essayez une fois d&#39;ouvrir l&#39;application et fermez
+l&#39;avertissement. Ouvrez ensuite <strong>Réglages Système › Confidentialité et sécurité</strong> et cliquez
+sur <strong>Ouvrir quand même</strong>.</li>
+</ol>
+<aside class="doc-callout doc-callout-note" role="note">
+<p><strong>Remarque :</strong> lancez l&#39;application depuis le dossier Applications et non depuis l&#39;image disque.
+Une copie démarrée depuis le <code>.dmg</code> disparaît quand vous l&#39;éjectez. Un agent IA configuré avec
+cette copie cesse alors de fonctionner, comme l&#39;explique
+<a href="../../../fr/docs/mcp/claude-desktop.html">Configurer Claude Desktop</a>.</p>
+</aside>
+<h2 id="comment-passer-smartscreen-sur-windows">Comment passer SmartScreen sur Windows ?</h2>
+<p>Lancez <code>Mbox Viewer_&lt;version&gt;_x64-setup.exe</code>. Quand SmartScreen affiche « Windows a protégé votre
+ordinateur », cliquez sur <strong>Informations complémentaires</strong>, puis sur <strong>Exécuter quand même</strong>.
+L&#39;installateur travaille pour votre seul compte et ne demande aucun droit d&#39;administrateur.</p>
+<p>L&#39;installateur vérifie la présence du composant <strong>WebView2</strong>, qui dessine la fenêtre de
+l&#39;application. Windows 11 et la plupart des installations de Windows 10 l&#39;ont déjà. S&#39;il manque,
+l&#39;installateur le télécharge et l&#39;ordinateur doit donc être connecté à Internet pendant cette
+étape. Si l&#39;installation a échoué hors ligne, connectez l&#39;ordinateur et relancez l&#39;installateur.</p>
+<h2 id="pourquoi-un-deuxieme-lancement-ne-fait-il-rien">Pourquoi un deuxième lancement ne fait-il rien ?</h2>
+<p>Mbox Viewer ne tourne qu&#39;en un seul exemplaire. Si vous le lancez alors qu&#39;il est déjà ouvert, le
+nouveau processus ramène la fenêtre existante au premier plan et lui transmet le fichier <code>.mbox</code>
+sur lequel vous avez double-cliqué. Il s&#39;arrête ensuite. Regardez derrière la fenêtre active, ou
+cliquez sur l&#39;icône de l&#39;application dans le Dock sur macOS ou dans la barre des tâches sur
+Windows.</p>
+<p>Une seconde protection garde le dossier de données. Au démarrage, l&#39;application pose un verrou
+sur le fichier <code>.lock</code> de ce dossier. Si un autre processus Mbox Viewer tient encore ce verrou,
+l&#39;application s&#39;arrête avant de lire quoi que ce soit. Le journal contient alors la phrase
+« is already used by another instance of Mbox Viewer ». Quittez tous les processus Mbox Viewer
+dans le Moniteur d&#39;activité ou le Gestionnaire des tâches, puis relancez l&#39;application.</p>
+<h2 id="quels-fichiers-l-application-ouvre-t-elle">Quels fichiers l&#39;application ouvre-t-elle ?</h2>
+<p>L&#39;application ouvre les fichiers dont l&#39;extension est <code>.mbox</code> ou <code>.mbx</code>. Le double-clic marche
+pour les fichiers <code>.mbox</code> sur les deux systèmes, car l&#39;installateur associe cette extension à Mbox
+Viewer. Un fichier avec une autre extension est refusé avec le message « n&#39;est pas un fichier
+.mbox ».</p>
+<p>Thunderbird stocke chaque dossier dans un fichier mbox sans extension, et un export d&#39;Apple Mail
+contient un fichier nommé <code>mbox</code>. Copiez ce fichier et ajoutez <code>.mbox</code> au nom de la copie. Le
+fichier <code>Inbox</code> de Thunderbird devient ainsi <code>Inbox.mbox</code>. La page
+<a href="../../../fr/docs/getting-started/open-your-first-mbox.html">Ouvrir votre premier fichier mbox</a> donne les détails.</p>
+<h2 id="ou-trouver-le-fichier-journal">Où trouver le fichier journal ?</h2>
+<p>L&#39;application écrit <code>Mbox Viewer.log</code> dans son dossier des journaux. La première ligne de chaque
+session indique la version de l&#39;application et le dossier de données. Elle ressemble à
+<code>Mbox Viewer 0.4.1, data: …</code>.</p>
+<div class="table-scroll doc-table" tabindex="0" role="region" aria-label="Élément, macOS, Windows">
+<table>
+<thead>
+<tr>
+<th>Élément</th>
+<th>macOS</th>
+<th>Windows</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Dossier des journaux</td>
+<td><code>~/Library/Logs/com.mboxviewer.viewer/</code></td>
+<td><code>%LOCALAPPDATA%\com.mboxviewer.viewer\logs\</code></td>
+</tr>
+<tr>
+<td>Dossier de données</td>
+<td><code>~/Library/Application Support/com.mboxviewer.viewer/</code></td>
+<td><code>%LOCALAPPDATA%\com.mboxviewer.viewer\</code></td>
+</tr>
+</tbody></table>
+</div>
+<p>Pour ouvrir le dossier des journaux sur macOS, choisissez <strong>Aller › Aller au dossier…</strong> dans le
+Finder et collez le chemin. Sur Windows, collez le chemin dans la barre d&#39;adresse de
+l&#39;Explorateur de fichiers.</p>
+<h2 id="et-si-l-application-ne-demarre-toujours-pas">Et si l&#39;application ne démarre toujours pas ?</h2>
+<p>Vérifiez d&#39;abord que votre système est pris en charge. Mbox Viewer demande macOS 10.15 Catalina
+ou plus récent, ou bien Windows 10 ou 11 en version x64. Si votre système convient et que les
+corrections ci-dessus n&#39;ont rien donné, ouvrez un ticket comme l&#39;explique
+<a href="../../../fr/docs/troubleshooting/report-a-problem.html">Signaler un problème</a>. Joignez les dernières lignes de
+<code>Mbox Viewer.log</code>. Ne joignez jamais vos fichiers de courrier.</p>
+      </div>
+    <section class="doc-faq" aria-labelledby="faq">
+      <h2 id="faq">Questions fréquentes</h2>
+      <div class="faq">
+      <details open>
+        <summary>Pourquoi macOS dit-il que Mbox Viewer est endommagé ?</summary>
+        <div class="faq-answer"><p>macOS affiche ce message parce que l&#39;application n&#39;a qu&#39;une signature ad hoc et que le téléchargement porte l&#39;attribut de quarantaine. L&#39;application est intacte. Lancez <code>xattr -cr &quot;/Applications/Mbox Viewer.app&quot;</code> dans le Terminal, puis rouvrez-la.</p></div>
+      </details>
+      <details>
+        <summary>Pourquoi Windows affiche-t-il « Windows a protégé votre ordinateur » ?</summary>
+        <div class="faq-answer"><p>SmartScreen affiche cet avertissement parce que l&#39;installateur n&#39;a pas de signature Authenticode. Cliquez sur <strong>Informations complémentaires</strong>, puis sur <strong>Exécuter quand même</strong>. L&#39;avertissement ne concerne que l&#39;installateur.</p></div>
+      </details>
+      <details>
+        <summary>Faut-il des droits d'administrateur pour installer Mbox Viewer sur Windows ?</summary>
+        <div class="faq-answer"><p>Non. L&#39;installateur place l&#39;application dans votre compte utilisateur et ne demande aucun droit d&#39;administrateur. Il a besoin d&#39;Internet seulement quand le composant WebView2 manque.</p></div>
+      </details>
+      <details>
+        <summary>Pourquoi rien ne se passe-t-il quand je lance Mbox Viewer une deuxième fois ?</summary>
+        <div class="faq-answer"><p>Un seul exemplaire de Mbox Viewer tourne à la fois. Le deuxième lancement ramène la fenêtre déjà ouverte au premier plan, puis il s&#39;arrête. Regardez derrière la fenêtre active ou cliquez sur l&#39;icône de l&#39;application dans le Dock ou la barre des tâches.</p></div>
+      </details>
+      <details>
+        <summary>Sur quels systèmes Mbox Viewer fonctionne-t-il ?</summary>
+        <div class="faq-answer"><p>Mbox Viewer fonctionne sur macOS 10.15 Catalina ou plus récent, sur les Mac Intel comme Apple Silicon. Il tourne aussi sur Windows 10 et Windows 11 en version x64. Il n&#39;existe pas d&#39;installateur pour Linux.</p></div>
+      </details>
+      <details>
+        <summary>Pourquoi un double-clic sur mon fichier de courrier n'ouvre-t-il pas Mbox Viewer ?</summary>
+        <div class="faq-answer"><p>L&#39;application est associée à la seule extension <code>.mbox</code>. Un dossier Thunderbird ou le fichier <code>mbox</code> d&#39;un export Apple Mail n&#39;a pas d&#39;extension. Copiez-le, puis donnez par exemple le nom <code>Inbox.mbox</code> à la copie.</p></div>
+      </details>
+      <details>
+        <summary>Où se trouve le fichier journal de l'application ?</summary>
+        <div class="faq-answer"><p>Le journal s&#39;appelle <code>Mbox Viewer.log</code> et se trouve dans le dossier des journaux. Ce dossier est <code>~/Library/Logs/com.mboxviewer.viewer/</code> sur macOS et <code>%LOCALAPPDATA%\com.mboxviewer.viewer\logs\</code> sur Windows.</p></div>
+      </details>
+      <details>
+        <summary>Réinstaller l'application efface-t-il mes tags et mes dossiers ?</summary>
+        <div class="faq-answer"><p>Non. La réinstallation remplace seulement l&#39;application. Les index, les réglages, les tags et les dossiers virtuels restent dans le dossier de données, auquel l&#39;installateur ne touche pas.</p></div>
+      </details>
+      <details>
+        <summary>Que faire si aucune de ces solutions ne marche ?</summary>
+        <div class="faq-answer"><p>Ouvrez un ticket sur GitHub avec la version de l&#39;application, celle de votre système, les étapes suivies et les dernières lignes du journal. La page <a href="../../../fr/docs/troubleshooting/report-a-problem.html">Signaler un problème</a> détaille ce qu&#39;il faut joindre.</p></div>
+      </details>
+      </div>
+    </section>
+    <section class="doc-related" aria-labelledby="related">
+      <h2 id="related">Pages liées</h2>
+      <ul>
+        <li><a href="../../../fr/docs/getting-started/install-macos.html">Installer Mbox Viewer sur macOS</a><span>Installez Mbox Viewer sur macOS 10.15 ou plus récent depuis le .dmg, puis levez l'alerte de Gatekeeper au premier lancement avec une commande.</span></li>
+        <li><a href="../../../fr/docs/getting-started/install-windows.html">Installer Mbox Viewer sur Windows</a><span>Installez Mbox Viewer sur Windows 10 ou 11 (x64) sans droits d'administrateur et passez l'alerte SmartScreen que déclenche l'installateur non signé.</span></li>
+        <li><a href="../../../fr/docs/getting-started/open-your-first-mbox.html">Ouvrir votre premier fichier mbox</a><span>Ouvrez un fichier .mbox dans Mbox Viewer, suivez l'indexation qui n'a lieu qu'une fois et découvrez ce que montre la barre latérale ensuite.</span></li>
+        <li><a href="../../../fr/docs/troubleshooting/report-a-problem.html">Signaler un problème</a><span>Signalez un bug de Mbox Viewer sur GitHub avec la version, le système, les étapes et les bonnes lignes de journal. Posez vos questions dans GitHub Discussions.</span></li>
+      </ul>
+    </section>
+    <footer class="doc-meta">
+      <p>Dernière mise à jour : <time datetime="2026-12-02">2 décembre 2026</time></p>
+      <p><a href="https://github.com/baptgb/mbox-viewer/blob/main/site-src/docs/fr/troubleshooting/app-does-not-open.md">Modifier cette page sur GitHub</a></p>
+    </footer>
+    </article>
+  </main>
+</div>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <ul>
+      <li><a href="https://github.com/baptgb/mbox-viewer">GitHub</a></li>
+      <li><a href="https://github.com/baptgb/mbox-viewer/releases">Versions</a></li>
+      <li><a href="https://github.com/baptgb/mbox-viewer/blob/main/CHANGELOG.md">Journal des modifications</a></li>
+      <li><a href="https://github.com/baptgb/mbox-viewer/blob/main/LICENSE">Licence MIT</a></li>
+      <li><a href="../../../docs/troubleshooting/app-does-not-open.html" hreflang="en" lang="en">English version</a></li>
+    </ul>
+    <p>Mbox Viewer <span data-version>0.4.1</span> est gratuit et open source.</p>
+  </div>
+</footer>
+<script src="../../../docs/docs.js" defer></script>
+</body>
+</html>

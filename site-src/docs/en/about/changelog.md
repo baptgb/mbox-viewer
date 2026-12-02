@@ -1,0 +1,106 @@
+---
+title: Changelog and releases
+description: Find the changelog and the installers of Mbox Viewer, see what each version changed, and install a new version without losing your tags.
+section: about
+order: 3
+updated: 2026-12-02
+related:
+  - getting-started/install-macos
+  - getting-started/install-windows
+  - getting-started/where-your-data-lives
+  - about/limits
+faq:
+  - q: Where is the changelog of Mbox Viewer?
+    a: >-
+      The changelog is the file `CHANGELOG.md` at the root of the GitHub repository. It lists every
+      release from 0.2.0 onward with its date and groups the changes under New, Changes, Fixes and
+      Good to know.
+  - q: What is the latest version of Mbox Viewer?
+    a: >-
+      The latest version is 0.4.1. It was released on 2 December 2026. It adds the export of a Claude
+      Desktop extension as a `.mcpb` bundle, and this documentation describes that version.
+  - q: Does Mbox Viewer tell me when an update is available?
+    a: >-
+      No. The app has no update check and makes no network connection of its own. Watch the
+      releases of the GitHub repository if you want GitHub to notify you.
+  - q: How do I update Mbox Viewer?
+    a: >-
+      Download the installer of the new version from the releases page and install it over the
+      current copy. Your mailboxes, tags, virtual folders and settings stay in place.
+  - q: Will an update keep my tags and virtual folders?
+    a: >-
+      Yes. Tags and folders live in the `annotations` folder, apart from the index, and each one is
+      tied to the Message-ID of the message. They survive an update and a rebuild of the index.
+  - q: Why does a mailbox reindex after an update?
+    a: >-
+      The new version changed the format of the index. The app then shows **Index needs
+      rebuilding** and rebuilds the index from the `.mbox` file the first time you open the
+      mailbox. The file itself stays unchanged.
+  - q: Do I need to export the Claude Desktop extension again after an update?
+    a: >-
+      Yes. The `.mcpb` bundle holds a copy of the app executable, so export it again from
+      **Settings › MCP server (AI agents)** and open the new file. If Claude Desktop asks for the
+      token, click **Copy token** in Mbox Viewer and paste it.
+  - q: Which version added the MCP server for AI agents?
+    a: >-
+      Version 0.4.0 added the local MCP server. Since that version, Claude Desktop, Claude Code,
+      Cursor and other MCP clients can search the mailboxes you share through 13 tools.
+  - q: Which version added the French interface?
+    a: >-
+      Version 0.3.0 added the language setting with English and French. By default the app follows
+      the language of the system.
+---
+
+The changelog of Mbox Viewer is the file
+[CHANGELOG.md](https://github.com/baptgb/mbox-viewer/blob/main/CHANGELOG.md) in the GitHub
+repository. The [releases page](https://github.com/baptgb/mbox-viewer/releases) holds the
+installers of each version. This page summarises each release and explains how to follow and
+install new ones. The documentation describes version 0.4.1.
+
+## Where are the changelog and the downloads?
+
+| Resource | Address | What it contains |
+|---|---|---|
+| Changelog | [CHANGELOG.md](https://github.com/baptgb/mbox-viewer/blob/main/CHANGELOG.md) | It describes every change since 0.2.0 under the headings New, Changes, Fixes and Good to know. |
+| Releases | [github.com/baptgb/mbox-viewer/releases](https://github.com/baptgb/mbox-viewer/releases) | Each release offers the macOS `.dmg` and the Windows `-setup.exe`. From 0.4.1 it also offers a `.mcpb` bundle for macOS and one for Windows. |
+
+## What changed in each version?
+
+| Version | Date | Main changes |
+|---|---|---|
+| 0.4.1 | 2 December 2026 | The Settings dialog exports a Claude Desktop extension as a `.mcpb` bundle. Each release attaches a bundle for macOS and one for Windows. |
+| 0.4.0 | 2 December 2026 | A local MCP server lets AI agents search the mailboxes you share. It is off by default and writes every call to an audit log. |
+| 0.3.1 | 2 December 2026 | A plain click on a label, tag or folder in the sidebar shows only that item. `⌘`+click or `Ctrl`+click and `Shift`+click combine several items. |
+| 0.3.0 | 2 December 2026 | The interface is available in English and French. The new Settings dialog holds the language setting and the options of the reading pane and of remote images. |
+| 0.2.0 | 1 December 2026 | This version adds tags in 16 colors, virtual folders, the `tag:` and `folder:` operators and multiple selection. The index moves to format version 4. |
+
+The changelog gives the details of each line, including the fixes that this table leaves out.
+
+## How do I know when a new version is out?
+
+Mbox Viewer does not check for updates, because it makes no network connection of its own. To get
+a notification, open the [GitHub repository](https://github.com/baptgb/mbox-viewer), click
+**Watch**, choose **Custom** and tick **Releases**. GitHub then notifies you each time a version is
+published. You can also open the releases page from time to time.
+
+## How do I install a new version?
+
+1. Download the installer for your system from the releases page.
+2. On macOS, open the `.dmg` and drag Mbox Viewer into Applications to replace the old copy. On
+   Windows, run the `-setup.exe` file.
+3. Open the app. A mailbox whose index format changed shows **Index needs rebuilding**, and the
+   app indexes it again when you open it.
+4. If you use the Claude Desktop extension, export it again from **Settings › MCP server (AI
+   agents)** and open the new `.mcpb` file.
+
+[Install on macOS](/docs/getting-started/install-macos) and
+[Install on Windows](/docs/getting-started/install-windows) describe the first launch of an
+unsigned build in detail.
+
+## What is kept when I update?
+
+An update replaces the program and leaves your data alone. The two folders of the app keep the
+indexes, the tags, the virtual folders, the settings and the logs. Tags and folders are tied to the Message-ID of
+each message, so they survive a rebuild of the index.
+[Where your data lives](/docs/getting-started/where-your-data-lives) gives the paths on macOS and
+Windows.

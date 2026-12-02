@@ -1,0 +1,578 @@
+<!doctype html>
+<html lang="en" class="no-js">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Limits and known issues | Mbox Viewer</title>
+<meta name="description" content="Mbox Viewer 0.4.1 parses the first 64 MiB of a message and adds up to 500,000 results to a folder. This page lists every limit and the known issues.">
+<link rel="canonical" href="https://baptgb.github.io/mbox-viewer/docs/about/limits.html">
+<link rel="alternate" hreflang="en" href="https://baptgb.github.io/mbox-viewer/docs/about/limits.html">
+<link rel="alternate" hreflang="fr" href="https://baptgb.github.io/mbox-viewer/fr/docs/about/limits.html">
+<link rel="alternate" hreflang="x-default" href="https://baptgb.github.io/mbox-viewer/docs/about/limits.html">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Mbox Viewer">
+<meta property="og:title" content="Limits and known issues">
+<meta property="og:description" content="Mbox Viewer 0.4.1 parses the first 64 MiB of a message and adds up to 500,000 results to a folder. This page lists every limit and the known issues.">
+<meta property="og:url" content="https://baptgb.github.io/mbox-viewer/docs/about/limits.html">
+<meta property="og:image" content="https://baptgb.github.io/mbox-viewer/screenshots/main.png">
+<meta property="og:image:width" content="2560">
+<meta property="og:image:height" content="1640">
+<meta property="og:image:alt" content="Mbox Viewer showing an inbox with a message open">
+<meta property="og:locale" content="en_US">
+<meta property="og:locale:alternate" content="fr_FR">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Limits and known issues">
+<meta name="twitter:description" content="Mbox Viewer 0.4.1 parses the first 64 MiB of a message and adds up to 500,000 results to a folder. This page lists every limit and the known issues.">
+<meta name="twitter:image" content="https://baptgb.github.io/mbox-viewer/screenshots/main.png">
+<meta name="twitter:image:alt" content="Mbox Viewer showing an inbox with a message open">
+<meta name="theme-color" content="#f4f7fb" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0c1322" media="(prefers-color-scheme: dark)">
+<link rel="icon" type="image/png" href="../../favicon.png">
+<link rel="apple-touch-icon" href="../../apple-touch-icon.png">
+<link rel="stylesheet" href="../../style.css">
+<script>document.documentElement.className = "js";</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "Limits and known issues",
+  "description": "Mbox Viewer 0.4.1 parses the first 64 MiB of a message and adds up to 500,000 results to a folder. This page lists every limit and the known issues.",
+  "inLanguage": "en",
+  "datePublished": "2026-12-02",
+  "dateModified": "2026-12-02",
+  "url": "https://baptgb.github.io/mbox-viewer/docs/about/limits.html",
+  "mainEntityOfPage": "https://baptgb.github.io/mbox-viewer/docs/about/limits.html",
+  "image": "https://baptgb.github.io/mbox-viewer/screenshots/main.png",
+  "author": {
+    "@type": "Organization",
+    "name": "Mbox Viewer",
+    "url": "https://baptgb.github.io/mbox-viewer/"
+  },
+  "publisher": {
+    "@type": "Organization",
+    "name": "Mbox Viewer",
+    "url": "https://baptgb.github.io/mbox-viewer/"
+  },
+  "isPartOf": {
+    "@type": "WebSite",
+    "name": "Mbox Viewer",
+    "url": "https://baptgb.github.io/mbox-viewer/"
+  },
+  "about": {
+    "@type": "SoftwareApplication",
+    "name": "Mbox Viewer",
+    "operatingSystem": "macOS, Windows",
+    "applicationCategory": "UtilitiesApplication"
+  }
+}
+</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  "itemListElement": [
+    {
+      "@type": "ListItem",
+      "position": 1,
+      "name": "Home",
+      "item": "https://baptgb.github.io/mbox-viewer/"
+    },
+    {
+      "@type": "ListItem",
+      "position": 2,
+      "name": "Documentation",
+      "item": "https://baptgb.github.io/mbox-viewer/docs/"
+    },
+    {
+      "@type": "ListItem",
+      "position": 3,
+      "name": "Limits and known issues",
+      "item": "https://baptgb.github.io/mbox-viewer/docs/about/limits.html"
+    }
+  ]
+}
+</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "inLanguage": "en",
+  "mainEntity": [
+    {
+      "@type": "Question",
+      "name": "Is there a maximum size for an mbox file?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "No fixed maximum applies to the file. The app reads it as a stream, and Gmail Takeout exports of several gigabytes index normally. The limits apply to single messages and to some actions."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "What happens with a message larger than 64 MiB?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Only its first 64 MiB are indexed and parsed, and its body is cut at 8 MiB with the marker [… content truncated …]. All its attachments are listed when it is 256 MiB or smaller, and only those in its first 64 MiB when it is larger."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "How many mailboxes can be indexed at the same time?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Two mailboxes are indexed at the same time. The next ones wait with the status Queued and start in the order you opened them."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "How many messages can a virtual folder receive at once?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Save to folder adds up to 500,000 messages in one action. A larger result is refused with the message \"Too many results … for a folder\". Narrow the search first, then save it again."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "How long can a tag or folder name be?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "A name can have up to 60 characters. It must be unique in the mailbox, ignoring case, and it cannot contain quotation marks."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Does Mbox Viewer support Linux?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "No. The releases contain a macOS installer and a Windows x64 installer only. Building from source on Linux is not documented or tested."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Can Mbox Viewer send or reply to emails?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "No. Mbox Viewer opens, searches and sorts mbox files. It does not send mail, connect to a mail server or sync an account."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Are tags shared between two mailboxes?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "No. Each mailbox has its own tags and virtual folders. They cannot be exported, so back up the annotations folder to keep them."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Why is the app not signed?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "The builds have no Apple Developer ID and no Windows Authenticode certificate. macOS and Windows therefore warn on the first launch, and the install pages explain how to allow the app once."
+      }
+    }
+  ]
+}
+</script>
+</head>
+<body class="docs">
+<!-- Generated by scripts/build-docs.cjs from site-src/docs/en/about/limits.md. Edit the source, then run npm run docs:build. -->
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="site-header">
+  <div class="wrap">
+    <a class="brand" href="../../" aria-label="Mbox Viewer home">
+      <img src="../../favicon.png" width="32" height="32" alt="">
+      <span>Mbox Viewer</span>
+    </a>
+    <nav class="site-nav" aria-label="Main">
+      <a class="hide-sm" href="../../#features">Features</a>
+      <a class="hide-sm" href="../../#agent">AI agents</a>
+      <a class="hide-sm" href="../../#install">Install</a>
+      <a class="hide-sm" href="../../#faq">FAQ</a>
+      <a class="is-current" href="../../docs/">Docs</a>
+      <a href="../../fr/docs/about/limits.html" hreflang="fr" lang="fr">Français</a>
+      <a href="https://github.com/baptgb/mbox-viewer">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<div class="wrap doc-layout">
+  <button type="button" class="doc-menu-btn" aria-expanded="false" aria-controls="doc-sidebar">
+    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+    <span>Documentation menu</span>
+  </button>
+  <nav class="doc-sidebar" id="doc-sidebar" aria-label="Documentation">
+    <p class="doc-nav-home"><a href="../../docs/">Documentation home</a></p>
+    <div class="doc-nav-section">
+      <p class="doc-nav-title" id="nav-getting-started">Getting started</p>
+      <ul aria-labelledby="nav-getting-started">
+        <li><a href="../../docs/getting-started/install-macos.html">Install Mbox Viewer on macOS</a></li>
+        <li><a href="../../docs/getting-started/install-windows.html">Install Mbox Viewer on Windows</a></li>
+        <li><a href="../../docs/getting-started/open-your-first-mbox.html">Open your first mbox</a></li>
+        <li><a href="../../docs/getting-started/export-from-gmail.html">Export your mail from Gmail with Takeout</a></li>
+        <li><a href="../../docs/getting-started/export-from-thunderbird.html">Export from Thunderbird</a></li>
+        <li><a href="../../docs/getting-started/export-from-apple-mail.html">Export from Apple Mail</a></li>
+        <li><a href="../../docs/getting-started/where-your-data-lives.html">Where your data lives</a></li>
+      </ul>
+    </div>
+    <div class="doc-nav-section">
+      <p class="doc-nav-title" id="nav-search">Search</p>
+      <ul aria-labelledby="nav-search">
+        <li><a href="../../docs/search/search-basics.html">Search basics</a></li>
+        <li><a href="../../docs/search/operators.html">Operators reference</a></li>
+        <li><a href="../../docs/search/dates-sizes-attachments.html">Dates, sizes and attachments</a></li>
+        <li><a href="../../docs/search/labels.html">Gmail labels and system labels</a></li>
+        <li><a href="../../docs/search/save-a-search-as-a-folder.html">Save a search as a folder</a></li>
+      </ul>
+    </div>
+    <div class="doc-nav-section">
+      <p class="doc-nav-title" id="nav-sort-and-classify">Sort and classify</p>
+      <ul aria-labelledby="nav-sort-and-classify">
+        <li><a href="../../docs/sort-and-classify/tags.html">Tag messages</a></li>
+        <li><a href="../../docs/sort-and-classify/virtual-folders.html">Virtual folders</a></li>
+        <li><a href="../../docs/sort-and-classify/multiple-selection.html">Select several messages and drag and drop</a></li>
+        <li><a href="../../docs/sort-and-classify/keyboard-shortcuts.html">Keyboard shortcuts</a></li>
+      </ul>
+    </div>
+    <div class="doc-nav-section">
+      <p class="doc-nav-title" id="nav-reading">Reading</p>
+      <ul aria-labelledby="nav-reading">
+        <li><a href="../../docs/reading/reading-pane.html">The reading pane</a></li>
+        <li><a href="../../docs/reading/attachments.html">Open and save attachments</a></li>
+        <li><a href="../../docs/reading/threads.html">Conversations and threads</a></li>
+        <li><a href="../../docs/reading/addresses-and-links.html">Copy addresses and open links</a></li>
+      </ul>
+    </div>
+    <div class="doc-nav-section">
+      <p class="doc-nav-title" id="nav-mcp">AI agents (MCP)</p>
+      <ul aria-labelledby="nav-mcp">
+        <li><a href="../../docs/mcp/overview.html">What the MCP server does</a></li>
+        <li><a href="../../docs/mcp/claude-desktop.html">Set up Claude Desktop</a></li>
+        <li><a href="../../docs/mcp/claude-code.html">Set up Claude Code</a></li>
+        <li><a href="../../docs/mcp/other-clients.html">Set up Cursor and other clients</a></li>
+        <li><a href="../../docs/mcp/permissions.html">Permissions and the security model</a></li>
+        <li><a href="../../docs/mcp/tools.html">Tools reference</a></li>
+        <li><a href="../../docs/mcp/audit-log.html">Audit log</a></li>
+      </ul>
+    </div>
+    <div class="doc-nav-section">
+      <p class="doc-nav-title" id="nav-settings">Settings</p>
+      <ul aria-labelledby="nav-settings">
+        <li><a href="../../docs/settings/language.html">Language and preferences</a></li>
+        <li><a href="../../docs/settings/reference.html">Settings reference</a></li>
+      </ul>
+    </div>
+    <div class="doc-nav-section">
+      <p class="doc-nav-title" id="nav-troubleshooting">Troubleshooting</p>
+      <ul aria-labelledby="nav-troubleshooting">
+        <li><a href="../../docs/troubleshooting/app-does-not-open.html">The app does not open</a></li>
+        <li><a href="../../docs/troubleshooting/indexing.html">Indexing problems</a></li>
+        <li><a href="../../docs/troubleshooting/search-finds-nothing.html">Search finds nothing</a></li>
+        <li><a href="../../docs/troubleshooting/mcp.html">MCP problems</a></li>
+        <li><a href="../../docs/troubleshooting/report-a-problem.html">Report a problem</a></li>
+      </ul>
+    </div>
+    <div class="doc-nav-section">
+      <p class="doc-nav-title" id="nav-about">About</p>
+      <ul aria-labelledby="nav-about">
+        <li><a href="../../docs/about/privacy.html">Privacy and offline use</a></li>
+        <li><a href="../../docs/about/limits.html" aria-current="page">Limits and known issues</a></li>
+        <li><a href="../../docs/about/changelog.html">Changelog and releases</a></li>
+        <li><a href="../../docs/about/build-from-source.html">Build from source</a></li>
+      </ul>
+    </div>
+  </nav>
+  <main id="main" class="doc-main">
+    <nav class="breadcrumbs" aria-label="Breadcrumb"><ol><li><a href="../../">Home</a></li><li><a href="../../docs/">Documentation</a></li><li><a href="../../docs/#about">About</a></li><li aria-current="page">Limits and known issues</li></ol></nav>
+    <article class="doc-article">
+      <h1>Limits and known issues</h1>
+      <nav class="doc-toc" aria-labelledby="toc-title">
+        <p class="doc-toc-title" id="toc-title">On this page</p>
+        <ol><li><a href="#what-can-mbox-viewer-do-and-what-is-out-of-scope">What can Mbox Viewer do, and what is out of scope?</a></li><li><a href="#which-limits-apply-to-files-and-messages">Which limits apply to files and messages?</a></li><li><a href="#which-limits-apply-to-search-tags-and-folders">Which limits apply to search, tags and folders?</a></li><li><a href="#which-limits-apply-to-ai-agents">Which limits apply to AI agents?</a></li><li><a href="#what-are-the-known-issues">What are the known issues?</a></li><li><a href="#where-do-i-follow-changes">Where do I follow changes?</a></li><li><a href="#faq">Frequently asked questions</a></li><li><a href="#related">Related pages</a></li></ol>
+      </nav>
+      <div class="doc-content">
+<p>Mbox Viewer 0.4.1 opens mbox files of any size, but it bounds single messages, some bulk actions and
+the answers it gives to AI agents. These bounds keep the app responsive and the memory use low. The
+tables below list each limit with its value from the source code. The last sections list the known
+issues and their workarounds.</p>
+<h2 id="what-can-mbox-viewer-do-and-what-is-out-of-scope">What can Mbox Viewer do, and what is out of scope?</h2>
+<p>The app opens, searches and sorts <code>.mbox</code> and <code>.mbx</code> files. It runs on macOS 10.15 Catalina or later
+and on Windows 10 and 11 in their x64 editions. The interface is available in English and French.</p>
+<p>Some features are out of scope on purpose. Mbox Viewer does not:</p>
+<ul>
+<li>send, reply to or forward mail;</li>
+<li>connect to a mail server, an IMAP account or a cloud service;</li>
+<li>change the <code>.mbox</code> file, which it opens read-only;</li>
+<li>read Maildir folders, <code>.pst</code> files or single <code>.eml</code> files;</li>
+<li>update an index incrementally, so a modified file is indexed again in full.</li>
+</ul>
+<h2 id="which-limits-apply-to-files-and-messages">Which limits apply to files and messages?</h2>
+<div class="table-scroll doc-table" tabindex="0" role="region" aria-label="Item, Limit, What happens beyond it">
+<table>
+<thead>
+<tr>
+<th>Item</th>
+<th>Limit</th>
+<th>What happens beyond it</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Size of a <code>.mbox</code> file</td>
+<td>No fixed limit</td>
+<td>The file is read as a stream.</td>
+</tr>
+<tr>
+<td>Mailboxes indexed at the same time</td>
+<td>2</td>
+<td>The others wait as <strong>Queued</strong>.</td>
+</tr>
+<tr>
+<td>Part of a message that is parsed</td>
+<td>64 MiB</td>
+<td>Only the beginning is indexed and shown.</td>
+</tr>
+<tr>
+<td>Body shown in the reading pane</td>
+<td>8 MiB</td>
+<td>The body ends with <code>[… content truncated …]</code>.</td>
+</tr>
+<tr>
+<td>Attachments of a message over 64 MiB</td>
+<td>256 MiB</td>
+<td>Up to 256 MiB, every attachment of the message is listed. Above that, only the attachments in its first 64 MiB are listed.</td>
+</tr>
+<tr>
+<td>HTML body drawn automatically</td>
+<td>5,242,880 characters</td>
+<td>The text version is shown with a <strong>Show HTML (may be slow)</strong> button.</td>
+</tr>
+<tr>
+<td>Inline images of one message</td>
+<td>200 images of 2 MiB at most, and 20 MiB in total</td>
+<td>Further images are not embedded.</td>
+</tr>
+<tr>
+<td>Messages of a conversation in the reading pane</td>
+<td>200</td>
+<td>Further messages of the thread are not listed.</td>
+</tr>
+<tr>
+<td>Copied email address</td>
+<td>2,048 bytes</td>
+<td>A longer address is not copied.</td>
+</tr>
+</tbody></table>
+</div>
+<p>The raw source, shown with <strong>Show original</strong>, and the saved attachments always read the whole
+message from the file.</p>
+<h2 id="which-limits-apply-to-search-tags-and-folders">Which limits apply to search, tags and folders?</h2>
+<div class="table-scroll doc-table" tabindex="0" role="region" aria-label="Item, Limit">
+<table>
+<thead>
+<tr>
+<th>Item</th>
+<th>Limit</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Results loaded per page in the list</td>
+<td>50 per page, and the list loads more as you scroll</td>
+</tr>
+<tr>
+<td>Sender suggestions</td>
+<td>10</td>
+</tr>
+<tr>
+<td>Recent searches remembered</td>
+<td>10</td>
+</tr>
+<tr>
+<td>Messages added by <strong>Save to folder</strong></td>
+<td>500,000 per action</td>
+</tr>
+<tr>
+<td>Tag and folder names</td>
+<td>60 characters at most. A name is unique per mailbox and has no quotation marks.</td>
+</tr>
+<tr>
+<td>Tag colors</td>
+<td>16</td>
+</tr>
+<tr>
+<td>Recent files on the welcome screen</td>
+<td>8</td>
+</tr>
+</tbody></table>
+</div>
+<p>Search has no stemming, and it does not read the content of attachments. A word longer than 64
+bytes is cut to its first 64 bytes in the index. Highlighting of a prefix search such as <code>invoic*</code>
+is limited to the most frequent matches, while the results themselves are complete. When a query
+returns less than you expect, check it against <a href="../../docs/troubleshooting/search-finds-nothing.html">Search finds nothing</a>.</p>
+<h2 id="which-limits-apply-to-ai-agents">Which limits apply to AI agents?</h2>
+<p>The MCP server bounds its answers to keep the context of the agent small.</p>
+<div class="table-scroll doc-table" tabindex="0" role="region" aria-label="Tool, Limit">
+<table>
+<thead>
+<tr>
+<th>Tool</th>
+<th>Limit</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>search_messages</code></td>
+<td>20 results per page by default and 50 at most. The offset stops at 10,000, and the query at 2,000 characters. Snippets have 200 characters at most.</td>
+</tr>
+<tr>
+<td><code>get_message</code></td>
+<td>The text is cut at 20,000 characters and flagged as truncated.</td>
+</tr>
+<tr>
+<td><code>get_thread</code></td>
+<td>It returns 10 messages by default and 50 at most, with 2,000 characters per message and 40,000 in total.</td>
+</tr>
+<tr>
+<td><code>suggest_senders</code></td>
+<td>It returns 10 addresses at most.</td>
+</tr>
+<tr>
+<td><code>set_message_tags</code>, <code>add_to_folder</code>, <code>remove_from_folder</code></td>
+<td>Each call handles 200 messages at most.</td>
+</tr>
+<tr>
+<td>Every tool</td>
+<td>An answer has 120,000 characters at most and never contains raw HTML or attachment content.</td>
+</tr>
+</tbody></table>
+</div>
+<p>The server handles 2 calls at the same time. The <a href="../../docs/mcp/tools.html">Tools reference</a> gives every
+parameter range.</p>
+<h2 id="what-are-the-known-issues">What are the known issues?</h2>
+<div class="table-scroll doc-table" tabindex="0" role="region" aria-label="Issue, Workaround">
+<table>
+<thead>
+<tr>
+<th>Issue</th>
+<th>Workaround</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>macOS says that the app &quot;is damaged&quot; on first launch.</td>
+<td>Run <code>xattr -cr &quot;/Applications/Mbox Viewer.app&quot;</code> in Terminal.</td>
+</tr>
+<tr>
+<td>Windows SmartScreen blocks the installer.</td>
+<td>Click <strong>More info</strong>, then <strong>Run anyway</strong>.</td>
+</tr>
+<tr>
+<td>An app started from the disk image or from Downloads runs from a temporary path on macOS.</td>
+<td>Move it to Applications before you configure an AI agent.</td>
+</tr>
+<tr>
+<td>On Windows, a path that contains <code>&quot;</code>, <code>%</code>, <code>$</code> or a backtick cannot be quoted in a command line.</td>
+<td>Use <strong>Export the Claude Desktop extension</strong> or <strong>Copy for Claude Desktop</strong>, or install the app in another folder.</td>
+</tr>
+<tr>
+<td>The npm <code>claude.ps1</code> shim of Claude Code can swallow the <code>--</code> in PowerShell.</td>
+<td>Run the copied command from <code>cmd.exe</code>.</td>
+</tr>
+<tr>
+<td>macOS asks the AI client, such as Claude, for access to <code>~/Documents</code>, <code>~/Desktop</code> or <code>~/Downloads</code>.</td>
+<td>Allow the client in <strong>System Settings › Privacy &amp; Security › Files and Folders</strong>.</td>
+</tr>
+<tr>
+<td>A newly shared mailbox does not appear in the resources of the client.</td>
+<td>Restart the client. The tools see the mailbox at once.</td>
+</tr>
+<tr>
+<td>Claude Desktop asks for the token again after an update of the extension.</td>
+<td>Click <strong>Copy token</strong> and paste the same token.</td>
+</tr>
+<tr>
+<td>Messages that share a Message-ID share their tags and folders.</td>
+<td>No workaround exists. The Message-ID is what identifies a message.</td>
+</tr>
+<tr>
+<td>Tags and folders can be created during the first indexing but applied only once the mailbox is ready.</td>
+<td>Wait for the indexing to finish.</td>
+</tr>
+</tbody></table>
+</div>
+<h2 id="where-do-i-follow-changes">Where do I follow changes?</h2>
+<p>The changelog in the repository lists each release, and the
+<a href="https://github.com/baptgb/mbox-viewer/releases">releases page</a> holds the installers. If you hit a
+limit that blocks your work, describe your case in a discussion.
+<a href="../../docs/troubleshooting/report-a-problem.html">Report a problem</a> says what to include.</p>
+      </div>
+    <section class="doc-faq" aria-labelledby="faq">
+      <h2 id="faq">Frequently asked questions</h2>
+      <div class="faq">
+      <details open>
+        <summary>Is there a maximum size for an mbox file?</summary>
+        <div class="faq-answer"><p>No fixed maximum applies to the file. The app reads it as a stream, and Gmail Takeout exports of several gigabytes index normally. The limits apply to single messages and to some actions.</p></div>
+      </details>
+      <details>
+        <summary>What happens with a message larger than 64 MiB?</summary>
+        <div class="faq-answer"><p>Only its first 64 MiB are indexed and parsed, and its body is cut at 8 MiB with the marker <code>[… content truncated …]</code>. All its attachments are listed when it is 256 MiB or smaller, and only those in its first 64 MiB when it is larger.</p></div>
+      </details>
+      <details>
+        <summary>How many mailboxes can be indexed at the same time?</summary>
+        <div class="faq-answer"><p>Two mailboxes are indexed at the same time. The next ones wait with the status <strong>Queued</strong> and start in the order you opened them.</p></div>
+      </details>
+      <details>
+        <summary>How many messages can a virtual folder receive at once?</summary>
+        <div class="faq-answer"><p><strong>Save to folder</strong> adds up to 500,000 messages in one action. A larger result is refused with the message &quot;Too many results … for a folder&quot;. Narrow the search first, then save it again.</p></div>
+      </details>
+      <details>
+        <summary>How long can a tag or folder name be?</summary>
+        <div class="faq-answer"><p>A name can have up to 60 characters. It must be unique in the mailbox, ignoring case, and it cannot contain quotation marks.</p></div>
+      </details>
+      <details>
+        <summary>Does Mbox Viewer support Linux?</summary>
+        <div class="faq-answer"><p>No. The releases contain a macOS installer and a Windows x64 installer only. Building from source on Linux is not documented or tested.</p></div>
+      </details>
+      <details>
+        <summary>Can Mbox Viewer send or reply to emails?</summary>
+        <div class="faq-answer"><p>No. Mbox Viewer opens, searches and sorts mbox files. It does not send mail, connect to a mail server or sync an account.</p></div>
+      </details>
+      <details>
+        <summary>Are tags shared between two mailboxes?</summary>
+        <div class="faq-answer"><p>No. Each mailbox has its own tags and virtual folders. They cannot be exported, so back up the <code>annotations</code> folder to keep them.</p></div>
+      </details>
+      <details>
+        <summary>Why is the app not signed?</summary>
+        <div class="faq-answer"><p>The builds have no Apple Developer ID and no Windows Authenticode certificate. macOS and Windows therefore warn on the first launch, and the install pages explain how to allow the app once.</p></div>
+      </details>
+      </div>
+    </section>
+    <section class="doc-related" aria-labelledby="related">
+      <h2 id="related">Related pages</h2>
+      <ul>
+        <li><a href="../../docs/troubleshooting/indexing.html">Indexing problems</a><span>Fix a mailbox stuck in Queued, marked File changed, File not found or Index needs rebuilding, or indexed with fewer messages than expected.</span></li>
+        <li><a href="../../docs/troubleshooting/search-finds-nothing.html">Search finds nothing</a><span>Find out why a search in Mbox Viewer returns no result or too few, and how to fix the query, the dates, the word forms or the selected mailbox.</span></li>
+        <li><a href="../../docs/troubleshooting/mcp.html">MCP problems</a><span>Fix an AI agent that cannot reach Mbox Viewer. Each error code of the MCP server is listed with its cause, its fix and the log to read.</span></li>
+        <li><a href="../../docs/sort-and-classify/virtual-folders.html">Virtual folders</a><span>Save search results to a virtual folder in Mbox Viewer, add or remove messages by hand and find them with folder:&quot;Name&quot;. Folders hold up to 500,000 results.</span></li>
+      </ul>
+    </section>
+    <footer class="doc-meta">
+      <p>Last updated: <time datetime="2026-12-02">2 December 2026</time></p>
+      <p><a href="https://github.com/baptgb/mbox-viewer/blob/main/site-src/docs/en/about/limits.md">Edit this page on GitHub</a></p>
+    </footer>
+    </article>
+  </main>
+</div>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <ul>
+      <li><a href="https://github.com/baptgb/mbox-viewer">GitHub</a></li>
+      <li><a href="https://github.com/baptgb/mbox-viewer/releases">Releases</a></li>
+      <li><a href="https://github.com/baptgb/mbox-viewer/blob/main/CHANGELOG.md">Changelog</a></li>
+      <li><a href="https://github.com/baptgb/mbox-viewer/blob/main/LICENSE">MIT license</a></li>
+      <li><a href="../../fr/docs/about/limits.html" hreflang="fr" lang="fr">Version française</a></li>
+    </ul>
+    <p>Mbox Viewer <span data-version>0.4.1</span> is free and open source.</p>
+  </div>
+</footer>
+<script src="../../docs/docs.js" defer></script>
+</body>
+</html>

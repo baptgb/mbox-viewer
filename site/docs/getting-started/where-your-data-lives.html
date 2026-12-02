@@ -1,0 +1,530 @@
+<!doctype html>
+<html lang="en" class="no-js">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Where your data lives | Mbox Viewer</title>
+<meta name="description" content="Mbox Viewer writes its indexes, tags, virtual folders and logs to two folders. This page gives their paths on macOS and Windows and says what to back up.">
+<link rel="canonical" href="https://baptgb.github.io/mbox-viewer/docs/getting-started/where-your-data-lives.html">
+<link rel="alternate" hreflang="en" href="https://baptgb.github.io/mbox-viewer/docs/getting-started/where-your-data-lives.html">
+<link rel="alternate" hreflang="fr" href="https://baptgb.github.io/mbox-viewer/fr/docs/getting-started/where-your-data-lives.html">
+<link rel="alternate" hreflang="x-default" href="https://baptgb.github.io/mbox-viewer/docs/getting-started/where-your-data-lives.html">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Mbox Viewer">
+<meta property="og:title" content="Where your data lives">
+<meta property="og:description" content="Mbox Viewer writes its indexes, tags, virtual folders and logs to two folders. This page gives their paths on macOS and Windows and says what to back up.">
+<meta property="og:url" content="https://baptgb.github.io/mbox-viewer/docs/getting-started/where-your-data-lives.html">
+<meta property="og:image" content="https://baptgb.github.io/mbox-viewer/screenshots/main.png">
+<meta property="og:image:width" content="2560">
+<meta property="og:image:height" content="1640">
+<meta property="og:image:alt" content="Mbox Viewer showing an inbox with a message open">
+<meta property="og:locale" content="en_US">
+<meta property="og:locale:alternate" content="fr_FR">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Where your data lives">
+<meta name="twitter:description" content="Mbox Viewer writes its indexes, tags, virtual folders and logs to two folders. This page gives their paths on macOS and Windows and says what to back up.">
+<meta name="twitter:image" content="https://baptgb.github.io/mbox-viewer/screenshots/main.png">
+<meta name="twitter:image:alt" content="Mbox Viewer showing an inbox with a message open">
+<meta name="theme-color" content="#f4f7fb" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0c1322" media="(prefers-color-scheme: dark)">
+<link rel="icon" type="image/png" href="../../favicon.png">
+<link rel="apple-touch-icon" href="../../apple-touch-icon.png">
+<link rel="stylesheet" href="../../style.css">
+<script>document.documentElement.className = "js";</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "Where your data lives",
+  "description": "Mbox Viewer writes its indexes, tags, virtual folders and logs to two folders. This page gives their paths on macOS and Windows and says what to back up.",
+  "inLanguage": "en",
+  "datePublished": "2026-12-02",
+  "dateModified": "2026-12-02",
+  "url": "https://baptgb.github.io/mbox-viewer/docs/getting-started/where-your-data-lives.html",
+  "mainEntityOfPage": "https://baptgb.github.io/mbox-viewer/docs/getting-started/where-your-data-lives.html",
+  "image": "https://baptgb.github.io/mbox-viewer/screenshots/main.png",
+  "author": {
+    "@type": "Organization",
+    "name": "Mbox Viewer",
+    "url": "https://baptgb.github.io/mbox-viewer/"
+  },
+  "publisher": {
+    "@type": "Organization",
+    "name": "Mbox Viewer",
+    "url": "https://baptgb.github.io/mbox-viewer/"
+  },
+  "isPartOf": {
+    "@type": "WebSite",
+    "name": "Mbox Viewer",
+    "url": "https://baptgb.github.io/mbox-viewer/"
+  },
+  "about": {
+    "@type": "SoftwareApplication",
+    "name": "Mbox Viewer",
+    "operatingSystem": "macOS, Windows",
+    "applicationCategory": "UtilitiesApplication"
+  }
+}
+</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  "itemListElement": [
+    {
+      "@type": "ListItem",
+      "position": 1,
+      "name": "Home",
+      "item": "https://baptgb.github.io/mbox-viewer/"
+    },
+    {
+      "@type": "ListItem",
+      "position": 2,
+      "name": "Documentation",
+      "item": "https://baptgb.github.io/mbox-viewer/docs/"
+    },
+    {
+      "@type": "ListItem",
+      "position": 3,
+      "name": "Where your data lives",
+      "item": "https://baptgb.github.io/mbox-viewer/docs/getting-started/where-your-data-lives.html"
+    }
+  ]
+}
+</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "inLanguage": "en",
+  "mainEntity": [
+    {
+      "@type": "Question",
+      "name": "Does Mbox Viewer modify my mbox files?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "No. The app and its MCP server open .mbox files read-only. Indexes, tags, virtual folders and settings are written to the app data folder instead."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Where are my tags and virtual folders stored?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "They are in the annotations folder of the app data folder. Each mailbox has its own <mailbox id>.json file. On macOS that is ~/Library/Application Support/com.mboxviewer.viewer/annotations/, and on Windows it is %LOCALAPPDATA%\\com.mboxviewer.viewer\\annotations\\."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "What should I back up?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Back up the annotations folder, and settings.json if you want to keep your preferences. The indexes can always be rebuilt from the mbox files, so they need no backup."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Can I delete the indexes to free disk space?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Yes. Use Remove from list in the mailbox menu, which deletes the index of that mailbox and keeps its tags and folders aside. Opening the file again rebuilds the index."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Does Mbox Viewer store anything online?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "No. Everything stays on your computer. The app has no account, no telemetry and no update check, and it makes no network connection of its own."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Where are the log files?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "On macOS they are in ~/Library/Logs/com.mboxviewer.viewer/. On Windows they are in %LOCALAPPDATA%\\com.mboxviewer.viewer\\logs\\. The same folder holds the MCP audit log, which is named mcp-audit.jsonl."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Do the logs contain my emails?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "No. The MCP audit log records the time, the tool, the mailbox and a summary of the arguments of each call, and never message content. The MCP server log never contains message bodies, snippets or the access token."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "What happens to my tags if I remove a mailbox from the list?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "They are set aside in annotations/removed/ and come back when you open the same file again. Mbox Viewer recognises the file by its size and modification date."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Where do opened attachments go?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "An attachment you open is written to mbox-viewer-attachments in the system temporary folder and opened with the default app. Mbox Viewer deletes that folder at its next launch."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Can I move the app data folder to another disk?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "No. Mbox Viewer always uses the location shown in the tables on this page. You can keep your mbox files on any disk, since only the indexes and annotations live in the app data folder."
+      }
+    }
+  ]
+}
+</script>
+</head>
+<body class="docs">
+<!-- Generated by scripts/build-docs.cjs from site-src/docs/en/getting-started/where-your-data-lives.md. Edit the source, then run npm run docs:build. -->
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="site-header">
+  <div class="wrap">
+    <a class="brand" href="../../" aria-label="Mbox Viewer home">
+      <img src="../../favicon.png" width="32" height="32" alt="">
+      <span>Mbox Viewer</span>
+    </a>
+    <nav class="site-nav" aria-label="Main">
+      <a class="hide-sm" href="../../#features">Features</a>
+      <a class="hide-sm" href="../../#agent">AI agents</a>
+      <a class="hide-sm" href="../../#install">Install</a>
+      <a class="hide-sm" href="../../#faq">FAQ</a>
+      <a class="is-current" href="../../docs/">Docs</a>
+      <a href="../../fr/docs/getting-started/where-your-data-lives.html" hreflang="fr" lang="fr">Français</a>
+      <a href="https://github.com/baptgb/mbox-viewer">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<div class="wrap doc-layout">
+  <button type="button" class="doc-menu-btn" aria-expanded="false" aria-controls="doc-sidebar">
+    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+    <span>Documentation menu</span>
+  </button>
+  <nav class="doc-sidebar" id="doc-sidebar" aria-label="Documentation">
+    <p class="doc-nav-home"><a href="../../docs/">Documentation home</a></p>
+    <div class="doc-nav-section">
+      <p class="doc-nav-title" id="nav-getting-started">Getting started</p>
+      <ul aria-labelledby="nav-getting-started">
+        <li><a href="../../docs/getting-started/install-macos.html">Install Mbox Viewer on macOS</a></li>
+        <li><a href="../../docs/getting-started/install-windows.html">Install Mbox Viewer on Windows</a></li>
+        <li><a href="../../docs/getting-started/open-your-first-mbox.html">Open your first mbox</a></li>
+        <li><a href="../../docs/getting-started/export-from-gmail.html">Export your mail from Gmail with Takeout</a></li>
+        <li><a href="../../docs/getting-started/export-from-thunderbird.html">Export from Thunderbird</a></li>
+        <li><a href="../../docs/getting-started/export-from-apple-mail.html">Export from Apple Mail</a></li>
+        <li><a href="../../docs/getting-started/where-your-data-lives.html" aria-current="page">Where your data lives</a></li>
+      </ul>
+    </div>
+    <div class="doc-nav-section">
+      <p class="doc-nav-title" id="nav-search">Search</p>
+      <ul aria-labelledby="nav-search">
+        <li><a href="../../docs/search/search-basics.html">Search basics</a></li>
+        <li><a href="../../docs/search/operators.html">Operators reference</a></li>
+        <li><a href="../../docs/search/dates-sizes-attachments.html">Dates, sizes and attachments</a></li>
+        <li><a href="../../docs/search/labels.html">Gmail labels and system labels</a></li>
+        <li><a href="../../docs/search/save-a-search-as-a-folder.html">Save a search as a folder</a></li>
+      </ul>
+    </div>
+    <div class="doc-nav-section">
+      <p class="doc-nav-title" id="nav-sort-and-classify">Sort and classify</p>
+      <ul aria-labelledby="nav-sort-and-classify">
+        <li><a href="../../docs/sort-and-classify/tags.html">Tag messages</a></li>
+        <li><a href="../../docs/sort-and-classify/virtual-folders.html">Virtual folders</a></li>
+        <li><a href="../../docs/sort-and-classify/multiple-selection.html">Select several messages and drag and drop</a></li>
+        <li><a href="../../docs/sort-and-classify/keyboard-shortcuts.html">Keyboard shortcuts</a></li>
+      </ul>
+    </div>
+    <div class="doc-nav-section">
+      <p class="doc-nav-title" id="nav-reading">Reading</p>
+      <ul aria-labelledby="nav-reading">
+        <li><a href="../../docs/reading/reading-pane.html">The reading pane</a></li>
+        <li><a href="../../docs/reading/attachments.html">Open and save attachments</a></li>
+        <li><a href="../../docs/reading/threads.html">Conversations and threads</a></li>
+        <li><a href="../../docs/reading/addresses-and-links.html">Copy addresses and open links</a></li>
+      </ul>
+    </div>
+    <div class="doc-nav-section">
+      <p class="doc-nav-title" id="nav-mcp">AI agents (MCP)</p>
+      <ul aria-labelledby="nav-mcp">
+        <li><a href="../../docs/mcp/overview.html">What the MCP server does</a></li>
+        <li><a href="../../docs/mcp/claude-desktop.html">Set up Claude Desktop</a></li>
+        <li><a href="../../docs/mcp/claude-code.html">Set up Claude Code</a></li>
+        <li><a href="../../docs/mcp/other-clients.html">Set up Cursor and other clients</a></li>
+        <li><a href="../../docs/mcp/permissions.html">Permissions and the security model</a></li>
+        <li><a href="../../docs/mcp/tools.html">Tools reference</a></li>
+        <li><a href="../../docs/mcp/audit-log.html">Audit log</a></li>
+      </ul>
+    </div>
+    <div class="doc-nav-section">
+      <p class="doc-nav-title" id="nav-settings">Settings</p>
+      <ul aria-labelledby="nav-settings">
+        <li><a href="../../docs/settings/language.html">Language and preferences</a></li>
+        <li><a href="../../docs/settings/reference.html">Settings reference</a></li>
+      </ul>
+    </div>
+    <div class="doc-nav-section">
+      <p class="doc-nav-title" id="nav-troubleshooting">Troubleshooting</p>
+      <ul aria-labelledby="nav-troubleshooting">
+        <li><a href="../../docs/troubleshooting/app-does-not-open.html">The app does not open</a></li>
+        <li><a href="../../docs/troubleshooting/indexing.html">Indexing problems</a></li>
+        <li><a href="../../docs/troubleshooting/search-finds-nothing.html">Search finds nothing</a></li>
+        <li><a href="../../docs/troubleshooting/mcp.html">MCP problems</a></li>
+        <li><a href="../../docs/troubleshooting/report-a-problem.html">Report a problem</a></li>
+      </ul>
+    </div>
+    <div class="doc-nav-section">
+      <p class="doc-nav-title" id="nav-about">About</p>
+      <ul aria-labelledby="nav-about">
+        <li><a href="../../docs/about/privacy.html">Privacy and offline use</a></li>
+        <li><a href="../../docs/about/limits.html">Limits and known issues</a></li>
+        <li><a href="../../docs/about/changelog.html">Changelog and releases</a></li>
+        <li><a href="../../docs/about/build-from-source.html">Build from source</a></li>
+      </ul>
+    </div>
+  </nav>
+  <main id="main" class="doc-main">
+    <nav class="breadcrumbs" aria-label="Breadcrumb"><ol><li><a href="../../">Home</a></li><li><a href="../../docs/">Documentation</a></li><li><a href="../../docs/#getting-started">Getting started</a></li><li aria-current="page">Where your data lives</li></ol></nav>
+    <article class="doc-article">
+      <h1>Where your data lives</h1>
+      <nav class="doc-toc" aria-labelledby="toc-title">
+        <p class="doc-toc-title" id="toc-title">On this page</p>
+        <ol><li><a href="#which-folders-does-mbox-viewer-use">Which folders does Mbox Viewer use?</a></li><li><a href="#what-is-inside-the-app-data-folder">What is inside the app data folder?</a></li><li><a href="#what-is-inside-the-logs-folder">What is inside the logs folder?</a></li><li><a href="#what-happens-to-the-data-when-i-remove-a-mailbox">What happens to the data when I remove a mailbox?</a></li><li><a href="#how-do-i-back-up-and-restore-my-tags-and-folders">How do I back up and restore my tags and folders?</a></li><li><a href="#how-do-i-remove-every-trace-of-the-app">How do I remove every trace of the app?</a></li><li><a href="#faq">Frequently asked questions</a></li><li><a href="#related">Related pages</a></li></ol>
+      </nav>
+      <div class="doc-content">
+<p>Mbox Viewer keeps its indexes, tags, virtual folders and settings in one app data folder, and its
+logs in one logs folder. On macOS these are <code>~/Library/Application Support/com.mboxviewer.viewer/</code>
+and <code>~/Library/Logs/com.mboxviewer.viewer/</code>. On Windows both are under
+<code>%LOCALAPPDATA%\com.mboxviewer.viewer\</code>. Your <code>.mbox</code> files stay where you put them and are never
+modified.</p>
+<h2 id="which-folders-does-mbox-viewer-use">Which folders does Mbox Viewer use?</h2>
+<div class="table-scroll doc-table" tabindex="0" role="region" aria-label="What, macOS, Windows">
+<table>
+<thead>
+<tr>
+<th>What</th>
+<th>macOS</th>
+<th>Windows</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>App data folder</td>
+<td><code>~/Library/Application Support/com.mboxviewer.viewer/</code></td>
+<td><code>%LOCALAPPDATA%\com.mboxviewer.viewer\</code></td>
+</tr>
+<tr>
+<td>Logs folder</td>
+<td><code>~/Library/Logs/com.mboxviewer.viewer/</code></td>
+<td><code>%LOCALAPPDATA%\com.mboxviewer.viewer\logs\</code></td>
+</tr>
+<tr>
+<td>Opened attachments (temporary)</td>
+<td><code>mbox-viewer-attachments/</code> in the system temporary folder</td>
+<td><code>%TEMP%\mbox-viewer-attachments\</code></td>
+</tr>
+</tbody></table>
+</div>
+<p>On Windows the data sits in the local profile rather than the roaming one, because the indexes are
+large and can be rebuilt on any computer.</p>
+<h2 id="what-is-inside-the-app-data-folder">What is inside the app data folder?</h2>
+<div class="table-scroll doc-table" tabindex="0" role="region" aria-label="File or folder, Contents, Can be rebuilt?">
+<table>
+<thead>
+<tr>
+<th>File or folder</th>
+<th>Contents</th>
+<th>Can be rebuilt?</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>mailboxes.json</code></td>
+<td>The list of open mailboxes with their path, size, date and status</td>
+<td>Yes, by opening the files again</td>
+</tr>
+<tr>
+<td><code>indexes/&lt;mailbox id&gt;/</code></td>
+<td>The search index of one mailbox and its <code>mailbox-meta.json</code></td>
+<td>Yes, with <strong>Reindex</strong></td>
+</tr>
+<tr>
+<td><code>annotations/&lt;mailbox id&gt;.json</code></td>
+<td>The tags and virtual folders of one mailbox</td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>annotations/removed/</code></td>
+<td>Tags and folders of removed mailboxes, kept for a later reopening</td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>settings.json</code></td>
+<td>Language, reading preferences and MCP server settings, token included</td>
+<td>Partly</td>
+</tr>
+<tr>
+<td><code>.lock</code></td>
+<td>Prevents two copies of the app from using the folder at once</td>
+<td>Yes</td>
+</tr>
+</tbody></table>
+</div>
+<p>The mailbox id is derived from the full path of the mbox file. That is why a file opened at a new
+location gets a new index. Its tags and folders follow it when the size and modification date
+still match.</p>
+<p>On macOS, <code>settings.json</code> is readable and writable by your account only. It holds the MCP access
+token in clear text, so treat it like a password file.</p>
+<h2 id="what-is-inside-the-logs-folder">What is inside the logs folder?</h2>
+<div class="table-scroll doc-table" tabindex="0" role="region" aria-label="File, Contents">
+<table>
+<thead>
+<tr>
+<th>File</th>
+<th>Contents</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>App log</td>
+<td>Startup information, indexing events and errors of the app</td>
+</tr>
+<tr>
+<td><code>mcp-server.log</code></td>
+<td>Diagnostic messages of the MCP server. It never contains message bodies, snippets or the token</td>
+</tr>
+<tr>
+<td><code>mcp-audit.jsonl</code></td>
+<td>One line per agent request with the time, tool, mailbox, an argument summary and the result</td>
+</tr>
+<tr>
+<td><code>mcp-audit.1.jsonl</code></td>
+<td>The previous audit log, kept when the current one reaches 10 MiB</td>
+</tr>
+</tbody></table>
+</div>
+<p><strong>Show audit log</strong> in the <strong>MCP server (AI agents)</strong> section of Settings shows the audit log in
+Finder or File Explorer. An agent reads only what <a href="../../docs/mcp/overview.html">the MCP server</a> shares with it.</p>
+<aside class="doc-callout doc-callout-warning" role="note">
+<p><strong>Warning:</strong> The audit log records every request, but any program running under your account can
+edit it. It is a record for you and does not prove that nobody changed it.</p>
+</aside>
+<h2 id="what-happens-to-the-data-when-i-remove-a-mailbox">What happens to the data when I remove a mailbox?</h2>
+<p><strong>Remove from list</strong> in the mailbox menu deletes the index of that mailbox and removes it from
+<code>mailboxes.json</code>. The mbox file stays on disk. The tags and virtual folders move to
+<code>annotations/removed/</code> and come back if you open a file with the same size and modification date.</p>
+<p>When a file is moved or renamed, open it at its new location. Mbox Viewer copies the tags and
+folders from the entry marked <strong>File not found</strong>, and you can then remove that entry.</p>
+<h2 id="how-do-i-back-up-and-restore-my-tags-and-folders">How do I back up and restore my tags and folders?</h2>
+<ol>
+<li>Quit Mbox Viewer and any AI client that uses its MCP server.</li>
+<li>Copy the <code>annotations</code> folder from the app data folder to your backup.</li>
+<li>To restore, quit the app again and copy the files back into <code>annotations</code>.</li>
+</ol>
+<p>Each file is named after the mailbox id, and the id depends on the path of the mbox file. Restore
+the files for mbox files that sit at the same paths as before. Tags and folders are tied to the
+Message-ID of each message, so they survive a reindex.</p>
+<h2 id="how-do-i-remove-every-trace-of-the-app">How do I remove every trace of the app?</h2>
+<div class="table-scroll doc-table" tabindex="0" role="region" aria-label="System, Steps">
+<table>
+<thead>
+<tr>
+<th>System</th>
+<th>Steps</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>macOS</td>
+<td>Delete <code>/Applications/Mbox Viewer.app</code>, then the app data folder and the logs folder</td>
+</tr>
+<tr>
+<td>Windows</td>
+<td>Uninstall from <strong>Settings › Apps</strong>, then delete <code>%LOCALAPPDATA%\com.mboxviewer.viewer\</code></td>
+</tr>
+</tbody></table>
+</div>
+<p>If you connected an AI client, also remove the <code>mbox-viewer</code> entry from its configuration, or the
+Mbox Viewer extension from Claude Desktop. Your <code>.mbox</code> files are not touched by any of these steps.</p>
+      </div>
+    <section class="doc-faq" aria-labelledby="faq">
+      <h2 id="faq">Frequently asked questions</h2>
+      <div class="faq">
+      <details open>
+        <summary>Does Mbox Viewer modify my mbox files?</summary>
+        <div class="faq-answer"><p>No. The app and its MCP server open <code>.mbox</code> files read-only. Indexes, tags, virtual folders and settings are written to the app data folder instead.</p></div>
+      </details>
+      <details>
+        <summary>Where are my tags and virtual folders stored?</summary>
+        <div class="faq-answer"><p>They are in the <code>annotations</code> folder of the app data folder. Each mailbox has its own <code>&lt;mailbox id&gt;.json</code> file. On macOS that is <code>~/Library/Application Support/com.mboxviewer.viewer/annotations/</code>, and on Windows it is <code>%LOCALAPPDATA%\com.mboxviewer.viewer\annotations\</code>.</p></div>
+      </details>
+      <details>
+        <summary>What should I back up?</summary>
+        <div class="faq-answer"><p>Back up the <code>annotations</code> folder, and <code>settings.json</code> if you want to keep your preferences. The indexes can always be rebuilt from the mbox files, so they need no backup.</p></div>
+      </details>
+      <details>
+        <summary>Can I delete the indexes to free disk space?</summary>
+        <div class="faq-answer"><p>Yes. Use <strong>Remove from list</strong> in the mailbox menu, which deletes the index of that mailbox and keeps its tags and folders aside. Opening the file again rebuilds the index.</p></div>
+      </details>
+      <details>
+        <summary>Does Mbox Viewer store anything online?</summary>
+        <div class="faq-answer"><p>No. Everything stays on your computer. The app has no account, no telemetry and no update check, and it makes no network connection of its own.</p></div>
+      </details>
+      <details>
+        <summary>Where are the log files?</summary>
+        <div class="faq-answer"><p>On macOS they are in <code>~/Library/Logs/com.mboxviewer.viewer/</code>. On Windows they are in <code>%LOCALAPPDATA%\com.mboxviewer.viewer\logs\</code>. The same folder holds the MCP audit log, which is named <code>mcp-audit.jsonl</code>.</p></div>
+      </details>
+      <details>
+        <summary>Do the logs contain my emails?</summary>
+        <div class="faq-answer"><p>No. The MCP audit log records the time, the tool, the mailbox and a summary of the arguments of each call, and never message content. The MCP server log never contains message bodies, snippets or the access token.</p></div>
+      </details>
+      <details>
+        <summary>What happens to my tags if I remove a mailbox from the list?</summary>
+        <div class="faq-answer"><p>They are set aside in <code>annotations/removed/</code> and come back when you open the same file again. Mbox Viewer recognises the file by its size and modification date.</p></div>
+      </details>
+      <details>
+        <summary>Where do opened attachments go?</summary>
+        <div class="faq-answer"><p>An attachment you open is written to <code>mbox-viewer-attachments</code> in the system temporary folder and opened with the default app. Mbox Viewer deletes that folder at its next launch.</p></div>
+      </details>
+      <details>
+        <summary>Can I move the app data folder to another disk?</summary>
+        <div class="faq-answer"><p>No. Mbox Viewer always uses the location shown in the tables on this page. You can keep your mbox files on any disk, since only the indexes and annotations live in the app data folder.</p></div>
+      </details>
+      </div>
+    </section>
+    <section class="doc-related" aria-labelledby="related">
+      <h2 id="related">Related pages</h2>
+      <ul>
+        <li><a href="../../docs/getting-started/install-macos.html">Install Mbox Viewer on macOS</a><span>Install Mbox Viewer on macOS 10.15 or later from the .dmg, then clear the Gatekeeper warning on first launch with one Terminal command.</span></li>
+        <li><a href="../../docs/getting-started/install-windows.html">Install Mbox Viewer on Windows</a><span>Install Mbox Viewer on Windows 10 or 11 (x64) without administrator rights, and get past the SmartScreen warning that the unsigned installer triggers.</span></li>
+        <li><a href="../../docs/getting-started/open-your-first-mbox.html">Open your first mbox</a><span>Open an .mbox file in Mbox Viewer, follow the one-time indexing, and learn what the sidebar shows when the mailbox is ready to search.</span></li>
+        <li><a href="../../docs/sort-and-classify/tags.html">Tag messages</a><span>Tag messages in Mbox Viewer with a name and one of 16 colors, then find them with tag:&quot;Name&quot;. The mbox file is never modified.</span></li>
+        <li><a href="../../docs/mcp/overview.html">What the MCP server does</a><span>Mbox Viewer includes a local MCP server that lets Claude Desktop, Claude Code, Cursor or another AI agent search the mailboxes you choose.</span></li>
+      </ul>
+    </section>
+    <footer class="doc-meta">
+      <p>Last updated: <time datetime="2026-12-02">2 December 2026</time></p>
+      <p><a href="https://github.com/baptgb/mbox-viewer/blob/main/site-src/docs/en/getting-started/where-your-data-lives.md">Edit this page on GitHub</a></p>
+    </footer>
+    </article>
+  </main>
+</div>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <ul>
+      <li><a href="https://github.com/baptgb/mbox-viewer">GitHub</a></li>
+      <li><a href="https://github.com/baptgb/mbox-viewer/releases">Releases</a></li>
+      <li><a href="https://github.com/baptgb/mbox-viewer/blob/main/CHANGELOG.md">Changelog</a></li>
+      <li><a href="https://github.com/baptgb/mbox-viewer/blob/main/LICENSE">MIT license</a></li>
+      <li><a href="../../fr/docs/getting-started/where-your-data-lives.html" hreflang="fr" lang="fr">Version française</a></li>
+    </ul>
+    <p>Mbox Viewer <span data-version>0.4.1</span> is free and open source.</p>
+  </div>
+</footer>
+<script src="../../docs/docs.js" defer></script>
+</body>
+</html>

@@ -10,7 +10,9 @@
     "tauri": "tauri",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "docs:build": "node scripts/build-docs.cjs",
+    "docs:check": "node scripts/build-docs.cjs --check"
   },
   "dependencies": {
     "react": "^19.1.0",
@@ -34,6 +36,7 @@
     "@testing-library/react": "^16.3.3",
     "@testing-library/jest-dom": "^8.0.0",
     "jsdom": "^31.0.1",
-    "@types/node": "^26.6.11"
+    "@types/node": "^26.6.11",
+    "marked": "^18.4.0"
   }
 }

@@ -1,0 +1,74 @@
+[
+  {
+    "key": "getting-started",
+    "order": 1,
+    "title": { "en": "Getting started", "fr": "Premiers pas" },
+    "description": {
+      "en": "These pages explain how to install the app, export your mail to an mbox file and open it.",
+      "fr": "Ces pages expliquent comment installer l'application, exporter votre courrier dans un fichier mbox et l'ouvrir."
+    }
+  },
+  {
+    "key": "search",
+    "order": 2,
+    "title": { "en": "Search", "fr": "Recherche" },
+    "description": {
+      "en": "These pages describe the query language, the operators and the advanced search form.",
+      "fr": "Ces pages décrivent le langage de recherche, les opérateurs et le formulaire de recherche avancée."
+    }
+  },
+  {
+    "key": "sort-and-classify",
+    "order": 3,
+    "title": { "en": "Sort and classify", "fr": "Trier et classer" },
+    "description": {
+      "en": "These pages show how to tag messages and file them in virtual folders.",
+      "fr": "Ces pages montrent comment étiqueter les messages et les ranger dans des dossiers virtuels."
+    }
+  },
+  {
+    "key": "reading",
+    "order": 4,
+    "title": { "en": "Reading", "fr": "Lecture" },
+    "description": {
+      "en": "These pages cover the reading pane, attachments, threads and links.",
+      "fr": "Ces pages traitent du volet de lecture, des pièces jointes, des fils de discussion et des liens."
+    }
+  },
+  {
+    "key": "mcp",
+    "order": 5,
+    "title": { "en": "AI agents (MCP)", "fr": "Agents IA (MCP)" },
+    "description": {
+      "en": "These pages explain how to let Claude Desktop, Claude Code, Cursor or another MCP client search the mailboxes you choose.",
+      "fr": "Ces pages expliquent comment laisser Claude Desktop, Claude Code, Cursor ou un autre client MCP chercher dans les boîtes mail que vous choisissez."
+    }
+  },
+  {
+    "key": "settings",
+    "order": 6,
+    "title": { "en": "Settings", "fr": "Paramètres" },
+    "description": {
+      "en": "These pages list every setting and explain how to change the language.",
+      "fr": "Ces pages listent chaque réglage et expliquent comment changer de langue."
+    }
+  },
+  {
+    "key": "troubleshooting",
+    "order": 7,
+    "title": { "en": "Troubleshooting", "fr": "Dépannage" },
+    "description": {
+      "en": "These pages help when the app does not start, indexing fails or an agent cannot connect.",
+      "fr": "Ces pages vous aident quand l'application ne démarre pas, quand l'indexation échoue ou quand un agent ne se connecte pas."
+    }
+  },
+  {
+    "key": "about",
+    "order": 8,
+    "title": { "en": "About", "fr": "À propos" },
+    "description": {
+      "en": "These pages describe privacy, known limits, the changelog and how to build the app from source.",
+      "fr": "Ces pages décrivent la confidentialité, les limites connues, le journal des modifications et la compilation depuis les sources."
+    }
+  }
+]

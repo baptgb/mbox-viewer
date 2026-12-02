@@ -1,0 +1,141 @@
+---
+title: Limits and known issues
+description: Mbox Viewer 0.4.1 parses the first 64 MiB of a message and adds up to 500,000 results to a folder. This page lists every limit and the known issues.
+section: about
+order: 2
+updated: 2026-12-02
+related:
+  - troubleshooting/indexing
+  - troubleshooting/search-finds-nothing
+  - troubleshooting/mcp
+  - sort-and-classify/virtual-folders
+faq:
+  - q: Is there a maximum size for an mbox file?
+    a: >-
+      No fixed maximum applies to the file. The app reads it as a stream, and Gmail Takeout exports
+      of several gigabytes index normally. The limits apply to single messages and to some actions.
+  - q: What happens with a message larger than 64 MiB?
+    a: >-
+      Only its first 64 MiB are indexed and parsed, and its body is cut at 8 MiB with the marker
+      `[… content truncated …]`. All its attachments are listed when it is 256 MiB or smaller, and
+      only those in its first 64 MiB when it is larger.
+  - q: How many mailboxes can be indexed at the same time?
+    a: >-
+      Two mailboxes are indexed at the same time. The next ones wait with the status **Queued** and
+      start in the order you opened them.
+  - q: How many messages can a virtual folder receive at once?
+    a: >-
+      **Save to folder** adds up to 500,000 messages in one action. A larger result is refused with
+      the message "Too many results … for a folder". Narrow the search first, then save it again.
+  - q: How long can a tag or folder name be?
+    a: >-
+      A name can have up to 60 characters. It must be unique in the mailbox, ignoring case, and it
+      cannot contain quotation marks.
+  - q: Does Mbox Viewer support Linux?
+    a: >-
+      No. The releases contain a macOS installer and a Windows x64 installer only. Building from
+      source on Linux is not documented or tested.
+  - q: Can Mbox Viewer send or reply to emails?
+    a: >-
+      No. Mbox Viewer opens, searches and sorts mbox files. It does not send mail, connect to a mail
+      server or sync an account.
+  - q: Are tags shared between two mailboxes?
+    a: >-
+      No. Each mailbox has its own tags and virtual folders. They cannot be exported, so back up the
+      `annotations` folder to keep them.
+  - q: Why is the app not signed?
+    a: >-
+      The builds have no Apple Developer ID and no Windows Authenticode certificate. macOS and
+      Windows therefore warn on the first launch, and the install pages explain how to allow the
+      app once.
+---
+
+Mbox Viewer 0.4.1 opens mbox files of any size, but it bounds single messages, some bulk actions and
+the answers it gives to AI agents. These bounds keep the app responsive and the memory use low. The
+tables below list each limit with its value from the source code. The last sections list the known
+issues and their workarounds.
+
+## What can Mbox Viewer do, and what is out of scope?
+
+The app opens, searches and sorts `.mbox` and `.mbx` files. It runs on macOS 10.15 Catalina or later
+and on Windows 10 and 11 in their x64 editions. The interface is available in English and French.
+
+Some features are out of scope on purpose. Mbox Viewer does not:
+
+- send, reply to or forward mail;
+- connect to a mail server, an IMAP account or a cloud service;
+- change the `.mbox` file, which it opens read-only;
+- read Maildir folders, `.pst` files or single `.eml` files;
+- update an index incrementally, so a modified file is indexed again in full.
+
+## Which limits apply to files and messages?
+
+| Item | Limit | What happens beyond it |
+|---|---|---|
+| Size of a `.mbox` file | No fixed limit | The file is read as a stream. |
+| Mailboxes indexed at the same time | 2 | The others wait as **Queued**. |
+| Part of a message that is parsed | 64 MiB | Only the beginning is indexed and shown. |
+| Body shown in the reading pane | 8 MiB | The body ends with `[… content truncated …]`. |
+| Attachments of a message over 64 MiB | 256 MiB | Up to 256 MiB, every attachment of the message is listed. Above that, only the attachments in its first 64 MiB are listed. |
+| HTML body drawn automatically | 5,242,880 characters | The text version is shown with a **Show HTML (may be slow)** button. |
+| Inline images of one message | 200 images of 2 MiB at most, and 20 MiB in total | Further images are not embedded. |
+| Messages of a conversation in the reading pane | 200 | Further messages of the thread are not listed. |
+| Copied email address | 2,048 bytes | A longer address is not copied. |
+
+The raw source, shown with **Show original**, and the saved attachments always read the whole
+message from the file.
+
+## Which limits apply to search, tags and folders?
+
+| Item | Limit |
+|---|---|
+| Results loaded per page in the list | 50 per page, and the list loads more as you scroll |
+| Sender suggestions | 10 |
+| Recent searches remembered | 10 |
+| Messages added by **Save to folder** | 500,000 per action |
+| Tag and folder names | 60 characters at most. A name is unique per mailbox and has no quotation marks. |
+| Tag colors | 16 |
+| Recent files on the welcome screen | 8 |
+
+Search has no stemming, and it does not read the content of attachments. A word longer than 64
+bytes is cut to its first 64 bytes in the index. Highlighting of a prefix search such as `invoic*`
+is limited to the most frequent matches, while the results themselves are complete. When a query
+returns less than you expect, check it against [Search finds nothing](/docs/troubleshooting/search-finds-nothing).
+
+## Which limits apply to AI agents?
+
+The MCP server bounds its answers to keep the context of the agent small.
+
+| Tool | Limit |
+|---|---|
+| `search_messages` | 20 results per page by default and 50 at most. The offset stops at 10,000, and the query at 2,000 characters. Snippets have 200 characters at most. |
+| `get_message` | The text is cut at 20,000 characters and flagged as truncated. |
+| `get_thread` | It returns 10 messages by default and 50 at most, with 2,000 characters per message and 40,000 in total. |
+| `suggest_senders` | It returns 10 addresses at most. |
+| `set_message_tags`, `add_to_folder`, `remove_from_folder` | Each call handles 200 messages at most. |
+| Every tool | An answer has 120,000 characters at most and never contains raw HTML or attachment content. |
+
+The server handles 2 calls at the same time. The [Tools reference](/docs/mcp/tools) gives every
+parameter range.
+
+## What are the known issues?
+
+| Issue | Workaround |
+|---|---|
+| macOS says that the app "is damaged" on first launch. | Run `xattr -cr "/Applications/Mbox Viewer.app"` in Terminal. |
+| Windows SmartScreen blocks the installer. | Click **More info**, then **Run anyway**. |
+| An app started from the disk image or from Downloads runs from a temporary path on macOS. | Move it to Applications before you configure an AI agent. |
+| On Windows, a path that contains `"`, `%`, `$` or a backtick cannot be quoted in a command line. | Use **Export the Claude Desktop extension** or **Copy for Claude Desktop**, or install the app in another folder. |
+| The npm `claude.ps1` shim of Claude Code can swallow the `--` in PowerShell. | Run the copied command from `cmd.exe`. |
+| macOS asks the AI client, such as Claude, for access to `~/Documents`, `~/Desktop` or `~/Downloads`. | Allow the client in **System Settings › Privacy & Security › Files and Folders**. |
+| A newly shared mailbox does not appear in the resources of the client. | Restart the client. The tools see the mailbox at once. |
+| Claude Desktop asks for the token again after an update of the extension. | Click **Copy token** and paste the same token. |
+| Messages that share a Message-ID share their tags and folders. | No workaround exists. The Message-ID is what identifies a message. |
+| Tags and folders can be created during the first indexing but applied only once the mailbox is ready. | Wait for the indexing to finish. |
+
+## Where do I follow changes?
+
+The changelog in the repository lists each release, and the
+[releases page](https://github.com/baptgb/mbox-viewer/releases) holds the installers. If you hit a
+limit that blocks your work, describe your case in a discussion.
+[Report a problem](/docs/troubleshooting/report-a-problem) says what to include.

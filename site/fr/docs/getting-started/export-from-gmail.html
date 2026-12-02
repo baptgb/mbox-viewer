@@ -1,0 +1,541 @@
+<!doctype html>
+<html lang="fr" class="no-js">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Exporter vos e-mails Gmail avec Google Takeout</title>
+<meta name="description" content="Exportez votre courrier Gmail en fichier mbox avec Google Takeout, puis ouvrez-le dans Mbox Viewer avec ses libellés, son état lu, ses suivis et ses fils.">
+<link rel="canonical" href="https://baptgb.github.io/mbox-viewer/fr/docs/getting-started/export-from-gmail.html">
+<link rel="alternate" hreflang="en" href="https://baptgb.github.io/mbox-viewer/docs/getting-started/export-from-gmail.html">
+<link rel="alternate" hreflang="fr" href="https://baptgb.github.io/mbox-viewer/fr/docs/getting-started/export-from-gmail.html">
+<link rel="alternate" hreflang="x-default" href="https://baptgb.github.io/mbox-viewer/docs/getting-started/export-from-gmail.html">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Mbox Viewer">
+<meta property="og:title" content="Exporter vos e-mails Gmail avec Google Takeout">
+<meta property="og:description" content="Exportez votre courrier Gmail en fichier mbox avec Google Takeout, puis ouvrez-le dans Mbox Viewer avec ses libellés, son état lu, ses suivis et ses fils.">
+<meta property="og:url" content="https://baptgb.github.io/mbox-viewer/fr/docs/getting-started/export-from-gmail.html">
+<meta property="og:image" content="https://baptgb.github.io/mbox-viewer/screenshots/main.png">
+<meta property="og:image:width" content="2560">
+<meta property="og:image:height" content="1640">
+<meta property="og:image:alt" content="Mbox Viewer affichant une boîte de réception avec un message ouvert">
+<meta property="og:locale" content="fr_FR">
+<meta property="og:locale:alternate" content="en_US">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Exporter vos e-mails Gmail avec Google Takeout">
+<meta name="twitter:description" content="Exportez votre courrier Gmail en fichier mbox avec Google Takeout, puis ouvrez-le dans Mbox Viewer avec ses libellés, son état lu, ses suivis et ses fils.">
+<meta name="twitter:image" content="https://baptgb.github.io/mbox-viewer/screenshots/main.png">
+<meta name="twitter:image:alt" content="Mbox Viewer affichant une boîte de réception avec un message ouvert">
+<meta name="theme-color" content="#f4f7fb" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0c1322" media="(prefers-color-scheme: dark)">
+<link rel="icon" type="image/png" href="../../../favicon.png">
+<link rel="apple-touch-icon" href="../../../apple-touch-icon.png">
+<link rel="stylesheet" href="../../../style.css">
+<script>document.documentElement.className = "js";</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "Exporter vos e-mails Gmail avec Google Takeout",
+  "description": "Exportez votre courrier Gmail en fichier mbox avec Google Takeout, puis ouvrez-le dans Mbox Viewer avec ses libellés, son état lu, ses suivis et ses fils.",
+  "inLanguage": "fr",
+  "datePublished": "2026-12-02",
+  "dateModified": "2026-12-02",
+  "url": "https://baptgb.github.io/mbox-viewer/fr/docs/getting-started/export-from-gmail.html",
+  "mainEntityOfPage": "https://baptgb.github.io/mbox-viewer/fr/docs/getting-started/export-from-gmail.html",
+  "image": "https://baptgb.github.io/mbox-viewer/screenshots/main.png",
+  "author": {
+    "@type": "Organization",
+    "name": "Mbox Viewer",
+    "url": "https://baptgb.github.io/mbox-viewer/"
+  },
+  "publisher": {
+    "@type": "Organization",
+    "name": "Mbox Viewer",
+    "url": "https://baptgb.github.io/mbox-viewer/"
+  },
+  "isPartOf": {
+    "@type": "WebSite",
+    "name": "Mbox Viewer",
+    "url": "https://baptgb.github.io/mbox-viewer/"
+  },
+  "about": {
+    "@type": "SoftwareApplication",
+    "name": "Mbox Viewer",
+    "operatingSystem": "macOS, Windows",
+    "applicationCategory": "UtilitiesApplication"
+  }
+}
+</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  "itemListElement": [
+    {
+      "@type": "ListItem",
+      "position": 1,
+      "name": "Accueil",
+      "item": "https://baptgb.github.io/mbox-viewer/fr/"
+    },
+    {
+      "@type": "ListItem",
+      "position": 2,
+      "name": "Documentation",
+      "item": "https://baptgb.github.io/mbox-viewer/fr/docs/"
+    },
+    {
+      "@type": "ListItem",
+      "position": 3,
+      "name": "Exporter vos e-mails Gmail avec Google Takeout",
+      "item": "https://baptgb.github.io/mbox-viewer/fr/docs/getting-started/export-from-gmail.html"
+    }
+  ]
+}
+</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "inLanguage": "fr",
+  "mainEntity": [
+    {
+      "@type": "Question",
+      "name": "Google Takeout exporte-t-il Gmail au format mbox ?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Oui. Takeout exporte la messagerie sous la forme d'un seul fichier .mbox, placé dans une archive .zip ou .tgz. Il se trouve dans le dossier du courrier de l'archive, qui s'appelle Takeout/Mail/ pour un compte en anglais."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Mes libellés Gmail sont-ils conservés dans l'export ?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Oui. Takeout écrit les libellés de chaque message dans un en-tête X-Gmail-Labels. Mbox Viewer les affiche sous Libellés dans la barre latérale avec leur nombre de messages, et l'opérateur label: permet de les rechercher."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Combien de temps Google met-il à préparer l'export ?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Google fixe lui-même ce délai, qui va de quelques minutes pour une petite boîte à plusieurs heures ou jours pour une grande. Google vous envoie un e-mail avec le lien de téléchargement quand l'archive est prête."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "L'export contient-il le spam et la corbeille ?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Oui, si vous exportez tout le courrier. Ajoutez -in:spam -in:trash à une recherche dans Mbox Viewer pour écarter ces messages des résultats."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Puis-je exporter seulement certains libellés ?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Oui. Dans Takeout, cliquez sur Toutes les données de messagerie incluses sous Messagerie, puis cochez uniquement les libellés voulus. L'export ne contient alors que les messages qui portent ces libellés."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Mbox Viewer sait-il quels messages étaient non lus ou suivis ?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Oui. Takeout exporte ces états sous forme de libellés, comme Non lus, Suivis et Important dans un compte en français. Cherchez is:unread, is:starred ou is:important pour les retrouver, et is:read pour les messages sans le libellé des non lus."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Mbox Viewer peut-il ouvrir un export Gmail de plusieurs gigaoctets ?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Oui. L'application lit le fichier en flux continu et a été conçue pour les exports Takeout de plusieurs gigaoctets. L'indexation n'a lieu qu'une fois, et les ouvertures suivantes du même fichier sont instantanées."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Ouvrir l'export modifie-t-il quelque chose dans mon compte Gmail ?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Non. Mbox Viewer travaille sur le fichier présent sur votre ordinateur et ne se connecte jamais à Gmail. Ce que vous faites dans l'application, comme ajouter un tag ou classer un message, ne remonte pas jusqu'à votre compte."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Les conversations restent-elles regroupées ?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Oui. Takeout écrit l'identifiant du fil Gmail dans chaque message. Mbox Viewer s'en sert pour lister les messages d'une conversation sous le message ouvert."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Mon Gmail est en français. Les libellés système fonctionnent-ils quand même ?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Oui. Les opérateurs is: et in: reconnaissent les noms anglais et les noms français des libellés système. in:inbox trouve aussi « Boîte de réception » et is:unread trouve aussi « Non lus »."
+      }
+    }
+  ]
+}
+</script>
+</head>
+<body class="docs">
+<!-- Generated by scripts/build-docs.cjs from site-src/docs/fr/getting-started/export-from-gmail.md. Edit the source, then run npm run docs:build. -->
+<a class="skip" href="#main">Aller au contenu</a>
+
+<header class="site-header">
+  <div class="wrap">
+    <a class="brand" href="../../../fr/" aria-label="Accueil Mbox Viewer">
+      <img src="../../../favicon.png" width="32" height="32" alt="">
+      <span>Mbox Viewer</span>
+    </a>
+    <nav class="site-nav" aria-label="Navigation principale">
+      <a class="hide-sm" href="../../../fr/#features">Fonctions</a>
+      <a class="hide-sm" href="../../../fr/#agent">Agents IA</a>
+      <a class="hide-sm" href="../../../fr/#install">Installation</a>
+      <a class="hide-sm" href="../../../fr/#faq">FAQ</a>
+      <a class="is-current" href="../../../fr/docs/">Documentation</a>
+      <a href="../../../docs/getting-started/export-from-gmail.html" hreflang="en" lang="en">English</a>
+      <a href="https://github.com/baptgb/mbox-viewer">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<div class="wrap doc-layout">
+  <button type="button" class="doc-menu-btn" aria-expanded="false" aria-controls="doc-sidebar">
+    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+    <span>Menu de la documentation</span>
+  </button>
+  <nav class="doc-sidebar" id="doc-sidebar" aria-label="Documentation">
+    <p class="doc-nav-home"><a href="../../../fr/docs/">Accueil de la documentation</a></p>
+    <div class="doc-nav-section">
+      <p class="doc-nav-title" id="nav-getting-started">Premiers pas</p>
+      <ul aria-labelledby="nav-getting-started">
+        <li><a href="../../../fr/docs/getting-started/install-macos.html">Installer Mbox Viewer sur macOS</a></li>
+        <li><a href="../../../fr/docs/getting-started/install-windows.html">Installer Mbox Viewer sur Windows</a></li>
+        <li><a href="../../../fr/docs/getting-started/open-your-first-mbox.html">Ouvrir votre premier fichier mbox</a></li>
+        <li><a href="../../../fr/docs/getting-started/export-from-gmail.html" aria-current="page">Exporter vos e-mails Gmail avec Google Takeout</a></li>
+        <li><a href="../../../fr/docs/getting-started/export-from-thunderbird.html">Exporter depuis Thunderbird</a></li>
+        <li><a href="../../../fr/docs/getting-started/export-from-apple-mail.html">Exporter depuis Apple Mail</a></li>
+        <li><a href="../../../fr/docs/getting-started/where-your-data-lives.html">Où sont stockées vos données</a></li>
+      </ul>
+    </div>
+    <div class="doc-nav-section">
+      <p class="doc-nav-title" id="nav-search">Recherche</p>
+      <ul aria-labelledby="nav-search">
+        <li><a href="../../../fr/docs/search/search-basics.html">Les bases de la recherche</a></li>
+        <li><a href="../../../fr/docs/search/operators.html">Référence des opérateurs</a></li>
+        <li><a href="../../../fr/docs/search/dates-sizes-attachments.html">Dates, tailles et pièces jointes</a></li>
+        <li><a href="../../../fr/docs/search/labels.html">Libellés Gmail et libellés système</a></li>
+        <li><a href="../../../fr/docs/search/save-a-search-as-a-folder.html">Enregistrer une recherche dans un dossier</a></li>
+      </ul>
+    </div>
+    <div class="doc-nav-section">
+      <p class="doc-nav-title" id="nav-sort-and-classify">Trier et classer</p>
+      <ul aria-labelledby="nav-sort-and-classify">
+        <li><a href="../../../fr/docs/sort-and-classify/tags.html">Classer les messages avec des tags</a></li>
+        <li><a href="../../../fr/docs/sort-and-classify/virtual-folders.html">Dossiers virtuels</a></li>
+        <li><a href="../../../fr/docs/sort-and-classify/multiple-selection.html">Sélectionner plusieurs messages et glisser-déposer</a></li>
+        <li><a href="../../../fr/docs/sort-and-classify/keyboard-shortcuts.html">Raccourcis clavier</a></li>
+      </ul>
+    </div>
+    <div class="doc-nav-section">
+      <p class="doc-nav-title" id="nav-reading">Lecture</p>
+      <ul aria-labelledby="nav-reading">
+        <li><a href="../../../fr/docs/reading/reading-pane.html">Le volet de lecture</a></li>
+        <li><a href="../../../fr/docs/reading/attachments.html">Pièces jointes</a></li>
+        <li><a href="../../../fr/docs/reading/threads.html">Conversations et fils de discussion</a></li>
+        <li><a href="../../../fr/docs/reading/addresses-and-links.html">Copier les adresses et ouvrir les liens</a></li>
+      </ul>
+    </div>
+    <div class="doc-nav-section">
+      <p class="doc-nav-title" id="nav-mcp">Agents IA (MCP)</p>
+      <ul aria-labelledby="nav-mcp">
+        <li><a href="../../../fr/docs/mcp/overview.html">À quoi sert le serveur MCP</a></li>
+        <li><a href="../../../fr/docs/mcp/claude-desktop.html">Configurer Claude Desktop avec Mbox Viewer</a></li>
+        <li><a href="../../../fr/docs/mcp/claude-code.html">Configurer Claude Code</a></li>
+        <li><a href="../../../fr/docs/mcp/other-clients.html">Configurer Cursor et les autres clients</a></li>
+        <li><a href="../../../fr/docs/mcp/permissions.html">Autorisations et modèle de sécurité</a></li>
+        <li><a href="../../../fr/docs/mcp/tools.html">Référence des outils</a></li>
+        <li><a href="../../../fr/docs/mcp/audit-log.html">Journal d'audit</a></li>
+      </ul>
+    </div>
+    <div class="doc-nav-section">
+      <p class="doc-nav-title" id="nav-settings">Paramètres</p>
+      <ul aria-labelledby="nav-settings">
+        <li><a href="../../../fr/docs/settings/language.html">Langue et préférences</a></li>
+        <li><a href="../../../fr/docs/settings/reference.html">Référence des paramètres</a></li>
+      </ul>
+    </div>
+    <div class="doc-nav-section">
+      <p class="doc-nav-title" id="nav-troubleshooting">Dépannage</p>
+      <ul aria-labelledby="nav-troubleshooting">
+        <li><a href="../../../fr/docs/troubleshooting/app-does-not-open.html">L'application ne s'ouvre pas</a></li>
+        <li><a href="../../../fr/docs/troubleshooting/indexing.html">Problèmes d'indexation</a></li>
+        <li><a href="../../../fr/docs/troubleshooting/search-finds-nothing.html">La recherche ne trouve rien</a></li>
+        <li><a href="../../../fr/docs/troubleshooting/mcp.html">Problèmes avec le serveur MCP</a></li>
+        <li><a href="../../../fr/docs/troubleshooting/report-a-problem.html">Signaler un problème</a></li>
+      </ul>
+    </div>
+    <div class="doc-nav-section">
+      <p class="doc-nav-title" id="nav-about">À propos</p>
+      <ul aria-labelledby="nav-about">
+        <li><a href="../../../fr/docs/about/privacy.html">Confidentialité</a></li>
+        <li><a href="../../../fr/docs/about/limits.html">Limites et problèmes connus</a></li>
+        <li><a href="../../../fr/docs/about/changelog.html">Journal des modifications et versions</a></li>
+        <li><a href="../../../fr/docs/about/build-from-source.html">Compiler depuis les sources</a></li>
+      </ul>
+    </div>
+  </nav>
+  <main id="main" class="doc-main">
+    <nav class="breadcrumbs" aria-label="Fil d'Ariane"><ol><li><a href="../../../fr/">Accueil</a></li><li><a href="../../../fr/docs/">Documentation</a></li><li><a href="../../../fr/docs/#getting-started">Premiers pas</a></li><li aria-current="page">Exporter vos e-mails Gmail avec Google Takeout</li></ol></nav>
+    <article class="doc-article">
+      <h1>Exporter vos e-mails Gmail avec Google Takeout</h1>
+      <nav class="doc-toc" aria-labelledby="toc-title">
+        <p class="doc-toc-title" id="toc-title">Sur cette page</p>
+        <ol><li><a href="#comment-creer-l-export">Comment créer l'export ?</a></li><li><a href="#ou-se-trouve-le-fichier-mbox-dans-l-archive">Où se trouve le fichier mbox dans l'archive ?</a></li><li><a href="#que-lit-mbox-viewer-dans-un-export-gmail">Que lit Mbox Viewer dans un export Gmail ?</a></li><li><a href="#quels-noms-francais-les-operateurs-reconnaissent-ils">Quels noms français les opérateurs reconnaissent-ils ?</a></li><li><a href="#quelles-recherches-servent-souvent-sur-un-export-gmail">Quelles recherches servent souvent sur un export Gmail ?</a></li><li><a href="#que-faire-si-j-exporte-de-nouveau-plus-tard">Que faire si j'exporte de nouveau plus tard ?</a></li><li><a href="#faq">Questions fréquentes</a></li><li><a href="#related">Pages liées</a></li></ol>
+      </nav>
+      <div class="doc-content">
+<p>Google Takeout exporte votre courrier Gmail dans un seul fichier <code>.mbox</code>. Rendez-vous sur
+<a href="https://takeout.google.com">takeout.google.com</a>, sélectionnez uniquement la messagerie, créez
+l&#39;export et téléchargez l&#39;archive quand Google vous envoie le lien par e-mail. Décompressez
+l&#39;archive et ouvrez le fichier <code>.mbox</code> dans Mbox Viewer. Les libellés, l&#39;état lu ou non lu, les
+suivis et les conversations sont conservés.</p>
+<h2 id="comment-creer-l-export">Comment créer l&#39;export ?</h2>
+<ol>
+<li>Ouvrez <a href="https://takeout.google.com">takeout.google.com</a> et connectez-vous au compte Google dont
+vous voulez le courrier.</li>
+<li>Cliquez sur <strong>Tout désélectionner</strong>, puis cochez <strong>Messagerie</strong>.</li>
+<li>Si vous le souhaitez, cliquez sur <strong>Toutes les données de messagerie incluses</strong> et gardez
+seulement les libellés voulus.</li>
+<li>Cliquez sur <strong>Étape suivante</strong>.</li>
+<li>Choisissez le mode de réception, comme un lien de téléchargement envoyé par e-mail, et
+demandez un export unique.</li>
+<li>Choisissez le type de fichier (<code>.zip</code> ou <code>.tgz</code>) et la plus grande taille proposée, pour que le
+courrier tienne dans une seule archive.</li>
+<li>Cliquez sur <strong>Créer une exportation</strong>.</li>
+</ol>
+<p>Google prépare l&#39;archive en arrière-plan. Pour une grande boîte, cela peut prendre des heures ou
+des jours. Google vous prévient par e-mail quand l&#39;archive est prête, et le téléchargement reste
+disponible pendant une durée limitée.</p>
+<aside class="doc-callout doc-callout-note" role="note">
+<p><strong>Remarque :</strong> Takeout est un service de Google, qui peut renommer ses boutons à tout moment. Les
+étapes ci-dessus correspondent à la page Takeout au moment de la rédaction.</p>
+</aside>
+<h2 id="ou-se-trouve-le-fichier-mbox-dans-l-archive">Où se trouve le fichier mbox dans l&#39;archive ?</h2>
+<p>Décompressez l&#39;archive. Le fichier mbox se trouve dans le dossier réservé au courrier, qui
+s&#39;appelle <code>Takeout/Mail/</code> pour un compte en anglais. Le nom exact du dossier et du fichier dépend
+de la langue de votre compte Google. En anglais, le fichier s&#39;appelle
+<code>All mail Including Spam and Trash.mbox</code>.</p>
+<p>Mbox Viewer donne à la boîte mail le nom du fichier sans son extension. Renommez le fichier avant de
+l&#39;ouvrir si vous préférez un nom plus court comme <code>Gmail 2026.mbox</code>. Ouvrez-le ensuite en suivant
+la page <a href="../../../fr/docs/getting-started/open-your-first-mbox.html">Ouvrir votre premier fichier mbox</a>.</p>
+<aside class="doc-callout doc-callout-warning" role="note">
+<p><strong>Attention :</strong> L&#39;export contient toute votre boîte mail en clair. Gardez l&#39;archive et le fichier
+décompressé dans un dossier qui n&#39;est pas synchronisé avec un espace partagé. Supprimez le
+<code>.zip</code> ou le <code>.tgz</code> après l&#39;extraction si vous n&#39;en avez plus besoin.</p>
+</aside>
+<h2 id="que-lit-mbox-viewer-dans-un-export-gmail">Que lit Mbox Viewer dans un export Gmail ?</h2>
+<div class="table-scroll doc-table" tabindex="0" role="region" aria-label="Donnée Gmail, Forme dans l'export Takeout, Dans Mbox Viewer">
+<table>
+<thead>
+<tr>
+<th>Donnée Gmail</th>
+<th>Forme dans l&#39;export Takeout</th>
+<th>Dans Mbox Viewer</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Libellés</td>
+<td>En-tête <code>X-Gmail-Labels</code></td>
+<td>Section <strong>Libellés</strong> de la barre latérale, opérateur <code>label:</code></td>
+</tr>
+<tr>
+<td>Conversations</td>
+<td>En-tête <code>X-GM-THRID</code></td>
+<td>Liste de la conversation sous le message ouvert</td>
+</tr>
+<tr>
+<td>Non lus, suivis, importants</td>
+<td>Libellés système</td>
+<td><code>is:unread</code>, <code>is:read</code>, <code>is:starred</code>, <code>is:important</code></td>
+</tr>
+<tr>
+<td>Boîte de réception, envoyés, brouillons, spam, corbeille</td>
+<td>Libellés système</td>
+<td><code>in:inbox</code>, <code>in:sent</code>, <code>in:drafts</code>, <code>in:spam</code>, <code>in:trash</code></td>
+</tr>
+<tr>
+<td>Libellés imbriqués</td>
+<td>Noms de libellés avec <code>/</code></td>
+<td><code>label:Projets/Atlas</code></td>
+</tr>
+</tbody></table>
+</div>
+<p>Un clic sur un libellé dans la barre latérale n&#39;affiche que ses messages. Un second clic affiche de
+nouveau tout. L&#39;opérateur <code>in:anywhere</code> trouve tous les messages, spam et corbeille compris.</p>
+<h2 id="quels-noms-francais-les-operateurs-reconnaissent-ils">Quels noms français les opérateurs reconnaissent-ils ?</h2>
+<p>Un compte Gmail en français exporte ses libellés système sous leur nom français. Les opérateurs
+<code>is:</code> et <code>in:</code> acceptent les deux langues :</p>
+<div class="table-scroll doc-table" tabindex="0" role="region" aria-label="Opérateur, Libellés trouvés">
+<table>
+<thead>
+<tr>
+<th>Opérateur</th>
+<th>Libellés trouvés</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>is:unread</code></td>
+<td>Unread, Non lus</td>
+</tr>
+<tr>
+<td><code>is:starred</code></td>
+<td>Starred, Suivis</td>
+</tr>
+<tr>
+<td><code>is:important</code></td>
+<td>Important</td>
+</tr>
+<tr>
+<td><code>in:inbox</code></td>
+<td>Inbox, Boîte de réception</td>
+</tr>
+<tr>
+<td><code>in:sent</code></td>
+<td>Sent, Envoyés, Messages envoyés</td>
+</tr>
+<tr>
+<td><code>in:drafts</code></td>
+<td>Drafts, Draft, Brouillons</td>
+</tr>
+<tr>
+<td><code>in:spam</code></td>
+<td>Spam</td>
+</tr>
+<tr>
+<td><code>in:trash</code></td>
+<td>Trash, Corbeille</td>
+</tr>
+</tbody></table>
+</div>
+<h2 id="quelles-recherches-servent-souvent-sur-un-export-gmail">Quelles recherches servent souvent sur un export Gmail ?</h2>
+<div class="table-scroll doc-table" tabindex="0" role="region" aria-label="Objectif, Requête">
+<table>
+<thead>
+<tr>
+<th>Objectif</th>
+<th>Requête</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Écarter le spam et la corbeille</td>
+<td><code>-in:spam -in:trash</code></td>
+</tr>
+<tr>
+<td>Retrouver les messages envoyés</td>
+<td><code>in:sent</code></td>
+</tr>
+<tr>
+<td>Retrouver les messages suivis avec une pièce jointe</td>
+<td><code>is:starred has:attachment</code></td>
+</tr>
+<tr>
+<td>Retrouver les non lus d&#39;un expéditeur</td>
+<td><code>is:unread from:alice</code></td>
+</tr>
+<tr>
+<td>Parcourir un libellé sur une année</td>
+<td><code>label:Factures after:2025/01/01 before:2026/01/01</code></td>
+</tr>
+</tbody></table>
+</div>
+<p>Pour garder un ensemble de résultats, cliquez sur <strong>Enregistrer dans un dossier</strong> au-dessus de la
+liste des résultats et choisissez un dossier virtuel. La page
+<a href="../../../fr/docs/sort-and-classify/virtual-folders.html">Dossiers virtuels</a> explique leur fonctionnement.</p>
+<h2 id="que-faire-si-j-exporte-de-nouveau-plus-tard">Que faire si j&#39;exporte de nouveau plus tard ?</h2>
+<p>Un nouvel export Takeout produit un nouveau fichier. Ouvrez-le comme une nouvelle boîte mail, ou
+remplacez l&#39;ancien fichier par celui-ci au même emplacement et choisissez <strong>Réindexer</strong>. Les tags
+et les dossiers virtuels sont rattachés au Message-ID de chaque message. Ils reviennent donc sur
+les messages encore présents dans le nouvel export.</p>
+      </div>
+    <section class="doc-faq" aria-labelledby="faq">
+      <h2 id="faq">Questions fréquentes</h2>
+      <div class="faq">
+      <details open>
+        <summary>Google Takeout exporte-t-il Gmail au format mbox ?</summary>
+        <div class="faq-answer"><p>Oui. Takeout exporte la messagerie sous la forme d&#39;un seul fichier <code>.mbox</code>, placé dans une archive <code>.zip</code> ou <code>.tgz</code>. Il se trouve dans le dossier du courrier de l&#39;archive, qui s&#39;appelle <code>Takeout/Mail/</code> pour un compte en anglais.</p></div>
+      </details>
+      <details>
+        <summary>Mes libellés Gmail sont-ils conservés dans l'export ?</summary>
+        <div class="faq-answer"><p>Oui. Takeout écrit les libellés de chaque message dans un en-tête <code>X-Gmail-Labels</code>. Mbox Viewer les affiche sous <strong>Libellés</strong> dans la barre latérale avec leur nombre de messages, et l&#39;opérateur <code>label:</code> permet de les rechercher.</p></div>
+      </details>
+      <details>
+        <summary>Combien de temps Google met-il à préparer l'export ?</summary>
+        <div class="faq-answer"><p>Google fixe lui-même ce délai, qui va de quelques minutes pour une petite boîte à plusieurs heures ou jours pour une grande. Google vous envoie un e-mail avec le lien de téléchargement quand l&#39;archive est prête.</p></div>
+      </details>
+      <details>
+        <summary>L'export contient-il le spam et la corbeille ?</summary>
+        <div class="faq-answer"><p>Oui, si vous exportez tout le courrier. Ajoutez <code>-in:spam -in:trash</code> à une recherche dans Mbox Viewer pour écarter ces messages des résultats.</p></div>
+      </details>
+      <details>
+        <summary>Puis-je exporter seulement certains libellés ?</summary>
+        <div class="faq-answer"><p>Oui. Dans Takeout, cliquez sur <strong>Toutes les données de messagerie incluses</strong> sous Messagerie, puis cochez uniquement les libellés voulus. L&#39;export ne contient alors que les messages qui portent ces libellés.</p></div>
+      </details>
+      <details>
+        <summary>Mbox Viewer sait-il quels messages étaient non lus ou suivis ?</summary>
+        <div class="faq-answer"><p>Oui. Takeout exporte ces états sous forme de libellés, comme Non lus, Suivis et Important dans un compte en français. Cherchez <code>is:unread</code>, <code>is:starred</code> ou <code>is:important</code> pour les retrouver, et <code>is:read</code> pour les messages sans le libellé des non lus.</p></div>
+      </details>
+      <details>
+        <summary>Mbox Viewer peut-il ouvrir un export Gmail de plusieurs gigaoctets ?</summary>
+        <div class="faq-answer"><p>Oui. L&#39;application lit le fichier en flux continu et a été conçue pour les exports Takeout de plusieurs gigaoctets. L&#39;indexation n&#39;a lieu qu&#39;une fois, et les ouvertures suivantes du même fichier sont instantanées.</p></div>
+      </details>
+      <details>
+        <summary>Ouvrir l'export modifie-t-il quelque chose dans mon compte Gmail ?</summary>
+        <div class="faq-answer"><p>Non. Mbox Viewer travaille sur le fichier présent sur votre ordinateur et ne se connecte jamais à Gmail. Ce que vous faites dans l&#39;application, comme ajouter un tag ou classer un message, ne remonte pas jusqu&#39;à votre compte.</p></div>
+      </details>
+      <details>
+        <summary>Les conversations restent-elles regroupées ?</summary>
+        <div class="faq-answer"><p>Oui. Takeout écrit l&#39;identifiant du fil Gmail dans chaque message. Mbox Viewer s&#39;en sert pour lister les messages d&#39;une conversation sous le message ouvert.</p></div>
+      </details>
+      <details>
+        <summary>Mon Gmail est en français. Les libellés système fonctionnent-ils quand même ?</summary>
+        <div class="faq-answer"><p>Oui. Les opérateurs <code>is:</code> et <code>in:</code> reconnaissent les noms anglais et les noms français des libellés système. <code>in:inbox</code> trouve aussi « Boîte de réception » et <code>is:unread</code> trouve aussi « Non lus ».</p></div>
+      </details>
+      </div>
+    </section>
+    <section class="doc-related" aria-labelledby="related">
+      <h2 id="related">Pages liées</h2>
+      <ul>
+        <li><a href="../../../fr/docs/getting-started/open-your-first-mbox.html">Ouvrir votre premier fichier mbox</a><span>Ouvrez un fichier .mbox dans Mbox Viewer, suivez l'indexation qui n'a lieu qu'une fois et découvrez ce que montre la barre latérale ensuite.</span></li>
+        <li><a href="../../../fr/docs/getting-started/export-from-apple-mail.html">Exporter depuis Apple Mail</a><span>Exportez une boîte aux lettres d'Apple Mail, sortez le fichier mbox du dossier exporté, renommez-le et ouvrez-le dans Mbox Viewer.</span></li>
+        <li><a href="../../../fr/docs/getting-started/where-your-data-lives.html">Où sont stockées vos données</a><span>Mbox Viewer range ses index, ses tags, ses réglages et ses journaux dans deux dossiers. Cette page dit où ils sont sur macOS et Windows et quoi sauvegarder.</span></li>
+        <li><a href="../../../fr/docs/sort-and-classify/virtual-folders.html">Dossiers virtuels</a><span>Rangez les résultats d'une recherche dans un dossier virtuel de Mbox Viewer et ajoutez ou retirez des messages. Un dossier reçoit jusqu'à 500 000 résultats.</span></li>
+      </ul>
+    </section>
+    <footer class="doc-meta">
+      <p>Dernière mise à jour : <time datetime="2026-12-02">2 décembre 2026</time></p>
+      <p><a href="https://github.com/baptgb/mbox-viewer/blob/main/site-src/docs/fr/getting-started/export-from-gmail.md">Modifier cette page sur GitHub</a></p>
+    </footer>
+    </article>
+  </main>
+</div>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <ul>
+      <li><a href="https://github.com/baptgb/mbox-viewer">GitHub</a></li>
+      <li><a href="https://github.com/baptgb/mbox-viewer/releases">Versions</a></li>
+      <li><a href="https://github.com/baptgb/mbox-viewer/blob/main/CHANGELOG.md">Journal des modifications</a></li>
+      <li><a href="https://github.com/baptgb/mbox-viewer/blob/main/LICENSE">Licence MIT</a></li>
+      <li><a href="../../../docs/getting-started/export-from-gmail.html" hreflang="en" lang="en">English version</a></li>
+    </ul>
+    <p>Mbox Viewer <span data-version>0.4.1</span> est gratuit et open source.</p>
+  </div>
+</footer>
+<script src="../../../docs/docs.js" defer></script>
+</body>
+</html>

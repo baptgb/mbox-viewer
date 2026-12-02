@@ -1,0 +1,753 @@
+<!doctype html>
+<html lang="en" class="no-js">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tools reference | Mbox Viewer</title>
+<meta name="description" content="The Mbox Viewer MCP server provides 13 tools. Seven read, five change tags and folders, and one saves attachments. This page gives their parameters and limits.">
+<link rel="canonical" href="https://baptgb.github.io/mbox-viewer/docs/mcp/tools.html">
+<link rel="alternate" hreflang="en" href="https://baptgb.github.io/mbox-viewer/docs/mcp/tools.html">
+<link rel="alternate" hreflang="fr" href="https://baptgb.github.io/mbox-viewer/fr/docs/mcp/tools.html">
+<link rel="alternate" hreflang="x-default" href="https://baptgb.github.io/mbox-viewer/docs/mcp/tools.html">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Mbox Viewer">
+<meta property="og:title" content="Tools reference">
+<meta property="og:description" content="The Mbox Viewer MCP server provides 13 tools. Seven read, five change tags and folders, and one saves attachments. This page gives their parameters and limits.">
+<meta property="og:url" content="https://baptgb.github.io/mbox-viewer/docs/mcp/tools.html">
+<meta property="og:image" content="https://baptgb.github.io/mbox-viewer/screenshots/main.png">
+<meta property="og:image:width" content="2560">
+<meta property="og:image:height" content="1640">
+<meta property="og:image:alt" content="Mbox Viewer showing an inbox with a message open">
+<meta property="og:locale" content="en_US">
+<meta property="og:locale:alternate" content="fr_FR">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Tools reference">
+<meta name="twitter:description" content="The Mbox Viewer MCP server provides 13 tools. Seven read, five change tags and folders, and one saves attachments. This page gives their parameters and limits.">
+<meta name="twitter:image" content="https://baptgb.github.io/mbox-viewer/screenshots/main.png">
+<meta name="twitter:image:alt" content="Mbox Viewer showing an inbox with a message open">
+<meta name="theme-color" content="#f4f7fb" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0c1322" media="(prefers-color-scheme: dark)">
+<link rel="icon" type="image/png" href="../../favicon.png">
+<link rel="apple-touch-icon" href="../../apple-touch-icon.png">
+<link rel="stylesheet" href="../../style.css">
+<script>document.documentElement.className = "js";</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "Tools reference",
+  "description": "The Mbox Viewer MCP server provides 13 tools. Seven read, five change tags and folders, and one saves attachments. This page gives their parameters and limits.",
+  "inLanguage": "en",
+  "datePublished": "2026-12-02",
+  "dateModified": "2026-12-02",
+  "url": "https://baptgb.github.io/mbox-viewer/docs/mcp/tools.html",
+  "mainEntityOfPage": "https://baptgb.github.io/mbox-viewer/docs/mcp/tools.html",
+  "image": "https://baptgb.github.io/mbox-viewer/screenshots/main.png",
+  "author": {
+    "@type": "Organization",
+    "name": "Mbox Viewer",
+    "url": "https://baptgb.github.io/mbox-viewer/"
+  },
+  "publisher": {
+    "@type": "Organization",
+    "name": "Mbox Viewer",
+    "url": "https://baptgb.github.io/mbox-viewer/"
+  },
+  "isPartOf": {
+    "@type": "WebSite",
+    "name": "Mbox Viewer",
+    "url": "https://baptgb.github.io/mbox-viewer/"
+  },
+  "about": {
+    "@type": "SoftwareApplication",
+    "name": "Mbox Viewer",
+    "operatingSystem": "macOS, Windows",
+    "applicationCategory": "UtilitiesApplication"
+  }
+}
+</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  "itemListElement": [
+    {
+      "@type": "ListItem",
+      "position": 1,
+      "name": "Home",
+      "item": "https://baptgb.github.io/mbox-viewer/"
+    },
+    {
+      "@type": "ListItem",
+      "position": 2,
+      "name": "Documentation",
+      "item": "https://baptgb.github.io/mbox-viewer/docs/"
+    },
+    {
+      "@type": "ListItem",
+      "position": 3,
+      "name": "Tools reference",
+      "item": "https://baptgb.github.io/mbox-viewer/docs/mcp/tools.html"
+    }
+  ]
+}
+</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "inLanguage": "en",
+  "mainEntity": [
+    {
+      "@type": "Question",
+      "name": "Which tool should an agent call first?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "The agent should call list_mailboxes first. Every other tool takes a mailbox id of 16 hexadecimal characters, and only this tool returns the ids of the shared mailboxes."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Which query syntax does search_messages accept?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "It accepts the same query language as the search bar of the app. Operators such as from:, subject:, has:attachment, label:, after:, newer_than:, larger:, tag: and folder: work, as do -term, OR and quoted phrases."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "How many results does one search return?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "One search returns 20 results by default and 50 at most. The agent reads the next page by passing next_offset as offset. The offset can go up to 10,000."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Does get_message return the HTML of an email?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "No. It converts HTML to plain text and returns at most 20,000 characters. It never returns HTML, raw headers, images or attachment bytes."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Which tools change something?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Six tools change something. create_tag, set_message_tags, create_folder, add_to_folder and remove_from_folder change tags and folders, and save_attachment writes a file."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Why does a write tool answer writes_not_allowed?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Allow changes to tags and folders is off in Settings. Turn it on in the MCP server (AI agents) section, and the next call works without a client restart."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Can the agent delete a tag or a folder?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "No. The server has no tool to rename or delete a tag or a folder, and no tool that deletes a message. You do these things in the app."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "What are the mbox:// resources?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Each shared mailbox is a resource named mbox://<mailbox id>, and each message can be read as plain text at mbox://<mailbox id>/messages/<id>. They apply the same permission checks as the tools."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "How many calls can run at the same time?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Two calls run at the same time in one server process. Each client starts its own process."
+      }
+    }
+  ]
+}
+</script>
+</head>
+<body class="docs">
+<!-- Generated by scripts/build-docs.cjs from site-src/docs/en/mcp/tools.md. Edit the source, then run npm run docs:build. -->
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="site-header">
+  <div class="wrap">
+    <a class="brand" href="../../" aria-label="Mbox Viewer home">
+      <img src="../../favicon.png" width="32" height="32" alt="">
+      <span>Mbox Viewer</span>
+    </a>
+    <nav class="site-nav" aria-label="Main">
+      <a class="hide-sm" href="../../#features">Features</a>
+      <a class="hide-sm" href="../../#agent">AI agents</a>
+      <a class="hide-sm" href="../../#install">Install</a>
+      <a class="hide-sm" href="../../#faq">FAQ</a>
+      <a class="is-current" href="../../docs/">Docs</a>
+      <a href="../../fr/docs/mcp/tools.html" hreflang="fr" lang="fr">Français</a>
+      <a href="https://github.com/baptgb/mbox-viewer">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<div class="wrap doc-layout">
+  <button type="button" class="doc-menu-btn" aria-expanded="false" aria-controls="doc-sidebar">
+    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+    <span>Documentation menu</span>
+  </button>
+  <nav class="doc-sidebar" id="doc-sidebar" aria-label="Documentation">
+    <p class="doc-nav-home"><a href="../../docs/">Documentation home</a></p>
+    <div class="doc-nav-section">
+      <p class="doc-nav-title" id="nav-getting-started">Getting started</p>
+      <ul aria-labelledby="nav-getting-started">
+        <li><a href="../../docs/getting-started/install-macos.html">Install Mbox Viewer on macOS</a></li>
+        <li><a href="../../docs/getting-started/install-windows.html">Install Mbox Viewer on Windows</a></li>
+        <li><a href="../../docs/getting-started/open-your-first-mbox.html">Open your first mbox</a></li>
+        <li><a href="../../docs/getting-started/export-from-gmail.html">Export your mail from Gmail with Takeout</a></li>
+        <li><a href="../../docs/getting-started/export-from-thunderbird.html">Export from Thunderbird</a></li>
+        <li><a href="../../docs/getting-started/export-from-apple-mail.html">Export from Apple Mail</a></li>
+        <li><a href="../../docs/getting-started/where-your-data-lives.html">Where your data lives</a></li>
+      </ul>
+    </div>
+    <div class="doc-nav-section">
+      <p class="doc-nav-title" id="nav-search">Search</p>
+      <ul aria-labelledby="nav-search">
+        <li><a href="../../docs/search/search-basics.html">Search basics</a></li>
+        <li><a href="../../docs/search/operators.html">Operators reference</a></li>
+        <li><a href="../../docs/search/dates-sizes-attachments.html">Dates, sizes and attachments</a></li>
+        <li><a href="../../docs/search/labels.html">Gmail labels and system labels</a></li>
+        <li><a href="../../docs/search/save-a-search-as-a-folder.html">Save a search as a folder</a></li>
+      </ul>
+    </div>
+    <div class="doc-nav-section">
+      <p class="doc-nav-title" id="nav-sort-and-classify">Sort and classify</p>
+      <ul aria-labelledby="nav-sort-and-classify">
+        <li><a href="../../docs/sort-and-classify/tags.html">Tag messages</a></li>
+        <li><a href="../../docs/sort-and-classify/virtual-folders.html">Virtual folders</a></li>
+        <li><a href="../../docs/sort-and-classify/multiple-selection.html">Select several messages and drag and drop</a></li>
+        <li><a href="../../docs/sort-and-classify/keyboard-shortcuts.html">Keyboard shortcuts</a></li>
+      </ul>
+    </div>
+    <div class="doc-nav-section">
+      <p class="doc-nav-title" id="nav-reading">Reading</p>
+      <ul aria-labelledby="nav-reading">
+        <li><a href="../../docs/reading/reading-pane.html">The reading pane</a></li>
+        <li><a href="../../docs/reading/attachments.html">Open and save attachments</a></li>
+        <li><a href="../../docs/reading/threads.html">Conversations and threads</a></li>
+        <li><a href="../../docs/reading/addresses-and-links.html">Copy addresses and open links</a></li>
+      </ul>
+    </div>
+    <div class="doc-nav-section">
+      <p class="doc-nav-title" id="nav-mcp">AI agents (MCP)</p>
+      <ul aria-labelledby="nav-mcp">
+        <li><a href="../../docs/mcp/overview.html">What the MCP server does</a></li>
+        <li><a href="../../docs/mcp/claude-desktop.html">Set up Claude Desktop</a></li>
+        <li><a href="../../docs/mcp/claude-code.html">Set up Claude Code</a></li>
+        <li><a href="../../docs/mcp/other-clients.html">Set up Cursor and other clients</a></li>
+        <li><a href="../../docs/mcp/permissions.html">Permissions and the security model</a></li>
+        <li><a href="../../docs/mcp/tools.html" aria-current="page">Tools reference</a></li>
+        <li><a href="../../docs/mcp/audit-log.html">Audit log</a></li>
+      </ul>
+    </div>
+    <div class="doc-nav-section">
+      <p class="doc-nav-title" id="nav-settings">Settings</p>
+      <ul aria-labelledby="nav-settings">
+        <li><a href="../../docs/settings/language.html">Language and preferences</a></li>
+        <li><a href="../../docs/settings/reference.html">Settings reference</a></li>
+      </ul>
+    </div>
+    <div class="doc-nav-section">
+      <p class="doc-nav-title" id="nav-troubleshooting">Troubleshooting</p>
+      <ul aria-labelledby="nav-troubleshooting">
+        <li><a href="../../docs/troubleshooting/app-does-not-open.html">The app does not open</a></li>
+        <li><a href="../../docs/troubleshooting/indexing.html">Indexing problems</a></li>
+        <li><a href="../../docs/troubleshooting/search-finds-nothing.html">Search finds nothing</a></li>
+        <li><a href="../../docs/troubleshooting/mcp.html">MCP problems</a></li>
+        <li><a href="../../docs/troubleshooting/report-a-problem.html">Report a problem</a></li>
+      </ul>
+    </div>
+    <div class="doc-nav-section">
+      <p class="doc-nav-title" id="nav-about">About</p>
+      <ul aria-labelledby="nav-about">
+        <li><a href="../../docs/about/privacy.html">Privacy and offline use</a></li>
+        <li><a href="../../docs/about/limits.html">Limits and known issues</a></li>
+        <li><a href="../../docs/about/changelog.html">Changelog and releases</a></li>
+        <li><a href="../../docs/about/build-from-source.html">Build from source</a></li>
+      </ul>
+    </div>
+  </nav>
+  <main id="main" class="doc-main">
+    <nav class="breadcrumbs" aria-label="Breadcrumb"><ol><li><a href="../../">Home</a></li><li><a href="../../docs/">Documentation</a></li><li><a href="../../docs/#mcp">AI agents (MCP)</a></li><li aria-current="page">Tools reference</li></ol></nav>
+    <article class="doc-article">
+      <h1>Tools reference</h1>
+      <nav class="doc-toc" aria-labelledby="toc-title">
+        <p class="doc-toc-title" id="toc-title">On this page</p>
+        <ol><li><a href="#which-tools-are-there">Which tools are there?</a></li><li><a href="#which-parameters-does-each-tool-take">Which parameters does each tool take?</a></li><li><a href="#what-does-each-tool-return">What does each tool return?</a></li><li><a href="#what-limits-apply-to-the-answers">What limits apply to the answers?</a></li><li><a href="#what-do-the-flags-mean">What do the flags mean?</a></li><li><a href="#what-do-the-error-codes-mean">What do the error codes mean?</a></li><li><a href="#what-resources-does-the-server-expose">What resources does the server expose?</a></li><li><a href="#faq">Frequently asked questions</a></li><li><a href="#related">Related pages</a></li></ol>
+      </nav>
+      <div class="doc-content">
+<p>The Mbox Viewer MCP server provides 13 tools. Seven of them read data from the shared mailboxes.
+Five change tags and virtual folders and need <strong>Allow changes to tags and folders</strong>. The last one,
+<code>save_attachment</code>, writes a file and needs an export directory. Every tool except
+<code>list_mailboxes</code> takes a <code>mailbox</code> parameter, which is the id of 16 hexadecimal characters that
+<code>list_mailboxes</code> returns.</p>
+<h2 id="which-tools-are-there">Which tools are there?</h2>
+<div class="table-scroll doc-table" tabindex="0" role="region" aria-label="Tool, What it does, Access">
+<table>
+<thead>
+<tr>
+<th>Tool</th>
+<th>What it does</th>
+<th>Access</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>list_mailboxes</code></td>
+<td>Lists the shared mailboxes with their id, name, path, status, message count, date range and labels.</td>
+<td>Read</td>
+</tr>
+<tr>
+<td><code>search_messages</code></td>
+<td>Searches one mailbox with the query language of the app and returns one page of summaries.</td>
+<td>Read</td>
+</tr>
+<tr>
+<td><code>get_message</code></td>
+<td>Gives the headers, the plain text and the list of attachments of one message.</td>
+<td>Read</td>
+</tr>
+<tr>
+<td><code>get_thread</code></td>
+<td>Gives the messages of a conversation in date order and shortens their text.</td>
+<td>Read</td>
+</tr>
+<tr>
+<td><code>list_labels</code></td>
+<td>Lists the Gmail labels of a mailbox with their message counts.</td>
+<td>Read</td>
+</tr>
+<tr>
+<td><code>list_tags_and_folders</code></td>
+<td>Lists the tags and virtual folders of a mailbox with their counts.</td>
+<td>Read</td>
+</tr>
+<tr>
+<td><code>suggest_senders</code></td>
+<td>Suggests up to 10 sender addresses that start with a prefix and puts the most frequent first.</td>
+<td>Read</td>
+</tr>
+<tr>
+<td><code>create_tag</code></td>
+<td>Creates a tag, or returns the existing one with <code>created: false</code>.</td>
+<td>Write</td>
+</tr>
+<tr>
+<td><code>set_message_tags</code></td>
+<td>Adds tags to messages or removes them.</td>
+<td>Write</td>
+</tr>
+<tr>
+<td><code>create_folder</code></td>
+<td>Creates a virtual folder, or returns the existing one with <code>created: false</code>.</td>
+<td>Write</td>
+</tr>
+<tr>
+<td><code>add_to_folder</code></td>
+<td>Adds messages to a virtual folder.</td>
+<td>Write</td>
+</tr>
+<tr>
+<td><code>remove_from_folder</code></td>
+<td>Removes messages from a virtual folder.</td>
+<td>Write</td>
+</tr>
+<tr>
+<td><code>save_attachment</code></td>
+<td>Saves one attachment into the export directory and returns the path written.</td>
+<td>Export</td>
+</tr>
+</tbody></table>
+</div>
+<h2 id="which-parameters-does-each-tool-take">Which parameters does each tool take?</h2>
+<p>Integers also accept a string of digits such as <code>&quot;20&quot;</code>. A clamped value outside its range is
+brought back into it, and the answer reports the value used. Any other value out of range answers
+<code>invalid_argument</code>.</p>
+<div class="table-scroll doc-table" tabindex="0" role="region" aria-label="Tool, Required, Optional">
+<table>
+<thead>
+<tr>
+<th>Tool</th>
+<th>Required</th>
+<th>Optional</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>list_mailboxes</code></td>
+<td>None</td>
+<td>None</td>
+</tr>
+<tr>
+<td><code>search_messages</code></td>
+<td><code>mailbox</code></td>
+<td><code>query</code> (up to 2,000 characters, empty for all messages), <code>limit</code> (1 to 50, default 20, clamped), <code>offset</code> (0 to 10,000), <code>sort</code> (<code>date_desc</code> by default, <code>date_asc</code> or <code>relevance</code>)</td>
+</tr>
+<tr>
+<td><code>get_message</code></td>
+<td><code>mailbox</code>, <code>id</code></td>
+<td><code>max_chars</code> (1,000 to 20,000, default 20,000, clamped)</td>
+</tr>
+<tr>
+<td><code>get_thread</code></td>
+<td><code>mailbox</code>, <code>id</code></td>
+<td><code>limit</code> (1 to 50, default 10, clamped)</td>
+</tr>
+<tr>
+<td><code>list_labels</code></td>
+<td><code>mailbox</code></td>
+<td>None</td>
+</tr>
+<tr>
+<td><code>list_tags_and_folders</code></td>
+<td><code>mailbox</code></td>
+<td>None</td>
+</tr>
+<tr>
+<td><code>suggest_senders</code></td>
+<td><code>mailbox</code></td>
+<td><code>prefix</code> (up to 200 characters, empty for the most frequent senders)</td>
+</tr>
+<tr>
+<td><code>create_tag</code></td>
+<td><code>mailbox</code>, <code>name</code> (up to 60 characters, no quotation marks)</td>
+<td><code>color</code> (0 to 15 or a color name, default 0)</td>
+</tr>
+<tr>
+<td><code>set_message_tags</code></td>
+<td><code>mailbox</code>, <code>ids</code> (1 to 200 message ids)</td>
+<td><code>add</code> and <code>remove</code> (up to 20 tag names or ids each, at least one of the two)</td>
+</tr>
+<tr>
+<td><code>create_folder</code></td>
+<td><code>mailbox</code>, <code>name</code> (up to 60 characters, no quotation marks)</td>
+<td><code>query</code> (the search the folder came from)</td>
+</tr>
+<tr>
+<td><code>add_to_folder</code></td>
+<td><code>mailbox</code>, <code>folder</code> (name or id), <code>ids</code> (1 to 200)</td>
+<td>None</td>
+</tr>
+<tr>
+<td><code>remove_from_folder</code></td>
+<td><code>mailbox</code>, <code>folder</code> (name or id), <code>ids</code> (1 to 200)</td>
+<td>None</td>
+</tr>
+<tr>
+<td><code>save_attachment</code></td>
+<td><code>mailbox</code>, <code>id</code>, <code>attachment_index</code> (from <code>get_message</code>)</td>
+<td><code>file_name</code> (a plain name, up to 255 characters), <code>overwrite</code> (default <code>false</code>)</td>
+</tr>
+</tbody></table>
+</div>
+<p>The 16 color names of <code>create_tag</code> are red, orange, amber, yellow, lime, green, emerald, teal, cyan,
+sky, blue, indigo, violet, purple, pink and rose, in palette order from 0 to 15.</p>
+<p>Tag and folder references match an exact id first. Otherwise they match a name, and case does
+not matter. An unknown tag or
+folder answers <code>not_found</code> and changes nothing. Create the tag with <code>create_tag</code> first.</p>
+<h2 id="what-does-each-tool-return">What does each tool return?</h2>
+<p>Every answer is one block of compact JSON. Empty fields are left out. Addresses have the form
+<code>Name &lt;address&gt;</code>, and dates use RFC 3339 with the local time offset.</p>
+<div class="table-scroll doc-table" tabindex="0" role="region" aria-label="Tool, Main fields of the answer">
+<table>
+<thead>
+<tr>
+<th>Tool</th>
+<th>Main fields of the answer</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>list_mailboxes</code></td>
+<td><code>mailboxes</code> with <code>id</code>, <code>name</code>, <code>path</code>, <code>status</code>, <code>message_count</code>, <code>date_min</code>, <code>date_max</code> and <code>labels</code>, plus a <code>hint</code> when no mailbox is shared</td>
+</tr>
+<tr>
+<td><code>search_messages</code></td>
+<td><code>total</code>, <code>offset</code>, <code>limit</code>, <code>next_offset</code> (null at the end) and <code>items</code> with <code>id</code>, <code>date</code>, <code>from</code>, <code>to</code>, <code>subject</code>, <code>snippet</code>, <code>has_attachment</code>, <code>labels</code>, <code>tags</code>, <code>folders</code> and <code>flags</code></td>
+</tr>
+<tr>
+<td><code>get_message</code></td>
+<td>The headers, <code>message_id</code>, <code>attachments</code> (index, file name, type and size), <code>text</code>, <code>text_source</code> (<code>plain</code> or <code>html</code>), <code>truncated</code>, <code>max_chars</code> and <code>flags</code></td>
+</tr>
+<tr>
+<td><code>get_thread</code></td>
+<td><code>thread_id</code>, <code>total</code>, <code>limit</code>, <code>omitted</code> and <code>messages</code>, each with its summary and text</td>
+</tr>
+<tr>
+<td><code>list_labels</code></td>
+<td><code>labels</code> with <code>name</code> and <code>count</code></td>
+</tr>
+<tr>
+<td><code>list_tags_and_folders</code></td>
+<td><code>tags</code> with <code>id</code>, <code>name</code>, <code>color</code> and <code>count</code>, and <code>folders</code> with <code>id</code>, <code>name</code>, <code>count</code> and <code>query</code></td>
+</tr>
+<tr>
+<td><code>suggest_senders</code></td>
+<td><code>senders</code> with <code>address</code> and <code>count</code></td>
+</tr>
+<tr>
+<td><code>create_tag</code>, <code>create_folder</code></td>
+<td>The tag or folder, and <code>created</code></td>
+</tr>
+<tr>
+<td><code>set_message_tags</code>, <code>add_to_folder</code>, <code>remove_from_folder</code></td>
+<td><code>updated</code> (the number of messages found) and <code>unknown_ids</code></td>
+</tr>
+<tr>
+<td><code>save_attachment</code></td>
+<td><code>path</code>, <code>file_name</code> and <code>size</code></td>
+</tr>
+</tbody></table>
+</div>
+<p>A mailbox has one of five statuses. The status <code>ready</code> means the tools can use it. <code>indexing</code> means
+the app is building its index. <code>stale</code> means the file changed since indexing, <code>missing</code> means the
+file is gone, and <code>error</code> covers the other cases.</p>
+<h2 id="what-limits-apply-to-the-answers">What limits apply to the answers?</h2>
+<p>The server bounds every answer to keep the context of the agent small.</p>
+<div class="table-scroll doc-table" tabindex="0" role="region" aria-label="Item, Limit">
+<table>
+<thead>
+<tr>
+<th>Item</th>
+<th>Limit</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Search results per page</td>
+<td>20 by default, 50 at most</td>
+</tr>
+<tr>
+<td>Search snippet</td>
+<td>200 characters, without markup</td>
+</tr>
+<tr>
+<td>Text of one message</td>
+<td>20,000 characters, with <code>truncated: true</code> beyond</td>
+</tr>
+<tr>
+<td>Messages of one thread</td>
+<td>10 by default, 50 at most</td>
+</tr>
+<tr>
+<td>Text per thread message</td>
+<td>2,000 characters, and 40,000 for the whole thread</td>
+</tr>
+<tr>
+<td>Attachments listed per message</td>
+<td>100, inline images excluded</td>
+</tr>
+<tr>
+<td>Header field</td>
+<td>1,000 characters</td>
+</tr>
+<tr>
+<td>Addresses per list</td>
+<td>50, with a <code>from_more</code> or <code>to_more</code> count beyond</td>
+</tr>
+<tr>
+<td>Labels per message</td>
+<td>100, with a <code>labels_more</code> count beyond</td>
+</tr>
+<tr>
+<td>Messages per write call</td>
+<td>200</td>
+</tr>
+<tr>
+<td>Whole answer</td>
+<td>120,000 characters, with <code>truncated: true</code> beyond</td>
+</tr>
+<tr>
+<td>Calls running at once</td>
+<td>2 per server process</td>
+</tr>
+</tbody></table>
+</div>
+<h2 id="what-do-the-flags-mean">What do the flags mean?</h2>
+<div class="table-scroll doc-table" tabindex="0" role="region" aria-label="Flag, Meaning">
+<table>
+<thead>
+<tr>
+<th>Flag</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>invisible_chars_removed</code></td>
+<td>The server removed invisible or bidirectional characters from the message.</td>
+</tr>
+<tr>
+<td><code>hidden_html_suspected</code></td>
+<td>The HTML hides some text, for example with <code>display:none</code>, a tiny font or text in the background color.</td>
+</tr>
+<tr>
+<td><code>alternative_mismatch</code></td>
+<td>The plain-text version differs from the HTML that you see in the app. The <code>text</code> then comes from the HTML, and <code>text_source</code> is <code>html</code>.</td>
+</tr>
+</tbody></table>
+</div>
+<h2 id="what-do-the-error-codes-mean">What do the error codes mean?</h2>
+<p>An error answer starts with a stable code, followed by one sentence and the next step.</p>
+<div class="table-scroll doc-table" tabindex="0" role="region" aria-label="Code, Cause, Fix">
+<table>
+<thead>
+<tr>
+<th>Code</th>
+<th>Cause</th>
+<th>Fix</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>mcp_disabled</code></td>
+<td>The server is off in Settings.</td>
+<td>Tick <strong>Enable the MCP server</strong>. No client restart is needed.</td>
+</tr>
+<tr>
+<td><code>invalid_token</code></td>
+<td>The client holds an old or wrong token.</td>
+<td>Copy the token or the configuration again and restart the client.</td>
+</tr>
+<tr>
+<td><code>mailbox_not_allowed</code></td>
+<td>The mailbox is not ticked, or the id does not exist.</td>
+<td>Tick the mailbox under <strong>Mailboxes the agent may see</strong>.</td>
+</tr>
+<tr>
+<td><code>mailbox_not_ready</code></td>
+<td>The mailbox is being indexed, or its file changed or is missing.</td>
+<td>Open the mailbox in Mbox Viewer and let indexing finish.</td>
+</tr>
+<tr>
+<td><code>writes_not_allowed</code></td>
+<td>A write tool was called while changes are off.</td>
+<td>Tick <strong>Allow changes to tags and folders</strong>.</td>
+</tr>
+<tr>
+<td><code>export_dir_not_set</code></td>
+<td>No usable export directory is set.</td>
+<td>Choose an <strong>Export directory for attachments</strong>.</td>
+</tr>
+<tr>
+<td><code>not_found</code></td>
+<td>The message, attachment, tag or folder does not exist.</td>
+<td>Check the id or create the tag or folder first.</td>
+</tr>
+<tr>
+<td><code>invalid_argument</code></td>
+<td>A parameter is missing, has the wrong type or is out of range.</td>
+<td>The message names the parameter and the allowed range.</td>
+</tr>
+<tr>
+<td><code>internal</code></td>
+<td>The server could not complete the call.</td>
+<td>Retry once, then check the server log.</td>
+</tr>
+</tbody></table>
+</div>
+<h2 id="what-resources-does-the-server-expose">What resources does the server expose?</h2>
+<p>Some clients read MCP resources in addition to the tools.</p>
+<div class="table-scroll doc-table" tabindex="0" role="region" aria-label="Resource, Content">
+<table>
+<thead>
+<tr>
+<th>Resource</th>
+<th>Content</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>mbox://&lt;mailbox id&gt;</code></td>
+<td>One shared mailbox, as JSON with the same fields as an item of <code>list_mailboxes</code></td>
+</tr>
+<tr>
+<td><code>mbox://&lt;mailbox id&gt;/messages/&lt;id&gt;</code></td>
+<td>One message as plain text, between untrusted-content markers</td>
+</tr>
+</tbody></table>
+</div>
+<p>Resources apply the same permission checks and the same cleaning as the tools, and the audit log
+records them. A mailbox you share later appears in the resource list only after a client restart,
+while the tools see it at once.</p>
+      </div>
+    <section class="doc-faq" aria-labelledby="faq">
+      <h2 id="faq">Frequently asked questions</h2>
+      <div class="faq">
+      <details open>
+        <summary>Which tool should an agent call first?</summary>
+        <div class="faq-answer"><p>The agent should call <code>list_mailboxes</code> first. Every other tool takes a mailbox id of 16 hexadecimal characters, and only this tool returns the ids of the shared mailboxes.</p></div>
+      </details>
+      <details>
+        <summary>Which query syntax does search_messages accept?</summary>
+        <div class="faq-answer"><p>It accepts the same query language as the search bar of the app. Operators such as <code>from:</code>, <code>subject:</code>, <code>has:attachment</code>, <code>label:</code>, <code>after:</code>, <code>newer_than:</code>, <code>larger:</code>, <code>tag:</code> and <code>folder:</code> work, as do <code>-term</code>, <code>OR</code> and quoted phrases.</p></div>
+      </details>
+      <details>
+        <summary>How many results does one search return?</summary>
+        <div class="faq-answer"><p>One search returns 20 results by default and 50 at most. The agent reads the next page by passing <code>next_offset</code> as <code>offset</code>. The offset can go up to 10,000.</p></div>
+      </details>
+      <details>
+        <summary>Does get_message return the HTML of an email?</summary>
+        <div class="faq-answer"><p>No. It converts HTML to plain text and returns at most 20,000 characters. It never returns HTML, raw headers, images or attachment bytes.</p></div>
+      </details>
+      <details>
+        <summary>Which tools change something?</summary>
+        <div class="faq-answer"><p>Six tools change something. <code>create_tag</code>, <code>set_message_tags</code>, <code>create_folder</code>, <code>add_to_folder</code> and <code>remove_from_folder</code> change tags and folders, and <code>save_attachment</code> writes a file.</p></div>
+      </details>
+      <details>
+        <summary>Why does a write tool answer writes_not_allowed?</summary>
+        <div class="faq-answer"><p><strong>Allow changes to tags and folders</strong> is off in Settings. Turn it on in the <strong>MCP server (AI agents)</strong> section, and the next call works without a client restart.</p></div>
+      </details>
+      <details>
+        <summary>Can the agent delete a tag or a folder?</summary>
+        <div class="faq-answer"><p>No. The server has no tool to rename or delete a tag or a folder, and no tool that deletes a message. You do these things in the app.</p></div>
+      </details>
+      <details>
+        <summary>What are the mbox:// resources?</summary>
+        <div class="faq-answer"><p>Each shared mailbox is a resource named <code>mbox://&lt;mailbox id&gt;</code>, and each message can be read as plain text at <code>mbox://&lt;mailbox id&gt;/messages/&lt;id&gt;</code>. They apply the same permission checks as the tools.</p></div>
+      </details>
+      <details>
+        <summary>How many calls can run at the same time?</summary>
+        <div class="faq-answer"><p>Two calls run at the same time in one server process. Each client starts its own process.</p></div>
+      </details>
+      </div>
+    </section>
+    <section class="doc-related" aria-labelledby="related">
+      <h2 id="related">Related pages</h2>
+      <ul>
+        <li><a href="../../docs/mcp/overview.html">What the MCP server does</a><span>Mbox Viewer includes a local MCP server that lets Claude Desktop, Claude Code, Cursor or another AI agent search the mailboxes you choose.</span></li>
+        <li><a href="../../docs/mcp/permissions.html">Permissions and the security model</a><span>The MCP server shares only the mailboxes you tick, stays read-only unless you allow changes and saves attachments only into one folder you choose.</span></li>
+        <li><a href="../../docs/mcp/audit-log.html">Audit log</a><span>Mbox Viewer records every MCP request in mcp-audit.jsonl with the tool, mailbox, arguments and result. The log never holds message content.</span></li>
+      </ul>
+    </section>
+    <footer class="doc-meta">
+      <p>Last updated: <time datetime="2026-12-02">2 December 2026</time></p>
+      <p><a href="https://github.com/baptgb/mbox-viewer/blob/main/site-src/docs/en/mcp/tools.md">Edit this page on GitHub</a></p>
+    </footer>
+    </article>
+  </main>
+</div>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <ul>
+      <li><a href="https://github.com/baptgb/mbox-viewer">GitHub</a></li>
+      <li><a href="https://github.com/baptgb/mbox-viewer/releases">Releases</a></li>
+      <li><a href="https://github.com/baptgb/mbox-viewer/blob/main/CHANGELOG.md">Changelog</a></li>
+      <li><a href="https://github.com/baptgb/mbox-viewer/blob/main/LICENSE">MIT license</a></li>
+      <li><a href="../../fr/docs/mcp/tools.html" hreflang="fr" lang="fr">Version française</a></li>
+    </ul>
+    <p>Mbox Viewer <span data-version>0.4.1</span> is free and open source.</p>
+  </div>
+</footer>
+<script src="../../docs/docs.js" defer></script>
+</body>
+</html>

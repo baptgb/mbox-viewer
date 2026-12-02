@@ -1,0 +1,560 @@
+<!doctype html>
+<html lang="en" class="no-js">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mbox Viewer documentation</title>
+<meta name="description" content="These guides explain how to install Mbox Viewer, open and search mbox files, sort messages and connect an AI agent over MCP.">
+<link rel="canonical" href="https://baptgb.github.io/mbox-viewer/docs/">
+<link rel="alternate" hreflang="en" href="https://baptgb.github.io/mbox-viewer/docs/">
+<link rel="alternate" hreflang="fr" href="https://baptgb.github.io/mbox-viewer/fr/docs/">
+<link rel="alternate" hreflang="x-default" href="https://baptgb.github.io/mbox-viewer/docs/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Mbox Viewer">
+<meta property="og:title" content="Mbox Viewer documentation">
+<meta property="og:description" content="These guides explain how to install Mbox Viewer, open and search mbox files, sort messages and connect an AI agent over MCP.">
+<meta property="og:url" content="https://baptgb.github.io/mbox-viewer/docs/">
+<meta property="og:image" content="https://baptgb.github.io/mbox-viewer/screenshots/main.png">
+<meta property="og:image:width" content="2560">
+<meta property="og:image:height" content="1640">
+<meta property="og:image:alt" content="Mbox Viewer showing an inbox with a message open">
+<meta property="og:locale" content="en_US">
+<meta property="og:locale:alternate" content="fr_FR">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Mbox Viewer documentation">
+<meta name="twitter:description" content="These guides explain how to install Mbox Viewer, open and search mbox files, sort messages and connect an AI agent over MCP.">
+<meta name="twitter:image" content="https://baptgb.github.io/mbox-viewer/screenshots/main.png">
+<meta name="twitter:image:alt" content="Mbox Viewer showing an inbox with a message open">
+<meta name="theme-color" content="#f4f7fb" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0c1322" media="(prefers-color-scheme: dark)">
+<link rel="icon" type="image/png" href="../favicon.png">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<link rel="stylesheet" href="../style.css">
+<script>document.documentElement.className = "js";</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "CollectionPage",
+  "name": "Mbox Viewer documentation",
+  "description": "These guides explain how to install Mbox Viewer, open and search mbox files, sort messages and connect an AI agent over MCP.",
+  "inLanguage": "en",
+  "url": "https://baptgb.github.io/mbox-viewer/docs/",
+  "isPartOf": {
+    "@type": "WebSite",
+    "name": "Mbox Viewer",
+    "url": "https://baptgb.github.io/mbox-viewer/"
+  },
+  "publisher": {
+    "@type": "Organization",
+    "name": "Mbox Viewer",
+    "url": "https://baptgb.github.io/mbox-viewer/"
+  },
+  "hasPart": [
+    {
+      "@type": "TechArticle",
+      "headline": "Install Mbox Viewer on macOS",
+      "description": "Install Mbox Viewer on macOS 10.15 or later from the .dmg, then clear the Gatekeeper warning on first launch with one Terminal command.",
+      "url": "https://baptgb.github.io/mbox-viewer/docs/getting-started/install-macos.html",
+      "dateModified": "2026-12-02"
+    },
+    {
+      "@type": "TechArticle",
+      "headline": "Install Mbox Viewer on Windows",
+      "description": "Install Mbox Viewer on Windows 10 or 11 (x64) without administrator rights, and get past the SmartScreen warning that the unsigned installer triggers.",
+      "url": "https://baptgb.github.io/mbox-viewer/docs/getting-started/install-windows.html",
+      "dateModified": "2026-12-02"
+    },
+    {
+      "@type": "TechArticle",
+      "headline": "Open your first mbox",
+      "description": "Open an .mbox file in Mbox Viewer, follow the one-time indexing, and learn what the sidebar shows when the mailbox is ready to search.",
+      "url": "https://baptgb.github.io/mbox-viewer/docs/getting-started/open-your-first-mbox.html",
+      "dateModified": "2026-12-02"
+    },
+    {
+      "@type": "TechArticle",
+      "headline": "Export your mail from Gmail with Takeout",
+      "description": "Export your Gmail mail as an mbox file with Google Takeout, then open it in Mbox Viewer with its labels, read status, stars and threads.",
+      "url": "https://baptgb.github.io/mbox-viewer/docs/getting-started/export-from-gmail.html",
+      "dateModified": "2026-12-02"
+    },
+    {
+      "@type": "TechArticle",
+      "headline": "Export from Thunderbird",
+      "description": "Find the mbox file of a Thunderbird folder in your profile, copy it, add the .mbox extension and open the copy in Mbox Viewer.",
+      "url": "https://baptgb.github.io/mbox-viewer/docs/getting-started/export-from-thunderbird.html",
+      "dateModified": "2026-12-02"
+    },
+    {
+      "@type": "TechArticle",
+      "headline": "Export from Apple Mail",
+      "description": "Export a mailbox from Apple Mail with Mailbox › Export Mailbox…, take the mbox file out of the exported folder, rename it and open it in Mbox Viewer.",
+      "url": "https://baptgb.github.io/mbox-viewer/docs/getting-started/export-from-apple-mail.html",
+      "dateModified": "2026-12-02"
+    },
+    {
+      "@type": "TechArticle",
+      "headline": "Where your data lives",
+      "description": "Mbox Viewer writes its indexes, tags, virtual folders and logs to two folders. This page gives their paths on macOS and Windows and says what to back up.",
+      "url": "https://baptgb.github.io/mbox-viewer/docs/getting-started/where-your-data-lives.html",
+      "dateModified": "2026-12-02"
+    },
+    {
+      "@type": "TechArticle",
+      "headline": "Search basics",
+      "description": "Type words in the search bar to find messages in an mbox file. Every word must match, and accents and case are ignored.",
+      "url": "https://baptgb.github.io/mbox-viewer/docs/search/search-basics.html",
+      "dateModified": "2026-12-02"
+    },
+    {
+      "@type": "TechArticle",
+      "headline": "Operators reference",
+      "description": "This page lists every search operator of Mbox Viewer with an example and explains how OR, the minus sign and parentheses combine them.",
+      "url": "https://baptgb.github.io/mbox-viewer/docs/search/operators.html",
+      "dateModified": "2026-12-02"
+    },
+    {
+      "@type": "TechArticle",
+      "headline": "Dates, sizes and attachments",
+      "description": "Mbox Viewer filters messages by date, age, size and attachment. This page gives the formats and units that each of these operators accepts.",
+      "url": "https://baptgb.github.io/mbox-viewer/docs/search/dates-sizes-attachments.html",
+      "dateModified": "2026-12-02"
+    },
+    {
+      "@type": "TechArticle",
+      "headline": "Gmail labels and system labels",
+      "description": "Search the Gmail labels kept in a Google Takeout mbox with label:, is: and in:, and filter by label from the Labels section of the sidebar.",
+      "url": "https://baptgb.github.io/mbox-viewer/docs/search/labels.html",
+      "dateModified": "2026-12-02"
+    },
+    {
+      "@type": "TechArticle",
+      "headline": "Save a search as a folder",
+      "description": "Save the results of a search to a virtual folder with Save to folder. One search adds up to 500,000 messages, and the folder keeps its query.",
+      "url": "https://baptgb.github.io/mbox-viewer/docs/search/save-a-search-as-a-folder.html",
+      "dateModified": "2026-12-02"
+    },
+    {
+      "@type": "TechArticle",
+      "headline": "Tag messages",
+      "description": "Tag messages in Mbox Viewer with a name and one of 16 colors, then find them with tag:\"Name\". The mbox file is never modified.",
+      "url": "https://baptgb.github.io/mbox-viewer/docs/sort-and-classify/tags.html",
+      "dateModified": "2026-12-02"
+    },
+    {
+      "@type": "TechArticle",
+      "headline": "Virtual folders",
+      "description": "Save search results to a virtual folder in Mbox Viewer, add or remove messages by hand and find them with folder:\"Name\". Folders hold up to 500,000 results.",
+      "url": "https://baptgb.github.io/mbox-viewer/docs/sort-and-classify/virtual-folders.html",
+      "dateModified": "2026-12-02"
+    },
+    {
+      "@type": "TechArticle",
+      "headline": "Select several messages and drag and drop",
+      "description": "Select several messages in Mbox Viewer with Cmd or Ctrl click, Shift click or Cmd+A, then tag them or drag them onto a folder or a tag in the sidebar.",
+      "url": "https://baptgb.github.io/mbox-viewer/docs/sort-and-classify/multiple-selection.html",
+      "dateModified": "2026-12-02"
+    },
+    {
+      "@type": "TechArticle",
+      "headline": "Keyboard shortcuts",
+      "description": "This page lists every keyboard shortcut of Mbox Viewer on macOS and Windows for search, the list, selection, tags, menus and dialogs.",
+      "url": "https://baptgb.github.io/mbox-viewer/docs/sort-and-classify/keyboard-shortcuts.html",
+      "dateModified": "2026-12-02"
+    },
+    {
+      "@type": "TechArticle",
+      "headline": "The reading pane",
+      "description": "The reading pane shows the message you select. You can hide it, move between messages with j and k, block remote images and view the original source.",
+      "url": "https://baptgb.github.io/mbox-viewer/docs/reading/reading-pane.html",
+      "dateModified": "2026-12-02"
+    },
+    {
+      "@type": "TechArticle",
+      "headline": "Open and save attachments",
+      "description": "Open or save the attachments of a message in Mbox Viewer, find messages by file name, and learn which file types the app refuses to open.",
+      "url": "https://baptgb.github.io/mbox-viewer/docs/reading/attachments.html",
+      "dateModified": "2026-12-02"
+    },
+    {
+      "@type": "TechArticle",
+      "headline": "Conversations and threads",
+      "description": "Mbox Viewer groups messages into conversations from their headers and lists them under the body. The thread: operator finds every message of one thread.",
+      "url": "https://baptgb.github.io/mbox-viewer/docs/reading/threads.html",
+      "dateModified": "2026-12-02"
+    },
+    {
+      "@type": "TechArticle",
+      "headline": "Copy addresses and open links",
+      "description": "Copy an email address from a message or the list in Mbox Viewer, and learn which links open in your browser and which ones the app ignores.",
+      "url": "https://baptgb.github.io/mbox-viewer/docs/reading/addresses-and-links.html",
+      "dateModified": "2026-12-02"
+    },
+    {
+      "@type": "TechArticle",
+      "headline": "What the MCP server does",
+      "description": "Mbox Viewer includes a local MCP server that lets Claude Desktop, Claude Code, Cursor or another AI agent search the mailboxes you choose.",
+      "url": "https://baptgb.github.io/mbox-viewer/docs/mcp/overview.html",
+      "dateModified": "2026-12-02"
+    },
+    {
+      "@type": "TechArticle",
+      "headline": "Set up Claude Desktop",
+      "description": "Connect Claude Desktop to Mbox Viewer in three steps. Export the .mcpb extension from Settings, install it with a double-click and paste the token.",
+      "url": "https://baptgb.github.io/mbox-viewer/docs/mcp/claude-desktop.html",
+      "dateModified": "2026-12-02"
+    },
+    {
+      "@type": "TechArticle",
+      "headline": "Set up Claude Code",
+      "description": "Connect Claude Code to Mbox Viewer with one claude mcp add command copied from Settings, then check the connection with /mcp.",
+      "url": "https://baptgb.github.io/mbox-viewer/docs/mcp/claude-code.html",
+      "dateModified": "2026-12-02"
+    },
+    {
+      "@type": "TechArticle",
+      "headline": "Set up Cursor and other clients",
+      "description": "Connect Cursor or any stdio MCP client to Mbox Viewer with the executable path, the --mcp argument and the MBOX_VIEWER_MCP_TOKEN variable.",
+      "url": "https://baptgb.github.io/mbox-viewer/docs/mcp/other-clients.html",
+      "dateModified": "2026-12-02"
+    },
+    {
+      "@type": "TechArticle",
+      "headline": "Permissions and the security model",
+      "description": "The MCP server shares only the mailboxes you tick, stays read-only unless you allow changes and saves attachments only into one folder you choose.",
+      "url": "https://baptgb.github.io/mbox-viewer/docs/mcp/permissions.html",
+      "dateModified": "2026-12-02"
+    },
+    {
+      "@type": "TechArticle",
+      "headline": "Tools reference",
+      "description": "The Mbox Viewer MCP server provides 13 tools. Seven read, five change tags and folders, and one saves attachments. This page gives their parameters and limits.",
+      "url": "https://baptgb.github.io/mbox-viewer/docs/mcp/tools.html",
+      "dateModified": "2026-12-02"
+    },
+    {
+      "@type": "TechArticle",
+      "headline": "Audit log",
+      "description": "Mbox Viewer records every MCP request in mcp-audit.jsonl with the tool, mailbox, arguments and result. The log never holds message content.",
+      "url": "https://baptgb.github.io/mbox-viewer/docs/mcp/audit-log.html",
+      "dateModified": "2026-12-02"
+    },
+    {
+      "@type": "TechArticle",
+      "headline": "Language and preferences",
+      "description": "Switch Mbox Viewer between English and French, show or hide the reading pane and decide whether remote images load in HTML emails.",
+      "url": "https://baptgb.github.io/mbox-viewer/docs/settings/language.html",
+      "dateModified": "2026-12-02"
+    },
+    {
+      "@type": "TechArticle",
+      "headline": "Settings reference",
+      "description": "The Settings dialog has three sections. This page gives the label and default value of each option, the fields of settings.json and where they are stored.",
+      "url": "https://baptgb.github.io/mbox-viewer/docs/settings/reference.html",
+      "dateModified": "2026-12-02"
+    },
+    {
+      "@type": "TechArticle",
+      "headline": "The app does not open",
+      "description": "Mbox Viewer is unsigned, so macOS and Windows block its first launch. This page lists each launch symptom and the exact fix for it.",
+      "url": "https://baptgb.github.io/mbox-viewer/docs/troubleshooting/app-does-not-open.html",
+      "dateModified": "2026-12-02"
+    },
+    {
+      "@type": "TechArticle",
+      "headline": "Indexing problems",
+      "description": "Fix a mailbox stuck in Queued, marked File changed, File not found or Index needs rebuilding, or indexed with fewer messages than expected.",
+      "url": "https://baptgb.github.io/mbox-viewer/docs/troubleshooting/indexing.html",
+      "dateModified": "2026-12-02"
+    },
+    {
+      "@type": "TechArticle",
+      "headline": "Search finds nothing",
+      "description": "Find out why a search in Mbox Viewer returns no result or too few, and how to fix the query, the dates, the word forms or the selected mailbox.",
+      "url": "https://baptgb.github.io/mbox-viewer/docs/troubleshooting/search-finds-nothing.html",
+      "dateModified": "2026-12-02"
+    },
+    {
+      "@type": "TechArticle",
+      "headline": "MCP problems",
+      "description": "Fix an AI agent that cannot reach Mbox Viewer. Each error code of the MCP server is listed with its cause, its fix and the log to read.",
+      "url": "https://baptgb.github.io/mbox-viewer/docs/troubleshooting/mcp.html",
+      "dateModified": "2026-12-02"
+    },
+    {
+      "@type": "TechArticle",
+      "headline": "Report a problem",
+      "description": "Report a bug in Mbox Viewer on GitHub with the version, the system, the steps and the right log lines. Ask questions in GitHub Discussions.",
+      "url": "https://baptgb.github.io/mbox-viewer/docs/troubleshooting/report-a-problem.html",
+      "dateModified": "2026-12-02"
+    },
+    {
+      "@type": "TechArticle",
+      "headline": "Privacy and offline use",
+      "description": "Mbox Viewer works offline and keeps your mail on your computer. See what it stores, what it blocks and what an AI agent can read.",
+      "url": "https://baptgb.github.io/mbox-viewer/docs/about/privacy.html",
+      "dateModified": "2026-12-02"
+    },
+    {
+      "@type": "TechArticle",
+      "headline": "Limits and known issues",
+      "description": "Mbox Viewer 0.4.1 parses the first 64 MiB of a message and adds up to 500,000 results to a folder. This page lists every limit and the known issues.",
+      "url": "https://baptgb.github.io/mbox-viewer/docs/about/limits.html",
+      "dateModified": "2026-12-02"
+    },
+    {
+      "@type": "TechArticle",
+      "headline": "Changelog and releases",
+      "description": "Find the changelog and the installers of Mbox Viewer, see what each version changed, and install a new version without losing your tags.",
+      "url": "https://baptgb.github.io/mbox-viewer/docs/about/changelog.html",
+      "dateModified": "2026-12-02"
+    },
+    {
+      "@type": "TechArticle",
+      "headline": "Build from source",
+      "description": "Build Mbox Viewer from its source code with Node 22, Rust and Tauri 2, run the tests, and produce the macOS and Windows installers.",
+      "url": "https://baptgb.github.io/mbox-viewer/docs/about/build-from-source.html",
+      "dateModified": "2026-12-02"
+    }
+  ]
+}
+</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  "itemListElement": [
+    {
+      "@type": "ListItem",
+      "position": 1,
+      "name": "Home",
+      "item": "https://baptgb.github.io/mbox-viewer/"
+    },
+    {
+      "@type": "ListItem",
+      "position": 2,
+      "name": "Documentation",
+      "item": "https://baptgb.github.io/mbox-viewer/docs/"
+    }
+  ]
+}
+</script>
+</head>
+<body class="docs">
+<!-- Generated by scripts/build-docs.cjs from site-src/docs/sections.json and site-src/site.json. Edit the source, then run npm run docs:build. -->
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="site-header">
+  <div class="wrap">
+    <a class="brand" href="../" aria-label="Mbox Viewer home">
+      <img src="../favicon.png" width="32" height="32" alt="">
+      <span>Mbox Viewer</span>
+    </a>
+    <nav class="site-nav" aria-label="Main">
+      <a class="hide-sm" href="../#features">Features</a>
+      <a class="hide-sm" href="../#agent">AI agents</a>
+      <a class="hide-sm" href="../#install">Install</a>
+      <a class="hide-sm" href="../#faq">FAQ</a>
+      <a class="is-current" href="../docs/" aria-current="page">Docs</a>
+      <a href="../fr/docs/" hreflang="fr" lang="fr">Français</a>
+      <a href="https://github.com/baptgb/mbox-viewer">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<div class="wrap doc-layout">
+  <button type="button" class="doc-menu-btn" aria-expanded="false" aria-controls="doc-sidebar">
+    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+    <span>Documentation menu</span>
+  </button>
+  <nav class="doc-sidebar" id="doc-sidebar" aria-label="Documentation">
+    <p class="doc-nav-home"><a href="../docs/" aria-current="page">Documentation home</a></p>
+    <div class="doc-nav-section">
+      <p class="doc-nav-title" id="nav-getting-started">Getting started</p>
+      <ul aria-labelledby="nav-getting-started">
+        <li><a href="../docs/getting-started/install-macos.html">Install Mbox Viewer on macOS</a></li>
+        <li><a href="../docs/getting-started/install-windows.html">Install Mbox Viewer on Windows</a></li>
+        <li><a href="../docs/getting-started/open-your-first-mbox.html">Open your first mbox</a></li>
+        <li><a href="../docs/getting-started/export-from-gmail.html">Export your mail from Gmail with Takeout</a></li>
+        <li><a href="../docs/getting-started/export-from-thunderbird.html">Export from Thunderbird</a></li>
+        <li><a href="../docs/getting-started/export-from-apple-mail.html">Export from Apple Mail</a></li>
+        <li><a href="../docs/getting-started/where-your-data-lives.html">Where your data lives</a></li>
+      </ul>
+    </div>
+    <div class="doc-nav-section">
+      <p class="doc-nav-title" id="nav-search">Search</p>
+      <ul aria-labelledby="nav-search">
+        <li><a href="../docs/search/search-basics.html">Search basics</a></li>
+        <li><a href="../docs/search/operators.html">Operators reference</a></li>
+        <li><a href="../docs/search/dates-sizes-attachments.html">Dates, sizes and attachments</a></li>
+        <li><a href="../docs/search/labels.html">Gmail labels and system labels</a></li>
+        <li><a href="../docs/search/save-a-search-as-a-folder.html">Save a search as a folder</a></li>
+      </ul>
+    </div>
+    <div class="doc-nav-section">
+      <p class="doc-nav-title" id="nav-sort-and-classify">Sort and classify</p>
+      <ul aria-labelledby="nav-sort-and-classify">
+        <li><a href="../docs/sort-and-classify/tags.html">Tag messages</a></li>
+        <li><a href="../docs/sort-and-classify/virtual-folders.html">Virtual folders</a></li>
+        <li><a href="../docs/sort-and-classify/multiple-selection.html">Select several messages and drag and drop</a></li>
+        <li><a href="../docs/sort-and-classify/keyboard-shortcuts.html">Keyboard shortcuts</a></li>
+      </ul>
+    </div>
+    <div class="doc-nav-section">
+      <p class="doc-nav-title" id="nav-reading">Reading</p>
+      <ul aria-labelledby="nav-reading">
+        <li><a href="../docs/reading/reading-pane.html">The reading pane</a></li>
+        <li><a href="../docs/reading/attachments.html">Open and save attachments</a></li>
+        <li><a href="../docs/reading/threads.html">Conversations and threads</a></li>
+        <li><a href="../docs/reading/addresses-and-links.html">Copy addresses and open links</a></li>
+      </ul>
+    </div>
+    <div class="doc-nav-section">
+      <p class="doc-nav-title" id="nav-mcp">AI agents (MCP)</p>
+      <ul aria-labelledby="nav-mcp">
+        <li><a href="../docs/mcp/overview.html">What the MCP server does</a></li>
+        <li><a href="../docs/mcp/claude-desktop.html">Set up Claude Desktop</a></li>
+        <li><a href="../docs/mcp/claude-code.html">Set up Claude Code</a></li>
+        <li><a href="../docs/mcp/other-clients.html">Set up Cursor and other clients</a></li>
+        <li><a href="../docs/mcp/permissions.html">Permissions and the security model</a></li>
+        <li><a href="../docs/mcp/tools.html">Tools reference</a></li>
+        <li><a href="../docs/mcp/audit-log.html">Audit log</a></li>
+      </ul>
+    </div>
+    <div class="doc-nav-section">
+      <p class="doc-nav-title" id="nav-settings">Settings</p>
+      <ul aria-labelledby="nav-settings">
+        <li><a href="../docs/settings/language.html">Language and preferences</a></li>
+        <li><a href="../docs/settings/reference.html">Settings reference</a></li>
+      </ul>
+    </div>
+    <div class="doc-nav-section">
+      <p class="doc-nav-title" id="nav-troubleshooting">Troubleshooting</p>
+      <ul aria-labelledby="nav-troubleshooting">
+        <li><a href="../docs/troubleshooting/app-does-not-open.html">The app does not open</a></li>
+        <li><a href="../docs/troubleshooting/indexing.html">Indexing problems</a></li>
+        <li><a href="../docs/troubleshooting/search-finds-nothing.html">Search finds nothing</a></li>
+        <li><a href="../docs/troubleshooting/mcp.html">MCP problems</a></li>
+        <li><a href="../docs/troubleshooting/report-a-problem.html">Report a problem</a></li>
+      </ul>
+    </div>
+    <div class="doc-nav-section">
+      <p class="doc-nav-title" id="nav-about">About</p>
+      <ul aria-labelledby="nav-about">
+        <li><a href="../docs/about/privacy.html">Privacy and offline use</a></li>
+        <li><a href="../docs/about/limits.html">Limits and known issues</a></li>
+        <li><a href="../docs/about/changelog.html">Changelog and releases</a></li>
+        <li><a href="../docs/about/build-from-source.html">Build from source</a></li>
+      </ul>
+    </div>
+  </nav>
+  <main id="main" class="doc-main">
+    <nav class="breadcrumbs" aria-label="Breadcrumb"><ol><li><a href="../">Home</a></li><li aria-current="page">Documentation</li></ol></nav>
+    <article class="doc-article doc-hub">
+      <h1>Mbox Viewer documentation</h1>
+      <p class="doc-lede">This documentation explains how to install Mbox Viewer on macOS and Windows and how to open an mbox file. It also shows how to search the archive, sort messages with tags and virtual folders, and connect an AI agent through the local MCP server. Every page ends with answers to the questions people ask most often.</p>
+      <section class="doc-hub-section" aria-labelledby="getting-started">
+        <h2 id="getting-started">Getting started</h2>
+        <p>These pages explain how to install the app, export your mail to an mbox file and open it.</p>
+        <ul class="doc-cards">
+          <li><a href="../docs/getting-started/install-macos.html">Install Mbox Viewer on macOS</a><p>Install Mbox Viewer on macOS 10.15 or later from the .dmg, then clear the Gatekeeper warning on first launch with one Terminal command.</p></li>
+          <li><a href="../docs/getting-started/install-windows.html">Install Mbox Viewer on Windows</a><p>Install Mbox Viewer on Windows 10 or 11 (x64) without administrator rights, and get past the SmartScreen warning that the unsigned installer triggers.</p></li>
+          <li><a href="../docs/getting-started/open-your-first-mbox.html">Open your first mbox</a><p>Open an .mbox file in Mbox Viewer, follow the one-time indexing, and learn what the sidebar shows when the mailbox is ready to search.</p></li>
+          <li><a href="../docs/getting-started/export-from-gmail.html">Export your mail from Gmail with Takeout</a><p>Export your Gmail mail as an mbox file with Google Takeout, then open it in Mbox Viewer with its labels, read status, stars and threads.</p></li>
+          <li><a href="../docs/getting-started/export-from-thunderbird.html">Export from Thunderbird</a><p>Find the mbox file of a Thunderbird folder in your profile, copy it, add the .mbox extension and open the copy in Mbox Viewer.</p></li>
+          <li><a href="../docs/getting-started/export-from-apple-mail.html">Export from Apple Mail</a><p>Export a mailbox from Apple Mail with Mailbox › Export Mailbox…, take the mbox file out of the exported folder, rename it and open it in Mbox Viewer.</p></li>
+          <li><a href="../docs/getting-started/where-your-data-lives.html">Where your data lives</a><p>Mbox Viewer writes its indexes, tags, virtual folders and logs to two folders. This page gives their paths on macOS and Windows and says what to back up.</p></li>
+        </ul>
+      </section>
+      <section class="doc-hub-section" aria-labelledby="search">
+        <h2 id="search">Search</h2>
+        <p>These pages describe the query language, the operators and the advanced search form.</p>
+        <ul class="doc-cards">
+          <li><a href="../docs/search/search-basics.html">Search basics</a><p>Type words in the search bar to find messages in an mbox file. Every word must match, and accents and case are ignored.</p></li>
+          <li><a href="../docs/search/operators.html">Operators reference</a><p>This page lists every search operator of Mbox Viewer with an example and explains how OR, the minus sign and parentheses combine them.</p></li>
+          <li><a href="../docs/search/dates-sizes-attachments.html">Dates, sizes and attachments</a><p>Mbox Viewer filters messages by date, age, size and attachment. This page gives the formats and units that each of these operators accepts.</p></li>
+          <li><a href="../docs/search/labels.html">Gmail labels and system labels</a><p>Search the Gmail labels kept in a Google Takeout mbox with label:, is: and in:, and filter by label from the Labels section of the sidebar.</p></li>
+          <li><a href="../docs/search/save-a-search-as-a-folder.html">Save a search as a folder</a><p>Save the results of a search to a virtual folder with Save to folder. One search adds up to 500,000 messages, and the folder keeps its query.</p></li>
+        </ul>
+      </section>
+      <section class="doc-hub-section" aria-labelledby="sort-and-classify">
+        <h2 id="sort-and-classify">Sort and classify</h2>
+        <p>These pages show how to tag messages and file them in virtual folders.</p>
+        <ul class="doc-cards">
+          <li><a href="../docs/sort-and-classify/tags.html">Tag messages</a><p>Tag messages in Mbox Viewer with a name and one of 16 colors, then find them with tag:&quot;Name&quot;. The mbox file is never modified.</p></li>
+          <li><a href="../docs/sort-and-classify/virtual-folders.html">Virtual folders</a><p>Save search results to a virtual folder in Mbox Viewer, add or remove messages by hand and find them with folder:&quot;Name&quot;. Folders hold up to 500,000 results.</p></li>
+          <li><a href="../docs/sort-and-classify/multiple-selection.html">Select several messages and drag and drop</a><p>Select several messages in Mbox Viewer with Cmd or Ctrl click, Shift click or Cmd+A, then tag them or drag them onto a folder or a tag in the sidebar.</p></li>
+          <li><a href="../docs/sort-and-classify/keyboard-shortcuts.html">Keyboard shortcuts</a><p>This page lists every keyboard shortcut of Mbox Viewer on macOS and Windows for search, the list, selection, tags, menus and dialogs.</p></li>
+        </ul>
+      </section>
+      <section class="doc-hub-section" aria-labelledby="reading">
+        <h2 id="reading">Reading</h2>
+        <p>These pages cover the reading pane, attachments, threads and links.</p>
+        <ul class="doc-cards">
+          <li><a href="../docs/reading/reading-pane.html">The reading pane</a><p>The reading pane shows the message you select. You can hide it, move between messages with j and k, block remote images and view the original source.</p></li>
+          <li><a href="../docs/reading/attachments.html">Open and save attachments</a><p>Open or save the attachments of a message in Mbox Viewer, find messages by file name, and learn which file types the app refuses to open.</p></li>
+          <li><a href="../docs/reading/threads.html">Conversations and threads</a><p>Mbox Viewer groups messages into conversations from their headers and lists them under the body. The thread: operator finds every message of one thread.</p></li>
+          <li><a href="../docs/reading/addresses-and-links.html">Copy addresses and open links</a><p>Copy an email address from a message or the list in Mbox Viewer, and learn which links open in your browser and which ones the app ignores.</p></li>
+        </ul>
+      </section>
+      <section class="doc-hub-section" aria-labelledby="mcp">
+        <h2 id="mcp">AI agents (MCP)</h2>
+        <p>These pages explain how to let Claude Desktop, Claude Code, Cursor or another MCP client search the mailboxes you choose.</p>
+        <ul class="doc-cards">
+          <li><a href="../docs/mcp/overview.html">What the MCP server does</a><p>Mbox Viewer includes a local MCP server that lets Claude Desktop, Claude Code, Cursor or another AI agent search the mailboxes you choose.</p></li>
+          <li><a href="../docs/mcp/claude-desktop.html">Set up Claude Desktop</a><p>Connect Claude Desktop to Mbox Viewer in three steps. Export the .mcpb extension from Settings, install it with a double-click and paste the token.</p></li>
+          <li><a href="../docs/mcp/claude-code.html">Set up Claude Code</a><p>Connect Claude Code to Mbox Viewer with one claude mcp add command copied from Settings, then check the connection with /mcp.</p></li>
+          <li><a href="../docs/mcp/other-clients.html">Set up Cursor and other clients</a><p>Connect Cursor or any stdio MCP client to Mbox Viewer with the executable path, the --mcp argument and the MBOX_VIEWER_MCP_TOKEN variable.</p></li>
+          <li><a href="../docs/mcp/permissions.html">Permissions and the security model</a><p>The MCP server shares only the mailboxes you tick, stays read-only unless you allow changes and saves attachments only into one folder you choose.</p></li>
+          <li><a href="../docs/mcp/tools.html">Tools reference</a><p>The Mbox Viewer MCP server provides 13 tools. Seven read, five change tags and folders, and one saves attachments. This page gives their parameters and limits.</p></li>
+          <li><a href="../docs/mcp/audit-log.html">Audit log</a><p>Mbox Viewer records every MCP request in mcp-audit.jsonl with the tool, mailbox, arguments and result. The log never holds message content.</p></li>
+        </ul>
+      </section>
+      <section class="doc-hub-section" aria-labelledby="settings">
+        <h2 id="settings">Settings</h2>
+        <p>These pages list every setting and explain how to change the language.</p>
+        <ul class="doc-cards">
+          <li><a href="../docs/settings/language.html">Language and preferences</a><p>Switch Mbox Viewer between English and French, show or hide the reading pane and decide whether remote images load in HTML emails.</p></li>
+          <li><a href="../docs/settings/reference.html">Settings reference</a><p>The Settings dialog has three sections. This page gives the label and default value of each option, the fields of settings.json and where they are stored.</p></li>
+        </ul>
+      </section>
+      <section class="doc-hub-section" aria-labelledby="troubleshooting">
+        <h2 id="troubleshooting">Troubleshooting</h2>
+        <p>These pages help when the app does not start, indexing fails or an agent cannot connect.</p>
+        <ul class="doc-cards">
+          <li><a href="../docs/troubleshooting/app-does-not-open.html">The app does not open</a><p>Mbox Viewer is unsigned, so macOS and Windows block its first launch. This page lists each launch symptom and the exact fix for it.</p></li>
+          <li><a href="../docs/troubleshooting/indexing.html">Indexing problems</a><p>Fix a mailbox stuck in Queued, marked File changed, File not found or Index needs rebuilding, or indexed with fewer messages than expected.</p></li>
+          <li><a href="../docs/troubleshooting/search-finds-nothing.html">Search finds nothing</a><p>Find out why a search in Mbox Viewer returns no result or too few, and how to fix the query, the dates, the word forms or the selected mailbox.</p></li>
+          <li><a href="../docs/troubleshooting/mcp.html">MCP problems</a><p>Fix an AI agent that cannot reach Mbox Viewer. Each error code of the MCP server is listed with its cause, its fix and the log to read.</p></li>
+          <li><a href="../docs/troubleshooting/report-a-problem.html">Report a problem</a><p>Report a bug in Mbox Viewer on GitHub with the version, the system, the steps and the right log lines. Ask questions in GitHub Discussions.</p></li>
+        </ul>
+      </section>
+      <section class="doc-hub-section" aria-labelledby="about">
+        <h2 id="about">About</h2>
+        <p>These pages describe privacy, known limits, the changelog and how to build the app from source.</p>
+        <ul class="doc-cards">
+          <li><a href="../docs/about/privacy.html">Privacy and offline use</a><p>Mbox Viewer works offline and keeps your mail on your computer. See what it stores, what it blocks and what an AI agent can read.</p></li>
+          <li><a href="../docs/about/limits.html">Limits and known issues</a><p>Mbox Viewer 0.4.1 parses the first 64 MiB of a message and adds up to 500,000 results to a folder. This page lists every limit and the known issues.</p></li>
+          <li><a href="../docs/about/changelog.html">Changelog and releases</a><p>Find the changelog and the installers of Mbox Viewer, see what each version changed, and install a new version without losing your tags.</p></li>
+          <li><a href="../docs/about/build-from-source.html">Build from source</a><p>Build Mbox Viewer from its source code with Node 22, Rust and Tauri 2, run the tests, and produce the macOS and Windows installers.</p></li>
+        </ul>
+      </section>
+    </article>
+  </main>
+</div>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <ul>
+      <li><a href="https://github.com/baptgb/mbox-viewer">GitHub</a></li>
+      <li><a href="https://github.com/baptgb/mbox-viewer/releases">Releases</a></li>
+      <li><a href="https://github.com/baptgb/mbox-viewer/blob/main/CHANGELOG.md">Changelog</a></li>
+      <li><a href="https://github.com/baptgb/mbox-viewer/blob/main/LICENSE">MIT license</a></li>
+      <li><a href="../fr/docs/" hreflang="fr" lang="fr">Version française</a></li>
+    </ul>
+    <p>Mbox Viewer <span data-version>0.4.1</span> is free and open source.</p>
+  </div>
+</footer>
+<script src="../docs/docs.js" defer></script>
+</body>
+</html>

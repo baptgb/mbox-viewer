@@ -44,6 +44,16 @@ export PATH="/opt/homebrew/opt/rustup/bin:$HOME/.cargo/bin:/opt/homebrew/opt/llv
 | Windows build (from macOS) | `npm run tauri build -- --runner cargo-xwin --target x86_64-pc-windows-msvc --bundles nsis` |
 | Both installers into `release/` | `scripts/package.sh [mac\|win\|all]` |
 
+Website documentation: pages are Markdown with front matter under
+`site-src/docs/<en|fr>/<section>/<slug>.md` (sections in `site-src/docs/sections.json`, strings and
+template in `site-src/`). `npm run docs:build` checks them against the writing rules of
+`docs/superpowers/specs/2026-12-02-website-docs-design.md` (section 5) and writes `site/docs/`,
+`site/fr/docs/`, `site/sitemap.xml`, `site/robots.txt` and `site/llms*.txt`; `npm run docs:check`
+runs the checks only. Edit the sources, never the generated HTML, and commit both. The front matter
+schema is documented at the top of `scripts/build-docs.cjs`. Screenshots for the pages:
+`NODE_PATH=/opt/homebrew/lib/node_modules node scripts/screenshots.cjs docs` with the UI running
+(`npx vite --port 1420`), written to `site/docs/img/`.
+
 The cargo `target/` directory is shared: several `cargo` runs in parallel queue up on its lock,
 which is expected. Do not run `cargo clean`.
 

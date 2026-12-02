@@ -1,0 +1,108 @@
+---
+title: Journal des modifications et versions
+description: Trouvez le journal des modifications et les installateurs de Mbox Viewer, puis mettez l'application à jour sans perdre vos tags.
+section: about
+order: 3
+updated: 2026-12-02
+related:
+  - getting-started/install-macos
+  - getting-started/install-windows
+  - getting-started/where-your-data-lives
+  - about/limits
+faq:
+  - q: Où se trouve le journal des modifications de Mbox Viewer ?
+    a: >-
+      Il se trouve dans le fichier `CHANGELOG.md` à la racine du dépôt GitHub. Chaque version
+      depuis la 0.2.0 y figure avec sa date, et ses changements sont rangés sous les titres New,
+      Changes, Fixes et Good to know. Le fichier est rédigé en anglais.
+  - q: Quelle est la dernière version de Mbox Viewer ?
+    a: >-
+      La dernière version est la 0.4.1. Elle a été publiée le 2 décembre 2026. Elle permet d'exporter une
+      extension Claude Desktop sous forme de paquet `.mcpb`, et cette documentation la décrit.
+  - q: Mbox Viewer me prévient-il quand une mise à jour sort ?
+    a: >-
+      Non. L'application ne vérifie pas les mises à jour et n'ouvre aucune connexion réseau
+      d'elle-même. Pour être averti, suivez les versions du dépôt GitHub.
+  - q: Comment mettre Mbox Viewer à jour ?
+    a: >-
+      Téléchargez l'installateur de la nouvelle version sur la page des versions et installez-le
+      par-dessus l'ancienne. Vos boîtes mail, vos tags, vos dossiers virtuels et vos réglages
+      restent en place.
+  - q: Mes tags et mes dossiers virtuels survivent-ils à une mise à jour ?
+    a: >-
+      Oui. Ils sont rangés dans le dossier `annotations`, à part de l'index, et chacun est rattaché
+      au Message-ID du message. Une mise à jour ou une reconstruction de l'index ne les touche pas.
+  - q: Pourquoi une boîte mail se réindexe-t-elle après une mise à jour ?
+    a: >-
+      La nouvelle version a changé le format de l'index. La barre latérale affiche alors
+      **Index à reconstruire**, et l'application reconstruit l'index à partir du fichier `.mbox` à
+      la première ouverture de la boîte mail. Le fichier lui-même ne change pas.
+  - q: Faut-il réexporter l'extension Claude Desktop après une mise à jour ?
+    a: >-
+      Oui. Le paquet `.mcpb` contient une copie de l'exécutable de l'application. Exportez-le de
+      nouveau depuis **Paramètres › Serveur MCP (agents IA)**, puis ouvrez le nouveau fichier. Si
+      Claude Desktop redemande le jeton, cliquez sur **Copier le jeton** dans Mbox Viewer et
+      collez-le.
+  - q: Quelle version a ajouté le serveur MCP pour les agents IA ?
+    a: >-
+      C'est la version 0.4.0. Depuis, Claude Desktop, Claude Code, Cursor et les autres clients MCP
+      peuvent chercher dans les boîtes mail que vous partagez grâce à 13 outils.
+  - q: Quelle version a ajouté l'interface en français ?
+    a: >-
+      C'est la version 0.3.0, qui a introduit le choix de la langue entre l'anglais et le
+      français. Par défaut, l'application suit la langue du système.
+---
+
+Le journal des modifications de Mbox Viewer est le fichier
+[CHANGELOG.md](https://github.com/baptgb/mbox-viewer/blob/main/CHANGELOG.md) du dépôt GitHub. Il
+est rédigé en anglais. La [page des versions](https://github.com/baptgb/mbox-viewer/releases) propose
+les installateurs de chaque version. Cette page résume les versions publiées et explique comment
+suivre et installer les suivantes. La documentation décrit la version 0.4.1.
+
+## Où trouver le journal des modifications et les téléchargements ?
+
+| Ressource | Adresse | Contenu |
+|---|---|---|
+| Journal des modifications | [CHANGELOG.md](https://github.com/baptgb/mbox-viewer/blob/main/CHANGELOG.md) | Il décrit chaque changement depuis la 0.2.0 sous les titres New, Changes, Fixes et Good to know. |
+| Versions | [github.com/baptgb/mbox-viewer/releases](https://github.com/baptgb/mbox-viewer/releases) | Chaque version propose le `.dmg` pour macOS et le `-setup.exe` pour Windows. Depuis la 0.4.1, elle propose aussi un paquet `.mcpb` pour macOS et un autre pour Windows. |
+
+## Qu'est-ce qui a changé dans chaque version ?
+
+| Version | Date | Principaux changements |
+|---|---|---|
+| 0.4.1 | 2 décembre 2026 | Les Paramètres exportent une extension Claude Desktop sous forme de paquet `.mcpb`. Chaque version publiée joint un paquet pour macOS et un pour Windows. |
+| 0.4.0 | 2 décembre 2026 | Un serveur MCP local permet aux agents IA de chercher dans les boîtes mail que vous partagez. Il est désactivé par défaut et consigne chaque appel dans un journal d'audit. |
+| 0.3.1 | 2 décembre 2026 | Un simple clic sur un libellé, un tag ou un dossier de la barre latérale n'affiche plus que cet élément. `⌘`+clic, `Ctrl`+clic et `Maj`+clic permettent d'en combiner plusieurs. |
+| 0.3.0 | 2 décembre 2026 | L'interface existe en anglais et en français. Une fenêtre de paramètres regroupe la langue, le volet de lecture et les images distantes. |
+| 0.2.0 | 1er décembre 2026 | Cette version ajoute les tags en 16 couleurs, les dossiers virtuels, les opérateurs `tag:` et `folder:` et la sélection multiple. L'index passe au format 4. |
+
+Le journal des modifications détaille chaque ligne et liste aussi les corrections que ce tableau omet.
+
+## Comment savoir qu'une nouvelle version est sortie ?
+
+Mbox Viewer ne cherche pas de mises à jour, puisqu'il n'ouvre aucune connexion réseau de lui-même.
+Pour recevoir une notification, ouvrez le [dépôt GitHub](https://github.com/baptgb/mbox-viewer),
+cliquez sur **Watch**, choisissez **Custom** et cochez **Releases**. GitHub vous avertit alors à
+chaque nouvelle version. Vous pouvez aussi consulter la page des versions de temps en temps.
+
+## Comment installer une nouvelle version ?
+
+1. Téléchargez l'installateur de votre système sur la page des versions.
+2. Sur macOS, ouvrez le `.dmg` et faites glisser Mbox Viewer dans Applications pour remplacer
+   l'ancienne copie. Sur Windows, lancez le fichier `-setup.exe`.
+3. Ouvrez l'application. Une boîte mail dont le format d'index a changé affiche
+   **Index à reconstruire**, et l'application la réindexe dès que vous l'ouvrez.
+4. Si vous utilisez l'extension Claude Desktop, exportez-la de nouveau depuis
+   **Paramètres › Serveur MCP (agents IA)** et ouvrez le nouveau fichier `.mcpb`.
+
+Les pages [Installer Mbox Viewer sur macOS](/docs/getting-started/install-macos) et
+[Installer Mbox Viewer sur Windows](/docs/getting-started/install-windows) détaillent le premier lancement
+d'une version non signée.
+
+## Que conserve une mise à jour ?
+
+Une mise à jour remplace le programme et ne touche pas à vos données. Les deux dossiers de
+l'application gardent les index, les tags, les dossiers virtuels, les réglages et les journaux.
+Les tags et les dossiers sont rattachés au Message-ID de chaque message, si bien qu'ils survivent à
+la reconstruction de l'index. La page [Où sont stockées vos données](/docs/getting-started/where-your-data-lives)
+donne les chemins sur macOS et sur Windows.

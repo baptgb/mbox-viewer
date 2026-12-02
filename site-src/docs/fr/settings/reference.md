@@ -1,0 +1,241 @@
+---
+title: Référence des paramètres
+description: Cette page liste toutes les options de la fenêtre Paramètres avec leur valeur par défaut, les champs de settings.json et leur emplacement.
+section: settings
+order: 2
+updated: 2026-12-02
+related:
+  - settings/language
+  - mcp/overview
+  - mcp/claude-desktop
+screenshots:
+  - file: settings-mcp-fr.png
+    alt: Section Serveur MCP (agents IA) des Paramètres avec Activer le serveur MCP coché, une boîte mail partagée et le bouton Exporter l'extension Claude Desktop
+    caption: La section Serveur MCP (agents IA) regroupe les options qui fixent ce qu'un agent IA peut voir et faire.
+faq:
+  - q: Où se trouve settings.json sur macOS ?
+    a: >-
+      Le fichier se trouve dans `~/Library/Application Support/com.mboxviewer.viewer/settings.json`.
+      Seul votre compte peut le lire et le modifier, parce qu'il contient le jeton d'accès MCP.
+  - q: Où se trouve settings.json sur Windows ?
+    a: >-
+      Le fichier se trouve dans `%LOCALAPPDATA%\com.mboxviewer.viewer\settings.json`. Le même
+      dossier contient la liste des boîtes mail, les index ainsi que les tags et les dossiers.
+  - q: Que se passe-t-il si settings.json est corrompu ?
+    a: >-
+      Mbox Viewer démarre avec les réglages par défaut et écrit un avertissement dans son journal.
+      Le serveur MCP reste alors éteint, et un fichier abîmé n'ouvre donc jamais l'accès à votre
+      courrier.
+  - q: Comment remettre tous les réglages à leur valeur par défaut ?
+    a: >-
+      Quittez Mbox Viewer, supprimez `settings.json`, puis rouvrez l'application. Le serveur MCP
+      perd alors son jeton, et chaque client que vous aviez connecté devra recevoir le nouveau.
+  - q: Le serveur MCP est-il activé par défaut ?
+    a: >-
+      Non. **Activer le serveur MCP** est décoché sur une nouvelle installation. Aucune boîte mail
+      n'est partagée, les modifications des tags et des dossiers sont refusées et aucun dossier
+      d'export n'est défini.
+  - q: Désactiver le serveur MCP supprime-t-il le jeton ?
+    a: >-
+      Non. Décocher **Activer le serveur MCP** conserve le jeton, et vos clients fonctionnent de
+      nouveau dès que vous recochez la case. Le jeton ne change que si vous cliquez sur
+      **Régénérer le jeton…**.
+  - q: Pourquoi l'application refuse-t-elle le dossier d'export que j'ai choisi ?
+    a: >-
+      Le dossier se trouve à un emplacement protégé. Mbox Viewer refuse la racine du disque, votre
+      dossier personnel, les dossiers cachés qu'il contient, les dossiers de démarrage et les
+      dossiers de l'application elle-même.
+  - q: Les tags et les dossiers virtuels font-ils partie des réglages ?
+    a: >-
+      Non. Les tags et les dossiers virtuels sont stockés boîte par boîte dans le dossier
+      `annotations`, qui se trouve à côté de `settings.json`. Réinitialiser les réglages ne les touche pas.
+  - q: Mbox Viewer synchronise-t-il les réglages entre plusieurs ordinateurs ?
+    a: >-
+      Non. Mbox Viewer n'a pas de compte et n'établit aucune connexion réseau de lui-même. Pour
+      retrouver vos réglages sur un autre ordinateur, copiez `settings.json` pendant que
+      l'application est fermée sur les deux machines.
+  - q: Quels réglages s'appliquent sans redémarrage ?
+    a: >-
+      Tous s'appliquent aussitôt dans Mbox Viewer. Un client MCP prend en compte les changements de
+      règles à sa requête suivante, mais il doit être redémarré après la première installation ou
+      un changement de jeton.
+---
+
+Cette page décrit chaque option de la fenêtre **Paramètres** de Mbox Viewer avec son libellé
+exact, sa valeur par défaut et son effet. La fenêtre compte trois sections, **Langue**,
+**Lecture** et **Serveur MCP (agents IA)**. L'application enregistre chaque changement dès que
+vous le faites. La langue et les options du serveur MCP vont dans un fichier nommé
+`settings.json`, tandis que les options de lecture restent dans le stockage local de la fenêtre.
+
+## Comment ouvrir les Paramètres ?
+
+Cliquez sur le bouton en forme d'engrenage de la barre du haut. Sur macOS, vous pouvez aussi
+choisir **Mbox Viewer › Préférences…** ou appuyer sur `⌘,`. Sur Windows, la commande se trouve
+dans **Fichier › Paramètres…** et le raccourci est `Ctrl+,`. Appuyez sur `Échap` pour refermer la
+fenêtre.
+
+## Options de langue
+
+| Option | Par défaut | Effet |
+|---|---|---|
+| **Langue du système (…)** | Sélectionnée | L'application passe en français quand la langue du système commence par `fr`, et en anglais sinon. Les parenthèses indiquent la langue retenue. |
+| **English** | Non sélectionnée | L'interface, les menus natifs et les boîtes de dialogue du système passent en anglais. |
+| **Français** | Non sélectionnée | L'interface, les menus natifs et les boîtes de dialogue du système passent en français. |
+
+Le changement s'applique tout de suite à toute l'application. La page
+[Langue et préférences](/docs/settings/language) détaille ce que le réglage traduit et ce qu'il
+laisse tel quel.
+
+## Options de lecture
+
+| Option | Par défaut | Effet |
+|---|---|---|
+| **Afficher le volet de lecture** | Cochée | La liste des messages et le volet de lecture s'affichent côte à côte. Quand la case est décochée, un message ouvert remplace la liste. |
+| **Toujours afficher les images distantes** | Décochée | Les images venues d'Internet se chargent dans tous les e-mails HTML. Quand la case est décochée, l'application les bloque jusqu'à ce que vous cliquiez sur **Afficher les images**. |
+
+Le bouton **Masquer le volet de lecture** ou **Afficher le volet de lecture** de la barre du haut
+bascule la première option. Le bouton **Toujours afficher les images** du volet de lecture coche
+la seconde.
+
+## Options du serveur MCP
+
+La section **Serveur MCP (agents IA)** pilote le serveur local qui permet à des agents IA comme
+Claude Desktop, Claude Code ou Cursor de chercher dans votre courrier.
+
+<!-- screenshot: settings-mcp-fr.png -->
+
+| Option | Par défaut | Effet |
+|---|---|---|
+| **Activer le serveur MCP** | Décochée | Le serveur démarre. La première fois, l'application crée un jeton d'accès aléatoire de 64 caractères hexadécimaux. |
+| **Boîtes mail visibles par l'agent** | Aucune cochée | La liste reprend les boîtes mail ouvertes dans Mbox Viewer. L'agent ne peut chercher et lire que dans celles qui sont cochées. |
+| **Autoriser les modifications des tags et des dossiers** | Décochée | L'agent peut créer des tags et des dossiers, étiqueter des messages et les ajouter à des dossiers virtuels ou les en retirer. |
+| **Dossier d'export des pièces jointes** | Aucun | C'est le seul dossier où l'agent a le droit d'enregistrer des pièces jointes. **Choisir…** désigne un dossier et **Effacer** le retire. |
+| **Jeton d'accès** | Créé à la première activation | La section affiche les 4 premiers caractères du jeton. **Régénérer le jeton…** le remplace après une confirmation. |
+| **Afficher le journal d'audit** | Sans objet | Le bouton montre le fichier `mcp-audit.jsonl` dans le Finder ou l'Explorateur de fichiers. |
+
+> Attention : Un e-mail peut contenir des instructions destinées à l'agent, ce qu'on appelle une
+> injection de prompt. Quand **Autoriser les modifications des tags et des dossiers** est coché,
+> un tel message pourrait amener l'agent à étiqueter ou à classer vos messages. N'activez
+> l'option que si vous en avez besoin, et vérifiez ce que fait l'agent.
+
+> Attention : L'agent peut écrire dans le dossier d'export toute pièce jointe qu'il lit, y compris
+> celle qu'un e-mail malveillant lui demande. Évitez un dossier qui ouvre, exécute ou synchronise
+> automatiquement les fichiers.
+
+Les changements de règles s'appliquent à la prochaine requête de l'agent. La première
+installation et un nouveau jeton demandent de redémarrer le client. Une boîte mail nouvellement
+partagée est tout de suite accessible aux outils, mais la liste des ressources du client ne se met
+à jour qu'après un redémarrage.
+
+## Boutons de Connecter un client
+
+La partie **Connecter un client** de la section MCP réunit les boutons qui transmettent la
+configuration à un client. Ils restent grisés tant que le serveur est éteint.
+
+| Bouton | Ce qu'il fait |
+|---|---|
+| **Exporter l'extension Claude Desktop** | Le bouton enregistre un fichier `.mcpb`, nommé par défaut `Mbox Viewer.mcpb` et placé dans votre dossier Téléchargements. Double-cliquez dessus pour l'installer dans Claude Desktop. |
+| **Copier le jeton** | Le jeton d'accès complet part dans le presse-papiers. Collez-le quand Claude Desktop le demande. |
+| **Copier pour Claude Desktop** | Le bouton copie un document JSON avec une entrée `mcpServers` destinée à `claude_desktop_config.json`. Cursor accepte le même JSON dans `~/.cursor/mcp.json`. |
+| **Copier pour Claude Code** | Le bouton copie une commande `claude mcp add --scope user mbox-viewer` à lancer dans un terminal. |
+| **Copier pour les autres clients** | Le bouton copie une ligne de commande générique qui démarre le serveur avec le jeton dans une variable d'environnement. |
+
+Les trois derniers boutons se trouvent sous **Autres façons de se connecter**. Chaque texte copié
+contient le chemin absolu de l'application et votre jeton. Si vous déplacez l'application,
+copiez-le de nouveau. La page [Configurer Claude Desktop](/docs/mcp/claude-desktop) détaille pas à
+pas l'extension et la méthode manuelle.
+
+> Remarque : Sur macOS, le bouton d'export reste grisé tant que l'application tourne depuis une
+> image disque ou un téléchargement en quarantaine. Déplacez Mbox Viewer dans le dossier
+> Applications et ouvrez-le depuis cet endroit.
+
+## Où sont enregistrés les paramètres ?
+
+Mbox Viewer range ses données dans deux dossiers par système. Il ne modifie jamais vos fichiers
+`.mbox`.
+
+| Contenu | macOS | Windows |
+|---|---|---|
+| `settings.json` (langue et serveur MCP) | `~/Library/Application Support/com.mboxviewer.viewer/` | `%LOCALAPPDATA%\com.mboxviewer.viewer\` |
+| Liste des boîtes mail et index | Même dossier | Même dossier |
+| Tags et dossiers virtuels | Même dossier, sous-dossier `annotations/` | Même dossier, sous-dossier `annotations\` |
+| Journaux | `~/Library/Logs/com.mboxviewer.viewer/` | `%LOCALAPPDATA%\com.mboxviewer.viewer\logs\` |
+| Journal d'audit MCP | Fichier `mcp-audit.jsonl` du dossier des journaux | Fichier `mcp-audit.jsonl` du dossier des journaux |
+
+Sur macOS, l'application écrit `settings.json` avec des droits qui réservent la lecture à votre
+compte, parce que le fichier contient le jeton d'accès. Chaque écriture passe par un fichier
+temporaire, et un plantage ne laisse donc jamais un fichier à moitié écrit.
+
+## Que contient settings.json ?
+
+Le fichier contient la langue et les règles du serveur MCP. Un fichier absent équivaut aux
+réglages par défaut. Un fichier corrompu donne aussi les réglages par défaut, et l'application
+écrit alors un avertissement dans son journal.
+
+| Champ | Valeurs | Par défaut |
+|---|---|---|
+| `language` | `"system"`, `"en"` ou `"fr"` | `"system"` |
+| `mcp.enabled` | `true` ou `false` | `false` |
+| `mcp.token` | 64 caractères hexadécimaux en minuscules, ou `null` | `null` jusqu'à la première activation du serveur |
+| `mcp.allowed_mailboxes` | Liste d'identifiants de boîtes mail | Liste vide |
+| `mcp.allow_writes` | `true` ou `false` | `false` |
+| `mcp.export_dir` | Chemin absolu d'un dossier, ou `null` | `null` |
+
+Voici un fichier avec le serveur activé et une boîte mail partagée.
+
+```json
+{
+  "language": "fr",
+  "mcp": {
+    "enabled": true,
+    "token": "<64 hexadecimal characters>",
+    "allowed_mailboxes": ["<mailbox id>"],
+    "allow_writes": false,
+    "export_dir": null
+  }
+}
+```
+
+> Attention : Un jeton qui ne compte pas exactement 64 caractères hexadécimaux en minuscules
+> éteint le serveur. Ne modifiez le fichier que lorsque Mbox Viewer est fermé, et passez plutôt
+> par la fenêtre Paramètres quand c'est possible.
+
+## Quels dossiers peuvent servir de dossier d'export ?
+
+Le dossier d'export doit exister et être désigné par son chemin absolu. Mbox Viewer refuse les
+emplacements ci-dessous et affiche « Le dossier d'export doit être un dossier existant, autre que
+la racine du disque, votre dossier personnel ou les dossiers de données de l'app. »
+
+- La racine d'un disque est refusée.
+- Votre dossier personnel lui-même est refusé. Tout dossier situé sous un dossier caché de votre
+  dossier personnel, comme `~/.ssh`, l'est aussi.
+- Les dossiers de démarrage sont refusés. Sur macOS, l'application refuse
+  `~/Library/LaunchAgents`, `~/Library/LaunchDaemons`, `~/Library/StartupItems` et leurs
+  équivalents sous `/Library`. Sur Windows, elle refuse le dossier Démarrage de l'utilisateur et
+  celui de tous les utilisateurs.
+- Le dossier de données et le dossier des journaux de Mbox Viewer sont refusés, de même que tout
+  dossier qu'ils contiennent.
+
+Un sous-dossier de Documents créé exprès pour cet usage convient très bien.
+
+## Que retient encore l'application ?
+
+Quelques commodités sont mémorisées en dehors des Paramètres, dans le stockage local de la
+fenêtre de l'application.
+
+| Élément | Ce qui est conservé |
+|---|---|
+| Ordre de tri | L'application garde le dernier choix entre **Plus récents**, **Plus anciens** et **Pertinence**. Le tri par défaut est **Plus récents**. |
+| Dernière boîte mail | La boîte mail sélectionnée à la fermeture se rouvre au démarrage suivant. |
+| Recherches récentes | L'application garde les 10 dernières recherches et les liste sous **Recherches récentes** dans la zone de recherche. |
+| Fichiers récents | L'écran d'accueil liste les 8 derniers fichiers mbox ouverts sous **Ouverts récemment**. |
+
+## Comment réinitialiser les paramètres ?
+
+1. Quittez Mbox Viewer.
+2. Supprimez `settings.json` du dossier de données indiqué plus haut.
+3. Rouvrez Mbox Viewer. La langue revient à **Langue du système** et le serveur MCP est éteint.
+
+Supprimer le fichier supprime aussi le jeton d'accès MCP. Quand vous réactivez le serveur,
+l'application crée un nouveau jeton, et chaque client connecté en aura besoin. Vos boîtes mail,
+vos index, vos tags et vos dossiers virtuels restent à leur place.

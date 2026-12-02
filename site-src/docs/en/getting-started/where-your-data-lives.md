@@ -1,0 +1,134 @@
+---
+title: Where your data lives
+description: Mbox Viewer writes its indexes, tags, virtual folders and logs to two folders. This page gives their paths on macOS and Windows and says what to back up.
+section: getting-started
+order: 7
+updated: 2026-12-02
+related:
+  - getting-started/install-macos
+  - getting-started/install-windows
+  - getting-started/open-your-first-mbox
+  - sort-and-classify/tags
+  - mcp/overview
+faq:
+  - q: Does Mbox Viewer modify my mbox files?
+    a: >-
+      No. The app and its MCP server open `.mbox` files read-only. Indexes, tags, virtual folders
+      and settings are written to the app data folder instead.
+  - q: Where are my tags and virtual folders stored?
+    a: >-
+      They are in the `annotations` folder of the app data folder. Each mailbox has its own `<mailbox id>.json` file. On macOS that is `~/Library/Application Support/com.mboxviewer.viewer/annotations/`,
+      and on Windows it is `%LOCALAPPDATA%\com.mboxviewer.viewer\annotations\`.
+  - q: What should I back up?
+    a: >-
+      Back up the `annotations` folder, and `settings.json` if you want to keep your preferences.
+      The indexes can always be rebuilt from the mbox files, so they need no backup.
+  - q: Can I delete the indexes to free disk space?
+    a: >-
+      Yes. Use **Remove from list** in the mailbox menu, which deletes the index of that mailbox and
+      keeps its tags and folders aside. Opening the file again rebuilds the index.
+  - q: Does Mbox Viewer store anything online?
+    a: >-
+      No. Everything stays on your computer. The app has no account, no telemetry and no update
+      check, and it makes no network connection of its own.
+  - q: Where are the log files?
+    a: >-
+      On macOS they are in `~/Library/Logs/com.mboxviewer.viewer/`. On Windows they are in
+      `%LOCALAPPDATA%\com.mboxviewer.viewer\logs\`. The same folder holds the MCP audit log, which is named `mcp-audit.jsonl`.
+  - q: Do the logs contain my emails?
+    a: >-
+      No. The MCP audit log records the time, the tool, the mailbox and a summary of the arguments
+      of each call, and never message content. The MCP server log never contains message bodies,
+      snippets or the access token.
+  - q: What happens to my tags if I remove a mailbox from the list?
+    a: >-
+      They are set aside in `annotations/removed/` and come back when you open the same file again.
+      Mbox Viewer recognises the file by its size and modification date.
+  - q: Where do opened attachments go?
+    a: >-
+      An attachment you open is written to `mbox-viewer-attachments` in the system temporary folder
+      and opened with the default app. Mbox Viewer deletes that folder at its next launch.
+  - q: Can I move the app data folder to another disk?
+    a: >-
+      No. Mbox Viewer always uses the location shown in the tables on this page. You can keep your
+      mbox files on any disk, since only the indexes and annotations live in the app data folder.
+---
+
+Mbox Viewer keeps its indexes, tags, virtual folders and settings in one app data folder, and its
+logs in one logs folder. On macOS these are `~/Library/Application Support/com.mboxviewer.viewer/`
+and `~/Library/Logs/com.mboxviewer.viewer/`. On Windows both are under
+`%LOCALAPPDATA%\com.mboxviewer.viewer\`. Your `.mbox` files stay where you put them and are never
+modified.
+
+## Which folders does Mbox Viewer use?
+
+| What | macOS | Windows |
+|---|---|---|
+| App data folder | `~/Library/Application Support/com.mboxviewer.viewer/` | `%LOCALAPPDATA%\com.mboxviewer.viewer\` |
+| Logs folder | `~/Library/Logs/com.mboxviewer.viewer/` | `%LOCALAPPDATA%\com.mboxviewer.viewer\logs\` |
+| Opened attachments (temporary) | `mbox-viewer-attachments/` in the system temporary folder | `%TEMP%\mbox-viewer-attachments\` |
+
+On Windows the data sits in the local profile rather than the roaming one, because the indexes are
+large and can be rebuilt on any computer.
+
+## What is inside the app data folder?
+
+| File or folder | Contents | Can be rebuilt? |
+|---|---|---|
+| `mailboxes.json` | The list of open mailboxes with their path, size, date and status | Yes, by opening the files again |
+| `indexes/<mailbox id>/` | The search index of one mailbox and its `mailbox-meta.json` | Yes, with **Reindex** |
+| `annotations/<mailbox id>.json` | The tags and virtual folders of one mailbox | No |
+| `annotations/removed/` | Tags and folders of removed mailboxes, kept for a later reopening | No |
+| `settings.json` | Language, reading preferences and MCP server settings, token included | Partly |
+| `.lock` | Prevents two copies of the app from using the folder at once | Yes |
+
+The mailbox id is derived from the full path of the mbox file. That is why a file opened at a new
+location gets a new index. Its tags and folders follow it when the size and modification date
+still match.
+
+On macOS, `settings.json` is readable and writable by your account only. It holds the MCP access
+token in clear text, so treat it like a password file.
+
+## What is inside the logs folder?
+
+| File | Contents |
+|---|---|
+| App log | Startup information, indexing events and errors of the app |
+| `mcp-server.log` | Diagnostic messages of the MCP server. It never contains message bodies, snippets or the token |
+| `mcp-audit.jsonl` | One line per agent request with the time, tool, mailbox, an argument summary and the result |
+| `mcp-audit.1.jsonl` | The previous audit log, kept when the current one reaches 10 MiB |
+
+**Show audit log** in the **MCP server (AI agents)** section of Settings shows the audit log in
+Finder or File Explorer. An agent reads only what [the MCP server](/docs/mcp/overview) shares with it.
+
+> Warning: The audit log records every request, but any program running under your account can
+> edit it. It is a record for you and does not prove that nobody changed it.
+
+## What happens to the data when I remove a mailbox?
+
+**Remove from list** in the mailbox menu deletes the index of that mailbox and removes it from
+`mailboxes.json`. The mbox file stays on disk. The tags and virtual folders move to
+`annotations/removed/` and come back if you open a file with the same size and modification date.
+
+When a file is moved or renamed, open it at its new location. Mbox Viewer copies the tags and
+folders from the entry marked **File not found**, and you can then remove that entry.
+
+## How do I back up and restore my tags and folders?
+
+1. Quit Mbox Viewer and any AI client that uses its MCP server.
+2. Copy the `annotations` folder from the app data folder to your backup.
+3. To restore, quit the app again and copy the files back into `annotations`.
+
+Each file is named after the mailbox id, and the id depends on the path of the mbox file. Restore
+the files for mbox files that sit at the same paths as before. Tags and folders are tied to the
+Message-ID of each message, so they survive a reindex.
+
+## How do I remove every trace of the app?
+
+| System | Steps |
+|---|---|
+| macOS | Delete `/Applications/Mbox Viewer.app`, then the app data folder and the logs folder |
+| Windows | Uninstall from **Settings › Apps**, then delete `%LOCALAPPDATA%\com.mboxviewer.viewer\` |
+
+If you connected an AI client, also remove the `mbox-viewer` entry from its configuration, or the
+Mbox Viewer extension from Claude Desktop. Your `.mbox` files are not touched by any of these steps.

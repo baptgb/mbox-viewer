@@ -1,0 +1,494 @@
+<!doctype html>
+<html lang="en" class="no-js">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Privacy and offline use | Mbox Viewer</title>
+<meta name="description" content="Mbox Viewer works offline and keeps your mail on your computer. See what it stores, what it blocks and what an AI agent can read.">
+<link rel="canonical" href="https://baptgb.github.io/mbox-viewer/docs/about/privacy.html">
+<link rel="alternate" hreflang="en" href="https://baptgb.github.io/mbox-viewer/docs/about/privacy.html">
+<link rel="alternate" hreflang="fr" href="https://baptgb.github.io/mbox-viewer/fr/docs/about/privacy.html">
+<link rel="alternate" hreflang="x-default" href="https://baptgb.github.io/mbox-viewer/docs/about/privacy.html">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Mbox Viewer">
+<meta property="og:title" content="Privacy and offline use">
+<meta property="og:description" content="Mbox Viewer works offline and keeps your mail on your computer. See what it stores, what it blocks and what an AI agent can read.">
+<meta property="og:url" content="https://baptgb.github.io/mbox-viewer/docs/about/privacy.html">
+<meta property="og:image" content="https://baptgb.github.io/mbox-viewer/screenshots/main.png">
+<meta property="og:image:width" content="2560">
+<meta property="og:image:height" content="1640">
+<meta property="og:image:alt" content="Mbox Viewer showing an inbox with a message open">
+<meta property="og:locale" content="en_US">
+<meta property="og:locale:alternate" content="fr_FR">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Privacy and offline use">
+<meta name="twitter:description" content="Mbox Viewer works offline and keeps your mail on your computer. See what it stores, what it blocks and what an AI agent can read.">
+<meta name="twitter:image" content="https://baptgb.github.io/mbox-viewer/screenshots/main.png">
+<meta name="twitter:image:alt" content="Mbox Viewer showing an inbox with a message open">
+<meta name="theme-color" content="#f4f7fb" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0c1322" media="(prefers-color-scheme: dark)">
+<link rel="icon" type="image/png" href="../../favicon.png">
+<link rel="apple-touch-icon" href="../../apple-touch-icon.png">
+<link rel="stylesheet" href="../../style.css">
+<script>document.documentElement.className = "js";</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "Privacy and offline use",
+  "description": "Mbox Viewer works offline and keeps your mail on your computer. See what it stores, what it blocks and what an AI agent can read.",
+  "inLanguage": "en",
+  "datePublished": "2026-12-02",
+  "dateModified": "2026-12-02",
+  "url": "https://baptgb.github.io/mbox-viewer/docs/about/privacy.html",
+  "mainEntityOfPage": "https://baptgb.github.io/mbox-viewer/docs/about/privacy.html",
+  "image": "https://baptgb.github.io/mbox-viewer/screenshots/main.png",
+  "author": {
+    "@type": "Organization",
+    "name": "Mbox Viewer",
+    "url": "https://baptgb.github.io/mbox-viewer/"
+  },
+  "publisher": {
+    "@type": "Organization",
+    "name": "Mbox Viewer",
+    "url": "https://baptgb.github.io/mbox-viewer/"
+  },
+  "isPartOf": {
+    "@type": "WebSite",
+    "name": "Mbox Viewer",
+    "url": "https://baptgb.github.io/mbox-viewer/"
+  },
+  "about": {
+    "@type": "SoftwareApplication",
+    "name": "Mbox Viewer",
+    "operatingSystem": "macOS, Windows",
+    "applicationCategory": "UtilitiesApplication"
+  }
+}
+</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  "itemListElement": [
+    {
+      "@type": "ListItem",
+      "position": 1,
+      "name": "Home",
+      "item": "https://baptgb.github.io/mbox-viewer/"
+    },
+    {
+      "@type": "ListItem",
+      "position": 2,
+      "name": "Documentation",
+      "item": "https://baptgb.github.io/mbox-viewer/docs/"
+    },
+    {
+      "@type": "ListItem",
+      "position": 3,
+      "name": "Privacy and offline use",
+      "item": "https://baptgb.github.io/mbox-viewer/docs/about/privacy.html"
+    }
+  ]
+}
+</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "inLanguage": "en",
+  "mainEntity": [
+    {
+      "@type": "Question",
+      "name": "Does Mbox Viewer send my emails anywhere?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "No. Mbox Viewer makes no network connection of its own. It has no account, no telemetry and no update check, and it reads your .mbox files on your computer only."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Does Mbox Viewer modify my mbox file?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "No. The app opens the file read-only. The index, the tags and the virtual folders live in the data folder of the app."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Why are images missing from some HTML emails?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Mbox Viewer blocks remote images by default, because a sender can use them to learn that you opened the message. Click Show images to load them for the message you read, or Always show images to stop blocking them."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Can an email run code in Mbox Viewer?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "No. HTML emails are cleaned and shown in a sandboxed frame where scripts never run. Links open in your browser only when you click them."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Can Mbox Viewer open a dangerous attachment?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "The app refuses to open executables, scripts, installers and disk images directly, so save them first if you need them. It asks for a confirmation before it opens archives, documents with macros and HTML files."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "What does an AI agent see of my mail?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "An agent sees nothing until you turn on the MCP server and tick a mailbox. It then reads the ticked mailboxes only, and what it reads is sent to its model provider like any file you give it."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Do the log files contain my emails?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "No. The logs never contain message bodies or attachments. The MCP audit log records the tool, the mailbox and a summary of the arguments, which can include the search query."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "How do I delete every trace of my mail from the app?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Remove the mailbox from the sidebar to delete its index, then delete the data folder and the logs folder of the app. Your .mbox file stays where it is."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Is my mail encrypted on disk?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "No. Mbox Viewer adds no encryption of its own. The index and the annotations are as protected as the rest of your user folder, so use FileVault on macOS or BitLocker on Windows for disk encryption."
+      }
+    }
+  ]
+}
+</script>
+</head>
+<body class="docs">
+<!-- Generated by scripts/build-docs.cjs from site-src/docs/en/about/privacy.md. Edit the source, then run npm run docs:build. -->
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="site-header">
+  <div class="wrap">
+    <a class="brand" href="../../" aria-label="Mbox Viewer home">
+      <img src="../../favicon.png" width="32" height="32" alt="">
+      <span>Mbox Viewer</span>
+    </a>
+    <nav class="site-nav" aria-label="Main">
+      <a class="hide-sm" href="../../#features">Features</a>
+      <a class="hide-sm" href="../../#agent">AI agents</a>
+      <a class="hide-sm" href="../../#install">Install</a>
+      <a class="hide-sm" href="../../#faq">FAQ</a>
+      <a class="is-current" href="../../docs/">Docs</a>
+      <a href="../../fr/docs/about/privacy.html" hreflang="fr" lang="fr">Français</a>
+      <a href="https://github.com/baptgb/mbox-viewer">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<div class="wrap doc-layout">
+  <button type="button" class="doc-menu-btn" aria-expanded="false" aria-controls="doc-sidebar">
+    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+    <span>Documentation menu</span>
+  </button>
+  <nav class="doc-sidebar" id="doc-sidebar" aria-label="Documentation">
+    <p class="doc-nav-home"><a href="../../docs/">Documentation home</a></p>
+    <div class="doc-nav-section">
+      <p class="doc-nav-title" id="nav-getting-started">Getting started</p>
+      <ul aria-labelledby="nav-getting-started">
+        <li><a href="../../docs/getting-started/install-macos.html">Install Mbox Viewer on macOS</a></li>
+        <li><a href="../../docs/getting-started/install-windows.html">Install Mbox Viewer on Windows</a></li>
+        <li><a href="../../docs/getting-started/open-your-first-mbox.html">Open your first mbox</a></li>
+        <li><a href="../../docs/getting-started/export-from-gmail.html">Export your mail from Gmail with Takeout</a></li>
+        <li><a href="../../docs/getting-started/export-from-thunderbird.html">Export from Thunderbird</a></li>
+        <li><a href="../../docs/getting-started/export-from-apple-mail.html">Export from Apple Mail</a></li>
+        <li><a href="../../docs/getting-started/where-your-data-lives.html">Where your data lives</a></li>
+      </ul>
+    </div>
+    <div class="doc-nav-section">
+      <p class="doc-nav-title" id="nav-search">Search</p>
+      <ul aria-labelledby="nav-search">
+        <li><a href="../../docs/search/search-basics.html">Search basics</a></li>
+        <li><a href="../../docs/search/operators.html">Operators reference</a></li>
+        <li><a href="../../docs/search/dates-sizes-attachments.html">Dates, sizes and attachments</a></li>
+        <li><a href="../../docs/search/labels.html">Gmail labels and system labels</a></li>
+        <li><a href="../../docs/search/save-a-search-as-a-folder.html">Save a search as a folder</a></li>
+      </ul>
+    </div>
+    <div class="doc-nav-section">
+      <p class="doc-nav-title" id="nav-sort-and-classify">Sort and classify</p>
+      <ul aria-labelledby="nav-sort-and-classify">
+        <li><a href="../../docs/sort-and-classify/tags.html">Tag messages</a></li>
+        <li><a href="../../docs/sort-and-classify/virtual-folders.html">Virtual folders</a></li>
+        <li><a href="../../docs/sort-and-classify/multiple-selection.html">Select several messages and drag and drop</a></li>
+        <li><a href="../../docs/sort-and-classify/keyboard-shortcuts.html">Keyboard shortcuts</a></li>
+      </ul>
+    </div>
+    <div class="doc-nav-section">
+      <p class="doc-nav-title" id="nav-reading">Reading</p>
+      <ul aria-labelledby="nav-reading">
+        <li><a href="../../docs/reading/reading-pane.html">The reading pane</a></li>
+        <li><a href="../../docs/reading/attachments.html">Open and save attachments</a></li>
+        <li><a href="../../docs/reading/threads.html">Conversations and threads</a></li>
+        <li><a href="../../docs/reading/addresses-and-links.html">Copy addresses and open links</a></li>
+      </ul>
+    </div>
+    <div class="doc-nav-section">
+      <p class="doc-nav-title" id="nav-mcp">AI agents (MCP)</p>
+      <ul aria-labelledby="nav-mcp">
+        <li><a href="../../docs/mcp/overview.html">What the MCP server does</a></li>
+        <li><a href="../../docs/mcp/claude-desktop.html">Set up Claude Desktop</a></li>
+        <li><a href="../../docs/mcp/claude-code.html">Set up Claude Code</a></li>
+        <li><a href="../../docs/mcp/other-clients.html">Set up Cursor and other clients</a></li>
+        <li><a href="../../docs/mcp/permissions.html">Permissions and the security model</a></li>
+        <li><a href="../../docs/mcp/tools.html">Tools reference</a></li>
+        <li><a href="../../docs/mcp/audit-log.html">Audit log</a></li>
+      </ul>
+    </div>
+    <div class="doc-nav-section">
+      <p class="doc-nav-title" id="nav-settings">Settings</p>
+      <ul aria-labelledby="nav-settings">
+        <li><a href="../../docs/settings/language.html">Language and preferences</a></li>
+        <li><a href="../../docs/settings/reference.html">Settings reference</a></li>
+      </ul>
+    </div>
+    <div class="doc-nav-section">
+      <p class="doc-nav-title" id="nav-troubleshooting">Troubleshooting</p>
+      <ul aria-labelledby="nav-troubleshooting">
+        <li><a href="../../docs/troubleshooting/app-does-not-open.html">The app does not open</a></li>
+        <li><a href="../../docs/troubleshooting/indexing.html">Indexing problems</a></li>
+        <li><a href="../../docs/troubleshooting/search-finds-nothing.html">Search finds nothing</a></li>
+        <li><a href="../../docs/troubleshooting/mcp.html">MCP problems</a></li>
+        <li><a href="../../docs/troubleshooting/report-a-problem.html">Report a problem</a></li>
+      </ul>
+    </div>
+    <div class="doc-nav-section">
+      <p class="doc-nav-title" id="nav-about">About</p>
+      <ul aria-labelledby="nav-about">
+        <li><a href="../../docs/about/privacy.html" aria-current="page">Privacy and offline use</a></li>
+        <li><a href="../../docs/about/limits.html">Limits and known issues</a></li>
+        <li><a href="../../docs/about/changelog.html">Changelog and releases</a></li>
+        <li><a href="../../docs/about/build-from-source.html">Build from source</a></li>
+      </ul>
+    </div>
+  </nav>
+  <main id="main" class="doc-main">
+    <nav class="breadcrumbs" aria-label="Breadcrumb"><ol><li><a href="../../">Home</a></li><li><a href="../../docs/">Documentation</a></li><li><a href="../../docs/#about">About</a></li><li aria-current="page">Privacy and offline use</li></ol></nav>
+    <article class="doc-article">
+      <h1>Privacy and offline use</h1>
+      <nav class="doc-toc" aria-labelledby="toc-title">
+        <p class="doc-toc-title" id="toc-title">On this page</p>
+        <ol><li><a href="#what-does-the-app-store-and-where">What does the app store, and where?</a></li><li><a href="#does-the-app-connect-to-the-internet">Does the app connect to the Internet?</a></li><li><a href="#how-does-the-app-protect-me-from-a-malicious-email">How does the app protect me from a malicious email?</a></li><li><a href="#what-can-an-ai-agent-read">What can an AI agent read?</a></li><li><a href="#what-do-the-logs-contain">What do the logs contain?</a></li><li><a href="#how-do-i-remove-my-data">How do I remove my data?</a></li><li><a href="#faq">Frequently asked questions</a></li><li><a href="#related">Related pages</a></li></ol>
+      </nav>
+      <div class="doc-content">
+<p>Mbox Viewer keeps your mail on your computer. The app has no account, no telemetry and no update
+check, and it makes no network connection of its own. It reads <code>.mbox</code> files read-only and writes
+its index, settings, tags and virtual folders to a data folder in your user account. Remote images
+are blocked and scripts in emails never run. An AI agent can read your mail only after you turn on
+the MCP server and tick a mailbox.</p>
+<h2 id="what-does-the-app-store-and-where">What does the app store, and where?</h2>
+<div class="table-scroll doc-table" tabindex="0" role="region" aria-label="What, macOS, Windows">
+<table>
+<thead>
+<tr>
+<th>What</th>
+<th>macOS</th>
+<th>Windows</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Mailbox list and indexes</td>
+<td><code>~/Library/Application Support/com.mboxviewer.viewer/</code></td>
+<td><code>%LOCALAPPDATA%\com.mboxviewer.viewer\</code></td>
+</tr>
+<tr>
+<td>Tags and virtual folders</td>
+<td><code>annotations/</code> in the same folder</td>
+<td><code>annotations\</code> in the same folder</td>
+</tr>
+<tr>
+<td>Settings and the MCP token</td>
+<td><code>settings.json</code> in the same folder</td>
+<td><code>settings.json</code> in the same folder</td>
+</tr>
+<tr>
+<td>Logs and the MCP audit log</td>
+<td><code>~/Library/Logs/com.mboxviewer.viewer/</code></td>
+<td><code>%LOCALAPPDATA%\com.mboxviewer.viewer\logs\</code></td>
+</tr>
+<tr>
+<td>Attachments you open</td>
+<td><code>mbox-viewer-attachments/</code> in the system temporary folder</td>
+<td><code>%TEMP%\mbox-viewer-attachments\</code></td>
+</tr>
+</tbody></table>
+</div>
+<p>The index contains the text of your messages, because search needs it. Treat the data folder with
+the same care as the <code>.mbox</code> files. On macOS, <code>settings.json</code> is readable and writable by your
+account only.</p>
+<h2 id="does-the-app-connect-to-the-internet">Does the app connect to the Internet?</h2>
+<p>The app makes no connection on its own. Three actions can reach the network, and you start each of
+them:</p>
+<ul>
+<li><strong>Show images</strong> loads the remote images of the message you read. <strong>Always show images</strong> in
+Settings loads them for every message.</li>
+<li>A click on an <code>http</code> or <code>https</code> link opens it in your default browser.</li>
+<li>On Windows, the installer downloads the WebView2 runtime when the computer does not have it.</li>
+</ul>
+<p>A <code>mailto:</code> link copies the address instead of opening a mail program. Other kinds of links are
+ignored.</p>
+<h2 id="how-does-the-app-protect-me-from-a-malicious-email">How does the app protect me from a malicious email?</h2>
+<div class="table-scroll doc-table" tabindex="0" role="region" aria-label="Risk, What Mbox Viewer does">
+<table>
+<thead>
+<tr>
+<th>Risk</th>
+<th>What Mbox Viewer does</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Tracking pixels</td>
+<td>Remote images are blocked by default, and the message shows how many were blocked.</td>
+</tr>
+<tr>
+<td>Scripts in HTML</td>
+<td>HTML is cleaned, then shown in a sandboxed frame where scripts never run.</td>
+</tr>
+<tr>
+<td>Hidden links</td>
+<td>A link opens only on a click, and only <code>http</code>, <code>https</code> and <code>mailto:</code> links work.</td>
+</tr>
+<tr>
+<td>Dangerous attachments</td>
+<td>Executables, scripts, installers and disk images are refused for direct opening.</td>
+</tr>
+<tr>
+<td>Risky attachments</td>
+<td>Archives, documents with macros and HTML files open only after you confirm.</td>
+</tr>
+<tr>
+<td>Downloaded files</td>
+<td>An opened attachment carries the macOS quarantine flag or the Windows Mark-of-the-Web.</td>
+</tr>
+</tbody></table>
+</div>
+<p>You can <a href="../../docs/reading/attachments.html">open or save attachments</a> from the reading pane.</p>
+<h2 id="what-can-an-ai-agent-read">What can an AI agent read?</h2>
+<p>The MCP server is off by default. When you turn it on, an agent on your computer can read only the
+mailboxes you tick under <strong>Mailboxes the agent may see</strong>. It cannot change tags or folders unless
+you turn on <strong>Allow changes to tags and folders</strong>. It can save attachments only into the
+<strong>Export directory for attachments</strong> you choose.</p>
+<p>The server answers only a local client that holds the access token. It opens no network port and
+shows no window. Answers never contain raw HTML or attachment content.</p>
+<aside class="doc-callout doc-callout-warning" role="note">
+<p><strong>Warning:</strong> What the agent reads is sent to its model provider, as with any file you give to the
+agent. Share only the mailboxes you want the provider to process, and check the privacy terms of
+your client.</p>
+</aside>
+<aside class="doc-callout doc-callout-warning" role="note">
+<p><strong>Warning:</strong> An email can contain text written to steer the agent, which is called prompt injection.
+Leave changes and the export directory off unless you need them, and check what the agent
+proposes.</p>
+</aside>
+<p>Every call of the agent is recorded in <code>mcp-audit.jsonl</code> in the logs folder. The audit log never
+holds message content. The rules that bound the agent are set out in
+<a href="../../docs/mcp/permissions.html">Permissions and the security model</a>.</p>
+<h2 id="what-do-the-logs-contain">What do the logs contain?</h2>
+<p>The logs never contain message bodies, attachments or the MCP token. They can contain the paths of
+your <code>.mbox</code> files and the names of your mailboxes. The audit log also records a summary of the
+arguments of each agent call, which can include a search query or message ids. Read a log before
+you share it, and remove the parts listed in <a href="../../docs/troubleshooting/report-a-problem.html">Report a problem</a>.</p>
+<h2 id="how-do-i-remove-my-data">How do I remove my data?</h2>
+<ol>
+<li>In the sidebar, right-click each mailbox and choose <strong>Remove from list</strong>. This deletes its index
+and sets its tags and folders aside in <code>annotations/removed/</code>.</li>
+<li>Quit Mbox Viewer.</li>
+<li>Delete the data folder and the logs folder listed above.</li>
+<li>Delete the app itself, or uninstall it on Windows from <strong>Settings › Apps</strong>.</li>
+</ol>
+<p>Your <code>.mbox</code> files are never touched by these steps. Delete them yourself if you no longer need
+them.</p>
+      </div>
+    <section class="doc-faq" aria-labelledby="faq">
+      <h2 id="faq">Frequently asked questions</h2>
+      <div class="faq">
+      <details open>
+        <summary>Does Mbox Viewer send my emails anywhere?</summary>
+        <div class="faq-answer"><p>No. Mbox Viewer makes no network connection of its own. It has no account, no telemetry and no update check, and it reads your <code>.mbox</code> files on your computer only.</p></div>
+      </details>
+      <details>
+        <summary>Does Mbox Viewer modify my mbox file?</summary>
+        <div class="faq-answer"><p>No. The app opens the file read-only. The index, the tags and the virtual folders live in the data folder of the app.</p></div>
+      </details>
+      <details>
+        <summary>Why are images missing from some HTML emails?</summary>
+        <div class="faq-answer"><p>Mbox Viewer blocks remote images by default, because a sender can use them to learn that you opened the message. Click <strong>Show images</strong> to load them for the message you read, or <strong>Always show images</strong> to stop blocking them.</p></div>
+      </details>
+      <details>
+        <summary>Can an email run code in Mbox Viewer?</summary>
+        <div class="faq-answer"><p>No. HTML emails are cleaned and shown in a sandboxed frame where scripts never run. Links open in your browser only when you click them.</p></div>
+      </details>
+      <details>
+        <summary>Can Mbox Viewer open a dangerous attachment?</summary>
+        <div class="faq-answer"><p>The app refuses to open executables, scripts, installers and disk images directly, so save them first if you need them. It asks for a confirmation before it opens archives, documents with macros and HTML files.</p></div>
+      </details>
+      <details>
+        <summary>What does an AI agent see of my mail?</summary>
+        <div class="faq-answer"><p>An agent sees nothing until you turn on the MCP server and tick a mailbox. It then reads the ticked mailboxes only, and what it reads is sent to its model provider like any file you give it.</p></div>
+      </details>
+      <details>
+        <summary>Do the log files contain my emails?</summary>
+        <div class="faq-answer"><p>No. The logs never contain message bodies or attachments. The MCP audit log records the tool, the mailbox and a summary of the arguments, which can include the search query.</p></div>
+      </details>
+      <details>
+        <summary>How do I delete every trace of my mail from the app?</summary>
+        <div class="faq-answer"><p>Remove the mailbox from the sidebar to delete its index, then delete the data folder and the logs folder of the app. Your <code>.mbox</code> file stays where it is.</p></div>
+      </details>
+      <details>
+        <summary>Is my mail encrypted on disk?</summary>
+        <div class="faq-answer"><p>No. Mbox Viewer adds no encryption of its own. The index and the annotations are as protected as the rest of your user folder, so use FileVault on macOS or BitLocker on Windows for disk encryption.</p></div>
+      </details>
+      </div>
+    </section>
+    <section class="doc-related" aria-labelledby="related">
+      <h2 id="related">Related pages</h2>
+      <ul>
+        <li><a href="../../docs/mcp/permissions.html">Permissions and the security model</a><span>The MCP server shares only the mailboxes you tick, stays read-only unless you allow changes and saves attachments only into one folder you choose.</span></li>
+        <li><a href="../../docs/reading/attachments.html">Open and save attachments</a><span>Open or save the attachments of a message in Mbox Viewer, find messages by file name, and learn which file types the app refuses to open.</span></li>
+        <li><a href="../../docs/reading/reading-pane.html">The reading pane</a><span>The reading pane shows the message you select. You can hide it, move between messages with j and k, block remote images and view the original source.</span></li>
+        <li><a href="../../docs/about/limits.html">Limits and known issues</a><span>Mbox Viewer 0.4.1 parses the first 64 MiB of a message and adds up to 500,000 results to a folder. This page lists every limit and the known issues.</span></li>
+      </ul>
+    </section>
+    <footer class="doc-meta">
+      <p>Last updated: <time datetime="2026-12-02">2 December 2026</time></p>
+      <p><a href="https://github.com/baptgb/mbox-viewer/blob/main/site-src/docs/en/about/privacy.md">Edit this page on GitHub</a></p>
+    </footer>
+    </article>
+  </main>
+</div>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <ul>
+      <li><a href="https://github.com/baptgb/mbox-viewer">GitHub</a></li>
+      <li><a href="https://github.com/baptgb/mbox-viewer/releases">Releases</a></li>
+      <li><a href="https://github.com/baptgb/mbox-viewer/blob/main/CHANGELOG.md">Changelog</a></li>
+      <li><a href="https://github.com/baptgb/mbox-viewer/blob/main/LICENSE">MIT license</a></li>
+      <li><a href="../../fr/docs/about/privacy.html" hreflang="fr" lang="fr">Version française</a></li>
+    </ul>
+    <p>Mbox Viewer <span data-version>0.4.1</span> is free and open source.</p>
+  </div>
+</footer>
+<script src="../../docs/docs.js" defer></script>
+</body>
+</html>

@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Mbox Viewer : ouvrir, chercher et trier un fichier mbox</title>
-<meta name="description" content="Application gratuite et open source pour macOS et Windows : ouvrez, cherchez et triez vos fichiers mbox (Gmail Takeout, Thunderbird). Tout reste en local.">
+<title>Mbox Viewer : ouvrir, chercher et trier un fichier mbox</title>
+<meta name="description" content="Mbox Viewer est une application gratuite et open source pour macOS et Windows qui ouvre, cherche et trie vos fichiers mbox. Tout reste sur votre ordinateur.">
 <link rel="canonical" href="https://baptgb.github.io/mbox-viewer/fr/">
 <link rel="alternate" hreflang="en" href="https://baptgb.github.io/mbox-viewer/">
 <link rel="alternate" hreflang="fr" href="https://baptgb.github.io/mbox-viewer/fr/">
@@ -16,8 +16,8 @@
 <link rel="apple-touch-icon" href="../apple-touch-icon.png">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Mbox Viewer">
-<meta property="og:title" content="Mbox Viewer : ouvrir, chercher et trier un fichier mbox">
-<meta property="og:description" content="Application de bureau gratuite et open source pour macOS et Windows. Ouvrir, chercher et trier un fichier mbox. Tout reste sur votre ordinateur.">
+<meta property="og:title" content="Mbox Viewer : ouvrir, chercher et trier un fichier mbox">
+<meta property="og:description" content="Mbox Viewer est une application de bureau gratuite et open source pour macOS et Windows. Elle ouvre, cherche et trie vos fichiers mbox, et tout reste sur votre ordinateur.">
 <meta property="og:url" content="https://baptgb.github.io/mbox-viewer/fr/">
 <meta property="og:image" content="https://baptgb.github.io/mbox-viewer/screenshots/main.png">
 <meta property="og:image:width" content="2560">
@@ -26,11 +26,18 @@
 <meta property="og:locale" content="fr_FR">
 <meta property="og:locale:alternate" content="en_US">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Mbox Viewer : ouvrir, chercher et trier un fichier mbox">
-<meta name="twitter:description" content="Application de bureau gratuite et open source pour macOS et Windows. Ouvrir, chercher et trier un fichier mbox. Tout reste sur votre ordinateur.">
+<meta name="twitter:title" content="Mbox Viewer : ouvrir, chercher et trier un fichier mbox">
+<meta name="twitter:description" content="Mbox Viewer est une application de bureau gratuite et open source pour macOS et Windows. Elle ouvre, cherche et trie vos fichiers mbox, et tout reste sur votre ordinateur.">
 <meta name="twitter:image" content="https://baptgb.github.io/mbox-viewer/screenshots/main.png">
 <meta name="twitter:image:alt" content="Mbox Viewer affichant une boîte de réception avec un message ouvert">
 <link rel="stylesheet" href="../style.css">
+<style>
+/* Keeps the Docs link visible on phones, as on the docs pages (same rules as .docs in style.css). */
+.site-header .brand span { white-space: nowrap; }
+.site-nav a { white-space: nowrap; }
+@media (max-width: 859px) { .site-nav { gap: 14px; } }
+@media (max-width: 419px) { .site-header .wrap { gap: 12px; } .site-header .brand span { display: none; } }
+</style>
 <script type="application/ld+json" id="ld-app">
 {
   "@context": "https://schema.org",
@@ -60,14 +67,14 @@
   "@type": "FAQPage",
   "inLanguage": "fr",
   "mainEntity": [
-    {"@type": "Question", "name": "Mbox Viewer est-il gratuit ?", "acceptedAnswer": {"@type": "Answer", "text": "Oui. Mbox Viewer est gratuit et open source, sous licence MIT. Pas de version payante, pas de compte, pas de publicité."}},
-    {"@type": "Question", "name": "Modifie-t-il mon fichier mbox ?", "acceptedAnswer": {"@type": "Answer", "text": "Non. Le fichier mbox est ouvert en lecture seule et n'est jamais modifié. L'index de recherche, les tags et les dossiers virtuels sont stockés à part."}},
-    {"@type": "Question", "name": "Où sont stockées mes données ?", "acceptedAnswer": {"@type": "Answer", "text": "Uniquement sur votre ordinateur. Sur macOS dans ~/Library/Application Support/com.mboxviewer.viewer/, sur Windows dans %LOCALAPPDATA%\\com.mboxviewer.viewer\\. Les tags et dossiers sont dans le sous-dossier annotations."}},
-    {"@type": "Question", "name": "Envoie-t-il quelque chose sur Internet ?", "acceptedAnswer": {"@type": "Answer", "text": "Non. L'application n'a ni compte, ni télémétrie, ni vérification de mise à jour, et n'établit aucune connexion réseau d'elle-même. Les images distantes des e-mails sont bloquées par défaut."}},
-    {"@type": "Question", "name": "Comment ouvrir mon archive Gmail ?", "acceptedAnswer": {"@type": "Answer", "text": "Exportez Gmail depuis takeout.google.com, décompressez l'archive et ouvrez avec Mbox Viewer le fichier .mbox qu'elle contient. Les libellés Gmail sont conservés et interrogeables avec label:, is: et in:."}},
-    {"@type": "Question", "name": "Gère-t-il les gros fichiers ?", "acceptedAnswer": {"@type": "Answer", "text": "Oui. Les exports Gmail Takeout de plusieurs Go sont indexés une seule fois, avec une barre de progression, et rouvrir une mbox déjà indexée est instantané."}},
-    {"@type": "Question", "name": "Quelles langues sont disponibles ?", "acceptedAnswer": {"@type": "Answer", "text": "Anglais et français. L'application suit la langue du système par défaut, et la langue se change dans les Paramètres."}},
-    {"@type": "Question", "name": "Un agent IA peut-il l'utiliser ?", "acceptedAnswer": {"@type": "Answer", "text": "Oui, depuis la version 0.4.0. Mbox Viewer inclut un serveur MCP local pour Claude Desktop, Claude Code, Cursor ou tout client MCP. Il est désactivé par défaut : activez-le dans Paramètres, Serveur MCP (agents IA) et cochez les boîtes que l'agent peut voir. Pour Claude Desktop, cliquez sur Exporter l'extension Claude Desktop (ou téléchargez le paquet .mcpb de votre plateforme sur la page des versions), double-cliquez sur le fichier et collez le jeton d'accès donné par Copier le jeton ; les autres clients prennent une configuration copiée depuis la même section. L'agent peut chercher et lire dans ces boîtes, et poser des tags ou classer des messages seulement si vous autorisez les modifications. Chaque appel est journalisé. Ce que l'agent lit part chez son fournisseur de modèle : ne partagez que ce que vous acceptez d'envoyer."}}
+    {"@type": "Question", "name": "Mbox Viewer est-il gratuit ?", "acceptedAnswer": {"@type": "Answer", "text": "Oui. Mbox Viewer est gratuit et son code est publié sous licence MIT. Il n'y a ni version payante, ni compte, ni publicité. Le code source est sur GitHub."}},
+    {"@type": "Question", "name": "Modifie-t-il mon fichier mbox ?", "acceptedAnswer": {"@type": "Answer", "text": "Non. Le fichier mbox est ouvert en lecture seule et n'est jamais modifié. L'index de recherche, les tags et les dossiers virtuels sont stockés à part. Si le fichier change, l'application propose de le réindexer."}},
+    {"@type": "Question", "name": "Où sont stockées mes données ?", "acceptedAnswer": {"@type": "Answer", "text": "Vos données restent sur votre ordinateur. Mbox Viewer les range dans ~/Library/Application Support/com.mboxviewer.viewer/ sur macOS et dans %LOCALAPPDATA%\\com.mboxviewer.viewer\\ sur Windows. Les tags et les dossiers sont dans le sous-dossier annotations. Sauvegardez-le s'ils comptent pour vous, car les index se reconstruisent mais pas les annotations."}},
+    {"@type": "Question", "name": "Envoie-t-il quelque chose sur Internet ?", "acceptedAnswer": {"@type": "Answer", "text": "Non. L'application n'a ni compte, ni télémétrie, ni vérification de mise à jour, et n'établit aucune connexion réseau d'elle-même. Les images distantes des e-mails restent bloquées sauf si vous choisissez de les afficher, et les liens ne s'ouvrent dans votre navigateur que si vous cliquez dessus."}},
+    {"@type": "Question", "name": "Comment ouvrir mon archive Gmail ?", "acceptedAnswer": {"@type": "Answer", "text": "Exportez votre courrier avec Google Takeout, puis ouvrez le fichier .mbox obtenu. Rendez-vous sur takeout.google.com, sélectionnez uniquement Gmail et lancez l'export. Décompressez l'archive téléchargée, qui contient un seul fichier .mbox (par exemple All mail Including Spam and Trash.mbox), et ouvrez ce fichier avec Mbox Viewer. Les libellés Gmail sont conservés et interrogeables avec label:, is: et in:."}},
+    {"@type": "Question", "name": "Gère-t-il les gros fichiers ?", "acceptedAnswer": {"@type": "Answer", "text": "Oui. Mbox Viewer indexe une seule fois les exports Gmail Takeout de plusieurs Go et affiche une barre de progression que vous pouvez annuler. L'index est conservé, donc rouvrir un fichier mbox déjà indexé est instantané."}},
+    {"@type": "Question", "name": "Quelles langues sont disponibles ?", "acceptedAnswer": {"@type": "Answer", "text": "Mbox Viewer est disponible en anglais et en français. L'application suit la langue du système par défaut. Si vous choisissez English ou Français dans les Paramètres, le changement s'applique aussitôt à toute l'interface et touche aussi les menus et les boîtes de dialogue."}},
+    {"@type": "Question", "name": "Un agent IA peut-il l'utiliser ?", "acceptedAnswer": {"@type": "Answer", "text": "Oui. Depuis la version 0.4.0, Mbox Viewer inclut un serveur MCP local pour Claude Desktop, Claude Code, Cursor ou tout client MCP. Il est désactivé par défaut. Activez-le dans la section Serveur MCP (agents IA) des Paramètres et cochez les boîtes que l'agent peut voir. Pour Claude Desktop, cliquez sur Exporter l'extension Claude Desktop (ou téléchargez le paquet .mcpb de votre plateforme sur la page des versions), double-cliquez sur le fichier et collez le jeton d'accès donné par Copier le jeton. Les autres clients utilisent une configuration copiée depuis la même section. L'agent peut chercher et lire dans ces boîtes, et poser des tags ou classer des messages seulement si vous autorisez les modifications. Chaque appel est journalisé. Ce que l'agent lit part chez son fournisseur de modèle : ne partagez que ce que vous acceptez d'envoyer."}}
   ]
 }
 </script>
@@ -86,6 +93,7 @@
       <a class="hide-sm" href="#agent">Agents IA</a>
       <a class="hide-sm" href="#install">Installation</a>
       <a class="hide-sm" href="#faq">FAQ</a>
+      <a href="docs/">Documentation</a>
       <a href="../" hreflang="en" lang="en">English</a>
       <a href="https://github.com/baptgb/mbox-viewer">GitHub</a>
     </nav>
@@ -96,7 +104,7 @@
   <section class="hero" aria-labelledby="title">
     <div class="wrap">
       <h1 id="title">Ouvrez, cherchez et triez vos fichiers mbox.</h1>
-      <p class="lede">Mbox Viewer fait une seule chose, et la fait bien&nbsp;: transformer une archive de mails en quelque chose que vous pouvez vraiment fouiller, directement sur votre Mac ou votre PC. Gratuit, open source, sans compte, sans cloud, rien à configurer.</p>
+      <p class="lede">Mbox Viewer est une application de bureau gratuite et open source pour macOS et Windows. Elle ouvre, fouille et trie les fichiers mbox exportés de Google Takeout, de Thunderbird ou d'Apple Mail. Elle indexe chaque fichier une seule fois, ne demande aucun compte et garde votre courrier sur votre ordinateur.</p>
       <div class="downloads">
         <a class="btn btn-primary" id="dl-mac" href="https://github.com/baptgb/mbox-viewer/releases/latest">
           Télécharger pour macOS
@@ -107,7 +115,7 @@
           <small>.exe, Windows 10 et 11 (x64)</small>
         </a>
       </div>
-      <p class="release-note">Version <span id="version" data-version>0.4.1</span>, licence MIT. <a href="https://github.com/baptgb/mbox-viewer/releases">Toutes les versions et sommes de contrôle</a></p>
+      <p class="release-note">La version <span id="version" data-version>0.4.1</span> est distribuée sous licence MIT. <a href="https://github.com/baptgb/mbox-viewer/releases">Toutes les versions et sommes de contrôle</a></p>
     </div>
   </section>
 
@@ -115,24 +123,24 @@
     <div class="wrap">
       <figure class="shot-main">
         <img src="../screenshots/main.png" width="2560" height="1640" fetchpriority="high"
-             alt="Fenêtre de Mbox Viewer : libellés Gmail, tags et dossiers dans la barre latérale, liste des messages au centre et message ouvert à droite">
-        <figcaption>Libellés, tags et dossiers dans la barre latérale, le message ouvert à droite.</figcaption>
+             alt="Fenêtre de Mbox Viewer avec les libellés Gmail, les tags et les dossiers dans la barre latérale, la liste des messages au centre et un message ouvert à droite">
+        <figcaption>La barre latérale liste les libellés Gmail, les tags et les dossiers. Le message sélectionné s'ouvre à droite.</figcaption>
       </figure>
       <div class="shots">
         <figure>
           <img src="../screenshots/search.png" width="2560" height="1640" loading="lazy" decoding="async"
-               alt="Recherche from:olivia mockups has:attachment qui renvoie un résultat, mots trouvés surlignés">
-          <figcaption>Opérateurs à la Gmail, résultats surlignés.</figcaption>
+               alt="Recherche from:olivia mockups has:attachment qui renvoie un résultat dont les mots trouvés sont surlignés">
+          <figcaption>Les opérateurs fonctionnent comme dans Gmail et les mots trouvés sont surlignés dans les résultats.</figcaption>
         </figure>
         <figure>
           <img src="../screenshots/tags-folders.png" width="2560" height="1640" loading="lazy" decoding="async"
                alt="Menu contextuel d'un message avec le sous-menu Tags ouvert, listant les tags Client Atlas et To review">
-          <figcaption>Tags et dossiers virtuels depuis le menu contextuel.</figcaption>
+          <figcaption>Un clic droit sur un message permet de lui poser un tag ou de l'ajouter à un dossier virtuel.</figcaption>
         </figure>
         <figure>
           <img src="../screenshots/dark.png" width="2560" height="1640" loading="lazy" decoding="async"
                alt="Mbox Viewer en thème sombre">
-          <figcaption>Suit le thème clair ou sombre du système.</figcaption>
+          <figcaption>L'application suit le thème clair ou sombre de votre système.</figcaption>
         </figure>
       </div>
     </div>
@@ -172,7 +180,7 @@
     <div class="wrap">
       <p class="eyebrow">Fonctions</p>
       <h2 id="features-title">Ce qu'il fait</h2>
-      <p class="section-intro">Les archives de messagerie finissent en fichiers mbox. Mbox Viewer en ouvre un comme une archive en lecture seule, l'indexe une fois, et vous permet de retrouver et classer les messages sans rien importer dans un logiciel de messagerie.</p>
+      <p class="section-intro">Mbox Viewer ouvre un fichier mbox en lecture seule et vous permet d'en retrouver et d'en classer les messages sans rien importer dans un logiciel de messagerie.</p>
 
       <div class="cards">
         <article class="card">
@@ -181,9 +189,9 @@
           <h3>Ouvrir des archives mbox</h3>
           <p>Ouvrez un fichier <code>.mbox</code> ou <code>.mbx</code> avec le bouton Ouvrir, par glisser-déposer ou d'un double-clic. Plusieurs boîtes peuvent être ouvertes en même temps.</p>
           <ul class="checks">
-            <li><strong>Gmail Takeout</strong>, libellés compris.</li>
-            <li>Dossiers <strong>Thunderbird</strong>, après avoir ajouté l'extension <code>.mbox</code> à une copie.</li>
-            <li>Exports <strong>Apple Mail</strong> (Boîte aux lettres, Exporter la boîte aux lettres).</li>
+            <li>Les exports <strong>Gmail Takeout</strong> gardent leurs libellés.</li>
+            <li>Les dossiers <strong>Thunderbird</strong> s'ouvrent une fois que vous avez ajouté l'extension <code>.mbox</code> à une copie.</li>
+            <li>Pour un export <strong>Apple Mail</strong>, copiez le fichier <code>mbox</code> hors du dossier exporté et ajoutez-lui l'extension <code>.mbox</code>.</li>
           </ul>
         </article>
         <article class="card">
@@ -194,7 +202,7 @@
           <ul class="checks">
             <li>Enregistrez tous les résultats d'une recherche dans un dossier en un clic.</li>
             <li>Affinez par glisser-déposer ou clic droit.</li>
-            <li>Tags et dossiers sont stockés à côté de l'index, pas dans la mbox, et survivent à une réindexation.</li>
+            <li>Les tags et les dossiers sont stockés à côté de l'index et non dans le fichier mbox. Ils survivent à une réindexation.</li>
           </ul>
         </article>
         <article class="card">
@@ -203,9 +211,8 @@
           <h3>Retrouver n'importe quel message</h3>
           <p>Cherchez dans toute l'archive d'un coup, avec les opérateurs que vous connaissez déjà dans Gmail.</p>
           <ul class="checks">
-            <li>Insensible aux accents et à la casse.</li>
-            <li>Extraits surlignés dans les résultats.</li>
-            <li>Un formulaire avancé qui écrit la syntaxe. <a href="#search">Voir les opérateurs</a></li>
+            <li>Un mot sans opérateur est cherché dans l'objet, l'expéditeur, les destinataires À et Cc, le corps du message et les noms des pièces jointes.</li>
+            <li>Le formulaire Recherche avancée écrit la syntaxe à votre place. <a href="#search">Voir les opérateurs</a></li>
           </ul>
         </article>
       </div>
@@ -216,8 +223,8 @@
     <div class="wrap search-feature">
       <div>
         <p class="eyebrow">Recherche</p>
-        <h2 id="search-title">Recherche instantanée, à la Gmail</h2>
-        <p>Recherche plein texte dans toute l'archive, insensible aux accents et à la casse (<code>reunion</code> trouve « Réunion »), avec extraits surlignés.</p>
+        <h2 id="search-title">Cherchez avec les opérateurs de Gmail</h2>
+        <p>La recherche porte sur le texte intégral de chaque message de l'archive. Elle ignore les accents et la casse&nbsp;: <code>reunion</code> trouve «&nbsp;Réunion&nbsp;». Chaque résultat affiche un extrait où les mots trouvés sont surlignés.</p>
         <p>Plusieurs termes sont tous requis. Utilisez <code>OR</code> pour une alternative, <code>-</code> pour exclure, des parenthèses pour grouper, des guillemets pour une phrase exacte et <code>mot*</code> pour un préfixe. Un formulaire de recherche avancée écrit la syntaxe pour vous.</p>
       </div>
       <div class="table-card">
@@ -250,15 +257,15 @@
 
       <div class="agent">
         <article class="card agent-card">
-          <h3>Prêt en une minute</h3>
+          <h3>Configurez Claude Desktop en trois étapes</h3>
           <ol class="agent-steps">
-            <li>Dans Mbox Viewer, ouvrez Paramètres, Serveur MCP (agents IA). Activez-le, cochez les boîtes à partager et cliquez sur <strong>Exporter l'extension Claude Desktop</strong>, ou téléchargez le paquet <code>.mcpb</code> de votre plateforme sur la <a href="https://github.com/baptgb/mbox-viewer/releases/latest">page des versions</a>.</li>
+            <li>Dans Mbox Viewer, ouvrez les Paramètres et allez à la section <strong>Serveur MCP (agents IA)</strong>. Activez le serveur, cochez les boîtes à partager et cliquez sur <strong>Exporter l'extension Claude Desktop</strong>, ou téléchargez le paquet <code>.mcpb</code> de votre plateforme sur la <a href="https://github.com/baptgb/mbox-viewer/releases/latest">page des versions</a>.</li>
             <li>Double-cliquez sur le fichier <code>.mcpb</code>&nbsp;: Claude Desktop affiche sa fenêtre d'installation. Cliquez sur Install.</li>
-            <li>Cliquez sur <strong>Copier le jeton</strong> dans Mbox Viewer et collez le jeton dans le formulaire de Claude Desktop. Aucun fichier à modifier.</li>
+            <li>Cliquez sur <strong>Copier le jeton</strong> dans Mbox Viewer et collez le jeton dans le formulaire de Claude Desktop. Vous n'avez aucun fichier à modifier.</li>
           </ol>
           <p class="agent-note">Les paquets des versions s'appellent <code>Mbox Viewer_&lt;version&gt;_macos.mcpb</code> et <code>Mbox Viewer_&lt;version&gt;_windows.mcpb</code>&nbsp;: prenez celui qui correspond à la version installée.</p>
           <p class="snippet-label">Autre méthode&nbsp;: le fichier de configuration de Claude Desktop</p>
-          <p class="snippet-hint">Settings, Desktop App, Extensions, Manage, Local MCP Server, Edit Config. Ajoutez <code>mcpServers</code> comme clé de premier niveau, à côté des clés déjà présentes dans le fichier (Copier pour Claude Desktop renseigne le chemin et le jeton), puis quittez complètement Claude et rouvrez-le.</p>
+          <p class="snippet-hint">Dans Claude Desktop, ouvrez Settings › Desktop App › Extensions › Manage › Local MCP Server › Edit Config. Ajoutez <code>mcpServers</code> comme clé de premier niveau, à côté des clés déjà présentes dans le fichier (Copier pour Claude Desktop renseigne le chemin et le jeton), puis quittez complètement Claude et rouvrez-le.</p>
           <pre tabindex="0" aria-label="Configuration Claude Desktop"><code>{
   "mcpServers": {
     "mbox-viewer": {
@@ -270,7 +277,7 @@
 }</code></pre>
           <p class="snippet-label">Claude Code (Copier pour Claude Code)</p>
           <pre tabindex="0" aria-label="Commande Claude Code"><code>claude mcp add --scope user mbox-viewer -e MBOX_VIEWER_MCP_TOKEN=&lt;jeton&gt; -- '&lt;chemin de mbox-viewer&gt;' --mcp</code></pre>
-          <p class="agent-note">Cursor&nbsp;: le même JSON dans <code>~/.cursor/mcp.json</code>. Emplacement des fichiers de configuration, chemins Windows et dépannage&nbsp;: <a href="https://github.com/baptgb/mbox-viewer#use-it-from-an-ai-agent-mcp" hreflang="en">guide complet dans le README</a> (en anglais).</p>
+          <p class="agent-note">Cursor lit le même JSON dans <code>~/.cursor/mcp.json</code>. Le guide <a href="docs/mcp/other-clients.html">Configurer Cursor et les autres clients</a> indique l'emplacement des fichiers de configuration et les chemins Windows. La page <a href="docs/troubleshooting/mcp.html">Problèmes avec le serveur MCP</a> détaille le dépannage.</p>
         </article>
 
         <article class="card tools-card">
@@ -303,18 +310,18 @@
               <li><code>save_attachment</code></li>
             </ul>
           </div>
-          <p class="agent-note">Des réponses compactes&nbsp;: au plus 50 résultats par page (20 par défaut), 20&nbsp;000 caractères par message, 50 messages par fil, jamais de HTML brut ni le contenu des pièces jointes.</p>
+          <p class="agent-note">Une recherche renvoie au plus 50 résultats par page (20 par défaut), un message est coupé à 20&nbsp;000 caractères et un fil renvoie au plus 50 messages. Le serveur ne transmet jamais à l'agent de HTML brut ni le contenu des pièces jointes.</p>
         </article>
       </div>
 
       <h3 class="agent-sub">Modèle de sécurité</h3>
       <ul class="checks agent-security">
-        <li><strong>Consentement explicite.</strong> Désactivé par défaut, uniquement les boîtes cochées, en lecture seule sauf si vous autorisez les modifications. Le désactiver prend effet au prochain appel de l'agent.</li>
-        <li><strong>Une clé révocable, pas un mot de passe.</strong> Le jeton est stocké en clair dans la configuration de votre client et prouve seulement que vous l'avez copié depuis l'application. Régénérez-le pour couper tous les clients.</li>
-        <li><strong>Chaque appel journalisé.</strong> <code>mcp-audit.jsonl</code> enregistre chaque appel, sans le contenu des messages. Tout programme lancé sous votre compte pourrait le modifier.</li>
+        <li><strong>Consentement explicite.</strong> Le serveur est désactivé par défaut, ne voit que les boîtes cochées et reste en lecture seule sauf si vous autorisez les modifications. Le désactiver prend effet au prochain appel de l'agent.</li>
+        <li><strong>Le jeton est une clé révocable.</strong> Ce n'est pas un mot de passe&nbsp;: il est stocké en clair dans la configuration de votre client et prouve seulement que vous l'avez copié depuis l'application. Régénérez-le pour couper tous les clients.</li>
+        <li><strong>Chaque appel est journalisé.</strong> <code>mcp-audit.jsonl</code> enregistre chaque appel mais pas le contenu des messages. Tout programme lancé sous votre compte pourrait le modifier.</li>
         <li><strong>Attention à l'injection de prompt.</strong> Un e-mail peut contenir des instructions destinées à l'agent. Laissez modifications et export désactivés si vous n'en avez pas besoin.</li>
         <li><strong>Votre fournisseur de modèle voit ce que l'agent lit.</strong> Le serveur lui-même n'envoie rien sur Internet&nbsp;: vous choisissez quoi partager et quoi demander.</li>
-        <li><strong>Pas un bouclier contre les logiciels malveillants.</strong> Il évite une exposition accidentelle. Un programme qui tourne déjà sous votre compte peut lire vos fichiers de toute façon.</li>
+        <li><strong>Ce n'est pas un bouclier contre les logiciels malveillants.</strong> Les réglages de consentement évitent une exposition accidentelle. Un programme qui tourne déjà sous votre compte peut lire vos fichiers de toute façon.</li>
       </ul>
     </div>
   </section>
@@ -327,12 +334,12 @@
         <li>
           <span class="band-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="11" rx="1.5"/><path d="M2 19h20"/></svg></span>
           <h3>Uniquement en local</h3>
-          <p>Pas de compte, pas de télémétrie, pas de vérification de mise à jour, aucune connexion réseau de sa part.</p>
+          <p>L'application ne demande aucun compte, n'envoie aucune télémétrie, ne vérifie pas les mises à jour et n'établit aucune connexion réseau d'elle-même.</p>
         </li>
         <li>
           <span class="band-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m3 16 5-5 4 4 2-2"/><path d="m3 3 18 18"/></svg></span>
           <h3>Images distantes bloquées</h3>
-          <p>Bloquées par défaut : les pixels espions restent muets.</p>
+          <p>Les images distantes restent bloquées tant que vous ne choisissez pas de les afficher. Les pixels espions ne se chargent donc pas.</p>
         </li>
         <li>
           <span class="band-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4 6v6c0 4.5 3.4 7.8 8 9 4.6-1.2 8-4.5 8-9V6z"/><path d="m9 12 2 2 4-4"/></svg></span>
@@ -349,7 +356,7 @@
       <h2 id="install-title">Installation</h2>
       <div class="callout" role="note">
         <span class="callout-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.9 2.4 17.5A2 2 0 0 0 4.1 20.5h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4.5"/><path d="M12 17h.01"/></svg></span>
-        <p><strong>Attention&nbsp;:</strong> ces builds ne sont pas signés avec un identifiant Apple Developer ni un certificat Windows : les deux systèmes affichent un avertissement à la première ouverture de l'application.</p>
+        <p><strong>Attention&nbsp;:</strong> ces versions ne sont pas signées avec un identifiant Apple Developer ni un certificat Windows. Les deux systèmes affichent un avertissement à la première ouverture de l'application.</p>
       </div>
       <div class="install">
         <article class="card install-card">
@@ -357,19 +364,19 @@
           <p class="install-meta">image disque <code>.dmg</code>, macOS 10.15 ou plus récent</p>
           <ol>
             <li>Ouvrez <code>Mbox Viewer_&lt;version&gt;_universal.dmg</code> et glissez Mbox Viewer dans Applications.</li>
-            <li>Gatekeeper bloque le premier lancement. Dans le Terminal, lancez :
+            <li>Gatekeeper bloque le premier lancement. Dans le Terminal, lancez&nbsp;:
               <pre><code>xattr -cr "/Applications/Mbox Viewer.app"</code></pre>
-              Cela corrige aussi le message indiquant que l'application « est endommagée ». Sinon, faites Contrôle-clic sur l'application puis Ouvrir (macOS 14 et antérieur), ou passez par Réglages Système, Confidentialité et sécurité, Ouvrir quand même (macOS 15 et plus récent).</li>
+              Cela corrige aussi le message indiquant que l'application «&nbsp;est endommagée&nbsp;». Sinon, faites Contrôle-clic sur l'application puis Ouvrir (macOS 14 et antérieur), ou ouvrez Réglages Système › Confidentialité et sécurité et cliquez sur Ouvrir quand même (macOS 15 et plus récent).</li>
           </ol>
         </article>
         <article class="card install-card">
           <h3>Windows</h3>
           <p class="install-meta">installateur <code>.exe</code>, Windows 10 et 11 (x64)</p>
           <ol>
-            <li>Lancez <code>Mbox Viewer_&lt;version&gt;_x64-setup.exe</code>. Il s'installe pour l'utilisateur courant, sans droits d'administrateur.</li>
-            <li>SmartScreen affiche « Windows a protégé votre ordinateur ». Cliquez sur :
+            <li>Lancez <code>Mbox Viewer_&lt;version&gt;_x64-setup.exe</code>. Il s'installe pour l'utilisateur courant et ne demande pas de droits d'administrateur.</li>
+            <li>SmartScreen affiche «&nbsp;Windows a protégé votre ordinateur&nbsp;». Cliquez sur&nbsp;:
               <pre class="clicks"><code>Informations complémentaires &gt; Exécuter quand même</code></pre></li>
-            <li>Si le runtime WebView2 manque (il est déjà présent sur Windows 11 et la plupart des Windows 10), l'installateur le télécharge, ce qui demande une connexion Internet.</li>
+            <li>Si le moteur WebView2 manque (il est déjà présent sur Windows 11 et la plupart des Windows 10), l'installateur le télécharge, ce qui demande une connexion Internet.</li>
           </ol>
         </article>
       </div>
@@ -383,7 +390,7 @@
       <div class="faq">
         <details open>
           <summary>Mbox Viewer est-il gratuit&nbsp;?</summary>
-          <p>Oui. Il est gratuit et open source, sous licence MIT. Pas de version payante, pas de compte, pas de publicité. Le code source est sur <a href="https://github.com/baptgb/mbox-viewer">GitHub</a>.</p>
+          <p>Oui. Mbox Viewer est gratuit et son code est publié sous licence MIT. Il n'y a ni version payante, ni compte, ni publicité. Le code source est sur <a href="https://github.com/baptgb/mbox-viewer">GitHub</a>.</p>
         </details>
         <details>
           <summary>Modifie-t-il mon fichier mbox&nbsp;?</summary>
@@ -391,7 +398,7 @@
         </details>
         <details>
           <summary>Où sont stockées mes données&nbsp;?</summary>
-          <p>Uniquement sur votre ordinateur : dans <code>~/Library/Application Support/com.mboxviewer.viewer/</code> sur macOS et dans <code>%LOCALAPPDATA%\com.mboxviewer.viewer\</code> sur Windows. Les tags et dossiers sont dans le sous-dossier <code>annotations</code> ; sauvegardez-le s'ils comptent pour vous, car les index se reconstruisent mais pas les annotations.</p>
+          <p>Vos données restent sur votre ordinateur. Mbox Viewer les range dans <code>~/Library/Application Support/com.mboxviewer.viewer/</code> sur macOS et dans <code>%LOCALAPPDATA%\com.mboxviewer.viewer\</code> sur Windows. Les tags et les dossiers sont dans le sous-dossier <code>annotations</code>. Sauvegardez-le s'ils comptent pour vous, car les index se reconstruisent mais pas les annotations.</p>
         </details>
         <details>
           <summary>Envoie-t-il quelque chose sur Internet&nbsp;?</summary>
@@ -399,21 +406,36 @@
         </details>
         <details>
           <summary>Comment ouvrir mon archive Gmail&nbsp;?</summary>
-          <p>Rendez-vous sur <a href="https://takeout.google.com">takeout.google.com</a>, sélectionnez uniquement Gmail et lancez l'export. Décompressez l'archive téléchargée : elle contient un fichier <code>.mbox</code>, par exemple <code>All mail Including Spam and Trash.mbox</code>. Ouvrez-le avec Mbox Viewer. Les libellés Gmail sont conservés et interrogeables avec <code>label:</code>, <code>is:</code> et <code>in:</code>.</p>
+          <p>Exportez votre courrier avec Google Takeout, puis ouvrez le fichier <code>.mbox</code> obtenu. Rendez-vous sur <a href="https://takeout.google.com">takeout.google.com</a>, sélectionnez uniquement Gmail et lancez l'export. Décompressez l'archive téléchargée, qui contient un seul fichier <code>.mbox</code> (par exemple <code>All mail Including Spam and Trash.mbox</code>), et ouvrez ce fichier avec Mbox Viewer. Les libellés Gmail sont conservés et interrogeables avec <code>label:</code>, <code>is:</code> et <code>in:</code>.</p>
         </details>
         <details>
           <summary>Gère-t-il les gros fichiers&nbsp;?</summary>
-          <p>Oui. Les exports Gmail Takeout de plusieurs Go sont indexés une seule fois, avec une barre de progression annulable. L'index est conservé : rouvrir une mbox déjà indexée est instantané.</p>
+          <p>Oui. Mbox Viewer indexe une seule fois les exports Gmail Takeout de plusieurs Go et affiche une barre de progression que vous pouvez annuler. L'index est conservé, donc rouvrir un fichier mbox déjà indexé est instantané.</p>
         </details>
         <details>
           <summary>Quelles langues sont disponibles&nbsp;?</summary>
-          <p>Anglais et français. L'application suit la langue du système par défaut ; choisissez English ou Français dans les Paramètres, le changement s'applique aussitôt, menus et boîtes de dialogue compris.</p>
+          <p>Mbox Viewer est disponible en anglais et en français. L'application suit la langue du système par défaut. Si vous choisissez English ou Français dans les Paramètres, le changement s'applique aussitôt à toute l'interface et touche aussi les menus et les boîtes de dialogue.</p>
         </details>
         <details>
           <summary>Un agent IA peut-il l'utiliser&nbsp;?</summary>
-          <p>Oui, depuis la version 0.4.0. Mbox Viewer inclut un serveur MCP local pour Claude Desktop, Claude Code, Cursor ou tout client MCP. Il est désactivé par défaut&nbsp;: activez-le dans Paramètres, Serveur MCP (agents IA) et cochez les boîtes que l'agent peut voir. Pour Claude Desktop, cliquez sur Exporter l'extension Claude Desktop (ou téléchargez le paquet .mcpb de votre plateforme sur la page des versions), double-cliquez sur le fichier et collez le jeton d'accès donné par Copier le jeton&nbsp;; les autres clients prennent une configuration copiée depuis la même section. L'agent peut chercher et lire dans ces boîtes, et poser des tags ou classer des messages seulement si vous autorisez les modifications. Chaque appel est journalisé. Ce que l'agent lit part chez son fournisseur de modèle&nbsp;: ne partagez que ce que vous acceptez d'envoyer. <a href="#agent">Comment le configurer</a></p>
+          <p>Oui. Depuis la version 0.4.0, Mbox Viewer inclut un serveur MCP local pour Claude Desktop, Claude Code, Cursor ou tout client MCP. Il est désactivé par défaut. Activez-le dans la section Serveur MCP (agents IA) des Paramètres et cochez les boîtes que l'agent peut voir. Pour Claude Desktop, cliquez sur Exporter l'extension Claude Desktop (ou téléchargez le paquet .mcpb de votre plateforme sur la page des versions), double-cliquez sur le fichier et collez le jeton d'accès donné par Copier le jeton. Les autres clients utilisent une configuration copiée depuis la même section. L'agent peut chercher et lire dans ces boîtes, et poser des tags ou classer des messages seulement si vous autorisez les modifications. Chaque appel est journalisé. Ce que l'agent lit part chez son fournisseur de modèle&nbsp;: ne partagez que ce que vous acceptez d'envoyer. <a href="#agent">Comment le configurer</a></p>
         </details>
       </div>
+    </div>
+  </section>
+
+  <section class="block" id="docs" aria-labelledby="docs-title">
+    <div class="wrap">
+      <p class="eyebrow">Documentation</p>
+      <h2 id="docs-title">Guides et réponses</h2>
+      <p class="section-intro">La documentation explique chaque tâche pas à pas, et chaque page se termine par les réponses aux questions les plus fréquentes. <a href="docs/">Parcourir la documentation</a></p>
+      <ul class="doc-cards">
+        <li><a href="docs/getting-started/install-macos.html">Installer sur macOS</a><p>Installez le <code>.dmg</code>, puis passez l'avertissement de Gatekeeper au premier lancement.</p></li>
+        <li><a href="docs/search/operators.html">Référence des opérateurs</a><p>Chaque opérateur de recherche est présenté avec un exemple et les règles qui régissent OR, le signe moins et les parenthèses.</p></li>
+        <li><a href="docs/sort-and-classify/tags.html">Tags</a><p>Créez un tag avec l'une des 16 couleurs et posez-le depuis le menu contextuel.</p></li>
+        <li><a href="docs/mcp/claude-desktop.html">Configurer Claude Desktop</a><p>Exportez l'extension <code>.mcpb</code>, installez-la d'un double-clic et collez le jeton.</p></li>
+        <li><a href="docs/troubleshooting/app-does-not-open.html">L'application ne s'ouvre pas</a><p>Passez l'avertissement de Gatekeeper ou de SmartScreen qui bloque le premier lancement.</p></li>
+      </ul>
     </div>
   </section>
 </main>
@@ -427,7 +449,7 @@
       <li><a href="https://github.com/baptgb/mbox-viewer/blob/main/LICENSE">Licence MIT</a></li>
       <li><a href="../" hreflang="en" lang="en">English version</a></li>
     </ul>
-    <p>Mbox Viewer <span data-version>0.4.1</span>, gratuit et open source.</p>
+    <p>Mbox Viewer <span data-version>0.4.1</span> est gratuit et open source.</p>
   </div>
 </footer>
 <script src="../main.js" defer></script>

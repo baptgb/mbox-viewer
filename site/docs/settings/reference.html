@@ -1,0 +1,695 @@
+<!doctype html>
+<html lang="en" class="no-js">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Settings reference | Mbox Viewer</title>
+<meta name="description" content="The Settings dialog has three sections. This page gives the label and default value of each option, the fields of settings.json and where they are stored.">
+<link rel="canonical" href="https://baptgb.github.io/mbox-viewer/docs/settings/reference.html">
+<link rel="alternate" hreflang="en" href="https://baptgb.github.io/mbox-viewer/docs/settings/reference.html">
+<link rel="alternate" hreflang="fr" href="https://baptgb.github.io/mbox-viewer/fr/docs/settings/reference.html">
+<link rel="alternate" hreflang="x-default" href="https://baptgb.github.io/mbox-viewer/docs/settings/reference.html">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Mbox Viewer">
+<meta property="og:title" content="Settings reference">
+<meta property="og:description" content="The Settings dialog has three sections. This page gives the label and default value of each option, the fields of settings.json and where they are stored.">
+<meta property="og:url" content="https://baptgb.github.io/mbox-viewer/docs/settings/reference.html">
+<meta property="og:image" content="https://baptgb.github.io/mbox-viewer/docs/img/settings-mcp.png">
+<meta property="og:image:width" content="2560">
+<meta property="og:image:height" content="1640">
+<meta property="og:image:alt" content="MCP server (AI agents) section of the Settings dialog with Enable the MCP server ticked, the All mail mailbox ticked and the Export the Claude Desktop extension button">
+<meta property="og:locale" content="en_US">
+<meta property="og:locale:alternate" content="fr_FR">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Settings reference">
+<meta name="twitter:description" content="The Settings dialog has three sections. This page gives the label and default value of each option, the fields of settings.json and where they are stored.">
+<meta name="twitter:image" content="https://baptgb.github.io/mbox-viewer/docs/img/settings-mcp.png">
+<meta name="twitter:image:alt" content="MCP server (AI agents) section of the Settings dialog with Enable the MCP server ticked, the All mail mailbox ticked and the Export the Claude Desktop extension button">
+<meta name="theme-color" content="#f4f7fb" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0c1322" media="(prefers-color-scheme: dark)">
+<link rel="icon" type="image/png" href="../../favicon.png">
+<link rel="apple-touch-icon" href="../../apple-touch-icon.png">
+<link rel="stylesheet" href="../../style.css">
+<script>document.documentElement.className = "js";</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "Settings reference",
+  "description": "The Settings dialog has three sections. This page gives the label and default value of each option, the fields of settings.json and where they are stored.",
+  "inLanguage": "en",
+  "datePublished": "2026-12-02",
+  "dateModified": "2026-12-02",
+  "url": "https://baptgb.github.io/mbox-viewer/docs/settings/reference.html",
+  "mainEntityOfPage": "https://baptgb.github.io/mbox-viewer/docs/settings/reference.html",
+  "image": "https://baptgb.github.io/mbox-viewer/docs/img/settings-mcp.png",
+  "author": {
+    "@type": "Organization",
+    "name": "Mbox Viewer",
+    "url": "https://baptgb.github.io/mbox-viewer/"
+  },
+  "publisher": {
+    "@type": "Organization",
+    "name": "Mbox Viewer",
+    "url": "https://baptgb.github.io/mbox-viewer/"
+  },
+  "isPartOf": {
+    "@type": "WebSite",
+    "name": "Mbox Viewer",
+    "url": "https://baptgb.github.io/mbox-viewer/"
+  },
+  "about": {
+    "@type": "SoftwareApplication",
+    "name": "Mbox Viewer",
+    "operatingSystem": "macOS, Windows",
+    "applicationCategory": "UtilitiesApplication"
+  }
+}
+</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  "itemListElement": [
+    {
+      "@type": "ListItem",
+      "position": 1,
+      "name": "Home",
+      "item": "https://baptgb.github.io/mbox-viewer/"
+    },
+    {
+      "@type": "ListItem",
+      "position": 2,
+      "name": "Documentation",
+      "item": "https://baptgb.github.io/mbox-viewer/docs/"
+    },
+    {
+      "@type": "ListItem",
+      "position": 3,
+      "name": "Settings reference",
+      "item": "https://baptgb.github.io/mbox-viewer/docs/settings/reference.html"
+    }
+  ]
+}
+</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "inLanguage": "en",
+  "mainEntity": [
+    {
+      "@type": "Question",
+      "name": "Where is settings.json on macOS?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "It is at ~/Library/Application Support/com.mboxviewer.viewer/settings.json. The file is readable and writable by your account only, because it holds the MCP access token."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Where is settings.json on Windows?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "It is at %LOCALAPPDATA%\\com.mboxviewer.viewer\\settings.json. That folder also holds the mailbox registry, the indexes and the tags and folders."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "What happens if settings.json is corrupt?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Mbox Viewer starts with the default settings and writes a warning in its log. The MCP server stays off in that case, so a damaged file never opens access to your mail."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "How do I reset every setting to its default?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Quit Mbox Viewer and delete settings.json, then open the app again. The MCP server loses its token this way, so every client you connected needs the new token afterwards."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Is the MCP server on by default?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "No. Enable the MCP server is unticked on a new installation. No mailbox is shared, changes to tags and folders are refused and no export directory is set."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Does turning the MCP server off delete the token?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "No. Unticking Enable the MCP server keeps the token, so your clients work again as soon as you tick it. The token changes only when you click Regenerate token…."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Why does the app refuse the export directory I chose?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "The folder is in a protected location. Mbox Viewer refuses the disk root, your home folder, hidden folders under it, startup folders and the folders of the app itself."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Are tags and virtual folders part of the settings?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "No. Tags and virtual folders are stored per mailbox in the annotations folder next to settings.json. Resetting the settings leaves them untouched."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Does Mbox Viewer sync settings between computers?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "No. Mbox Viewer has no account and makes no network connection of its own. To reuse your settings on another computer, copy settings.json while the app is closed on both."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Which settings take effect without a restart?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "All of them take effect in Mbox Viewer at once. An MCP client picks up policy changes on its next request, but it needs a restart after the first setup or a token change."
+      }
+    }
+  ]
+}
+</script>
+</head>
+<body class="docs">
+<!-- Generated by scripts/build-docs.cjs from site-src/docs/en/settings/reference.md. Edit the source, then run npm run docs:build. -->
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="site-header">
+  <div class="wrap">
+    <a class="brand" href="../../" aria-label="Mbox Viewer home">
+      <img src="../../favicon.png" width="32" height="32" alt="">
+      <span>Mbox Viewer</span>
+    </a>
+    <nav class="site-nav" aria-label="Main">
+      <a class="hide-sm" href="../../#features">Features</a>
+      <a class="hide-sm" href="../../#agent">AI agents</a>
+      <a class="hide-sm" href="../../#install">Install</a>
+      <a class="hide-sm" href="../../#faq">FAQ</a>
+      <a class="is-current" href="../../docs/">Docs</a>
+      <a href="../../fr/docs/settings/reference.html" hreflang="fr" lang="fr">Français</a>
+      <a href="https://github.com/baptgb/mbox-viewer">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<div class="wrap doc-layout">
+  <button type="button" class="doc-menu-btn" aria-expanded="false" aria-controls="doc-sidebar">
+    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+    <span>Documentation menu</span>
+  </button>
+  <nav class="doc-sidebar" id="doc-sidebar" aria-label="Documentation">
+    <p class="doc-nav-home"><a href="../../docs/">Documentation home</a></p>
+    <div class="doc-nav-section">
+      <p class="doc-nav-title" id="nav-getting-started">Getting started</p>
+      <ul aria-labelledby="nav-getting-started">
+        <li><a href="../../docs/getting-started/install-macos.html">Install Mbox Viewer on macOS</a></li>
+        <li><a href="../../docs/getting-started/install-windows.html">Install Mbox Viewer on Windows</a></li>
+        <li><a href="../../docs/getting-started/open-your-first-mbox.html">Open your first mbox</a></li>
+        <li><a href="../../docs/getting-started/export-from-gmail.html">Export your mail from Gmail with Takeout</a></li>
+        <li><a href="../../docs/getting-started/export-from-thunderbird.html">Export from Thunderbird</a></li>
+        <li><a href="../../docs/getting-started/export-from-apple-mail.html">Export from Apple Mail</a></li>
+        <li><a href="../../docs/getting-started/where-your-data-lives.html">Where your data lives</a></li>
+      </ul>
+    </div>
+    <div class="doc-nav-section">
+      <p class="doc-nav-title" id="nav-search">Search</p>
+      <ul aria-labelledby="nav-search">
+        <li><a href="../../docs/search/search-basics.html">Search basics</a></li>
+        <li><a href="../../docs/search/operators.html">Operators reference</a></li>
+        <li><a href="../../docs/search/dates-sizes-attachments.html">Dates, sizes and attachments</a></li>
+        <li><a href="../../docs/search/labels.html">Gmail labels and system labels</a></li>
+        <li><a href="../../docs/search/save-a-search-as-a-folder.html">Save a search as a folder</a></li>
+      </ul>
+    </div>
+    <div class="doc-nav-section">
+      <p class="doc-nav-title" id="nav-sort-and-classify">Sort and classify</p>
+      <ul aria-labelledby="nav-sort-and-classify">
+        <li><a href="../../docs/sort-and-classify/tags.html">Tag messages</a></li>
+        <li><a href="../../docs/sort-and-classify/virtual-folders.html">Virtual folders</a></li>
+        <li><a href="../../docs/sort-and-classify/multiple-selection.html">Select several messages and drag and drop</a></li>
+        <li><a href="../../docs/sort-and-classify/keyboard-shortcuts.html">Keyboard shortcuts</a></li>
+      </ul>
+    </div>
+    <div class="doc-nav-section">
+      <p class="doc-nav-title" id="nav-reading">Reading</p>
+      <ul aria-labelledby="nav-reading">
+        <li><a href="../../docs/reading/reading-pane.html">The reading pane</a></li>
+        <li><a href="../../docs/reading/attachments.html">Open and save attachments</a></li>
+        <li><a href="../../docs/reading/threads.html">Conversations and threads</a></li>
+        <li><a href="../../docs/reading/addresses-and-links.html">Copy addresses and open links</a></li>
+      </ul>
+    </div>
+    <div class="doc-nav-section">
+      <p class="doc-nav-title" id="nav-mcp">AI agents (MCP)</p>
+      <ul aria-labelledby="nav-mcp">
+        <li><a href="../../docs/mcp/overview.html">What the MCP server does</a></li>
+        <li><a href="../../docs/mcp/claude-desktop.html">Set up Claude Desktop</a></li>
+        <li><a href="../../docs/mcp/claude-code.html">Set up Claude Code</a></li>
+        <li><a href="../../docs/mcp/other-clients.html">Set up Cursor and other clients</a></li>
+        <li><a href="../../docs/mcp/permissions.html">Permissions and the security model</a></li>
+        <li><a href="../../docs/mcp/tools.html">Tools reference</a></li>
+        <li><a href="../../docs/mcp/audit-log.html">Audit log</a></li>
+      </ul>
+    </div>
+    <div class="doc-nav-section">
+      <p class="doc-nav-title" id="nav-settings">Settings</p>
+      <ul aria-labelledby="nav-settings">
+        <li><a href="../../docs/settings/language.html">Language and preferences</a></li>
+        <li><a href="../../docs/settings/reference.html" aria-current="page">Settings reference</a></li>
+      </ul>
+    </div>
+    <div class="doc-nav-section">
+      <p class="doc-nav-title" id="nav-troubleshooting">Troubleshooting</p>
+      <ul aria-labelledby="nav-troubleshooting">
+        <li><a href="../../docs/troubleshooting/app-does-not-open.html">The app does not open</a></li>
+        <li><a href="../../docs/troubleshooting/indexing.html">Indexing problems</a></li>
+        <li><a href="../../docs/troubleshooting/search-finds-nothing.html">Search finds nothing</a></li>
+        <li><a href="../../docs/troubleshooting/mcp.html">MCP problems</a></li>
+        <li><a href="../../docs/troubleshooting/report-a-problem.html">Report a problem</a></li>
+      </ul>
+    </div>
+    <div class="doc-nav-section">
+      <p class="doc-nav-title" id="nav-about">About</p>
+      <ul aria-labelledby="nav-about">
+        <li><a href="../../docs/about/privacy.html">Privacy and offline use</a></li>
+        <li><a href="../../docs/about/limits.html">Limits and known issues</a></li>
+        <li><a href="../../docs/about/changelog.html">Changelog and releases</a></li>
+        <li><a href="../../docs/about/build-from-source.html">Build from source</a></li>
+      </ul>
+    </div>
+  </nav>
+  <main id="main" class="doc-main">
+    <nav class="breadcrumbs" aria-label="Breadcrumb"><ol><li><a href="../../">Home</a></li><li><a href="../../docs/">Documentation</a></li><li><a href="../../docs/#settings">Settings</a></li><li aria-current="page">Settings reference</li></ol></nav>
+    <article class="doc-article">
+      <h1>Settings reference</h1>
+      <nav class="doc-toc" aria-labelledby="toc-title">
+        <p class="doc-toc-title" id="toc-title">On this page</p>
+        <ol><li><a href="#how-do-i-open-settings">How do I open Settings?</a></li><li><a href="#language-options">Language options</a></li><li><a href="#reading-options">Reading options</a></li><li><a href="#mcp-server-options">MCP server options</a></li><li><a href="#connect-a-client-buttons">Connect a client buttons</a></li><li><a href="#where-are-settings-stored">Where are settings stored?</a></li><li><a href="#what-does-settings-json-contain">What does settings.json contain?</a></li><li><a href="#which-folders-can-be-the-export-directory">Which folders can be the export directory?</a></li><li><a href="#what-else-does-the-app-remember">What else does the app remember?</a></li><li><a href="#how-do-i-reset-the-settings">How do I reset the settings?</a></li><li><a href="#faq">Frequently asked questions</a></li><li><a href="#related">Related pages</a></li></ol>
+      </nav>
+      <div class="doc-content">
+<p>This page lists every option of the Mbox Viewer <strong>Settings</strong> dialog with its exact label, its
+default value and its effect. The dialog has three sections, called <strong>Language</strong>, <strong>Reading</strong> and
+<strong>MCP server (AI agents)</strong>. The app saves each change as soon as you make it. The language and the
+MCP server options go into a file named <code>settings.json</code>, and the reading options stay in the
+local storage of the app window.</p>
+<h2 id="how-do-i-open-settings">How do I open Settings?</h2>
+<p>Click the gear button in the top bar. On macOS you can also choose <strong>Mbox Viewer › Preferences…</strong>
+or press <code>⌘,</code>. On Windows the menu item is <strong>File › Settings…</strong> and the shortcut is <code>Ctrl+,</code>. Press
+<code>Esc</code> to close the dialog.</p>
+<h2 id="language-options">Language options</h2>
+<div class="table-scroll doc-table" tabindex="0" role="region" aria-label="Option, Default, Effect">
+<table>
+<thead>
+<tr>
+<th>Option</th>
+<th>Default</th>
+<th>Effect</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>System default (…)</strong></td>
+<td>Selected</td>
+<td>Uses French when the system language starts with <code>fr</code>, and English otherwise. The parentheses show the language it resolves to.</td>
+</tr>
+<tr>
+<td><strong>English</strong></td>
+<td>Not selected</td>
+<td>Uses English in the interface and in the native menus and dialogs.</td>
+</tr>
+<tr>
+<td><strong>Français</strong></td>
+<td>Not selected</td>
+<td>Uses French in the interface and in the native menus and dialogs.</td>
+</tr>
+</tbody></table>
+</div>
+<p>The change applies at once to the whole app. <a href="../../docs/settings/language.html">Language and preferences</a>
+explains what the setting translates and what it leaves alone.</p>
+<h2 id="reading-options">Reading options</h2>
+<div class="table-scroll doc-table" tabindex="0" role="region" aria-label="Option, Default, Effect">
+<table>
+<thead>
+<tr>
+<th>Option</th>
+<th>Default</th>
+<th>Effect</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>Show the reading pane</strong></td>
+<td>Ticked</td>
+<td>Shows the message list and the reading pane side by side. When unticked, an opened message replaces the list.</td>
+</tr>
+<tr>
+<td><strong>Always show remote images</strong></td>
+<td>Unticked</td>
+<td>Loads images from the Internet in every HTML email. When unticked, the app blocks them until you click <strong>Show images</strong>.</td>
+</tr>
+</tbody></table>
+</div>
+<p>The top bar button <strong>Hide reading pane</strong> or <strong>Show reading pane</strong> toggles the first option. The
+<strong>Always show images</strong> button in the reading pane ticks the second one.</p>
+<h2 id="mcp-server-options">MCP server options</h2>
+<p>The <strong>MCP server (AI agents)</strong> section controls the local server that AI agents such as Claude
+Desktop, Claude Code or Cursor use to search your mail.</p>
+<figure class="doc-figure">
+  <img src="../../docs/img/settings-mcp.png" width="2560" height="1640" alt="MCP server (AI agents) section of the Settings dialog with Enable the MCP server ticked, the All mail mailbox ticked and the Export the Claude Desktop extension button" loading="lazy" decoding="async">
+  <figcaption>The MCP server (AI agents) section holds the options that control what an AI agent may see and do.</figcaption>
+</figure>
+<div class="table-scroll doc-table" tabindex="0" role="region" aria-label="Option, Default, Effect">
+<table>
+<thead>
+<tr>
+<th>Option</th>
+<th>Default</th>
+<th>Effect</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>Enable the MCP server</strong></td>
+<td>Unticked</td>
+<td>Turns the server on. The first time, the app creates a random access token of 64 hexadecimal characters.</td>
+</tr>
+<tr>
+<td><strong>Mailboxes the agent may see</strong></td>
+<td>None ticked</td>
+<td>Lists the mailboxes opened in Mbox Viewer. The agent can search and read only the ticked ones.</td>
+</tr>
+<tr>
+<td><strong>Allow changes to tags and folders</strong></td>
+<td>Unticked</td>
+<td>Lets the agent create tags and folders, tag messages and add messages to virtual folders or remove them.</td>
+</tr>
+<tr>
+<td><strong>Export directory for attachments</strong></td>
+<td>None</td>
+<td>Sets the only folder where the agent may save attachments. <strong>Choose…</strong> picks a folder and <strong>Clear</strong> removes it.</td>
+</tr>
+<tr>
+<td><strong>Access token</strong></td>
+<td>Created on first enable</td>
+<td>Shows the first 4 characters of the token. <strong>Regenerate token…</strong> replaces it after a confirmation.</td>
+</tr>
+<tr>
+<td><strong>Show audit log</strong></td>
+<td>Not applicable</td>
+<td>Shows the file <code>mcp-audit.jsonl</code> in Finder or Explorer.</td>
+</tr>
+</tbody></table>
+</div>
+<aside class="doc-callout doc-callout-warning" role="note">
+<p><strong>Warning:</strong> An email can contain instructions written for the agent, which is called prompt
+injection. With <strong>Allow changes to tags and folders</strong> on, such a message could make the agent tag
+or file your messages. Turn the option on only when you need it, and check what the agent does.</p>
+</aside>
+<aside class="doc-callout doc-callout-warning" role="note">
+<p><strong>Warning:</strong> The agent may write any attachment it reads into the export directory, including one
+that a malicious email asks for. Avoid a folder that opens, runs or syncs files automatically.</p>
+</aside>
+<p>Changes to the policy apply on the next request of the agent. The first setup and a new token need
+a restart of the client. A newly shared mailbox reaches the tools at once, but the resource list of
+the client updates only after a restart.</p>
+<h2 id="connect-a-client-buttons">Connect a client buttons</h2>
+<p>The <strong>Connect a client</strong> part of the MCP section holds the buttons that hand the configuration to
+a client. They stay disabled while the server is off.</p>
+<div class="table-scroll doc-table" tabindex="0" role="region" aria-label="Button, What it does">
+<table>
+<thead>
+<tr>
+<th>Button</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>Export the Claude Desktop extension</strong></td>
+<td>The button saves a <code>.mcpb</code> file. Its default name is <code>Mbox Viewer.mcpb</code> and it goes to your Downloads folder. Double-click it to install it in Claude Desktop.</td>
+</tr>
+<tr>
+<td><strong>Copy token</strong></td>
+<td>Copies the whole access token to the clipboard. Paste it when Claude Desktop asks for it.</td>
+</tr>
+<tr>
+<td><strong>Copy for Claude Desktop</strong></td>
+<td>Copies a JSON document with an <code>mcpServers</code> entry for <code>claude_desktop_config.json</code>. Cursor accepts the same JSON in <code>~/.cursor/mcp.json</code>.</td>
+</tr>
+<tr>
+<td><strong>Copy for Claude Code</strong></td>
+<td>Copies a <code>claude mcp add --scope user mbox-viewer</code> command that you run in a terminal.</td>
+</tr>
+<tr>
+<td><strong>Copy for other clients</strong></td>
+<td>Copies a generic command line that starts the server with the token in an environment variable.</td>
+</tr>
+</tbody></table>
+</div>
+<p>The last three buttons sit under <strong>Other ways to connect</strong>. Each copied text contains the absolute
+path of the app and your token, so copy it again if you move the app.
+<a href="../../docs/mcp/claude-desktop.html">Set up Claude Desktop</a> walks through the extension and the manual
+method step by step.</p>
+<aside class="doc-callout doc-callout-note" role="note">
+<p><strong>Note:</strong> On macOS the export button stays disabled while the app runs from a disk image or a
+quarantined download. Move Mbox Viewer to the Applications folder and open it from there.</p>
+</aside>
+<h2 id="where-are-settings-stored">Where are settings stored?</h2>
+<p>Mbox Viewer keeps its data in two folders per platform. Your <code>.mbox</code> files are never modified.</p>
+<div class="table-scroll doc-table" tabindex="0" role="region" aria-label="What, macOS, Windows">
+<table>
+<thead>
+<tr>
+<th>What</th>
+<th>macOS</th>
+<th>Windows</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>settings.json</code> (language and MCP server)</td>
+<td><code>~/Library/Application Support/com.mboxviewer.viewer/</code></td>
+<td><code>%LOCALAPPDATA%\com.mboxviewer.viewer\</code></td>
+</tr>
+<tr>
+<td>Mailbox registry and indexes</td>
+<td>same folder</td>
+<td>same folder</td>
+</tr>
+<tr>
+<td>Tags and virtual folders</td>
+<td>same folder, <code>annotations/</code></td>
+<td>same folder, <code>annotations\</code></td>
+</tr>
+<tr>
+<td>Logs</td>
+<td><code>~/Library/Logs/com.mboxviewer.viewer/</code></td>
+<td><code>%LOCALAPPDATA%\com.mboxviewer.viewer\logs\</code></td>
+</tr>
+<tr>
+<td>MCP audit log</td>
+<td>logs folder, <code>mcp-audit.jsonl</code></td>
+<td>logs folder, <code>mcp-audit.jsonl</code></td>
+</tr>
+</tbody></table>
+</div>
+<p>On macOS the app writes <code>settings.json</code> with permissions that let only your account read it,
+because the file holds the access token. Every write goes through a temporary file, so a crash
+never leaves a half-written file.</p>
+<h2 id="what-does-settings-json-contain">What does settings.json contain?</h2>
+<p>The file holds the language and the MCP server policy. A missing file means default settings. A
+corrupt file also means default settings, and the app writes a warning in its log.</p>
+<div class="table-scroll doc-table" tabindex="0" role="region" aria-label="Field, Values, Default">
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Values</th>
+<th>Default</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>language</code></td>
+<td><code>&quot;system&quot;</code>, <code>&quot;en&quot;</code> or <code>&quot;fr&quot;</code></td>
+<td><code>&quot;system&quot;</code></td>
+</tr>
+<tr>
+<td><code>mcp.enabled</code></td>
+<td><code>true</code> or <code>false</code></td>
+<td><code>false</code></td>
+</tr>
+<tr>
+<td><code>mcp.token</code></td>
+<td>64 lowercase hexadecimal characters, or <code>null</code></td>
+<td><code>null</code> until the server is first enabled</td>
+</tr>
+<tr>
+<td><code>mcp.allowed_mailboxes</code></td>
+<td>List of mailbox identifiers</td>
+<td>Empty list</td>
+</tr>
+<tr>
+<td><code>mcp.allow_writes</code></td>
+<td><code>true</code> or <code>false</code></td>
+<td><code>false</code></td>
+</tr>
+<tr>
+<td><code>mcp.export_dir</code></td>
+<td>Absolute path of a folder, or <code>null</code></td>
+<td><code>null</code></td>
+</tr>
+</tbody></table>
+</div>
+<p>Here is a file with the server enabled and one mailbox shared:</p>
+<pre tabindex="0"><code class="language-json">{
+  &quot;language&quot;: &quot;fr&quot;,
+  &quot;mcp&quot;: {
+    &quot;enabled&quot;: true,
+    &quot;token&quot;: &quot;&lt;64 hexadecimal characters&gt;&quot;,
+    &quot;allowed_mailboxes&quot;: [&quot;&lt;mailbox id&gt;&quot;],
+    &quot;allow_writes&quot;: false,
+    &quot;export_dir&quot;: null
+  }
+}
+</code></pre>
+<aside class="doc-callout doc-callout-warning" role="note">
+<p><strong>Warning:</strong> A token that is not exactly 64 lowercase hexadecimal characters turns the server off.
+Edit the file only while Mbox Viewer is closed, and prefer the Settings dialog when you can.</p>
+</aside>
+<h2 id="which-folders-can-be-the-export-directory">Which folders can be the export directory?</h2>
+<p>The export directory must be an existing folder given by its absolute path. Mbox Viewer refuses the
+following locations and shows &quot;The export folder must be an existing folder, other than the disk
+root, your home folder or the app data folders.&quot;</p>
+<ul>
+<li>The root of a disk is refused.</li>
+<li>Your home folder itself is refused. Any folder under a hidden folder of your home, such as
+<code>~/.ssh</code>, is refused too.</li>
+<li>Startup folders are refused. On macOS these are <code>~/Library/LaunchAgents</code>,
+<code>~/Library/LaunchDaemons</code>, <code>~/Library/StartupItems</code> and their counterparts under <code>/Library</code>. On
+Windows these are the per-user and common Startup folders.</li>
+<li>The app data folder and the logs folder of Mbox Viewer are refused, and so is any folder inside
+them.</li>
+</ul>
+<p>A subfolder of your Documents folder that you created for this purpose works well.</p>
+<h2 id="what-else-does-the-app-remember">What else does the app remember?</h2>
+<p>A few conveniences are remembered outside the Settings dialog, in the local storage of the app
+window.</p>
+<div class="table-scroll doc-table" tabindex="0" role="region" aria-label="Item, What is kept">
+<table>
+<thead>
+<tr>
+<th>Item</th>
+<th>What is kept</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Sort order</td>
+<td>The app keeps the last choice among <strong>Newest</strong>, <strong>Oldest</strong> and <strong>Relevance</strong>. The default is <strong>Newest</strong>.</td>
+</tr>
+<tr>
+<td>Last mailbox</td>
+<td>The mailbox that was selected when you closed the app opens again at the next start.</td>
+</tr>
+<tr>
+<td>Recent searches</td>
+<td>The app keeps the last 10 searches and lists them under <strong>Recent searches</strong> in the search box.</td>
+</tr>
+<tr>
+<td>Recently opened</td>
+<td>The welcome screen lists the last 8 mbox files you opened under <strong>Recently opened</strong>.</td>
+</tr>
+</tbody></table>
+</div>
+<h2 id="how-do-i-reset-the-settings">How do I reset the settings?</h2>
+<ol>
+<li>Quit Mbox Viewer.</li>
+<li>Delete <code>settings.json</code> from the app data folder listed above.</li>
+<li>Open Mbox Viewer again. The language goes back to <strong>System default</strong> and the MCP server is off.</li>
+</ol>
+<p>Deleting the file also deletes the MCP access token. When you turn the server on again, the app
+creates a new token, and each client you connected needs it. Your mailboxes, indexes, tags and
+virtual folders stay where they are.</p>
+      </div>
+    <section class="doc-faq" aria-labelledby="faq">
+      <h2 id="faq">Frequently asked questions</h2>
+      <div class="faq">
+      <details open>
+        <summary>Where is settings.json on macOS?</summary>
+        <div class="faq-answer"><p>It is at <code>~/Library/Application Support/com.mboxviewer.viewer/settings.json</code>. The file is readable and writable by your account only, because it holds the MCP access token.</p></div>
+      </details>
+      <details>
+        <summary>Where is settings.json on Windows?</summary>
+        <div class="faq-answer"><p>It is at <code>%LOCALAPPDATA%\com.mboxviewer.viewer\settings.json</code>. That folder also holds the mailbox registry, the indexes and the tags and folders.</p></div>
+      </details>
+      <details>
+        <summary>What happens if settings.json is corrupt?</summary>
+        <div class="faq-answer"><p>Mbox Viewer starts with the default settings and writes a warning in its log. The MCP server stays off in that case, so a damaged file never opens access to your mail.</p></div>
+      </details>
+      <details>
+        <summary>How do I reset every setting to its default?</summary>
+        <div class="faq-answer"><p>Quit Mbox Viewer and delete <code>settings.json</code>, then open the app again. The MCP server loses its token this way, so every client you connected needs the new token afterwards.</p></div>
+      </details>
+      <details>
+        <summary>Is the MCP server on by default?</summary>
+        <div class="faq-answer"><p>No. <strong>Enable the MCP server</strong> is unticked on a new installation. No mailbox is shared, changes to tags and folders are refused and no export directory is set.</p></div>
+      </details>
+      <details>
+        <summary>Does turning the MCP server off delete the token?</summary>
+        <div class="faq-answer"><p>No. Unticking <strong>Enable the MCP server</strong> keeps the token, so your clients work again as soon as you tick it. The token changes only when you click <strong>Regenerate token…</strong>.</p></div>
+      </details>
+      <details>
+        <summary>Why does the app refuse the export directory I chose?</summary>
+        <div class="faq-answer"><p>The folder is in a protected location. Mbox Viewer refuses the disk root, your home folder, hidden folders under it, startup folders and the folders of the app itself.</p></div>
+      </details>
+      <details>
+        <summary>Are tags and virtual folders part of the settings?</summary>
+        <div class="faq-answer"><p>No. Tags and virtual folders are stored per mailbox in the <code>annotations</code> folder next to <code>settings.json</code>. Resetting the settings leaves them untouched.</p></div>
+      </details>
+      <details>
+        <summary>Does Mbox Viewer sync settings between computers?</summary>
+        <div class="faq-answer"><p>No. Mbox Viewer has no account and makes no network connection of its own. To reuse your settings on another computer, copy <code>settings.json</code> while the app is closed on both.</p></div>
+      </details>
+      <details>
+        <summary>Which settings take effect without a restart?</summary>
+        <div class="faq-answer"><p>All of them take effect in Mbox Viewer at once. An MCP client picks up policy changes on its next request, but it needs a restart after the first setup or a token change.</p></div>
+      </details>
+      </div>
+    </section>
+    <section class="doc-related" aria-labelledby="related">
+      <h2 id="related">Related pages</h2>
+      <ul>
+        <li><a href="../../docs/settings/language.html">Language and preferences</a><span>Switch Mbox Viewer between English and French, show or hide the reading pane and decide whether remote images load in HTML emails.</span></li>
+        <li><a href="../../docs/mcp/overview.html">What the MCP server does</a><span>Mbox Viewer includes a local MCP server that lets Claude Desktop, Claude Code, Cursor or another AI agent search the mailboxes you choose.</span></li>
+        <li><a href="../../docs/mcp/claude-desktop.html">Set up Claude Desktop</a><span>Connect Claude Desktop to Mbox Viewer in three steps. Export the .mcpb extension from Settings, install it with a double-click and paste the token.</span></li>
+      </ul>
+    </section>
+    <footer class="doc-meta">
+      <p>Last updated: <time datetime="2026-12-02">2 December 2026</time></p>
+      <p><a href="https://github.com/baptgb/mbox-viewer/blob/main/site-src/docs/en/settings/reference.md">Edit this page on GitHub</a></p>
+    </footer>
+    </article>
+  </main>
+</div>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <ul>
+      <li><a href="https://github.com/baptgb/mbox-viewer">GitHub</a></li>
+      <li><a href="https://github.com/baptgb/mbox-viewer/releases">Releases</a></li>
+      <li><a href="https://github.com/baptgb/mbox-viewer/blob/main/CHANGELOG.md">Changelog</a></li>
+      <li><a href="https://github.com/baptgb/mbox-viewer/blob/main/LICENSE">MIT license</a></li>
+      <li><a href="../../fr/docs/settings/reference.html" hreflang="fr" lang="fr">Version française</a></li>
+    </ul>
+    <p>Mbox Viewer <span data-version>0.4.1</span> is free and open source.</p>
+  </div>
+</footer>
+<script src="../../docs/docs.js" defer></script>
+</body>
+</html>

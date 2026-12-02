@@ -1,0 +1,149 @@
+---
+title: Limites et problèmes connus
+description: Cette page réunit les limites de taille de Mbox Viewer 0.4.1 et les problèmes connus sur macOS, sur Windows et avec les agents IA.
+section: about
+order: 2
+updated: 2026-12-02
+related:
+  - troubleshooting/indexing
+  - troubleshooting/search-finds-nothing
+  - troubleshooting/mcp
+  - sort-and-classify/virtual-folders
+faq:
+  - q: Existe-t-il une taille maximale pour un fichier mbox ?
+    a: >-
+      Non, le fichier n'a pas de taille maximale. L'application le lit en flux, et des exports
+      Gmail Takeout de plusieurs gigaoctets s'indexent normalement. Les limites portent sur les
+      messages pris un par un et sur certaines actions.
+  - q: Que devient un message de plus de 64 Mio ?
+    a: >-
+      Seuls ses 64 premiers Mio sont analysés et indexés, et son corps est coupé à 8 Mio avec la
+      marque `[… content truncated …]`. Jusqu'à 256 Mio, toutes les pièces jointes du message
+      sont listées. Au-delà, seules celles des 64 premiers Mio le sont.
+  - q: Combien de boîtes mail peuvent être indexées en même temps ?
+    a: >-
+      Deux boîtes mail s'indexent en même temps. Les suivantes attendent avec l'état
+      **En attente** et démarrent dans l'ordre où vous les avez ouvertes.
+  - q: Combien de messages un dossier virtuel peut-il recevoir d'un coup ?
+    a: >-
+      **Enregistrer dans un dossier** ajoute jusqu'à 500 000 messages en une action. Un résultat
+      plus grand est refusé avec le message « Trop de résultats (…) pour un dossier ». Resserrez
+      la recherche, puis enregistrez-la de nouveau.
+  - q: Quelle longueur peut avoir le nom d'un tag ou d'un dossier ?
+    a: >-
+      Un nom peut compter jusqu'à 60 caractères. Il doit être unique dans la boîte mail, sans
+      tenir compte de la casse, et il ne peut pas contenir de guillemets.
+  - q: Mbox Viewer fonctionne-t-il sous Linux ?
+    a: >-
+      Non. Les versions publiées contiennent seulement un installateur macOS et un installateur
+      Windows x64. La compilation sous Linux n'est ni documentée ni testée.
+  - q: Mbox Viewer peut-il envoyer des e-mails ou y répondre ?
+    a: >-
+      Non. Mbox Viewer ouvre, cherche et classe des fichiers mbox. Il n'envoie pas de courrier, ne
+      se connecte à aucun serveur de messagerie et ne synchronise aucun compte.
+  - q: Les tags sont-ils partagés entre deux boîtes mail ?
+    a: >-
+      Non. Chaque boîte mail a ses propres tags et ses propres dossiers virtuels. Ils ne
+      s'exportent pas, et il faut donc sauvegarder le dossier `annotations` pour les conserver.
+  - q: Pourquoi l'application n'est-elle pas signée ?
+    a: >-
+      Les versions publiées n'ont ni Developer ID d'Apple ni certificat Authenticode de Windows.
+      macOS et Windows affichent donc un avertissement au premier lancement, et les pages
+      d'installation expliquent comment autoriser l'application une fois.
+---
+
+Mbox Viewer 0.4.1 ouvre des fichiers mbox de toute taille, mais il borne les messages pris un par
+un, certaines actions groupées et les réponses qu'il donne aux agents IA. Ces bornes gardent
+l'application réactive et limitent la mémoire utilisée. Les tableaux ci-dessous donnent chaque
+limite avec sa valeur tirée du code source. Les dernières sections listent les problèmes connus et
+la façon de les contourner.
+
+## Que fait Mbox Viewer, et qu'est-ce qui sort de son périmètre ?
+
+L'application ouvre, cherche et classe les fichiers `.mbox` et `.mbx`. Elle fonctionne sur
+macOS 10.15 Catalina ou plus récent et sur Windows 10 et 11 en version x64. L'interface existe en
+anglais et en français.
+
+Ces fonctions sont volontairement exclues :
+
+- L'application n'envoie pas de courrier et ne permet ni de répondre ni de transférer.
+- L'application ne se connecte à aucun serveur de messagerie, compte IMAP ou service en ligne.
+- L'application ne modifie pas le fichier `.mbox`, qu'elle ouvre en lecture seule.
+- L'application ne lit pas les dossiers Maildir, les fichiers `.pst` ou les fichiers `.eml`
+  isolés.
+- L'application ne met pas un index à jour par petites touches. Un fichier modifié est réindexé
+  en entier.
+
+## Quelles limites s'appliquent aux fichiers et aux messages ?
+
+| Élément | Limite | Au-delà |
+|---|---|---|
+| Taille d'un fichier `.mbox` | Aucune limite fixe | Le fichier est lu en flux. |
+| Boîtes mail indexées en même temps | 2 | Les autres attendent avec l'état **En attente**. |
+| Partie analysée d'un message | 64 Mio | Seul le début est indexé et affiché. |
+| Corps affiché dans le volet de lecture | 8 Mio | Le corps se termine par `[… content truncated …]`. |
+| Pièces jointes d'un très gros message | 256 Mio | Jusqu'à 256 Mio, toutes les pièces jointes du message sont listées. Au-delà, seules celles des 64 premiers Mio le sont. |
+| Corps HTML affiché automatiquement | 5 242 880 caractères | La version texte s'affiche avec un bouton **Afficher le HTML (peut être lent)**. |
+| Images intégrées d'un message | 200 images de 2 Mio au plus, et 20 Mio en tout | Les images suivantes ne sont pas intégrées. |
+| Messages d'une conversation dans le volet de lecture | 200 | Les messages suivants du fil ne sont pas listés. |
+| Adresse e-mail copiée | 2 048 octets | Une adresse plus longue n'est pas copiée. |
+
+La source brute, affichée avec **Afficher la source**, et les pièces jointes enregistrées lisent
+toujours le message entier dans le fichier.
+
+## Quelles limites s'appliquent à la recherche, aux tags et aux dossiers ?
+
+| Élément | Limite |
+|---|---|
+| Résultats chargés dans la liste | 50 par page, et la liste charge la suite pendant le défilement |
+| Suggestions d'expéditeurs | 10 |
+| Recherches récentes mémorisées | 10 |
+| Messages ajoutés par **Enregistrer dans un dossier** | 500 000 par action |
+| Noms de tags et de dossiers | 60 caractères au plus. Un nom est unique dans la boîte mail et ne contient pas de guillemets. |
+| Couleurs de tag | 16 |
+| Fichiers listés sous **Ouverts récemment** sur l'écran d'accueil | 8 |
+
+La recherche ne ramène pas les mots à leur racine et ne lit pas le contenu des pièces jointes. Un
+mot de plus de 64 octets est coupé à ses 64 premiers octets dans l'index. Le surlignage d'une
+recherche par préfixe comme `factur*` se limite aux correspondances les plus fréquentes, mais les
+résultats eux-mêmes sont complets. La page
+[La recherche ne trouve rien](/docs/troubleshooting/search-finds-nothing) explique l'effet de ces
+règles sur une requête.
+
+## Quelles limites s'appliquent aux agents IA ?
+
+Le serveur MCP borne ses réponses pour garder petit le contexte de l'agent.
+
+| Outil | Limite |
+|---|---|
+| `search_messages` | 20 résultats par page par défaut et 50 au plus. Le décalage s'arrête à 10 000 et la requête à 2 000 caractères. Les extraits font 200 caractères au plus. |
+| `get_message` | Le texte est coupé à 20 000 caractères et signalé comme tronqué. |
+| `get_thread` | L'outil donne 10 messages par défaut et 50 au plus. Chaque message est limité à 2 000 caractères et la réponse entière à 40 000. |
+| `suggest_senders` | L'outil donne 10 adresses au plus. |
+| `set_message_tags`, `add_to_folder`, `remove_from_folder` | Chaque appel traite 200 messages au plus. |
+| Tous les outils | Une réponse compte 120 000 caractères au plus et ne contient jamais de HTML brut ni le contenu d'une pièce jointe. |
+
+Le serveur traite 2 appels en même temps. La [Référence des outils](/docs/mcp/tools) donne la
+plage de chaque paramètre.
+
+## Quels sont les problèmes connus ?
+
+| Problème | Contournement |
+|---|---|
+| macOS dit que l'application « est endommagée » au premier lancement. | Lancez `xattr -cr "/Applications/Mbox Viewer.app"` dans le Terminal. |
+| SmartScreen bloque l'installateur sur Windows. | Cliquez sur **Informations complémentaires**, puis sur **Exécuter quand même**. |
+| Sur macOS, une application lancée depuis l'image disque ou depuis Téléchargements tourne depuis un chemin temporaire. | Déplacez-la dans Applications avant de configurer un agent IA. |
+| Sur Windows, un chemin qui contient `"`, `%`, `$` ou un accent grave ne peut pas être écrit dans une ligne de commande. | Utilisez **Exporter l'extension Claude Desktop** ou **Copier pour Claude Desktop**, ou installez l'application dans un autre dossier. |
+| Dans PowerShell, le script `claude.ps1` installé par npm pour Claude Code peut avaler le `--`. | Lancez la commande copiée depuis `cmd.exe`. |
+| macOS demande au client IA, par exemple Claude, l'accès à `~/Documents`, `~/Desktop` ou `~/Downloads`. | Autorisez le client dans **Réglages Système › Confidentialité et sécurité › Fichiers et dossiers**. |
+| Une boîte mail nouvellement partagée n'apparaît pas dans les ressources du client. | Redémarrez le client. Les outils voient la boîte mail tout de suite. |
+| Claude Desktop redemande le jeton après une mise à jour de l'extension. | Cliquez sur **Copier le jeton** et collez le même jeton. |
+| Des messages qui partagent un Message-ID partagent aussi leurs tags et leurs dossiers. | Aucun contournement n'existe, car c'est le Message-ID qui identifie le message. |
+| Pendant la première indexation, on peut créer des tags et des dossiers, mais pas encore les appliquer. | Attendez la fin de l'indexation. |
+
+## Où suivre les évolutions ?
+
+Le journal des modifications du dépôt liste chaque version, et la
+[page des versions](https://github.com/baptgb/mbox-viewer/releases) propose les installateurs. Si
+une limite bloque votre travail, décrivez votre cas dans une discussion. La page
+[Signaler un problème](/docs/troubleshooting/report-a-problem) indique où la publier.

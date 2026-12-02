@@ -1,0 +1,150 @@
+---
+title: Build from source
+description: Build Mbox Viewer from its source code with Node 22, Rust and Tauri 2, run the tests, and produce the macOS and Windows installers.
+section: about
+order: 4
+updated: 2026-12-02
+related:
+  - troubleshooting/report-a-problem
+  - about/limits
+  - getting-started/install-macos
+  - getting-started/install-windows
+faq:
+  - q: What do I need to build Mbox Viewer?
+    a: >-
+      You need Node 22, a stable Rust toolchain installed through `rustup` and the system
+      prerequisites of Tauri 2. The Rust crate requires Rust 1.94 or later.
+  - q: Which technologies does Mbox Viewer use?
+    a: >-
+      The desktop shell is Tauri 2 with a Rust backend that parses the mbox files and builds a
+      tantivy index. The interface uses React 19, TypeScript and Vite.
+  - q: Can I try the interface without building the Rust part?
+    a: >-
+      Yes. Run `npm run dev` and open `http://localhost:1420` in a browser. The interface then runs on
+      mock data, so it opens no real file.
+  - q: How do I run the tests?
+    a: >-
+      Run `cargo test` in `src-tauri/` for the Rust tests and `npx vitest run` for the interface
+      tests. `npm run e2e` runs the Playwright tests against the mock interface.
+  - q: Can I build the Windows installer on a Mac?
+    a: >-
+      Yes. The project builds the Windows installer on macOS through cross-compilation with
+      `cargo-xwin`, NSIS and LLVM. The Windows `.mcpb` bundle is skipped in that case, because the Windows executable cannot
+      run on macOS to export it.
+  - q: Is a build from source signed?
+    a: >-
+      No. A local build is not signed with an Apple Developer ID or an Authenticode certificate,
+      like the official releases. macOS and Windows warn on its first launch.
+  - q: Under which license is the source code published?
+    a: >-
+      The source code is published under the MIT license. You can read it, change it and
+      redistribute it under the terms of that license.
+  - q: Where are the design documents?
+    a: >-
+      The `docs/` folder of the repository holds the design specifications, the interface contracts
+      in `docs/contracts.md` and the backend messages in `docs/messages.md`.
+  - q: How do I rebuild this documentation?
+    a: >-
+      Run `npm run docs:build` from the repository root. The command checks the Markdown pages
+      under `site-src/docs/` against the writing rules and writes the HTML into `site/`.
+---
+
+Mbox Viewer is open source under the MIT license, and you can build it on macOS or Windows. You need
+Node 22, Rust through `rustup` and the system prerequisites of Tauri 2. Clone the repository, run
+`npm install`, then start the app with `npm run tauri dev`. The commands below also run the tests
+and produce the same installers as the official releases.
+
+## What is the stack?
+
+| Part | Technology | Folder |
+|---|---|---|
+| Desktop shell, menus and native dialogs | [Tauri 2](https://tauri.app) | `src-tauri/` |
+| Backend for mbox parsing, the query language and the index | Rust with [tantivy](https://github.com/quickwit-oss/tantivy) | `src-tauri/src/` |
+| Interface | React 19, TypeScript and Vite | `src/` |
+| Website and documentation | Static HTML generated from Markdown | `site-src/` and `site/` |
+
+The Rust crate uses the 2024 edition and requires Rust 1.94 or later.
+
+## What do I install first?
+
+1. Install Node 22.
+2. Install Rust stable through [rustup](https://rustup.rs).
+3. Install the [Tauri 2 system prerequisites](https://tauri.app/start/prerequisites/) for your
+   system. On macOS they include the Xcode command line tools, and on Windows they include the
+   Microsoft C++ build tools and WebView2.
+4. Clone the repository and install the JavaScript dependencies:
+
+```sh
+git clone https://github.com/baptgb/mbox-viewer.git
+cd mbox-viewer
+npm install
+```
+
+## Which commands do I run?
+
+Run every command from the repository root.
+
+| Task | Command |
+|---|---|
+| Start the app in development mode | `npm run tauri dev` |
+| Start the interface alone in a browser, with mock data | `npm run dev`, then open `http://localhost:1420` |
+| Run the Rust tests | `cd src-tauri && cargo test` |
+| Lint the Rust code | `cd src-tauri && cargo clippy --all-targets -- -D warnings` |
+| Run the interface tests | `npx vitest run` |
+| Check the TypeScript types | `npx tsc --noEmit` |
+| Run the end-to-end tests with Playwright on mock data | `npm run e2e` |
+| Build the documentation pages | `npm run docs:build` |
+
+The development server uses port 1420 and fails if that port is busy. Stop the other process, then
+run the command again.
+
+## How do I build the installers?
+
+| Installer | Command |
+|---|---|
+| macOS universal app for Intel and Apple Silicon | `npm run tauri build -- --target universal-apple-darwin` |
+| Windows NSIS installer, built on Windows | `npm run tauri build` |
+| Windows NSIS installer, cross-compiled from macOS | `npm run tauri build -- --runner cargo-xwin --target x86_64-pc-windows-msvc --bundles nsis` |
+
+On a Mac, `scripts/package.sh [mac|win|all]` builds the installers, copies them to `release/` and
+writes a `SHA256SUMS.txt` file. Each target works as follows:
+
+- The `mac` target builds the universal `.app` and then a `.dmg` with `hdiutil`. It also exports the
+  Claude Desktop bundle `Mbox Viewer_<version>_macos.mcpb` with the `--export-mcpb` option. It needs
+  `rustup target add aarch64-apple-darwin x86_64-apple-darwin`.
+- The `win` target cross-compiles the NSIS `.exe` installer. It needs
+  `rustup target add x86_64-pc-windows-msvc`, `cargo install cargo-xwin` and
+  `brew install nsis llvm`. The folder `/opt/homebrew/opt/llvm/bin` must be on the `PATH`. The Windows bundle is
+  skipped, because the Windows executable cannot run on macOS to export it.
+
+> Note: A local build is not signed. macOS and Windows show the same first-launch warnings as for
+> the official releases, and [Install on macOS](/docs/getting-started/install-macos) explains how to
+> allow the app once.
+
+## How are the official releases built?
+
+Two GitHub Actions workflows build the project:
+
+| Workflow | Trigger | What it does |
+|---|---|---|
+| `ci.yml` | Every push to `main` and every pull request | It builds the interface and runs `cargo test`, `cargo clippy`, `tsc` and `vitest` on macOS. |
+| `release.yml` | A `vX.Y.Z` tag | It builds the `.dmg` and the `.exe` on native runners and attaches them to the GitHub release with both `.mcpb` bundles. |
+
+Each release also carries a `SHA256SUMS.txt` file, so you can compare your download with the
+published checksums.
+
+## Where do I start reading the code?
+
+The design notes live in the `docs/` folder of the repository:
+
+| Document | Content |
+|---|---|
+| `docs/superpowers/specs/2026-12-01-mbox-viewer-design.md` | Architecture, index schema and query language |
+| `docs/superpowers/specs/2026-12-01-annotations-design.md` | Design of tags and virtual folders |
+| `docs/superpowers/specs/2026-12-02-mcp-server-design.md` | Design of the MCP server |
+| `docs/contracts.md` | Rust and TypeScript types, Tauri commands and events |
+| `docs/messages.md` | Backend messages and their stable codes |
+
+The English and French interface strings live in `src/i18n.ts`. To propose a change, open an
+issue or a discussion first. To choose between the two, read
+[Report a problem](/docs/troubleshooting/report-a-problem).
