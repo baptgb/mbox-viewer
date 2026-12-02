@@ -720,3 +720,60 @@ test.describe("Settings: interface language", () => {
     await expect(page.getByTestId("search-input")).toHaveAttribute("placeholder", "Search mail");
   });
 });
+
+test.describe("MCP server settings", () => {
+  test("enable, share a mailbox, copy the Claude Desktop snippet, disable; re-enabling keeps the snippet", async ({ page, context }) => {
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    await gotoApp(page);
+    await page.getByTestId("settings-button").click();
+    const dialog = page.getByTestId("settings-dialog");
+    const section = dialog.getByTestId("mcp-section");
+    const enable = section.getByRole("checkbox", { name: "Enable the MCP server" });
+    const copyDesktop = section.getByRole("button", { name: "Copy for Claude Desktop" });
+
+    await expect(enable).not.toBeChecked();
+    await expect(copyDesktop).toBeDisabled();
+    await expect(section.getByTestId("mcp-token")).toHaveCount(0);
+
+    await enable.check();
+    await expect(copyDesktop).toBeEnabled();
+    await expect(section.getByTestId("mcp-token")).toHaveText(/^[0-9a-f]{4}•+$/);
+    await expect(section.getByTestId("mcp-executable")).toContainText("/Applications/Mbox Viewer.app");
+
+    await expect(section.getByTestId("mcp-no-mailbox")).toBeVisible();
+    await section.getByRole("checkbox", { name: "All mail" }).check();
+    await expect(section.getByTestId("mcp-no-mailbox")).toHaveCount(0);
+
+    await copyDesktop.click();
+    await expect(page.getByTestId("toast").filter({ hasText: "Configuration copied" })).toBeVisible();
+    const first = await page.evaluate(() => navigator.clipboard.readText());
+    const config = JSON.parse(first) as {
+      mcpServers: { "mbox-viewer": { command: string; args: string[]; env: { MBOX_VIEWER_MCP_TOKEN: string } } };
+    };
+    const server = config.mcpServers["mbox-viewer"];
+    expect(server.args).toEqual(["--mcp"]);
+    const token = server.env.MBOX_VIEWER_MCP_TOKEN;
+    expect(token).toMatch(/^[0-9a-f]{64}$/);
+    // the token reaches the clipboard only: it is never displayed
+    await expect(page.locator("body")).not.toContainText(token);
+
+    await enable.uncheck();
+    await expect(copyDesktop).toBeDisabled();
+    await expect(section.getByTestId("mcp-token")).toHaveCount(0);
+    await expect(section).toContainText("Enable the server to copy a configuration.");
+
+    await enable.check();
+    await expect(copyDesktop).toBeEnabled();
+    await page.evaluate(() => navigator.clipboard.writeText(""));
+    await copyDesktop.click();
+    await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(first);
+
+    // the policy survives a reload (persisted through set_settings)
+    await page.reload();
+    await expect(page.getByTestId("result-count")).toHaveText(`${TOTAL} messages`);
+    await page.getByTestId("settings-button").click();
+    const after = page.getByTestId("settings-dialog").getByTestId("mcp-section");
+    await expect(after.getByRole("checkbox", { name: "Enable the MCP server" })).toBeChecked();
+    await expect(after.getByRole("checkbox", { name: "All mail" })).toBeChecked();
+  });
+});

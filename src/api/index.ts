@@ -63,6 +63,8 @@ export interface Api {
   mcpConfigSnippets(): Promise<McpConfigSnippets>;
   /** Native directory picker (export directory for attachments); null if cancelled. */
   pickDirectory(): Promise<string | null>;
+  /** Reveals `<logs dir>/mcp-audit.jsonl` in Finder / Explorer (created empty if missing), from the Rust side. */
+  revealMcpAuditLog(): Promise<void>;
   /** Copies text to the system clipboard. */
   copyText(text: string): Promise<void>;
 

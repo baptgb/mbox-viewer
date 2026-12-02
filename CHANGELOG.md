@@ -1,5 +1,35 @@
 # Changelog
 
+## 0.4.0 (2026-12-02)
+
+### New
+
+- **Local MCP server**: an AI agent on your computer (Claude Desktop, Claude Code, Cursor or any
+  MCP client) can search the mailboxes you share with the same query language, read messages
+  and threads, and list labels, tags and folders. The client starts the app executable in
+  `--mcp` mode and talks to it over stdio: no window, no network port, and it only reads what
+  the app has already indexed. Thirteen tools (`list_mailboxes`, `search_messages`, `get_message`, `get_thread`,
+  `list_labels`, `list_tags_and_folders`, `suggest_senders`, `create_tag`, `set_message_tags`,
+  `create_folder`, `add_to_folder`, `remove_from_folder`, `save_attachment`) and one resource per
+  shared mailbox and message (`mbox://<mailbox id>`, `mbox://<mailbox id>/messages/<id>`).
+- **Settings › MCP server (AI agents)**: off by default. Turn it on, tick the mailboxes the agent may see,
+  optionally allow changes (tags and folders) and choose the only directory where attachments may
+  be saved, then copy a ready-made configuration for Claude Desktop, Claude Code or any other
+  client. A button regenerates the access token (which revokes every client) and another one
+  shows the audit log.
+- **Security by default**: the token comes from the operating system's random generator, is
+  owned by the app (the interface cannot choose it), is compared in constant time and is passed
+  in the `MBOX_VIEWER_MCP_TOKEN` environment variable rather than on the command line. Turning
+  the server off or unticking a mailbox applies to the agent's next call. Answers are bounded
+  (50 search results per page, 20,000 characters of text per message, 50 messages per thread),
+  contain no raw HTML and no attachment content. Every call is appended to `mcp-audit.jsonl` in
+  the logs folder, never with message content. An unreadable settings file means the server is
+  off, and `settings.json` is now readable by your account only on macOS.
+- **App and agent side by side**: the app and the agent can tag and file messages at the same
+  time; each one reloads the annotations file when the other has changed it, under a file lock.
+- README and website: a new "Use it from an AI agent (MCP)" section with the client
+  configurations, the tool list, the limits, the security model and troubleshooting.
+
 ## 0.3.1 (2026-12-02)
 
 ### Fixes

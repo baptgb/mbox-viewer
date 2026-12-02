@@ -33,6 +33,8 @@ export const ERRORS = {
   mailbox_not_ready: 'mailbox "{name}" is not ready ({status})',
   attachment_open_declined: "attachment opening not confirmed",
   indexing_start_failed: "indexing could not start: {error}",
+  invalid_export_dir:
+    "The export directory must be an absolute path to an existing directory, other than the disk root, the home folder or the app data folders",
 } as const;
 
 export type ErrorCode = keyof typeof ERRORS;

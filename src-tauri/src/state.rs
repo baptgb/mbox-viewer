@@ -68,10 +68,10 @@ pub const INSTANCE_LOCK_FILE: &str = ".lock";
 /// (cancellable while waiting).
 pub const MAX_CONCURRENT_INDEXING: usize = 2;
 
-const REGISTRY_FILE: &str = "mailboxes.json";
-const INDEXES_DIR: &str = "indexes";
+pub(crate) const REGISTRY_FILE: &str = "mailboxes.json";
+pub(crate) const INDEXES_DIR: &str = "indexes";
 /// Suffix of the directory where an index is built before replacing the current index.
-const STAGING_SUFFIX: &str = ".staging";
+pub(crate) const STAGING_SUFFIX: &str = ".staging";
 /// Suffix of the old index while it is being replaced.
 const OLD_SUFFIX: &str = ".old";
 const TEMP_SUBDIR: &str = "mbox-viewer-attachments";
@@ -82,6 +82,9 @@ const TEMP_SLOTS: usize = 32;
 const QUARANTINE_AGENT: &str = "Mbox Viewer";
 
 static TMP_COUNTER: AtomicU64 = AtomicU64::new(0);
+/// Age below which a leftover temporary annotations file is kept at startup (it may be an
+/// in-flight write of the MCP server).
+const TEMP_FILE_GRACE: std::time::Duration = std::time::Duration::from_secs(10 * 60);
 const MSG_CANCELLED: &str = "Indexing cancelled";
 const MSG_MISSING: &str = "File not found";
 const MSG_MODIFIED: &str = "File modified since indexing";
@@ -453,12 +456,42 @@ impl AppState {
     }
 
     /// Persists `settings` (atomic write) then keeps them in memory; returns the stored value.
-    /// On a write failure, the previous settings stay in force.
+    /// On a write failure, the previous settings stay in force. The MCP policy follows the
+    /// backend-owned rules of [`crate::settings::merge_incoming`] (token ignored, generated when
+    /// enabling, export directory validated).
     pub fn set_settings(&self, settings: Settings) -> Result<Settings> {
         let mut current = self.lock_settings();
-        crate::settings::save(&self.data_dir, &settings)?;
-        *current = settings.clone();
-        Ok(settings)
+        let rules = crate::settings::ExportDirRules::for_data_dir(&self.data_dir);
+        let next = crate::settings::merge_incoming(&current, settings, &rules)?;
+        crate::settings::save(&self.data_dir, &next)?;
+        *current = next.clone();
+        Ok(next)
+    }
+
+    /// Replaces the MCP token with a new random one (other settings unchanged), persists and
+    /// returns the settings. Every client configuration copied before stops working.
+    pub fn regenerate_mcp_token(&self) -> Result<Settings> {
+        let mut current = self.lock_settings();
+        let mut next = current.clone();
+        next.mcp.token = Some(crate::settings::generate_mcp_token()?);
+        crate::settings::save(&self.data_dir, &next)?;
+        *current = next.clone();
+        Ok(next)
+    }
+
+    /// Removes `mailbox_id` from the mailboxes shared with the MCP server (the id is a hash of
+    /// the path: reopening the same file later must not silently share it again).
+    fn unshare_from_mcp(&self, mailbox_id: &str) {
+        let mut current = self.lock_settings();
+        if !current.mcp.allowed_mailboxes.iter().any(|id| id == mailbox_id) {
+            return;
+        }
+        let mut next = current.clone();
+        next.mcp.allowed_mailboxes.retain(|id| id != mailbox_id);
+        match crate::settings::save(&self.data_dir, &next) {
+            Ok(()) => *current = next,
+            Err(e) => log::error!("cannot stop sharing {mailbox_id} with the MCP server: {e}"),
+        }
     }
 
     /// Changes the temporary directory of attachments (tests).
@@ -543,7 +576,13 @@ impl AppState {
         };
         for entry in entries.filter_map(std::result::Result::ok) {
             let name = entry.file_name().to_string_lossy().into_owned();
-            let leftover_tmp = name.starts_with('.') && name.ends_with(".tmp");
+            // Lock files are never deleted (another process may hold them).
+            if name.ends_with(crate::annotations::LOCK_SUFFIX) {
+                continue;
+            }
+            // A recent temporary file may be an in-flight write of the MCP server.
+            let leftover_tmp =
+                name.starts_with('.') && name.ends_with(".tmp") && is_older_than(&entry.path(), TEMP_FILE_GRACE);
             let owner = name.split('.').next().unwrap_or_default();
             let orphan = is_valid_mailbox_id(owner) && !known.contains(owner);
             if !(leftover_tmp || orphan) || !entry.path().is_file() {
@@ -671,6 +710,7 @@ impl AppState {
             }
         }
         self.remove_annotations(mailbox_id, signature);
+        self.unshare_from_mcp(mailbox_id);
         log::info!("mailbox {mailbox_id} removed");
         Ok(())
     }
@@ -692,6 +732,8 @@ impl AppState {
         if !path.is_file() {
             return;
         }
+        // Cross-process lock (MCP server): no write lands between the check and the move.
+        let _file_lock = lock_annotations_target(&path);
         let dest = self.removed_annotations_dir().join(format!(
             "{mailbox_id}.{}.{}.json",
             signature.0, signature.1
@@ -748,6 +790,11 @@ impl AppState {
             // Original modification date preserved: it dates the last annotation (migration of
             // the position keys, see `migrate_legacy_position_keys`).
             let source_mtime = std::fs::metadata(&source).and_then(|m| m.modified()).ok();
+            // Cross-process lock of the target (MCP server writes follow the same protocol).
+            let _file_lock = lock_annotations_target(&target);
+            if target.exists() {
+                return;
+            }
             let copied = target
                 .parent()
                 .map_or(Ok(()), |dir| std::fs::create_dir_all(dir).map_err(AppError::from))
@@ -782,6 +829,10 @@ impl AppState {
             .max_by_key(|entry| entry.metadata().and_then(|m| m.modified()).ok());
         if let Some(entry) = latest {
             let source = entry.path();
+            let _file_lock = lock_annotations_target(&target);
+            if target.exists() {
+                return;
+            }
             let restored = target
                 .parent()
                 .map_or(Ok(()), std::fs::create_dir_all)
@@ -1320,6 +1371,8 @@ impl AppState {
                 return Err(AppError::MailboxNotFound(mailbox_id.to_string()));
             }
         };
+        // Changes written by the MCP server become visible (resolution rebuilt if needed).
+        guard.store.refresh();
         match &index {
             Some(index) => self.ensure_resolved(mailbox_id, &mut guard, index)?,
             None => {
@@ -1370,6 +1423,7 @@ impl AppState {
         }
         let slot = self.annotation_slot(mailbox_id)?;
         let mut guard = lock_slot(&slot);
+        guard.store.refresh();
         self.ensure_resolved(mailbox_id, &mut guard, index)?;
         Ok(guard.store.resolve_query(root))
     }
@@ -1384,6 +1438,7 @@ impl AppState {
     ) {
         let result = self.annotation_slot(mailbox_id).and_then(|slot| {
             let mut guard = lock_slot(&slot);
+            guard.store.refresh();
             self.ensure_resolved(mailbox_id, &mut guard, index)?;
             for summary in summaries {
                 guard.store.decorate(summary);
@@ -1650,6 +1705,24 @@ impl AppState {
             Err(e) => Err(e),
         };
 
+        // The previous index was detached but the swap failed (Windows: another process, such as
+        // the MCP server, has files of the index open): the intact index is reopened and stays
+        // in service instead of an error.
+        let restored = match (&promoted, &promotion) {
+            (Err(e), Some(_)) => {
+                log::warn!("index swap of {id} failed ({e}): previous index kept");
+                discard_staging(&staging_dir);
+                let meta = read_meta(&index_dir);
+                match (meta, MailboxIndex::open(&index_dir)) {
+                    (Some(meta), Ok(index)) => {
+                        ready_info(id, path, &meta, &index).map(|info| (info, Arc::new(index)))
+                    }
+                    _ => None,
+                }
+            }
+            _ => None,
+        };
+
         let mut map = self.lock_map();
         let Some(entry) = map.get_mut(id).filter(|e| is_current(e, cancel)) else {
             drop(map);
@@ -1659,6 +1732,16 @@ impl AppState {
         };
         entry.cancel = None;
         entry.info.progress = None;
+        if let Some((info, index)) = restored {
+            entry.info = info;
+            entry.index = Some(index);
+            let info = entry.info.clone();
+            self.persist(&map);
+            drop(map);
+            drop(promotion);
+            emitter.emit_mailbox(&info);
+            return;
+        }
         match promoted {
             Ok((_, Ok(index), Some(info))) => {
                 entry.info = info;
@@ -2026,7 +2109,7 @@ pub fn mark_as_downloaded(path: &Path) -> Result<()> {
 
 /// [`mark_as_downloaded`] without failure: a file system that does not support the attribute
 /// (FAT, network share…) must not prevent saving or opening.
-fn mark_downloaded_best_effort(path: &Path) -> Result<()> {
+pub(crate) fn mark_downloaded_best_effort(path: &Path) -> Result<()> {
     if let Err(e) = mark_as_downloaded(path) {
         log::warn!("cannot mark {} as downloaded: {e}", path.display());
     }
@@ -2185,6 +2268,22 @@ pub fn migrate_data_dir(legacy: &[PathBuf], data_dir: &Path) {
     }
 }
 
+/// Cross-process lock of an annotation file about to be created (logged, not fatal).
+fn lock_annotations_target(target: &Path) -> Option<std::fs::File> {
+    crate::annotations::lock_file(target)
+        .inspect_err(|e| log::warn!("cannot lock {}: {e}", target.display()))
+        .ok()
+}
+
+/// `true` if `path` was last modified more than `age` ago (unknown date: `true`).
+fn is_older_than(path: &Path, age: std::time::Duration) -> bool {
+    std::fs::metadata(path)
+        .and_then(|m| m.modified())
+        .ok()
+        .and_then(|t| t.elapsed().ok())
+        .is_none_or(|elapsed| elapsed > age)
+}
+
 fn remove_dir_if_exists(dir: &Path) -> Result<()> {
     match std::fs::remove_dir_all(dir) {
         Ok(()) => Ok(()),
@@ -2194,7 +2293,7 @@ fn remove_dir_if_exists(dir: &Path) -> Result<()> {
 }
 
 /// Canonical path, without the `\\?\` prefix on Windows.
-fn canonical_path(path: &Path) -> std::io::Result<PathBuf> {
+pub(crate) fn canonical_path(path: &Path) -> std::io::Result<PathBuf> {
     canonical_path_with(path, |p| std::fs::canonicalize(p))
 }
 
@@ -2236,7 +2335,7 @@ fn strip_verbatim_prefix(path: &str) -> Option<String> {
     is_drive.then(|| rest.to_string())
 }
 
-fn file_stem_name(path: &Path) -> String {
+pub(crate) fn file_stem_name(path: &Path) -> String {
     path.file_stem()
         .or_else(|| path.file_name())
         .map(|s| s.to_string_lossy().into_owned())
@@ -2557,7 +2656,11 @@ pub fn sanitize_filename(name: Option<&str>, mime_type: &str, index: usize) -> S
         .unwrap_or_default()
         .trim()
         .to_ascii_uppercase();
-    const RESERVED: [&str; 4] = ["CON", "PRN", "AUX", "NUL"];
+    // COM0-9 / LPT0-9 are covered below; the superscript digits are reserved too.
+    const RESERVED: [&str; 12] = [
+        "CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$", "COM\u{B9}", "COM\u{B2}", "COM\u{B3}",
+        "LPT\u{B9}", "LPT\u{B2}", "LPT\u{B3}",
+    ];
     let reserved = RESERVED.contains(&stem_upper.as_str())
         || ((stem_upper.starts_with("COM") || stem_upper.starts_with("LPT"))
             && stem_upper.len() == 4
@@ -3075,6 +3178,7 @@ mod tests {
         assert_eq!(env.state.settings(), Settings::default());
         let fr = Settings {
             language: Language::Fr,
+            ..Settings::default()
         };
         assert_eq!(env.state.set_settings(fr.clone()).expect("set"), fr);
         assert_eq!(env.state.settings(), fr);
@@ -3094,9 +3198,59 @@ mod tests {
         let state = AppState::new(data);
         let fr = Settings {
             language: Language::Fr,
+            ..Settings::default()
         };
         assert!(state.set_settings(fr).is_err());
         assert_eq!(state.settings(), Settings::default());
+    }
+
+    #[test]
+    fn mcp_token_is_regenerated_and_removed_mailboxes_are_unshared() {
+        let env = env();
+        let path = copy_fixture(&env, "gmail-takeout-sample.mbox");
+        let (info, _) = open_ready(&env, &path);
+        let mut settings = env.state.settings();
+        settings.mcp.enabled = true;
+        settings.mcp.allowed_mailboxes = vec![info.id.clone(), "fedcba9876543210".into()];
+        let stored = env.state.set_settings(settings).expect("set");
+        let token = stored.mcp.token.clone().expect("token generated");
+        let regenerated = env.state.regenerate_mcp_token().expect("regenerate");
+        let new_token = regenerated.mcp.token.clone().expect("token");
+        assert_ne!(new_token, token);
+        assert!(crate::settings::is_valid_mcp_token(&new_token));
+        assert_eq!(regenerated.mcp.allowed_mailboxes, stored.mcp.allowed_mailboxes);
+        env.state.remove(&info.id).expect("remove");
+        let after = env.state.settings();
+        assert_eq!(after.mcp.allowed_mailboxes, vec!["fedcba9876543210".to_string()]);
+        assert_eq!(crate::settings::load(&env.data), after, "persisted");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn failed_index_swap_keeps_the_previous_index_in_service() {
+        use std::os::unix::fs::PermissionsExt;
+        let env = env();
+        let path = copy_fixture(&env, "gmail-takeout-sample.mbox");
+        let (ready, _) = open_ready(&env, &path);
+        // An undeletable `<id>.old` makes the swap fail after the old index was detached (the
+        // situation of Windows when another process has files of the index open).
+        let mut old = env.state.index_dir(&ready.id).into_os_string();
+        old.push(OLD_SUFFIX);
+        let old = PathBuf::from(old);
+        std::fs::create_dir_all(&old).expect("mkdir");
+        std::fs::write(old.join("held"), b"x").expect("write");
+        std::fs::set_permissions(&old, std::fs::Permissions::from_mode(0o500)).expect("chmod");
+        let collector = Arc::new(Collector::default());
+        env.state.reindex(&ready.id, collector.clone()).expect("reindex");
+        let done = collector.wait_mailbox(|m| m.id == ready.id);
+        std::fs::set_permissions(&old, std::fs::Permissions::from_mode(0o700)).expect("chmod");
+        assert_eq!(done.status, MailboxStatus::Ready, "{done:?}");
+        assert_eq!(done.message_count, ready.message_count);
+        assert_eq!(
+            env.state.search(&ready.id, "", 0, 0, None).expect("search").total,
+            ready.message_count
+        );
+        assert!(!env.state.staging_dir(&ready.id).exists());
     }
 
     // ------------------------------------------------------------ annotations
@@ -3468,13 +3622,23 @@ mod tests {
         let leftover = dir.join(".0123456789abcdef.json.123.4.tmp");
         let unrelated = dir.join("notes.txt");
         let own_bak = dir.join(format!("{}.json.bak-20260101T000000", ready.id));
-        for f in [&orphan, &orphan_bak, &leftover, &unrelated, &own_bak] {
+        let in_flight = dir.join(".0123456789abcdef.json.999.0.tmp");
+        let orphan_lock = dir.join("fedcba9876543210.json.lock");
+        for f in [&orphan, &orphan_bak, &leftover, &unrelated, &own_bak, &in_flight, &orphan_lock] {
             std::fs::write(f, b"{}").expect("write");
         }
+        let an_hour_ago = std::time::SystemTime::now() - Duration::from_secs(3600);
+        std::fs::File::options()
+            .write(true)
+            .open(&leftover)
+            .and_then(|f| f.set_modified(an_hour_ago))
+            .expect("age the leftover");
         let restored = AppState::load(env.data.clone());
         restored.cleanup_orphan_indexes();
         assert!(!orphan.exists() && !orphan_bak.exists() && !leftover.exists());
         assert!(unrelated.exists() && own_bak.exists());
+        // A recent temporary file (in-flight write of the MCP server) and lock files are kept.
+        assert!(in_flight.exists() && orphan_lock.exists());
         assert!(env.state.annotations_path(&ready.id).is_file());
     }
 
@@ -4089,6 +4253,10 @@ mod tests {
         assert_eq!(sanitize_filename(Some("a\u{0}b\nc:d?.txt"), "", 0), "a_b_c_d_.txt");
         assert_eq!(sanitize_filename(Some("CON.txt"), "", 0), "_CON.txt");
         assert_eq!(sanitize_filename(Some("com1"), "", 0), "_com1");
+        for reserved in ["CONIN$", "conout$.txt", "COM0", "lpt0.log", "COM\u{B9}", "lpt\u{B3}.txt"] {
+            assert!(sanitize_filename(Some(reserved), "", 0).starts_with('_'), "{reserved}");
+        }
+        assert_eq!(sanitize_filename(Some("COMPANY.txt"), "", 0), "COMPANY.txt");
         assert_eq!(sanitize_filename(Some("  report.pdf. "), "", 0), "report.pdf");
         let long = format!("{}.pdf", "é".repeat(300));
         let cut = sanitize_filename(Some(&long), "", 0);

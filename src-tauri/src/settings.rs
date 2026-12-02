@@ -4,12 +4,12 @@
 //! `src/api/types.ts`. Changing the language rebuilds the native menu immediately and drives the
 //! language of native dialogs; the webview applies it on its side through `src/i18n.ts`.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
-use crate::error::Result;
-use crate::state::write_json_atomic;
+use crate::error::{AppError, Result};
+use crate::messages::ErrorCode;
 
 /// Interface language preference. `System` follows the OS locale (French when it starts with `fr`,
 /// English otherwise).
@@ -27,7 +27,11 @@ pub enum Language {
 pub struct McpSettings {
     #[serde(default)]
     pub enabled: bool,
-    /// 64 hex characters while enabled, `None` otherwise.
+    /// 64 lowercase hex characters (32 bytes from the OS CSPRNG), owned by the backend: generated
+    /// when MCP is enabled with no token, replaced only by `regenerate_mcp_token`, kept while
+    /// disabled (`enabled` is the gate) so that pasted client configurations survive an off/on.
+    /// `None` until MCP is enabled for the first time. A value that is not 64 lowercase hex
+    /// characters means disabled. The value sent by the frontend is ignored.
     #[serde(default)]
     pub token: Option<String>,
     /// Ids of the mailboxes the agent may see.
@@ -73,10 +77,136 @@ pub fn load(data_dir: &Path) -> Settings {
     }
 }
 
-/// Writes the settings into `data_dir` (created if needed), atomically.
+/// Writes the settings into `data_dir` (created if needed), atomically. On Unix the file is
+/// readable by its owner only (mode 0600, set on the temporary file before the rename): it holds
+/// the MCP token.
 pub fn save(data_dir: &Path, settings: &Settings) -> Result<()> {
     std::fs::create_dir_all(data_dir)?;
-    write_json_atomic(&data_dir.join(SETTINGS_FILE), settings)
+    let bytes = serde_json::to_vec_pretty(settings)?;
+    crate::state::write_atomic_with(&data_dir.join(SETTINGS_FILE), &bytes, |tmp| {
+        restrict_to_owner(tmp)
+    })
+}
+
+/// Mode 0600 on Unix; no effect elsewhere (the file lives in the user's profile on Windows).
+pub(crate) fn restrict_to_owner(path: &Path) -> Result<()> {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o600))?;
+    }
+    #[cfg(not(unix))]
+    let _ = path;
+    Ok(())
+}
+
+// ------------------------------------------------------------------ MCP policy (v0.4)
+
+/// Length of an MCP token in hex characters (32 random bytes).
+pub const MCP_TOKEN_HEX_LEN: usize = 64;
+
+/// Well-formed MCP token: exactly 64 lowercase hex characters.
+pub fn is_valid_mcp_token(token: &str) -> bool {
+    token.len() == MCP_TOKEN_HEX_LEN && token.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
+}
+
+/// New MCP token: 32 bytes from the OS CSPRNG (`getrandom`), lowercase hex.
+pub fn generate_mcp_token() -> Result<String> {
+    let mut bytes = [0u8; 32];
+    getrandom::fill(&mut bytes)
+        .map_err(|e| AppError::Other(format!("no secure random source: {e}")))?;
+    Ok(bytes.iter().map(|b| format!("{b:02x}")).collect())
+}
+
+/// Directories an export directory may neither be nor be inside (app data, logs).
+#[derive(Debug, Clone, Default)]
+pub struct ExportDirRules {
+    pub forbidden_roots: Vec<PathBuf>,
+}
+
+impl ExportDirRules {
+    /// Rules for the app data directory `data_dir`: itself, its `logs` subdirectory and the
+    /// platform logs directory of the app.
+    pub fn for_data_dir(data_dir: &Path) -> Self {
+        let mut forbidden_roots = vec![data_dir.to_path_buf(), data_dir.join("logs")];
+        forbidden_roots.extend(crate::mcp::paths::default_data_dir());
+        forbidden_roots.extend(crate::mcp::paths::default_logs_dir());
+        ExportDirRules { forbidden_roots }
+    }
+}
+
+/// Canonical form of `path` if it exists, otherwise `path` itself.
+fn canonical_or_self(path: &Path) -> PathBuf {
+    crate::state::canonical_path(path).unwrap_or_else(|_| path.to_path_buf())
+}
+
+/// Validates an export directory and returns its canonical form: absolute, existing directory,
+/// not the file system root, not the user's home directory itself (a dotfile written there can
+/// run code), not equal to or inside the app data or logs directories (otherwise an agent could
+/// overwrite `settings.json` and grant itself more rights, or tamper with the audit log).
+/// Error: `invalid_export_dir`.
+pub fn validate_export_dir(raw: &str, rules: &ExportDirRules) -> Result<PathBuf> {
+    let invalid = || AppError::coded(ErrorCode::InvalidExportDir, []);
+    let path = Path::new(raw);
+    if raw.chars().any(char::is_control) || !path.is_absolute() {
+        return Err(invalid());
+    }
+    let canonical = crate::state::canonical_path(path).map_err(|_| invalid())?;
+    if !canonical.is_dir() || canonical.parent().is_none() {
+        return Err(invalid());
+    }
+    if let Some(home) = dirs::home_dir()
+        && canonical == canonical_or_self(&home)
+    {
+        return Err(invalid());
+    }
+    for root in &rules.forbidden_roots {
+        let root = canonical_or_self(root);
+        if canonical.starts_with(&root) {
+            return Err(invalid());
+        }
+    }
+    Ok(canonical)
+}
+
+/// Settings to store when the frontend sends `incoming` while `stored` is in force, following
+/// the backend-owned MCP rules: the incoming token is ignored; enabling with no valid stored
+/// token generates one; disabling keeps it; `allowed_mailboxes` keeps well-formed distinct ids;
+/// a changed `export_dir` is validated and stored in canonical form (an unchanged one is kept).
+pub fn merge_incoming(stored: &Settings, incoming: Settings, rules: &ExportDirRules) -> Result<Settings> {
+    let mut token = stored
+        .mcp
+        .token
+        .clone()
+        .filter(|t| is_valid_mcp_token(t));
+    if incoming.mcp.enabled && token.is_none() {
+        token = Some(generate_mcp_token()?);
+    }
+    let mut allowed: Vec<String> = Vec::new();
+    for id in incoming.mcp.allowed_mailboxes {
+        if crate::state::is_valid_mailbox_id(&id) && !allowed.contains(&id) {
+            allowed.push(id);
+        }
+    }
+    let export_dir = match incoming.mcp.export_dir.filter(|d| !d.trim().is_empty()) {
+        None => None,
+        Some(dir) if Some(&dir) == stored.mcp.export_dir.as_ref() => Some(dir),
+        Some(dir) => Some(
+            validate_export_dir(&dir, rules)?
+                .to_string_lossy()
+                .into_owned(),
+        ),
+    };
+    Ok(Settings {
+        language: incoming.language,
+        mcp: McpSettings {
+            enabled: incoming.mcp.enabled,
+            token,
+            allowed_mailboxes: allowed,
+            allow_writes: incoming.mcp.allow_writes,
+            export_dir,
+        },
+    })
 }
 
 #[cfg(test)]
@@ -87,10 +217,20 @@ mod tests {
     fn serialises_as_documented() {
         let fr = Settings {
             language: Language::Fr,
+            ..Settings::default()
         };
         assert_eq!(
             serde_json::to_value(&fr).expect("json"),
-            serde_json::json!({ "language": "fr" })
+            serde_json::json!({
+                "language": "fr",
+                "mcp": {
+                    "enabled": false,
+                    "token": null,
+                    "allowed_mailboxes": [],
+                    "allow_writes": false,
+                    "export_dir": null
+                }
+            })
         );
         let parsed: Settings =
             serde_json::from_str(r#"{"language":"system"}"#).expect("parse");
@@ -112,11 +252,13 @@ mod tests {
         let data = dir.path().join("data");
         let en = Settings {
             language: Language::En,
+            ..Settings::default()
         };
         save(&data, &en).expect("save");
         assert_eq!(load(&data), en);
         let fr = Settings {
             language: Language::Fr,
+            ..Settings::default()
         };
         save(&data, &fr).expect("save again");
         assert_eq!(load(&data), fr);
@@ -136,5 +278,136 @@ mod tests {
             std::fs::write(dir.path().join(SETTINGS_FILE), content).expect("write");
             assert_eq!(load(dir.path()), Settings::default());
         }
+    }
+
+    fn enabled(on: bool) -> Settings {
+        let mut s = Settings::default();
+        s.mcp.enabled = on;
+        s
+    }
+
+    #[test]
+    fn missing_mcp_object_gives_disabled_defaults() {
+        let parsed: Settings = serde_json::from_str(r#"{"language":"en"}"#).expect("parse");
+        assert_eq!(parsed.mcp, McpSettings::default());
+        assert!(!parsed.mcp.enabled);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn settings_file_is_private_to_its_owner() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = tempfile::tempdir().expect("tmp");
+        save(dir.path(), &Settings::default()).expect("save");
+        let mode = std::fs::metadata(dir.path().join(SETTINGS_FILE))
+            .expect("meta")
+            .permissions()
+            .mode();
+        assert_eq!(mode & 0o777, 0o600);
+    }
+
+    #[test]
+    fn tokens_are_csprng_hex_and_validated() {
+        let a = generate_mcp_token().expect("token");
+        let b = generate_mcp_token().expect("token");
+        assert!(is_valid_mcp_token(&a) && is_valid_mcp_token(&b));
+        assert_ne!(a, b);
+        for bad in ["", "abc", &"A".repeat(64), &"g".repeat(64), &"a".repeat(63), &"a".repeat(65)] {
+            assert!(!is_valid_mcp_token(bad), "{bad}");
+        }
+    }
+
+    #[test]
+    fn token_is_backend_owned_and_survives_disabling() {
+        let rules = ExportDirRules::default();
+        // Enabling with no token generates one; a token sent by the webview is ignored.
+        let mut incoming = enabled(true);
+        incoming.mcp.token = Some("0".repeat(64));
+        let on = merge_incoming(&Settings::default(), incoming, &rules).expect("merge");
+        let token = on.mcp.token.clone().expect("token");
+        assert!(is_valid_mcp_token(&token));
+        assert_ne!(token, "0".repeat(64));
+        // Disabling keeps it, re-enabling reuses it.
+        let off = merge_incoming(&on, enabled(false), &rules).expect("merge");
+        assert_eq!(off.mcp.token.as_deref(), Some(token.as_str()));
+        assert!(!off.mcp.enabled);
+        let again = merge_incoming(&off, enabled(true), &rules).expect("merge");
+        assert_eq!(again.mcp.token.as_deref(), Some(token.as_str()));
+        // A malformed stored token is replaced when enabling.
+        let mut weak = again.clone();
+        weak.mcp.token = Some("1234".into());
+        let fixed = merge_incoming(&weak, enabled(true), &rules).expect("merge");
+        assert_ne!(fixed.mcp.token.as_deref(), Some("1234"));
+        assert!(fixed.mcp.token.as_deref().is_some_and(is_valid_mcp_token));
+        // Disabled with no token: none is generated.
+        let never = merge_incoming(&Settings::default(), enabled(false), &rules).expect("merge");
+        assert_eq!(never.mcp.token, None);
+    }
+
+    #[test]
+    fn allowed_mailboxes_keep_distinct_well_formed_ids() {
+        let mut incoming = enabled(true);
+        incoming.mcp.allowed_mailboxes = vec![
+            "0123456789abcdef".into(),
+            "../../etc".into(),
+            "0123456789ABCDEF".into(),
+            "0123456789abcdef".into(),
+            "fedcba9876543210".into(),
+        ];
+        let merged = merge_incoming(&Settings::default(), incoming, &ExportDirRules::default())
+            .expect("merge");
+        assert_eq!(
+            merged.mcp.allowed_mailboxes,
+            vec!["0123456789abcdef".to_string(), "fedcba9876543210".to_string()]
+        );
+    }
+
+    #[test]
+    fn export_dir_must_be_a_safe_existing_directory() {
+        let tmp = tempfile::tempdir().expect("tmp");
+        let data = tmp.path().join("data");
+        let exports = tmp.path().join("exports");
+        std::fs::create_dir_all(data.join("logs")).expect("mkdir");
+        std::fs::create_dir_all(&exports).expect("mkdir");
+        std::fs::write(tmp.path().join("file.txt"), b"x").expect("write");
+        let rules = ExportDirRules::for_data_dir(&data);
+        let ok = validate_export_dir(&exports.to_string_lossy(), &rules).expect("valid");
+        assert_eq!(ok, std::fs::canonicalize(&exports).expect("canonical"));
+        let refused = [
+            "relative/dir".to_string(),
+            tmp.path().join("absent").to_string_lossy().into_owned(),
+            tmp.path().join("file.txt").to_string_lossy().into_owned(),
+            data.to_string_lossy().into_owned(),
+            data.join("logs").to_string_lossy().into_owned(),
+            if cfg!(windows) { "C:\\".to_string() } else { "/".to_string() },
+            dirs::home_dir().expect("home").to_string_lossy().into_owned(),
+            format!("{}\u{7}", exports.to_string_lossy()),
+        ];
+        for dir in refused {
+            let err = validate_export_dir(&dir, &rules).expect_err(&dir);
+            assert_eq!(err.code(), Some(ErrorCode::InvalidExportDir), "{dir}");
+        }
+        // Through merge_incoming: canonical form stored; unchanged value kept as is.
+        let mut incoming = enabled(true);
+        incoming.mcp.export_dir = Some(exports.join(".").to_string_lossy().into_owned());
+        let merged = merge_incoming(&Settings::default(), incoming, &rules).expect("merge");
+        assert_eq!(merged.mcp.export_dir, Some(ok.to_string_lossy().into_owned()));
+        std::fs::remove_dir(&exports).expect("rmdir");
+        let kept = merge_incoming(&merged, merged.clone(), &rules).expect("unchanged is kept");
+        assert_eq!(kept.mcp.export_dir, merged.mcp.export_dir);
+        let mut bad = merged.clone();
+        bad.mcp.export_dir = Some(data.to_string_lossy().into_owned());
+        assert!(merge_incoming(&merged, bad, &rules).is_err());
+    }
+
+    #[test]
+    fn corrupt_settings_fail_closed() {
+        let dir = tempfile::tempdir().expect("tmp");
+        std::fs::write(
+            dir.path().join(SETTINGS_FILE),
+            br#"{"language":"en","mcp":{"enabled":true,"token":42}}"#,
+        )
+        .expect("write");
+        assert!(!load(dir.path()).mcp.enabled);
     }
 }

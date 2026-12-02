@@ -4,10 +4,21 @@
 //! Specification: `docs/superpowers/specs/2026-12-01-annotations-design.md`.
 //! The DTOs below are the contract with the frontend (`src/api/types.ts`). The internal
 //! structure of the store (loading, key → id resolution, atomic writing) is free.
+//!
+//! Cross-process protocol (v0.4, the app and the MCP server may write the same file): every
+//! modification runs as a transaction ([`AnnotationStore::transact`]) that takes the advisory
+//! lock `<id>.json.lock` ([`lock_file`], never deleted), rereads the file and compares its
+//! BLAKE3 hash with the one recorded at the last load or write (size and whole-second mtime are
+//! not enough), reparses it if it changed, runs the optional pre-write check
+//! ([`AnnotationStore::set_write_check`], used by the MCP server to recheck its policy and the
+//! registry), applies the change, writes atomically and records the new hash. Reads call
+//! [`AnnotationStore::refresh`], which reloads the file when its size or full-precision mtime
+//! changed (staleness is acceptable there).
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::SystemTime;
 
 use serde::{Deserialize, Serialize};
 
@@ -355,6 +366,75 @@ impl Resolution {
     }
 }
 
+/// Suffix of the advisory lock file of an annotation file (`<id>.json.lock`).
+pub const LOCK_SUFFIX: &str = ".lock";
+
+/// Takes the exclusive advisory lock of the annotation file `path` (`<path>.lock`, created with
+/// its directory if needed, never deleted), blocking until it is free. Released when the returned
+/// file is dropped (end of the process included).
+pub fn lock_file(path: &Path) -> Result<std::fs::File> {
+    let mut name = path
+        .file_name()
+        .ok_or_else(|| AppError::Other(format!("invalid path: {}", path.display())))?
+        .to_os_string();
+    name.push(LOCK_SUFFIX);
+    let lock_path = path.with_file_name(name);
+    if let Some(parent) = lock_path.parent() {
+        std::fs::create_dir_all(parent)?;
+    }
+    let file = std::fs::OpenOptions::new()
+        .create(true)
+        .truncate(false)
+        .write(true)
+        .open(&lock_path)?;
+    file.lock()?;
+    Ok(file)
+}
+
+/// Content of the annotation file at the last load, write or refresh.
+#[derive(Debug, Clone, Default, PartialEq)]
+struct DiskState {
+    /// BLAKE3 of the bytes last read or written; `None` = no file.
+    hash: Option<blake3::Hash>,
+    /// Size and full-precision mtime seen at that moment (cheap change detection of the reads).
+    sig: Option<(u64, Option<SystemTime>)>,
+}
+
+/// Size and modification time of `path`, `None` if it does not exist or cannot be read.
+fn file_sig(path: &Path) -> Option<(u64, Option<SystemTime>)> {
+    std::fs::metadata(path)
+        .ok()
+        .map(|m| (m.len(), m.modified().ok()))
+}
+
+/// Parses and repairs the bytes of an annotation file; `Err(reason)` if it is corrupt or of an
+/// unknown version.
+fn parse_file(bytes: &[u8]) -> std::result::Result<AnnotationsFile, String> {
+    match serde_json::from_slice::<AnnotationsFile>(bytes) {
+        Ok(mut file) if file.version == ANNOTATIONS_FORMAT_VERSION => {
+            file.sanitize();
+            Ok(file)
+        }
+        Ok(file) => Err(format!("version {} not supported", file.version)),
+        Err(e) => Err(e.to_string()),
+    }
+}
+
+/// Check run inside every write transaction, while the file lock is held (see the module doc).
+pub struct WriteCheck(Box<dyn Fn() -> Result<()> + Send + Sync>);
+
+impl WriteCheck {
+    pub fn new(check: impl Fn() -> Result<()> + Send + Sync + 'static) -> Self {
+        WriteCheck(Box::new(check))
+    }
+}
+
+impl std::fmt::Debug for WriteCheck {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("WriteCheck")
+    }
+}
+
 /// Annotations of a mailbox: persistent file + resolution of the keys into ids for the current
 /// index. Every modification is written (atomically) before being applied in memory: a failed
 /// write leaves the store unchanged.
@@ -363,9 +443,15 @@ pub struct AnnotationStore {
     path: PathBuf,
     data: AnnotationsFile,
     resolution: Option<Resolution>,
-    /// The file could not be read (other than "missing" or "corrupt"): modifications are refused
-    /// so as never to overwrite a file that could not be read.
+    /// The file could not be read (other than "missing" or "corrupt"), or (read-only mode) it is
+    /// corrupt: modifications are refused so as never to overwrite a file that could not be read.
     load_error: Option<String>,
+    /// What the store last saw on disk (cross-process change detection).
+    disk: DiskState,
+    /// A write transaction is running (the mutators called inside it do not relock).
+    in_transaction: bool,
+    /// Optional check run under the lock before every write.
+    write_check: Option<WriteCheck>,
 }
 
 impl AnnotationStore {
@@ -377,24 +463,46 @@ impl AnnotationStore {
     }
 
     /// Loads the file (missing → empty store; unreadable or of an unknown version → renamed
-    /// `<file>.bak-<timestamp>`, empty store, warning logged).
+    /// `<file>.bak-<timestamp>` under the file lock, empty store, warning logged).
     pub fn load(path: PathBuf) -> Self {
+        Self::load_with(path, false)
+    }
+
+    /// Loads the file without any side effect (MCP server): missing → empty store and no file is
+    /// created; corrupt, unknown version or unreadable → empty store marked unavailable
+    /// ([`AnnotationStore::is_unavailable`]), the file is never renamed and modifications are
+    /// refused. Legacy `seq:` keys stay as they are (never migrated by this store's owner).
+    pub fn load_read_only(path: PathBuf) -> Self {
+        Self::load_with(path, true)
+    }
+
+    fn load_with(path: PathBuf, read_only: bool) -> Self {
         let mut store = AnnotationStore {
             path,
             data: AnnotationsFile::default(),
             resolution: None,
             load_error: None,
+            disk: DiskState::default(),
+            in_transaction: false,
+            write_check: None,
         };
         match std::fs::read(&store.path) {
-            Ok(bytes) => match serde_json::from_slice::<AnnotationsFile>(&bytes) {
-                Ok(mut file) if file.version == ANNOTATIONS_FORMAT_VERSION => {
-                    file.sanitize();
-                    store.data = file;
-                }
+            Ok(bytes) => match parse_file(&bytes) {
                 Ok(file) => {
-                    store.set_aside(&format!("version {} not supported", file.version))
+                    store.data = file;
+                    store.disk = DiskState {
+                        hash: Some(blake3::hash(&bytes)),
+                        sig: file_sig(&store.path),
+                    };
                 }
-                Err(e) => store.set_aside(&e.to_string()),
+                Err(reason) if read_only => {
+                    log::warn!(
+                        "{} unreadable ({reason}): tags and folders unavailable",
+                        store.path.display()
+                    );
+                    store.load_error = Some(reason);
+                }
+                Err(reason) => store.set_aside(&reason),
             },
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
             Err(e) => {
@@ -405,8 +513,22 @@ impl AnnotationStore {
         store
     }
 
-    /// Sets an unusable file aside (`.bak-<timestamp>`).
+    /// Sets an unusable file aside (`.bak-<timestamp>`), under the file lock: if another process
+    /// rewrote it meanwhile with valid content, that content is adopted instead.
     fn set_aside(&mut self, reason: &str) {
+        let _lock = lock_file(&self.path)
+            .inspect_err(|e| log::warn!("cannot lock {}: {e}", self.path.display()))
+            .ok();
+        if let Ok(bytes) = std::fs::read(&self.path)
+            && let Ok(file) = parse_file(&bytes)
+        {
+            self.data = file;
+            self.disk = DiskState {
+                hash: Some(blake3::hash(&bytes)),
+                sig: file_sig(&self.path),
+            };
+            return;
+        }
         let name = self
             .path
             .file_name()
@@ -430,6 +552,152 @@ impl AnnotationStore {
                 self.path.display()
             ),
         }
+        self.disk = DiskState::default();
+    }
+
+    /// `true` if the file could not be read or (read-only mode) is corrupt: no tags or folders are
+    /// known and modifications are refused.
+    pub fn is_unavailable(&self) -> bool {
+        self.load_error.is_some()
+    }
+
+    /// Installs (or removes) the check run under the file lock before every write.
+    pub fn set_write_check(&mut self, check: Option<WriteCheck>) {
+        self.write_check = check;
+    }
+
+    /// Reloads the file if another process changed it (size or full-precision mtime differ, then
+    /// content hash differs). Returns `true` if the content changed (the resolution is then
+    /// forgotten and must be rebuilt). A file that became corrupt is not loaded (the current
+    /// content stays in memory; writes are refused until it is repaired).
+    pub fn refresh(&mut self) -> bool {
+        let sig = file_sig(&self.path);
+        if sig == self.disk.sig && (sig.is_some() || self.disk.hash.is_none()) {
+            return false;
+        }
+        match std::fs::read(&self.path) {
+            Ok(bytes) => {
+                let hash = blake3::hash(&bytes);
+                if Some(hash) == self.disk.hash {
+                    self.disk.sig = sig;
+                    return false;
+                }
+                match parse_file(&bytes) {
+                    Ok(file) => {
+                        self.data = file;
+                        self.disk = DiskState {
+                            hash: Some(hash),
+                            sig,
+                        };
+                        self.resolution = None;
+                        true
+                    }
+                    Err(reason) => {
+                        log::warn!(
+                            "{} changed but is unreadable ({reason}): previous annotations kept",
+                            self.path.display()
+                        );
+                        // Hash kept: the next write transaction sees the change and refuses.
+                        self.disk.sig = sig;
+                        false
+                    }
+                }
+            }
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+                if self.disk.hash.is_none() {
+                    return false;
+                }
+                self.data = AnnotationsFile::default();
+                self.disk = DiskState::default();
+                self.resolution = None;
+                true
+            }
+            Err(e) => {
+                log::warn!("cannot reread {}: {e}", self.path.display());
+                false
+            }
+        }
+    }
+
+    /// Runs `f` as one write transaction (see the module doc): file lock, reload of a file
+    /// changed by another process, pre-write check, then `f` (whose writes record the new
+    /// content hash). Nested calls (the mutators inside `f`) reuse the transaction.
+    pub fn transact<T>(&mut self, f: impl FnOnce(&mut Self) -> Result<T>) -> Result<T> {
+        if self.in_transaction {
+            return f(self);
+        }
+        self.refuse_if_unreadable()?;
+        let _lock = lock_file(&self.path)?;
+        self.in_transaction = true;
+        let result = self.locked_transaction(f);
+        self.in_transaction = false;
+        result
+    }
+
+    fn locked_transaction<T>(&mut self, f: impl FnOnce(&mut Self) -> Result<T>) -> Result<T> {
+        self.reload_locked()?;
+        if let Some(check) = &self.write_check {
+            (check.0)()?;
+        }
+        f(self)
+    }
+
+    /// With the lock held: rereads the file and adopts it if its hash differs from the recorded
+    /// one. A corrupt file is never overwritten (error).
+    fn reload_locked(&mut self) -> Result<()> {
+        let bytes = match std::fs::read(&self.path) {
+            Ok(bytes) => Some(bytes),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => None,
+            Err(e) => return Err(e.into()),
+        };
+        let hash = bytes.as_deref().map(blake3::hash);
+        if hash == self.disk.hash {
+            return Ok(());
+        }
+        self.data = match bytes {
+            None => AnnotationsFile::default(),
+            Some(bytes) => parse_file(&bytes).map_err(|reason| {
+                AppError::Other(format!(
+                    "annotations changed on disk and unreadable ({reason}): modification refused \
+                     so as not to overwrite {}",
+                    self.path.display()
+                ))
+            })?,
+        };
+        self.disk = DiskState {
+            hash,
+            sig: file_sig(&self.path),
+        };
+        self.resolution = None;
+        Ok(())
+    }
+
+    fn refuse_if_unreadable(&self) -> Result<()> {
+        match &self.load_error {
+            Some(e) => Err(AppError::Other(format!(
+                "annotations unreadable ({e}): modification refused so as not to overwrite {}",
+                self.path.display()
+            ))),
+            None => Ok(()),
+        }
+    }
+
+    /// Tag designated by `reference`: exact id first, then case-insensitive name.
+    pub fn tag_by_ref(&self, reference: &str) -> Option<&StoredTag> {
+        self.data
+            .tags
+            .iter()
+            .find(|t| t.id == reference)
+            .or_else(|| self.tag_by_name(reference))
+    }
+
+    /// Folder designated by `reference`: exact id first, then case-insensitive name.
+    pub fn folder_by_ref(&self, reference: &str) -> Option<&StoredFolder> {
+        self.data
+            .folders
+            .iter()
+            .find(|f| f.id == reference)
+            .or_else(|| self.folder_by_name(reference))
     }
 
     pub fn path(&self) -> &Path {
@@ -440,13 +708,16 @@ impl AnnotationStore {
         &self.data
     }
 
-    /// Deletes the file (missing: no error).
-    pub fn delete_file(&self) -> Result<()> {
+    /// Deletes the file (missing: no error), under the file lock.
+    pub fn delete_file(&mut self) -> Result<()> {
+        let _lock = lock_file(&self.path)?;
         match std::fs::remove_file(&self.path) {
-            Ok(()) => Ok(()),
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
-            Err(e) => Err(e.into()),
+            Ok(()) => {}
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+            Err(e) => return Err(e.into()),
         }
+        self.disk = DiskState::default();
+        Ok(())
     }
 
     // ------------------------------------------------------------ resolution
@@ -479,22 +750,24 @@ impl AnnotationStore {
     /// with those already present under the target key. The resolution is forgotten (rebuilt on
     /// the next access).
     pub fn rename_keys(&mut self, renames: &[(String, String)]) -> Result<()> {
-        let mut next = self.data.clone();
-        for (from, to) in renames {
-            if from == to {
-                continue;
+        self.transact(|store| {
+            let mut next = store.data.clone();
+            for (from, to) in renames {
+                if from == to {
+                    continue;
+                }
+                let Some(refs) = next.messages.remove(from) else {
+                    continue;
+                };
+                let target = next.messages.entry(to.clone()).or_default();
+                target.tags.extend(refs.tags);
+                target.folders.extend(refs.folders);
             }
-            let Some(refs) = next.messages.remove(from) else {
-                continue;
-            };
-            let target = next.messages.entry(to.clone()).or_default();
-            target.tags.extend(refs.tags);
-            target.folders.extend(refs.folders);
-        }
-        next.sanitize();
-        self.commit(next)?;
-        self.resolution = None;
-        Ok(())
+            next.sanitize();
+            store.commit(next)?;
+            store.resolution = None;
+            Ok(())
+        })
     }
 
     /// Replaces the resolution with `pairs` (`(id, key)` from the index); keys that are not
@@ -505,12 +778,13 @@ impl AnnotationStore {
         self.resolution = Some(resolution);
     }
 
-    /// Adds mappings (newly annotated keys) to the current resolution.
+    /// Adds mappings (newly annotated keys) to the current resolution. No effect without a
+    /// resolution (forgotten after a reload: it is rebuilt in full on the next access).
     pub fn extend_resolution(&mut self, pairs: Vec<(u64, String)>) {
         let messages = &self.data.messages;
-        self.resolution
-            .get_or_insert_with(Resolution::default)
-            .extend(pairs, |key| messages.contains_key(key));
+        if let Some(resolution) = &mut self.resolution {
+            resolution.extend(pairs, |key| messages.contains_key(key));
+        }
     }
 
     /// Forgets the resolution (index removed or replaced).
@@ -694,24 +968,25 @@ impl AnnotationStore {
 
     /// Writes `next` then adopts it (nothing changes if the write fails).
     fn commit(&mut self, next: AnnotationsFile) -> Result<()> {
-        self.write_file(&next)?;
+        self.disk = self.write_file(&next)?;
         self.data = next;
         Ok(())
     }
 
     /// Writes `file` atomically, as compact JSON (R4: a file half the size of the indented one,
-    /// rewritten on every modification). Refused if the existing file could not be read.
-    fn write_file(&self, file: &AnnotationsFile) -> Result<()> {
-        if let Some(e) = &self.load_error {
-            return Err(AppError::Other(format!(
-                "annotations unreadable ({e}): modification refused so as not to overwrite {}",
-                self.path.display()
-            )));
-        }
+    /// rewritten on every modification), and returns what is now on disk. Refused if the existing
+    /// file could not be read. Called inside a transaction (file lock held).
+    fn write_file(&self, file: &AnnotationsFile) -> Result<DiskState> {
+        self.refuse_if_unreadable()?;
         if let Some(parent) = self.path.parent() {
             std::fs::create_dir_all(parent)?;
         }
-        write_atomic(&self.path, &serde_json::to_vec(file)?)
+        let bytes = serde_json::to_vec(file)?;
+        write_atomic(&self.path, &bytes)?;
+        Ok(DiskState {
+            hash: Some(blake3::hash(&bytes)),
+            sig: file_sig(&self.path),
+        })
     }
 
     /// Modifies the tag and folder lists in place (without touching the messages), writes the
@@ -722,11 +997,16 @@ impl AnnotationStore {
     ) -> Result<()> {
         let saved = (self.data.tags.clone(), self.data.folders.clone());
         edit(&mut self.data.tags, &mut self.data.folders);
-        if let Err(e) = self.write_file(&self.data) {
-            (self.data.tags, self.data.folders) = saved;
-            return Err(e);
+        match self.write_file(&self.data) {
+            Ok(disk) => {
+                self.disk = disk;
+                Ok(())
+            }
+            Err(e) => {
+                (self.data.tags, self.data.folders) = saved;
+                Err(e)
+            }
         }
-        Ok(())
     }
 
     /// Modifies in place the annotations of the keys `keys` (`edit` receives empty annotations
@@ -769,14 +1049,17 @@ impl AnnotationStore {
         if saved.is_empty() {
             return Ok((added, emptied));
         }
-        if let Err(e) = self.write_file(&self.data) {
-            for (key, before) in saved {
-                match before {
-                    Some(refs) => self.data.messages.insert(key, refs),
-                    None => self.data.messages.remove(&key),
-                };
+        match self.write_file(&self.data) {
+            Ok(disk) => self.disk = disk,
+            Err(e) => {
+                for (key, before) in saved {
+                    match before {
+                        Some(refs) => self.data.messages.insert(key, refs),
+                        None => self.data.messages.remove(&key),
+                    };
+                }
+                return Err(e);
             }
-            return Err(e);
         }
         Ok((added, emptied))
     }
@@ -831,6 +1114,10 @@ impl AnnotationStore {
 
     /// Creates a tag; returns its id.
     pub fn create_tag(&mut self, name: &str, color: u8) -> Result<String> {
+        self.transact(|s| s.create_tag_locked(name, color))
+    }
+
+    fn create_tag_locked(&mut self, name: &str, color: u8) -> Result<String> {
         let name = validate_name(name)?;
         let color = validate_color(color)?;
         self.check_unique_tag(&name, None)?;
@@ -852,6 +1139,10 @@ impl AnnotationStore {
         name: Option<&str>,
         color: Option<u8>,
     ) -> Result<()> {
+        self.transact(|s| s.update_tag_locked(tag_id, name, color))
+    }
+
+    fn update_tag_locked(&mut self, tag_id: &str, name: Option<&str>, color: Option<u8>) -> Result<()> {
         let index = self.tag_index(tag_id)?;
         let name = name.map(validate_name).transpose()?;
         let color = color.map(validate_color).transpose()?;
@@ -873,6 +1164,10 @@ impl AnnotationStore {
 
     /// Deletes a tag and removes it from every message.
     pub fn delete_tag(&mut self, tag_id: &str) -> Result<()> {
+        self.transact(|s| s.delete_tag_locked(tag_id))
+    }
+
+    fn delete_tag_locked(&mut self, tag_id: &str) -> Result<()> {
         let index = self.tag_index(tag_id)?;
         let mut next = self.data.clone();
         next.tags.remove(index);
@@ -887,6 +1182,10 @@ impl AnnotationStore {
 
     /// Creates a folder (optional original query); returns its id.
     pub fn create_folder(&mut self, name: &str, query: Option<&str>) -> Result<String> {
+        self.transact(|s| s.create_folder_locked(name, query))
+    }
+
+    fn create_folder_locked(&mut self, name: &str, query: Option<&str>) -> Result<String> {
         let name = validate_name(name)?;
         self.check_unique_folder(&name, None)?;
         let id = new_id("f", |id| self.data.folders.iter().any(|f| f.id == id));
@@ -904,6 +1203,10 @@ impl AnnotationStore {
     }
 
     pub fn rename_folder(&mut self, folder_id: &str, name: &str) -> Result<()> {
+        self.transact(|s| s.rename_folder_locked(folder_id, name))
+    }
+
+    fn rename_folder_locked(&mut self, folder_id: &str, name: &str) -> Result<()> {
         let index = self.folder_index(folder_id)?;
         let name = validate_name(name)?;
         self.check_unique_folder(&name, Some(folder_id))?;
@@ -917,6 +1220,10 @@ impl AnnotationStore {
 
     /// Deletes a folder and removes it from every message.
     pub fn delete_folder(&mut self, folder_id: &str) -> Result<()> {
+        self.transact(|s| s.delete_folder_locked(folder_id))
+    }
+
+    fn delete_folder_locked(&mut self, folder_id: &str) -> Result<()> {
         let index = self.folder_index(folder_id)?;
         let mut next = self.data.clone();
         next.folders.remove(index);
@@ -937,6 +1244,10 @@ impl AnnotationStore {
         add: &[String],
         remove: &[String],
     ) -> Result<Vec<String>> {
+        self.transact(|s| s.set_tags_locked(keys, add, remove))
+    }
+
+    fn set_tags_locked(&mut self, keys: &[String], add: &[String], remove: &[String]) -> Result<Vec<String>> {
         for tag in add.iter().chain(remove) {
             self.tag_index(tag)?;
         }
@@ -952,6 +1263,10 @@ impl AnnotationStore {
 
     /// Adds the keys `keys` to the folder (idempotent). Returns the newly annotated keys.
     pub fn add_to_folder(&mut self, folder_id: &str, keys: &[String]) -> Result<Vec<String>> {
+        self.transact(|s| s.add_to_folder_locked(folder_id, keys))
+    }
+
+    fn add_to_folder_locked(&mut self, folder_id: &str, keys: &[String]) -> Result<Vec<String>> {
         self.folder_index(folder_id)?;
         let rank = rank_of(self.data.folders.iter().map(|f| f.id.as_str()));
         let (added, _) = self.edit_messages(keys, |refs| {
@@ -965,6 +1280,10 @@ impl AnnotationStore {
 
     /// Removes the keys `keys` from the folder (idempotent).
     pub fn remove_from_folder(&mut self, folder_id: &str, keys: &[String]) -> Result<()> {
+        self.transact(|s| s.remove_from_folder_locked(folder_id, keys))
+    }
+
+    fn remove_from_folder_locked(&mut self, folder_id: &str, keys: &[String]) -> Result<()> {
         self.folder_index(folder_id)?;
         let (_, emptied) = self.edit_messages(keys, |refs| {
             refs.folders.retain(|f| f != folder_id);
@@ -1619,12 +1938,21 @@ mod tests {
         let bytes = std::fs::read(s.path()).expect("read");
         assert!(!bytes.contains(&b'\n'), "compact JSON expected");
         assert_eq!(store(&dir).data(), s.data());
-        std::fs::remove_file(s.path()).expect("rm");
+        // An atomic write replaces the file (new inode, new mtime): neither must change.
+        let identity = |path: &Path| {
+            let meta = std::fs::metadata(path).expect("meta");
+            #[cfg(unix)]
+            let ino = std::os::unix::fs::MetadataExt::ino(&meta);
+            #[cfg(not(unix))]
+            let ino = 0u64;
+            (ino, meta.modified().expect("mtime"))
+        };
+        let before = identity(s.path());
         s.set_tags(&keys(&["mid:a"]), std::slice::from_ref(&t), &[])
             .expect("already tagged");
         s.add_to_folder(&f, &keys(&["mid:a"])).expect("already in the folder");
         s.remove_from_folder(&f, &keys(&["mid:zz"])).expect("absent");
-        assert!(!s.path().exists(), "no write for an assignment without effect");
+        assert_eq!(identity(s.path()), before, "no write for an assignment without effect");
     }
 
     #[cfg(unix)]
@@ -1791,5 +2119,125 @@ mod tests {
         assert!(s.legacy_position_keys().is_empty());
         assert_eq!(store(&dir).data(), s.data());
         assert!(s.file_mtime().is_some());
+    }
+
+    // ------------------------------------------------ cross-process protocol (v0.4)
+
+    #[test]
+    fn two_stores_on_one_file_never_lose_an_update() {
+        let dir = tempfile::tempdir().expect("tmp");
+        let mut app = store(&dir);
+        let mut agent = store(&dir);
+        let t = app.create_tag("Work", 1).expect("app tag");
+        // The agent's in-memory copy is stale: its write reloads the file first.
+        let f = agent.create_folder("Invoices", None).expect("agent folder");
+        agent.set_tags(&keys(&["mid:a"]), std::slice::from_ref(&t), &[]).expect("agent tags");
+        let on = on_disk(&app);
+        assert_eq!(on["tags"].as_array().map(Vec::len), Some(1));
+        assert_eq!(on["folders"].as_array().map(Vec::len), Some(1));
+        // The app writes again: the agent's folder and assignment survive.
+        app.create_tag("Personal", 2).expect("second app tag");
+        let on = on_disk(&app);
+        assert_eq!(on["tags"].as_array().map(Vec::len), Some(2));
+        assert_eq!(on["folders"][0]["id"], f.as_str());
+        assert_eq!(on["messages"]["mid:a"]["tags"][0], t.as_str());
+        // The lock file is left in place.
+        let lock = app.path().with_file_name("0123456789abcdef.json.lock");
+        assert!(lock.is_file());
+    }
+
+    #[test]
+    fn refresh_reloads_changes_made_by_another_store() {
+        let dir = tempfile::tempdir().expect("tmp");
+        let mut app = store(&dir);
+        app.set_resolution(Vec::new());
+        assert!(!app.refresh(), "nothing changed yet");
+        let mut agent = store(&dir);
+        agent.create_tag("From agent", 3).expect("tag");
+        assert!(app.refresh());
+        assert!(!app.is_resolved(), "resolution forgotten after a reload");
+        assert_eq!(app.data().tags[0].name, "From agent");
+        assert!(!app.refresh(), "second refresh is a no-op");
+        agent.delete_file().expect("delete");
+        assert!(app.refresh());
+        assert!(app.data().tags.is_empty());
+    }
+
+    #[test]
+    fn read_only_load_has_no_side_effect() {
+        let dir = tempfile::tempdir().expect("tmp");
+        let path = AnnotationStore::path_for(dir.path(), "0123456789abcdef");
+        // Missing file: nothing is created by the load.
+        let s = AnnotationStore::load_read_only(path.clone());
+        assert!(!s.is_unavailable());
+        assert!(!path.exists() && !path.parent().expect("parent").exists());
+        // Corrupt file: kept as is, store unavailable, writes refused.
+        std::fs::create_dir_all(path.parent().expect("parent")).expect("mkdir");
+        std::fs::write(&path, b"{not json").expect("write");
+        let mut s = AnnotationStore::load_read_only(path.clone());
+        assert!(s.is_unavailable());
+        assert!(s.data().tags.is_empty());
+        assert!(s.create_tag("x", 0).is_err());
+        assert_eq!(std::fs::read(&path).expect("read"), b"{not json");
+        let names: Vec<String> = std::fs::read_dir(path.parent().expect("parent"))
+            .expect("ls")
+            .filter_map(|e| e.ok())
+            .map(|e| e.file_name().to_string_lossy().into_owned())
+            .collect();
+        assert_eq!(names, vec!["0123456789abcdef.json".to_string()], "no backup made");
+        // Legacy keys stay untouched.
+        std::fs::write(&path, br#"{"version":1,"tags":[{"id":"t_a","name":"A","color":0}],"messages":{"seq:4":{"tags":["t_a"]}}}"#)
+            .expect("write");
+        let s = AnnotationStore::load_read_only(path.clone());
+        assert_eq!(s.legacy_position_keys(), vec![("seq:4".to_string(), 4)]);
+    }
+
+    #[test]
+    fn write_check_runs_under_the_lock_and_can_refuse() {
+        let dir = tempfile::tempdir().expect("tmp");
+        let mut s = store(&dir);
+        let allowed = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(true));
+        let flag = std::sync::Arc::clone(&allowed);
+        s.set_write_check(Some(WriteCheck::new(move || {
+            if flag.load(std::sync::atomic::Ordering::SeqCst) {
+                Ok(())
+            } else {
+                Err(AppError::Other("revoked".into()))
+            }
+        })));
+        s.create_tag("ok", 0).expect("allowed");
+        allowed.store(false, std::sync::atomic::Ordering::SeqCst);
+        let err = s.create_tag("no", 0).expect_err("refused");
+        assert_eq!(err.to_string(), "revoked");
+        assert_eq!(store(&dir).data().tags.len(), 1);
+    }
+
+    #[test]
+    fn file_corrupted_by_another_process_is_never_overwritten() {
+        let dir = tempfile::tempdir().expect("tmp");
+        let mut s = store(&dir);
+        s.create_tag("a", 0).expect("tag");
+        std::fs::write(s.path(), b"garbage").expect("corrupt");
+        assert!(s.create_tag("b", 0).is_err());
+        assert_eq!(std::fs::read(s.path()).expect("read"), b"garbage");
+    }
+
+    #[test]
+    fn transactions_see_tags_by_id_then_name() {
+        let dir = tempfile::tempdir().expect("tmp");
+        let mut s = store(&dir);
+        let t = s.create_tag("Work", 0).expect("tag");
+        let f = s.create_folder("Inbox zero", None).expect("folder");
+        assert_eq!(s.tag_by_ref(&t).map(|x| x.name.as_str()), Some("Work"));
+        assert_eq!(s.tag_by_ref("WORK").map(|x| x.id.as_str()), Some(t.as_str()));
+        assert_eq!(s.folder_by_ref("inbox ZERO").map(|x| x.id.as_str()), Some(f.as_str()));
+        assert!(s.tag_by_ref("nope").is_none());
+        // Nested mutators inside one transaction do not deadlock on the lock.
+        s.transact(|s| {
+            s.create_tag("Second", 1)?;
+            s.create_folder("Other", None)
+        })
+        .expect("transaction");
+        assert_eq!(store(&dir).data().tags.len(), 2);
     }
 }

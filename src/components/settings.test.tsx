@@ -1,9 +1,13 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "../App";
-import { mockApi, resetMock } from "../api/mock";
+import { MOCK_EXPORT_DIR, mockApi, resetMock } from "../api/mock";
+import type { Language, Settings } from "../api/types";
 import { setLang } from "../i18n";
 import { resetStore, useStore } from "../store";
+
+const DEFAULT_MCP = { enabled: false, token: null, allowed_mailboxes: [], allow_writes: false, export_dir: null };
+const withLang = (language: Language): Settings => ({ language, mcp: { ...DEFAULT_MCP } });
 
 beforeEach(() => {
   setLang("en");
@@ -69,9 +73,9 @@ describe("Settings panel", () => {
     expect(screen.getByRole("heading", { name: "Libellés" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Boîtes mail" })).toBeInTheDocument();
     expect(document.documentElement.lang).toBe("fr");
-    await waitFor(() => expect(save).toHaveBeenCalledWith({ language: "fr" }));
-    expect(useStore.getState().settings).toEqual({ language: "fr" });
-    expect(await mockApi.getSettings()).toEqual({ language: "fr" });
+    await waitFor(() => expect(save).toHaveBeenCalledWith(withLang("fr")));
+    expect(useStore.getState().settings).toEqual(withLang("fr"));
+    expect(await mockApi.getSettings()).toEqual(withLang("fr"));
 
     fireEvent.click(within(dialog).getByRole("radio", { name: "English" }));
     expect(screen.getByTestId("search-input")).toHaveAttribute("placeholder", "Search mail");
@@ -132,7 +136,7 @@ describe("Settings panel", () => {
     await renderApp();
     const dialog = openPanel();
     const close = within(dialog).getByRole("button", { name: "Close" });
-    const last = within(dialog).getByRole("checkbox", { name: "Always show remote images" });
+    const last = within(dialog).getByRole("button", { name: "Show audit log" });
     last.focus();
     fireEvent.keyDown(last, { key: "Tab" });
     expect(close).toHaveFocus();
@@ -167,5 +171,295 @@ describe("Settings panel", () => {
     expect(screen.getByTestId("toggle-reader")).toHaveAttribute("aria-pressed", "false");
     fireEvent.click(images);
     expect(useStore.getState().showRemoteImages).toBe(true);
+  });
+});
+
+describe("Settings panel: MCP server section", () => {
+  const HEX64 = /[0-9a-f]{64}/;
+
+  function section() {
+    return within(openPanel()).getByTestId("mcp-section");
+  }
+
+  async function enable(sec: HTMLElement) {
+    fireEvent.click(within(sec).getByRole("checkbox", { name: "Enable the MCP server" }));
+    await waitFor(() => expect(within(sec).getByRole("button", { name: "Copy for Claude Desktop" })).toBeEnabled());
+  }
+
+  it("starts disabled: explanation, toggles in order, copy buttons disabled, no token shown", async () => {
+    await renderApp();
+    const sec = section();
+    expect(sec.tagName).toBe("FIELDSET");
+    expect(sec).toHaveAccessibleName("MCP server (AI agents)");
+    expect(sec).toHaveTextContent("Lets a local AI agent search and read the mailboxes you choose.");
+    expect(within(sec).getByRole("checkbox", { name: "Enable the MCP server" })).not.toBeChecked();
+    for (const name of ["Copy for Claude Desktop", "Copy for Claude Code", "Copy for other clients"]) {
+      expect(within(sec).getByRole("button", { name })).toBeDisabled();
+    }
+    expect(sec).toHaveTextContent("Enable the server to copy a configuration.");
+    expect(within(sec).queryByTestId("mcp-token")).toBeNull();
+    expect(within(sec).getByRole("checkbox", { name: "Allow changes to tags and folders" })).not.toBeChecked();
+    expect(sec).toHaveTextContent("prompt injection");
+    expect(within(sec).getByTestId("mcp-export-path")).toHaveTextContent("None: the agent cannot save attachments.");
+    expect(sec).toHaveTextContent("Policy changes apply on the agent's next request");
+    // controls follow the order of the spec (enable, mailboxes, writes, export, copy, token, audit)
+    const order = ["mcp-enable", "mcp-mailboxes", "mcp-writes", "mcp-export", "mcp-config", "mcp-audit"].map((id) =>
+      within(sec).getByTestId(id),
+    );
+    for (let i = 1; i < order.length; i++) {
+      const prev = order[i - 1];
+      const cur = order[i];
+      if (!prev || !cur) throw new Error("element expected");
+      expect(prev.compareDocumentPosition(cur) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    }
+  });
+
+  it("enabling asks the backend for a token, shows only its first 4 characters and enables the copy buttons", async () => {
+    await renderApp();
+    const save = vi.spyOn(mockApi, "setSettings");
+    const sec = section();
+    await enable(sec);
+    expect(save).toHaveBeenCalledWith({ language: "system", mcp: { ...DEFAULT_MCP, enabled: true } });
+    const token = useStore.getState().settings.mcp.token ?? "";
+    expect(token).toMatch(HEX64);
+    const shown = within(sec).getByTestId("mcp-token");
+    expect(shown).toHaveTextContent(token.slice(0, 4));
+    expect(document.body.textContent ?? "").not.toContain(token);
+    expect(document.body.textContent ?? "").not.toMatch(HEX64);
+    expect(within(sec).getByTestId("mcp-executable")).toHaveTextContent("/Applications/Mbox Viewer.app/Contents/MacOS/mbox-viewer");
+    expect(screen.getAllByTestId("toast").some((x) => x.textContent?.includes("MCP settings saved"))).toBe(true);
+  });
+
+  it("each copy button copies its snippet with a toast; the token never shows on screen", async () => {
+    await renderApp();
+    const copy = vi.spyOn(mockApi, "copyText").mockResolvedValue();
+    const sec = section();
+    await enable(sec);
+    const snippets = await mockApi.mcpConfigSnippets();
+    const cases: Array<[string, string, string]> = [
+      ["Copy for Claude Desktop", snippets.claude_desktop_json, "Edit Config"],
+      ["Copy for Claude Code", snippets.claude_code_command, "Run in a terminal."],
+      ["Copy for other clients", snippets.generic_command, "~/.cursor/mcp.json"],
+    ];
+    for (const [name, text, hint] of cases) {
+      expect(sec).toHaveTextContent(hint);
+      fireEvent.click(within(sec).getByRole("button", { name }));
+      await waitFor(() => expect(copy).toHaveBeenLastCalledWith(text));
+    }
+    expect(copy).toHaveBeenCalledTimes(3);
+    await waitFor(() => expect(screen.getAllByTestId("toast").some((x) => x.textContent?.includes("Configuration copied"))).toBe(true));
+    expect(document.body.textContent ?? "").not.toMatch(HEX64);
+  });
+
+  it("a failed copy is reported", async () => {
+    await renderApp();
+    vi.spyOn(mockApi, "copyText").mockRejectedValue({ kind: "other", message: "Could not copy to the clipboard", code: null, params: {} });
+    const sec = section();
+    await enable(sec);
+    fireEvent.click(within(sec).getByRole("button", { name: "Copy for Claude Code" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Could not copy to the clipboard");
+  });
+
+  it("disabling keeps the token, hides it and disables the copy buttons; re-enabling restores the same snippet", async () => {
+    await renderApp();
+    const copy = vi.spyOn(mockApi, "copyText").mockResolvedValue();
+    const sec = section();
+    await enable(sec);
+    fireEvent.click(within(sec).getByRole("button", { name: "Copy for Claude Desktop" }));
+    await waitFor(() => expect(copy).toHaveBeenCalledTimes(1));
+    const first = copy.mock.calls[0]?.[0];
+    fireEvent.click(within(sec).getByRole("checkbox", { name: "Enable the MCP server" }));
+    await waitFor(() => expect(within(sec).getByRole("button", { name: "Copy for Claude Desktop" })).toBeDisabled());
+    expect(within(sec).queryByTestId("mcp-token")).toBeNull();
+    expect(useStore.getState().settings.mcp.enabled).toBe(false);
+    await enable(sec);
+    fireEvent.click(within(sec).getByRole("button", { name: "Copy for Claude Desktop" }));
+    await waitFor(() => expect(copy).toHaveBeenCalledTimes(2));
+    expect(copy.mock.calls[1]?.[0]).toBe(first);
+  });
+
+  it("mailbox checkboxes: name, path and count; warning while none is ticked; persisted ids", async () => {
+    await renderApp();
+    const [mb] = useStore.getState().mailboxes;
+    if (!mb) throw new Error("mailbox expected");
+    const sec = section();
+    const group = within(sec).getByRole("group", { name: "Mailboxes the agent may see" });
+    const box = within(group).getByRole("checkbox", { name: mb.name });
+    expect(box).not.toBeChecked();
+    expect(group).toHaveTextContent(mb.path);
+    expect(group).toHaveTextContent(`${mb.message_count} messages`);
+    expect(within(sec).getByTestId("mcp-no-mailbox")).toHaveTextContent("The agent will see no mailbox.");
+    fireEvent.click(box);
+    await waitFor(() => expect(useStore.getState().settings.mcp.allowed_mailboxes).toEqual([mb.id]));
+    expect((await mockApi.getSettings()).mcp.allowed_mailboxes).toEqual([mb.id]);
+    expect(within(sec).queryByTestId("mcp-no-mailbox")).toBeNull();
+    fireEvent.click(box);
+    await waitFor(() => expect(useStore.getState().settings.mcp.allowed_mailboxes).toEqual([]));
+  });
+
+  it("a mailbox whose file is missing is greyed; an id that no longer exists shows as removed and can be unticked", async () => {
+    await renderApp();
+    const [mb] = useStore.getState().mailboxes;
+    if (!mb) throw new Error("mailbox expected");
+    act(() => useStore.getState().applyMailboxUpdate({ ...mb, status: "missing", status_reason: "missing" }));
+    await act(async () => {
+      await useStore.getState().updateMcp({ allowed_mailboxes: ["0123456789abcdef"] });
+    });
+    const sec = section();
+    const group = within(sec).getByRole("group", { name: "Mailboxes the agent may see" });
+    const missing = within(group).getByRole("checkbox", { name: mb.name });
+    expect(missing.closest("[data-testid=mcp-mailbox]")).toHaveAttribute("data-missing", "true");
+    expect(group).toHaveTextContent("file not found");
+    const removed = within(group).getByRole("checkbox", { name: "0123456789abcdef (removed)" });
+    expect(removed).toBeChecked();
+    fireEvent.click(removed);
+    await waitFor(() => expect(useStore.getState().settings.mcp.allowed_mailboxes).toEqual([]));
+    expect(within(group).queryByRole("checkbox", { name: "0123456789abcdef (removed)" })).toBeNull();
+  });
+
+  it("explains that no mailbox can be shared before one is opened", async () => {
+    resetMock({ empty: true });
+    render(<App />);
+    await waitFor(() => expect(useStore.getState().initialized).toBe(true));
+    const sec = section();
+    expect(sec).toHaveTextContent("Open a mailbox in Mbox Viewer first");
+  });
+
+  it("the writes toggle is persisted and carries its warning", async () => {
+    await renderApp();
+    const sec = section();
+    const writes = within(sec).getByRole("checkbox", { name: "Allow changes to tags and folders" });
+    expect(writes).toHaveAccessibleDescription(/prompt injection/);
+    fireEvent.click(writes);
+    await waitFor(() => expect(useStore.getState().settings.mcp.allow_writes).toBe(true));
+    expect((await mockApi.getSettings()).mcp.allow_writes).toBe(true);
+  });
+
+  it("export directory: chosen through the native picker only, cleared, with its warning", async () => {
+    await renderApp();
+    const sec = section();
+    expect(within(sec).queryByRole("textbox")).toBeNull();
+    expect(within(sec).getByRole("button", { name: "Clear the export directory" })).toBeDisabled();
+    expect(within(sec).getByTestId("mcp-export")).toHaveTextContent("malicious email");
+    fireEvent.click(within(sec).getByRole("button", { name: "Choose…" }));
+    await waitFor(() => expect(within(sec).getByTestId("mcp-export-path")).toHaveTextContent(MOCK_EXPORT_DIR));
+    expect((await mockApi.getSettings()).mcp.export_dir).toBe(MOCK_EXPORT_DIR);
+    fireEvent.click(within(sec).getByRole("button", { name: "Clear the export directory" }));
+    await waitFor(() => expect(within(sec).getByTestId("mcp-export-path")).toHaveTextContent("None"));
+    expect((await mockApi.getSettings()).mcp.export_dir).toBeNull();
+  });
+
+  it("export directory: a cancelled picker changes nothing; a rejected path shows the translated backend error", async () => {
+    await renderApp();
+    const pick = vi.spyOn(mockApi, "pickDirectory").mockResolvedValueOnce(null);
+    const save = vi.spyOn(mockApi, "setSettings");
+    const sec = section();
+    fireEvent.click(within(sec).getByRole("button", { name: "Choose…" }));
+    await waitFor(() => expect(pick).toHaveBeenCalledTimes(1));
+    expect(save).not.toHaveBeenCalled();
+    pick.mockResolvedValueOnce("relative/dir");
+    fireEvent.click(within(sec).getByRole("button", { name: "Choose…" }));
+    expect(await within(sec).findByRole("alert")).toHaveTextContent(
+      "The export folder must be an existing folder, other than the disk root, your home folder or the app data folders.",
+    );
+    expect(within(sec).getByTestId("mcp-export-path")).toHaveTextContent("None");
+    // a successful choice clears the error
+    fireEvent.click(within(sec).getByRole("button", { name: "Choose…" }));
+    await waitFor(() => expect(within(sec).queryByRole("alert")).toBeNull());
+  });
+
+  it("regenerating the token asks for confirmation first", async () => {
+    await renderApp();
+    const regen = vi.spyOn(mockApi, "regenerateMcpToken");
+    const sec = section();
+    await enable(sec);
+    const before = useStore.getState().settings.mcp.token;
+    fireEvent.click(within(sec).getByRole("button", { name: "Regenerate token…" }));
+    const confirm = within(sec).getByTestId("mcp-regenerate-confirm");
+    expect(confirm).toHaveTextContent("Existing client configurations stop working");
+    const cancel = within(confirm).getByRole("button", { name: "Cancel" });
+    expect(cancel).toHaveFocus();
+    fireEvent.click(cancel);
+    expect(within(sec).queryByTestId("mcp-regenerate-confirm")).toBeNull();
+    expect(regen).not.toHaveBeenCalled();
+    fireEvent.click(within(sec).getByRole("button", { name: "Regenerate token…" }));
+    fireEvent.click(within(within(sec).getByTestId("mcp-regenerate-confirm")).getByRole("button", { name: "Regenerate" }));
+    await waitFor(() => expect(useStore.getState().settings.mcp.token).not.toBe(before));
+    expect(regen).toHaveBeenCalledTimes(1);
+    const after = useStore.getState().settings.mcp.token ?? "";
+    await waitFor(() => expect(within(sec).getByTestId("mcp-token")).toHaveTextContent(after.slice(0, 4)));
+    expect(screen.getAllByTestId("toast").some((x) => x.textContent?.includes("New token"))).toBe(true);
+  });
+
+  it("the audit log button asks the backend to reveal the file", async () => {
+    await renderApp();
+    const reveal = vi.spyOn(mockApi, "revealMcpAuditLog");
+    const sec = section();
+    expect(sec).toHaveTextContent("never the message contents");
+    fireEvent.click(within(sec).getByRole("button", { name: "Show audit log" }));
+    await waitFor(() => expect(reveal).toHaveBeenCalledTimes(1));
+  });
+
+  it("warns when the app runs from a temporary location", async () => {
+    await renderApp();
+    const real = await (async () => {
+      await mockApi.setSettings({ ...(await mockApi.getSettings()), mcp: { ...DEFAULT_MCP, enabled: true } });
+      return mockApi.mcpConfigSnippets();
+    })();
+    vi.spyOn(mockApi, "mcpConfigSnippets").mockResolvedValue({
+      ...real,
+      executable: "/Volumes/Mbox Viewer/Mbox Viewer.app/Contents/MacOS/mbox-viewer",
+    });
+    await act(async () => {
+      await useStore.getState().loadSettings();
+    });
+    const sec = section();
+    await waitFor(() => expect(within(sec).getByTestId("mcp-executable")).toHaveTextContent("temporary location"));
+  });
+
+  it("shows the backend executable_warning above the copy buttons", async () => {
+    await renderApp();
+    await mockApi.setSettings({ ...(await mockApi.getSettings()), mcp: { ...DEFAULT_MCP, enabled: true } });
+    const real = await mockApi.mcpConfigSnippets();
+    vi.spyOn(mockApi, "mcpConfigSnippets").mockResolvedValue({ ...real, executable_warning: "translocated" });
+    await act(async () => {
+      await useStore.getState().loadSettings();
+    });
+    const sec = section();
+    const warning = await within(sec).findByTestId("mcp-executable-warning");
+    expect(warning).toHaveTextContent("Move Mbox Viewer to the Applications folder");
+    const copyDesktop = within(sec).getByTestId("mcp-copy-desktop");
+    expect(warning.compareDocumentPosition(copyDesktop) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("unquotable_path: only the JSON configuration can be copied", async () => {
+    await renderApp();
+    await mockApi.setSettings({ ...(await mockApi.getSettings()), mcp: { ...DEFAULT_MCP, enabled: true } });
+    const real = await mockApi.mcpConfigSnippets();
+    vi.spyOn(mockApi, "mcpConfigSnippets").mockResolvedValue({
+      ...real,
+      executable: "C:\\Users\\a%b\\mbox-viewer.exe",
+      claude_code_command: "",
+      generic_command: "",
+      executable_warning: "unquotable_path",
+    });
+    await act(async () => {
+      await useStore.getState().loadSettings();
+    });
+    const sec = section();
+    expect(await within(sec).findByTestId("mcp-executable-warning")).toHaveTextContent("cannot be written safely");
+    await waitFor(() => expect(within(sec).getByTestId("mcp-copy-desktop")).toBeEnabled());
+    expect(within(sec).getByTestId("mcp-copy-code")).toBeDisabled();
+    expect(within(sec).getByTestId("mcp-copy-generic")).toBeDisabled();
+  });
+
+  it("is translated into French", async () => {
+    await renderApp();
+    const dialog = openPanel();
+    fireEvent.click(within(dialog).getByRole("radio", { name: "Français" }));
+    const sec = within(dialog).getByTestId("mcp-section");
+    expect(sec).toHaveAccessibleName("Serveur MCP (agents IA)");
+    expect(within(sec).getByRole("checkbox", { name: "Activer le serveur MCP" })).toBeInTheDocument();
+    expect(within(sec).getByRole("button", { name: "Afficher le journal d'audit" })).toBeInTheDocument();
   });
 });

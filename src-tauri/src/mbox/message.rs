@@ -86,6 +86,9 @@ pub struct ParsedMessage {
     pub date_raw: Option<String>,
     pub labels: Vec<String>,
     pub text_body: Option<String>,
+    /// `text_body` was converted from the HTML body (no usable `text/plain` part): it may contain
+    /// text the user does not see (hidden with CSS).
+    pub text_from_html: bool,
     pub html_body: Option<String>,
     pub attachments: Vec<Attachment>,
     /// Searchable text of the attached messages (`message/rfc822`), not displayed.
@@ -191,7 +194,9 @@ pub fn parse_message(raw: &[u8]) -> ParsedMessage {
         .unwrap_or_default();
 
     let html = html_body(root);
-    parsed.text_body = text_body(root, html.as_deref());
+    let (text, from_html) = text_body_with_source(root, html.as_deref());
+    parsed.text_body = text;
+    parsed.text_from_html = from_html;
     if parsed.headers.is_empty() && parsed.text_body.is_none() {
         parsed.text_body = degraded_text(&content);
     }
@@ -611,16 +616,28 @@ fn html_body(root: MessageRef<'_>) -> Option<String> {
 }
 
 fn text_body(root: MessageRef<'_>, html: Option<&str>) -> Option<String> {
+    text_body_with_source(root, html).0
+}
+
+/// Text body and whether it was converted from the HTML body.
+fn text_body_with_source(root: MessageRef<'_>, html: Option<&str>) -> (Option<String>, bool) {
     let parts: Vec<Cow<'_, str>> = root
         .text_body()
         .filter(|p| matches!(p.kind(), PartKind::Text))
         .filter_map(|p| part_text(&p))
         .collect();
     if parts.iter().any(|p| !p.trim().is_empty()) {
-        return Some(normalize_newlines(parts.join("\n")));
+        return (Some(normalize_newlines(parts.join("\n"))), false);
     }
-    let text = mail_parser::html_to_text(html?);
-    (!text.trim().is_empty()).then(|| normalize_newlines(text))
+    let Some(html) = html else {
+        return (None, false);
+    };
+    let text = mail_parser::html_to_text(html);
+    if text.trim().is_empty() {
+        (None, false)
+    } else {
+        (Some(normalize_newlines(text)), true)
+    }
 }
 
 /// Non-body parts of the root message, in document order (nested messages: the
@@ -1182,6 +1199,8 @@ mod tests {
             "{text}"
         );
         assert!(!text.contains('<'));
+        assert!(m.text_from_html);
+        assert!(!parse_fixture("attachments.mbox")[0].text_from_html);
     }
 
     #[test]

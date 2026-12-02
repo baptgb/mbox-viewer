@@ -128,6 +128,7 @@ pub fn run() {
             commands::set_settings,
             commands::regenerate_mcp_token,
             commands::mcp_config_snippets,
+            commands::reveal_mcp_audit_log,
         ]);
 
     match builder.build(tauri::generate_context!()) {

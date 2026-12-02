@@ -95,4 +95,5 @@ export const tauriApi: Api = {
     const result = await open({ directory: true, multiple: false });
     return typeof result === "string" ? result : null;
   },
+  revealMcpAuditLog: () => invoke<void>("reveal_mcp_audit_log"),
 };

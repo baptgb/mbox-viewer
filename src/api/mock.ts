@@ -7,6 +7,7 @@
 
 import { safeFileName } from "../lib/attachments";
 import { fold } from "../lib/fold";
+import { DEFAULT_MCP, normalizeMcp } from "../lib/mcp";
 import type { Api, Unsubscribe } from "./index";
 import { MockAnnotations } from "./mockAnnotations";
 import {
@@ -24,6 +25,9 @@ import type {
   Language,
   LabelCount,
   MailboxInfo,
+  McpConfigSnippets,
+  McpExecutableWarning,
+  McpSettings,
   MessageDetail,
   MessageSummary,
   Settings,
@@ -54,7 +58,11 @@ const mailboxes = new Map<string, MockMailbox>();
 /** Settings of the mock (`get_settings` / `set_settings`), persisted in localStorage. */
 const SETTINGS_KEY = "mbox-viewer.settings";
 const LANGUAGES: readonly Language[] = ["system", "en", "fr"];
-const DEFAULT_SETTINGS: Settings = { language: "system" };
+const DEFAULT_SETTINGS: Settings = { language: "system", mcp: { ...DEFAULT_MCP, allowed_mailboxes: [] } };
+/** Plausible location of the installed app (macOS), used by `mcp_config_snippets`. */
+const MOCK_EXECUTABLE = "/Applications/Mbox Viewer.app/Contents/MacOS/mbox-viewer";
+/** Directory "chosen" by `pickDirectory`. */
+export const MOCK_EXPORT_DIR = "/Users/emma/Documents/Mail exports";
 
 function isLanguage(v: unknown): v is Language {
   return typeof v === "string" && (LANGUAGES as readonly string[]).includes(v);
@@ -63,12 +71,12 @@ function isLanguage(v: unknown): v is Language {
 function readSettings(): Settings {
   try {
     const raw = window.localStorage.getItem(SETTINGS_KEY);
-    if (raw === null) return { ...DEFAULT_SETTINGS };
+    if (raw === null) return clone(DEFAULT_SETTINGS);
     const parsed: unknown = JSON.parse(raw);
-    const language = typeof parsed === "object" && parsed !== null ? (parsed as { language?: unknown }).language : undefined;
-    return { language: isLanguage(language) ? language : DEFAULT_SETTINGS.language };
+    const o = typeof parsed === "object" && parsed !== null ? (parsed as { language?: unknown; mcp?: unknown }) : {};
+    return { language: isLanguage(o.language) ? o.language : DEFAULT_SETTINGS.language, mcp: normalizeMcp(o.mcp) };
   } catch {
-    return { ...DEFAULT_SETTINGS };
+    return clone(DEFAULT_SETTINGS);
   }
 }
 
@@ -78,6 +86,53 @@ function writeSettings(settings: Settings): void {
   } catch {
     // storage unavailable: the setting lasts for this session only
   }
+}
+
+/** 32 random bytes as lowercase hex, like the backend (`getrandom`). */
+function newMcpToken(): string {
+  const bytes = new Uint8Array(32);
+  crypto.getRandomValues(bytes);
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+/**
+ * Subset of the backend rule (which also checks that the directory exists and is not the home
+ * folder or inside the app data or logs folders): an absolute path (POSIX or Windows drive), not
+ * the disk root, no control character.
+ */
+function isValidExportDir(dir: string): boolean {
+  const absolute = /^\//.test(dir) || /^[A-Za-z]:[\\/]/.test(dir);
+  const root = /^\/+$/.test(dir) || /^[A-Za-z]:[\\/]*$/.test(dir);
+  return absolute && !root && !/\p{Cc}/u.test(dir);
+}
+
+/**
+ * Backend rules of `set_settings` for the MCP policy: the incoming token is ignored (the backend
+ * owns it), enabling with no stored token generates one, disabling keeps it (so that pasted client
+ * configurations stay valid); an invalid `export_dir` is rejected and nothing is stored.
+ */
+function nextMcp(stored: McpSettings, incoming: McpSettings): McpSettings {
+  const exportDir = incoming.export_dir;
+  // like the backend, only a changed export_dir is validated
+  if (exportDir !== null && exportDir !== stored.export_dir && (typeof exportDir !== "string" || !isValidExportDir(exportDir))) {
+    throw codedError("other", "invalid_export_dir");
+  }
+  const enabled = incoming.enabled === true;
+  const token = stored.token ?? (enabled ? newMcpToken() : null);
+  const ids = Array.isArray(incoming.allowed_mailboxes) ? incoming.allowed_mailboxes.filter((x) => typeof x === "string") : [];
+  return { enabled, token, allowed_mailboxes: [...new Set(ids)], allow_writes: incoming.allow_writes === true, export_dir: exportDir };
+}
+
+/** POSIX single quotes, `'` written `'\''` (same as the backend on macOS). */
+function shellQuote(s: string): string {
+  return `'${s.replace(/'/g, "'\\''")}'`;
+}
+
+/** Backend rule (macOS) for `McpConfigSnippets.executable_warning`. */
+function executableWarning(exe: string): McpExecutableWarning | null {
+  if (exe.includes("/AppTranslocation/")) return "translocated";
+  if (exe.startsWith("/Volumes/")) return "removable_volume";
+  return null;
 }
 
 function mailboxId(path: string): string {
@@ -466,9 +521,44 @@ export const mockApi: Api = {
   },
 
   async setSettings(settings) {
-    const next: Settings = { language: isLanguage(settings.language) ? settings.language : DEFAULT_SETTINGS.language };
+    const stored = readSettings();
+    const next: Settings = {
+      language: isLanguage(settings.language) ? settings.language : DEFAULT_SETTINGS.language,
+      mcp: nextMcp(stored.mcp, settings.mcp ?? DEFAULT_SETTINGS.mcp),
+    };
     writeSettings(next);
-    return { ...next };
+    return clone(next);
+  },
+
+  async regenerateMcpToken() {
+    const stored = readSettings();
+    const next: Settings = { ...stored, mcp: { ...stored.mcp, token: newMcpToken() } };
+    writeSettings(next);
+    return clone(next);
+  },
+
+  async mcpConfigSnippets(): Promise<McpConfigSnippets> {
+    const token = readSettings().mcp.token;
+    if (token === null) throw plainError("other", "the MCP server has no token: enable it first");
+    const exe = MOCK_EXECUTABLE;
+    const env = `MBOX_VIEWER_MCP_TOKEN=${token}`;
+    const desktop = { mcpServers: { "mbox-viewer": { command: exe, args: ["--mcp"], env: { MBOX_VIEWER_MCP_TOKEN: token } } } };
+    return {
+      executable: exe,
+      args: ["--mcp"],
+      claude_desktop_json: JSON.stringify(desktop, null, 2),
+      claude_code_command: `claude mcp add --scope user mbox-viewer -e ${env} -- ${shellQuote(exe)} --mcp`,
+      generic_command: `${env} ${shellQuote(exe)} --mcp`,
+      executable_warning: executableWarning(exe),
+    };
+  },
+
+  async pickDirectory() {
+    return MOCK_EXPORT_DIR;
+  },
+
+  async revealMcpAuditLog() {
+    // the backend reveals <logs dir>/mcp-audit.jsonl in Finder / Explorer; nothing to do here
   },
 
   async onOpenSettings(): Promise<Unsubscribe> {

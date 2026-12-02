@@ -494,18 +494,51 @@ pub async fn set_settings(app: AppHandle, state: State<'_, AppState>, settings: 
 }
 
 // ---------------------------------------------------------------------------------------------
-// MCP server configuration — contract: docs/contracts.md, "MCP server (v0.4)".
+// MCP server configuration: contract in docs/contracts.md, "MCP server (v0.4)".
 
 /// Generates a new token (keeps the other settings), persists and returns the settings.
 #[tauri::command]
 pub async fn regenerate_mcp_token(state: State<'_, AppState>) -> Result<Settings> {
-    let _ = state;
-    todo!("commands::regenerate_mcp_token")
+    let state = state.inner().clone();
+    blocking(move || state.regenerate_mcp_token()).await
 }
 
-/// Ready-to-copy client configurations for this installation (absolute executable path).
+/// Ready-to-copy client configurations for this installation (canonical executable path, token
+/// in the `MBOX_VIEWER_MCP_TOKEN` environment variable). Error if no token exists yet (MCP never
+/// enabled).
 #[tauri::command]
 pub async fn mcp_config_snippets(state: State<'_, AppState>) -> Result<McpConfigSnippets> {
-    let _ = state;
-    todo!("commands::mcp_config_snippets")
+    let token = state
+        .settings()
+        .mcp
+        .token
+        .filter(|t| crate::settings::is_valid_mcp_token(t))
+        .ok_or_else(|| AppError::Other("the MCP server has no token: enable it first".into()))?;
+    blocking(move || {
+        let exe = std::env::current_exe()?;
+        let exe = crate::state::canonical_path(&exe).unwrap_or(exe);
+        Ok(crate::mcp::snippets::build(
+            &exe,
+            &token,
+            crate::mcp::snippets::Platform::current(),
+            cfg!(debug_assertions),
+        ))
+    })
+    .await
+}
+
+/// Reveals the MCP audit log (`<logs dir>/mcp-audit.jsonl`, created empty if missing) in Finder
+/// / Explorer. The path is fixed on the Rust side: the webview passes none and needs no opener
+/// permission; the file is never opened with its default application.
+#[tauri::command]
+pub async fn reveal_mcp_audit_log(app: AppHandle) -> Result<()> {
+    blocking(move || {
+        let path = crate::mcp::paths::default_audit_file()
+            .ok_or_else(|| AppError::Other("logs directory not found".into()))?;
+        crate::mcp::audit::touch(&path)?;
+        app.opener()
+            .reveal_item_in_dir(&path)
+            .map_err(|e| AppError::Other(format!("cannot reveal {}: {e}", path.display())))
+    })
+    .await
 }

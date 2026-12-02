@@ -35,10 +35,11 @@ pub enum ErrorCode {
     MailboxNotReady,
     AttachmentOpenDeclined,
     IndexingStartFailed,
+    InvalidExportDir,
 }
 
 impl ErrorCode {
-    pub const ALL: [ErrorCode; 13] = [
+    pub const ALL: [ErrorCode; 14] = [
         ErrorCode::NameEmpty,
         ErrorCode::NameTooLong,
         ErrorCode::NameControlChars,
@@ -52,6 +53,7 @@ impl ErrorCode {
         ErrorCode::MailboxNotReady,
         ErrorCode::AttachmentOpenDeclined,
         ErrorCode::IndexingStartFailed,
+        ErrorCode::InvalidExportDir,
     ];
 
     /// `(code, English template)`: the table of `docs/messages.md`, section "Annotations".
@@ -82,6 +84,11 @@ impl ErrorCode {
             ErrorCode::IndexingStartFailed => {
                 ("indexing_start_failed", "indexing could not start: {error}")
             }
+            ErrorCode::InvalidExportDir => (
+                "invalid_export_dir",
+                "The export directory must be an absolute path to an existing directory, other \
+                 than the disk root, the home folder or the app data folders",
+            ),
         }
     }
 

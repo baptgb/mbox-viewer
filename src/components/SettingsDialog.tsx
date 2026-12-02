@@ -1,10 +1,12 @@
-// Settings panel: interface language (persisted through the API) and the reading preferences.
+// Settings panel: interface language (persisted through the API), the reading preferences and the
+// policy of the local MCP server.
 // Opened by the gear button of the top bar or by the native menu (`open-settings` event).
 
 import type { Language } from "../api";
 import { systemLang, t, type MessageKey } from "../i18n";
 import { useStore } from "../store";
 import { CloseIcon } from "./Icons";
+import { McpSection } from "./McpSection";
 import { Modal } from "./Modal";
 import "./SettingsDialog.css";
 
@@ -85,6 +87,8 @@ function SettingsPanel() {
           {t("settings.remoteImagesHint")}
         </p>
       </fieldset>
+
+      <McpSection />
     </Modal>
   );
 }

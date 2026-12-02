@@ -6,8 +6,10 @@ import {
   type AnnotationsView,
   type FolderInfo,
   type IndexingProgress,
+  type AppError,
   type Language,
   type MailboxInfo,
+  type McpSettings,
   type MessageDetail,
   type MessageSummary,
   type Settings,
@@ -28,6 +30,7 @@ import {
 import { errorMessage, toAppError } from "./lib/errors";
 import { hasExplicitScheme, httpUrl } from "./lib/linkify";
 import { needsAutoRebuild } from "./lib/mailbox";
+import { DEFAULT_MCP, normalizeMcp } from "./lib/mcp";
 import { pushHistory } from "./lib/query";
 import { isStringArray, loadJson, saveJson } from "./lib/storage";
 
@@ -49,6 +52,9 @@ export interface Toast {
   title: string | null;
   message: string;
 }
+
+/** Change to the MCP policy; the token is owned by the backend and never sent from here. */
+export type McpPatch = Partial<Omit<McpSettings, "token">>;
 
 export interface Prefs {
   readerVisible: boolean;
@@ -210,6 +216,14 @@ export interface AppState {
   loadSettings(): Promise<void>;
   /** Applies the language at once, then stores it through the API (restored on failure). */
   setLanguage(language: Language): Promise<void>;
+  /**
+   * Applies an MCP policy change at once, then stores it through `set_settings` (the backend keeps
+   * or generates the token). On failure the stored settings are restored and the error is returned
+   * (not reported: the caller shows it where it belongs); null on success.
+   */
+  updateMcp(patch: McpPatch): Promise<AppError | null>;
+  /** Asks the backend for a new MCP token; false (error reported) on failure. */
+  regenerateMcpToken(): Promise<boolean>;
   setSettingsOpen(open: boolean): void;
   pushToast(kind: ToastKind, message: string, title?: string | null): number;
   dismissToast(id: number): void;
@@ -223,11 +237,18 @@ let annotationsSeq = 0;
 let settingsSeq = 0;
 
 const LANGUAGES: readonly Language[] = ["system", "en", "fr"];
-const DEFAULT_SETTINGS: Settings = { language: "system" };
+const DEFAULT_SETTINGS: Settings = { language: "system", mcp: DEFAULT_MCP };
+
+function defaultSettings(): Settings {
+  return { language: DEFAULT_SETTINGS.language, mcp: { ...DEFAULT_MCP, allowed_mailboxes: [] } };
+}
 
 /** Settings received from the backend, with any unknown value replaced by its default. */
-function normalizeSettings(v: Settings): Settings {
-  return { language: LANGUAGES.includes(v.language) ? v.language : DEFAULT_SETTINGS.language };
+function normalizeSettings(v: unknown): Settings {
+  if (typeof v !== "object" || v === null) return defaultSettings();
+  const o = v as { language?: unknown; mcp?: unknown };
+  const language = LANGUAGES.find((l) => l === o.language) ?? DEFAULT_SETTINGS.language;
+  return { language, mcp: normalizeMcp(o.mcp) };
 }
 
 /** Switches `t`, the Intl locale and `<html lang>` to the language of `settings`; returns it. */
@@ -293,7 +314,7 @@ function initialData() {
     history: loadJson<string[]>(KEY_HISTORY, [], isStringArray).slice(0, 10),
     recentPaths: loadJson<string[]>(KEY_RECENT, [], isStringArray).slice(0, RECENT_MAX),
     helpOpen: false,
-    settings: { ...DEFAULT_SETTINGS } as Settings,
+    settings: defaultSettings(),
     lang: getLang(),
     settingsOpen: false,
     annotations: null as AnnotationsView | null,
@@ -830,20 +851,27 @@ export const useStore = create<AppState>()((set, get) => ({
   },
 
   async setLanguage(language) {
-    const previous = get().settings;
-    if (previous.language === language) return;
-    const next: Settings = { ...previous, language };
+    const current = get().settings;
+    if (current.language === language) return;
+    const err = await persistSettings({ ...current, language });
+    if (err) get().reportError(err);
+  },
+
+  async updateMcp(patch) {
+    const current = get().settings;
+    return persistSettings({ ...current, mcp: { ...current.mcp, ...patch } });
+  },
+
+  async regenerateMcpToken() {
+    // answers of earlier `set_settings` calls would carry the old token: they are ignored
     const seq = ++settingsSeq;
-    set({ settings: next, lang: applyLanguage(next) });
     try {
-      const api = await getApi();
-      const stored = normalizeSettings(await api.setSettings(next));
-      if (seq !== settingsSeq) return;
-      set({ settings: stored, lang: applyLanguage(stored) });
+      const stored = normalizeSettings(await (await getApi()).regenerateMcpToken());
+      if (seq === settingsSeq) set({ settings: stored, lang: applyLanguage(stored) });
+      return true;
     } catch (e) {
-      if (seq !== settingsSeq) return;
-      set({ settings: previous, lang: applyLanguage(previous) });
       get().reportError(e);
+      return false;
     }
   },
 
@@ -868,6 +896,37 @@ export const useStore = create<AppState>()((set, get) => ({
     get().pushToast("error", errorMessage(err), t(`errorKind.${err.kind}`));
   },
 }));
+
+/**
+ * Applies `next` at once (optimistic), then stores it through `set_settings` and keeps what the
+ * backend answers (it owns the MCP token). Answers that arrive after a newer change are ignored.
+ * On failure the settings are read back from the backend (previous ones if that fails too) and the
+ * error is returned; null on success.
+ */
+async function persistSettings(next: Settings): Promise<AppError | null> {
+  const previous = useStore.getState().settings;
+  const seq = ++settingsSeq;
+  const apply = (settings: Settings) => useStore.setState({ settings, lang: applyLanguage(settings) });
+  apply(next);
+  let api: Awaited<ReturnType<typeof getApi>> | null = null;
+  try {
+    api = await getApi();
+    const stored = normalizeSettings(await api.setSettings(next));
+    if (seq === settingsSeq) apply(stored);
+    return null;
+  } catch (e) {
+    const err = toAppError(e);
+    if (seq !== settingsSeq) return err;
+    let restored = previous;
+    try {
+      if (api) restored = normalizeSettings(await api.getSettings());
+    } catch {
+      // backend unreachable: the settings shown before the change are the best guess
+    }
+    if (seq === settingsSeq) apply(restored);
+    return err;
+  }
+}
 
 /** Current interface language; a component calling it re-renders when the language changes. */
 export function useLang(): Lang {

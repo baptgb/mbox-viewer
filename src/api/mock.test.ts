@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { mockApi, resetMock } from "./mock";
-import type { IndexingProgress, MailboxInfo } from "./types";
+import type { IndexingProgress, Language, MailboxInfo, McpSettings, Settings } from "./types";
 
 describe("mockApi", () => {
   beforeEach(() => resetMock());
@@ -75,22 +75,29 @@ describe("mockApi", () => {
 
 describe("mockApi settings", () => {
   const KEY = "mbox-viewer.settings";
+  const DEFAULT_MCP = { enabled: false, token: null, allowed_mailboxes: [], allow_writes: false, export_dir: null };
+  const settingsWith = (language: Language, mcp: Partial<McpSettings> = {}): Settings => ({ language, mcp: { ...DEFAULT_MCP, ...mcp } });
 
-  it("defaults to the system language when nothing is stored", async () => {
-    expect(await mockApi.getSettings()).toEqual({ language: "system" });
+  it("defaults to the system language and a disabled MCP server when nothing is stored", async () => {
+    expect(await mockApi.getSettings()).toEqual(settingsWith("system"));
   });
 
   it("persists the settings in localStorage and returns the stored value", async () => {
-    expect(await mockApi.setSettings({ language: "fr" })).toEqual({ language: "fr" });
-    expect(JSON.parse(window.localStorage.getItem(KEY) ?? "null")).toEqual({ language: "fr" });
-    expect(await mockApi.getSettings()).toEqual({ language: "fr" });
+    expect(await mockApi.setSettings(settingsWith("fr"))).toEqual(settingsWith("fr"));
+    expect(JSON.parse(window.localStorage.getItem(KEY) ?? "null")).toEqual(settingsWith("fr"));
+    expect(await mockApi.getSettings()).toEqual(settingsWith("fr"));
   });
 
   it("ignores corrupted or unknown stored values", async () => {
     window.localStorage.setItem(KEY, "{not json");
-    expect(await mockApi.getSettings()).toEqual({ language: "system" });
+    expect(await mockApi.getSettings()).toEqual(settingsWith("system"));
     window.localStorage.setItem(KEY, JSON.stringify({ language: "de" }));
-    expect(await mockApi.getSettings()).toEqual({ language: "system" });
+    expect(await mockApi.getSettings()).toEqual(settingsWith("system"));
+    // v0.3 file without the mcp object, or a malformed token: MCP stays disabled
+    window.localStorage.setItem(KEY, JSON.stringify({ language: "fr" }));
+    expect(await mockApi.getSettings()).toEqual(settingsWith("fr"));
+    window.localStorage.setItem(KEY, JSON.stringify({ language: "en", mcp: { enabled: true, token: "1234" } }));
+    expect(await mockApi.getSettings()).toEqual(settingsWith("en"));
   });
 
   it("onOpenSettings subscribes without ever firing", async () => {
@@ -98,5 +105,101 @@ describe("mockApi settings", () => {
     const off = await mockApi.onOpenSettings(cb);
     off();
     expect(cb).not.toHaveBeenCalled();
+  });
+});
+
+describe("mockApi MCP settings (mirror of the backend rules)", () => {
+  const HEX64 = /^[0-9a-f]{64}$/;
+  const base = (): Promise<Settings> => mockApi.getSettings();
+
+  it("enabling generates a 64-hex token; an incoming token is always ignored", async () => {
+    const chosen = "a".repeat(64);
+    const off = await mockApi.setSettings({ ...(await base()), mcp: { ...(await base()).mcp, token: chosen } });
+    expect(off.mcp.token).toBeNull();
+    const on = await mockApi.setSettings({ ...off, mcp: { ...off.mcp, enabled: true, token: chosen } });
+    expect(on.mcp.enabled).toBe(true);
+    expect(on.mcp.token).toMatch(HEX64);
+    expect(on.mcp.token).not.toBe(chosen);
+    const again = await mockApi.setSettings({ ...on, mcp: { ...on.mcp, token: "b".repeat(64) } });
+    expect(again.mcp.token).toBe(on.mcp.token);
+    expect((await base()).mcp.token).toBe(on.mcp.token);
+  });
+
+  it("two enablings give different tokens (random source)", async () => {
+    const a = await mockApi.setSettings({ ...(await base()), mcp: { ...(await base()).mcp, enabled: true } });
+    resetMock();
+    window.localStorage.clear();
+    const b = await mockApi.setSettings({ ...(await base()), mcp: { ...(await base()).mcp, enabled: true } });
+    expect(a.mcp.token).not.toBe(b.mcp.token);
+  });
+
+  it("disabling keeps the token, so re-enabling keeps every client configuration valid", async () => {
+    const on = await mockApi.setSettings({ ...(await base()), mcp: { ...(await base()).mcp, enabled: true } });
+    const off = await mockApi.setSettings({ ...on, mcp: { ...on.mcp, enabled: false, token: null } });
+    expect(off.mcp).toMatchObject({ enabled: false, token: on.mcp.token });
+    const back = await mockApi.setSettings({ ...off, mcp: { ...off.mcp, enabled: true } });
+    expect(back.mcp.token).toBe(on.mcp.token);
+  });
+
+  it("regenerateMcpToken replaces the token and keeps the rest of the settings", async () => {
+    const on = await mockApi.setSettings({
+      language: "fr",
+      mcp: { enabled: true, token: null, allowed_mailboxes: ["mock-1"], allow_writes: true, export_dir: "/Users/emma/Exports" },
+    });
+    const next = await mockApi.regenerateMcpToken();
+    expect(next.mcp.token).toMatch(HEX64);
+    expect(next.mcp.token).not.toBe(on.mcp.token);
+    expect(next).toEqual({ ...on, mcp: { ...on.mcp, token: next.mcp.token } });
+    expect(await base()).toEqual(next);
+  });
+
+  it("stores the mailbox ids without duplicates and the writes flag", async () => {
+    const s = await mockApi.setSettings({ ...(await base()), mcp: { ...(await base()).mcp, allowed_mailboxes: ["x", "y", "x"], allow_writes: true } });
+    expect(s.mcp.allowed_mailboxes).toEqual(["x", "y"]);
+    expect(s.mcp.allow_writes).toBe(true);
+  });
+
+  it("export_dir: an absolute path or null is stored, anything else is rejected with invalid_export_dir", async () => {
+    const dir = await mockApi.pickDirectory();
+    expect(dir).toMatch(/^\//);
+    const ok = await mockApi.setSettings({ ...(await base()), mcp: { ...(await base()).mcp, export_dir: dir } });
+    expect(ok.mcp.export_dir).toBe(dir);
+    for (const bad of ["relative/dir", "", "/tmp/a\nb", "~/Exports"]) {
+      await expect(mockApi.setSettings({ ...(await base()), mcp: { ...(await base()).mcp, export_dir: bad } })).rejects.toMatchObject({
+        kind: "other",
+        code: "invalid_export_dir",
+      });
+    }
+    expect((await base()).mcp.export_dir).toBe(dir);
+    expect((await mockApi.setSettings({ ...(await base()), mcp: { ...(await base()).mcp, export_dir: null } })).mcp.export_dir).toBeNull();
+  });
+
+  it("mcpConfigSnippets passes the token through the environment, never through argv", async () => {
+    const on = await mockApi.setSettings({ ...(await base()), mcp: { ...(await base()).mcp, enabled: true } });
+    const token = on.mcp.token ?? "";
+    const s = await mockApi.mcpConfigSnippets();
+    expect(s.executable).toMatch(/^\/Applications\/.+mbox-viewer$/);
+    expect(s.args).toEqual(["--mcp"]);
+    expect(JSON.parse(s.claude_desktop_json)).toEqual({
+      mcpServers: { "mbox-viewer": { command: s.executable, args: ["--mcp"], env: { MBOX_VIEWER_MCP_TOKEN: token } } },
+    });
+    // same format as the backend (src-tauri/src/mcp/snippets.rs): POSIX single quotes, --scope user
+    expect(s.claude_code_command).toBe(`claude mcp add --scope user mbox-viewer -e MBOX_VIEWER_MCP_TOKEN=${token} -- '${s.executable}' --mcp`);
+    expect(s.generic_command).toBe(`MBOX_VIEWER_MCP_TOKEN=${token} '${s.executable}' --mcp`);
+    expect(s.executable_warning).toBeNull();
+  });
+
+  it("export_dir: the disk root is rejected like in the backend", async () => {
+    await expect(mockApi.setSettings({ ...(await base()), mcp: { ...(await base()).mcp, export_dir: "/" } })).rejects.toMatchObject({
+      code: "invalid_export_dir",
+    });
+  });
+
+  it("mcpConfigSnippets fails while no token exists", async () => {
+    await expect(mockApi.mcpConfigSnippets()).rejects.toMatchObject({ kind: "other" });
+  });
+
+  it("revealMcpAuditLog resolves without doing anything", async () => {
+    await expect(mockApi.revealMcpAuditLog()).resolves.toBeUndefined();
   });
 });

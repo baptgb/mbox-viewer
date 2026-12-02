@@ -121,13 +121,23 @@ export type Language = "system" | "en" | "fr";
 /** Policy of the local MCP server (spec: docs/superpowers/specs/2026-12-02-mcp-server-design.md). */
 export interface McpSettings {
   enabled: boolean;
-  /** 64 hex characters while enabled, null otherwise. */
+  /**
+   * Owned by the backend: 64 lowercase hex characters (32 bytes from the OS RNG), generated when
+   * `enabled` turns true with no token, changed only by `regenerate_mcp_token`, kept while
+   * disabled; null until first enabled. `set_settings` ignores the value sent by the frontend.
+   * A stored value that is not 64 hex characters means disabled.
+   */
   token: string | null;
   /** Ids of the mailboxes the agent may see. */
   allowed_mailboxes: string[];
   /** Tags and folders changes allowed. */
   allow_writes: boolean;
-  /** Directory where attachments may be written; null = attachments cannot be exported. */
+  /**
+   * Directory where attachments may be written; null = attachments cannot be exported. Picked
+   * through `Api.pickDirectory` only; `set_settings` stores its canonical form and rejects anything
+   * but an absolute path to an existing directory other than the disk root, the home folder or a
+   * folder inside the app data or logs directories (code `invalid_export_dir`).
+   */
   export_dir: string | null;
 }
 
@@ -136,14 +146,30 @@ export interface Settings {
   mcp: McpSettings;
 }
 
-/** Ready-to-copy client configurations for the MCP server. */
+/**
+ * Ready-to-copy client configurations for the MCP server. The token travels in the environment
+ * variable `MBOX_VIEWER_MCP_TOKEN`, never in argv: `args` is `["--mcp"]`, `claude_desktop_json` has
+ * `{ command, args, env: { MBOX_VIEWER_MCP_TOKEN } }`.
+ */
 export interface McpConfigSnippets {
+  /** Absolute path of the running app binary. */
   executable: string;
   args: string[];
   claude_desktop_json: string;
+  /** `claude mcp add --scope user mbox-viewer -e MBOX_VIEWER_MCP_TOKEN=<t> -- <exe> --mcp` (empty when `executable_warning` is `unquotable_path`). */
   claude_code_command: string;
+  /** `MBOX_VIEWER_MCP_TOKEN=<t> <exe> --mcp` (cmd.exe `set` form on Windows; empty when `unquotable_path`). */
   generic_command: string;
+  /** Why a copied configuration may stop working (the UI shows a warning above the copy buttons); null when the location is durable. */
+  executable_warning: McpExecutableWarning | null;
 }
+
+/**
+ * `translocated`: macOS App Translocation (path changes after a reboot); `removable_volume`: run from
+ * a mounted disk image (gone on eject); `dev_build`: development build; `unquotable_path` (Windows):
+ * the path contains `"`, `%`, `$` or a backtick, so the command snippets are empty (the JSON stays valid).
+ */
+export type McpExecutableWarning = "translocated" | "removable_volume" | "dev_build" | "unquotable_path";
 
 export interface MailboxInfo {
   id: string;

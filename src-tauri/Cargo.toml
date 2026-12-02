@@ -34,6 +34,12 @@ regex = "1"
 base64 = "0.22"
 html-escape = "0.2"
 sys-locale = "0.3"
+# MCP server (v0.4): official Rust SDK over stdio, runtime, token and data directory helpers.
+rmcp = { version = "3.12", default-features = false, features = ["server", "transport-io"] }
+tokio = { version = "1", features = ["rt", "macros", "sync"] }
+getrandom = "0.3"
+subtle = "2.6"
+dirs = "7"
 
 [target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
 tauri-plugin-single-instance = "2"
@@ -43,6 +49,7 @@ libc = "0.2"
 
 [dev-dependencies]
 tempfile = "3"
+rmcp = { version = "3.12", default-features = false, features = ["server", "client", "transport-io", "transport-child-process"] }
 
 [profile.release]
 codegen-units = 1

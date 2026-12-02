@@ -66,7 +66,8 @@
     {"@type": "Question", "name": "Envoie-t-il quelque chose sur Internet ?", "acceptedAnswer": {"@type": "Answer", "text": "Non. L'application n'a ni compte, ni télémétrie, ni vérification de mise à jour, et n'établit aucune connexion réseau d'elle-même. Les images distantes des e-mails sont bloquées par défaut."}},
     {"@type": "Question", "name": "Comment ouvrir mon archive Gmail ?", "acceptedAnswer": {"@type": "Answer", "text": "Exportez Gmail depuis takeout.google.com, décompressez l'archive et ouvrez avec Mbox Viewer le fichier .mbox qu'elle contient. Les libellés Gmail sont conservés et interrogeables avec label:, is: et in:."}},
     {"@type": "Question", "name": "Gère-t-il les gros fichiers ?", "acceptedAnswer": {"@type": "Answer", "text": "Oui. Les exports Gmail Takeout de plusieurs Go sont indexés une seule fois, avec une barre de progression, et rouvrir une mbox déjà indexée est instantané."}},
-    {"@type": "Question", "name": "Quelles langues sont disponibles ?", "acceptedAnswer": {"@type": "Answer", "text": "Anglais et français. L'application suit la langue du système par défaut, et la langue se change dans les Paramètres."}}
+    {"@type": "Question", "name": "Quelles langues sont disponibles ?", "acceptedAnswer": {"@type": "Answer", "text": "Anglais et français. L'application suit la langue du système par défaut, et la langue se change dans les Paramètres."}},
+    {"@type": "Question", "name": "Un agent IA peut-il l'utiliser ?", "acceptedAnswer": {"@type": "Answer", "text": "Oui, depuis la version 0.4.0. Mbox Viewer inclut un serveur MCP local pour Claude Desktop, Claude Code, Cursor ou tout client MCP. Il est désactivé par défaut : activez-le dans Paramètres, Serveur MCP (agents IA), cochez les boîtes que l'agent peut voir et copiez la configuration dans votre client. L'agent peut chercher et lire dans ces boîtes, et poser des tags ou classer des messages seulement si vous autorisez les modifications. Chaque appel est journalisé. Ce que l'agent lit part chez son fournisseur de modèle : ne partagez que ce que vous acceptez d'envoyer."}}
   ]
 }
 </script>
@@ -82,6 +83,7 @@
     </a>
     <nav class="site-nav" aria-label="Navigation principale">
       <a class="hide-sm" href="#features">Fonctions</a>
+      <a class="hide-sm" href="#agent">Agents IA</a>
       <a class="hide-sm" href="#install">Installation</a>
       <a class="hide-sm" href="#faq">FAQ</a>
       <a href="../" hreflang="en" lang="en">English</a>
@@ -240,6 +242,81 @@
     </div>
   </section>
 
+  <section class="block" id="agent" aria-labelledby="agent-title">
+    <div class="wrap">
+      <p class="eyebrow">Agents IA (MCP)</p>
+      <h2 id="agent-title">Fonctionne avec votre agent IA</h2>
+      <p class="section-intro">Depuis la version 0.4.0, Mbox Viewer inclut un serveur MCP local. Claude Desktop, Claude Code, Cursor ou tout client MCP peut chercher dans les boîtes que vous choisissez avec les mêmes opérateurs, lire les messages et les fils et, seulement si vous l'autorisez, poser des tags et classer dans des dossiers. Il est désactivé par défaut, tourne sur votre ordinateur via stdio et n'ouvre aucun port réseau.</p>
+
+      <div class="agent">
+        <article class="card agent-card">
+          <h3>Prêt en une minute</h3>
+          <ol class="agent-steps">
+            <li>Dans Mbox Viewer, ouvrez Paramètres, Serveur MCP (agents IA). Activez-le et cochez les boîtes à partager.</li>
+            <li>Cliquez sur un bouton de copie&nbsp;: l'application renseigne son propre chemin et votre jeton d'accès.</li>
+            <li>Collez dans votre client, puis quittez-le complètement et rouvrez-le.</li>
+          </ol>
+          <p class="snippet-label">Claude Desktop&nbsp;: Settings, Developer, Edit Config, puis fusionnez dans <code>mcpServers</code></p>
+          <pre tabindex="0" aria-label="Configuration Claude Desktop"><code>{
+  "mcpServers": {
+    "mbox-viewer": {
+      "command": "/Applications/Mbox Viewer.app/Contents/MacOS/mbox-viewer",
+      "args": ["--mcp"],
+      "env": { "MBOX_VIEWER_MCP_TOKEN": "&lt;jeton&gt;" }
+    }
+  }
+}</code></pre>
+          <p class="snippet-label">Claude Code</p>
+          <pre tabindex="0" aria-label="Commande Claude Code"><code>claude mcp add --scope user mbox-viewer -e MBOX_VIEWER_MCP_TOKEN=&lt;jeton&gt; -- '&lt;chemin de mbox-viewer&gt;' --mcp</code></pre>
+          <p class="agent-note">Cursor&nbsp;: le même JSON dans <code>~/.cursor/mcp.json</code>. Emplacement des fichiers de configuration, chemins Windows et dépannage&nbsp;: <a href="https://github.com/baptgb/mbox-viewer#use-it-from-an-ai-agent-mcp" hreflang="en">guide complet dans le README</a> (en anglais).</p>
+        </article>
+
+        <article class="card tools-card">
+          <h3>Ce que l'agent peut faire</h3>
+          <div class="tool-group">
+            <p class="tool-head"><span class="access">Lecture</span> sur les boîtes partagées</p>
+            <ul class="tool-list">
+              <li><code>search_messages</code></li>
+              <li><code>get_message</code></li>
+              <li><code>get_thread</code></li>
+              <li><code>list_mailboxes</code></li>
+              <li><code>list_labels</code></li>
+              <li><code>list_tags_and_folders</code></li>
+              <li><code>suggest_senders</code></li>
+            </ul>
+          </div>
+          <div class="tool-group">
+            <p class="tool-head"><span class="access access-write">Écriture</span> seulement si vous autorisez les modifications</p>
+            <ul class="tool-list">
+              <li><code>create_tag</code></li>
+              <li><code>set_message_tags</code></li>
+              <li><code>create_folder</code></li>
+              <li><code>add_to_folder</code></li>
+              <li><code>remove_from_folder</code></li>
+            </ul>
+          </div>
+          <div class="tool-group">
+            <p class="tool-head"><span class="access access-write">Export</span> seulement dans le dossier choisi</p>
+            <ul class="tool-list">
+              <li><code>save_attachment</code></li>
+            </ul>
+          </div>
+          <p class="agent-note">Des réponses compactes&nbsp;: 50 résultats par page, 20&nbsp;000 caractères par message, 50 messages par fil, jamais de HTML brut ni le contenu des pièces jointes.</p>
+        </article>
+      </div>
+
+      <h3 class="agent-sub">Modèle de sécurité</h3>
+      <ul class="checks agent-security">
+        <li><strong>Consentement explicite.</strong> Désactivé par défaut, uniquement les boîtes cochées, en lecture seule sauf si vous autorisez les modifications. Le désactiver prend effet au prochain appel de l'agent.</li>
+        <li><strong>Une clé révocable, pas un mot de passe.</strong> Le jeton est stocké en clair dans la configuration de votre client et prouve seulement que vous l'avez copié depuis l'application. Régénérez-le pour couper tous les clients.</li>
+        <li><strong>Chaque appel journalisé.</strong> <code>mcp-audit.jsonl</code> enregistre chaque appel, sans le contenu des messages. Tout programme lancé sous votre compte pourrait le modifier.</li>
+        <li><strong>Attention à l'injection de prompt.</strong> Un e-mail peut contenir des instructions destinées à l'agent. Laissez modifications et export désactivés si vous n'en avez pas besoin.</li>
+        <li><strong>Votre fournisseur de modèle voit ce que l'agent lit.</strong> Le serveur lui-même n'envoie rien sur Internet&nbsp;: vous choisissez quoi partager et quoi demander.</li>
+        <li><strong>Pas un bouclier contre les logiciels malveillants.</strong> Il évite une exposition accidentelle. Un programme qui tourne déjà sous votre compte peut lire vos fichiers de toute façon.</li>
+      </ul>
+    </div>
+  </section>
+
   <section class="band" id="privacy" aria-labelledby="privacy-title">
     <div class="wrap">
       <p class="eyebrow">Confidentialité</p>
@@ -329,6 +406,10 @@
         <details>
           <summary>Quelles langues sont disponibles&nbsp;?</summary>
           <p>Anglais et français. L'application suit la langue du système par défaut ; choisissez English ou Français dans les Paramètres, le changement s'applique aussitôt, menus et boîtes de dialogue compris.</p>
+        </details>
+        <details>
+          <summary>Un agent IA peut-il l'utiliser&nbsp;?</summary>
+          <p>Oui, depuis la version 0.4.0. Mbox Viewer inclut un serveur MCP local pour Claude Desktop, Claude Code, Cursor ou tout client MCP. Il est désactivé par défaut&nbsp;: activez-le dans Paramètres, Serveur MCP (agents IA), cochez les boîtes que l'agent peut voir et copiez la configuration dans votre client. L'agent peut chercher et lire dans ces boîtes, et poser des tags ou classer des messages seulement si vous autorisez les modifications. Chaque appel est journalisé. Ce que l'agent lit part chez son fournisseur de modèle&nbsp;: ne partagez que ce que vous acceptez d'envoyer. <a href="#agent">Comment le configurer</a></p>
         </details>
       </div>
     </div>
