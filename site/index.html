@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Mbox Viewer: mbox search for you and your AI agent</title>
-<meta name="description" content="Open, search and sort mbox files on macOS and Windows. Claude or any MCP agent can search your archive too. Free and open source, with your mail kept on your computer.">
+<title>Mbox Viewer: the AI-ready mbox search for macOS and Windows</title>
+<meta name="description" content="AI-ready mbox viewer for macOS and Windows. Open, search and sort mbox files, and let Claude or any MCP agent search them. It is free, open source and local.">
 <link rel="canonical" href="https://baptgb.github.io/mbox-viewer/">
 <link rel="alternate" hreflang="en" href="https://baptgb.github.io/mbox-viewer/">
 <link rel="alternate" hreflang="fr" href="https://baptgb.github.io/mbox-viewer/fr/">
@@ -16,8 +16,8 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Mbox Viewer">
-<meta property="og:title" content="Mbox Viewer: mbox search for you and your AI agent">
-<meta property="og:description" content="Open, search and sort mbox files on macOS and Windows. Claude or any MCP agent can search your archive too. Free and open source, with your mail kept on your computer.">
+<meta property="og:title" content="Mbox Viewer: the AI-ready mbox search for macOS and Windows">
+<meta property="og:description" content="AI-ready mbox viewer for macOS and Windows. Open, search and sort mbox files, and let Claude or any MCP agent search them. It is free, open source and local.">
 <meta property="og:url" content="https://baptgb.github.io/mbox-viewer/">
 <meta property="og:image" content="https://baptgb.github.io/mbox-viewer/screenshots/main.png">
 <meta property="og:image:width" content="2560">
@@ -26,8 +26,8 @@
 <meta property="og:locale" content="en_US">
 <meta property="og:locale:alternate" content="fr_FR">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Mbox Viewer: mbox search for you and your AI agent">
-<meta name="twitter:description" content="Open, search and sort mbox files on macOS and Windows. Claude or any MCP agent can search your archive too. Free and open source, with your mail kept on your computer.">
+<meta name="twitter:title" content="Mbox Viewer: the AI-ready mbox search for macOS and Windows">
+<meta name="twitter:description" content="AI-ready mbox viewer for macOS and Windows. Open, search and sort mbox files, and let Claude or any MCP agent search them. It is free, open source and local.">
 <meta name="twitter:image" content="https://baptgb.github.io/mbox-viewer/screenshots/main.png">
 <meta name="twitter:image:alt" content="Mbox Viewer showing an inbox with a message open">
 <link rel="stylesheet" href="style.css">
@@ -103,7 +103,7 @@
   <section class="hero" aria-labelledby="title">
     <div class="wrap">
       <h1 id="title">Open, search and sort your mbox files.</h1>
-      <p class="lede">Mbox Viewer is a free, open source desktop app for macOS and Windows that opens, searches and sorts mbox files from Gmail Takeout, Thunderbird or Apple Mail. It indexes each file once, needs no account and keeps your mail on your computer. Claude Desktop, Claude Code or any MCP client can search and read the mailboxes you choose, through a server that runs on your own machine.</p>
+      <p class="lede">Mbox Viewer is a free, open source, AI-ready desktop app for macOS and Windows that opens, searches and sorts mbox files from Gmail Takeout, Thunderbird or Apple Mail. It indexes each file once, needs no account and keeps your mail on your computer. Your AI agent can search it too, on your own machine.</p>
       <div class="downloads">
         <a class="btn btn-primary" id="dl-mac" href="https://github.com/baptgb/mbox-viewer/releases/latest">
           Download for macOS
@@ -212,6 +212,17 @@
           <ul class="checks">
             <li>A plain word is searched in the subject, the sender, the To and Cc recipients, the body and the attachment names.</li>
             <li>The Advanced search form writes the syntax for you. <a href="#search">See the operators</a></li>
+          </ul>
+        </article>
+        <article class="card card-ai">
+          <span class="card-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 4.6L18.5 9.4l-4.7 1.8L12 16l-1.8-4.8L5.5 9.4l4.7-1.8z"/><path d="M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9z"/><path d="M5 16l.6 1.4L7 18l-1.4.6L5 20l-.6-1.4L3 18l1.4-.6z"/></svg></span>
+          <p class="card-eyebrow">AI-ready</p>
+          <h3>Works with your AI agent</h3>
+          <p>A local MCP server lets Claude Desktop, Claude Code or any MCP client search and read the mailboxes you choose. You decide which mailboxes it sees and whether it may tag and file messages, and every request is logged.</p>
+          <ul class="checks">
+            <li>Export the Claude Desktop extension from Settings and install it with a double-click.</li>
+            <li>Read-only by default, with writes and attachment exports as separate switches.</li>
+            <li>The server runs on your computer and opens no network port. <a href="#agent">How it works</a></li>
           </ul>
         </article>
       </div>

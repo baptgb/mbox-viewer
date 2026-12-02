@@ -873,3 +873,44 @@ pre.clicks { white-space: pre-wrap; }
 .doc-cards a:focus-visible { outline: none; }
 .doc-cards a:focus-visible::after { outline: 3px solid var(--blue); outline-offset: 2px; }
 .doc-cards p { margin: 4px 0 0; font-size: 0.93rem; color: var(--muted); }
+
+/* AI card: the only element with the gradient treatment. */
+.card.card-ai {
+  grid-column: 1 / -1;
+  border: 1px solid transparent;
+  background:
+    linear-gradient(var(--surface), var(--surface)) padding-box,
+    linear-gradient(120deg, #7c3aed, #2563eb 48%, #06b6d4) border-box;
+  position: relative;
+  overflow: hidden;
+}
+.card.card-ai::before {
+  content: "";
+  position: absolute;
+  inset: -40% -20% auto auto;
+  width: 60%;
+  height: 160%;
+  background: radial-gradient(closest-side, rgba(124, 58, 237, 0.14), transparent 70%);
+  pointer-events: none;
+}
+.card.card-ai > * { position: relative; }
+.card.card-ai .card-icon {
+  color: #fff;
+  background: linear-gradient(135deg, #7c3aed, #2563eb 55%, #06b6d4);
+}
+.card.card-ai .card-eyebrow {
+  background: linear-gradient(90deg, #7c3aed, #2563eb 55%, #06b6d4);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  font-weight: 700;
+}
+.cards .card.card-ai:hover, .cards .card.card-ai:focus-within { border-color: transparent; }
+@media (min-width: 860px) {
+  .card.card-ai { padding: 28px 30px 26px; }
+  .card.card-ai .checks { columns: 2; column-gap: 28px; }
+  .card.card-ai .checks li { break-inside: avoid; }
+}
+@media (prefers-color-scheme: dark) {
+  .card.card-ai::before { background: radial-gradient(closest-side, rgba(124, 58, 237, 0.22), transparent 70%); }
+}
