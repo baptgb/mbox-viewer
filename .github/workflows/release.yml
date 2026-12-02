@@ -13,6 +13,9 @@ name: Build installers
 # The checksums job then writes SHA256SUMS.txt over every file of the release (installers,
 # Linux packages and bundles, with the names of the release assets) and attaches it to the
 # release on tag runs; it is a workflow artifact in both cases.
+# The prepare job refuses a tag whose version differs from package.json or whose documentation
+# names another version (scripts/check-versions.cjs), and the checksums job checks that every
+# built file carries that version, so a release never ships stale numbers.
 # scripts/package.sh remains available to build the macOS and Windows installers on a Mac; the
 # Linux packages are only built here, on ubuntu-22.04 (the oldest supported runner, so that the
 # packages run on distributions with an older glibc).
@@ -36,6 +39,21 @@ jobs:
       GH_REPO: ${{ github.repository }}
       TAG: ${{ github.ref_name }}
     steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Check the tag against the version of the manifests and the documentation
+        run: |
+          VERSION="$(node -p "require('./package.json').version")"
+          if [[ "$TAG" != "v$VERSION" ]]; then
+            echo "tag $TAG does not match the version $VERSION of package.json" >&2
+            exit 1
+          fi
+          node scripts/check-versions.cjs
+
       - name: Create the draft release of the tag if it does not exist
         run: |
           if gh release view "$TAG" >/dev/null 2>&1; then
@@ -196,6 +214,8 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v4
+
       - name: Download the workflow artifacts
         if: github.ref_type != 'tag'
         uses: actions/download-artifact@v4
@@ -214,6 +234,23 @@ jobs:
           gh release download "$TAG" --dir downloaded \
             --pattern '*.dmg' --pattern '*.exe' --pattern '*.msi' \
             --pattern '*.AppImage' --pattern '*.deb' --pattern '*.mcpb'
+
+      # Every installer, package and bundle carries the version of package.json in its name.
+      - name: Check the built files against the version
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION="$(node -p "require('./package.json').version")"
+          bad=0
+          while IFS= read -r f; do
+            name="$(basename "$f")"
+            if [[ "$name" != *"_${VERSION}_"* ]]; then
+              echo "file $name does not carry the version $VERSION" >&2
+              bad=1
+            fi
+          done < <(find downloaded -type f \( -name '*.dmg' -o -name '*.exe' -o -name '*.msi' \
+            -o -name '*.AppImage' -o -name '*.deb' -o -name '*.mcpb' \))
+          [[ "$bad" == 0 ]]
 
       - name: Write SHA256SUMS.txt
         shell: bash

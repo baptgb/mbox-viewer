@@ -39,6 +39,7 @@ export PATH="/opt/homebrew/opt/rustup/bin:$HOME/.cargo/bin:/opt/homebrew/opt/llv
 | Frontend tests | `npx vitest run` |
 | Frontend build | `npm run build` |
 | E2E tests (Playwright, mock mode) | `npm run e2e` |
+| Version coherence (manifests, CHANGELOG, docs, home pages) | `npm run check:versions` |
 | App in dev mode | `npm run tauri dev` |
 | macOS build | `npm run tauri build -- --target universal-apple-darwin` |
 | Windows build (from macOS) | `npm run tauri build -- --runner cargo-xwin --target x86_64-pc-windows-msvc --bundles nsis` |
@@ -53,6 +54,16 @@ runs the checks only. Edit the sources, never the generated HTML, and commit bot
 schema is documented at the top of `scripts/build-docs.cjs`. Screenshots for the pages:
 `NODE_PATH=/opt/homebrew/lib/node_modules node scripts/screenshots.cjs docs` with the UI running
 (`npx vite --port 1420`), written to `site/docs/img/`.
+
+Release checklist: bump the version in `package.json` and `package-lock.json`
+(`npm version X.Y.Z --no-git-tag-version`), in `src-tauri/Cargo.toml` (then `cargo check` updates
+`Cargo.lock`) and in `src-tauri/tauri.conf.json`; add the `## X.Y.Z (date)` section to
+`CHANGELOG.md`; run `npm run docs:build` (it replaces `{{version}}` in the documentation sources
+and writes the version into the home pages) and `npm run check:versions`; commit, tag `vX.Y.Z`,
+push. The release workflow refuses a tag whose version differs from `package.json` and checks the
+names of the built files; the CI runs both checks on every push. Documentation pages name the
+current version only through `{{version}}`; an older version is written as a minimum ("0.4.0 or
+later") or in the changelog page.
 
 The cargo `target/` directory is shared: several `cargo` runs in parallel queue up on its lock,
 which is expected. Do not run `cargo clean`.

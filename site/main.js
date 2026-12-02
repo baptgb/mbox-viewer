@@ -1,8 +1,14 @@
-// Fills the download buttons with direct links to the latest release assets.
+// Fills the download buttons with direct links to the files of the latest release and shows its
+// version. Without JavaScript, or when the GitHub API does not answer, the buttons keep pointing
+// to the releases page and the version written at build time stays.
 (function () {
-  var mac = document.getElementById("dl-mac");
-  var win = document.getElementById("dl-win");
-  if (!mac || !win || !window.fetch) return;
+  var links = {
+    "dl-mac": /_universal\.dmg$/,
+    "dl-win": /_x64-setup\.exe$/,
+    "dl-linux": /_amd64\.AppImage$/,
+    "dl-deb": /_amd64\.deb$/
+  };
+  if (!window.fetch || !document.getElementById("dl-mac")) return;
 
   fetch("https://api.github.com/repos/baptgb/mbox-viewer/releases/latest", {
     headers: { Accept: "application/vnd.github+json" }
@@ -10,8 +16,11 @@
     .then(function (r) { return r.ok ? r.json() : Promise.reject(r.status); })
     .then(function (rel) {
       (rel.assets || []).forEach(function (a) {
-        if (/_universal\.dmg$/.test(a.name)) mac.href = a.browser_download_url;
-        else if (/_x64-setup\.exe$/.test(a.name)) win.href = a.browser_download_url;
+        for (var id in links) {
+          if (!links[id].test(a.name)) continue;
+          var el = document.getElementById(id);
+          if (el) el.href = a.browser_download_url;
+        }
       });
       var v = String(rel.tag_name || "").replace(/^v/, "");
       if (!/^\d+(\.\d+)*/.test(v)) return;
@@ -26,5 +35,5 @@
         } catch (e) { /* keep the static data */ }
       }
     })
-    .catch(function () { /* buttons keep pointing to the releases page */ });
+    .catch(function () { /* the buttons keep pointing to the releases page */ });
 })();

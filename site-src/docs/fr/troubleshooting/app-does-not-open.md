@@ -199,7 +199,7 @@ fichier `Inbox` de Thunderbird devient ainsi `Inbox.mbox`. La page
 
 L'application écrit `Mbox Viewer.log` dans son dossier des journaux. La première ligne de chaque
 session indique la version de l'application et le dossier de données. Elle ressemble à
-`Mbox Viewer 0.4.1, data: …`.
+`Mbox Viewer {{version}}, data: …`.
 
 | Élément | macOS | Windows | Linux |
 |---|---|---|---|

@@ -187,7 +187,7 @@ and [Open your first mbox](/docs/getting-started/open-your-first-mbox) give the 
 ## Where do I find the log file?
 
 The app writes `Mbox Viewer.log` in its logs folder. The first line of each session gives the app
-version and the data folder. It reads like `Mbox Viewer 0.4.1, data: …`.
+version and the data folder. It reads like `Mbox Viewer {{version}}, data: …`.
 
 | What | macOS | Windows | Linux |
 |---|---|---|---|

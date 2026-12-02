@@ -45,6 +45,15 @@ jobs:
       - name: Frontend tests
         run: npx vitest run
 
+      # The version of package.json must appear in every manifest, in the CHANGELOG, on the home
+      # pages and in the documentation (scripts/check-versions.cjs), and the documentation sources
+      # must pass the writing rules of scripts/build-docs.cjs.
+      - name: Version coherence
+        run: npm run check:versions
+
+      - name: Website documentation checks
+        run: npm run docs:check
+
   # Linux packages are built by release.yml only; this job proves on every push that the crate
   # compiles, passes its tests and stays clippy clean on Linux (the Mac cannot build it).
   linux:

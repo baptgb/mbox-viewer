@@ -27,7 +27,11 @@ recognisable machine phrasing described in section 5.
   (`site/sitemap.xml` regenerated with every page, lastmod from `updated`, hreflang
   alternates), `site/llms.txt` (index of every page with its description, per the llms.txt
   convention) and `site/llms-full.txt` (the plain text of every English page), and checks the
-  rules of section 5 (the build fails on a violation).
+  rules of section 5 (the build fails on a violation). The placeholder `{{version}}` in a source
+  becomes the version of `package.json`, which the build also writes into the home pages; a page
+  that names another version as the current one fails the build, and `scripts/check-versions.cjs`
+  (`npm run check:versions`, run by the CI and by the release workflow) applies the same rule to
+  the README, the home pages and the generated site, next to the manifests and the CHANGELOG.
 - Deployment: `.github/workflows/pages.yml` runs `npm ci` and `node scripts/build-docs.cjs`
   before uploading `site/`; generated files are committed too so the site works without the
   build for a quick look (the build is deterministic).

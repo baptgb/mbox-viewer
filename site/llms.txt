@@ -66,7 +66,7 @@ The documentation below covers installation, opening archives from Gmail Takeout
 ## About
 
 - [Privacy and offline use](https://baptgb.github.io/mbox-viewer/docs/about/privacy.html): Mbox Viewer works offline and keeps your mail on your computer. See what it stores, what it blocks and what an AI agent can read.
-- [Limits and known issues](https://baptgb.github.io/mbox-viewer/docs/about/limits.html): Mbox Viewer 0.5.0 parses the first 64 MiB of a message and adds up to 500,000 results to a folder. This page lists every limit and the known issues.
+- [Limits and known issues](https://baptgb.github.io/mbox-viewer/docs/about/limits.html): Mbox Viewer 0.5.1 parses the first 64 MiB of a message and adds up to 500,000 results to a folder. This page lists every limit and the known issues.
 - [Changelog and releases](https://baptgb.github.io/mbox-viewer/docs/about/changelog.html): Find the changelog and the installers of Mbox Viewer, see what each version changed, and install a new version without losing your tags.
 - [Build from source](https://baptgb.github.io/mbox-viewer/docs/about/build-from-source.html): Build Mbox Viewer from its source code with Node 22, Rust and Tauri 2, run the tests, and produce the macOS, Windows and Linux installers.
 - [Command line](https://baptgb.github.io/mbox-viewer/docs/about/command-line.html): List and search the mailboxes indexed by Mbox Viewer from a terminal, read a message or a thread and print JSON. This page documents every flag and exit code.
@@ -111,7 +111,7 @@ The documentation below covers installation, opening archives from Gmail Takeout
 - [Problèmes avec le serveur MCP](https://baptgb.github.io/mbox-viewer/fr/docs/troubleshooting/mcp.html): Réparez un agent IA qui n'atteint pas Mbox Viewer. Chaque code d'erreur du serveur MCP est listé avec sa cause, sa correction et le journal à lire.
 - [Signaler un problème](https://baptgb.github.io/mbox-viewer/fr/docs/troubleshooting/report-a-problem.html): Signalez un bug de Mbox Viewer sur GitHub avec la version, le système, les étapes et les bonnes lignes de journal. Posez vos questions dans GitHub Discussions.
 - [Confidentialité](https://baptgb.github.io/mbox-viewer/fr/docs/about/privacy.html): Mbox Viewer fonctionne hors ligne et garde votre courrier sur votre ordinateur. Voyez ce qu'il stocke, ce qu'il bloque et ce qu'un agent IA peut lire.
-- [Limites et problèmes connus](https://baptgb.github.io/mbox-viewer/fr/docs/about/limits.html): Cette page réunit les limites de taille de Mbox Viewer 0.5.0 et les problèmes connus sur macOS, sur Windows et avec les agents IA.
+- [Limites et problèmes connus](https://baptgb.github.io/mbox-viewer/fr/docs/about/limits.html): Cette page réunit les limites de taille de Mbox Viewer 0.5.1 et les problèmes connus sur macOS, sur Windows et avec les agents IA.
 - [Journal des modifications et versions](https://baptgb.github.io/mbox-viewer/fr/docs/about/changelog.html): Trouvez le journal des modifications et les installateurs de Mbox Viewer, puis mettez l'application à jour sans perdre vos tags.
 - [Compiler depuis les sources](https://baptgb.github.io/mbox-viewer/fr/docs/about/build-from-source.html): Compilez Mbox Viewer depuis son code source avec Node 22, Rust et Tauri 2, lancez les tests et produisez les installateurs macOS, Windows et Linux.
 - [Ligne de commande](https://baptgb.github.io/mbox-viewer/fr/docs/about/command-line.html): Listez les boîtes mail indexées par Mbox Viewer, cherchez-y et lisez un message ou un fil depuis un terminal. Cette page décrit chaque option.

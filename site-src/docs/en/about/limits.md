@@ -1,6 +1,6 @@
 ---
 title: Limits and known issues
-description: Mbox Viewer 0.5.0 parses the first 64 MiB of a message and adds up to 500,000 results to a folder. This page lists every limit and the known issues.
+description: Mbox Viewer {{version}} parses the first 64 MiB of a message and adds up to 500,000 results to a folder. This page lists every limit and the known issues.
 section: about
 order: 2
 updated: 2026-12-02
@@ -50,7 +50,7 @@ faq:
       install pages explain how to allow the app once.
 ---
 
-Mbox Viewer 0.5.0 opens mbox files of any size, but it bounds single messages, some bulk actions and
+Mbox Viewer {{version}} opens mbox files of any size, but it bounds single messages, some bulk actions and
 the answers it gives to AI agents. These bounds keep the app responsive and the memory use low. The
 tables below list each limit with its value from the source code. The last sections list the known
 issues and their workarounds.

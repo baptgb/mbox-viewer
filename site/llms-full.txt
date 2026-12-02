@@ -4843,7 +4843,7 @@ and [Open your first mbox](https://baptgb.github.io/mbox-viewer/docs/getting-sta
 ## Where do I find the log file?
 
 The app writes `Mbox Viewer.log` in its logs folder. The first line of each session gives the app
-version and the data folder. It reads like `Mbox Viewer 0.4.1, data: …`.
+version and the data folder. It reads like `Mbox Viewer 0.5.1, data: …`.
 
 | What | macOS | Windows | Linux |
 |---|---|---|---|
@@ -5753,9 +5753,9 @@ No. Mbox Viewer adds no encryption of its own. The index and the annotations are
 URL: https://baptgb.github.io/mbox-viewer/docs/about/limits.html
 Last updated: 2026-12-02
 
-Mbox Viewer 0.5.0 parses the first 64 MiB of a message and adds up to 500,000 results to a folder. This page lists every limit and the known issues.
+Mbox Viewer 0.5.1 parses the first 64 MiB of a message and adds up to 500,000 results to a folder. This page lists every limit and the known issues.
 
-Mbox Viewer 0.5.0 opens mbox files of any size, but it bounds single messages, some bulk actions and
+Mbox Viewer 0.5.1 opens mbox files of any size, but it bounds single messages, some bulk actions and
 the answers it gives to AI agents. These bounds keep the app responsive and the memory use low. The
 tables below list each limit with its value from the source code. The last sections list the known
 issues and their workarounds.

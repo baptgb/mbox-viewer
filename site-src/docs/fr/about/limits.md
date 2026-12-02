@@ -1,6 +1,6 @@
 ---
 title: Limites et problèmes connus
-description: Cette page réunit les limites de taille de Mbox Viewer 0.5.0 et les problèmes connus sur macOS, sur Windows et avec les agents IA.
+description: Cette page réunit les limites de taille de Mbox Viewer {{version}} et les problèmes connus sur macOS, sur Windows et avec les agents IA.
 section: about
 order: 2
 updated: 2026-12-02
@@ -53,7 +53,7 @@ faq:
       d'installation expliquent comment autoriser l'application une fois.
 ---
 
-Mbox Viewer 0.5.0 ouvre des fichiers mbox de toute taille, mais il borne les messages pris un par
+Mbox Viewer {{version}} ouvre des fichiers mbox de toute taille, mais il borne les messages pris un par
 un, certaines actions groupées et les réponses qu'il donne aux agents IA. Ces bornes gardent
 l'application réactive et limitent la mémoire utilisée. Les tableaux ci-dessous donnent chaque
 limite avec sa valeur tirée du code source. Les dernières sections listent les problèmes connus et

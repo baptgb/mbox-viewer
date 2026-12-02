@@ -32,6 +32,12 @@
  *                in the text with a line "<!-- screenshot: file.png -->"; the others are added at
  *                the end of the content.
  *
+ * The placeholder {{version}} (front matter and body) becomes the version of package.json. A page
+ * that names another version as the current one ("Mbox Viewer 0.4.0", an asset name, a download
+ * link) fails the build; a minimum version ("Mbox Viewer 0.4.0 or later") and the changelog page
+ * are allowed (rules in scripts/check-versions.cjs). The build also writes that version into the
+ * home pages (site/index.html and site/fr/index.html: data-version spans and softwareVersion).
+ *
  * Markdown body: GFM (tables included). Start sections at "##" (the h1 comes from the title); h2
  * headings feed "On this page". Internal links are written from the language root:
  * "/docs/<section>/<slug>" (optionally "#anchor"), "/docs/" for the hub, "/" for the home page,
@@ -49,6 +55,7 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const { Marked, Renderer } = require("marked");
+const { staleVersionClaims } = require("./check-versions.cjs");
 
 const ROOT = path.join(__dirname, "..");
 const SRC = path.join(ROOT, "site-src");
@@ -618,7 +625,7 @@ for (const lang of LANGS) {
   for (const file of listMarkdown(path.join(DOCS_SRC, lang))) {
     const relFile = rel(file);
     const parts = path.relative(path.join(DOCS_SRC, lang), file).split(path.sep);
-    const raw = fs.readFileSync(file, "utf8");
+    const raw = fs.readFileSync(file, "utf8").split("{{version}}").join(version);
     if (/\u2014/.test(raw)) {
       raw.split("\n").forEach((l, n) => {
         if (/\u2014/.test(l)) problem(relFile, n + 1, "em dash (U+2014): use a comma, a colon or parentheses", l.trim());
@@ -630,6 +637,10 @@ for (const lang of LANGS) {
     }
     const [section, name] = parts;
     const slug = name.replace(/\.md$/, "");
+    if (!(section === "about" && slug === "changelog")) {
+      for (const c of staleVersionClaims(raw, version))
+        problem(relFile, c.line, `${c.kind} ${c.found} differs from the current version ${version}: write {{version}}, or a minimum such as "${c.found} or later"`, c.text);
+    }
     if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug)) problem(relFile, null, `slug "${slug}" must be lowercase kebab-case (a-z, 0-9, -)`);
     let fm;
     try {
@@ -1320,6 +1331,20 @@ for (const { from, target, anchor, ctx } of anchorChecks) {
 }
 for (const [out, html] of outputs) checkImagesInHtml(html.replace(/<img src="[^"]*favicon\.png"[^>]*>/g, ""), `site/${out}`, null);
 
+// Home pages: the version spots (data-version spans, JSON-LD softwareVersion) follow package.json.
+const HOME_PAGES = ["index.html", "fr/index.html"].filter((f) => fs.existsSync(path.join(SITE, f)));
+const homeUpdates = HOME_PAGES.map((file) => {
+  const before = fs.readFileSync(path.join(SITE, file), "utf8");
+  const after = before
+    .replace(/(data-version>)\d+\.\d+\.\d+(<)/g, `$1${version}$2`)
+    .replace(/("softwareVersion":\s*")\d+\.\d+\.\d+(")/g, `$1${version}$2`);
+  return { file, before, after };
+});
+for (const h of homeUpdates) {
+  if (CHECK_ONLY && h.before !== h.after) problem(`site/${h.file}`, null, `the version spots differ from ${version}; run npm run docs:build`);
+  for (const c of staleVersionClaims(h.after, version)) problem(`site/${h.file}`, c.line, `${c.kind} ${c.found} differs from the current version ${version}`, c.text);
+}
+
 if (problems.length) {
   const seen = new Set();
   const lines = [];
@@ -1348,6 +1373,11 @@ outputs.set("llms.txt", llmsTxt());
 outputs.set("llms-full.txt", llmsFullTxt());
 
 let written = 0;
+for (const h of homeUpdates) {
+  if (h.before === h.after) continue;
+  fs.writeFileSync(path.join(SITE, h.file), h.after);
+  written++;
+}
 for (const [out, content] of outputs) {
   const file = path.join(SITE, out);
   fs.mkdirSync(path.dirname(file), { recursive: true });
