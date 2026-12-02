@@ -219,3 +219,20 @@ modified | incomplete | old_format | unreadable_index | internal`, set whenever 
 is one of the `MSG_*` constants. `status_message` stays (English). The UI reads
 `status_reason` only (no more pattern matching on English text) and falls back to
 `status_message` when the reason is `null`.
+
+## MCP server (v0.4)
+
+Spec: `docs/superpowers/specs/2026-12-02-mcp-server-design.md`.
+
+- `Settings.mcp` (`McpSettings` in Rust `settings.rs` and TS `types.ts`): `enabled: bool`,
+  `token: string | null` (64 hex), `allowed_mailboxes: string[]` (mailbox ids), `allow_writes: bool`,
+  `export_dir: string | null`. Missing object in `settings.json` = defaults (serde default).
+- Commands: `regenerate_mcp_token()` → `Settings`; `mcp_config_snippets()` → `McpConfigSnippets
+  { executable, args, claude_desktop_json, claude_code_command, generic_command }`.
+- `Api.pickDirectory()` → `string | null` (native directory dialog; mock returns a fixed path).
+- Process mode: `mbox-viewer --mcp --token <token>` (handled in `main` before Tauri starts); the
+  server lives in `src-tauri/src/mcp/` and uses the same data directory as the app.
+- Audit file: `<logs dir>/mcp-audit.jsonl`, one JSON object per line
+  `{ ts, tool, mailbox, args_summary, result, error }`, never message bodies.
+- Annotations coexistence: advisory lock file `<mailbox_id>.json.lock` next to the annotations
+  file; every store reloads the file when its size or mtime changed since the last read.

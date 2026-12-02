@@ -1,6 +1,6 @@
 [package]
 name = "mbox-viewer"
-version = "0.3.1"
+version = "0.4.0"
 description = "Open, index and search mbox files (Gmail-style search)"
 authors = ["Mbox Viewer contributors"]
 edition = "2024"

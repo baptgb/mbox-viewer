@@ -3,6 +3,7 @@
 
 import type {
   AnnotationsView,
+  McpConfigSnippets,
   Settings,
   IndexingProgress,
   MailboxInfo,
@@ -56,6 +57,12 @@ export interface Api {
   setSettings(settings: Settings): Promise<Settings>;
   /** The native menu asked to open the settings panel. */
   onOpenSettings(cb: () => void): Promise<Unsubscribe>;
+  /** Generates a new MCP token (keeps the other settings) and returns the stored settings. */
+  regenerateMcpToken(): Promise<Settings>;
+  /** Ready-to-copy MCP client configurations for this installation. */
+  mcpConfigSnippets(): Promise<McpConfigSnippets>;
+  /** Native directory picker (export directory for attachments); null if cancelled. */
+  pickDirectory(): Promise<string | null>;
   /** Copies text to the system clipboard. */
   copyText(text: string): Promise<void>;
 

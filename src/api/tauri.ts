@@ -13,6 +13,7 @@ import type { Api } from "./index";
 import {
   EVENTS,
   type AnnotationsView,
+  type McpConfigSnippets,
   type Settings,
   type IndexingProgress,
   type MailboxInfo,
@@ -88,4 +89,10 @@ export const tauriApi: Api = {
   getSettings: () => invoke<Settings>("get_settings"),
   setSettings: (settings) => invoke<Settings>("set_settings", { settings }),
   onOpenSettings: (cb) => listen<void>(EVENTS.openSettings, () => cb()),
+  regenerateMcpToken: () => invoke<Settings>("regenerate_mcp_token"),
+  mcpConfigSnippets: () => invoke<McpConfigSnippets>("mcp_config_snippets"),
+  async pickDirectory() {
+    const result = await open({ directory: true, multiple: false });
+    return typeof result === "string" ? result : null;
+  },
 };

@@ -118,8 +118,31 @@ export type StatusReason =
 /** Interface language preference: "system" follows the OS locale. */
 export type Language = "system" | "en" | "fr";
 
+/** Policy of the local MCP server (spec: docs/superpowers/specs/2026-12-02-mcp-server-design.md). */
+export interface McpSettings {
+  enabled: boolean;
+  /** 64 hex characters while enabled, null otherwise. */
+  token: string | null;
+  /** Ids of the mailboxes the agent may see. */
+  allowed_mailboxes: string[];
+  /** Tags and folders changes allowed. */
+  allow_writes: boolean;
+  /** Directory where attachments may be written; null = attachments cannot be exported. */
+  export_dir: string | null;
+}
+
 export interface Settings {
   language: Language;
+  mcp: McpSettings;
+}
+
+/** Ready-to-copy client configurations for the MCP server. */
+export interface McpConfigSnippets {
+  executable: string;
+  args: string[];
+  claude_desktop_json: string;
+  claude_code_command: string;
+  generic_command: string;
 }
 
 export interface MailboxInfo {

@@ -22,10 +22,31 @@ pub enum Language {
     Fr,
 }
 
+/// Policy of the local MCP server (spec: docs/superpowers/specs/2026-12-02-mcp-server-design.md).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
+pub struct McpSettings {
+    #[serde(default)]
+    pub enabled: bool,
+    /// 64 hex characters while enabled, `None` otherwise.
+    #[serde(default)]
+    pub token: Option<String>,
+    /// Ids of the mailboxes the agent may see.
+    #[serde(default)]
+    pub allowed_mailboxes: Vec<String>,
+    /// Tags and folders changes allowed.
+    #[serde(default)]
+    pub allow_writes: bool,
+    /// Directory where attachments may be written; `None` = attachments cannot be exported.
+    #[serde(default)]
+    pub export_dir: Option<String>,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
 pub struct Settings {
     #[serde(default)]
     pub language: Language,
+    #[serde(default)]
+    pub mcp: McpSettings,
 }
 
 pub const SETTINGS_FILE: &str = "settings.json";

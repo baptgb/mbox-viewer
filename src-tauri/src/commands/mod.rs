@@ -14,6 +14,7 @@ use tauri_plugin_opener::OpenerExt;
 
 use crate::annotations::AnnotationsView;
 use crate::settings::Settings;
+use crate::mcp::McpConfigSnippets;
 use crate::error::{AppError, Result};
 use crate::index::indexer::IndexingProgress;
 use crate::index::{MessageSummary, SearchResponse, SortOrder, Suggestion};
@@ -490,4 +491,21 @@ pub async fn set_settings(app: AppHandle, state: State<'_, AppState>, settings: 
         log::warn!("cannot rebuild the native menu: {e}");
     }
     Ok(stored)
+}
+
+// ---------------------------------------------------------------------------------------------
+// MCP server configuration — contract: docs/contracts.md, "MCP server (v0.4)".
+
+/// Generates a new token (keeps the other settings), persists and returns the settings.
+#[tauri::command]
+pub async fn regenerate_mcp_token(state: State<'_, AppState>) -> Result<Settings> {
+    let _ = state;
+    todo!("commands::regenerate_mcp_token")
+}
+
+/// Ready-to-copy client configurations for this installation (absolute executable path).
+#[tauri::command]
+pub async fn mcp_config_snippets(state: State<'_, AppState>) -> Result<McpConfigSnippets> {
+    let _ = state;
+    todo!("commands::mcp_config_snippets")
 }

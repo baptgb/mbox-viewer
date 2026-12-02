@@ -7,6 +7,7 @@ pub mod index;
 pub mod links;
 pub mod locale;
 pub mod mbox;
+pub mod mcp;
 pub mod messages;
 pub mod query;
 pub mod settings;
@@ -125,6 +126,8 @@ pub fn run() {
             commands::add_search_to_folder,
             commands::get_settings,
             commands::set_settings,
+            commands::regenerate_mcp_token,
+            commands::mcp_config_snippets,
         ]);
 
     match builder.build(tauri::generate_context!()) {
