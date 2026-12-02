@@ -15,8 +15,8 @@ export function Welcome() {
   const recent = useStore((s) => s.recentPaths);
   const [dragging, setDragging] = useState(false);
 
-  // Survol par des fichiers : événements natifs (Tauri intercepte le glisser-déposer de fichiers,
-  // la page ne reçoit pas dragenter/dragleave). Le dépôt lui-même est géré par connectBackendEvents.
+  // Files hovering: native events (Tauri intercepts file drag-and-drop, the page does not
+  // receive dragenter/dragleave). The drop itself is handled by connectBackendEvents.
   useEffect(() => {
     let off: (() => void) | null = null;
     let disposed = false;
@@ -26,7 +26,7 @@ export function Welcome() {
         if (disposed) unsubscribe();
         else off = unsubscribe;
       } catch {
-        // pas de retour visuel : le dépôt fonctionne quand même
+        // no visual feedback: dropping still works
       }
     })();
     return () => {

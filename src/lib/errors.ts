@@ -13,7 +13,7 @@ const KINDS: ReadonlySet<string> = new Set([
   "other",
 ]);
 
-/** Normalise toute valeur rejetée (AppError du backend, Error JS, chaîne…) en AppError. */
+/** Normalizes any rejected value (backend AppError, JS Error, string…) into an AppError. */
 export function toAppError(e: unknown): AppError {
   if (typeof e === "object" && e !== null) {
     const o = e as { kind?: unknown; message?: unknown };
@@ -28,34 +28,34 @@ export function toAppError(e: unknown): AppError {
 
 type Params = Record<string, string | number>;
 
-/** Nombre écrit avec séparateurs de milliers par le backend (« 612 345 ») → valeur. */
+/** Number written with thousands separators by the backend ("612 345") → value. */
 function grouped(text: string | undefined): number {
   return Number((text ?? "").replace(/\D/g, ""));
 }
 
 /**
- * Messages d'erreur du contrat d'annotations (toujours en français côté backend et mock) → clé
- * i18n. L'ordre ne compte pas : les motifs sont ancrés et disjoints.
+ * Error messages of the annotations contract (always in English on the backend and mock side, see
+ * docs/messages.md) → i18n key. Order does not matter: the patterns are anchored and disjoint.
  */
 const KNOWN: ReadonlyArray<readonly [RegExp, MessageKey, (m: RegExpExecArray) => Params]> = [
-  [/^Le nom ne peut pas être vide$/, "error.nameEmpty", () => ({})],
-  [/^Le nom ne doit pas dépasser (\d+) caractères$/, "error.nameTooLong", (m) => ({ max: Number(m[1]) })],
-  [/^Le nom ne peut pas contenir de caractère de contrôle$/, "error.nameControl", () => ({})],
-  [/^Le nom ne peut pas contenir de guillemets$/, "error.nameQuotes", () => ({})],
-  [/^Un tag nommé « (.*) » existe déjà$/s, "error.tagExists", (m) => ({ name: m[1] ?? "" })],
-  [/^Un dossier nommé « (.*) » existe déjà$/s, "error.folderExists", (m) => ({ name: m[1] ?? "" })],
-  [/^Couleur invalide : (\d+) \(attendu : 0 à (\d+)\)$/, "error.invalidColor", (m) => ({ color: m[1] ?? "", max: m[2] ?? "" })],
-  [/^Tag introuvable : (.*)$/s, "error.tagNotFound", (m) => ({ id: m[1] ?? "" })],
-  [/^Dossier introuvable : (.*)$/s, "error.folderNotFound", (m) => ({ id: m[1] ?? "" })],
+  [/^The name cannot be empty$/, "error.nameEmpty", () => ({})],
+  [/^The name cannot exceed (\d+) characters$/, "error.nameTooLong", (m) => ({ max: Number(m[1]) })],
+  [/^The name cannot contain control characters$/, "error.nameControl", () => ({})],
+  [/^The name cannot contain quotation marks$/, "error.nameQuotes", () => ({})],
+  [/^A tag named "(.*)" already exists$/s, "error.tagExists", (m) => ({ name: m[1] ?? "" })],
+  [/^A folder named "(.*)" already exists$/s, "error.folderExists", (m) => ({ name: m[1] ?? "" })],
+  [/^Invalid color: (\d+) \(expected 0 to (\d+)\)$/, "error.invalidColor", (m) => ({ color: m[1] ?? "", max: m[2] ?? "" })],
+  [/^Tag not found: (.*)$/s, "error.tagNotFound", (m) => ({ id: m[1] ?? "" })],
+  [/^Folder not found: (.*)$/s, "error.folderNotFound", (m) => ({ id: m[1] ?? "" })],
   [
-    /^Trop de résultats \(([^)]+)\) pour un dossier \(max ([^)]+)\)$/,
+    /^Too many results \(([^)]+)\) for a folder \(max ([^)]+)\)$/,
     "error.folderCap",
     (m) => ({ count: grouped(m[1]), max: grouped(m[2]) }),
   ],
-  [/^(?:index: )?la mailbox « (.*) » n'est pas prête \(\w+\)$/s, "error.notReady", (m) => ({ name: m[1] ?? "" })],
+  [/^(?:index: )?mailbox "(.*)" is not ready \(\w+\)$/s, "error.notReady", (m) => ({ name: m[1] ?? "" })],
 ];
 
-/** Texte d'erreur à afficher : traduit pour les messages connus du contrat, sinon le message brut. */
+/** Error text to display: translated for the known contract messages, otherwise the raw message. */
 export function errorMessage(e: unknown): string {
   const { message } = toAppError(e);
   for (const [re, key, params] of KNOWN) {

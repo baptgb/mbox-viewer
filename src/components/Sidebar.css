@@ -197,7 +197,7 @@
   color: var(--text);
 }
 
-/* Dossiers et tags (couche d'annotations) */
+/* Folders and tags (annotations layer) */
 .sb-annots .sb-section-head {
   padding-top: 6px;
 }
@@ -275,7 +275,7 @@
 .an-row:hover .an-count {
   display: none;
 }
-/* Cibles du glisser-déposer : toutes signalées discrètement, celle survolée franchement. */
+/* Drag-and-drop targets: all subtly marked, the hovered one clearly. */
 .an-row.is-drop-candidate {
   box-shadow: inset 0 0 0 1px var(--border-strong);
 }
@@ -303,7 +303,7 @@
 .an-form {
   display: grid;
   gap: 8px;
-  /* au-dessus du pied collant (« Aide sur la recherche ») quand on le ramène dans la vue */
+  /* above the sticky footer ("Search help") when scrolled into view */
   scroll-margin-bottom: 52px;
 }
 .an-input {

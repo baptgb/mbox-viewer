@@ -1,4 +1,4 @@
-// Dialogues de la couche d'annotations : nouveau tag, nouveau dossier, confirmation de suppression.
+// Dialogs of the annotations layer: new tag, new folder, delete confirmation.
 
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { t, tn } from "../i18n";
@@ -8,7 +8,7 @@ import { useStore, type DialogRequest } from "../store";
 import { ColorGrid } from "./ColorGrid";
 import "./Annotations.css";
 
-/** Éléments atteignables au clavier dans `root`, dans l'ordre du document. */
+/** Keyboard-reachable elements in `root`, in document order. */
 function tabbables(root: HTMLElement): HTMLElement[] {
   return Array.from(root.querySelectorAll<HTMLElement>("button, input, select, textarea, a[href], [tabindex]")).filter(
     (el) => el.tabIndex >= 0 && !el.hasAttribute("disabled"),
@@ -23,9 +23,9 @@ function Modal({ title, onClose, children, testId }: { title: string; onClose():
     const previous = document.activeElement;
     const first = ref.current?.querySelector<HTMLElement>("input, [data-autofocus]");
     first?.focus();
-    // Modal : écouté au niveau du document (phase de capture), pour que le clavier reste dans le
-    // dialogue même si le focus en est sorti (clic sur une zone non focalisable) : Tab boucle sur
-    // ses éléments, Échap le ferme, et aucun raccourci global ne s'exécute derrière lui.
+    // Modal: listened to at the document level (capture phase), so that the keyboard stays in the
+    // dialog even if the focus left it (click on a non-focusable area): Tab cycles through its
+    // elements, Esc closes it, and no global shortcut runs behind it.
     const onKey = (e: KeyboardEvent) => {
       const dlg = ref.current;
       if (!dlg) return;
@@ -74,7 +74,7 @@ function Modal({ title, onClose, children, testId }: { title: string; onClose():
         aria-modal="true"
         aria-labelledby="dlg-title"
         data-testid={testId}
-        // le dialogue capte le clavier : pas de raccourci global pendant la saisie
+        // the dialog captures the keyboard: no global shortcut while typing
         onKeyDown={(e) => e.stopPropagation()}
       >
         <h2 id="dlg-title" className="dlg-title">
@@ -95,8 +95,8 @@ function NameDialog({ request }: { request: Extract<DialogRequest, { kind: "new-
   const [color, setColor] = useState(() => nextTagColor(annotations));
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  // Tag ou dossier déjà créé alors que son application a échoué (mailbox devenue indisponible,
-  // plafond dépassé…) : un nouvel essai ne refait que l'application, sans recréer (« existe déjà »).
+  // Tag or folder already created while applying it failed (mailbox no longer available,
+  // cap exceeded…): a retry only redoes the assignment, without creating it again ("already exists").
   const [created, setCreated] = useState<{ id: string; name: string } | null>(null);
 
   const submit = async (e: FormEvent) => {

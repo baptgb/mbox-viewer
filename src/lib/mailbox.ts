@@ -1,28 +1,28 @@
 import type { MailboxInfo } from "../api/types";
 
 /**
- * Motif d'une mailbox `stale`, lu dans `status_message` (constantes `MSG_*` de
- * `src-tauri/src/state.rs`, voir docs/contracts.md) : fichier réellement modifié, ou index
- * inutilisable alors que le fichier n'a pas changé.
+ * Reason for a `stale` mailbox, read from `status_message` (`MSG_*` constants of
+ * `src-tauri/src/state.rs`, see docs/messages.md): the file really changed, or the index is
+ * unusable although the file has not changed.
  */
 export type StaleReason = "modified" | "format" | "incomplete" | "unreadable";
 
 const REASONS: Readonly<Record<string, StaleReason>> = {
-  "Fichier modifié depuis l'indexation": "modified",
-  "Format d'index obsolète": "format",
-  "Indexation incomplète": "incomplete",
-  "Index illisible": "unreadable",
+  "File modified since indexing": "modified",
+  "Index format outdated": "format",
+  "Indexing incomplete": "incomplete",
+  "Index unreadable": "unreadable",
 };
 
-/** Motif d'une mailbox `stale` (« modified » par défaut) ; null pour les autres statuts. */
+/** Reason for a `stale` mailbox ("modified" by default); null for the other statuses. */
 export function staleReason(m: Pick<MailboxInfo, "status" | "status_message">): StaleReason | null {
   if (m.status !== "stale") return null;
   return REASONS[m.status_message ?? ""] ?? "modified";
 }
 
 /**
- * Index à reconstruire sans attendre un clic : créé par une version précédente (format changé)
- * ou indexation interrompue (application quittée, annulation). Le fichier, lui, n'a pas changé.
+ * Index to rebuild without waiting for a click: built by an earlier version (format changed) or
+ * interrupted indexing (app quit, cancellation). The file itself has not changed.
  */
 export function needsAutoRebuild(m: Pick<MailboxInfo, "status" | "status_message">): boolean {
   const reason = staleReason(m);

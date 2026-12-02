@@ -1,4 +1,4 @@
-// Initialisation commune des tests vitest (environnement jsdom).
+// Common setup of the vitest tests (jsdom environment).
 import "@testing-library/jest-dom/vitest";
 import { cleanup } from "@testing-library/react";
 import { afterEach } from "vitest";
@@ -8,12 +8,12 @@ afterEach(() => {
   try {
     window.localStorage.clear();
   } catch {
-    // stockage indisponible : rien à nettoyer
+    // storage unavailable: nothing to clean up
   }
 });
 
-// jsdom ne calcule aucune mise en page : la liste virtualisée a besoin d'une hauteur non nulle
-// pour rendre des lignes. On simule une fenêtre de 1000×800.
+// jsdom computes no layout: the virtualized list needs a non-zero height to render
+// rows. A 1000×800 window is simulated.
 for (const [prop, value] of [
   ["offsetHeight", 800],
   ["offsetWidth", 1000],
@@ -23,7 +23,7 @@ for (const [prop, value] of [
   Object.defineProperty(HTMLElement.prototype, prop, { configurable: true, get: () => value });
 }
 
-// jsdom n'implémente pas scrollTo / scrollIntoView.
+// jsdom does not implement scrollTo / scrollIntoView.
 if (!Element.prototype.scrollTo) {
   Element.prototype.scrollTo = function scrollTo() {};
 }

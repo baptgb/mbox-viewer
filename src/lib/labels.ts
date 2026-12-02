@@ -1,12 +1,12 @@
-// Libellés Gmail : ordre d'affichage, libellés « système » (non affichés en puce), teinte des puces.
+// Gmail labels: display order, "system" labels (not shown as chips), chip hue.
 
 import type { LabelCount } from "../api/types";
 import { fold } from "./fold";
 
 export type SystemLabel = "inbox" | "starred" | "important" | "sent" | "drafts" | "unread" | "spam" | "trash";
 
-// Miroir des tables `UNREAD`, `STARRED`, `INBOX`, `SENT`, `DRAFTS`, `SPAM`, `TRASH`, `IMPORTANT` de
-// src-tauri/src/query/parser.rs (noms anglais et français des libellés Gmail), clés pliées.
+// Mirror of the `UNREAD`, `STARRED`, `INBOX`, `SENT`, `DRAFTS`, `SPAM`, `TRASH`, `IMPORTANT` tables of
+// src-tauri/src/query/parser.rs (English and French names of the Gmail labels), folded keys.
 const SYSTEM: Record<string, SystemLabel> = {
   inbox: "inbox",
   "boite de reception": "inbox",
@@ -28,12 +28,12 @@ const SYSTEM: Record<string, SystemLabel> = {
 
 const ORDER: SystemLabel[] = ["inbox", "starred", "important", "sent", "drafts", "unread", "spam", "trash"];
 
-/** Libellés techniques de Gmail (état « ouvert ») : masqués partout. */
+/** Technical Gmail labels ("opened" state): hidden everywhere. */
 const TECHNICAL = new Set(["opened", "ouverts"]);
-/** Libellés sans intérêt en puce dans la liste. */
+/** Labels not worth a chip in the list. */
 const HIDDEN_IN_ROW = new Set([...TECHNICAL, "archived", "archives", "category personal", "categorie personnel"]);
 
-/** Libellé purement technique (« Opened ») : jamais affiché. */
+/** Purely technical label ("Opened"): never displayed. */
 export function isHiddenLabel(label: string): boolean {
   return TECHNICAL.has(fold(label).trim());
 }
@@ -53,12 +53,12 @@ export function sortLabels(labels: readonly LabelCount[]): LabelCount[] {
   });
 }
 
-/** Libellés de la barre latérale : ordre système puis alphabétique, sans les libellés techniques. */
+/** Sidebar labels: system order then alphabetical, without the technical labels. */
 export function sidebarLabels(labels: readonly LabelCount[]): LabelCount[] {
   return sortLabels(labels.filter((l) => !isHiddenLabel(l.label)));
 }
 
-/** Libellés à afficher en puce sur une ligne de la liste ou dans l'en-tête d'un message. */
+/** Labels to display as chips on a list row or in a message header. */
 export function chipLabels(labels: readonly string[]): string[] {
   return labels.filter((l) => !systemLabel(l) && !HIDDEN_IN_ROW.has(fold(l).trim()));
 }
@@ -67,7 +67,7 @@ export function hasSystemLabel(labels: readonly string[], which: SystemLabel): b
   return labels.some((l) => systemLabel(l) === which);
 }
 
-/** Teinte stable (0-359) dérivée du nom. */
+/** Stable hue (0-359) derived from the name. */
 export function labelHue(label: string): number {
   let h = 0;
   for (let i = 0; i < label.length; i++) h = (h * 31 + label.charCodeAt(i)) >>> 0;

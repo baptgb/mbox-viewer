@@ -1,25 +1,25 @@
 From someone@example.com Tue Aug 13 14:15:16 2024
 From: Someone <someone@example.com>
 To: other@example.com
-Subject: Sans en-tete Date
+Subject: No Date header
 Message-ID: <date-missing@example.com>
 
-Pas de Date, on se replie sur l'enveloppe.
+No Date, falling back to the envelope.
 
 From someone@example.com Wed Aug 14 07:08:09 2024
 From: Someone <someone@example.com>
 To: other@example.com
-Subject: Date invalide
-Date: le 14 aout vers midi
+Subject: Invalid date
+Date: sometime around noon
 Message-ID: <date-invalid@example.com>
 
-Date illisible, on se replie sur l'enveloppe.
+Unreadable date, falling back to the envelope.
 
 From someone@example.com Thu Aug 15 00:00:00 2024
 From: Someone <someone@example.com>
 To: other@example.com
-Subject: Date valide avec fuseau
+Subject: Valid date with time zone
 Date: Tue, 05 Mar 2024 14:30:00 +0100
 Message-ID: <date-valid@example.com>
 
-La date de l'en-tete prime sur l'enveloppe.
+The header date takes precedence over the envelope.

@@ -1,164 +1,168 @@
-# Contrats d'interface
+# Interface contracts
 
-**Source de vérité = le code squelette** (signatures publiques, doc-commentaires de contrat) :
+**Source of truth = the skeleton code** (public signatures, contract doc comments):
 
-| Couche | Fichier | Rôle |
+| Layer | File | Role |
 |---|---|---|
-| Erreurs | `src-tauri/src/error.rs` | `AppError` → `{kind, message}` |
-| mbox | `src-tauri/src/mbox/splitter.rs`, `message.rs` | `MboxSplitter`, `RawMessage`, `ParsedMessage`, `parse_message`, `attachment_bytes`, `attachments_bytes` (plusieurs pièces jointes en une seule analyse) |
-| Requête | `src-tauri/src/query/mod.rs` | `parse`, `parse_with`, AST `Node`/`Term`/`TextField`, `Query` |
+| Errors | `src-tauri/src/error.rs` | `AppError` → `{kind, message}` |
+| mbox | `src-tauri/src/mbox/splitter.rs`, `message.rs` | `MboxSplitter`, `RawMessage`, `ParsedMessage`, `parse_message`, `attachment_bytes`, `attachments_bytes` (several attachments in a single parse) |
+| Query | `src-tauri/src/query/mod.rs` | `parse`, `parse_with`, AST `Node`/`Term`/`TextField`, `Query` |
 | Index | `src-tauri/src/index/mod.rs`, `indexer.rs` | `MailboxIndex`, `IndexWriterHandle`, `SearchOptions`, `MessageSummary`, `SearchResponse`, `index_mailbox`, `IndexingProgress` |
-| État | `src-tauri/src/state.rs` | `AppState`, `MailboxInfo`, `MailboxMeta`, `MailboxStatus` |
-| Commandes | `src-tauri/src/commands/mod.rs` | commandes Tauri + `MessageDetail` |
-| Front | `src/api/types.ts`, `src/api/index.ts` | miroir TS des DTO + interface `Api` |
+| State | `src-tauri/src/state.rs` | `AppState`, `MailboxInfo`, `MailboxMeta`, `MailboxStatus` |
+| Commands | `src-tauri/src/commands/mod.rs` | Tauri commands + `MessageDetail` |
+| Front | `src/api/types.ts`, `src/api/index.ts` | TS mirror of the DTOs + `Api` interface |
 
-Les corps `todo!()` sont à remplacer ; les **signatures, noms de champs serde et sémantiques
-documentées ne changent pas** sans mise à jour coordonnée des deux côtés (Rust + TS).
+The `todo!()` bodies are to be replaced; **signatures, serde field names and documented semantics
+do not change** without a coordinated update of both sides (Rust + TS).
 
-## Commandes Tauri (nom Rust → paramètres JS camelCase)
+User-facing backend strings (errors, `status_message`, search warnings) are English and listed
+in `docs/messages.md`, which is authoritative for their exact wording.
 
-| Commande | Paramètres | Retour | Notes |
+## Tauri commands (Rust name → camelCase JS parameters)
+
+| Command | Parameters | Returns | Notes |
 |---|---|---|---|
-| `open_mailbox` | `path` | `MailboxInfo` | Enregistre, démarre l'indexation si index absent/obsolète ; retourne immédiatement (statut `indexing` ou `ready`). Ouvrir deux fois le même chemin = même `id`, pas de double indexation. |
-| `list_mailboxes` | — | `MailboxInfo[]` | Restaure `mailboxes.json` au démarrage ; fichiers absents → `missing`, modifiés → `stale`. Le motif d'un `stale` est dans `status_message` (constantes `MSG_*` de `state.rs`, lues par `src/lib/mailbox.ts` : ne pas les reformuler sans mettre ce fichier à jour) : « Fichier modifié depuis l'indexation » (réindexation à l'initiative de l'utilisateur), « Format d'index obsolète » et « Indexation incomplète » (fichier inchangé : le frontend relance `reindex_mailbox` dès l'ouverture), « Index illisible ». Le frontend l'appelle **après** avoir branché ses écouteurs : le premier appel libère les `open-files` reçus avant (argv, seconde instance, ouverture Finder au lancement). |
-| `remove_mailbox` | `mailboxId` | — | Annule l'indexation en cours, supprime l'index et l'entrée persistée. Le fichier d'annotations est mis de côté (voir « Persistance »), pas supprimé. |
-| `reindex_mailbox` | `mailboxId` | `MailboxInfo` | Reconstruit l'index (dans un dossier à part). Fichier inchangé : la mailbox reste `ready` et consultable avec `progress` renseigné jusqu'au remplacement ; pendant la substitution finale (quelques ms), les commandes qui lisent l'index ou les annotations attendent le nouvel index au lieu d'échouer ; annulation/échec → l'ancien index est conservé. Sinon statut `indexing`. |
-| `cancel_indexing` | `mailboxId` | — | Idempotent. |
-| `search` | `mailboxId, query, offset, limit, sort?` | `SearchResponse` | `query` vide → tous les messages ; `limit` borné à 200 ; `sort` défaut `date_desc`. |
-| `get_message` | `mailboxId, id` | `MessageDetail` | Relit le message dans le fichier mbox (au plus ses 64 premiers Mio). `text_body` / `html_body` coupés à 8 Mio, terminés par le marqueur `[… contenu tronqué …]` (texte : après une ligne vide ; HTML : paragraphe `<p>` final, sans balise entamée). Message de plus de 64 Mio : `truncated: true` (l'UI le signale) ; `attachments` (et `summary.attachment_*`) lus sur le message entier s'il fait au plus 256 Mio (`state::MAX_ATTACHMENT_SCAN_BYTES`), sinon sur ses 64 premiers Mio. |
-| `get_raw_message` | `mailboxId, id` | `string` | UTF-8 lossy. |
-| `save_attachment` | `mailboxId, id, attachmentIndex` | `string \| null` | Dialogue natif « Enregistrer sous » ouvert côté Rust (dossier Téléchargements, nom assaini) ; `null` si annulé, sinon le chemin écrit. Fichier marqué « téléchargé » (quarantaine macOS / Mark-of-the-Web Windows). Voir v0.2 ci-dessous. |
-| `open_attachment` | `mailboxId, id, attachmentIndex` | — | Fichier temporaire marqué « téléchargé » + `tauri_plugin_opener::open_path`. Exécutables / images disque refusés (erreur) ; archives, documents à macros, HTML/SVG : dialogue natif de confirmation (refus → résolution sans erreur, rien n'est ouvert). |
-| `suggest_senders` | `mailboxId, prefix` | `Suggestion[]` | ≤ 10 résultats. |
+| `open_mailbox` | `path` | `MailboxInfo` | Registers the mailbox, starts indexing if the index is missing or outdated; returns immediately (status `indexing` or `ready`). Opening the same path twice = same `id`, no double indexing. |
+| `list_mailboxes` | (none) | `MailboxInfo[]` | Restores `mailboxes.json` at startup; missing files → `missing`, modified files → `stale`. The reason for a `stale` status is in `status_message` (`MSG_*` constants of `state.rs`, read by `src/lib/mailbox.ts`: do not reword them without updating that file, see `docs/messages.md`): `File modified since indexing` (reindexing on the user's initiative), `Index format outdated` and `Indexing incomplete` (file unchanged: the frontend starts `reindex_mailbox` as soon as the mailbox is opened), `Index unreadable`. The frontend calls it **after** attaching its listeners: the first call releases the `open-files` received before (argv, second instance, Finder open at launch). |
+| `remove_mailbox` | `mailboxId` | (none) | Cancels the running indexing, deletes the index and the persisted entry. The annotations file is set aside (see "Persistence"), not deleted. |
+| `reindex_mailbox` | `mailboxId` | `MailboxInfo` | Rebuilds the index (in a separate directory). File unchanged: the mailbox stays `ready` and browsable with `progress` filled in until the swap; during the final swap (a few ms), commands that read the index or the annotations wait for the new index instead of failing; cancellation/failure → the old index is kept. Otherwise status `indexing`. |
+| `cancel_indexing` | `mailboxId` | (none) | Idempotent. |
+| `search` | `mailboxId, query, offset, limit, sort?` | `SearchResponse` | Empty `query` → all messages; `limit` capped at 200; `sort` defaults to `date_desc`. |
+| `get_message` | `mailboxId, id` | `MessageDetail` | Rereads the message from the mbox file (at most its first 64 MiB). `text_body` / `html_body` cut at 8 MiB, ended by the marker `[… content truncated …]` (text: after an empty line; HTML: final `<p>` paragraph, with no partial tag). Message larger than 64 MiB: `truncated: true` (the UI shows it); `attachments` (and `summary.attachment_*`) read from the whole message if it is at most 256 MiB (`state::MAX_ATTACHMENT_SCAN_BYTES`), otherwise from its first 64 MiB. |
+| `get_raw_message` | `mailboxId, id` | `string` | Lossy UTF-8. |
+| `save_attachment` | `mailboxId, id, attachmentIndex` | `string \| null` | Native "Save As" dialog opened on the Rust side (Downloads folder, sanitized name); `null` if cancelled, otherwise the written path. File marked as "downloaded" (macOS quarantine / Windows Mark-of-the-Web). See v0.2 below. |
+| `open_attachment` | `mailboxId, id, attachmentIndex` | (none) | Temporary file marked as "downloaded" + `tauri_plugin_opener::open_path`. Executables / disk images refused (error); archives, macro-enabled documents, HTML/SVG: native confirmation dialog (declined → resolves without error, nothing is opened). |
+| `suggest_senders` | `mailboxId, prefix` | `Suggestion[]` | ≤ 10 results. |
 
-Erreur : la promesse `invoke` est rejetée avec `AppError` (`{kind, message}`).
+Error: the `invoke` promise is rejected with `AppError` (`{kind, message}`).
 
-## Événements backend → frontend
+## Backend → frontend events
 
-| Nom | Payload | Quand |
+| Name | Payload | When |
 |---|---|---|
-| `indexing-progress` | `IndexingProgress` | ≤ 10×/s pendant l'indexation, puis phase finale. Phase `queued` : au plus 2 indexations simultanées (`state::MAX_CONCURRENT_INDEXING`), les suivantes attendent et démarrent dans l'ordre d'arrivée (annulables par `cancel_indexing` / `remove_mailbox`) ; l'UI affiche « En attente ». |
-| `mailbox-updated` | `MailboxInfo` | changement de statut (ready/error/cancelled/removed…), y compris fichier modifié (`stale`) ou disparu (`missing`) détecté en relisant un message |
-| `open-files` | `string[]` | menu Fichier › Ouvrir (après dialogue natif côté Rust), association `.mbox` (macOS `RunEvent::Opened`, Windows argv au lancement ou d'une seconde instance — plugin single-instance), différé jusqu'au premier `list_mailboxes` |
+| `indexing-progress` | `IndexingProgress` | ≤ 10×/s during indexing, then the final phase. Phase `queued`: at most 2 concurrent indexing jobs (`state::MAX_CONCURRENT_INDEXING`), the next ones wait and start in arrival order (cancellable through `cancel_indexing` / `remove_mailbox`); the UI shows "Queued". |
+| `mailbox-updated` | `MailboxInfo` | status change (ready/error/cancelled/removed…), including a modified (`stale`) or vanished (`missing`) file detected while rereading a message |
+| `open-files` | `string[]` | File › Open menu (after the native dialog on the Rust side), `.mbox` association (macOS `RunEvent::Opened`, Windows argv at launch or from a second instance, single-instance plugin), deferred until the first `list_mailboxes` |
 
-Le drag-and-drop utilise l'événement natif de la webview (`onDragDropEvent`), pas un événement custom.
+Drag and drop uses the native webview event (`onDragDropEvent`), not a custom event.
 
 ## Invariants
 
-- `MessageSummary.id` est l'identifiant stable d'un message dans une mailbox : sa position dans le fichier
-  (0-based, ordre du fichier). **Les ids ne sont pas forcément contigus** : les messages supprimés par
-  Thunderbird mais encore présents dans un dossier non compacté (`X-Mozilla-Status` avec le bit `0x0008`)
-  ne sont pas indexés et laissent un trou ; `message_count` compte les messages indexés.
-- Un message de plus de 64 Mio est indexé sur ses 64 premiers Mio (en-têtes + début du corps), avec sa
-  taille réelle, et compté dans `error_count` (« message tronqué » dans le journal).
-- Dates : secondes Unix UTC partout ; l'UI formate en heure locale.
-- `snippet` et `preview` : texte brut échappé HTML ; seul `<b>` est autorisé dans `snippet`.
-- `html_body` est brut : **le frontend doit** l'assainir (DOMPurify) et le rendre dans un
-  `<iframe sandbox>` sans `allow-scripts`, images distantes bloquées par défaut.
-- Liens du corps HTML : ouverts hors de l'application (http, https, mailto uniquement), jamais
-  dans l'iframe. Le frontend intercepte le clic quand le moteur exécute ses écouteurs dans
-  l'iframe (WebView2/Chromium) et appelle `openUrl` (plugin opener). WebKit (WKWebView) ne les
-  exécute pas dans une iframe sans scripts : le lien (`target=_blank`, iframe `allow-popups`)
-  émet une demande de nouvelle fenêtre que le **backend** traite (`on_new_window` de la fenêtre
-  principale : URL filtrée sur ces schémas → opener, puis refus de la fenêtre).
-- Les labels Gmail sont indexés tels quels (casse conservée dans `labels`/facettes ; comparaison pliée dans la recherche).
-  Un label est une valeur entière (jamais découpée sur les virgules) ; `label:a-b` désigne aussi
-  `A/B`, `A b`, `A: b`… (forme slug). `is:`/`in:` couvrent les noms anglais **et français** des
-  libellés système (`in:sent` = `Sent` | `Envoyés` | `Messages envoyés`, etc.) : table `SENT`,
-  `UNREAD`… de `src-tauri/src/query/parser.rs`, miroir de `SYSTEM` dans `src/lib/labels.ts`.
-- `Attachment.is_inline` (Rust et TS) = image `image/*` dont le `Content-ID` est référencé par
-  `cid:` dans le HTML du corps (affichée dans le corps). Une partie `Content-Disposition: inline`
-  non référencée, ou qui n'est pas une image, est une vraie pièce jointe (`is_inline = false`) :
-  listée dans l'UI et comptée par `has:attachment` / `filename:`. Les index créés avant ce
-  changement doivent être reconstruits.
+- `MessageSummary.id` is the stable identifier of a message within a mailbox: its position in the file
+  (0-based, file order). **Ids are not necessarily contiguous**: messages deleted by Thunderbird but still
+  present in a non-compacted folder (`X-Mozilla-Status` with bit `0x0008`) are not indexed and leave a gap;
+  `message_count` counts the indexed messages.
+- A message larger than 64 MiB is indexed on its first 64 MiB (headers + start of the body), with its real
+  size, and counted in `error_count` ("truncated message" in the log).
+- Dates: Unix seconds UTC everywhere; the UI formats them in local time.
+- `snippet` and `preview`: HTML-escaped plain text; only `<b>` is allowed in `snippet`.
+- `html_body` is raw: **the frontend must** sanitize it (DOMPurify) and render it in an
+  `<iframe sandbox>` without `allow-scripts`, remote images blocked by default.
+- Links in the HTML body: opened outside the application (http, https, mailto only), never
+  inside the iframe. The frontend intercepts the click when the engine runs its listeners inside
+  the iframe (WebView2/Chromium) and calls `openUrl` (opener plugin). WebKit (WKWebView) does not
+  run them in a script-less iframe: the link (`target=_blank`, iframe `allow-popups`) emits a
+  new-window request handled by the **backend** (`on_new_window` of the main window: URL filtered
+  on these schemes → opener, then the window is denied).
+- Gmail labels are indexed as is (case preserved in `labels`/facets; folded comparison in search).
+  A label is a whole value (never split on commas); `label:a-b` also matches `A/B`, `A b`, `A: b`…
+  (slug form). `is:`/`in:` cover the English **and French** names of the system labels
+  (`in:sent` = `Sent` | `Envoyés` | `Messages envoyés`, etc.): tables `SENT`, `UNREAD`… of
+  `src-tauri/src/query/parser.rs`, mirrored by `SYSTEM` in `src/lib/labels.ts`.
+- `Attachment.is_inline` (Rust and TS) = an `image/*` image whose `Content-ID` is referenced by
+  `cid:` in the body HTML (shown in the body). A `Content-Disposition: inline` part that is not
+  referenced, or is not an image, is a real attachment (`is_inline = false`): listed in the UI and
+  counted by `has:attachment` / `filename:`. Indexes created before this change must be rebuilt.
 
-## Couche d'annotations (v0.2) — dossiers virtuels, tags, confort de lecture
+## Annotations layer (v0.2): virtual folders, tags, reading comfort
 
-Spec : `docs/superpowers/specs/2026-12-01-annotations-design.md`. Implémentation : `src-tauri/src/annotations.rs`
-(DTO `TagInfo`, `FolderInfo`, `AnnotationsView`, constantes, `message_key`, `AnnotationStore`), méthodes
-d'`AppState` (`src-tauri/src/state.rs`) appelées par les commandes de `src-tauri/src/commands/mod.rs`, miroir TS
-dans `src/api/types.ts` + `src/api/index.ts` (interface `Api`). Le mock (`src/api/mockAnnotations.ts`) reproduit
-les mêmes règles, messages d'erreur, avertissements et tris.
+Spec: `docs/superpowers/specs/2026-12-01-annotations-design.md`. Implementation: `src-tauri/src/annotations.rs`
+(DTOs `TagInfo`, `FolderInfo`, `AnnotationsView`, constants, `message_key`, `AnnotationStore`), `AppState`
+methods (`src-tauri/src/state.rs`) called by the commands of `src-tauri/src/commands/mod.rs`, TS mirror
+in `src/api/types.ts` + `src/api/index.ts` (`Api` interface). The mock (`src/api/mockAnnotations.ts`) reproduces
+the same rules, error messages, warnings and sort orders.
 
-### Commandes (toutes retournent `AnnotationsView` à jour ; erreurs `AppError`)
+### Commands (all return the up-to-date `AnnotationsView`; `AppError` errors)
 
-Les messages d'erreur ci-dessous (en français) sont reconnus et traduits par l'UI
-(`src/lib/errors.ts::errorMessage`, motifs ancrés) : toute reformulation côté Rust ou mock doit y être reportée.
+The error messages below (English, exact wording in `docs/messages.md`) are recognised and translated by
+the UI (`src/lib/errors.ts::errorMessage`, anchored patterns): any rewording on the Rust or mock side must
+be carried over there.
 
-| Commande | Paramètres JS | Règles |
+| Command | JS parameters | Rules |
 |---|---|---|
-| `get_annotations` | `mailboxId` | mailbox inconnue → `mailbox_not_found` (toutes les commandes) |
-| `create_tag` | `mailboxId, name, color` | nom trim non vide ≤ 60 car., sans caractère de contrôle ni guillemet (`"` `“` `”` `«` `»` `„` : le nom doit pouvoir s'écrire `tag:"…"`), unique (casse ignorée), sinon erreur `other` (« Le nom ne peut pas être vide », « Le nom ne doit pas dépasser 60 caractères », « … contenir de caractère de contrôle », « … contenir de guillemets », « Un tag nommé « X » existe déjà ») ; `color` ∈ 0..15, sinon « Couleur invalide : N (attendu : 0 à 15) ». Ordre des contrôles : nom, couleur, unicité |
-| `update_tag` | `mailboxId, tagId, name?: string\|null, color?: number\|null` | champs `null` = inchangés ; id inconnu → `other` « Tag introuvable : <id> ». Renommage : les termes `tag:<ancien nom>` des requêtes mémorisées des dossiers (`FolderInfo.query`) deviennent `tag:"<nouveau nom>"` (`query::rename_annotation_term`), dans la même écriture |
-| `delete_tag` | `mailboxId, tagId` | retire le tag de tous les messages |
-| `create_folder` | `mailboxId, name, query?: string\|null` | mêmes règles de nom (« Un dossier nommé « X » existe déjà ») ; `query` trim, vide → `null` |
-| `rename_folder` | `mailboxId, folderId, name` | id inconnu → `other` « Dossier introuvable : <id> ». Les termes `folder:<ancien nom>` des requêtes mémorisées des dossiers sont réécrits (comme `update_tag`) |
-| `delete_folder` | `mailboxId, folderId` | retire le dossier de tous les messages |
-| `set_message_tags` | `mailboxId, ids: number[], add: string[], remove: string[]` | `add` puis `remove` ; ids inconnus ignorés ; tag inconnu → erreur `other` « Tag introuvable : <id> », rien n'est modifié |
-| `add_to_folder` / `remove_from_folder` | `mailboxId, folderId, ids: number[]` | idempotents |
-| `add_search_to_folder` | `mailboxId, folderId, query` | exécute la requête (`tag:`/`folder:` compris) pour tous les ids ; > 500 000 (`annotations::FOLDER_ADD_CAP`) → erreur `other` « Trop de résultats (612 345) pour un dossier (max 500 000) » sans rien ajouter. `add_to_folder` n'a pas de plafond |
-| `save_attachment` (**modifiée**) | `mailboxId, id, attachmentIndex` → `string \| null` | le dialogue natif « Enregistrer sous » est ouvert côté Rust (`tauri_plugin_dialog`, dossier Téléchargements, nom assaini) ; `null` si annulé ; le chemin écrit sinon. `destPath` disparaît du contrat (défense en profondeur, SEC-10). |
+| `get_annotations` | `mailboxId` | unknown mailbox → `mailbox_not_found` (all commands) |
+| `create_tag` | `mailboxId, name, color` | trimmed name, non-empty, ≤ 60 chars, with no control character or quotation mark (`"` `“` `”` `«` `»` `„`: the name must be writable as `tag:"…"`), unique (case-insensitive), otherwise an `other` error (`The name cannot be empty`, `The name cannot exceed 60 characters`, `The name cannot contain control characters`, `The name cannot contain quotation marks`, `A tag named "X" already exists`); `color` ∈ 0..15, otherwise `Invalid color: N (expected 0 to 15)`. Check order: name, color, uniqueness |
+| `update_tag` | `mailboxId, tagId, name?: string\|null, color?: number\|null` | `null` fields = unchanged; unknown id → `other` `Tag not found: <id>`. Rename: the `tag:<old name>` terms of the folders' stored queries (`FolderInfo.query`) become `tag:"<new name>"` (`query::rename_annotation_term`), in the same write |
+| `delete_tag` | `mailboxId, tagId` | removes the tag from every message |
+| `create_folder` | `mailboxId, name, query?: string\|null` | same name rules (`A folder named "X" already exists`); `query` trimmed, empty → `null` |
+| `rename_folder` | `mailboxId, folderId, name` | unknown id → `other` `Folder not found: <id>`. The `folder:<old name>` terms of the folders' stored queries are rewritten (like `update_tag`) |
+| `delete_folder` | `mailboxId, folderId` | removes the folder from every message |
+| `set_message_tags` | `mailboxId, ids: number[], add: string[], remove: string[]` | `add` then `remove`; unknown ids ignored; unknown tag → `other` error `Tag not found: <id>`, nothing is changed |
+| `add_to_folder` / `remove_from_folder` | `mailboxId, folderId, ids: number[]` | idempotent |
+| `add_search_to_folder` | `mailboxId, folderId, query` | runs the query (`tag:`/`folder:` included) for all ids; > 500,000 (`annotations::FOLDER_ADD_CAP`) → `other` error `Too many results ({n}) for a folder (max {cap})` (numbers with digit grouping) without adding anything. `add_to_folder` has no cap |
+| `save_attachment` (**changed**) | `mailboxId, id, attachmentIndex` → `string \| null` | the native "Save As" dialog is opened on the Rust side (`tauri_plugin_dialog`, Downloads folder, sanitized name); `null` if cancelled; the written path otherwise. `destPath` is removed from the contract (defence in depth, SEC-10). |
 
-### Recherche
+### Search
 
-- Opérateurs `tag:"Nom"` et `folder:"Nom"` (valeur = mot ou phrase ; casse ignorée). AST : `Node::Tag(String)`,
-  `Node::Folder(String)` produits par `query::parse` ; la couche état les résout en `Node::IdSet(Vec<u64>)`
-  (nom inconnu → `IdSet(vec![])` + avertissement `Tag inconnu : "Nom"` / `Dossier inconnu : "Nom"`, une seule fois
-  par nom) avant `MailboxIndex::search` ; l'index traduit `IdSet` en `TermSetQuery` sur le champ `id`. `-tag:x` =
-  messages sans ce tag (tous les messages si le tag est inconnu). Valeur vide → avertissement, opérateur ignoré.
-  `highlight_terms` n'inclut pas les noms de tags/dossiers.
-- `MessageSummary.tag_ids` / `folder_ids` : remplis par la couche état sur chaque résultat de `search`,
-  `get_message` (summary + thread), dans l'ordre de création des tags / dossiers. Vides côté index.
-- `AnnotationsView.tags` / `folders` : triés par nom en minuscules (ordre des points de code), puis par id ; l'UI
-  re-trie selon la langue (`Intl.Collator`). `count` = nombre de messages (ids) de l'index courant ; des doublons
-  de Message-ID partagent leurs annotations et comptent chacun.
-- Résolution clé ↔ `id` : champ tantivy `message_key` (STRING | FAST) contenant `annotations::message_key`
-  de chaque message (`message_id`, déjà indexé tel quel en STRING mais sensible à la casse, est inchangé).
-  Tout changement de schéma ou du contenu indexé incrémente `index::schema::INDEX_FORMAT_VERSION` (= 4), stocké dans
-  `mailbox-meta.json` (`index_format`, absent = 0) et comparé à la réouverture (≠ → `stale` « Format d'index
-  obsolète », réindexation) ; `app_version` reste informatif.
+- Operators `tag:"Name"` and `folder:"Name"` (value = word or phrase; case-insensitive). AST: `Node::Tag(String)`,
+  `Node::Folder(String)` produced by `query::parse`; the state layer resolves them into `Node::IdSet(Vec<u64>)`
+  (unknown name → `IdSet(vec![])` + warning `Unknown tag: "Name"` / `Unknown folder: "Name"`, once per name)
+  before `MailboxIndex::search`; the index turns `IdSet` into a `TermSetQuery` on the `id` field. `-tag:x` =
+  messages without this tag (all messages if the tag is unknown). Empty value → warning, operator ignored.
+  `highlight_terms` does not include tag/folder names.
+- `MessageSummary.tag_ids` / `folder_ids`: filled by the state layer on every result of `search` and
+  `get_message` (summary + thread), in tag / folder creation order. Empty on the index side.
+- `AnnotationsView.tags` / `folders`: sorted by lowercased name (code point order), then by id; the UI
+  re-sorts them according to the language (`Intl.Collator`). `count` = number of messages (ids) in the current
+  index; Message-ID duplicates share their annotations and are each counted.
+- Key ↔ `id` resolution: tantivy field `message_key` (STRING | FAST) holding the `annotations::message_key`
+  of each message (`message_id`, already indexed as is as STRING but case-sensitive, is unchanged).
+  Any change to the schema or to the indexed content increments `index::schema::INDEX_FORMAT_VERSION` (= 4), stored in
+  `mailbox-meta.json` (`index_format`, missing = 0) and compared on reopening (≠ → `stale` `Index format
+  outdated`, reindexing); `app_version` stays informative.
 
-### Persistance
+### Persistence
 
-`app_local_data_dir/annotations/<mailbox_id>.json`, écriture atomique, JSON compact, `version: 1`, clés
-`mid:<message-id en minuscules ASCII>` ou `h:<32 hex>` (`annotations::message_key` ; Message-ID absent ou de plus de
-998 octets → `annotations::content_key`, empreinte BLAKE3 de l'en-tête `Date` brut, du sujet, de `From`/`To`/`Cc`,
-des corps texte et HTML sans `\r` et des noms/types/tailles des pièces jointes : indépendante de la position du
-message et des en-têtes d'état réécrits par les clients ; deux messages de contenu identique partagent leurs
-annotations, comme des Message-ID dupliqués). Les clés de position `seq:<id>` de la v0.2.0 sont migrées à la première
-résolution vers la clé `h:` du message à cette position si le fichier mbox indexé n'a pas été modifié depuis la
-dernière écriture des annotations ; sinon (ou position vide / occupée par un message à Message-ID) elles deviennent
-`orphan:seq:<id>`, conservées mais jamais résolues.
-Le fichier n'est créé qu'à la première modification ; une clé sans plus aucune annotation en est retirée ; une
-assignation sans effet n'écrit rien.
-Fichier illisible pour une autre raison (droits…) : modifications refusées pour ne pas l'écraser. Fichier corrompu → renommé `.bak-<horodatage>`, store vide,
-avertissement journalisé. `remove_mailbox` déplace le fichier dans `annotations/removed/<mailbox_id>.<taille>.<mtime>.json`
-(signature du fichier mbox au retrait). `open_mailbox` d'un chemin jamais enregistré et sans annotations reprend celles
-d'un fichier déplacé ou renommé, reconnu à sa signature (taille + date de modification) : copie du fichier d'une
-mailbox `missing` de même signature, sinon la sauvegarde `removed/` la plus récente de même signature (déplacée).
-Après (ré)indexation (`ready`), les clés sont
-résolues en ids ; une clé introuvable est conservée dans le fichier mais ignorée (count exclut les introuvables).
-Mailbox sans index (`missing`, `stale`, première indexation) : CRUD tags/dossiers possible, `count` = nombre de clés
-annotées ; les assignations (`set_message_tags`, `*_folder`) exigent une mailbox prête (erreur `index` sinon).
+`app_local_data_dir/annotations/<mailbox_id>.json`, atomic write, compact JSON, `version: 1`, keys
+`mid:<message-id in ASCII lowercase>` or `h:<32 hex>` (`annotations::message_key`; Message-ID missing or longer than
+998 bytes → `annotations::content_key`, BLAKE3 hash of the raw `Date` header, the subject, `From`/`To`/`Cc`,
+the text and HTML bodies without `\r` and the names/types/sizes of the attachments: independent of the message
+position and of the status headers rewritten by mail clients; two messages with identical content share their
+annotations, like duplicated Message-IDs). The `seq:<id>` position keys of v0.2.0 are migrated on first
+resolution to the `h:` key of the message at that position if the indexed mbox file has not been modified since
+the last write of the annotations; otherwise (or empty position / position held by a message with a Message-ID)
+they become `orphan:seq:<id>`, kept but never resolved.
+The file is only created on the first change; a key with no annotation left is removed from it; an assignment
+with no effect writes nothing.
+File unreadable for another reason (permissions…): changes are refused so as not to overwrite it. Corrupt file →
+renamed `.bak-<timestamp>`, empty store, warning logged. `remove_mailbox` moves the file to
+`annotations/removed/<mailbox_id>.<size>.<mtime>.json` (signature of the mbox file at removal). `open_mailbox` of a
+never-registered path with no annotations takes over those of a moved or renamed file, recognised by its signature
+(size + modification date): copy of the file of a `missing` mailbox with the same signature, otherwise the most
+recent `removed/` backup with the same signature (moved).
+After (re)indexing (`ready`), keys are resolved into ids; a key that cannot be found is kept in the file but
+ignored (count excludes the unresolved ones).
+Mailbox without an index (`missing`, `stale`, first indexing): tag/folder CRUD possible, `count` = number of
+annotated keys; assignments (`set_message_tags`, `*_folder`) require a ready mailbox (`index` error otherwise).
 
-### Événements et liens
+### Events and links
 
-- Fenêtre `main` : `"create": false` dans `tauri.conf.json` ; créée dans `setup` (`lib.rs::create_main_window`,
-  `WebviewWindowBuilder::from_config`, après `app.manage(AppState)`) pour y poser le gestionnaire `on_new_window`
-  (`links::classify_new_window`). Toute option de fenêtre se déclare toujours dans `tauri.conf.json`.
-- `mailto-requested` `{ address }` : émis par le backend quand la webview demande une nouvelle fenêtre vers
-  `mailto:` (clic dans l'iframe sandbox sous WebKit/macOS) ; l'UI copie l'adresse et affiche un toast.
-- Nouvelle fenêtre vers `http(s)` : ouverte par le backend via `tauri_plugin_opener::open_url`, puis refusée
-  (`NewWindowResponse::Deny`). L'origine de l'application (`tauri://localhost`, `tauri.localhost`, `ipc.localhost`,
-  `asset.localhost`, serveur de dev en debug) et tout autre schéma sont refusés silencieusement (journal `debug`).
-  Adresse `mailto:` : partie avant `?`, `%XX` décodés, sans caractère de contrôle (Cc), de mise en forme invisible
-  (Cf : bidi, largeur nulle, BOM) ni U+2028/U+2029, ≤ 2 048 octets.
-  Le frontend applique la même règle (plus stricte : contrôles `\p{Cc}`, formats `\p{Cf}`, U+2028/U+2029)
-  à toute adresse copiée (`lib/annotations.ts::cleanAddress`, appelée par `copyAddress`), y compris
-  un `mailto:` intercepté dans l'iframe (WebView2) ou reçu par `mailto-requested`.
-- `Api.copyText` : plugin `clipboard-manager` (`clipboard-manager:allow-write-text`) ; mock → `navigator.clipboard`.
-- Permissions de la webview (`src-tauri/capabilities/default.json`, moindre privilège) : `dialog:allow-open`,
-  `opener:allow-open-url` limité à `http://*` / `https://*`, `clipboard-manager:allow-write-text`, `core:default`,
-  `core:window:allow-set-title`, `log:default`. Les dialogues « Enregistrer sous » et de confirmation sont ouverts
-  côté Rust, rattachés à la fenêtre appelante (modaux).
-- `Api.openExternal` : `http`/`https` uniquement côté front (toast sinon).
+- `main` window: `"create": false` in `tauri.conf.json`; created in `setup` (`lib.rs::create_main_window`,
+  `WebviewWindowBuilder::from_config`, after `app.manage(AppState)`) to attach the `on_new_window` handler
+  (`links::classify_new_window`). Every window option is still declared in `tauri.conf.json`.
+- `mailto-requested` `{ address }`: emitted by the backend when the webview requests a new window to
+  `mailto:` (click inside the sandboxed iframe under WebKit/macOS); the UI copies the address and shows a toast.
+- New window to `http(s)`: opened by the backend through `tauri_plugin_opener::open_url`, then denied
+  (`NewWindowResponse::Deny`). The application origin (`tauri://localhost`, `tauri.localhost`, `ipc.localhost`,
+  `asset.localhost`, dev server in debug) and any other scheme are silently denied (`debug` log).
+  `mailto:` address: part before `?`, `%XX` decoded, with no control character (Cc), invisible formatting
+  (Cf: bidi, zero width, BOM) or U+2028/U+2029, ≤ 2,048 bytes.
+  The frontend applies the same rule (stricter: controls `\p{Cc}`, formats `\p{Cf}`, U+2028/U+2029)
+  to every copied address (`lib/annotations.ts::cleanAddress`, called by `copyAddress`), including
+  a `mailto:` intercepted in the iframe (WebView2) or received through `mailto-requested`.
+- `Api.copyText`: `clipboard-manager` plugin (`clipboard-manager:allow-write-text`); mock → `navigator.clipboard`.
+- Webview permissions (`src-tauri/capabilities/default.json`, least privilege): `dialog:allow-open`,
+  `opener:allow-open-url` restricted to `http://*` / `https://*`, `clipboard-manager:allow-write-text`, `core:default`,
+  `core:window:allow-set-title`, `log:default`. The "Save As" and confirmation dialogs are opened
+  on the Rust side, attached to the calling window (modal).
+- `Api.openExternal`: `http`/`https` only on the front side (toast otherwise).

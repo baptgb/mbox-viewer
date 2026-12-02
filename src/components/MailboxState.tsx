@@ -12,7 +12,7 @@ const STALE_TEXT: Record<StaleReason, MessageKey> = {
   unreadable: "index.staleUnreadable",
 };
 
-/** Panneau affiché à la place de la liste quand la mailbox active n'est pas consultable. */
+/** Panel shown instead of the list when the active mailbox cannot be searched. */
 export function MailboxState({ mailbox }: { mailbox: MailboxInfo }) {
   const cancel = useStore((s) => s.cancelIndexing);
   const reindex = useStore((s) => s.reindexMailbox);

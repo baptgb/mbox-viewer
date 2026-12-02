@@ -1,18 +1,18 @@
-//! Pipeline d'indexation : mbox → `MboxSplitter` → `parse_message` (parallèle) → index.
+//! Indexing pipeline: mbox → `MboxSplitter` → `parse_message` (parallel) → index.
 //!
-//! Contrat :
-//! - Progression émise via `on_progress` au plus ~10 fois par seconde, puis une dernière fois
-//!   avec la phase finale (`Done`, `Cancelled` ou `Failed`).
-//! - `cancel` vérifié régulièrement ; si positionné → `Err(AppError::Cancelled)` et le dossier
-//!   d'index est supprimé.
-//! - Un message illisible n'interrompt jamais l'indexation : il est indexé dégradé et compté
-//!   dans `errors`.
+//! Contract:
+//! - Progress emitted via `on_progress` at most ~10 times per second, then one last time with
+//!   the final phase (`Done`, `Cancelled` or `Failed`).
+//! - `cancel` checked regularly; if set → `Err(AppError::Cancelled)` and the index directory
+//!   is deleted.
+//! - An unreadable message never interrupts indexing: it is indexed degraded and counted in
+//!   `errors`.
 //!
-//! Implémentation : les messages sont lus par lots (≤ 256 messages et ≤ 64 Mio) dans le
-//! thread appelant, analysés et ajoutés à l'index en parallèle (rayon), avec un commit
-//! intermédiaire toutes les ~20 000 messages ou ~20 s. En fin d'indexation, `META_FILE`
-//! (`MailboxMeta`) est écrit dans `index_dir` : sa présence signifie « index complet ».
-//! (Il ne s'appelle pas `meta.json` : ce nom est réservé par tantivy dans le même dossier.)
+//! Implementation: messages are read in batches (≤ 256 messages and ≤ 64 MiB) in the calling
+//! thread, parsed and added to the index in parallel (rayon), with an intermediate commit
+//! every ~20,000 messages or ~20 s. At the end of indexing, `META_FILE` (`MailboxMeta`) is
+//! written into `index_dir`: its presence means "complete index".
+//! (It is not called `meta.json`: that name is reserved by tantivy in the same directory.)
 
 use std::panic::AssertUnwindSafe;
 use std::path::Path;
@@ -27,12 +27,12 @@ use crate::error::{AppError, Result};
 use crate::mbox::{MboxSplitter, ParsedMessage, RawMessage, is_expunged, parse_message};
 use crate::state::{APP_VERSION, MailboxMeta, file_signature, write_json_atomic};
 
-/// Nom du fichier de métadonnées écrit dans le dossier d'index une fois l'indexation terminée.
+/// Name of the metadata file written into the index directory once indexing is over.
 pub const META_FILE: &str = "mailbox-meta.json";
-/// Budget mémoire du writer tantivy.
+/// Memory budget of the tantivy writer.
 pub const WRITER_HEAP_BYTES: usize = 256 << 20;
-/// Sujet attribué à un message dont aucun en-tête n'a pu être analysé.
-pub const UNREADABLE_SUBJECT: &str = "(message illisible)";
+/// Subject given to a message none of whose headers could be parsed.
+pub const UNREADABLE_SUBJECT: &str = "(unreadable message)";
 
 const BATCH_MAX_MESSAGES: usize = 256;
 const BATCH_MAX_BYTES: u64 = 64 << 20;
@@ -43,7 +43,7 @@ const PROGRESS_INTERVAL: Duration = Duration::from_millis(100);
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum IndexingPhase {
-    /// En attente d'une place dans la file des indexations (`state::MAX_CONCURRENT_INDEXING`).
+    /// Waiting for a slot in the indexing queue (`state::MAX_CONCURRENT_INDEXING`).
     Queued,
     Scanning,
     Indexing,
@@ -62,7 +62,7 @@ pub struct IndexingProgress {
     pub messages: u64,
     pub errors: u64,
     pub elapsed_ms: u64,
-    /// Message d'erreur en phase `Failed`.
+    /// Error message in the `Failed` phase.
     pub message: Option<String>,
 }
 
@@ -74,7 +74,7 @@ pub struct IndexingSummary {
     pub total_bytes: u64,
 }
 
-/// Indexe entièrement `mbox_path` dans `index_dir` (créé/vidé).
+/// Fully indexes `mbox_path` into `index_dir` (created/emptied).
 pub fn index_mailbox(
     mailbox_id: &str,
     mbox_path: &Path,
@@ -92,8 +92,8 @@ pub fn index_mailbox(
         &mut reporter,
         &mut index_created,
     );
-    // Ici, le writer, l'index et le mmap du fichier sont relâchés (indispensable sous Windows
-    // avant de supprimer le dossier).
+    // Here, the writer, the index and the file mmap are released (required on Windows before
+    // deleting the directory).
     match result {
         Ok(summary) => {
             reporter.emit(IndexingPhase::Done, None);
@@ -105,11 +105,11 @@ pub fn index_mailbox(
             }
             match error {
                 AppError::Cancelled => {
-                    log::info!("indexation de {mailbox_id} annulée");
+                    log::info!("indexing of {mailbox_id} cancelled");
                     reporter.emit(IndexingPhase::Cancelled, None);
                 }
                 ref other => {
-                    log::error!("indexation de {mailbox_id} en échec : {other}");
+                    log::error!("indexing of {mailbox_id} failed: {other}");
                     reporter.emit(IndexingPhase::Failed, Some(other.to_string()));
                 }
             }
@@ -118,13 +118,13 @@ pub fn index_mailbox(
     }
 }
 
-/// Lit `META_FILE` dans `index_dir` (None si absent ou illisible).
+/// Reads `META_FILE` in `index_dir` (None if missing or unreadable).
 pub fn read_meta(index_dir: &Path) -> Option<MailboxMeta> {
     let bytes = std::fs::read(index_dir.join(META_FILE)).ok()?;
     match serde_json::from_slice(&bytes) {
         Ok(meta) => Some(meta),
         Err(e) => {
-            log::warn!("{} illisible : {e}", index_dir.join(META_FILE).display());
+            log::warn!("{} unreadable: {e}", index_dir.join(META_FILE).display());
             None
         }
     }
@@ -138,8 +138,8 @@ fn run(
     reporter: &mut Reporter<'_>,
     index_created: &mut bool,
 ) -> Result<IndexingSummary> {
-    // Signature relevée AVANT la lecture : une modification pendant l'indexation rendra
-    // l'index « obsolète » à la prochaine ouverture.
+    // Signature recorded BEFORE reading: a modification during indexing will make the index
+    // "outdated" at the next opening.
     let (size_bytes, modified_at) = file_signature(mbox_path)?;
     let mut splitter = MboxSplitter::open(mbox_path)?;
     reporter.total_bytes = splitter.total_bytes();
@@ -156,11 +156,11 @@ fn run(
     });
     drop(splitter);
     if let Err(error) = fed {
-        // Annulation ou erreur (WIN-3) : documents non commités abandonnés et fusions de
-        // segments terminées, pour que plus aucun fichier du dossier ne soit ouvert ou mappé
-        // quand l'appelant le supprime (impossible sous Windows sinon).
+        // Cancellation or error (WIN-3): uncommitted documents abandoned and segment merges
+        // finished, so that no file of the directory is open or mapped any more when the
+        // caller deletes it (impossible on Windows otherwise).
         if let Err(e) = writer.abort() {
-            log::warn!("abandon de l'écriture de l'index de {mailbox_id} : {e}");
+            log::warn!("abandoning the index write of {mailbox_id}: {e}");
         }
         return Err(error);
     }
@@ -182,7 +182,7 @@ fn run(
     };
     write_json_atomic(&index_dir.join(META_FILE), &meta)?;
     log::info!(
-        "indexation de {mailbox_id} terminée : {} messages, {} erreurs, {} supprimés (Thunderbird) ignorés, {} ms",
+        "indexing of {mailbox_id} done: {} messages, {} errors, {} deleted (Thunderbird) skipped, {} ms",
         reporter.messages,
         reporter.errors,
         reporter.expunged,
@@ -196,7 +196,7 @@ fn run(
     })
 }
 
-/// Lit, analyse et ajoute tous les messages du fichier (commits intermédiaires).
+/// Reads, parses and adds every message of the file (intermediate commits).
 fn feed(
     splitter: &mut MboxSplitter,
     writer: &mut IndexWriterHandle,
@@ -236,7 +236,7 @@ fn check_cancel(cancel: &AtomicBool) -> Result<()> {
     }
 }
 
-/// Remplit `batch` (vidé au préalable) avec au plus `BATCH_MAX_MESSAGES` messages / ~64 Mio.
+/// Fills `batch` (emptied first) with at most `BATCH_MAX_MESSAGES` messages / ~64 MiB.
 fn fill_batch(splitter: &mut MboxSplitter, batch: &mut Vec<RawMessage>) -> Result<()> {
     batch.clear();
     let mut bytes = 0u64;
@@ -253,14 +253,14 @@ fn fill_batch(splitter: &mut MboxSplitter, batch: &mut Vec<RawMessage>) -> Resul
     Ok(())
 }
 
-/// Bilan d'un lot.
+/// Summary of a batch.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 struct BatchStats {
-    /// Messages ajoutés à l'index.
+    /// Messages added to the index.
     indexed: u64,
-    /// Messages indexés dégradés (illisibles).
+    /// Messages indexed degraded (unreadable).
     errors: u64,
-    /// Messages supprimés (Thunderbird) ignorés.
+    /// Messages deleted (Thunderbird) skipped.
     expunged: u64,
 }
 
@@ -274,15 +274,15 @@ impl BatchStats {
     }
 }
 
-/// Analyse et ajoute un lot en parallèle. Un message supprimé par Thunderbird
-/// ([`is_expunged`]) n'est pas indexé : son id (position dans le fichier) reste inutilisé.
+/// Parses and adds a batch in parallel. A message deleted by Thunderbird ([`is_expunged`]) is
+/// not indexed: its id (position in the file) stays unused.
 fn index_batch(writer: &IndexWriterHandle, batch: &[RawMessage]) -> Result<BatchStats> {
     batch
         .par_iter()
         .map(|raw| {
             if is_expunged(&raw.bytes) {
                 log::debug!(
-                    "message {} (octet {}) supprimé (X-Mozilla-Status) : non indexé",
+                    "message {} (byte {}) deleted (X-Mozilla-Status): not indexed",
                     raw.index,
                     raw.offset
                 );
@@ -307,22 +307,22 @@ fn index_batch(writer: &IndexWriterHandle, batch: &[RawMessage]) -> Result<Batch
         .try_reduce(BatchStats::default, |a, b| Ok(a.merge(b)))
 }
 
-/// Analyse un message ; `true` si le message est compté en erreur : illisible (aucun en-tête
-/// exploitable) ou tronqué (plus de `MAX_MESSAGE_BYTES` : seul son début est analysé, sa taille
-/// reste la taille réelle).
+/// Parses a message; `true` if the message is counted as an error: unreadable (no usable
+/// header) or truncated (larger than `MAX_MESSAGE_BYTES`: only its beginning is parsed, its
+/// size stays the real size).
 fn parse_raw(raw: &RawMessage) -> (ParsedMessage, bool) {
     let truncated = raw.is_truncated();
     if truncated {
         log::warn!(
-            "message {} (octet {}) tronqué : {} octets, seuls les {} premiers sont analysés",
+            "message {} (byte {}) truncated: {} bytes, only the first {} are parsed",
             raw.index,
             raw.offset,
             raw.length,
             raw.bytes.len()
         );
     }
-    // `parse_message` ne doit pas paniquer ; on se protège tout de même d'un bogue de
-    // mail-parser sur une entrée pathologique (sans effet si panic = "abort").
+    // `parse_message` must not panic; we still guard against a mail-parser bug on a
+    // pathological input (no effect if panic = "abort").
     match std::panic::catch_unwind(AssertUnwindSafe(|| parse_message(&raw.bytes))) {
         Ok(mut parsed) => {
             let degraded = parsed.headers.is_empty();
@@ -336,7 +336,7 @@ fn parse_raw(raw: &RawMessage) -> (ParsedMessage, bool) {
         }
         Err(_) => {
             log::warn!(
-                "analyse du message {} (octet {}) impossible : indexé dégradé",
+                "cannot parse message {} (byte {}): indexed degraded",
                 raw.index,
                 raw.offset
             );
@@ -355,13 +355,13 @@ fn remove_index_dir(index_dir: &Path) {
         Ok(()) => {}
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
         Err(e) => log::warn!(
-            "suppression de l'index partiel {} impossible : {e}",
+            "cannot delete the partial index {}: {e}",
             index_dir.display()
         ),
     }
 }
 
-/// Construit et émet les `IndexingProgress`, avec limitation de fréquence.
+/// Builds and emits the `IndexingProgress`, with rate limiting.
 struct Reporter<'a> {
     mailbox_id: &'a str,
     started: Instant,
@@ -372,7 +372,7 @@ struct Reporter<'a> {
     bytes_read: u64,
     messages: u64,
     errors: u64,
-    /// Messages supprimés (Thunderbird) ignorés : journal seulement.
+    /// Messages deleted (Thunderbird) skipped: log only.
     expunged: u64,
 }
 
@@ -396,7 +396,7 @@ impl<'a> Reporter<'a> {
         u64::try_from(self.started.elapsed().as_millis()).unwrap_or(u64::MAX)
     }
 
-    /// Émission inconditionnelle (changement de phase, phase finale).
+    /// Unconditional emission (phase change, final phase).
     fn emit(&mut self, phase: IndexingPhase, message: Option<String>) {
         let progress = IndexingProgress {
             mailbox_id: self.mailbox_id.to_string(),
@@ -413,7 +413,7 @@ impl<'a> Reporter<'a> {
         (self.on_progress)(progress);
     }
 
-    /// Émission immédiate à chaque changement de phase, sinon une au plus toutes les
+    /// Immediate emission on every phase change, otherwise at most one every
     /// `PROGRESS_INTERVAL`.
     fn maybe_emit(&mut self, phase: IndexingPhase) {
         let due = self
@@ -460,7 +460,7 @@ mod tests {
         index.search(&query::parse(""), &opts).expect("search").total
     }
 
-    /// Génère un mbox synthétique de `n` messages.
+    /// Generates a synthetic mbox of `n` messages.
     fn synthetic_mbox(dir: &Path, n: usize) -> PathBuf {
         let path = dir.join("synthetic.mbox");
         let mut f = std::io::BufWriter::new(std::fs::File::create(&path).expect("create"));
@@ -470,11 +470,11 @@ mod tests {
                 "From sender{i}@example.com Mon Jan  8 09:15:00 2024\n\
                  From: Sender {i} <sender{i}@example.com>\n\
                  To: owner@example.net\n\
-                 Subject: Message numero {i}\n\
+                 Subject: Message number {i}\n\
                  Message-ID: <msg-{i}@example.com>\n\
                  Date: Mon, 8 Jan 2024 09:15:00 +0000\n\
                  \n\
-                 Corps du message {i}, avec un peu de texte pour la recherche.\n\n"
+                 Body of message {i}, with a bit of text for the search.\n\n"
             )
             .expect("write");
         }
@@ -488,15 +488,15 @@ mod tests {
         let index_dir = tmp.path().join("idx");
         let mbox = fixture("gmail-takeout-sample.mbox");
         let (result, events) = run_index(&mbox, &index_dir, &AtomicBool::new(false));
-        let summary = result.expect("indexation");
+        let summary = result.expect("indexing");
         assert_eq!(summary.messages, 30);
         assert_eq!(summary.errors, 0);
         let total = std::fs::metadata(&mbox).expect("meta").len();
         assert_eq!(summary.total_bytes, total);
 
-        // Phases : Scanning en premier, Done en dernier, progression finale complète.
+        // Phases: Scanning first, Done last, complete final progress.
         assert_eq!(events.first().map(|e| e.phase), Some(IndexingPhase::Scanning));
-        let last = events.last().expect("au moins un événement");
+        let last = events.last().expect("at least one event");
         assert_eq!(last.phase, IndexingPhase::Done);
         assert_eq!(last.messages, 30);
         assert_eq!(last.bytes_read, total);
@@ -504,7 +504,7 @@ mod tests {
         assert_eq!(last.mailbox_id, "test-id");
         assert!(events.iter().any(|e| e.phase == IndexingPhase::Committing));
 
-        // meta.json complet et index exploitable.
+        // Complete meta.json and usable index.
         let meta = read_meta(&index_dir).expect("meta.json");
         assert_eq!(meta.id, "test-id");
         assert_eq!(meta.message_count, 30);
@@ -517,10 +517,10 @@ mod tests {
 
         let index = MailboxIndex::open(&index_dir).expect("open");
         let resp = index
-            .search(&query::parse("from:alice paella OR réunion"), &SearchOptions::default())
+            .search(&query::parse("from:alice paella OR kickoff"), &SearchOptions::default())
             .expect("search");
         assert!(resp.total >= 1);
-        // L'identifiant d'un message est sa position dans le fichier.
+        // The identifier of a message is its position in the file.
         let loc = index.location(2).expect("location").expect("message 2");
         assert!(loc.1 > 0);
     }
@@ -534,7 +534,7 @@ mod tests {
             &index_dir,
             &AtomicBool::new(false),
         );
-        let summary = result.expect("indexation");
+        let summary = result.expect("indexing");
         assert_eq!(summary.messages, 0);
         assert_eq!(events.last().map(|e| e.phase), Some(IndexingPhase::Done));
         assert_eq!(read_meta(&index_dir).expect("meta").message_count, 0);
@@ -579,8 +579,8 @@ mod tests {
         let index_dir = tmp.path().join("idx");
         let mbox = fixture("thunderbird-expunged.mbox");
         let (result, events) = run_index(&mbox, &index_dir, &AtomicBool::new(false));
-        let summary = result.expect("indexation");
-        // 5 messages dans le fichier, 2 supprimés (non indexés, pas des erreurs).
+        let summary = result.expect("indexing");
+        // 5 messages in the file, 2 deleted (not indexed, not errors).
         assert_eq!((summary.messages, summary.errors), (3, 0));
         assert_eq!(events.last().map(|e| e.messages), Some(3));
         assert_eq!(read_meta(&index_dir).expect("meta").message_count, 3);
@@ -588,23 +588,23 @@ mod tests {
         let all = index
             .search(&query::parse(""), &SearchOptions { sort: crate::index::SortOrder::DateAsc, ..SearchOptions::default() })
             .expect("search");
-        // Ids = position dans le fichier, avec des trous.
+        // Ids = position in the file, with gaps.
         assert_eq!(all.items.iter().map(|m| m.id).collect::<Vec<_>>(), vec![0, 2, 4]);
         assert!(index.summary(1).expect("summary").is_none());
         assert!(index.summary(3).expect("summary").is_none());
         let fantome = index
-            .search(&query::parse("fantomedisparu"), &SearchOptions::default())
+            .search(&query::parse("vanishedghost"), &SearchOptions::default())
             .expect("search");
         assert_eq!(fantome.total, 0);
-        // La position du message 4 désigne bien le 5e message du fichier.
+        // The position of message 4 does designate the 5th message of the file.
         let (offset, length) = index.location(4).expect("location").expect("message 4");
         let raw = crate::mbox::read_message_at(&mbox, offset, length).expect("raw");
-        assert!(String::from_utf8_lossy(&raw).contains("Statut invalide"));
+        assert!(String::from_utf8_lossy(&raw).contains("Invalid status"));
     }
 
     #[test]
     fn unreadable_messages_are_indexed_degraded_and_counted() {
-        // Message 0 de empty-message.mbox = enveloppe seule : aucun en-tête.
+        // Message 0 of empty-message.mbox = envelope only: no header.
         let tmp = tempfile::tempdir().expect("tempdir");
         let index_dir = tmp.path().join("idx");
         let (result, events) = run_index(
@@ -612,7 +612,7 @@ mod tests {
             &index_dir,
             &AtomicBool::new(false),
         );
-        let summary = result.expect("indexation");
+        let summary = result.expect("indexing");
         assert_eq!(summary.messages, 3);
         assert_eq!(summary.errors, 1);
         assert_eq!(events.last().map(|e| e.errors), Some(1));
@@ -622,7 +622,7 @@ mod tests {
         let summary0 = index.summary(0).expect("summary").expect("message 0");
         assert_eq!(summary0.subject, UNREADABLE_SUBJECT);
         let resp = index
-            .search(&query::parse("illisible"), &SearchOptions::default())
+            .search(&query::parse("unreadable"), &SearchOptions::default())
             .expect("search");
         assert_eq!(resp.items.iter().map(|m| m.id).collect::<Vec<_>>(), vec![0]);
     }
@@ -636,7 +636,7 @@ mod tests {
         std::fs::write(&mbox, &data).expect("write");
         let index_dir = tmp.path().join("idx");
         let (result, _) = run_index(&mbox, &index_dir, &AtomicBool::new(false));
-        let summary = result.expect("indexation");
+        let summary = result.expect("indexing");
         assert!(summary.messages >= 1);
     }
 
@@ -661,7 +661,7 @@ mod tests {
         let index_dir = tmp.path().join("idx");
         let cancel = AtomicBool::new(false);
         let mut events = Vec::new();
-        // Annulation dès le premier lot indexé.
+        // Cancellation as soon as the first batch is indexed.
         let result = index_mailbox("test-id", &mbox, &index_dir, &cancel, &mut |p| {
             if p.phase == IndexingPhase::Indexing {
                 cancel.store(true, Ordering::SeqCst);
@@ -669,16 +669,16 @@ mod tests {
             events.push(p);
         });
         assert!(matches!(result, Err(AppError::Cancelled)));
-        let last = events.last().expect("événements");
+        let last = events.last().expect("events");
         assert_eq!(last.phase, IndexingPhase::Cancelled);
-        assert!(last.messages < 3_000, "arrêt effectif : {} messages", last.messages);
+        assert!(last.messages < 3_000, "effective stop: {} messages", last.messages);
         assert!(!index_dir.exists());
     }
 
     #[test]
     fn read_error_during_indexing_aborts_writer_and_removes_partial_index() {
         let tmp = tempfile::tempdir().expect("tempdir");
-        // > 4 Mio : le fichier n'est pas lu d'un seul bloc.
+        // > 4 MiB: the file is not read in a single block.
         let mbox = synthetic_mbox(tmp.path(), 30_000);
         assert!(std::fs::metadata(&mbox).expect("meta").len() > 5 << 20);
         let index_dir = tmp.path().join("idx");
@@ -686,7 +686,7 @@ mod tests {
         let mut truncated = false;
         let result = index_mailbox("test-id", &mbox, &index_dir, &AtomicBool::new(false), &mut |p| {
             if p.phase == IndexingPhase::Indexing && !truncated {
-                // Fichier tronqué pendant la lecture (synchronisation, volume débranché).
+                // File truncated while being read (synchronisation, volume unplugged).
                 let file = std::fs::OpenOptions::new().write(true).open(&mbox).expect("open");
                 file.set_len(1 << 20).expect("truncate");
                 truncated = true;
@@ -695,7 +695,7 @@ mod tests {
         });
         assert!(matches!(result, Err(AppError::Io(_))), "{result:?}");
         assert_eq!(events.last().map(|e| e.phase), Some(IndexingPhase::Failed));
-        assert!(!index_dir.exists(), "index partiel supprimé après abandon du writer");
+        assert!(!index_dir.exists(), "partial index deleted after the writer was abandoned");
     }
 
     #[test]
@@ -709,10 +709,10 @@ mod tests {
             &AtomicBool::new(false),
         );
         assert!(matches!(result, Err(AppError::Io(_))));
-        let last = events.last().expect("événement Failed");
+        let last = events.last().expect("Failed event");
         assert_eq!(last.phase, IndexingPhase::Failed);
         assert!(last.message.is_some());
-        assert!(index_dir.exists(), "rien n'a été créé : le dossier existant est conservé");
+        assert!(index_dir.exists(), "nothing was created: the existing directory is kept");
     }
 
     #[test]
@@ -722,7 +722,7 @@ mod tests {
         let mbox = fixture("gmail-takeout-sample.mbox");
         for _ in 0..2 {
             let (result, _) = run_index(&mbox, &index_dir, &AtomicBool::new(false));
-            assert_eq!(result.expect("indexation").messages, 30);
+            assert_eq!(result.expect("indexing").messages, 30);
             assert_eq!(count_all(&index_dir), 30);
         }
     }
@@ -735,14 +735,14 @@ mod tests {
         let started = Instant::now();
         let (result, events) = run_index(&mbox, &index_dir, &AtomicBool::new(false));
         let elapsed_ms = u64::try_from(started.elapsed().as_millis()).expect("ms");
-        assert_eq!(result.expect("indexation").messages, 5_000);
-        // ≤ 10/s pour la phase Indexing, plus Scanning, Committing et Done.
+        assert_eq!(result.expect("indexing").messages, 5_000);
+        // ≤ 10/s for the Indexing phase, plus Scanning, Committing and Done.
         let indexing = events
             .iter()
             .filter(|e| e.phase == IndexingPhase::Indexing)
             .count() as u64;
-        // +1 pour l'émission immédiate au passage en phase Indexing.
-        assert!(indexing <= elapsed_ms / 100 + 2, "{indexing} événements en {elapsed_ms} ms");
+        // +1 for the immediate emission when entering the Indexing phase.
+        assert!(indexing <= elapsed_ms / 100 + 2, "{indexing} events in {elapsed_ms} ms");
         for pair in events.windows(2) {
             assert!(pair[0].messages <= pair[1].messages);
             assert!(pair[0].bytes_read <= pair[1].bytes_read);

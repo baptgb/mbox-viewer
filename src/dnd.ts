@@ -1,4 +1,4 @@
-// État du glisser-déposer de messages vers un dossier ou un tag de la barre latérale.
+// State of dragging messages onto a folder or a tag of the sidebar.
 
 import { create } from "zustand";
 import { tn } from "./i18n";
@@ -19,13 +19,13 @@ export interface DragState {
 
 interface DndState {
   drag: DragState | null;
-  /** Un glisser vient de se terminer : le clic qui suit ne doit pas changer la sélection. */
+  /** A drag just ended: the following click must not change the selection. */
   suppressClick: boolean;
 }
 
 export const useDnd = create<DndState>()(() => ({ drag: null, suppressClick: false }));
 
-/** Attributs à poser sur une cible de dépôt. */
+/** Attributes to set on a drop target. */
 export function dropTargetProps(target: DropTarget) {
   return { "data-drop-kind": target.kind, "data-drop-id": target.id };
 }
@@ -43,7 +43,7 @@ export function sameTarget(a: DropTarget | null, b: DropTarget | null): boolean 
   return a?.kind === b?.kind && a?.id === b?.id;
 }
 
-/** À appeler dans le gestionnaire de clic d'une ligne : vrai (et consommé) si un glisser vient de finir. */
+/** To call in a row's click handler: true (and consumed) if a drag just ended. */
 export function consumeSuppressedClick(): boolean {
   if (!useDnd.getState().suppressClick) return false;
   useDnd.setState({ suppressClick: false });
@@ -52,7 +52,7 @@ export function consumeSuppressedClick(): boolean {
 
 let stop: (() => void) | null = null;
 
-/** Démarre le suivi d'un glisser potentiel depuis une ligne (pointerdown, bouton principal). */
+/** Starts tracking a potential drag from a row (pointerdown, main button). */
 export function beginRowDrag(e: { clientX: number; clientY: number; pointerId: number }, rowId: number) {
   stop?.();
   useDnd.setState({ suppressClick: false });
@@ -89,7 +89,7 @@ function finish() {
   useDnd.setState({ drag: null, suppressClick: true });
 }
 
-/** Annule un glisser en cours (démontage, changement de mailbox). */
+/** Cancels an ongoing drag (unmount, mailbox change). */
 export function cancelDrag() {
   stop?.();
   stop = null;

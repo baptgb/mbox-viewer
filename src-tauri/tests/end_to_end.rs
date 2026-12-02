@@ -1,6 +1,6 @@
-//! Scénario complet sans runtime Tauri : ouverture d'un export Gmail Takeout, indexation en
-//! arrière-plan, recherche façon Gmail, lecture d'un message et de sa pièce jointe,
-//! puis réouverture instantanée depuis le registre persistant.
+//! Full scenario without a Tauri runtime: opening a Gmail Takeout export, background
+//! indexing, Gmail-style search, reading a message and its attachment, then instant reopening
+//! from the persistent registry.
 
 use std::path::PathBuf;
 use std::sync::{Arc, Condvar, Mutex};
@@ -35,7 +35,7 @@ impl Emitter for Collector {
 }
 
 impl Collector {
-    /// Attend (Condvar, sans polling) la fin de l'indexation de `id`.
+    /// Waits (Condvar, no polling) for the end of the indexing of `id`.
     fn wait_settled(&self, id: &str) -> MailboxInfo {
         let guard = self.events.lock().expect("lock");
         let (guard, timeout) = self
@@ -44,7 +44,7 @@ impl Collector {
                 !e.mailboxes.iter().any(|m| m.id == id)
             })
             .expect("wait");
-        assert!(!timeout.timed_out(), "indexation non terminée");
+        assert!(!timeout.timed_out(), "indexing not finished");
         guard
             .mailboxes
             .iter()
@@ -68,14 +68,14 @@ fn open_index_search_read_and_download_attachment() {
     let state = AppState::new(data_dir.clone()).with_temp_dir(tmp.path().join("tmp"));
     let collector = Arc::new(Collector::default());
 
-    // 1. Ouverture : retour immédiat en statut « indexing ».
+    // 1. Opening: immediate return with the "indexing" status.
     let opened = state
         .open_mailbox(&fixture("gmail-takeout-sample.mbox"), collector.clone())
         .expect("open_mailbox");
     assert_eq!(opened.status, MailboxStatus::Indexing);
     assert_eq!(opened.name, "gmail-takeout-sample");
 
-    // 2. Fin d'indexation : « ready » avec compteurs et labels.
+    // 2. End of indexing: "ready" with counters and labels.
     let ready = collector.wait_settled(&opened.id);
     assert_eq!(ready.status, MailboxStatus::Ready, "{ready:?}");
     assert_eq!(ready.message_count, 30);
@@ -87,7 +87,7 @@ fn open_index_search_read_and_download_attachment() {
         assert_eq!(events.progress.last().map(|p| p.phase), Some(IndexingPhase::Done));
     }
 
-    // 3. Recherche façon Gmail.
+    // 3. Gmail-style search.
     let id = ready.id.as_str();
     let from_alice = state
         .search(id, "from:alice", 0, 50, Some(SortOrder::DateAsc))
@@ -100,8 +100,10 @@ fn open_index_search_read_and_download_attachment() {
             .all(|m| m.from.iter().any(|a| a.address.as_deref() == Some("alice.martin@example.fr")
                 || a.name.as_deref().is_some_and(|n| n.contains("Alice"))))
     );
-    let reunion = state.search(id, "reunion", 0, 50, None).expect("search");
-    assert!(reunion.total >= 4, "insensible aux accents : {}", reunion.total);
+    let kickoff = state.search(id, "kickoff", 0, 50, None).expect("search");
+    assert!(kickoff.total >= 4, "Atlas thread: {}", kickoff.total);
+    let garcia = state.search(id, "garcia", 0, 50, None).expect("search");
+    assert!(garcia.total >= 3, "accent-insensitive: {}", garcia.total);
     let with_pdf = state
         .search(id, "has:attachment filename:pdf -label:spam", 0, 50, None)
         .expect("search");
@@ -109,11 +111,11 @@ fn open_index_search_read_and_download_attachment() {
     let paella = state.search(id, "paella", 0, 50, None).expect("search");
     assert!(paella.items.iter().any(|m| m.snippet.as_deref().is_some_and(|s| s.contains("<b>"))));
 
-    // 4. Lecture du message 2 (fil Atlas, PDF joint) et de sa pièce jointe.
+    // 4. Reading message 2 (Atlas thread, attached PDF) and its attachment.
     let message = state.get_message(id, 2).expect("get_message");
     assert_eq!(message.summary.id, 2);
     assert_eq!(message.thread.len(), 4);
-    let attachment = message.attachments.first().expect("pièce jointe");
+    let attachment = message.attachments.first().expect("attachment");
     assert_eq!(attachment.filename.as_deref(), Some("budget-atlas-2024.pdf"));
     let (_, bytes) = state.attachment(id, 2, 0).expect("attachment");
     assert!(bytes.starts_with(b"%PDF"));
@@ -129,11 +131,11 @@ fn open_index_search_read_and_download_attachment() {
     let raw = state.raw_message(id, 2).expect("raw");
     assert!(raw.starts_with("From "));
 
-    // 5. Suggestions d'expéditeurs.
+    // 5. Sender suggestions.
     let suggestions = state.suggest(id, "ali").expect("suggest");
     assert!(suggestions.iter().any(|s| s.value.starts_with("alice")));
 
-    // 6. Redémarrage : le registre restaure la mailbox prête, sans réindexation.
+    // 6. Restart: the registry restores the ready mailbox, without reindexing.
     drop(state);
     let restarted = AppState::load(data_dir);
     let list = restarted.list();

@@ -1,61 +1,71 @@
-# Mbox Viewer — notes projet (lues par tous les agents)
+# Mbox Viewer: project notes (read by every agent)
 
-Application desktop (macOS + Windows) : ouvre des fichiers `.mbox`, indexe les emails
-(tantivy) et offre une recherche façon Gmail. Stack : **Tauri 2 + Rust** (backend,
-`src-tauri/`) et **React 19 + TypeScript + Vite** (frontend, `src/`).
+Desktop application (macOS + Windows): opens `.mbox` files, indexes the emails (tantivy) and
+offers Gmail-style search. Stack: **Tauri 2 + Rust** (backend, `src-tauri/`) and
+**React 19 + TypeScript + Vite** (frontend, `src/`).
 
-Spécification : `docs/superpowers/specs/2026-12-01-mbox-viewer-design.md`.
-Contrats d'interface (types Rust/TS, commandes Tauri, événements) : `docs/contracts.md`.
-**Les contrats font foi.** Si un contrat doit changer, modifie le fichier de contrat ET
-tous les usages, et signale-le explicitement dans ton rapport final.
+Specification: `docs/superpowers/specs/2026-12-01-mbox-viewer-design.md` (annotations layer:
+`docs/superpowers/specs/2026-12-01-annotations-design.md`).
+Interface contracts (Rust/TS types, Tauri commands, events): `docs/contracts.md`.
+User-facing backend strings (English, shared by backend, frontend and mock): `docs/messages.md`.
+**The contracts are authoritative.** If a contract must change, update the contract file AND
+every usage, and say so explicitly in your final report.
 
-## Environnement (obligatoire dans chaque shell)
+## Environment (required in every shell)
 
-Rust est installé via Homebrew (`rustup`, keg-only) ; il n'est PAS dans le PATH par défaut.
-Commence chaque commande shell qui touche à cargo/rustc/tauri par :
+Rust is installed through Homebrew (`rustup`, keg-only); it is NOT on the default PATH.
+Start every shell command that touches cargo/rustc/tauri/npm/playwright with:
 
 ```sh
 export PATH="/opt/homebrew/opt/rustup/bin:$HOME/.cargo/bin:/opt/homebrew/opt/llvm/bin:$PATH"
 ```
 
-- Rust 1.100 stable, cibles installées : `aarch64-apple-darwin`, `x86_64-apple-darwin`, `x86_64-pc-windows-msvc`.
-- Node 22 / npm 11. Dépendances déjà installées (`npm install` fait).
-- `cargo-xwin` installé (compilation croisée Windows). NSIS + LLVM via brew.
-- Sources des crates : `~/.cargo/registry/src/*/<crate>-<version>/` — **lis la source ou la doc
-  de la version exacte résolue dans `Cargo.lock` plutôt que de deviner une API** (tantivy 0.27,
-  mail-parser 1.0, tauri 2.x changent souvent).
+- Rust 1.100 stable, installed targets: `aarch64-apple-darwin`, `x86_64-apple-darwin`, `x86_64-pc-windows-msvc`.
+- Node 22 / npm 11. Dependencies already installed (`npm install` done).
+- `cargo-xwin` installed (Windows cross-compilation). NSIS + LLVM through brew.
+- Crate sources: `~/.cargo/registry/src/*/<crate>-<version>/`. **Read the source or the docs of
+  the exact version resolved in `Cargo.lock` instead of guessing an API** (tantivy 0.27,
+  mail-parser 1.0 and tauri 2.x change often).
 
-## Commandes
+## Commands
 
-| Quoi | Commande (depuis la racine) |
+| What | Command (from the repository root) |
 |---|---|
-| Tests Rust | `cd src-tauri && cargo test` |
-| Un seul test | `cd src-tauri && cargo test <nom> -- --nocapture` |
-| Check rapide | `cd src-tauri && cargo check` |
-| Lint Rust | `cd src-tauri && cargo clippy -- -D warnings` |
-| Typecheck TS | `npx tsc --noEmit` |
-| Tests front | `npx vitest run` |
-| Build front | `npm run build` |
-| App en dev | `npm run tauri dev` |
-| Build macOS | `npm run tauri build -- --target universal-apple-darwin` |
-| Build Windows (depuis macOS) | `npm run tauri build -- --runner cargo-xwin --target x86_64-pc-windows-msvc --bundles nsis` |
+| Rust tests | `cd src-tauri && cargo test` |
+| A single test | `cd src-tauri && cargo test <name> -- --nocapture` |
+| Quick check | `cd src-tauri && cargo check` |
+| Rust lint | `cd src-tauri && cargo clippy --all-targets -- -D warnings` |
+| TS typecheck | `npx tsc --noEmit` |
+| Frontend tests | `npx vitest run` |
+| Frontend build | `npm run build` |
+| E2E tests (Playwright, mock mode) | `npm run e2e` |
+| App in dev mode | `npm run tauri dev` |
+| macOS build | `npm run tauri build -- --target universal-apple-darwin` |
+| Windows build (from macOS) | `npm run tauri build -- --runner cargo-xwin --target x86_64-pc-windows-msvc --bundles nsis` |
+| Both installers into `release/` | `scripts/package.sh [mac\|win\|all]` |
 
-Le dossier `target/` de cargo est partagé : plusieurs `cargo` en parallèle se mettent en
-file d'attente (verrou), c'est normal — ne lance pas `cargo clean`.
+The cargo `target/` directory is shared: several `cargo` runs in parallel queue up on its lock,
+which is expected. Do not run `cargo clean`.
 
 ## Conventions
 
-- Rust : `thiserror` pour les erreurs (`crate::error::AppError`), pas de `unwrap()` hors tests,
-  pas de `panic!` sur des données issues d'un fichier mbox (un mbox corrompu ne doit jamais
-  faire planter l'app : on dégrade, on compte l'erreur, on continue).
-- Toute logique métier est testée (`#[cfg(test)]` ou `src-tauri/tests/`), fixtures dans
-  `src-tauri/tests/fixtures/`. TDD : écris le test qui échoue avant l'implémentation.
-- Frontend : composants fonctionnels, état global via `zustand` (`src/store.ts`), accès au
-  backend uniquement via `src/api/` (jamais `invoke` directement dans un composant). Le mode
-  mock (`src/api/mock.ts`) doit rester fonctionnel : il sert au dev navigateur et aux tests E2E.
-- UI : textes via `src/i18n.ts` (fr + en), jamais de chaîne UI en dur dans les composants.
-- Pas de dépendance ajoutée sans l'indiquer dans le rapport final (Cargo.toml / package.json
-  sont partagés entre agents : modifie-les de façon minimale et additive).
-- Ne touche qu'aux fichiers de ton périmètre. Si tu dois modifier un fichier hors périmètre
-  (ex. `lib.rs`, `Cargo.toml`), dis-le dans ton rapport.
-- Rapports/communication en français, identifiants de code en anglais.
+- Rust: `thiserror` for errors (`crate::error::AppError`), no `unwrap()` outside tests, no
+  `panic!` on data coming from an mbox file (a corrupt mbox must never crash the app: degrade,
+  count the error, carry on).
+- All business logic is tested (`#[cfg(test)]` or `src-tauri/tests/`), fixtures in
+  `src-tauri/tests/fixtures/`. TDD: write the failing test before the implementation.
+- Frontend: functional components, global state through `zustand` (`src/store.ts`), backend
+  access only through `src/api/` (never `invoke` directly in a component). The mock mode
+  (`src/api/mock.ts`) must keep working: it serves browser development and the E2E tests.
+- UI: texts through `src/i18n.ts` (fr + en), never a hard-coded UI string in a component.
+  Backend strings are English only and listed in `docs/messages.md`; the frontend recognises
+  them and translates them through `src/i18n.ts`. Change both sides together.
+- No new dependency without mentioning it in the final report (`Cargo.toml` / `package.json`
+  are shared between agents: edit them minimally and additively).
+- Only touch the files in your scope. If you must change a file outside it (e.g. `lib.rs`,
+  `Cargo.toml`), say so in your report.
+- Everything is written in English: code comments, doc comments, log messages, test data,
+  documentation, commit messages and reports. Code identifiers are English too.
+- Typography: never use the em dash character (U+2014) in code, comments, strings or docs. Use
+  commas, colons or parentheses instead. Keep the ellipsis character where it already exists in
+  UI strings.

@@ -1,4 +1,4 @@
-//! Tests de l'index (tempdir) : ~15 messages construits à la main puis recherche.
+//! Index tests (tempdir): ~15 hand-built messages, then searches.
 
 use std::collections::BTreeSet;
 
@@ -15,7 +15,7 @@ fn ts(y: i32, m: u32, d: u32) -> i64 {
     chrono::NaiveDate::from_ymd_opt(y, m, d)
         .and_then(|d| d.and_hms_opt(12, 0, 0))
         .map(|dt| dt.and_utc().timestamp())
-        .expect("date valide")
+        .expect("valid date")
 }
 
 fn addr(name: Option<&str>, address: &str) -> Address {
@@ -41,12 +41,12 @@ fn attachment(index: usize, name: &str, inline_cid: bool) -> Attachment {
 }
 
 fn big_body() -> String {
-    // « début » = 6 octets + espace : les « é » (2 octets) commencent à un offset impair, donc
-    // la limite de 65 536 octets tombe au milieu d'un caractère.
-    format!("début {} terminus", "é".repeat(40_000))
+    // "résumé" = 8 bytes + space: the "é" (2 bytes) start at an odd offset, so the 65,536-byte
+    // limit falls in the middle of a character.
+    format!("résumé {} terminus", "é".repeat(40_000))
 }
 
-/// Les 15 messages de la fixture, `id` = position.
+/// The 15 messages of the fixture, `id` = position.
 fn fixture_messages() -> Vec<ParsedMessage> {
     vec![
         // 0
@@ -54,13 +54,13 @@ fn fixture_messages() -> Vec<ParsedMessage> {
             message_id: Some("<m0@Example.com>".into()),
             from: vec![addr(Some("Jean Dupont"), "Jean.Dupont@Example.com")],
             to: vec![addr(Some("Alice Martin"), "alice@corp.fr")],
-            subject: Some("Réunion budget 2024".into()),
+            subject: Some("Café meeting: budget 2024".into()),
             date: Some(ts(2024, 3, 1)),
             labels: vec!["Inbox".into(), "Important".into()],
             text_body: Some(
-                "Bonjour,\n\nla réunion aura lieu demain.\nOrdre du jour : budget.".into(),
+                "Hello,\n\nthe café meeting will take place tomorrow.\nAgenda: budget.".into(),
             ),
-            attachments: vec![attachment(0, "Rapport_Final.pdf", false)],
+            attachments: vec![attachment(0, "Report_Final.pdf", false)],
             size: 5000,
             ..Default::default()
         },
@@ -71,10 +71,10 @@ fn fixture_messages() -> Vec<ParsedMessage> {
             references: vec!["<m0@example.com>".into()],
             from: vec![addr(Some("Alice Martin"), "alice@corp.fr")],
             to: vec![addr(Some("Jean Dupont"), "jean.dupont@example.com")],
-            subject: Some("Re: Réunion budget 2024".into()),
+            subject: Some("Re: Café meeting: budget 2024".into()),
             date: Some(ts(2024, 3, 2)),
             labels: vec!["Inbox".into()],
-            text_body: Some("Je serai présente. <script>alert(1)</script> merci".into()),
+            text_body: Some("I will be there. <script>alert(1)</script> thanks".into()),
             size: 2000,
             ..Default::default()
         },
@@ -83,13 +83,14 @@ fn fixture_messages() -> Vec<ParsedMessage> {
             message_id: Some("<m2@other.org>".into()),
             from: vec![addr(Some("Bob"), "bob@other.org")],
             to: vec![addr(None, "alice@corp.fr")],
-            subject: Some("Photos de vacances".into()),
+            subject: Some("Holiday photos".into()),
             date: Some(ts(2023, 7, 15)),
+            // Label of a French Gmail export: accent and case folding.
             labels: vec!["Catégorie: Réseaux sociaux".into()],
-            text_body: Some("Voici les photos de la plage.".into()),
+            text_body: Some("Here are the photos of the beach.".into()),
             attachments: vec![
                 attachment(0, "IMG_001.JPG", false),
-                attachment(1, "plage.png", false),
+                attachment(1, "beach.png", false),
             ],
             size: 3_000_000,
             ..Default::default()
@@ -101,34 +102,34 @@ fn fixture_messages() -> Vec<ParsedMessage> {
             subject: Some("Promotions".into()),
             date: Some(ts(2022, 1, 10)),
             labels: vec!["Promotions".into()],
-            text_body: Some("Soldes rapportées ; voir le rapport annuel.".into()),
+            text_body: Some("Sales reported; see the annual report.".into()),
             size: 10_000,
             ..Default::default()
         },
-        // 4 : date inconnue
+        // 4: unknown date
         ParsedMessage {
-            from: vec![addr(None, "inconnu@nowhere.net")],
-            subject: Some("Sans date".into()),
+            from: vec![addr(None, "unknown@nowhere.net")],
+            subject: Some("No date".into()),
             date: None,
-            text_body: Some("message sans date".into()),
+            text_body: Some("message without a date".into()),
             size: 300,
             ..Default::default()
         },
         // 5
         ParsedMessage {
             from: vec![addr(Some("Carol"), "carol@corp.fr")],
-            subject: Some("Divers".into()),
+            subject: Some("Misc".into()),
             date: Some(ts(2024, 3, 5)),
-            text_body: Some("le projet zephyr avance bien, rien d'autre".into()),
+            text_body: Some("the zephyr project is going well, nothing else".into()),
             size: 400,
             ..Default::default()
         },
         // 6
         ParsedMessage {
             from: vec![addr(Some("Dan"), "dan@corp.fr")],
-            subject: Some("Projet Zephyr".into()),
+            subject: Some("Zephyr project".into()),
             date: Some(ts(2020, 1, 1)),
-            text_body: Some("rien à signaler".into()),
+            text_body: Some("all quiet".into()),
             size: 500,
             ..Default::default()
         },
@@ -137,9 +138,9 @@ fn fixture_messages() -> Vec<ParsedMessage> {
             gmail_thread_id: Some("1234567890".into()),
             message_id: Some("<m7@example.com>".into()),
             from: vec![addr(None, "jean.dupont@example.com")],
-            subject: Some("Fil Gmail".into()),
+            subject: Some("Gmail thread".into()),
             date: Some(ts(2024, 4, 1)),
-            text_body: Some("premier message du fil".into()),
+            text_body: Some("first message of the thread".into()),
             size: 600,
             ..Default::default()
         },
@@ -148,37 +149,37 @@ fn fixture_messages() -> Vec<ParsedMessage> {
             gmail_thread_id: Some("1234567890".into()),
             message_id: Some("<m8@corp.fr>".into()),
             from: vec![addr(Some("Alice Martin"), "alice@corp.fr")],
-            subject: Some("Re: Fil Gmail".into()),
+            subject: Some("Re: Gmail thread".into()),
             date: Some(ts(2024, 4, 2)),
-            text_body: Some("réponse dans le fil".into()),
+            text_body: Some("reply in the thread".into()),
             size: 700,
             ..Default::default()
         },
-        // 9 : corps > 64 Kio
+        // 9: body > 64 KiB
         ParsedMessage {
-            from: vec![addr(None, "gros@corp.fr")],
-            subject: Some("Gros message".into()),
+            from: vec![addr(None, "big@corp.fr")],
+            subject: Some("Big message".into()),
             date: Some(ts(2021, 5, 5)),
             text_body: Some(big_body()),
             size: 80_000,
             ..Default::default()
         },
-        // 10 : image inline seulement
+        // 10: inline image only
         ParsedMessage {
             from: vec![addr(None, "signature@corp.fr")],
             subject: Some("Signature".into()),
             date: Some(ts(2021, 6, 1)),
-            text_body: Some("cordialement".into()),
+            text_body: Some("regards".into()),
             attachments: vec![attachment(0, "logo.png", true)],
             size: 800,
             ..Default::default()
         },
         // 11
         ParsedMessage {
-            from: vec![addr(None, "chat@corp.fr")],
+            from: vec![addr(None, "cat@corp.fr")],
             subject: Some("Phrase test".into()),
             date: Some(ts(2021, 7, 1)),
-            text_body: Some("le chat noir dort. le noir chat joue.".into()),
+            text_body: Some("the black cat sleeps. the cat black plays.".into()),
             size: 900,
             ..Default::default()
         },
@@ -188,19 +189,19 @@ fn fixture_messages() -> Vec<ParsedMessage> {
             to: vec![addr(Some("Eve"), "eve@corp.fr")],
             cc: vec![addr(Some("Dave"), "dave@corp.fr")],
             bcc: vec![addr(None, "secret@hidden.fr")],
-            subject: Some("Copie".into()),
+            subject: Some("Copy".into()),
             date: Some(ts(2021, 8, 1)),
-            text_body: Some("pour information".into()),
+            text_body: Some("for information".into()),
             size: 1000,
             ..Default::default()
         },
         // 13
         ParsedMessage {
             from: vec![addr(None, "star@corp.fr")],
-            subject: Some("Étoilé".into()),
+            subject: Some("Starred message".into()),
             date: Some(ts(2021, 9, 1)),
             labels: vec!["Starred".into(), "Inbox".into()],
-            text_body: Some("Réunion importante".into()),
+            text_body: Some("Important café meeting".into()),
             size: 1100,
             ..Default::default()
         },
@@ -209,8 +210,8 @@ fn fixture_messages() -> Vec<ParsedMessage> {
             from: vec![addr(None, "marketing@corp.fr")],
             subject: Some("E-mail marketing".into()),
             date: Some(ts(2021, 10, 1)),
-            labels: vec!["Mes projets".into()],
-            text_body: Some("campagne e-mail".into()),
+            labels: vec!["My projects".into()],
+            text_body: Some("e-mail campaign".into()),
             size: 100,
             ..Default::default()
         },
@@ -271,7 +272,7 @@ fn search(index: &MailboxIndex, root: Node, sort: SortOrder) -> SearchResponse {
     index.search(&q(root), &opts(sort)).expect("search")
 }
 
-/// Ensemble trié des ids correspondants.
+/// Sorted set of the matching ids.
 fn ids(index: &MailboxIndex, root: Node) -> Vec<u64> {
     let resp = search(index, root, SortOrder::DateDesc);
     assert_eq!(
@@ -288,22 +289,22 @@ fn ordered_ids(resp: &SearchResponse) -> Vec<u64> {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Texte libre
+// Free text
 // ---------------------------------------------------------------------------------------------
 
 #[test]
 fn word_with_or_without_accent_matches() {
     let (_d, index) = fixture();
-    assert_eq!(ids(&index, any("reunion")), vec![0, 1, 13]);
-    assert_eq!(ids(&index, any("réunion")), vec![0, 1, 13]);
-    assert_eq!(ids(&index, any("RÉUNION")), vec![0, 1, 13]);
+    assert_eq!(ids(&index, any("cafe")), vec![0, 1, 13]);
+    assert_eq!(ids(&index, any("café")), vec![0, 1, 13]);
+    assert_eq!(ids(&index, any("CAFÉ")), vec![0, 1, 13]);
 }
 
 #[test]
 fn word_search_covers_subject_body_from_and_attachment_names() {
     let (_d, index) = fixture();
     assert_eq!(ids(&index, any("budget")), vec![0, 1]);
-    assert_eq!(ids(&index, any("plage")), vec![2]);
+    assert_eq!(ids(&index, any("beach")), vec![2]);
     assert_eq!(ids(&index, any("dupont")), vec![0, 1, 7]);
     assert_eq!(ids(&index, any("img")), vec![2]);
 }
@@ -325,17 +326,17 @@ fn bcc_is_not_part_of_free_text() {
 fn phrase_matches_exact_sequence_only() {
     let (_d, index) = fixture();
     let phrase = |p: &str| text(TextField::Body, Term::Phrase(p.to_string()));
-    assert_eq!(ids(&index, phrase("chat noir")), vec![11]);
-    assert_eq!(ids(&index, phrase("Noir Chat")), vec![11]);
-    assert!(ids(&index, phrase("chat dort")).is_empty());
-    assert_eq!(ids(&index, phrase("réunion aura lieu")), vec![0]);
+    assert_eq!(ids(&index, phrase("black cat")), vec![11]);
+    assert_eq!(ids(&index, phrase("Cat Black")), vec![11]);
+    assert!(ids(&index, phrase("black sleeps")).is_empty());
+    assert_eq!(ids(&index, phrase("café meeting will")), vec![0]);
 }
 
 #[test]
 fn single_token_phrase_is_a_term() {
     let (_d, index) = fixture();
     assert_eq!(
-        ids(&index, text(TextField::Any, Term::Phrase("plage".into()))),
+        ids(&index, text(TextField::Any, Term::Phrase("beach".into()))),
         vec![2]
     );
 }
@@ -344,8 +345,8 @@ fn single_token_phrase_is_a_term() {
 fn prefix_expands_terms() {
     let (_d, index) = fixture();
     let prefix = |f: TextField, p: &str| text(f, Term::Prefix(p.to_string()));
-    // « rapport » (corps du 3, nom de fichier du 0) et « rapportées » (3).
-    assert_eq!(ids(&index, prefix(TextField::Any, "rapport")), vec![0, 3]);
+    // "report" (body of 3, file name of 0) and "reported" (3).
+    assert_eq!(ids(&index, prefix(TextField::Any, "report")), vec![0, 3]);
     assert_eq!(ids(&index, prefix(TextField::Subject, "promo")), vec![3]);
     assert_eq!(ids(&index, prefix(TextField::Any, "zeph")), vec![5, 6]);
     assert!(ids(&index, prefix(TextField::Any, "zzzz")).is_empty());
@@ -357,14 +358,14 @@ fn multi_token_prefix_uses_phrase_prefix() {
     assert_eq!(
         ids(
             &index,
-            text(TextField::Body, Term::Prefix("chat no".into()))
+            text(TextField::Body, Term::Prefix("black ca".into()))
         ),
         vec![11]
     );
 }
 
 // ---------------------------------------------------------------------------------------------
-// Adresses
+// Addresses
 // ---------------------------------------------------------------------------------------------
 
 #[test]
@@ -442,7 +443,7 @@ fn to_and_cc_fields() {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Pièces jointes, labels, filtres
+// Attachments, labels, filters
 // ---------------------------------------------------------------------------------------------
 
 #[test]
@@ -450,7 +451,7 @@ fn filename_search() {
     let (_d, index) = fixture();
     assert_eq!(ids(&index, word(TextField::Filename, "pdf")), vec![0]);
     assert_eq!(
-        ids(&index, word(TextField::Filename, "rapport_final.pdf")),
+        ids(&index, word(TextField::Filename, "report_final.pdf")),
         vec![0]
     );
     assert_eq!(
@@ -458,7 +459,7 @@ fn filename_search() {
         vec![2]
     );
     assert_eq!(ids(&index, word(TextField::Filename, "final")), vec![0]);
-    // Image inline référencée par Content-ID : pas une pièce jointe.
+    // Inline image referenced by Content-ID: not an attachment.
     assert!(ids(&index, word(TextField::Filename, "logo")).is_empty());
 }
 
@@ -477,13 +478,13 @@ fn label_search_folds_case_and_accents() {
 fn label_is_a_single_token() {
     let (_d, index) = fixture();
     assert!(ids(&index, word(TextField::Label, "reseaux")).is_empty());
-    assert!(ids(&index, word(TextField::Label, "projets")).is_empty());
+    assert!(ids(&index, word(TextField::Label, "projects")).is_empty());
 }
 
 #[test]
 fn label_dash_syntax_and_prefix() {
     let (_d, index) = fixture();
-    assert_eq!(ids(&index, word(TextField::Label, "mes-projets")), vec![14]);
+    assert_eq!(ids(&index, word(TextField::Label, "my-projects")), vec![14]);
     assert_eq!(
         ids(&index, text(TextField::Label, Term::Prefix("categ".into()))),
         vec![2]
@@ -508,7 +509,7 @@ fn date_range_before_after_excludes_unknown_dates() {
         from: None,
         to: Some(ts(2021, 6, 1)),
     };
-    // 4 (date inconnue) n'apparaît pas ; 10 est daté exactement de la borne exclusive.
+    // 4 (unknown date) does not appear; 10 is dated exactly at the exclusive bound.
     assert_eq!(ids(&index, before), vec![6, 9]);
     let window = Node::DateRange {
         from: Some(ts(2024, 3, 1)),
@@ -568,26 +569,26 @@ fn size_range_larger_smaller_are_strict() {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Booléens
+// Booleans
 // ---------------------------------------------------------------------------------------------
 
 #[test]
 fn or_and_combinations() {
     let (_d, index) = fixture();
     assert_eq!(
-        ids(&index, Node::Or(vec![any("plage"), any("zephyr")])),
+        ids(&index, Node::Or(vec![any("beach"), any("zephyr")])),
         vec![2, 5, 6]
     );
     assert_eq!(
-        ids(&index, Node::And(vec![any("réunion"), any("budget")])),
+        ids(&index, Node::And(vec![any("café"), any("budget")])),
         vec![0, 1]
     );
     assert_eq!(
         ids(
             &index,
             Node::And(vec![
-                any("réunion"),
-                Node::Or(vec![any("demain"), any("importante")])
+                any("café"),
+                Node::Or(vec![any("tomorrow"), any("important")])
             ])
         ),
         vec![0, 13]
@@ -597,14 +598,14 @@ fn or_and_combinations() {
 #[test]
 fn not_inside_and_and_standalone() {
     let (_d, index) = fixture();
-    let n = Node::And(vec![any("réunion"), Node::Not(Box::new(any("budget")))]);
+    let n = Node::And(vec![any("café"), Node::Not(Box::new(any("budget")))]);
     assert_eq!(ids(&index, n), vec![13]);
     let only_not = Node::Not(Box::new(Node::HasAttachment));
     let resp = search(&index, only_not, SortOrder::DateDesc);
     assert_eq!(resp.total, 13);
     let and_of_nots = Node::And(vec![
         Node::Not(Box::new(Node::HasAttachment)),
-        Node::Not(Box::new(any("réunion"))),
+        Node::Not(Box::new(any("café"))),
     ]);
     assert_eq!(search(&index, and_of_nots, SortOrder::DateDesc).total, 11);
 }
@@ -612,16 +613,16 @@ fn not_inside_and_and_standalone() {
 #[test]
 fn neutral_nodes_do_not_restrict() {
     let (_d, index) = fixture();
-    // Un mot sans aucun token (ponctuation) est neutre.
+    // A word without any token (punctuation) is neutral.
     assert_eq!(search(&index, any("!!!"), SortOrder::DateDesc).total, 15);
     assert_eq!(
-        ids(&index, Node::And(vec![any("..."), any("plage")])),
+        ids(&index, Node::And(vec![any("..."), any("beach")])),
         vec![2]
     );
 }
 
 // ---------------------------------------------------------------------------------------------
-// Tri, pagination, pertinence
+// Sorting, pagination, relevance
 // ---------------------------------------------------------------------------------------------
 
 #[test]
@@ -632,7 +633,7 @@ fn match_all_sorted_by_date_desc_with_unknown_last() {
     let order = ordered_ids(&resp);
     assert_eq!(order[0], 8);
     assert_eq!(order[1], 7);
-    assert_eq!(*order.last().expect("non vide"), 4);
+    assert_eq!(*order.last().expect("not empty"), 4);
     let dates: Vec<i64> = resp.items.iter().map(|s| s.date.unwrap_or(0)).collect();
     assert!(dates.windows(2).all(|w| w[0] >= w[1]), "{dates:?}");
     assert!(resp.items.iter().all(|s| s.snippet.is_none()));
@@ -729,13 +730,13 @@ fn relevance_puts_subject_match_before_body_match() {
     let (_d, index) = fixture();
     let resp = search(&index, any("zephyr"), SortOrder::Relevance);
     assert_eq!(ordered_ids(&resp), vec![6, 5]);
-    // En tri par date, le plus récent (5) passe devant.
+    // Sorted by date, the most recent one (5) comes first.
     let resp = search(&index, any("zephyr"), SortOrder::DateDesc);
     assert_eq!(ordered_ids(&resp), vec![5, 6]);
 }
 
 // ---------------------------------------------------------------------------------------------
-// Extraits
+// Snippets
 // ---------------------------------------------------------------------------------------------
 
 #[test]
@@ -743,11 +744,11 @@ fn snippet_highlights_and_escapes_html() {
     let (_d, index) = fixture();
     let resp = search(&index, any("alert"), SortOrder::DateDesc);
     assert_eq!(ordered_ids(&resp), vec![1]);
-    let snippet = resp.items[0].snippet.clone().expect("extrait");
+    let snippet = resp.items[0].snippet.clone().expect("snippet");
     assert!(snippet.contains("<b>alert</b>"), "{snippet}");
     assert!(snippet.contains("&lt;script&gt;"), "{snippet}");
     assert!(!snippet.contains("<script>"), "{snippet}");
-    // Seul <b> subsiste comme balise.
+    // Only <b> remains as a tag.
     let stripped = snippet.replace("<b>", "").replace("</b>", "");
     assert!(
         !stripped.contains('<') && !stripped.contains('>'),
@@ -758,22 +759,22 @@ fn snippet_highlights_and_escapes_html() {
 #[test]
 fn snippet_highlights_folded_matches_and_prefixes() {
     let (_d, index) = fixture();
-    let resp = search(&index, any("reunion"), SortOrder::DateDesc);
+    let resp = search(&index, any("cafe"), SortOrder::DateDesc);
     let s13 = resp
         .items
         .iter()
         .find(|s| s.id == 13)
         .and_then(|s| s.snippet.clone())
-        .expect("extrait");
-    assert!(s13.contains("<b>Réunion</b>"), "{s13}");
+        .expect("snippet");
+    assert!(s13.contains("<b>café</b>"), "{s13}");
     let resp = search(
         &index,
-        text(TextField::Body, Term::Prefix("rappor".into())),
+        text(TextField::Body, Term::Prefix("repor".into())),
         SortOrder::DateDesc,
     );
-    let s3 = resp.items[0].snippet.clone().expect("extrait");
+    let s3 = resp.items[0].snippet.clone().expect("snippet");
     assert!(
-        s3.contains("<b>rapportées</b>") && s3.contains("<b>rapport</b>"),
+        s3.contains("<b>reported</b>") && s3.contains("<b>report</b>"),
         "{s3}"
     );
 }
@@ -781,16 +782,16 @@ fn snippet_highlights_folded_matches_and_prefixes() {
 #[test]
 fn snippet_is_bounded_and_whitespace_compacted() {
     let (_d, index) = fixture();
-    let resp = search(&index, any("debut"), SortOrder::DateDesc);
-    let s = resp.items[0].snippet.clone().expect("extrait");
-    assert!(s.contains("<b>début</b>"), "{s}");
+    let resp = search(&index, any("resume"), SortOrder::DateDesc);
+    let s = resp.items[0].snippet.clone().expect("snippet");
+    assert!(s.contains("<b>résumé</b>"), "{s}");
     let plain = s.replace("<b>", "").replace("</b>", "");
     assert!(plain.chars().count() <= 160, "{}", plain.chars().count());
-    let resp = search(&index, any("demain"), SortOrder::DateDesc);
-    let s0 = resp.items[0].snippet.clone().expect("extrait");
+    let resp = search(&index, any("tomorrow"), SortOrder::DateDesc);
+    let s0 = resp.items[0].snippet.clone().expect("snippet");
     assert!(!s0.contains('\n'), "{s0}");
-    assert!(s0.contains("<b>demain</b>"), "{s0}");
-    // Mot situé au-delà des 64 Kio stockés : trouvé, mais pas d'extrait possible.
+    assert!(s0.contains("<b>tomorrow</b>"), "{s0}");
+    // Word located beyond the 64 stored KiB: found, but no snippet possible.
     let resp = search(&index, any("terminus"), SortOrder::DateDesc);
     assert_eq!(ordered_ids(&resp), vec![9]);
     assert!(resp.items[0].snippet.is_none());
@@ -803,7 +804,7 @@ fn snippet_absent_when_disabled_or_no_body_match() {
         with_snippets: false,
         ..opts(SortOrder::DateDesc)
     };
-    let resp = index.search(&q(any("plage")), &o).expect("search");
+    let resp = index.search(&q(any("beach")), &o).expect("search");
     assert!(resp.items[0].snippet.is_none());
     let resp = search(
         &index,
@@ -811,12 +812,12 @@ fn snippet_absent_when_disabled_or_no_body_match() {
         SortOrder::DateDesc,
     );
     assert!(resp.items[0].snippet.is_none());
-    // Terme exclu : jamais surligné.
-    let n = Node::And(vec![any("plage"), Node::Not(Box::new(any("photos")))]);
+    // Excluded term: never highlighted.
+    let n = Node::And(vec![any("beach"), Node::Not(Box::new(any("photos")))]);
     assert!(search(&index, n, SortOrder::DateDesc).items.is_empty());
     let n = Node::And(vec![
         Node::HasAttachment,
-        Node::Not(Box::new(any("demain"))),
+        Node::Not(Box::new(any("tomorrow"))),
     ]);
     let resp = search(&index, n, SortOrder::DateDesc);
     assert_eq!(ordered_ids(&resp), vec![2]);
@@ -827,20 +828,20 @@ fn snippet_absent_when_disabled_or_no_body_match() {
 fn response_carries_query_metadata() {
     let (_d, index) = fixture();
     let query = Query {
-        root: any("plage"),
-        highlight_terms: vec!["plage".into()],
-        warnings: vec!["opérateur inconnu".into()],
+        root: any("beach"),
+        highlight_terms: vec!["beach".into()],
+        warnings: vec!["unknown operator".into()],
     };
     let resp = index
         .search(&query, &SearchOptions::default())
         .expect("search");
-    assert_eq!(resp.highlight_terms, vec!["plage".to_string()]);
-    assert_eq!(resp.warnings, vec!["opérateur inconnu".to_string()]);
+    assert_eq!(resp.highlight_terms, vec!["beach".to_string()]);
+    assert_eq!(resp.warnings, vec!["unknown operator".to_string()]);
     assert!(resp.took_ms < 10_000);
 }
 
 // ---------------------------------------------------------------------------------------------
-// Fils, labels, stats, suggestions, résumé
+// Threads, labels, stats, suggestions, summary
 // ---------------------------------------------------------------------------------------------
 
 #[test]
@@ -873,9 +874,9 @@ fn thread_lists_messages_by_date_asc() {
     assert_eq!(g.iter().map(|s| s.id).collect::<Vec<_>>(), vec![7, 8]);
     assert_eq!(index.thread("1234567890", 1).expect("thread").len(), 1);
     assert!(index.thread("1234567890", 0).expect("thread").is_empty());
-    assert!(index.thread("inexistant", 10).expect("thread").is_empty());
+    assert!(index.thread("nonexistent", 10).expect("thread").is_empty());
     assert_eq!(ids(&index, Node::Thread("<1234567890>".into())), vec![7, 8]);
-    // Fil par défaut d'un message isolé.
+    // Default thread of a standalone message.
     assert_eq!(
         index.summary(4).expect("summary").map(|s| s.thread_id),
         Some("msg-4".into())
@@ -893,7 +894,7 @@ fn label_counts_sorted_by_count_then_name() {
             ("Inbox".to_string(), 3),
             ("Catégorie: Réseaux sociaux".to_string(), 1),
             ("Important".to_string(), 1),
-            ("Mes projets".to_string(), 1),
+            ("My projects".to_string(), 1),
             ("Promotions".to_string(), 1),
             ("Starred".to_string(), 1),
         ]
@@ -906,7 +907,7 @@ fn label_with_slash_stays_a_single_facet() {
     let index = MailboxIndex::create(dir.path()).expect("create");
     let writer = index.writer(WRITER_HEAP).expect("writer");
     let parsed = ParsedMessage {
-        labels: vec!["Parent/Enfant".into(), " ".into()],
+        labels: vec!["Parent/Child".into(), " ".into()],
         ..Default::default()
     };
     writer.add(&indexed(0, parsed)).expect("add");
@@ -915,7 +916,7 @@ fn label_with_slash_stays_a_single_facet() {
     assert_eq!(
         counts,
         vec![LabelCount {
-            label: "Parent/Enfant".into(),
+            label: "Parent/Child".into(),
             count: 1
         }]
     );
@@ -967,7 +968,7 @@ fn suggest_senders_by_prefix_and_frequency() {
 #[test]
 fn summary_and_location() {
     let (_d, index) = fixture();
-    let s = index.summary(0).expect("summary").expect("présent");
+    let s = index.summary(0).expect("summary").expect("present");
     assert_eq!(s.id, 0);
     assert_eq!(s.message_id.as_deref(), Some("<m0@Example.com>"));
     assert_eq!(s.thread_id, "m0@example.com");
@@ -978,28 +979,28 @@ fn summary_and_location() {
     );
     assert_eq!(s.to, vec![addr(Some("Alice Martin"), "alice@corp.fr")]);
     assert!(s.cc.is_empty());
-    assert_eq!(s.subject, "Réunion budget 2024");
+    assert_eq!(s.subject, "Café meeting: budget 2024");
     assert_eq!(
         s.preview,
-        "Bonjour, la réunion aura lieu demain. Ordre du jour : budget."
+        "Hello, the café meeting will take place tomorrow. Agenda: budget."
     );
     assert!(s.snippet.is_none());
     assert!(s.has_attachment);
     assert_eq!(s.attachment_count, 1);
-    assert_eq!(s.attachment_names, vec!["Rapport_Final.pdf".to_string()]);
+    assert_eq!(s.attachment_names, vec!["Report_Final.pdf".to_string()]);
     assert_eq!(s.labels, vec!["Inbox".to_string(), "Important".to_string()]);
     assert_eq!(s.size, 5000);
     assert_eq!(index.location(0).expect("location"), Some((0, 900)));
     assert_eq!(index.location(3).expect("location"), Some((3000, 900)));
     assert!(index.summary(999).expect("summary").is_none());
     assert!(index.location(999).expect("location").is_none());
-    let unknown = index.summary(4).expect("summary").expect("présent");
+    let unknown = index.summary(4).expect("summary").expect("present");
     assert_eq!(unknown.date, None);
     assert!(
         !index
             .summary(10)
             .expect("summary")
-            .expect("présent")
+            .expect("present")
             .has_attachment
     );
 }
@@ -1007,13 +1008,13 @@ fn summary_and_location() {
 #[test]
 fn preview_is_html_escaped() {
     let (_d, index) = fixture();
-    let s = index.summary(1).expect("summary").expect("présent");
+    let s = index.summary(1).expect("summary").expect("present");
     assert!(s.preview.contains("&lt;script&gt;"), "{}", s.preview);
     assert!(!s.preview.contains("<script>"));
 }
 
 // ---------------------------------------------------------------------------------------------
-// Cycle de vie, robustesse
+// Lifecycle, robustness
 // ---------------------------------------------------------------------------------------------
 
 #[test]
@@ -1052,8 +1053,8 @@ fn reopen_after_finish() {
     }
     let index = MailboxIndex::open(&path).expect("open");
     assert_eq!(index.stats().expect("stats").num_docs, 15);
-    // Tokenizers custom ré-enregistrés à l'ouverture.
-    assert_eq!(ids(&index, any("réunion")), vec![0, 1, 13]);
+    // Custom tokenizers registered again on opening.
+    assert_eq!(ids(&index, any("café")), vec![0, 1, 13]);
     assert_eq!(
         ids(&index, word(TextField::From, "example.com")),
         vec![0, 7]
@@ -1066,9 +1067,9 @@ fn open_missing_dir_fails_cleanly() {
     let dir = TempDir::new().expect("tempdir");
     let err = MailboxIndex::open(&dir.path().join("absent"))
         .err()
-        .expect("erreur");
+        .expect("error");
     assert_eq!(err.kind(), "index");
-    // Dossier existant mais sans index.
+    // Existing directory without an index.
     assert!(MailboxIndex::open(dir.path()).is_err());
 }
 
@@ -1084,17 +1085,17 @@ fn create_wipes_existing_directory() {
             .expect("add");
         writer.finish().expect("finish");
     }
-    std::fs::write(path.join("intrus.txt"), b"x").expect("write");
+    std::fs::write(path.join("intruder.txt"), b"x").expect("write");
     let index = MailboxIndex::create(&path).expect("recreate");
     assert_eq!(index.stats().expect("stats").num_docs, 0);
-    assert!(!path.join("intrus.txt").exists());
+    assert!(!path.join("intruder.txt").exists());
 }
 
 #[test]
 fn commit_makes_documents_visible_and_reload_is_ok() {
     let dir = TempDir::new().expect("tempdir");
     let index = MailboxIndex::create(dir.path()).expect("create");
-    let mut writer = index.writer(1).expect("writer (budget borné au minimum)");
+    let mut writer = index.writer(1).expect("writer (budget clamped to the minimum)");
     assert_eq!(
         index
             .search(&q(Node::MatchAll), &SearchOptions::default())
@@ -1110,7 +1111,7 @@ fn commit_makes_documents_visible_and_reload_is_ok() {
     index.reload().expect("reload");
     let stats = index.stats().expect("stats");
     assert_eq!((stats.date_min, stats.date_max), (None, None));
-    // Un seul writer à la fois.
+    // A single writer at a time.
     assert!(index.writer(WRITER_HEAP).is_err());
     writer.finish().expect("finish");
 }
@@ -1125,24 +1126,24 @@ fn parallel_add_from_rayon_threads() {
         .try_for_each(|id| {
             let parsed = ParsedMessage {
                 from: vec![addr(None, &format!("user{}@corp.fr", id % 7))],
-                subject: Some(format!("sujet {id}")),
+                subject: Some(format!("subject {id}")),
                 date: Some(1_600_000_000 + id as i64),
-                text_body: Some(format!("corps numéro {id} réunion")),
+                text_body: Some(format!("body number {id} résumé")),
                 ..Default::default()
             };
             writer.add(&indexed(id, parsed))
         })
-        .expect("add parallèle");
+        .expect("parallel add");
     writer.commit().expect("commit");
     assert_eq!(index.stats().expect("stats").num_docs, 600);
-    let resp = search(&index, any("reunion"), SortOrder::DateDesc);
+    let resp = search(&index, any("resume"), SortOrder::DateDesc);
     assert_eq!(resp.total, 600);
     assert_eq!(resp.items.len(), MAX_SEARCH_LIMIT);
     assert_eq!(resp.items[0].id, 599);
     writer.finish().expect("finish");
     assert_eq!(
         index.summary(123).expect("summary").map(|s| s.subject),
-        Some("sujet 123".into())
+        Some("subject 123".into())
     );
 }
 
@@ -1175,7 +1176,7 @@ fn degraded_message_is_indexed_without_panic() {
     };
     writer.add(&indexed(0, weird)).expect("add");
     writer.finish().expect("finish");
-    let s = index.summary(0).expect("summary").expect("présent");
+    let s = index.summary(0).expect("summary").expect("present");
     assert_eq!(s.thread_id, "msg-0");
     assert!(s.has_attachment);
     assert!(s.attachment_names.is_empty());
@@ -1199,10 +1200,10 @@ fn index_types_are_send_and_sync() {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Fixtures mbox réelles (découpage + analyse + indexation), requêtes texte façon Gmail
+// Real mbox fixtures (splitting + parsing + indexing), Gmail-style text queries
 // ---------------------------------------------------------------------------------------------
 
-/// Indexe une liste de messages bruts (enveloppe incluse), `id` = position.
+/// Indexes a list of raw messages (envelope included), `id` = position.
 fn index_raw_messages(messages: &[Vec<u8>]) -> (TempDir, MailboxIndex) {
     let dir = TempDir::new().expect("tempdir");
     let index = MailboxIndex::create(&dir.path().join("idx")).expect("create");
@@ -1222,7 +1223,7 @@ fn index_raw_messages(messages: &[Vec<u8>]) -> (TempDir, MailboxIndex) {
     (dir, index)
 }
 
-/// Indexe une fixture de `tests/fixtures`.
+/// Indexes a fixture of `tests/fixtures`.
 fn index_fixture_file(name: &str) -> (TempDir, MailboxIndex) {
     let path = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("tests/fixtures")
@@ -1235,13 +1236,13 @@ fn index_fixture_file(name: &str) -> (TempDir, MailboxIndex) {
     index_raw_messages(&messages)
 }
 
-/// Contexte déterministe (UTC, 2025-01-01).
+/// Deterministic context (UTC, 2025-01-01).
 const QCTX: crate::query::ParseContext = crate::query::ParseContext {
     now: 1_735_689_600,
     zone: crate::query::DateZone::Fixed(0),
 };
 
-/// Recherche avec une requête texte (parseur réel).
+/// Search with a text query (real parser).
 fn gmail(index: &MailboxIndex, input: &str) -> SearchResponse {
     let query = crate::query::parse_with(input, &QCTX);
     index
@@ -1273,20 +1274,20 @@ fn cjk_fixture_is_searchable() {
 #[test]
 fn unreferenced_inline_parts_are_real_attachments() {
     let (_d, index) = index_fixture_file("attachments.mbox");
-    // « CV et lettre » (3 pièces jointes) + « Facture et logo inline » (facture.pdf, inline
-    // avec Content-ID mais non référencée par cid:).
+    // "Resume and cover letter" (3 attachments) + "Invoice and inline logo" (invoice.pdf,
+    // inline with a Content-ID but not referenced by cid:).
     assert_eq!(gmail(&index, "has:attachment").total, 2);
     assert_eq!(
-        subjects(&gmail(&index, "filename:facture")),
-        vec!["Facture et logo inline".to_string()]
+        subjects(&gmail(&index, "filename:invoice")),
+        vec!["Invoice and inline logo".to_string()]
     );
     assert_eq!(gmail(&index, "filename:pdf").total, 2);
-    // Le logo est référencé par cid: dans le HTML : image inline, pas une pièce jointe.
+    // The logo is referenced by cid: in the HTML: inline image, not an attachment.
     assert_eq!(gmail(&index, "filename:logo").total, 0);
 }
 
-/// Indexe des messages construits à la main, avec un commit (donc un segment) tous les
-/// `per_segment` messages.
+/// Indexes hand-built messages, with a commit (hence a segment) every `per_segment`
+/// messages.
 fn index_parsed(messages: Vec<ParsedMessage>, per_segment: usize) -> (TempDir, MailboxIndex) {
     let dir = TempDir::new().expect("tempdir");
     let index = MailboxIndex::create(&dir.path().join("idx")).expect("create");
@@ -1301,20 +1302,20 @@ fn index_parsed(messages: Vec<ParsedMessage>, per_segment: usize) -> (TempDir, M
     (dir, index)
 }
 
-/// 100 messages « Bonjour rappa0000 rappa0001 rappa0002 … » (300 termes `rappa…`, tous
-/// avant `rapport` dans l'ordre lexicographique) puis 100 messages « Voici le rapport final ».
+/// 100 messages "Hello repa0000 repa0001 repa0002 …" (300 `repa…` terms, all before
+/// `report` in lexicographic order), then 100 messages "Here is the report for 2024".
 fn prefix_flood_messages() -> Vec<ParsedMessage> {
     (0..200)
         .map(|i| {
             let body = if i < 100 {
                 format!(
-                    "Bonjour rappa{:04} rappa{:04} rappa{:04}",
+                    "Hello repa{:04} repa{:04} repa{:04}",
                     3 * i,
                     3 * i + 1,
                     3 * i + 2
                 )
             } else {
-                "Voici le rapport final".to_string()
+                "Here is the report for 2024".to_string()
             };
             ParsedMessage {
                 subject: Some(format!("message {i}")),
@@ -1330,55 +1331,55 @@ fn prefix_flood_messages() -> Vec<ParsedMessage> {
 fn prefix_matches_every_term_even_beyond_the_highlight_cap() {
     for per_segment in [1_000, 30] {
         let (_d, index) = index_parsed(prefix_flood_messages(), per_segment);
-        assert_eq!(gmail(&index, "rapport").total, 100, "{per_segment}");
-        assert_eq!(gmail(&index, "rapp*").total, 200, "{per_segment}");
-        assert_eq!(gmail(&index, "body:rapp*").total, 200, "{per_segment}");
-        assert_eq!(gmail(&index, "-rapp*").total, 0, "{per_segment}");
-        assert_eq!(gmail(&index, "rapport -rapp*").total, 0, "{per_segment}");
-        assert_eq!(gmail(&index, "bonjour-rapp*").total, 100, "{per_segment}");
-        assert_eq!(gmail(&index, "le-rapp*").total, 100, "{per_segment}");
-        assert_eq!(gmail(&index, "rappo*").total, 100, "{per_segment}");
+        assert_eq!(gmail(&index, "report").total, 100, "{per_segment}");
+        assert_eq!(gmail(&index, "rep*").total, 200, "{per_segment}");
+        assert_eq!(gmail(&index, "body:rep*").total, 200, "{per_segment}");
+        assert_eq!(gmail(&index, "-rep*").total, 0, "{per_segment}");
+        assert_eq!(gmail(&index, "report -rep*").total, 0, "{per_segment}");
+        assert_eq!(gmail(&index, "hello-rep*").total, 100, "{per_segment}");
+        assert_eq!(gmail(&index, "the-rep*").total, 100, "{per_segment}");
+        assert_eq!(gmail(&index, "repo*").total, 100, "{per_segment}");
     }
 }
 
 #[test]
 fn prefix_found_in_a_later_segment_only() {
-    // Premier segment : 300 termes `rappa…` ; le terme cible n'existe que dans le dernier.
+    // First segment: 300 `repa…` terms; the target term only exists in the last one.
     let mut messages: Vec<ParsedMessage> = prefix_flood_messages().into_iter().take(100).collect();
     messages.push(ParsedMessage {
-        subject: Some("cible".into()),
+        subject: Some("target".into()),
         date: Some(ts(2024, 6, 1)),
-        text_body: Some("le rapport annuel".into()),
+        text_body: Some("the annual report".into()),
         ..Default::default()
     });
     let (_d, index) = index_parsed(messages, 100);
     assert_eq!(
-        subjects(&gmail(&index, "rappo*")),
-        vec!["cible".to_string()]
+        subjects(&gmail(&index, "repo*")),
+        vec!["target".to_string()]
     );
-    assert_eq!(gmail(&index, "rapp*").total, 101);
+    assert_eq!(gmail(&index, "rep*").total, 101);
 }
 
 #[test]
 fn too_general_prefix_warns_about_partial_highlighting_only() {
     let (_d, index) = index_parsed(prefix_flood_messages(), 1_000);
-    let resp = gmail(&index, "rapp*");
+    let resp = gmail(&index, "rep*");
     assert_eq!(resp.total, 200);
     assert!(
         resp.warnings
             .iter()
-            .any(|w| w.contains("surlignage partiel")),
+            .any(|w| w.contains("partially highlighted")),
         "{:?}",
         resp.warnings
     );
-    // Préfixe raisonnable : pas d'avertissement, extraits surlignés.
-    let resp = gmail(&index, "rappo*");
+    // Reasonable prefix: no warning, highlighted snippets.
+    let resp = gmail(&index, "repo*");
     assert!(resp.warnings.is_empty(), "{:?}", resp.warnings);
     assert!(
         resp.items.iter().all(|s| s
             .snippet
             .as_deref()
-            .is_some_and(|x| x.contains("<b>rapport</b>"))),
+            .is_some_and(|x| x.contains("<b>report</b>"))),
         "{:?}",
         resp.items.first()
     );
@@ -1387,7 +1388,7 @@ fn too_general_prefix_warns_about_partial_highlighting_only() {
 #[test]
 fn system_label_aliases_match_french_gmail_exports() {
     let (_d, index) = index_fixture_file("gmail-takeout-sample.mbox");
-    assert_eq!(gmail(&index, "label:envoyés").total, 4);
+    assert_eq!(gmail(&index, "label:sent").total, 4);
     assert_eq!(gmail(&index, "in:sent").total, 4);
     assert_eq!(gmail(&index, "in:drafts").total, 1);
     assert_eq!(gmail(&index, "in:inbox").total, 13);
@@ -1435,7 +1436,7 @@ fn mbox_truncated_during_indexing_fails_cleanly() {
         write!(
             file,
             "From a@x Mon Jan  1 10:00:00 2024\nSubject: m{i}\n\n{}\n\n",
-            "texte ".repeat(100)
+            "text ".repeat(100)
         )
         .expect("write");
     }
@@ -1446,27 +1447,27 @@ fn mbox_truncated_during_indexing_fails_cleanly() {
     let result = index_mailbox("m", &mbox, &index_dir, &AtomicBool::new(false), &mut |p| {
         if !truncated {
             truncated = true;
-            file.set_len(1000).expect("troncature");
+            file.set_len(1000).expect("truncation");
         }
         phases.push(p);
     });
-    let error = result.expect_err("le fichier a rapetissé");
+    let error = result.expect_err("the file shrank");
     assert_eq!(error.kind(), "io");
-    let last = phases.last().expect("progression");
+    let last = phases.last().expect("progress");
     assert_eq!(last.phase, IndexingPhase::Failed);
     assert!(
         last.message
             .as_deref()
-            .is_some_and(|m| m.contains("modifié")),
+            .is_some_and(|m| m.contains("modified")),
         "{last:?}"
     );
-    assert!(!index_dir.exists(), "index partiel supprimé");
+    assert!(!index_dir.exists(), "partial index deleted");
 }
 
 #[test]
 fn labels_are_whole_values_with_gmail_slug_syntax() {
     let (_d, index) = index_fixture_file("gmail-labels.mbox");
-    // « Projets, perso » est UN label : ni « perso » ni « projets » n'existent.
+    // "Projets, perso" is ONE label: neither "perso" nor "projets" exists.
     assert_eq!(gmail(&index, "label:perso").total, 0);
     assert_eq!(gmail(&index, "label:projets").total, 0);
     assert_eq!(gmail(&index, "label:\"Projets, perso\"").total, 1);
@@ -1474,8 +1475,8 @@ fn labels_are_whole_values_with_gmail_slug_syntax() {
     assert_eq!(gmail(&index, "label:categorie-reseaux-sociaux").total, 1);
 
     let (_d2, nested) = index_fixture_file("gmail-takeout-sample.mbox");
-    assert_eq!(gmail(&nested, "label:projets/atlas").total, 4);
-    assert_eq!(gmail(&nested, "label:projets-atlas").total, 4);
+    assert_eq!(gmail(&nested, "label:projects/atlas").total, 4);
+    assert_eq!(gmail(&nested, "label:projects-atlas").total, 4);
     assert_eq!(gmail(&nested, "label:proj*").total, 4);
 }
 
@@ -1487,19 +1488,19 @@ fn very_long_terms_are_searchable_and_never_match_everything() {
         ParsedMessage {
             subject: Some(long_subject.clone()),
             date: Some(ts(2024, 1, 1)),
-            text_body: Some(format!("empreinte {sha} fin")),
+            text_body: Some(format!("fingerprint {sha} end")),
             ..Default::default()
         },
         ParsedMessage {
             subject: Some("zebra".into()),
             date: Some(ts(2024, 1, 2)),
-            text_body: Some("autre".into()),
+            text_body: Some("other".into()),
             ..Default::default()
         },
         ParsedMessage {
-            subject: Some("tiers".into()),
+            subject: Some("third".into()),
             date: Some(ts(2024, 1, 3)),
-            text_body: Some("rien".into()),
+            text_body: Some("nothing".into()),
             ..Default::default()
         },
     ];
@@ -1548,11 +1549,11 @@ fn abort_discards_uncommitted_documents_and_releases_the_directory() {
     index.reload().expect("reload");
     assert_eq!(index.reader.searcher().num_docs(), committed);
     drop(index);
-    std::fs::remove_dir_all(&path).expect("dossier supprimable");
+    std::fs::remove_dir_all(&path).expect("directory can be deleted");
 }
 
 // ---------------------------------------------------------------------------------------------
-// Couche d'annotations : IdSet, clés de messages, collecte de tous les résultats
+// Annotation layer: IdSet, message keys, collection of every result
 // ---------------------------------------------------------------------------------------------
 
 #[test]
@@ -1560,7 +1561,7 @@ fn id_set_restricts_to_listed_ids_and_empty_set_matches_nothing() {
     let (_d, index) = fixture();
     assert_eq!(ids(&index, Node::IdSet(vec![7, 2, 0, 999])), vec![0, 2, 7]);
     assert!(ids(&index, Node::IdSet(Vec::new())).is_empty());
-    // Négation : tout sauf l'ensemble ; ensemble vide nié = tout.
+    // Negation: everything but the set; negated empty set = everything.
     let all: Vec<u64> = (0..15).collect();
     let not_some = Node::And(vec![
         Node::MatchAll,
@@ -1574,7 +1575,7 @@ fn id_set_restricts_to_listed_ids_and_empty_set_matches_nothing() {
 #[test]
 fn id_set_combines_with_text_and_has_attachment() {
     let (_d, index) = fixture();
-    // 0 (Rapport_Final.pdf) et 2 (photos) ont des pièces jointes, 1 non.
+    // 0 (Report_Final.pdf) and 2 (photos) have attachments, 1 does not.
     let with_attachment = Node::And(vec![Node::IdSet(vec![0, 1, 2]), Node::HasAttachment]);
     assert_eq!(ids(&index, with_attachment), vec![0, 2]);
     let from_alice = Node::And(vec![
@@ -1589,12 +1590,12 @@ fn id_set_combines_with_text_and_has_attachment() {
 #[test]
 fn unresolved_tag_or_folder_is_a_clear_error() {
     let (_d, index) = fixture();
-    for node in [Node::Tag("Urgent".into()), Node::Folder("Factures".into())] {
+    for node in [Node::Tag("Urgent".into()), Node::Folder("Invoices".into())] {
         let err = index
             .search(&q(node), &opts(SortOrder::DateDesc))
-            .expect_err("non résolu");
+            .expect_err("not resolved");
         assert_eq!(err.kind(), "index");
-        assert!(err.to_string().contains("non résolu"), "{err}");
+        assert!(err.to_string().contains("not resolved"), "{err}");
     }
 }
 
@@ -1605,13 +1606,13 @@ fn message_keys_use_message_id_or_content() {
     assert_eq!(pairs.len(), 3);
     assert_eq!(pairs[0], (0, "mid:<m0@example.com>".to_string()));
     assert_eq!(pairs[2], (7, "mid:<m7@example.com>".to_string()));
-    // Message 4 sans Message-ID : clé de contenu, indépendante de sa position.
+    // Message 4 without a Message-ID: content key, independent of its position.
     let (id, content) = pairs[1].clone();
     assert_eq!(id, 4);
     assert!(content.starts_with("h:"), "{content}");
     assert!(index.keys_for_ids(&[]).expect("empty").is_empty());
-    // Résolution inverse : clés connues (casse déjà pliée), clé inconnue ignorée ; les clés de
-    // position de la v0.2.0 ne sont plus indexées.
+    // Reverse resolution: known keys (case already folded), unknown key ignored; the v0.2.0
+    // position keys are no longer indexed.
     let back = index
         .ids_for_keys(&[
             "mid:<m7@example.com>".to_string(),
@@ -1644,9 +1645,9 @@ fn duplicate_message_ids_share_one_key() {
 #[test]
 fn keys_matching_collects_every_result_or_reports_overflow() {
     let (_d, index) = index_parsed(prefix_flood_messages(), 30);
-    let query = crate::query::parse_with("bonjour", &QCTX);
+    let query = crate::query::parse_with("hello", &QCTX);
     let MatchingKeys::Found(all) = index.keys_matching(&query, 1_000).expect("found") else {
-        panic!("plafond non atteint attendu");
+        panic!("cap not reached expected");
     };
     assert_eq!(all.len(), 100);
     assert_eq!(all.first().map(|p| p.0), Some(0));
@@ -1657,7 +1658,7 @@ fn keys_matching_collects_every_result_or_reports_overflow() {
     );
     let at_cap = index.keys_matching(&query, 100).expect("at cap");
     assert!(matches!(at_cap, MatchingKeys::Found(v) if v.len() == 100));
-    let none = crate::query::parse_with("zzzinexistant", &QCTX);
+    let none = crate::query::parse_with("zzznonexistent", &QCTX);
     assert_eq!(
         index.keys_matching(&none, 0).expect("none"),
         MatchingKeys::Found(Vec::new())
@@ -1670,19 +1671,19 @@ fn keys_matching_beyond_page_limit() {
         .map(|i| ParsedMessage {
             message_id: (i % 2 == 0).then(|| format!("<M{i}@Bulk.example>")),
             subject: Some(format!("Lot {i}")),
-            text_body: Some("relevé mensuel".into()),
+            text_body: Some("monthly résumé".into()),
             ..Default::default()
         })
         .collect();
     let (_d, index) = index_parsed(messages, 100);
-    let query = crate::query::parse_with("releve", &QCTX);
+    let query = crate::query::parse_with("resume", &QCTX);
     let MatchingKeys::Found(all) = index.keys_matching(&query, 500_000).expect("found") else {
-        panic!("found attendu");
+        panic!("found expected");
     };
     assert_eq!(all.len(), 450);
     assert_eq!(all[2], (2, "mid:<m2@bulk.example>".to_string()));
     assert_eq!(all[3].0, 3);
     assert!(all[3].1.starts_with("h:"), "{:?}", all[3]);
-    // Sujets distincts : clés de contenu distinctes.
+    // Distinct subjects: distinct content keys.
     assert_ne!(all[3].1, all[5].1);
 }

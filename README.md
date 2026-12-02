@@ -1,174 +1,250 @@
 # Mbox Viewer
 
-Application de bureau pour **macOS** et **Windows** qui ouvre des fichiers `.mbox` (y compris les
-exports Gmail Takeout de plusieurs Go), indexe les emails sur votre ordinateur et offre une
-recherche instantanée façon Gmail.
+[![Platform: macOS | Windows](https://img.shields.io/badge/platform-macOS%20%7C%20Windows-blue)](#works-on)
+[![Latest release](https://img.shields.io/github/v/release/baptgb/mbox-viewer?include_prereleases)](https://github.com/baptgb/mbox-viewer/releases)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
-- Indexation persistante : rouvrir un mbox déjà indexé est immédiat (réindexation automatique
-  proposée si le fichier a changé).
-- Recherche plein texte insensible aux accents et à la casse, opérateurs Gmail, extraits surlignés.
-- Lecture des messages : en-têtes, libellés Gmail, corps texte ou HTML, pièces jointes (ouvrir /
-  enregistrer), source brute, messages du même fil. Liens ouverts dans le navigateur, adresses
-  copiables en un clic.
-- Dossiers virtuels et tags colorés pour classer l'archive sans jamais modifier le fichier `.mbox`.
-- Vie privée : tout reste en local, aucune connexion réseau. Les images distantes des emails HTML
-  sont bloquées par défaut (bouton « Afficher les images ») et aucun script d'email n'est exécuté.
-- Interface en français ou en anglais selon la langue du système, thème clair/sombre automatique.
+**Mbox Viewer does one thing well, and only one: open, search and sort an mbox file.**
+Everything else is out of scope on purpose: no sending, no accounts, no sync, no cloud.
 
-## Installation
+A desktop app for macOS and Windows. It indexes `.mbox` archives on your computer (including
+multi-GB Gmail Takeout exports) and gives you instant, Gmail-style search over them. The `.mbox`
+file is never modified.
 
-### macOS (10.15 ou plus récent, Intel et Apple Silicon)
+**Works on:** macOS 10.15+ (Intel and Apple Silicon) and Windows 10/11 (x64).
+**Download:** [GitHub Releases](https://github.com/baptgb/mbox-viewer/releases).
 
-1. Ouvrez `Mbox Viewer_<version>_universal.dmg` et glissez **Mbox Viewer** dans **Applications**.
-2. L'application est signée « ad hoc » (sans certificat Apple) : Gatekeeper bloque le premier
-   lancement. Au choix :
-   - Terminal (recommandé, surtout si macOS indique que l'application « est endommagée ») :
+## Screenshots
+
+![Inbox with a message open](docs/screenshots/main.png)
+
+![Search with operators and highlighted results](docs/screenshots/search.png)
+
+![Context menu, tags and virtual folders](docs/screenshots/tags-folders.png)
+
+![Dark theme](docs/screenshots/dark.png)
+
+## Why
+
+Mail archives end up as `.mbox` files: a Gmail Takeout, an old Thunderbird profile, an Apple
+Mail export. Opening one usually means importing it into a full mail client, with accounts,
+sync and a mailbox you did not want. Mbox Viewer opens the file as a read-only archive, indexes
+it once, and lets you find and classify messages. It does not send mail, does not connect to
+any server and does not store anything outside your computer.
+
+- Persistent index: reopening an already indexed mbox is instant (reindexing is offered when
+  the file has changed).
+- Full-text search with Gmail operators, accent and case insensitive, with highlighted snippets.
+- Reading: headers, Gmail labels, text or HTML body, attachments (open or save), raw source,
+  messages of the same thread.
+- Tags and virtual folders to classify the archive without touching the file.
+- Interface in English or French (follows the system language), automatic light and dark theme.
+
+## Works on
+
+| Platform | Versions | Installer |
+|---|---|---|
+| macOS | 10.15 Catalina or later, Intel and Apple Silicon (universal binary) | `Mbox Viewer_<version>_universal.dmg` |
+| Windows | 10 and 11, x64 | `Mbox Viewer_<version>_x64-setup.exe` |
+
+Both installers are attached to each release on the
+[GitHub Releases page](https://github.com/baptgb/mbox-viewer/releases), with a `SHA256SUMS.txt`
+file.
+
+## Install
+
+The builds are **not signed** with an Apple Developer ID or a Windows Authenticode certificate,
+so both systems warn you on first launch.
+
+### macOS
+
+1. Open `Mbox Viewer_<version>_universal.dmg` and drag **Mbox Viewer** into **Applications**.
+2. The app is signed ad hoc only, so Gatekeeper blocks the first launch. Pick one:
+   - Terminal (recommended, especially if macOS says the app "is damaged"):
      ```sh
      xattr -cr "/Applications/Mbox Viewer.app"
      ```
-   - ou clic droit (Ctrl-clic) sur l'application › **Ouvrir** › **Ouvrir** (macOS 14 et antérieurs) ;
-   - ou, après une première tentative d'ouverture, **Réglages Système › Confidentialité et
-     sécurité › Ouvrir quand même** (macOS 15 et suivants).
+   - or right-click (Control-click) the app, then **Open**, then **Open** (macOS 14 and earlier);
+   - or, after a first attempt to open it, **System Settings › Privacy & Security › Open Anyway**
+     (macOS 15 and later).
 
-   Les lancements suivants se font normalement.
+   Later launches work normally.
 
-### Windows 10 / 11 (x64)
+### Windows
 
-1. Lancez `Mbox Viewer_<version>_x64-setup.exe`. L'installation se fait pour l'utilisateur courant,
-   sans droits administrateur.
-2. L'installeur n'est pas signé : Windows SmartScreen affiche « Windows a protégé votre
-   ordinateur ». Cliquez sur **Informations complémentaires**, puis **Exécuter quand même**.
-3. Le moteur d'affichage **WebView2** (déjà présent sur Windows 11 et la plupart des Windows 10)
-   est téléchargé par l'installeur s'il manque : une connexion Internet est alors nécessaire.
+1. Run `Mbox Viewer_<version>_x64-setup.exe`. It installs for the current user, without
+   administrator rights.
+2. The installer is unsigned, so Windows SmartScreen shows "Windows protected your PC". Click
+   **More info**, then **Run anyway**.
+3. The **WebView2** runtime (already present on Windows 11 and most Windows 10 installs) is
+   downloaded by the installer if it is missing: an Internet connection is needed in that case.
 
-Les fichiers `.mbox` sont associés à l'application : un double-clic les ouvre.
+On both systems, `.mbox` files are associated with the app: double-click one to open it.
 
-## Utilisation
+## Open an mbox
 
-- **Ouvrir un mbox** : bouton **Ouvrir**, menu **Fichier › Ouvrir…** (`⌘O` / `Ctrl+O`),
-  glisser-déposer sur la fenêtre, ou double-clic sur un fichier `.mbox`. Extensions acceptées :
-  `.mbox` et `.mbx`.
-- **Export Apple Mail** : un dossier `Boîte.mbox` contient un fichier nommé `mbox` sans
-  extension. Copiez ce fichier en le renommant, par exemple `Boîte.mbox`, puis ouvrez la copie.
-- Pendant l'indexation, une barre de progression s'affiche ; l'indexation peut être annulée.
-- **Raccourcis** : `/` rechercher, `j`/`k` ou `↓`/`↑` message suivant/précédent, `Entrée`
-  ouvrir, `Échap` fermer, `?` aide, `t` tags de la sélection, `Maj+F10` (ou touche Menu) menu
-  contextuel de la sélection, `⌘A` / `Ctrl+A` sélectionner les messages chargés,
-  `⌘`/`Ctrl`+clic et `Maj`+clic pour une sélection multiple.
-- **Adresses et liens** : survolez une adresse (en-têtes, fil, corps) puis cliquez sur
-  **Copier**. Les liens `http(s)` s'ouvrent dans le navigateur par défaut ; un lien `mailto:`
-  copie l'adresse (l'archive est en lecture seule) ; les autres liens sont ignorés.
+Use the **Open** button, **File › Open…** (`⌘O` / `Ctrl+O`), drag and drop onto the window, or
+double-click a `.mbox` file. Accepted extensions: `.mbox` and `.mbx`. A progress bar is shown
+while indexing, and indexing can be cancelled. Several mailboxes can be open at once; they are
+listed in the sidebar.
 
-### Dossiers virtuels et tags
+Where mbox files come from:
 
-Chaque mailbox a ses propres dossiers et tags, listés dans la barre latérale sous les libellés
-avec leur nombre de messages.
+- **Gmail (Google Takeout)**: export "Mail" from [takeout.google.com](https://takeout.google.com).
+  The archive contains one `.mbox` file (for example `All mail Including Spam and Trash.mbox`).
+  Gmail labels are kept and searchable with `label:`, `is:` and `in:`.
+- **Thunderbird**: each folder is an mbox file without extension in the profile folder
+  (`Mail/` or `ImapMail/`, next to a `.msf` file you can ignore). Copy the file, add the `.mbox`
+  extension (for example `Inbox` becomes `Inbox.mbox`) and open the copy. Messages deleted but
+  not yet compacted are skipped.
+- **Apple Mail**: **Mailbox › Export Mailbox…** creates a folder named `Name.mbox` that contains
+  a file named `mbox` without extension. Copy that file out, rename it (for example `Name.mbox`)
+  and open the copy.
 
-- **Tag** : un nom et une couleur parmi 16. Un message peut porter plusieurs tags (pastilles sur
-  la ligne et chips dans le volet de lecture). Créez-en un avec le **+** de la section Tags, ou
-  depuis le menu **Tags** d'un clic droit sur un message (**Nouveau tag…**).
-- **Dossier virtuel** : un ensemble de messages ; un message peut être dans plusieurs dossiers.
-  Après une recherche, **Enregistrer dans un dossier ▾** ajoute **tous** les résultats (pas
-  seulement la page affichée, jusqu'à 500 000 messages) à un dossier existant ou nouveau. Le
-  dossier mémorise sa requête d'origine, mais son contenu reste figé : il n'est pas réévalué.
-  Complétez-le ensuite par clic droit (**Ajouter au dossier**) ou en glissant un ou plusieurs
-  messages sur le dossier ; **Retirer du dossier** est proposé quand le dossier est affiché.
-- **Retrouver** : cliquer sur un tag ou un dossier lance `tag:"Nom"` / `folder:"Nom"`. Ces
-  opérateurs se combinent avec les autres (`tag:"Client Atlas" has:attachment`,
-  `-folder:Archivés`). Casse ignorée ; un nom inconnu ne donne aucun résultat et un avertissement.
-- **Gérer** : clic droit sur un tag ou un dossier de la barre latérale → renommer, changer la
-  couleur, relancer la recherche d'origine, supprimer (après confirmation ; les messages ne sont
-  pas touchés, seule l'annotation disparaît). Renommer un tag ou un dossier met à jour les
-  requêtes d'origine des dossiers qui le citent (`tag:"Ancien"` devient `tag:"Nouveau"`).
-- **Noms** : 60 caractères au plus, uniques par mailbox (casse ignorée), sans guillemets
-  (`"` `“` `”` `«` `»` `„`) pour pouvoir s'écrire `tag:"…"`.
+## Search
 
-Les annotations sont enregistrées à part, dans `annotations/<identifiant>.json` (voir
-[Données](#données-index-et-journaux)). Un message y est désigné par son en-tête
-**Message-ID** : les annotations survivent donc à une réindexation, même si le fichier a été
-modifié ou si des messages ont été ajoutés avant lui.
+Several terms are all required (implicit AND). Use `OR` (or `|`) for alternatives, `-` to
+exclude, parentheses to group, `"…"` for an exact phrase and `word*` for a prefix. Search is
+**accent and case insensitive**: `reunion` finds "Réunion".
 
-Limites :
-
-- un message sans Message-ID (ou avec un Message-ID démesuré) est désigné par sa position dans le
-  fichier : si le fichier change, son annotation peut être perdue ou passer à un autre message ;
-- des messages qui partagent le même Message-ID (doublons) partagent aussi leurs tags et dossiers ;
-- tags et dossiers ne sont ni partagés entre mailboxes, ni exportables ;
-- pendant la première indexation (ou si le fichier est introuvable), on peut créer, renommer ou
-  supprimer tags et dossiers, mais pas les appliquer aux messages ;
-- un fichier d'annotations illisible est mis de côté (`.bak-<date>`) et l'application repart d'un
-  ensemble vide.
-
-### Syntaxe de recherche
-
-Plusieurs termes = tous requis (ET implicite). `OR` (ou `|`) pour l'alternative, `-` pour
-exclure, parenthèses pour grouper, `"…"` pour une expression exacte, `mot*` pour un préfixe.
-
-| Opérateur | Exemple |
+| Operator | Example |
 |---|---|
-| `from:` `to:` `cc:` `bcc:` | `from:julien`, `to:lea.dubois@gmail.com` |
-| `subject:` `body:` | `subject:"compte rendu"` |
-| `has:attachment`, `filename:` | `filename:pdf`, `filename:facture` |
-| `label:`, `is:`, `in:` | `label:Projets/Atlas`, `is:unread`, `is:starred`, `in:sent` |
-| `after:` `before:` | `after:2024/01/01 before:2024/07/01` (aussi `2024-01-01`, `01/01/2024`, `2024/01`, `2024`) |
-| `older_than:` `newer_than:` | `newer_than:7d` (`d` jours, `w` semaines, `m` mois de 30 jours, `y` ans) |
-| `larger:` `smaller:` | `larger:5M`, `smaller:500K` (entiers ; `K`, `M`, `G` = puissances de 1024) |
-| `thread:` | messages d'un même fil |
-| `tag:` `folder:` | `tag:"Client Atlas"`, `folder:Factures -tag:payé` (voir ci-dessus) |
+| `from:` `to:` `cc:` `bcc:` | `from:alice`, `to:bob@example.com` |
+| `subject:` `body:` | `subject:"meeting notes"` |
+| `has:attachment`, `filename:` | `has:attachment`, `filename:pdf`, `filename:invoice` |
+| `label:`, `is:`, `in:` | `label:Projects/Atlas`, `is:unread`, `is:starred`, `in:sent` |
+| `after:` `before:` | `after:2024/01/01 before:2024/07/01` |
+| `older_than:` `newer_than:` | `newer_than:7d` (`d` days, `w` weeks, `m` 30-day months, `y` years) |
+| `larger:` `smaller:` | `larger:5M`, `smaller:500K` (integers; `K`, `M`, `G` are powers of 1024) |
+| `thread:` | messages of the same thread |
+| `tag:` `folder:` | `tag:"Atlas client"`, `folder:Invoices -tag:paid` |
 
-Les dates s'entendent en heure locale ; `after:` est inclusif, `before:` exclusif. Un opérateur
-inconnu est cherché comme du texte et signalé par un avertissement. Le chevron de la barre de
-recherche ouvre un formulaire de recherche avancée qui génère cette syntaxe.
+Date formats for `after:` and `before:`: `YYYY/MM/DD`, `YYYY-MM-DD`, `DD/MM/YYYY` (day first,
+so `12/03/2024` is 12 March), `YYYY/MM` and `YYYY`. Dates are in local time; `after:` is
+inclusive and `before:` is exclusive. An unknown operator is searched as text and flagged with a
+warning. The chevron in the search bar opens an advanced search form that writes this syntax for
+you, and `?` shows the operator help.
 
-## Données, index et journaux
+## Sort and classify
 
-| Quoi | macOS | Windows |
+Each mailbox has its own **tags** and **virtual folders**, listed in the sidebar under the labels
+with their message counts.
+
+- **Tags**: a name and one of 16 colors. A message can carry several tags (dots in the list,
+  chips in the reading pane). Create one with the **+** of the Tags section, or from the **Tags**
+  submenu of a message's context menu (**New tag…**).
+- **Virtual folders**: a set of messages; a message can be in several folders. After a search,
+  **Save to folder ▾** adds **all** results (not only the loaded page, up to 500,000 messages) to
+  an existing or new folder. The folder remembers its original query, but its content is frozen:
+  it is not re-evaluated.
+- **Multi-select**: `⌘`/`Ctrl`+click to add a message, `Shift`+click for a range, `⌘A` / `Ctrl+A`
+  for all loaded messages.
+- **Drag and drop**: drag one or several messages onto a folder or a tag in the sidebar.
+- **Context menus**: right-click a message (or press `Shift+F10` or the Menu key) to apply tags,
+  add to a folder, remove from the folder being viewed, or copy the sender address. Right-click a
+  tag or folder in the sidebar to rename it, change its color, run the original search again or
+  delete it (after confirmation; messages are not touched).
+- **Find**: clicking a tag or folder runs `tag:"Name"` / `folder:"Name"`, which combine with every
+  other operator. Renaming a tag or folder updates the stored queries that mention it.
+- **Names**: at most 60 characters, unique per mailbox (case insensitive), without quotation marks
+  so they can be written as `tag:"…"`.
+
+Annotations are stored **outside the mbox file and outside the index**, in
+`annotations/<mailbox id>.json` (see [Data locations](#data-locations)). A message is identified
+by its **Message-ID** header (or, without one, by a fingerprint of its content), so tags and
+folders **survive reindexing**, even when the file was modified or messages were added before it.
+Moving or renaming the archive keeps them too. Limits: messages that share a Message-ID (or have
+identical content) share their annotations; tags and folders are neither shared between mailboxes
+nor exportable; they can be created during the first indexing but only applied once the mailbox
+is ready.
+
+## Privacy
+
+- **Local only**: everything happens on your computer. The app has no account, no telemetry, no
+  update check and makes no network connection of its own.
+- **Remote images blocked**: images loaded from the Internet in HTML emails (often used as
+  tracking pixels) are blocked by default; **Show images** loads them for the message being read,
+  **Always show images** turns blocking off.
+- **No scripts**: HTML emails are sanitized and rendered in a sandboxed frame where scripts never
+  run.
+- **Links**: `http(s)` links open in your default browser only when you click them; a `mailto:`
+  link copies the address; other links are ignored.
+- Attachments you open are written to a temporary folder and marked as downloaded (macOS
+  quarantine, Windows Mark-of-the-Web). Executables are refused.
+
+## Keyboard shortcuts
+
+| Key | Action |
+|---|---|
+| `/` | Go to search |
+| `j` / `k` or `↓` / `↑` | Next or previous message |
+| `Enter` | Open the selected message |
+| `Esc` | Close the message or dialog |
+| `⌘O` / `Ctrl+O` | Open an `.mbox` file |
+| `⌘A` / `Ctrl+A` | Select all loaded messages |
+| `⌘`/`Ctrl`+click, `Shift`+click | Add to the selection, select a range |
+| `t` | Tag the selection |
+| `Shift+F10` or Menu key | Context menu of the selection |
+| `?` | Search and shortcut help |
+
+## Data locations
+
+| What | macOS | Windows |
 |---|---|---|
-| Registre des mailboxes et index | `~/Library/Application Support/com.mboxviewer.viewer/` | `%LOCALAPPDATA%\com.mboxviewer.viewer\` |
-| Dossiers virtuels et tags | même dossier, sous-dossier `annotations/` | même dossier, sous-dossier `annotations\` |
-| Journaux | `~/Library/Logs/com.mboxviewer.viewer/` | `%LOCALAPPDATA%\com.mboxviewer.viewer\logs\` |
-| Pièces jointes ouvertes (temporaire) | dossier temporaire du système, sous-dossier `mbox-viewer-attachments` | `%TEMP%\mbox-viewer-attachments\` |
+| Mailbox registry and indexes | `~/Library/Application Support/com.mboxviewer.viewer/` | `%LOCALAPPDATA%\com.mboxviewer.viewer\` |
+| Tags and virtual folders | same folder, `annotations/` | same folder, `annotations\` |
+| Logs | `~/Library/Logs/com.mboxviewer.viewer/` | `%LOCALAPPDATA%\com.mboxviewer.viewer\logs\` |
+| Opened attachments (temporary) | system temporary folder, `mbox-viewer-attachments/` | `%TEMP%\mbox-viewer-attachments\` |
 
-Les fichiers `.mbox` ne sont jamais modifiés. Les index sont régénérables (une nouvelle version
-de l'application peut les reconstruire au premier lancement) ; les annotations, elles, ne le sont
-pas : sauvegardez le dossier `annotations` si vous y tenez. « Retirer » une mailbox (menu
-contextuel de la barre latérale) supprime son index **et ses dossiers et tags**.
+`.mbox` files are never modified. Indexes can always be rebuilt (a new version of the app may
+rebuild them on first launch); annotations cannot, so back up the `annotations` folder if you
+care about them. Removing a mailbox from the sidebar deletes its index; its annotations are set
+aside in `annotations/removed/` and come back if the same file is opened again.
 
-### Désinstallation
+**Uninstall**: on macOS, delete `/Applications/Mbox Viewer.app`, then the folders above. On
+Windows, use **Settings › Apps › Mbox Viewer › Uninstall**, then delete
+`%LOCALAPPDATA%\com.mboxviewer.viewer\`.
 
-- macOS : supprimez `/Applications/Mbox Viewer.app`, puis les dossiers ci-dessus.
-- Windows : **Paramètres › Applications › Mbox Viewer › Désinstaller**, puis supprimez
-  `%LOCALAPPDATA%\com.mboxviewer.viewer\` pour effacer les index.
+## Build from source
 
-## Développement
+Stack: [Tauri 2](https://tauri.app) + Rust (`src-tauri/`: mbox splitting and parsing, query
+language, [tantivy](https://github.com/quickwit-oss/tantivy) index) and React 19 + TypeScript +
+Vite (`src/`). Design notes: [design spec](docs/superpowers/specs/2026-12-01-mbox-viewer-design.md),
+[annotations spec](docs/superpowers/specs/2026-12-01-annotations-design.md),
+[interface contracts](docs/contracts.md), [backend messages](docs/messages.md).
 
-Stack : [Tauri 2](https://tauri.app) + Rust (`src-tauri/` : découpage et analyse du mbox,
-langage de requête, index [tantivy](https://github.com/quickwit-oss/tantivy)) et React 19 +
-TypeScript + Vite (`src/`). Spécification : `docs/superpowers/specs/2026-12-01-mbox-viewer-design.md`,
-contrats d'interface : `docs/contracts.md`.
+**Prerequisites**: Node 22, Rust stable (through `rustup`), the
+[Tauri 2 system prerequisites](https://tauri.app/start/prerequisites/), then `npm install`.
 
-Prérequis : Node 22, Rust stable (via `rustup`), puis `npm install`.
-
-| Quoi | Commande |
+| What | Command |
 |---|---|
-| Application en développement | `npm run tauri dev` |
-| Interface seule dans le navigateur (données fictives) | `npm run dev` puis http://localhost:1420 |
-| Tests Rust / lint | `cd src-tauri && cargo test` / `cargo clippy -- -D warnings` |
-| Tests frontend / types | `npx vitest run` / `npx tsc --noEmit` |
-| Tests E2E (Playwright, mode mock) | `npm run e2e` |
+| App in development mode | `npm run tauri dev` |
+| Interface only, in the browser (mock data) | `npm run dev`, then http://localhost:1420 |
+| Rust tests / lint | `cd src-tauri && cargo test` / `cargo clippy --all-targets -- -D warnings` |
+| Frontend tests / types | `npx vitest run` / `npx tsc --noEmit` |
+| E2E tests (Playwright, mock mode) | `npm run e2e` |
+| macOS installer (universal) | `npm run tauri build -- --target universal-apple-darwin` |
+| Windows installer (cross-compiled from macOS) | `npm run tauri build -- --runner cargo-xwin --target x86_64-pc-windows-msvc --bundles nsis` |
 
-### Construire les installeurs
+### Installers from macOS: `scripts/package.sh`
 
-Depuis macOS, `scripts/package.sh [mac|win|all]` produit dans `release/` :
+`scripts/package.sh [mac|win|all]` builds the installers and copies them to `release/`, with a
+`SHA256SUMS.txt` file:
 
-- macOS : `.app` universel (`aarch64` + `x86_64`) puis `.dmg` créé avec `hdiutil`. Prérequis :
-  `rustup target add aarch64-apple-darwin x86_64-apple-darwin`.
-- Windows (compilation croisée) : installeur NSIS `.exe`. Prérequis :
+- **macOS**: universal `.app` (`aarch64` + `x86_64`), then a `.dmg` built with `hdiutil`.
+  Prerequisite: `rustup target add aarch64-apple-darwin x86_64-apple-darwin`.
+- **Windows (cross-compiled)**: NSIS `.exe` installer. Prerequisites:
   `rustup target add x86_64-pc-windows-msvc`, `cargo install cargo-xwin`,
-  `brew install nsis llvm` (et `/opt/homebrew/opt/llvm/bin` dans le `PATH`).
+  `brew install nsis llvm` (with `/opt/homebrew/opt/llvm/bin` on the `PATH`).
 
-Commandes équivalentes : `npm run tauri build -- --target universal-apple-darwin` et
-`npm run tauri build -- --runner cargo-xwin --target x86_64-pc-windows-msvc --bundles nsis`.
+### GitHub Actions
 
-Le workflow GitHub Actions `.github/workflows/release.yml` construit les deux plateformes sur un
-tag `v*` (brouillon de release) ou à la demande, et publie les installeurs comme artefacts.
+- [`ci.yml`](.github/workflows/ci.yml): on every push to `main` and every pull request, on
+  macOS: frontend build, `cargo test`, `cargo clippy -D warnings`, `tsc` and `vitest`.
+- [`release.yml`](.github/workflows/release.yml): started manually; builds the universal macOS
+  `.dmg` and the Windows `.exe` on GitHub runners and uploads them as workflow artifacts.
+  Releases are published by hand with the installers built by `scripts/package.sh`.
+
+## License
+
+[MIT](LICENSE), Copyright (c) 2026 Baptiste Gouby.

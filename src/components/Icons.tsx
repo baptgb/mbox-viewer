@@ -1,4 +1,4 @@
-// Icônes SVG inline (16 px, trait). Décoratives : aria-hidden, le libellé est porté par le bouton.
+// Inline SVG icons (16 px, stroke). Decorative: aria-hidden, the label is carried by the button.
 
 import type { ReactNode, SVGProps } from "react";
 

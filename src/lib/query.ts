@@ -1,6 +1,6 @@
-// Construction de requêtes texte (recherche avancée, labels) et historique local.
+// Building text queries (advanced search, labels) and local history.
 
-/** Met une valeur entre guillemets si elle contient des espaces ou des caractères de syntaxe. */
+/** Quotes a value if it contains spaces or syntax characters. */
 export function quoteValue(value: string): string {
   const v = value.replace(/"/g, "").trim();
   if (v === "" || /[\s:(){}]/.test(v)) return `"${v}"`;
@@ -11,12 +11,12 @@ export function labelTerm(label: string): string {
   return `label:${quoteValue(label)}`;
 }
 
-/** Découpe en termes en respectant les guillemets ("a b" reste un seul terme). */
+/** Splits into terms while respecting quotes ("a b" stays a single term). */
 export function splitTerms(input: string): string[] {
   return input.match(/-?(?:[^\s"]*"[^"]*"?|[^\s"]+)/g) ?? [];
 }
 
-/** Ajoute `term` à la fin de la requête s'il n'y figure pas déjà. */
+/** Appends `term` to the query unless it is already there. */
 export function addTermToQuery(query: string, term: string): string {
   const q = query.trim();
   if (splitTerms(q).includes(term)) return q;
@@ -35,7 +35,7 @@ export interface AdvancedCriteria {
   sizeOp: SizeOp;
   size: string;
   sizeUnit: SizeUnit;
-  /** YYYY-MM-DD (valeur d'un <input type="date">). */
+  /** YYYY-MM-DD (value of an <input type="date">). */
   after: string;
   before: string;
   hasAttachment: boolean;
@@ -65,8 +65,8 @@ function dateValue(iso: string): string | null {
 const UNIT_BYTES: Record<SizeUnit, number> = { "": 1, K: 1024, M: 1024 * 1024 };
 
 /**
- * Taille pour `larger:`/`smaller:`. Le parseur Rust n'accepte que des entiers : une valeur
- * décimale est convertie dans l'unité inférieure exacte (1.5M → 1536K, 0.5K → 512), sinon en octets.
+  * Size for `larger:`/`smaller:`. The Rust parser only accepts integers: a decimal value is
+  * converted to the exact lower unit (1.5M → 1536K, 0.5K → 512), otherwise to bytes.
  */
 function sizeValue(size: number, unit: SizeUnit): string | null {
   if (Number.isSafeInteger(size)) return `${size}${unit}`;
@@ -77,7 +77,7 @@ function sizeValue(size: number, unit: SizeUnit): string | null {
   return String(bytes);
 }
 
-/** Critères du formulaire « Recherche avancée » → requête texte (comme Gmail). */
+/** Criteria of the "Advanced search" form → text query (like Gmail). */
 export function buildAdvancedQuery(c: AdvancedCriteria): string {
   const parts: string[] = [];
   const field = (name: string, value: string) => {
@@ -106,7 +106,7 @@ export function buildAdvancedQuery(c: AdvancedCriteria): string {
 
 export const HISTORY_MAX = 10;
 
-/** Ajoute une requête en tête de l'historique (sans doublon, 10 max). */
+/** Adds a query at the top of the history (no duplicates, 10 max). */
 export function pushHistory(history: readonly string[], query: string, max = HISTORY_MAX): string[] {
   const q = query.trim();
   if (!q) return history as string[];

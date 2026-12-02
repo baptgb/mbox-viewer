@@ -1,7 +1,9 @@
 import { test as base, expect, type Page } from "@playwright/test";
 
-// E2E du frontend en mode mock (hors Tauri) : mailbox « Tous les messages » (45 messages).
-// Chaque test vérifie en plus qu'aucune erreur console / exception de page n'a été émise.
+// E2E of the frontend in mock mode (outside Tauri): "All mail" mailbox (45 messages).
+// Every test also checks that no console error / page exception was emitted.
+// Project chromium-en (en-US) runs every test except the French smoke tests tagged @fr, which run
+// in project chromium-fr (fr-FR).
 
 const test = base.extend<{ consoleErrors: string[] }>({
   consoleErrors: [
@@ -12,7 +14,7 @@ const test = base.extend<{ consoleErrors: string[] }>({
       });
       page.on("pageerror", (err) => errors.push(`pageerror: ${err.message}`));
       await use(errors);
-      expect(errors, "aucune erreur console attendue").toEqual([]);
+      expect(errors, "no console error expected").toEqual([]);
     },
     { auto: true },
   ],
@@ -35,22 +37,22 @@ function rows(page: Page) {
   return page.getByTestId("message-row");
 }
 
-test.describe("Chargement initial", () => {
-  test("affiche la mailbox, les libellés avec compteurs et 45 messages", async ({ page }) => {
+test.describe("Initial load", () => {
+  test("shows the mailbox, the labels with counters and 45 messages", async ({ page }) => {
     await gotoApp(page);
 
     const mailbox = page.getByTestId("sidebar-mailbox");
     await expect(mailbox).toHaveCount(1);
-    await expect(mailbox).toContainText("Tous les messages");
+    await expect(mailbox).toContainText("All mail");
     await expect(mailbox).toContainText(`${TOTAL} messages`);
     await expect(mailbox).toHaveAttribute("aria-current", "true");
 
     const sidebar = page.getByRole("navigation", { name: "Mailboxes" }).or(page.locator("nav.sidebar"));
-    await expect(sidebar.getByRole("heading", { name: "Libellés" })).toBeVisible();
-    const factures = page.locator(".lb-item", { hasText: "Factures" });
-    await expect(factures.locator(".lb-name")).toHaveText("Factures");
-    await expect(factures.locator(".lb-count")).toHaveText("5");
-    await expect(page.locator(".lb-item", { hasText: "Famille" }).locator(".lb-count")).toHaveText(/^\d+$/);
+    await expect(sidebar.getByRole("heading", { name: "Labels" })).toBeVisible();
+    const invoices = page.locator(".lb-item", { hasText: "Invoices" });
+    await expect(invoices.locator(".lb-name")).toHaveText("Invoices");
+    await expect(invoices.locator(".lb-count")).toHaveText("5");
+    await expect(page.locator(".lb-item", { hasText: "Family" }).locator(".lb-count")).toHaveText(/^\d+$/);
     expect(await page.locator(".lb-item").count()).toBeGreaterThan(5);
 
     await expect(rows(page).first()).toBeVisible();
@@ -59,109 +61,116 @@ test.describe("Chargement initial", () => {
   });
 });
 
-test.describe("Recherche", () => {
-  test("from:léa annecy has:attachment → 1 résultat surligné dans l'objet", async ({ page }) => {
+test.describe("Search", () => {
+  test("from:sophie cornwall has:attachment → 1 result highlighted in the subject", async ({ page }) => {
     await gotoApp(page);
-    await search(page, "from:léa annecy has:attachment");
-    await expect(page.getByTestId("result-count")).toHaveText("1 résultat");
+    await search(page, "from:sophie cornwall has:attachment");
+    await expect(page.getByTestId("result-count")).toHaveText("1 result");
     await expect(rows(page)).toHaveCount(1);
     const subject = rows(page).first().locator(".row-subject");
-    await expect(subject).toContainText("Re: Weekend à Annecy");
-    await expect(subject.locator("mark")).toHaveText(/^annecy$/i);
+    await expect(subject).toContainText("Re: Weekend in Cornwall");
+    await expect(subject.locator("mark")).toHaveText(/^cornwall$/i);
   });
 
-  test("insensible à la casse et aux accents (LEA ANNECY)", async ({ page }) => {
+  test("ignores case (SOPHIE CORNWALL) and accents (RESUME finds résumé)", async ({ page }) => {
     await gotoApp(page);
-    await search(page, "from:LEA ANNECY has:attachment");
-    await expect(page.getByTestId("result-count")).toHaveText("1 résultat");
+    await search(page, "from:SOPHIE CORNWALL has:attachment");
+    await expect(page.getByTestId("result-count")).toHaveText("1 result");
+
+    await search(page, "résumé");
+    await expect(page.getByTestId("result-count")).toHaveText(/^\d+ results$/);
+    const accented = (await page.getByTestId("result-count").innerText()).trim();
+    expect(parseInt(accented, 10)).toBeGreaterThan(1);
+    await search(page, "RESUME");
+    await expect(page.getByTestId("result-count")).toHaveText(accented);
   });
 
-  test("-from:léa exclut les messages de Léa", async ({ page }) => {
+  test("-from:sophie excludes Sophie's messages", async ({ page }) => {
     await gotoApp(page);
-    await search(page, "from:léa");
-    await expect(page.getByTestId("result-count")).toHaveText(/^\d+ résultats?$/);
-    const fromLea = parseInt((await page.getByTestId("result-count").innerText()).trim(), 10);
-    expect(fromLea).toBeGreaterThan(0);
+    await search(page, "from:sophie");
+    await expect(page.getByTestId("result-count")).toHaveText(/^\d+ results?$/);
+    const fromSophie = parseInt((await page.getByTestId("result-count").innerText()).trim(), 10);
+    expect(fromSophie).toBeGreaterThan(0);
 
-    await search(page, "-from:léa");
-    await expect(page.getByTestId("result-count")).toHaveText(`${TOTAL - fromLea} résultats`);
-    await expect(rows(page).locator(".row-from").filter({ hasText: /^Léa Dubois$/ })).toHaveCount(0);
+    await search(page, "-from:sophie");
+    await expect(page.getByTestId("result-count")).toHaveText(`${TOTAL - fromSophie} results`);
+    await expect(rows(page).locator(".row-from").filter({ hasText: /^Sophie Laurent$/ })).toHaveCount(0);
   });
 
-  test('phrase exacte "match de foot"', async ({ page }) => {
+  test('exact phrase "soccer game"', async ({ page }) => {
     await gotoApp(page);
-    await search(page, '"match de foot"');
-    await expect(page.getByTestId("result-count")).toHaveText("2 résultats");
+    await search(page, '"soccer game"');
+    await expect(page.getByTestId("result-count")).toHaveText("2 results");
     await expect(rows(page)).toHaveCount(2);
     for (const row of await rows(page).all()) {
-      await expect(row.locator(".row-subject")).toContainText(/Match de foot dimanche/);
+      await expect(row.locator(".row-subject")).toContainText(/Soccer game on Sunday/);
     }
   });
 
-  test("clic sur le libellé Factures remplit la requête ; requête vide restaure la liste", async ({ page }) => {
+  test("clicking the Invoices label fills the query; an empty query restores the list", async ({ page }) => {
     await gotoApp(page);
-    const factures = page.locator(".lb-item", { hasText: "Factures" });
-    await factures.click();
-    await expect(page.getByTestId("search-input")).toHaveValue("label:Factures");
-    await expect(page.getByTestId("result-count")).toHaveText("5 résultats");
-    await expect(factures).toHaveAttribute("aria-pressed", "true");
+    const invoices = page.locator(".lb-item", { hasText: "Invoices" });
+    await invoices.click();
+    await expect(page.getByTestId("search-input")).toHaveValue("label:Invoices");
+    await expect(page.getByTestId("result-count")).toHaveText("5 results");
+    await expect(invoices).toHaveAttribute("aria-pressed", "true");
 
     await search(page, "");
     await expect(page.getByTestId("result-count")).toHaveText(`${TOTAL} messages`);
-    await expect(factures).toHaveAttribute("aria-pressed", "false");
+    await expect(invoices).toHaveAttribute("aria-pressed", "false");
   });
 
-  test("bouton Effacer la recherche restaure la liste complète", async ({ page }) => {
+  test("the Clear search button restores the full list", async ({ page }) => {
     await gotoApp(page);
-    await search(page, '"match de foot"');
-    await expect(page.getByTestId("result-count")).toHaveText("2 résultats");
-    await page.getByRole("button", { name: "Effacer la recherche" }).click();
+    await search(page, '"soccer game"');
+    await expect(page.getByTestId("result-count")).toHaveText("2 results");
+    await page.getByRole("button", { name: "Clear search" }).click();
     await expect(page.getByTestId("search-input")).toHaveValue("");
     await expect(page.getByTestId("result-count")).toHaveText(`${TOTAL} messages`);
   });
 
-  test("aucun résultat affiche l'état vide", async ({ page }) => {
+  test("no results shows the empty state", async ({ page }) => {
     await gotoApp(page);
-    await search(page, "zzzqqqxxxinexistant");
-    await expect(page.getByTestId("result-count")).toHaveText("0 résultat");
+    await search(page, "zzzqqqxxxnonexistent");
+    await expect(page.getByTestId("result-count")).toHaveText("0 results");
     await expect(page.getByTestId("empty-results")).toBeVisible();
   });
 });
 
-test.describe("Lecture d'un message", () => {
-  test("en-têtes, pièces jointes et fil de conversation", async ({ page }) => {
+test.describe("Reading a message", () => {
+  test("headers, attachments and conversation thread", async ({ page }) => {
     await gotoApp(page);
-    await search(page, "from:léa annecy has:attachment");
-    await expect(page.getByTestId("result-count")).toHaveText("1 résultat");
+    await search(page, "from:sophie cornwall has:attachment");
+    await expect(page.getByTestId("result-count")).toHaveText("1 result");
     await rows(page).first().click();
 
     const view = page.getByTestId("message-view");
     await expect(view).toBeVisible();
-    await expect(view.getByRole("heading", { level: 1 })).toContainText("Re: Weekend à Annecy");
-    const from = view.locator(".msg-field", { has: page.locator("dt", { hasText: /^De$/ }) });
-    await expect(from.locator("dd")).toContainText("Léa Dubois");
-    await expect(from.locator("dd")).toContainText("lea.dubois@gmail.com");
-    await expect(view.locator(".msg-field", { has: page.locator("dt", { hasText: /^À$/ }) })).toBeVisible();
+    await expect(view.getByRole("heading", { level: 1 })).toContainText("Re: Weekend in Cornwall");
+    const from = view.locator(".msg-field", { has: page.locator("dt", { hasText: /^From$/ }) });
+    await expect(from.locator("dd")).toContainText("Sophie Laurent");
+    await expect(from.locator("dd")).toContainText("sophie.laurent@gmail.com");
+    await expect(view.locator(".msg-field", { has: page.locator("dt", { hasText: /^To$/ }) })).toBeVisible();
     await expect(view.locator(".msg-field", { has: page.locator("dt", { hasText: /^Date$/ }) }).locator("dd")).not.toBeEmpty();
 
     const atts = view.getByTestId("attachment");
     await expect(atts).toHaveCount(2);
     await expect(atts.nth(0)).toContainText("IMG_2041.jpg");
     await expect(atts.nth(1)).toContainText("IMG_2042.jpg");
-    await expect(view.getByRole("heading", { name: "2 pièces jointes" })).toBeVisible();
+    await expect(view.getByRole("heading", { name: "2 attachments" })).toBeVisible();
 
     const thread = view.getByRole("region", { name: "Conversation (4 messages)" });
     await expect(thread).toBeVisible();
     await expect(thread.getByRole("button")).toHaveCount(4);
     await expect(thread.locator('[aria-current="true"]')).toHaveCount(1);
 
-    // Clic sur le premier message du fil → ouvre le message d'origine.
+    // Click on the first message of the thread → opens the original message.
     await thread.getByRole("button").first().click();
-    await expect(view.getByRole("heading", { level: 1 })).toHaveText(/^Weekend à Annecy/);
+    await expect(view.getByRole("heading", { level: 1 })).toHaveText(/^Weekend in Cornwall/);
     await expect(view.getByTestId("attachment")).toHaveCount(0);
   });
 
-  test("navigation précédent/suivant et fermeture par Échap", async ({ page }) => {
+  test("previous/next navigation and closing with Esc", async ({ page }) => {
     await gotoApp(page);
     await rows(page).nth(0).click();
     const view = page.getByTestId("message-view");
@@ -169,8 +178,8 @@ test.describe("Lecture d'un message", () => {
     await expect(subject).toBeVisible();
     const first = await subject.innerText();
 
-    const prev = view.getByRole("button", { name: "Message précédent (k)" });
-    const next = view.getByRole("button", { name: "Message suivant (j)" });
+    const prev = view.getByRole("button", { name: "Previous message (k)" });
+    const next = view.getByRole("button", { name: "Next message (j)" });
     await expect(prev).toBeDisabled();
     await next.click();
     await expect(subject).not.toHaveText(first);
@@ -187,7 +196,7 @@ test.describe("Lecture d'un message", () => {
     await expect(page.getByTestId("reader-empty")).toBeVisible();
   });
 
-  test("afficher la source du message", async ({ page }) => {
+  test("shows the message source", async ({ page }) => {
     await gotoApp(page);
     await rows(page).first().click();
     const view = page.getByTestId("message-view");
@@ -198,17 +207,17 @@ test.describe("Lecture d'un message", () => {
   });
 });
 
-test.describe("Clavier", () => {
-  test("/ focalise la recherche ; ↓/Entrée ouvre un message ; Échap ferme", async ({ page }) => {
+test.describe("Keyboard", () => {
+  test("/ focuses the search; ↓/Enter opens a message; Esc closes", async ({ page }) => {
     await gotoApp(page);
-    // Volet de lecture masqué : la sélection n'ouvre pas automatiquement le message.
+    // Reading pane hidden: selecting does not open the message automatically.
     await page.getByTestId("toggle-reader").click();
     await expect(page.getByTestId("reader-empty")).toHaveCount(0);
 
     await page.keyboard.press("/");
     await expect(page.getByTestId("search-input")).toBeFocused();
-    await page.keyboard.press("Escape"); // ferme les suggestions
-    await page.keyboard.press("Escape"); // quitte le champ
+    await page.keyboard.press("Escape"); // closes the suggestions
+    await page.keyboard.press("Escape"); // leaves the field
     await expect(page.getByTestId("search-input")).not.toBeFocused();
 
     await page.keyboard.press("ArrowDown");
@@ -229,7 +238,7 @@ test.describe("Clavier", () => {
     await expect(page.getByTestId("message-list")).toBeVisible();
   });
 
-  test("ArrowDown avec le volet de lecture ouvre le message sélectionné", async ({ page }) => {
+  test("ArrowDown with the reading pane opens the selected message", async ({ page }) => {
     await gotoApp(page);
     await page.keyboard.press("ArrowDown");
     await expect(rows(page).nth(0)).toHaveAttribute("aria-selected", "true");
@@ -241,37 +250,37 @@ test.describe("Clavier", () => {
   });
 });
 
-test.describe("Recherche avancée", () => {
-  test("le formulaire construit la requête et lance la recherche", async ({ page }) => {
+test.describe("Advanced search", () => {
+  test("the form builds the query and runs the search", async ({ page }) => {
     await gotoApp(page);
-    await page.getByRole("button", { name: "Recherche avancée" }).click();
+    await page.getByRole("button", { name: "Advanced search" }).click();
     const adv = page.getByTestId("advanced-search");
     await expect(adv).toBeVisible();
-    await expect(adv.getByLabel("De", { exact: true })).toBeFocused();
+    await expect(adv.getByLabel("From", { exact: true })).toBeFocused();
 
-    await adv.getByLabel("De", { exact: true }).fill("léa");
-    await adv.getByLabel("Contenant une pièce jointe").check();
-    await expect(adv.getByTestId("advanced-query")).toHaveText("from:léa has:attachment");
+    await adv.getByLabel("From", { exact: true }).fill("sophie");
+    await adv.getByLabel("Has attachment").check();
+    await expect(adv.getByTestId("advanced-query")).toHaveText("from:sophie has:attachment");
 
-    await adv.getByRole("button", { name: "Rechercher" }).click();
+    await adv.getByRole("button", { name: "Search", exact: true }).click();
     await expect(adv).toHaveCount(0);
-    await expect(page.getByTestId("search-input")).toHaveValue("from:léa has:attachment");
-    await expect(page.getByTestId("result-count")).toHaveText("1 résultat");
+    await expect(page.getByTestId("search-input")).toHaveValue("from:sophie has:attachment");
+    await expect(page.getByTestId("result-count")).toHaveText("1 result");
   });
 
-  test("objet avec espaces mis entre guillemets ; Échap ferme le popover", async ({ page }) => {
+  test("a subject with spaces is quoted; Esc closes the popover", async ({ page }) => {
     await gotoApp(page);
-    await page.getByRole("button", { name: "Recherche avancée" }).click();
+    await page.getByRole("button", { name: "Advanced search" }).click();
     const adv = page.getByTestId("advanced-search");
-    await adv.getByLabel("Objet").fill("match de foot");
-    await expect(adv.getByTestId("advanced-query")).toHaveText('subject:"match de foot"');
+    await adv.getByLabel("Subject").fill("soccer game");
+    await expect(adv.getByTestId("advanced-query")).toHaveText('subject:"soccer game"');
     await page.keyboard.press("Escape");
     await expect(adv).toHaveCount(0);
   });
 });
 
-test.describe("Tri", () => {
-  test("le tri change l'ordre de la liste", async ({ page }) => {
+test.describe("Sorting", () => {
+  test("sorting changes the order of the list", async ({ page }) => {
     await gotoApp(page);
     const dates = async () =>
       Promise.all([0, 1, 2].map((i) => rows(page).nth(i).locator("time").getAttribute("datetime")));
@@ -289,21 +298,21 @@ test.describe("Tri", () => {
     await expect(rows(page).first()).toHaveAttribute("data-id", firstId!);
   });
 
-  test("tri par pertinence sur une recherche", async ({ page }) => {
+  test("sorting a search by relevance", async ({ page }) => {
     await gotoApp(page);
-    await search(page, "annecy");
-    await expect(page.getByTestId("result-count")).toHaveText(/^\d+ résultats$/);
+    await search(page, "cornwall");
+    await expect(page.getByTestId("result-count")).toHaveText(/^\d+ results$/);
     await page.getByTestId("sort-select").selectOption("relevance");
     await expect(page.getByTestId("sort-select")).toHaveValue("relevance");
-    await expect(rows(page).first().locator(".row-subject")).toContainText(/annecy/i);
+    await expect(rows(page).first().locator(".row-subject")).toContainText(/cornwall/i);
   });
 });
 
-test.describe("Aide", () => {
-  test("le dialogue d'aide s'ouvre (bouton et ?) et se ferme", async ({ page }) => {
+test.describe("Help", () => {
+  test("the help dialog opens (button and ?) and closes", async ({ page }) => {
     await gotoApp(page);
     await page.getByTestId("help-button").click();
-    const dialog = page.getByRole("dialog", { name: "Opérateurs de recherche" });
+    const dialog = page.getByRole("dialog", { name: "Search operators" });
     await expect(dialog).toBeVisible();
     await expect(dialog.getByRole("table")).toContainText("has:attachment");
     await page.keyboard.press("Escape");
@@ -311,19 +320,19 @@ test.describe("Aide", () => {
 
     await page.keyboard.press("?");
     await expect(dialog).toBeVisible();
-    await dialog.getByRole("button", { name: "Fermer" }).click();
+    await dialog.getByRole("button", { name: "Close" }).click();
     await expect(dialog).toHaveCount(0);
   });
 });
 
-test.describe("Ouverture d'une seconde mailbox", () => {
-  test("Ouvrir → indexation simulée puis prête dans la barre latérale", async ({ page }) => {
+test.describe("Opening a second mailbox", () => {
+  test("Open → simulated indexing, then ready in the sidebar", async ({ page }) => {
     await gotoApp(page);
     await page.getByTestId("open-button").click();
 
     const mailboxes = page.getByTestId("sidebar-mailbox");
     await expect(mailboxes).toHaveCount(2);
-    const archive = mailboxes.filter({ hasText: "Projets 2019" });
+    const archive = mailboxes.filter({ hasText: "Projects 2019" });
     await expect(archive).toHaveAttribute("data-status", "indexing");
     await expect(archive.getByRole("progressbar")).toBeVisible();
     await expect(archive).toHaveAttribute("aria-current", "true");
@@ -332,18 +341,18 @@ test.describe("Ouverture d'une seconde mailbox", () => {
     await expect(archive).toHaveAttribute("data-status", "ready", { timeout: 10_000 });
     await expect(archive).toContainText("18 messages");
     await expect(page.getByTestId("result-count")).toHaveText("18 messages");
-    await expect(page.getByTestId("toast").filter({ hasText: "Projets 2019" })).toBeVisible();
+    await expect(page.getByTestId("toast").filter({ hasText: "Projects 2019" })).toBeVisible();
 
-    // Retour à la première mailbox.
-    await mailboxes.filter({ hasText: "Tous les messages" }).click();
+    // Back to the first mailbox.
+    await mailboxes.filter({ hasText: "All mail" }).click();
     await expect(page.getByTestId("result-count")).toHaveText(`${TOTAL} messages`);
   });
 });
 
-test.describe("Thème sombre", () => {
+test.describe("Dark theme", () => {
   test.use({ colorScheme: "dark" });
 
-  test("rendu sombre sans erreur console", async ({ page }) => {
+  test("dark rendering without console errors", async ({ page }) => {
     await gotoApp(page);
     expect(await page.evaluate(() => matchMedia("(prefers-color-scheme: dark)").matches)).toBe(true);
     const bg = await page.evaluate(() => {
@@ -360,7 +369,7 @@ test.describe("Thème sombre", () => {
     });
     const [r, g, b] = (bg.match(/[\d.]+/g) ?? []).map(Number);
     const luminance = 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
-    expect(luminance, `fond attendu sombre, obtenu ${bg}`).toBeLessThan(80);
+    expect(luminance, `dark background expected, got ${bg}`).toBeLessThan(80);
 
     await rows(page).first().click();
     await expect(page.getByTestId("message-view")).toBeVisible();
@@ -370,26 +379,49 @@ test.describe("Thème sombre", () => {
   });
 });
 
-test.describe("Smoke en-US @en", () => {
-  test("interface en anglais : chargement, recherche, lecture, aide @en", async ({ page }) => {
+test.describe("French smoke @fr", () => {
+  test("French UI: loading, search, reading, help @fr", async ({ page }) => {
     await page.goto("/");
     await expect(page.getByTestId("result-count")).toHaveText(`${TOTAL} messages`);
-    await expect(page.getByRole("heading", { name: "Labels" })).toBeVisible();
-    await expect(page.getByTestId("sort-select").locator("option:checked")).toHaveText("Newest");
+    await expect(page.getByRole("heading", { name: "Libellés" })).toBeVisible();
+    await expect(page.getByTestId("sort-select").locator("option:checked")).toHaveText("Plus récents");
 
-    await search(page, "from:léa annecy has:attachment");
-    await expect(page.getByTestId("result-count")).toHaveText("1 result");
+    await search(page, "from:sophie cornwall has:attachment");
+    await expect(page.getByTestId("result-count")).toHaveText("1 résultat");
     await rows(page).first().click();
     const view = page.getByTestId("message-view");
     await expect(view.getByRole("region", { name: "Conversation (4 messages)" })).toBeVisible();
-    await expect(view.getByRole("heading", { name: "2 attachments" })).toBeVisible();
+    await expect(view.getByRole("heading", { name: "2 pièces jointes" })).toBeVisible();
 
     await page.getByTestId("help-button").click();
-    await expect(page.getByRole("dialog", { name: "Search operators" })).toBeVisible();
+    await expect(page.getByRole("dialog", { name: "Opérateurs de recherche" })).toBeVisible();
+  });
+
+  test("French UI: folders, tag deletion and translated backend errors @fr", async ({ page }) => {
+    await page.goto("/");
+    await expect(page.getByTestId("result-count")).toHaveText(`${TOTAL} messages`);
+    const trips = page.locator('[data-testid="sidebar-folder"][data-name="Trips"]');
+    await trips.click();
+    await expect(page.getByTestId("result-count")).toHaveText("4 résultats");
+
+    // English backend message, shown translated in the French interface
+    await page.getByTestId("new-tag").click();
+    await page.getByTestId("tag-name-input").fill("client atlas");
+    await page.getByTestId("tag-name-input").press("Enter");
+    await expect(page.getByRole("alert")).toContainText("Un tag nommé « client atlas » existe déjà");
+    await page.getByTestId("tag-name-input").press("Escape");
+
+    const atlas = page.locator('[data-testid="sidebar-tag"][data-name="Client Atlas"]');
+    await atlas.click({ button: "right" });
+    await page.getByTestId("context-menu").getByRole("menuitem", { name: "Supprimer…" }).click();
+    const confirm = page.getByTestId("confirm-dialog");
+    await expect(confirm).toContainText("Supprimer le tag « Client Atlas » ?");
+    await confirm.getByTestId("confirm-delete").click();
+    await expect(page.getByTestId("toast").filter({ hasText: "Tag « Client Atlas » supprimé" })).toBeVisible();
   });
 });
 
-test.describe("Annotations : tags et dossiers", () => {
+test.describe("Annotations: tags and folders", () => {
   function sidebarTag(page: Page, name: string) {
     return page.locator(`[data-testid="sidebar-tag"][data-name="${name}"]`);
   }
@@ -397,180 +429,182 @@ test.describe("Annotations : tags et dossiers", () => {
     return page.locator(`[data-testid="sidebar-folder"][data-name="${name}"]`);
   }
 
-  test("créer un tag, l'appliquer par clic droit, le retrouver via la barre latérale et via tag:", async ({ page }) => {
+  test("create a tag, apply it with a right click, find it through the sidebar and through tag:", async ({ page }) => {
     await gotoApp(page);
     await expect(page.getByTestId("sidebar-tags")).toBeVisible();
 
     await page.getByTestId("new-tag").click();
-    await page.getByTestId("tag-name-input").fill("Relecture");
+    await page.getByTestId("tag-name-input").fill("Proofread");
     await page.getByTestId("tag-form").getByTestId("color-teal").click();
     await page.getByTestId("tag-name-input").press("Enter");
-    await expect(sidebarTag(page, "Relecture")).toContainText("0");
+    await expect(sidebarTag(page, "Proofread")).toContainText("0");
 
     const subject = (await rows(page).nth(2).locator(".row-subject").innerText()).trim();
     await rows(page).nth(2).click({ button: "right" });
     const menu = page.getByTestId("context-menu");
     await menu.getByRole("menuitem", { name: "Tags" }).click();
-    await menu.getByRole("menuitemcheckbox", { name: "Relecture" }).click();
-    await expect(menu.getByRole("menuitemcheckbox", { name: "Relecture" })).toHaveAttribute("aria-checked", "true");
-    // Échap ferme d'abord le sous-menu, puis le menu (comme un menu natif)
+    await menu.getByRole("menuitemcheckbox", { name: "Proofread" }).click();
+    await expect(menu.getByRole("menuitemcheckbox", { name: "Proofread" })).toHaveAttribute("aria-checked", "true");
+    // Esc first closes the submenu, then the menu (like a native menu)
     await page.keyboard.press("Escape");
-    await expect(menu.getByRole("menuitemcheckbox", { name: "Relecture" })).toHaveCount(0);
+    await expect(menu.getByRole("menuitemcheckbox", { name: "Proofread" })).toHaveCount(0);
     await page.keyboard.press("Escape");
     await expect(menu).toHaveCount(0);
-    await expect(rows(page).nth(2).getByTestId("row-tags")).toHaveAttribute("title", /Relecture/);
-    await expect(sidebarTag(page, "Relecture")).toContainText("1");
+    await expect(rows(page).nth(2).getByTestId("row-tags")).toHaveAttribute("title", /Proofread/);
+    await expect(sidebarTag(page, "Proofread")).toContainText("1");
 
-    await sidebarTag(page, "Relecture").click();
-    await expect(page.getByTestId("search-input")).toHaveValue('tag:"Relecture"');
-    await expect(page.getByTestId("result-count")).toHaveText("1 résultat");
+    await sidebarTag(page, "Proofread").click();
+    await expect(page.getByTestId("search-input")).toHaveValue('tag:"Proofread"');
+    await expect(page.getByTestId("result-count")).toHaveText("1 result");
     await expect(rows(page).first().locator(".row-subject")).toHaveText(subject);
 
-    await search(page, "tag:relecture");
-    await expect(page.getByTestId("result-count")).toHaveText("1 résultat");
-    await search(page, "-tag:relecture");
-    await expect(page.getByTestId("result-count")).toHaveText(`${TOTAL - 1} résultats`);
+    await search(page, "tag:proofread");
+    await expect(page.getByTestId("result-count")).toHaveText("1 result");
+    await search(page, "-tag:proofread");
+    await expect(page.getByTestId("result-count")).toHaveText(`${TOTAL - 1} results`);
   });
 
-  test("créer un dossier depuis une recherche, puis y glisser un message", async ({ page }) => {
+  test("create a folder from a search, then drag a message into it", async ({ page }) => {
     await gotoApp(page);
-    await search(page, "label:Factures");
-    await expect(page.getByTestId("result-count")).toHaveText("5 résultats");
+    await search(page, "label:Invoices");
+    await expect(page.getByTestId("result-count")).toHaveText("5 results");
 
     await page.getByTestId("save-to-folder").click();
-    await page.getByRole("menuitem", { name: "Nouveau dossier…" }).click();
+    await page.getByRole("menuitem", { name: "New folder…" }).click();
     const dialog = page.getByTestId("name-dialog");
-    // requête d'un seul terme : son libellé est proposé comme nom
-    await expect(dialog.getByTestId("name-input")).toHaveValue("Factures");
-    await expect(dialog).toContainText("Les 5 résultats");
-    await dialog.getByTestId("name-input").fill("Comptabilité");
+    // single-term query: its label is suggested as the name
+    await expect(dialog.getByTestId("name-input")).toHaveValue("Invoices");
+    await expect(dialog).toContainText("All 5 results");
+    await dialog.getByTestId("name-input").fill("Accounting");
     await dialog.getByTestId("name-submit").click();
     await expect(dialog).toHaveCount(0);
-    await expect(sidebarFolder(page, "Comptabilité")).toContainText("5");
+    await expect(sidebarFolder(page, "Accounting")).toContainText("5");
 
-    // glisser-déposer (pointer events) d'un message hors du dossier
-    await search(page, "from:léa annecy has:attachment");
-    await expect(page.getByTestId("result-count")).toHaveText("1 résultat");
+    // drag and drop (pointer events) of a message from outside the folder
+    await search(page, "from:sophie cornwall has:attachment");
+    await expect(page.getByTestId("result-count")).toHaveText("1 result");
     const row = rows(page).first();
     const from = await row.boundingBox();
-    const to = await sidebarFolder(page, "Comptabilité").boundingBox();
-    if (!from || !to) throw new Error("positions attendues");
+    const to = await sidebarFolder(page, "Accounting").boundingBox();
+    if (!from || !to) throw new Error("positions expected");
     await page.mouse.move(from.x + 80, from.y + 20);
     await page.mouse.down();
     await page.mouse.move(from.x + 60, from.y + 30, { steps: 3 });
     await page.mouse.move(to.x + 40, to.y + to.height / 2, { steps: 8 });
     await expect(page.getByTestId("drag-ghost")).toHaveText("1 message");
-    await expect(sidebarFolder(page, "Comptabilité").locator("xpath=..")).toHaveClass(/is-drop-target/);
+    await expect(sidebarFolder(page, "Accounting").locator("xpath=..")).toHaveClass(/is-drop-target/);
     await page.mouse.up();
     await expect(page.getByTestId("drag-ghost")).toHaveCount(0);
-    await expect(page.getByTestId("toast").filter({ hasText: "1 message ajouté à « Comptabilité »" })).toBeVisible();
-    await expect(sidebarFolder(page, "Comptabilité")).toContainText("6");
+    await expect(page.getByTestId("toast").filter({ hasText: "1 message added to “Accounting”" })).toBeVisible();
+    await expect(sidebarFolder(page, "Accounting")).toContainText("6");
 
-    await sidebarFolder(page, "Comptabilité").click();
-    await expect(page.getByTestId("search-input")).toHaveValue('folder:"Comptabilité"');
-    await expect(page.getByTestId("result-count")).toHaveText("6 résultats");
+    await sidebarFolder(page, "Accounting").click();
+    await expect(page.getByTestId("search-input")).toHaveValue('folder:"Accounting"');
+    await expect(page.getByTestId("result-count")).toHaveText("6 results");
   });
 
-  test("renommer un dossier et supprimer un tag (avec confirmation)", async ({ page }) => {
+  test("rename a folder and delete a tag (with confirmation)", async ({ page }) => {
     await gotoApp(page);
-    await sidebarFolder(page, "Voyages").click();
-    await expect(page.getByTestId("result-count")).toHaveText("4 résultats");
+    await sidebarFolder(page, "Trips").click();
+    await expect(page.getByTestId("result-count")).toHaveText("4 results");
 
-    await sidebarFolder(page, "Voyages").click({ button: "right" });
-    await page.getByTestId("context-menu").getByRole("menuitem", { name: "Renommer" }).click();
+    await sidebarFolder(page, "Trips").click({ button: "right" });
+    await page.getByTestId("context-menu").getByRole("menuitem", { name: "Rename" }).click();
     const input = page.getByTestId("folder-name-input");
-    await expect(input).toHaveValue("Voyages");
-    await input.fill("Vacances");
+    await expect(input).toHaveValue("Trips");
+    await input.fill("Holidays");
     await input.press("Enter");
-    await expect(sidebarFolder(page, "Vacances")).toBeVisible();
-    await expect(sidebarFolder(page, "Voyages")).toHaveCount(0);
-    await expect(page.getByTestId("search-input")).toHaveValue('folder:"Vacances"');
-    await expect(page.getByTestId("result-count")).toHaveText("4 résultats");
+    await expect(sidebarFolder(page, "Holidays")).toBeVisible();
+    await expect(sidebarFolder(page, "Trips")).toHaveCount(0);
+    await expect(page.getByTestId("search-input")).toHaveValue('folder:"Holidays"');
+    await expect(page.getByTestId("result-count")).toHaveText("4 results");
 
     await sidebarTag(page, "Client Atlas").click({ button: "right" });
-    await page.getByTestId("context-menu").getByRole("menuitem", { name: "Supprimer…" }).click();
+    await page.getByTestId("context-menu").getByRole("menuitem", { name: "Delete…" }).click();
     const confirm = page.getByTestId("confirm-dialog");
-    await expect(confirm).toContainText("Supprimer le tag « Client Atlas » ?");
-    await confirm.getByRole("button", { name: "Annuler" }).click();
+    await expect(confirm).toContainText("Delete tag “Client Atlas”?");
+    await confirm.getByRole("button", { name: "Cancel" }).click();
     await expect(sidebarTag(page, "Client Atlas")).toBeVisible();
 
     await sidebarTag(page, "Client Atlas").click({ button: "right" });
-    await page.getByTestId("context-menu").getByRole("menuitem", { name: "Supprimer…" }).click();
+    await page.getByTestId("context-menu").getByRole("menuitem", { name: "Delete…" }).click();
     await confirm.getByTestId("confirm-delete").click();
     await expect(sidebarTag(page, "Client Atlas")).toHaveCount(0);
-    await expect(page.getByTestId("toast").filter({ hasText: "Tag « Client Atlas » supprimé" })).toBeVisible();
+    await expect(page.getByTestId("toast").filter({ hasText: "Tag “Client Atlas” deleted" })).toBeVisible();
   });
 
-  test("sélection multiple, menu contextuel au clavier ; Échap ferme le menu sans fermer le message", async ({ page }) => {
+  test("multiple selection, keyboard context menu; Esc closes the menu without closing the message", async ({ page }) => {
     await gotoApp(page);
     await rows(page).nth(0).click();
     await expect(page.getByTestId("message-view")).toBeVisible();
     await rows(page).nth(3).click({ modifiers: ["Shift"] });
-    await expect(page.getByTestId("selection-count")).toHaveText("4 sélectionnés");
+    await expect(page.getByTestId("selection-count")).toHaveText("4 selected");
 
     await rows(page).nth(1).click({ button: "right" });
-    const menu = page.getByRole("menu", { name: "Actions pour 4 messages" });
+    const menu = page.getByRole("menu", { name: "Actions for 4 messages" });
     await expect(menu).toBeFocused();
     await page.keyboard.press("ArrowDown");
     await page.keyboard.press("ArrowRight");
-    await expect(page.getByRole("menuitem", { name: "Nouveau tag…" })).toBeVisible();
+    await expect(page.getByRole("menuitem", { name: "New tag…" })).toBeVisible();
     await page.keyboard.press("Escape");
-    await expect(page.getByRole("menuitem", { name: "Nouveau tag…" })).toHaveCount(0);
+    await expect(page.getByRole("menuitem", { name: "New tag…" })).toHaveCount(0);
     await page.keyboard.press("Escape");
     await expect(page.getByTestId("context-menu")).toHaveCount(0);
     await expect(page.getByTestId("message-view")).toBeVisible();
-    await expect(page.getByTestId("selection-count")).toHaveText("4 sélectionnés");
+    await expect(page.getByTestId("selection-count")).toHaveText("4 selected");
 
     await page.keyboard.press("Escape");
     await expect(page.getByTestId("selection-count")).toHaveCount(0);
     await expect(page.getByTestId("message-view")).toBeVisible();
   });
 
-  test("vue d'un tag : nom de dossier proposé accepté, retrait du tag au clavier (Maj+F10)", async ({ page }) => {
+  test("tag view: suggested folder name accepted, tag removed from the keyboard (Shift+F10)", async ({ page }) => {
     await gotoApp(page);
-    await sidebarTag(page, "À traiter").click();
-    await expect(page.getByTestId("search-input")).toHaveValue('tag:"À traiter"');
+    await sidebarTag(page, "To review").click();
+    await expect(page.getByTestId("search-input")).toHaveValue('tag:"To review"');
     const count = await rows(page).count();
     expect(count).toBeGreaterThan(1);
-    await expect(page.getByTestId("result-count")).toHaveText(`${count} résultats`);
+    await expect(page.getByTestId("result-count")).toHaveText(`${count} results`);
 
     await page.getByTestId("save-to-folder").click();
-    await page.getByRole("menuitem", { name: "Nouveau dossier…" }).click();
+    await page.getByRole("menuitem", { name: "New folder…" }).click();
     const dialog = page.getByTestId("name-dialog");
-    await expect(dialog.getByTestId("name-input")).toHaveValue("À traiter");
+    await expect(dialog.getByTestId("name-input")).toHaveValue("To review");
     await dialog.getByTestId("name-submit").click();
     await expect(dialog).toHaveCount(0);
-    await expect(sidebarFolder(page, "À traiter")).toContainText(String(count));
+    await expect(sidebarFolder(page, "To review")).toContainText(String(count));
 
-    // clavier seul : sélection, menu contextuel de la ligne, retrait du tag
+    // keyboard only: selection, row context menu, tag removal
     const list = page.getByTestId("message-list");
     await list.focus();
     await page.keyboard.press("j");
     const first = await rows(page).first().getAttribute("data-id");
     await page.keyboard.press("Shift+F10");
-    const menu = page.getByRole("menu", { name: "Actions pour 1 message" });
+    const menu = page.getByRole("menu", { name: "Actions for 1 message" });
     await expect(menu).toBeVisible();
     await expect(menu).toBeFocused();
-    await page.keyboard.press("ArrowDown"); // « Tags »
+    await page.keyboard.press("ArrowDown"); // "Tags"
     await page.keyboard.press("ArrowRight");
-    await expect(page.getByRole("menuitemcheckbox", { name: "À traiter" })).toBeFocused();
+    await expect(page.getByRole("menuitemcheckbox", { name: "Client Atlas" })).toBeFocused();
+    await page.keyboard.press("ArrowDown");
+    await expect(page.getByRole("menuitemcheckbox", { name: "To review" })).toBeFocused();
     await page.keyboard.press("Enter");
     await page.keyboard.press("Escape");
     await page.keyboard.press("Escape");
     await expect(page.getByTestId("context-menu")).toHaveCount(0);
     await expect(list).toBeFocused();
-    // la ligne retirée quitte la vue, le compteur suit celui de la barre latérale
-    await expect(page.getByTestId("result-count")).toHaveText(`${count - 1} résultats`);
+    // the removed row leaves the view, the counter follows the sidebar one
+    await expect(page.getByTestId("result-count")).toHaveText(`${count - 1} results`);
     await expect(page.locator(`[data-testid="message-row"][data-id="${first}"]`)).toHaveCount(0);
-    await expect(sidebarTag(page, "À traiter")).toContainText(String(count - 1));
+    await expect(sidebarTag(page, "To review")).toContainText(String(count - 1));
   });
 
-  test("dialogue « Nouveau tag » : Tab reste dans le dialogue, Échap le ferme", async ({ page }) => {
+  test("\"New tag\" dialog: Tab stays inside the dialog, Esc closes it", async ({ page }) => {
     await gotoApp(page);
     await rows(page).nth(1).click({ button: "right" });
     const menu = page.getByTestId("context-menu");
     await menu.getByRole("menuitem", { name: "Tags" }).click();
-    await menu.getByRole("menuitem", { name: "Nouveau tag…" }).click();
+    await menu.getByRole("menuitem", { name: "New tag…" }).click();
     const dialog = page.getByTestId("name-dialog");
     await expect(dialog.getByTestId("name-input")).toBeFocused();
     await page.keyboard.type("X");
@@ -584,15 +618,15 @@ test.describe("Annotations : tags et dossiers", () => {
     await expect(dialog).toHaveCount(0);
   });
 
-  test("copier une adresse depuis le volet de lecture", async ({ page, context }) => {
+  test("copy an address from the reading pane", async ({ page, context }) => {
     await context.grantPermissions(["clipboard-read", "clipboard-write"]);
     await gotoApp(page);
-    await search(page, "from:léa annecy has:attachment");
+    await search(page, "from:sophie cornwall has:attachment");
     await rows(page).first().click();
     const from = page.getByTestId("field-from");
     await from.locator(".addr").first().hover();
-    await from.getByRole("button", { name: "Copier l'adresse lea.dubois@gmail.com" }).click();
-    await expect(page.getByTestId("toast").filter({ hasText: "Adresse copiée" })).toContainText("lea.dubois@gmail.com");
-    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("lea.dubois@gmail.com");
+    await from.getByRole("button", { name: "Copy address sophie.laurent@gmail.com" }).click();
+    await expect(page.getByTestId("toast").filter({ hasText: "Address copied" })).toContainText("sophie.laurent@gmail.com");
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("sophie.laurent@gmail.com");
   });
 });

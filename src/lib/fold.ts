@@ -1,4 +1,4 @@
-// Pliage casse + accents, aligné sur le tokenizer `text` du backend (LowerCaser + AsciiFolding).
+// Case + accent folding, aligned with the backend `text` tokenizer (LowerCaser + AsciiFolding).
 
 const SPECIAL: Record<string, string> = {
   œ: "oe",
@@ -15,7 +15,7 @@ function foldChar(ch: string): string {
   return SPECIAL[lower] ?? lower.replace(/\p{M}+/gu, "");
 }
 
-/** Minuscules, sans accents (« Réunion » → « reunion »). */
+/** Lowercase, without accents ("Résumé" → "resume"). */
 export function fold(s: string): string {
   let out = "";
   for (const ch of s) out += foldChar(ch);
@@ -23,8 +23,8 @@ export function fold(s: string): string {
 }
 
 /**
- * Comme `fold`, avec `map[i]` = index (UTF-16) dans la chaîne d'origine du caractère plié `i`.
- * `map[folded.length]` vaut `s.length` (sentinelle de fin).
+  * Like `fold`, with `map[i]` = index (UTF-16) in the original string of folded character `i`.
+  * `map[folded.length]` is `s.length` (end sentinel).
  */
 export function foldWithMap(s: string): { folded: string; map: number[] } {
   let folded = "";

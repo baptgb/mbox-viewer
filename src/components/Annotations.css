@@ -1,6 +1,6 @@
-/* Couche d'annotations : tags (pastilles façon Finder), dossiers, dialogues, sélecteur, glisser. */
+/* Annotations layer: tags (Finder-style dots), folders, dialogs, picker, dragging. */
 
-/* Pastilles de tags d'une ligne : petits disques qui se chevauchent. */
+/* Tag dots on a row: small overlapping discs. */
 .tag-dots {
   display: inline-flex;
   align-items: center;
@@ -30,7 +30,7 @@
   color: var(--text-3);
 }
 
-/* Grille des 16 couleurs */
+/* Grid of the 16 colors */
 .color-grid {
   display: grid;
   grid-template-columns: repeat(8, 20px);
@@ -53,7 +53,7 @@
   outline-offset: 3px;
 }
 
-/* Bouton « Copier » révélé au survol d'une adresse */
+/* "Copy" button revealed when hovering an address */
 .copy-host {
   position: relative;
 }
@@ -64,7 +64,7 @@
   place-items: center;
   width: 20px;
   height: 18px;
-  /* aucune place réservée : le bouton se superpose au texte suivant quand il apparaît */
+  /* no space reserved: the button overlays the following text when it appears */
   margin: 0 -22px 0 2px;
   padding: 0;
   border: 0;
@@ -83,7 +83,7 @@
   color: var(--text);
 }
 
-/* Dialogues */
+/* Dialogs */
 .dlg-backdrop {
   position: fixed;
   inset: 0;
@@ -161,7 +161,7 @@
   }
 }
 
-/* Sélecteur de tags */
+/* Tag picker */
 .picker {
   position: fixed;
   z-index: 65;
@@ -230,7 +230,7 @@
   font-size: var(--fs-s);
 }
 
-/* Glisser-déposer */
+/* Drag and drop */
 body.is-dragging,
 body.is-dragging * {
   cursor: grabbing !important;

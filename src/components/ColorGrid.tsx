@@ -10,7 +10,7 @@ export function colorName(index: number): string {
   return t(`color.${key}` as MessageKey);
 }
 
-/** Grille des 16 couleurs de tag (groupe de boutons radio, flèches pour naviguer). */
+/** Grid of the 16 tag colors (radio button group, arrow keys to navigate). */
 export function ColorGrid({ value, onChange, label }: { value: number; onChange(index: number): void; label: string }) {
   const ref = useRef<HTMLDivElement>(null);
   const focusAt = (i: number) => {

@@ -47,7 +47,7 @@
   font-size: var(--fs-s);
 }
 
-/* Pile d'enveloppes : la seule illustration de l'app. */
+/* Stack of envelopes: the only illustration in the app. */
 .welcome-art {
   position: relative;
   width: 92px;

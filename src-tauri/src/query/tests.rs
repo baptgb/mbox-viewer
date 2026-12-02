@@ -1,8 +1,8 @@
-//! Tests du parseur de requêtes (table-driven + fuzz léger).
+//! Tests of the query parser (table-driven + light fuzzing).
 
 use super::*;
 
-/// 2024-06-15T12:00:00Z, fuseau UTC+2.
+/// 2024-06-15T12:00:00Z, UTC+2 time zone.
 const CTX: ParseContext = ParseContext {
     now: 1_718_452_800,
     zone: DateZone::Fixed(7200),
@@ -12,18 +12,18 @@ fn q(input: &str) -> Query {
     parse_with(input, &CTX)
 }
 
-/// (entrée, AST attendu en forme lisible, avertissement attendu ?)
+/// (input, expected AST in readable form, warning expected?)
 const CASES: &[(&str, &str, bool)] = &[
-    // --- vide / texte libre ---
+    // --- empty / free text ---
     ("", "ALL", false),
     ("   \t ", "ALL", false),
     ("foo", "any:foo", false),
     ("Foo BAR", "(and any:foo any:bar)", false),
-    ("Réunion", "any:réunion", false),
-    ("ÉTÉ", "any:été", false),
+    ("Résumé", "any:résumé", false),
+    ("CAFÉ", "any:café", false),
     ("\"Hello World\"", "any:\"Hello World\"", false),
-    ("“réunion budget”", "any:\"réunion budget\"", false),
-    ("« réunion »", "any:\"réunion\"", false),
+    ("“résumé budget”", "any:\"résumé budget\"", false),
+    ("« résumé »", "any:\"résumé\"", false),
     ("„Grüße“", "any:\"Grüße\"", false),
     ("\"\"", "ALL", false),
     ("rapp*", "any:rapp*", false),
@@ -37,7 +37,7 @@ const CASES: &[(&str, &str, bool)] = &[
     ),
     ("foo:bar", "any:foo:bar", true),
     ("12:30", "any:12:30", false),
-    // --- opérateurs texte ---
+    // --- text operators ---
     ("from:alice", "from:alice", false),
     ("FROM:Alice", "from:alice", false),
     ("from: alice", "from:alice", false),
@@ -56,7 +56,7 @@ const CASES: &[(&str, &str, bool)] = &[
     ("from:-x", "from:-x", false),
     ("subject:OR", "subject:or", false),
     ("from:a:b", "from:a:b", false),
-    // --- groupes de valeurs ---
+    // --- value groups ---
     ("from:(alice bob)", "(and from:alice from:bob)", false),
     ("from:(alice OR bob)", "(or from:alice from:bob)", false),
     ("from:{alice bob}", "(or from:alice from:bob)", false),
@@ -102,7 +102,7 @@ const CASES: &[(&str, &str, bool)] = &[
     ("in:anywhere foo", "any:foo", false),
     ("in:Clients", "label:Clients", false),
     ("thread:AbC123", "thread:AbC123", false),
-    // --- dates absolues (fuseau +02:00) ---
+    // --- absolute dates (+02:00 time zone) ---
     ("after:2024/01/01", "date>=2023-12-31T22:00:00Z", false),
     ("after:2024-01-01", "date>=2023-12-31T22:00:00Z", false),
     ("before:15/03/2024", "date<2024-03-14T22:00:00Z", false),
@@ -120,9 +120,9 @@ const CASES: &[(&str, &str, bool)] = &[
     ),
     ("after:2024/02/30", "ALL", true),
     ("after:2024/13", "ALL", true),
-    ("before:hier", "ALL", true),
+    ("before:yesterday", "ALL", true),
     ("before:24", "ALL", true),
-    // --- dates relatives (now = 2024-06-15T12:00:00Z) ---
+    // --- relative dates (now = 2024-06-15T12:00:00Z) ---
     ("older_than:3d", "date<2024-06-12T12:00:00Z", false),
     ("newer_than:2w", "date>=2024-06-01T12:00:00Z", false),
     ("older_than:6m", "date<2023-12-18T12:00:00Z", false),
@@ -131,7 +131,7 @@ const CASES: &[(&str, &str, bool)] = &[
     ("older_than:3x", "ALL", true),
     ("older_than:d", "ALL", true),
     ("newer_than:99999999999999999999d", "ALL", true),
-    // --- tailles ---
+    // --- sizes ---
     ("larger:10M", "size>10485760", false),
     ("smaller:500K", "size<512000", false),
     ("larger:1G", "size>1073741824", false),
@@ -142,7 +142,7 @@ const CASES: &[(&str, &str, bool)] = &[
     ("larger:abc", "ALL", true),
     ("larger:10T", "ALL", true),
     ("larger:99999999999999999999G", "ALL", true),
-    // --- booléens, priorités ---
+    // --- booleans, precedence ---
     ("a OR b", "(or any:a any:b)", false),
     ("a | b", "(or any:a any:b)", false),
     ("a|b", "(or any:a any:b)", false),
@@ -163,7 +163,7 @@ const CASES: &[(&str, &str, bool)] = &[
     ("{a OR b}", "(or any:a any:b)", false),
     ("{(a b) c}", "(or (and any:a any:b) any:c)", false),
     ("from:alice OR from:bob", "(or from:alice from:bob)", false),
-    // --- négation ---
+    // --- negation ---
     ("-foo", "(and ALL (not any:foo))", false),
     ("foo -bar", "(and any:foo (not any:bar))", false),
     ("--foo", "any:foo", false),
@@ -182,7 +182,7 @@ const CASES: &[(&str, &str, bool)] = &[
     ),
     ("-", "ALL", false),
     ("a - b", "(and any:a any:b)", false),
-    // --- combinaisons réalistes ---
+    // --- realistic combinations ---
     (
         "from:alice subject:\"q3 report\" has:attachment after:2024",
         "(and from:alice subject:\"q3 report\" has:attachment date>=2023-12-31T22:00:00Z)",
@@ -193,7 +193,7 @@ const CASES: &[(&str, &str, bool)] = &[
         "(and from:alice (or label:Unread label:Non lus) size>1048576)",
         false,
     ),
-    // --- cas tordus ---
+    // --- tricky cases ---
     ("from:", "ALL", true),
     ("from: OR x", "any:x", true),
     (":", "ALL", true),
@@ -208,18 +208,18 @@ const CASES: &[(&str, &str, bool)] = &[
     ("a OR", "any:a", true),
     ("OR", "ALL", true),
     ("a OR OR b", "(or any:a any:b)", false),
-    ("🎉 fête", "any:fête", true),
+    ("🎉 café", "any:café", true),
     ("*", "ALL", true),
     ("”»", "ALL", false),
-    // --- annotations (tags, dossiers virtuels) : valeur non pliée ---
+    // --- annotations (tags, virtual folders): value not folded ---
     ("tag:Urgent", "tag:Urgent", false),
     ("TAG:Urgent", "tag:Urgent", false),
     ("tag:\"Client Atlas\"", "tag:\"Client Atlas\"", false),
     ("-tag:x", "(and ALL (not tag:x))", false),
     ("foo -tag:x", "(and any:foo (not tag:x))", false),
     (
-        "folder:\"Factures 2026\" from:alice",
-        "(and folder:\"Factures 2026\" from:alice)",
+        "folder:\"Invoices 2026\" from:alice",
+        "(and folder:\"Invoices 2026\" from:alice)",
         false,
     ),
     ("folder:x has:attachment", "(and folder:x has:attachment)", false),
@@ -236,18 +236,18 @@ fn table_driven_cases() {
         let query = q(input);
         let got = query.root.to_string();
         if got != *expected {
-            failures.push(format!("{input:?}: attendu {expected}, obtenu {got}"));
+            failures.push(format!("{input:?}: expected {expected}, got {got}"));
         }
         if query.warnings.is_empty() == *expect_warning {
             failures.push(format!(
-                "{input:?}: avertissement attendu = {expect_warning}, obtenu {:?}",
+                "{input:?}: warning expected = {expect_warning}, got {:?}",
                 query.warnings
             ));
         }
     }
     assert!(
         failures.is_empty(),
-        "{} échec(s) :\n{}",
+        "{} failure(s):\n{}",
         failures.len(),
         failures.join("\n")
     );
@@ -365,14 +365,14 @@ fn highlight_terms_are_positive_text_terms_in_order() {
     for (input, expected) in cases {
         let got = q(input).highlight_terms;
         let expected: Vec<String> = expected.iter().map(|s| s.to_string()).collect();
-        assert_eq!(got, expected, "highlight_terms de {input:?}");
+        assert_eq!(got, expected, "highlight_terms of {input:?}");
     }
 }
 
 #[test]
-fn warnings_are_french_and_specific() {
-    let w = q("before:hier").warnings;
-    assert_eq!(w, vec!["Date invalide pour before: : \"hier\"".to_string()]);
+fn warnings_are_english_and_specific() {
+    let w = q("before:yesterday").warnings;
+    assert_eq!(w, vec!["Invalid date for before: \"yesterday\"".to_string()]);
     let w = q("foo:bar").warnings.join(" | ");
     assert!(w.contains("foo:"), "{w}");
     let w = q("from:").warnings.join(" | ");
@@ -380,11 +380,12 @@ fn warnings_are_french_and_specific() {
     let w = q("larger:abc").warnings.join(" | ");
     assert!(w.contains("larger:") && w.contains("abc"), "{w}");
     let w = q("\"abc").warnings.join(" | ");
-    assert!(w.to_lowercase().contains("guillemets"), "{w}");
+    assert!(w.to_lowercase().contains("quotation marks"), "{w}");
     let w = q("(abc").warnings.join(" | ");
-    assert!(w.to_lowercase().contains("parenthèse"), "{w}");
-    // Les avertissements identiques ne sont pas répétés.
-    assert_eq!(q("foo:a foo:b foo:c").warnings.len(), 3);
+    assert!(w.to_lowercase().contains("parenthesis"), "{w}");
+    // Identical warnings are not repeated.
+    assert_eq!(q("foo:a bar:b baz:c").warnings.len(), 3);
+    assert_eq!(q("foo:a foo:b").warnings.len(), 1);
     assert_eq!(q("x:a x:a").warnings.len(), 1);
 }
 
@@ -419,7 +420,7 @@ fn deep_nesting_and_long_inputs_do_not_overflow() {
     assert!(q(&many_warnings).warnings.len() <= MAX_WARNINGS);
 }
 
-/// Générateur pseudo-aléatoire déterministe (xorshift64*), sans dépendance.
+/// Deterministic pseudo-random generator (xorshift64*), without dependency.
 struct Rng(u64);
 
 impl Rng {
@@ -440,7 +441,7 @@ impl Rng {
 const FUZZ_TOKENS: &[&str] = &[
     "a",
     "Foo",
-    "réunion",
+    "résumé",
     "🎉",
     "OR",
     "or",
@@ -519,30 +520,30 @@ fn assert_invariants(node: &Node, top: bool) {
             assert!(children.len() >= 2, "{node}");
             for c in children {
                 if let (Node::And(_), Node::And(_)) | (Node::Or(_), Node::Or(_)) = (node, c) {
-                    panic!("non aplati : {node}");
+                    panic!("not flattened: {node}");
                 }
                 if matches!(node, Node::Or(_)) {
-                    assert!(!matches!(c, Node::Not(_)), "Not nu dans Or : {node}");
+                    assert!(!matches!(c, Node::Not(_)), "bare Not in Or: {node}");
                 }
                 assert_invariants(c, false);
             }
             if let Node::And(children) = node {
                 assert!(
                     children.iter().any(|c| !matches!(c, Node::Not(_))),
-                    "And sans clause positive : {node}"
+                    "And without a positive clause: {node}"
                 );
             }
         }
         Node::Not(inner) => {
-            assert!(!top, "Not nu à la racine : {node}");
-            assert!(!matches!(**inner, Node::Not(_)), "double négation : {node}");
+            assert!(!top, "bare Not at the root: {node}");
+            assert!(!matches!(**inner, Node::Not(_)), "double negation: {node}");
             assert_invariants(inner, false);
         }
         Node::Text { term, .. } => {
             let (Term::Word(s) | Term::Phrase(s) | Term::Prefix(s)) = term;
-            assert!(s.chars().any(char::is_alphanumeric), "terme vide : {node}");
+            assert!(s.chars().any(char::is_alphanumeric), "empty term: {node}");
             if let Term::Prefix(p) = term {
-                assert!(!p.ends_with('*'), "préfixe avec * : {node}");
+                assert!(!p.ends_with('*'), "prefix with *: {node}");
             }
         }
         _ => {}
@@ -567,9 +568,9 @@ fn fuzz_never_panics_and_keeps_invariants() {
         for t in &first.highlight_terms {
             assert!(!t.is_empty(), "{s:?} → {t:?}");
         }
-        // Déterminisme : deux analyses identiques donnent le même résultat.
+        // Determinism: two identical parses give the same result.
         assert_eq!(first, q(&s), "{s:?}");
-        // La forme lisible est toujours calculable.
+        // The readable form can always be computed.
         let _ = first.root.to_string();
     }
 }
@@ -588,11 +589,11 @@ fn tag_and_folder_nodes_keep_raw_value_and_are_not_highlighted() {
             Node::Not(Box::new(Node::Folder("Archive".into())))
         ])
     );
-    let query = q("tag:\"Client Atlas\" budget folder:Factures");
+    let query = q("tag:\"Client Atlas\" budget folder:Invoices");
     assert_eq!(query.highlight_terms, vec!["budget".to_string()]);
     assert!(query.warnings.is_empty());
     let empty = q("tag:\"\"");
-    assert_eq!(empty.warnings, vec!["Valeur manquante pour tag: (ignoré)".to_string()]);
+    assert_eq!(empty.warnings, vec!["Missing value for tag: (ignored)".to_string()]);
 }
 
 #[test]
@@ -612,46 +613,46 @@ fn local_context_parse_does_not_panic() {
 fn renaming_annotation_terms_rewrites_only_matching_operator_values() {
     use AnnotationOperator::{Folder, Tag};
     let rename = |q: &str, op, old: &str, new: &str| rename_annotation_term(q, op, old, new);
-    // Mot, phrase, négation, casse, parenthèses : seule la valeur change.
+    // Word, phrase, negation, case, parentheses: only the value changes.
     assert_eq!(
-        rename("-tag:Traité from:x", Tag, "traité", "Fait").as_deref(),
-        Some("-tag:\"Fait\" from:x")
+        rename("-tag:Processed from:x", Tag, "processed", "Done").as_deref(),
+        Some("-tag:\"Done\" from:x")
     );
     assert_eq!(
-        rename("(TAG:\"traité \" OR folder:Traité) subject:\"tag:Traité\"", Tag, "Traité", "À voir")
+        rename("(TAG:\"processed \" OR folder:Processed) subject:\"tag:Processed\"", Tag, "Processed", "To review")
             .as_deref(),
-        Some("(TAG:\"À voir\" OR folder:Traité) subject:\"tag:Traité\"")
+        Some("(TAG:\"To review\" OR folder:Processed) subject:\"tag:Processed\"")
     );
     assert_eq!(
-        rename("(tag:Traité)|tag:«Traité» tag:“Traité”", Tag, "Traité", "Fait").as_deref(),
-        Some("(tag:\"Fait\")|tag:\"Fait\" tag:\"Fait\"")
+        rename("(tag:Processed)|tag:«Processed» tag:“Processed”", Tag, "Processed", "Done").as_deref(),
+        Some("(tag:\"Done\")|tag:\"Done\" tag:\"Done\"")
     );
-    // Guillemets non fermés : la phrase court jusqu'à la fin (comme le lexer).
+    // Unclosed quotes: the phrase runs to the end (like the lexer).
     assert_eq!(
-        rename("from:a tag:\"Traité", Tag, "Traité", "Fait").as_deref(),
-        Some("from:a tag:\"Fait\"")
+        rename("from:a tag:\"Processed", Tag, "Processed", "Done").as_deref(),
+        Some("from:a tag:\"Done\"")
     );
     assert_eq!(
         rename("folder:Docs tag:Docs", Folder, "docs", "Documents 2026").as_deref(),
         Some("folder:\"Documents 2026\" tag:Docs")
     );
-    // Rien à réécrire : autre nom, valeur d'un autre opérateur, mot contenant `tag:`, valeur vide.
+    // Nothing to rewrite: other name, value of another operator, word containing `tag:`, empty value.
     for untouched in [
-        "tag:Traitement",
-        "from:tag:Traité",
-        "foo:tag:Traité",
-        "\"tag:Traité\"",
-        "tag: Traité",
+        "tag:Processing",
+        "from:tag:Processed",
+        "foo:tag:Processed",
+        "\"tag:Processed\"",
+        "tag: Processed",
         "tag:",
         "",
     ] {
-        assert_eq!(rename(untouched, Tag, "Traité", "Fait"), None, "{untouched}");
+        assert_eq!(rename(untouched, Tag, "Processed", "Done"), None, "{untouched}");
     }
-    // La requête réécrite désigne bien le nouveau nom.
-    let rewritten = rename("-tag:Traité", Tag, "Traité", "Fait").expect("rewritten");
-    assert_eq!(q(&rewritten).root.to_string(), "(and ALL (not tag:Fait))");
+    // The rewritten query does designate the new name.
+    let rewritten = rename("-tag:Processed", Tag, "Processed", "Done").expect("rewritten");
+    assert_eq!(q(&rewritten).root.to_string(), "(and ALL (not tag:Done))");
     assert_eq!(
-        rename("--tag:Traité", Tag, "Traité", "Fait").as_deref(),
-        Some("--tag:\"Fait\"")
+        rename("--tag:Processed", Tag, "Processed", "Done").as_deref(),
+        Some("--tag:\"Done\"")
     );
 }

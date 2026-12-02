@@ -1,53 +1,53 @@
-//! Demandes de nouvelle fenêtre émises par la webview (SEC-6).
+//! New-window requests emitted by the webview (SEC-6).
 //!
-//! Sous WebKit (macOS), l'iframe `sandbox` sans `allow-scripts` du volet de lecture n'exécute
-//! pas les écouteurs posés par le parent : un clic sur un lien (`target=_blank`, iframe
-//! `allow-popups`) devient une demande de nouvelle fenêtre adressée à la webview principale.
-//! Le gestionnaire `on_new_window` de la fenêtre principale ne crée jamais de fenêtre :
+//! Under WebKit (macOS), the reading pane's `sandbox` iframe without `allow-scripts` does not
+//! run the listeners set by the parent: a click on a link (`target=_blank`, `allow-popups`
+//! iframe) becomes a new-window request addressed to the main webview. The main window's
+//! `on_new_window` handler never creates a window:
 //!
-//! - `http`/`https` (hors origine de l'application) → navigateur système
-//!   (`tauri_plugin_opener::open_url`), puis refus ;
-//! - `mailto:` → événement [`EVENT_MAILTO_REQUESTED`] `{ address }` (adresse décodée, sans
-//!   paramètres `?subject=…`), puis refus ;
-//! - tout autre schéma, y compris l'origine de l'application (`tauri://localhost`,
-//!   `http(s)://tauri.localhost`, serveur de dev) → refus (journal `debug`).
+//! - `http`/`https` (outside the application origin) → system browser
+//!   (`tauri_plugin_opener::open_url`), then denied;
+//! - `mailto:` → [`EVENT_MAILTO_REQUESTED`] event `{ address }` (decoded address, without
+//!   `?subject=…` parameters), then denied;
+//! - any other scheme, including the application origin (`tauri://localhost`,
+//!   `http(s)://tauri.localhost`, dev server) → denied (`debug` log).
 
 use serde::Serialize;
 use tauri::{AppHandle, Runtime, Url};
 use tauri_plugin_opener::OpenerExt;
 
-/// Événement `mailto-requested` (payload [`MailtoRequested`]).
+/// `mailto-requested` event (payload [`MailtoRequested`]).
 pub const EVENT_MAILTO_REQUESTED: &str = "mailto-requested";
 
-/// Longueur maximale (octets) d'une adresse `mailto:` transmise au frontend.
+/// Maximum length (bytes) of a `mailto:` address forwarded to the frontend.
 const MAX_MAILTO_BYTES: usize = 2048;
 
-/// Hôtes internes de Tauri (origine de l'application sous Windows, IPC, protocole d'assets).
+/// Tauri internal hosts (application origin on Windows, IPC, asset protocol).
 const APP_HOSTS: &[&str] = &["tauri.localhost", "ipc.localhost", "asset.localhost"];
 
-/// Payload de [`EVENT_MAILTO_REQUESTED`].
+/// Payload of [`EVENT_MAILTO_REQUESTED`].
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct MailtoRequested {
     pub address: String,
 }
 
-/// Suite à donner à une demande de nouvelle fenêtre (la fenêtre est toujours refusée).
+/// What to do with a new-window request (the window itself is always denied).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum NewWindowAction {
-    /// Ouvrir l'URL dans le navigateur système.
+    /// Open the URL in the system browser.
     OpenExternal(String),
-    /// Transmettre l'adresse au frontend (copie dans le presse-papiers).
+    /// Forward the address to the frontend (copied to the clipboard).
     Mailto(String),
-    /// Ignorer.
+    /// Ignore.
     Deny,
 }
 
-/// Classe une URL de nouvelle fenêtre. `app_origin` : origine supplémentaire à considérer
-/// comme interne (serveur de dev).
+/// Classifies a new-window URL. `app_origin`: additional origin to treat as internal (dev
+/// server).
 pub fn classify_new_window(url: &Url, app_origin: Option<&Url>) -> NewWindowAction {
     match url.scheme() {
         "http" | "https" => {
-            // Nom pleinement qualifié (`tauri.localhost.`) = même hôte.
+            // Fully qualified name (`tauri.localhost.`) = same host.
             let host = url
                 .host_str()
                 .unwrap_or_default()
@@ -67,10 +67,10 @@ pub fn classify_new_window(url: &Url, app_origin: Option<&Url>) -> NewWindowActi
     }
 }
 
-/// Adresse(s) d'une URL `mailto:` : partie avant `?`, `%XX` décodés, sans caractère de
-/// contrôle (Cc), de mise en forme invisible (Cf : contrôles bidirectionnels, largeur nulle,
-/// BOM) ni séparateur de ligne ou de paragraphe (U+2028/U+2029), sans espaces de bord.
-/// `None` si vide ou démesurée.
+/// Address(es) of a `mailto:` URL: the part before `?`, `%XX` decoded, without control
+/// characters (Cc), invisible formatting characters (Cf: bidirectional controls, zero width,
+/// BOM) or line/paragraph separators (U+2028/U+2029), with edge spaces trimmed. `None` if
+/// empty or oversized.
 pub fn mailto_address(url: &Url) -> Option<String> {
     if url.scheme() != "mailto" {
         return None;
@@ -88,22 +88,22 @@ pub fn mailto_address(url: &Url) -> Option<String> {
     (!address.is_empty() && address.len() <= MAX_MAILTO_BYTES).then(|| address.to_string())
 }
 
-/// Traite une demande de nouvelle fenêtre (voir le module) ; l'appelant la refuse ensuite.
+/// Handles a new-window request (see the module); the caller then denies it.
 pub fn handle_new_window<R: Runtime>(app: &AppHandle<R>, url: &Url, app_origin: Option<&Url>) {
     match classify_new_window(url, app_origin) {
         NewWindowAction::OpenExternal(target) => {
             if let Err(e) = app.opener().open_url(target, None::<&str>) {
-                log::warn!("ouverture du lien dans le navigateur impossible : {e}");
+                log::warn!("cannot open the link in the browser: {e}");
             }
         }
         NewWindowAction::Mailto(address) => {
             let payload = MailtoRequested { address };
             if let Err(e) = tauri::Emitter::emit(app, EVENT_MAILTO_REQUESTED, payload) {
-                log::warn!("émission de {EVENT_MAILTO_REQUESTED} impossible : {e}");
+                log::warn!("cannot emit {EVENT_MAILTO_REQUESTED}: {e}");
             }
         }
         NewWindowAction::Deny => {
-            log::debug!("nouvelle fenêtre refusée (schéma « {} »)", url.scheme());
+            log::debug!("new window denied (scheme \"{}\")", url.scheme());
         }
     }
 }
@@ -148,7 +148,7 @@ mod tests {
             classify_new_window(&url("http://localhost:1420/page"), Some(&dev)),
             NewWindowAction::Deny
         );
-        // Même hôte, autre port : ce n'est pas l'application.
+        // Same host, other port: this is not the application.
         assert!(matches!(
             classify_new_window(&url("http://localhost:8080/"), Some(&dev)),
             NewWindowAction::OpenExternal(_)
@@ -197,7 +197,7 @@ mod tests {
     #[test]
     fn mailto_gives_the_decoded_address_without_parameters() {
         assert_eq!(
-            classify("mailto:jean.dupont@example.fr?subject=Bonjour&body=x"),
+            classify("mailto:jean.dupont@example.fr?subject=Hello&body=x"),
             NewWindowAction::Mailto("jean.dupont@example.fr".to_string())
         );
         assert_eq!(
@@ -221,14 +221,14 @@ mod tests {
         assert_eq!(classify("mailto:%20%0A"), NewWindowAction::Deny);
         let long = format!("mailto:{}@x.fr", "a".repeat(MAX_MAILTO_BYTES));
         assert_eq!(classify(&long), NewWindowAction::Deny);
-        // Caractères de contrôle retirés (pas d'injection de lignes dans le toast).
+        // Control characters removed (no line injection into the toast).
         assert_eq!(
             classify("mailto:a%0D%0A@x.fr"),
             NewWindowAction::Mailto("a@x.fr".to_string())
         );
         assert_eq!(mailto_address(&url("https://x.fr/")), None);
-        // SEC2-2 : contrôles bidirectionnels, séparateurs de ligne/paragraphe et caractères de
-        // largeur nulle retirés (adresse affichée inversée, texte copié différent du texte vu).
+        // SEC2-2: bidirectional controls, line/paragraph separators and zero-width characters
+        // removed (address displayed reversed, copied text different from the visible text).
         assert_eq!(
             classify("mailto:%E2%80%AEmoc.live@nhoj"),
             NewWindowAction::Mailto("moc.live@nhoj".to_string())

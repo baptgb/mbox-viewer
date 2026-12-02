@@ -1,9 +1,9 @@
-// Implémentation mock de l'API (navigateur, tests vitest, E2E Playwright).
-// Deux mailboxes : « Tous les messages » (prête, ~45 messages) et « Projets 2019 », ouverte via
-// pickMboxFiles, dont l'indexation est simulée (~3 s d'événements indexing-progress).
+// Mock implementation of the API (browser, vitest tests, Playwright E2E).
+// Two mailboxes: "All mail" (ready, ~45 messages) and "Projects 2019", opened through
+// pickMboxFiles, whose indexing is simulated (~3 s of indexing-progress events).
 //
-// Contrôle depuis la console / Playwright : `window.__mboxMock.openFiles([...])`,
-// `window.__mboxMock.reset({ empty: true })`. Paramètre d'URL `?mock=empty` : démarrage sans mailbox.
+// Control from the console / Playwright: `window.__mboxMock.openFiles([...])`,
+// `window.__mboxMock.reset({ empty: true })`. URL parameter `?mock=empty`: start without any mailbox.
 
 import { safeFileName } from "../lib/attachments";
 import { fold } from "../lib/fold";
@@ -35,7 +35,7 @@ interface MockMailbox {
   info: MailboxInfo;
   messages: MockMessage[];
   timer: ReturnType<typeof setTimeout> | null;
-  /** Tags et dossiers virtuels (en mémoire, propres à la mailbox). */
+  /** Tags and virtual folders (in memory, specific to the mailbox). */
   ann: MockAnnotations;
 }
 
@@ -54,7 +54,7 @@ function appError(kind: AppError["kind"], message: string): AppError {
 }
 
 function mailboxId(path: string): string {
-  // FNV-1a 32 bits : identifiant stable par chemin (le backend utilise blake3).
+  // 32-bit FNV-1a: stable identifier per path (the backend uses blake3).
   let h = 0x811c9dc5;
   for (let i = 0; i < path.length; i++) {
     h ^= path.charCodeAt(i);
@@ -159,8 +159,8 @@ function startIndexing(mb: MockMailbox) {
 }
 
 /**
- * Réindexation d'une mailbox prête dont le fichier n'a pas changé (contrat `reindex_mailbox`) :
- * elle reste `ready` et consultable, `progress` renseigné jusqu'au remplacement de l'index.
+ * Reindexing of a ready mailbox whose file has not changed (`reindex_mailbox` contract):
+ * it stays `ready` and searchable, with `progress` set until the index is replaced.
  */
 function startReindex(mb: MockMailbox) {
   if (mb.timer) clearTimeout(mb.timer);
@@ -199,13 +199,13 @@ function startReindex(mb: MockMailbox) {
 
 function getMailbox(id: string): MockMailbox {
   const mb = mailboxes.get(id);
-  if (!mb) throw appError("mailbox_not_found", `Mailbox introuvable : ${id}`);
+  if (!mb) throw appError("mailbox_not_found", `mailbox not found: ${id}`);
   return mb;
 }
 
 function getMsg(mb: MockMailbox, id: number): MockMessage {
   const msg = mb.messages[id];
-  if (!msg) throw appError("message_not_found", `Message ${id} introuvable`);
+  if (!msg) throw appError("message_not_found", `message not found: ${id}`);
   return msg;
 }
 
@@ -223,7 +223,7 @@ function rawSource(m: MockMessage): string {
         ...(att.content_id ? [`Content-ID: ${att.content_id}`] : []),
         "Content-Transfer-Encoding: base64",
         "",
-        "(contenu binaire omis dans le mode démo)",
+        "(binary content omitted in demo mode)",
       );
     }
     parts.push("--mock--");
@@ -233,15 +233,15 @@ function rawSource(m: MockMessage): string {
   return parts.join("\r\n");
 }
 
-/** Exemples de la mailbox principale : deux tags et un dossier créé depuis une recherche. */
+/** Examples for the main mailbox: two tags and a folder created from a search. */
 function seedAnnotations(ann: MockAnnotations, messages: readonly MockMessage[]) {
-  const todo = ann.createTag("À traiter", 1);
+  const todo = ann.createTag("To review", 1);
   const atlas = ann.createTag("Client Atlas", 11);
   const ids = (pred: (labels: string[]) => boolean) => messages.filter((m) => pred(m.summary.labels)).map((m) => m.summary.id);
-  ann.setMessageTags(ids((l) => l.includes("Projets/Atlas")), [atlas], []);
-  ann.setMessageTags(ids((l) => l.includes("Unread") && !l.some((x) => x.startsWith("Catégorie"))), [todo], []);
-  const query = "subject:annecy";
-  const folder = ann.createFolder("Voyages", query);
+  ann.setMessageTags(ids((l) => l.includes("Projects/Atlas")), [atlas], []);
+  ann.setMessageTags(ids((l) => l.includes("Unread") && !l.some((x) => x.startsWith("Category"))), [todo], []);
+  const query = "subject:cornwall";
+  const folder = ann.createFolder("Trips", query);
   ann.addToFolder(folder, mockSearchIds(messages, query));
 }
 
@@ -258,7 +258,7 @@ function addMailbox(path: string, messages: MockMessage[], ready: boolean): Mock
   return mb;
 }
 
-/** Réinitialise l'état du mock (tests, E2E). */
+/** Resets the mock state (tests, E2E). */
 export function resetMock(options: { empty?: boolean } = {}) {
   for (const mb of mailboxes.values()) if (mb.timer) clearTimeout(mb.timer);
   mailboxes.clear();
@@ -280,13 +280,13 @@ function annotationsView(mb: MockMailbox): AnnotationsView {
 }
 
 /**
- * Mutation d'annotations. `needsIndex` : les assignations (tags/dossiers des messages) exigent une
- * mailbox prête (contrat : erreur `index` sinon) ; le CRUD des tags et dossiers reste possible.
+ * Annotation mutation. `needsIndex`: assignments (message tags/folders) require a ready mailbox
+ * (contract: `index` error otherwise); tag and folder CRUD remains possible.
  */
 function mutate(mailboxId: string, fn: (ann: MockAnnotations) => void, needsIndex = false): AnnotationsView {
   const mb = getMailbox(mailboxId);
   if (needsIndex && mb.info.status !== "ready") {
-    throw appError("index", `la mailbox « ${mb.info.name} » n'est pas prête (${mb.info.status})`);
+    throw appError("index", `index: mailbox "${mb.info.name}" is not ready (${mb.info.status})`);
   }
   fn(mb.ann);
   return annotationsView(mb);
@@ -294,8 +294,8 @@ function mutate(mailboxId: string, fn: (ann: MockAnnotations) => void, needsInde
 
 export const mockApi: Api = {
   async openMailbox(path) {
-    if (!/\.(mbox|mbx)$/i.test(path)) throw appError("io", `Format non pris en charge : ${path}`);
-    if (/introuvable|missing/i.test(path)) throw appError("io", `Fichier introuvable : ${path}`);
+    if (!/\.(mbox|mbx)$/i.test(path)) throw appError("io", `I/O: unsupported format: ${path}`);
+    if (/missing/i.test(path)) throw appError("io", `I/O: file not found: ${path}`);
     const existing = mailboxes.get(mailboxId(path));
     if (existing) return clone(existing.info);
     const messages = path === MAIN_MAILBOX_PATH ? buildMainMessages(Date.now()) : buildArchiveMessages(Date.now());
@@ -326,11 +326,11 @@ export const mockApi: Api = {
     mb.timer = null;
     const progress = mb.info.progress;
     if (progress) emitProgress({ ...progress, phase: "cancelled" });
-    // réindexation d'une mailbox prête : l'ancien index est conservé
+    // reindexing a ready mailbox: the previous index is kept
     mb.info =
       mb.info.status === "ready"
         ? { ...mb.info, progress: null }
-        : { ...mb.info, status: "error", status_message: "Indexation annulée", progress: null };
+        : { ...mb.info, status: "error", status_message: "Indexing cancelled", progress: null };
     emitUpdated(mb);
   },
 
@@ -371,14 +371,14 @@ export const mockApi: Api = {
   async saveAttachment(mailboxId, id, attachmentIndex) {
     const m = getMsg(getMailbox(mailboxId), id);
     const att = m.attachments[attachmentIndex];
-    if (!att) throw appError("attachment_not_found", `Pièce jointe ${attachmentIndex} introuvable`);
-    // le backend ouvre le dialogue « Enregistrer sous » (Téléchargements, nom assaini) et retourne le chemin écrit
-    return `/Users/camille/Downloads/${safeFileName(att.filename, `piece-jointe-${attachmentIndex + 1}`)}`;
+    if (!att) throw appError("attachment_not_found", `attachment not found: ${attachmentIndex}`);
+    // the backend opens the "Save As" dialog (Downloads, sanitized name) and returns the written path
+    return `/Users/emma/Downloads/${safeFileName(att.filename, `attachment-${attachmentIndex + 1}`)}`;
   },
 
   async openAttachment(mailboxId, id, attachmentIndex) {
     const m = getMsg(getMailbox(mailboxId), id);
-    if (!m.attachments[attachmentIndex]) throw appError("attachment_not_found", `Pièce jointe ${attachmentIndex} introuvable`);
+    if (!m.attachments[attachmentIndex]) throw appError("attachment_not_found", `attachment not found: ${attachmentIndex}`);
   },
 
   async suggestSenders(mailboxId, prefix): Promise<Suggestion[]> {
@@ -414,7 +414,7 @@ export const mockApi: Api = {
         await navigator.clipboard.writeText(text);
         return;
       } catch {
-        // permission refusée (document sans focus…) : repli ci-dessous
+        // permission denied (document without focus…): fallback below
       }
     }
     if (typeof document !== "undefined" && typeof document.execCommand === "function") {
@@ -429,7 +429,7 @@ export const mockApi: Api = {
       area.remove();
       if (ok) return;
     }
-    throw appError("other", "Impossible de copier dans le presse-papiers");
+    throw appError("other", "Could not copy to the clipboard");
   },
 
   async getAnnotations(mailboxId) {
@@ -478,7 +478,7 @@ export const mockApi: Api = {
   },
 
   async onMailtoRequested(): Promise<Unsubscribe> {
-    // Navigateur : HtmlBody intercepte lui-même les clics mailto: ; l'événement n'est jamais émis.
+    // Browser: HtmlBody intercepts mailto: clicks itself; the event is never emitted.
     return () => {};
   },
 
@@ -499,7 +499,7 @@ export const mockApi: Api = {
 
   async onDragHover(cb): Promise<Unsubscribe> {
     if (typeof window === "undefined") return () => {};
-    // compteur : dragenter/dragleave sont émis pour chaque élément survolé
+    // counter: dragenter/dragleave are emitted for every element hovered
     let depth = 0;
     const hasFiles = (e: DragEvent) => Array.from(e.dataTransfer?.types ?? []).includes("Files");
     const enter = (e: DragEvent) => {
@@ -527,13 +527,13 @@ export const mockApi: Api = {
   },
 
   async onDropFiles(cb): Promise<Unsubscribe> {
-    // Navigateur : pas de chemin réel, on fabrique un chemin à partir du nom du fichier déposé.
+    // Browser: no real path, so a path is built from the dropped file's name.
     if (typeof window === "undefined") return () => {};
     const over = (e: DragEvent) => e.preventDefault();
     const drop = (e: DragEvent) => {
       e.preventDefault();
       const files = Array.from(e.dataTransfer?.files ?? []);
-      if (files.length) cb(files.map((f) => `/Users/camille/Desktop/${f.name}`));
+      if (files.length) cb(files.map((f) => `/Users/emma/Desktop/${f.name}`));
     };
     window.addEventListener("dragover", over);
     window.addEventListener("drop", drop);
@@ -544,7 +544,7 @@ export const mockApi: Api = {
   },
 };
 
-/** Simule l'événement backend `open-files` (menu Fichier › Ouvrir, association .mbox). */
+/** Simulates the backend `open-files` event (File › Open menu, .mbox file association). */
 export function emitMockOpenFiles(paths: string[]) {
   for (const cb of listeners.openFiles) cb([...paths]);
 }

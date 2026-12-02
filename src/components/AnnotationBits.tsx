@@ -1,4 +1,4 @@
-// Petits éléments de la couche d'annotations : pastilles de tags, bouton « Copier », fantôme du glisser.
+// Small elements of the annotations layer: tag dots, "Copy" button, drag ghost.
 
 import type { MouseEvent } from "react";
 import type { TagInfo } from "../api";
@@ -9,7 +9,7 @@ import { useStore } from "../store";
 import { CopyIcon, MailboxIcon } from "./Icons";
 import "./Annotations.css";
 
-/** Pastilles de couleur des tags d'une ligne (3 au plus, puis « +n ») ; noms en infobulle. */
+/** Color dots of a row's tags (3 at most, then "+n"); names in the tooltip. */
 export function TagDots({ tagIds, tags, max = 3 }: { tagIds: readonly string[]; tags: ReadonlyMap<string, TagInfo>; max?: number }) {
   const list = tagIds.map((id) => tags.get(id)).filter((x): x is TagInfo => x !== undefined);
   if (list.length === 0) return null;
@@ -26,7 +26,7 @@ export function TagDots({ tagIds, tags, max = 3 }: { tagIds: readonly string[]; 
   );
 }
 
-/** Bouton « Copier » d'une adresse, révélé au survol de son conteneur (`.copy-host`). */
+/** "Copy" button of an address, revealed when hovering its container (`.copy-host`). */
 export function CopyButton({ address, className = "" }: { address: string; className?: string }) {
   const copyAddress = useStore((s) => s.copyAddress);
   return (
@@ -47,7 +47,7 @@ export function CopyButton({ address, className = "" }: { address: string; class
   );
 }
 
-/** Fantôme qui suit le pointeur pendant le glisser de messages. */
+/** Ghost following the pointer while dragging messages. */
 export function DragGhost() {
   const drag = useDnd((s) => s.drag);
   if (!drag) return null;

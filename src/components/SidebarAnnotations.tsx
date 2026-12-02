@@ -1,5 +1,5 @@
-// Sections « Dossiers » et « Tags » de la barre latérale : création et renommage en place, menu
-// contextuel, cibles de dépôt du glisser-déposer de messages.
+// "Folders" and "Tags" sections of the sidebar: in-place creation and renaming, context
+// menu, drop targets for dragging messages.
 
 import { useEffect, useRef, useState, type FocusEvent, type FormEvent, type MouseEvent } from "react";
 import type { FolderInfo, TagInfo } from "../api";
@@ -20,13 +20,13 @@ interface InlineFormProps {
   kind: Kind;
   initialName?: string;
   initialColor?: number;
-  /** Création : affiche la grille de couleurs pour un tag. */
+  /** Creation: shows the color grid for a tag. */
   withColor: boolean;
   onSubmit(name: string, color: number): Promise<void>;
   onCancel(): void;
 }
 
-/** Saisie en place d'un nom (création ou renommage). Entrée valide, Échap annule. */
+/** In-place name input (creation or renaming). Enter confirms, Esc cancels. */
 function InlineNameForm({ kind, initialName = "", initialColor = 0, withColor, onSubmit, onCancel }: InlineFormProps) {
   const [name, setName] = useState(initialName);
   const [color, setColor] = useState(initialColor);
@@ -56,7 +56,7 @@ function InlineNameForm({ kind, initialName = "", initialColor = 0, withColor, o
 
   const onBlur = (e: FocusEvent<HTMLFormElement>) => {
     if (e.relatedTarget instanceof Node && e.currentTarget.contains(e.relatedTarget)) return;
-    // renommage : la saisie est validée en quittant le champ ; création vide : abandon
+    // renaming: the input is confirmed when leaving the field; empty creation: abandoned
     if (initialName) void submit();
     else if (!name.trim()) onCancel();
   };

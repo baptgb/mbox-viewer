@@ -1,4 +1,4 @@
-//! Erreur applicative unique, sérialisée vers le frontend sous la forme `{ kind, message }`.
+//! Single application error, serialised to the frontend as `{ kind, message }`.
 
 use serde::Serialize;
 
@@ -6,19 +6,19 @@ use serde::Serialize;
 pub enum AppError {
     #[error("I/O: {0}")]
     Io(#[from] std::io::Error),
-    #[error("mailbox introuvable: {0}")]
+    #[error("mailbox not found: {0}")]
     MailboxNotFound(String),
-    #[error("message introuvable: {0}")]
+    #[error("message not found: {0}")]
     MessageNotFound(u64),
-    #[error("pièce jointe introuvable: {0}")]
+    #[error("attachment not found: {0}")]
     AttachmentNotFound(usize),
-    #[error("requête invalide: {0}")]
+    #[error("invalid query: {0}")]
     InvalidQuery(String),
     #[error("index: {0}")]
     Index(String),
-    #[error("analyse: {0}")]
+    #[error("parse: {0}")]
     Parse(String),
-    #[error("indexation annulée")]
+    #[error("indexing cancelled")]
     Cancelled,
     #[error("{0}")]
     Other(String),

@@ -261,7 +261,7 @@
   color: var(--danger);
 }
 
-/* Tags et dossiers du message (sous l'objet) */
+/* Tags and folders of the message (below the subject) */
 .msg-annots {
   display: flex;
   flex-wrap: wrap;
@@ -357,7 +357,7 @@
   color: var(--text);
 }
 
-/* Copie des adresses du fil : bouton affiché seulement au survol / focus de la ligne */
+/* Copying thread addresses: button shown only on hover / focus of the row */
 .thread-row {
   position: relative;
   display: flex;

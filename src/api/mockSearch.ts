@@ -1,5 +1,5 @@
-// Recherche du mode mock : sous-ensemble fidèle de la syntaxe Gmail (spec §5), en mémoire.
-// Ne lève jamais d'erreur : opérateurs inconnus/invalides → avertissement.
+// Search for the mock mode: a faithful subset of the Gmail syntax (spec §5), in memory.
+// Never throws: unknown or invalid operators produce a warning.
 
 import { fold } from "../lib/fold";
 import { highlightText } from "../lib/highlight";
@@ -156,7 +156,7 @@ function countIn(hay: readonly string[], tokens: readonly string[]): number {
   return tokens.reduce((n, t) => n + hay.filter((h) => h === t).length, 0);
 }
 
-// `is:` / `in:` : libellés système, noms anglais et français (comme `query/parser.rs`).
+// `is:` / `in:`: system labels, English and French names (like `query/parser.rs`).
 const IS_LABELS: Record<string, SystemLabel> = { unread: "unread", starred: "starred", important: "important" };
 const IN_LABELS: Record<string, SystemLabel> = {
   inbox: "inbox",
@@ -194,7 +194,7 @@ function parseAge(v: string): number | null {
   return n * days * 86400;
 }
 
-/** Comme `parse_size` (src-tauri/src/query/values.rs) : entier, unité K/M/G, suffixe b/o optionnel. */
+/** Like `parse_size` (src-tauri/src/query/values.rs): integer, K/M/G unit, optional b/o suffix. */
 function parseSize(v: string): number | null {
   const m = /^(\d+)([kmg]?)[bo]?$/i.exec(v.trim());
   if (!m) return null;
@@ -216,7 +216,7 @@ class Parser {
     const items: Node[] = [];
     while (this.pos < this.tokens.length) {
       items.push(this.parseOr());
-      // parenthèse fermante orpheline : ignorée
+      // stray closing parenthesis: ignored
       if (this.peek()?.t === "rp" || this.peek()?.t === "rb") this.pos++;
     }
     return { k: "and", items };
@@ -298,7 +298,7 @@ class Parser {
       this.warnings.push(key);
       return null;
     };
-    if (!v && field !== "has") return warn(`Valeur manquante pour « ${field}: »`);
+    if (!v && field !== "has") return warn(`Missing value for ${field}: (ignored)`);
 
     const addrField = (get: (m: Indexed) => [string[], string[]]): Node => {
       const { tokens, prefix } = matcher(value);
@@ -322,7 +322,7 @@ class Parser {
       fn: (m) => m.msg.summary.labels.some((l) => systemLabel(l) === which),
     });
     const members = (set: ReadonlySet<number> | null, unknown: string): Node => {
-      // texte de `AnnotationStore::resolve_query` (Rust), sans doublon
+      // text of `AnnotationStore::resolve_query` (Rust), without duplicates
       if (!set && !this.warnings.includes(unknown)) this.warnings.push(unknown);
       return { k: "pred", fn: (m) => set?.has(m.msg.summary.id) ?? false };
     };
@@ -348,26 +348,26 @@ class Parser {
         return label(v);
       case "has":
         if (v === "attachment") return { k: "pred", fn: (m) => m.msg.summary.has_attachment };
-        return warn(`Opérateur non pris en charge : « has:${value} »`);
+        return warn(`Unsupported value for has: "${value}" (ignored)`);
       case "is":
         if (v === "read") return { k: "not", item: system("unread") };
         if (IS_LABELS[v]) return system(IS_LABELS[v] ?? "unread");
-        return warn(`Valeur inconnue pour « is: » : ${value}`);
+        return warn(`Unsupported value for is: "${value}" (ignored)`);
       case "in": {
         if (v === "anywhere") return { k: "and", items: [] };
         const sys = IN_LABELS[v];
         return sys ? system(sys) : label(v);
       }
       case "tag":
-        return members(this.ann?.tagMembers(value.trim()) ?? null, `Tag inconnu : "${value.trim()}"`);
+        return members(this.ann?.tagMembers(value.trim()) ?? null, `Unknown tag: "${value.trim()}"`);
       case "folder":
-        return members(this.ann?.folderMembers(value.trim()) ?? null, `Dossier inconnu : "${value.trim()}"`);
+        return members(this.ann?.folderMembers(value.trim()) ?? null, `Unknown folder: "${value.trim()}"`);
       case "thread":
         return { k: "pred", fn: (m) => m.msg.summary.thread_id === value };
       case "before":
       case "after": {
         const ts = parseDate(value);
-        if (ts === null) return warn(`Date invalide : « ${value} »`);
+        if (ts === null) return warn(`Invalid date for ${field}: "${value}"`);
         return {
           k: "pred",
           fn: (m) => {
@@ -380,7 +380,7 @@ class Parser {
       case "older_than":
       case "newer_than": {
         const age = parseAge(value);
-        if (age === null) return warn(`Durée invalide : « ${value} »`);
+        if (age === null) return warn(`Invalid duration for ${field}: "${value}"`);
         const limit = this.nowSec - age;
         return {
           k: "pred",
@@ -394,11 +394,11 @@ class Parser {
       case "larger":
       case "smaller": {
         const size = parseSize(value);
-        if (size === null) return warn(`Taille invalide : « ${value} »`);
+        if (size === null) return warn(`Invalid size for ${field}: "${value}"`);
         return { k: "pred", fn: (m) => (field === "larger" ? m.msg.summary.size > size : m.msg.summary.size < size) };
       }
       default:
-        this.warnings.push(`Opérateur inconnu « ${field}: », traité comme du texte`);
+        this.warnings.push(`Unknown operator "${field}:" (searched as text)`);
         return this.free(tok.raw, false, negated);
     }
   }
@@ -447,7 +447,7 @@ function makeSnippet(body: string, terms: string[]): string | null {
     offset += s.text.length;
   }
   if (first < 0) return null;
-  // fenêtre courte avant la correspondance, recalée sur un début de mot
+  // short window before the match, aligned on the start of a word
   let start = Math.max(0, first - 24);
   if (start > 0) {
     const space = text.indexOf(" ", start);
@@ -477,7 +477,7 @@ function run(messages: readonly MockMessage[], query: string, now: number, ann: 
   return { parser, ast, hits };
 }
 
-/** Ids de TOUS les messages correspondant à la requête (add_search_to_folder). */
+/** Ids of ALL the messages matching the query (add_search_to_folder). */
 export function mockSearchIds(
   messages: readonly MockMessage[],
   query: string,

@@ -1,9 +1,9 @@
-//! Couche d'annotations : dossiers virtuels et tags, persistés à côté de l'index
-//! (`app_local_data_dir/annotations/<mailbox_id>.json`). Le fichier mbox n'est jamais modifié.
+//! Annotation layer: virtual folders and tags, persisted next to the index
+//! (`app_local_data_dir/annotations/<mailbox_id>.json`). The mbox file is never modified.
 //!
-//! Spécification : `docs/superpowers/specs/2026-12-01-annotations-design.md`.
-//! Les DTO ci-dessous sont le contrat avec le frontend (`src/api/types.ts`). La structure interne
-//! du store (chargement, résolution clé → id, écriture atomique) est libre.
+//! Specification: `docs/superpowers/specs/2026-12-01-annotations-design.md`.
+//! The DTOs below are the contract with the frontend (`src/api/types.ts`). The internal
+//! structure of the store (loading, key → id resolution, atomic writing) is free.
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -17,22 +17,22 @@ use crate::mbox::ParsedMessage;
 use crate::query::{AnnotationOperator, Node, rename_annotation_term};
 use crate::state::write_atomic;
 
-/// Nombre de couleurs de la palette (index `0..16`), identique à `TAG_COLORS` côté TS.
+/// Number of colours of the palette (index `0..16`), identical to `TAG_COLORS` on the TS side.
 pub const TAG_COLOR_COUNT: u8 = 16;
-/// Longueur maximale d'un nom de tag ou de dossier (en caractères).
+/// Maximum length of a tag or folder name (in characters).
 pub const MAX_NAME_LEN: usize = 60;
-/// Plafond d'ids ajoutés par `add_search_to_folder`.
+/// Cap of the ids added by `add_search_to_folder`.
 pub const FOLDER_ADD_CAP: usize = 500_000;
-/// Version du format du fichier d'annotations.
+/// Format version of the annotation file.
 pub const ANNOTATIONS_FORMAT_VERSION: u32 = 1;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TagInfo {
     pub id: String,
     pub name: String,
-    /// Index dans la palette (`0..TAG_COLOR_COUNT`).
+    /// Index in the palette (`0..TAG_COLOR_COUNT`).
     pub color: u8,
-    /// Nombre de messages portant ce tag dans la mailbox.
+    /// Number of messages carrying this tag in the mailbox.
     pub count: u64,
 }
 
@@ -40,7 +40,7 @@ pub struct TagInfo {
 pub struct FolderInfo {
     pub id: String,
     pub name: String,
-    /// Requête d'origine si le dossier a été créé depuis une recherche.
+    /// Original query if the folder was created from a search.
     pub query: Option<String>,
     pub count: u64,
     pub created_at: i64,
@@ -49,30 +49,30 @@ pub struct FolderInfo {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AnnotationsView {
     pub mailbox_id: String,
-    /// Triés par nom (insensible à la casse).
+    /// Sorted by name (case-insensitive).
     pub tags: Vec<TagInfo>,
-    /// Triés par nom (insensible à la casse).
+    /// Sorted by name (case-insensitive).
     pub folders: Vec<FolderInfo>,
 }
 
-/// Longueur maximale (octets) d'un Message-ID utilisé comme clé (limite de ligne RFC 5322) :
-/// au-delà, la clé de contenu `h:` est utilisée (un terme d'index est borné à ~64 Ko).
+/// Maximum length (bytes) of a Message-ID used as a key (RFC 5322 line limit): beyond it, the
+/// content key `h:` is used (an index term is bounded to ~64 KB).
 pub const MAX_MESSAGE_ID_KEY_BYTES: usize = 998;
 
-/// Préfixe des clés tirées du Message-ID.
+/// Prefix of the keys derived from the Message-ID.
 pub const MESSAGE_ID_KEY_PREFIX: &str = "mid:";
-/// Préfixe des clés tirées du contenu (message sans Message-ID exploitable).
+/// Prefix of the keys derived from the content (message without a usable Message-ID).
 pub const CONTENT_KEY_PREFIX: &str = "h:";
-/// Préfixe des clés de position `seq:<id>` écrites par la v0.2.0 (migrées en `h:`).
+/// Prefix of the position keys `seq:<id>` written by v0.2.0 (migrated to `h:`).
 pub const LEGACY_POSITION_KEY_PREFIX: &str = "seq:";
-/// Préfixe donné à une clé `seq:` qui n'a pas pu être migrée sans risque d'attribution à un
-/// autre message (fichier modifié depuis) : conservée dans le fichier, jamais résolue.
+/// Prefix given to a `seq:` key that could not be migrated without the risk of attributing it
+/// to another message (file modified since): kept in the file, never resolved.
 pub const ORPHAN_KEY_PREFIX: &str = "orphan:";
 
-/// Clé stable d'un message : `mid:<message_id en minuscules ASCII>` si présent (≤
-/// [`MAX_MESSAGE_ID_KEY_BYTES`] octets), sinon [`content_key`]. Ne dépend jamais de la position
-/// du message dans le fichier (ANN-R1) : ajout en tête, suppression ou compaction ne déplacent
-/// pas les annotations sur un autre message.
+/// Stable key of a message: `mid:<message_id in ASCII lowercase>` if present (≤
+/// [`MAX_MESSAGE_ID_KEY_BYTES`] bytes), otherwise [`content_key`]. Never depends on the
+/// position of the message in the file (ANN-R1): adding at the top, deleting or compacting
+/// does not move the annotations onto another message.
 pub fn message_key(parsed: &ParsedMessage) -> String {
     match parsed
         .message_id
@@ -85,12 +85,12 @@ pub fn message_key(parsed: &ParsedMessage) -> String {
     }
 }
 
-/// Clé `h:<32 hex>` : empreinte BLAKE3 du contenu décodé qui ne change pas quand le fichier est
-/// réordonné, compacté ou que ses en-têtes d'état sont réécrits (`X-Mozilla-Status`, `Status`,
-/// enveloppe `From `, labels) : en-tête `Date` brut, sujet, expéditeurs et destinataires
-/// (`From`, `To`, `Cc`), corps texte et HTML (sans `\r` : fins de ligne indifférentes), nom,
-/// type et taille des pièces jointes. Deux messages de contenu identique partagent leur clé,
-/// donc leurs annotations (comme des Message-ID dupliqués).
+/// `h:<32 hex>` key: BLAKE3 fingerprint of the decoded content, which does not change when the
+/// file is reordered, compacted or when its status headers are rewritten (`X-Mozilla-Status`,
+/// `Status`, `From ` envelope, labels): raw `Date` header, subject, senders and recipients
+/// (`From`, `To`, `Cc`), text and HTML body (without `\r`: line endings do not matter), name,
+/// type and size of the attachments. Two messages with identical content share their key,
+/// hence their annotations (like duplicated Message-IDs).
 pub fn content_key(parsed: &ParsedMessage) -> String {
     let mut hasher = blake3::Hasher::new();
     let mut field = |tag: u8, bytes: &[u8]| {
@@ -124,16 +124,16 @@ pub fn content_key(parsed: &ParsedMessage) -> String {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Fichier persistant
+// Persistent file
 
-/// Sous-dossier de `app_local_data_dir` contenant un fichier `<mailbox_id>.json` par mailbox.
+/// Subdirectory of `app_local_data_dir` containing one `<mailbox_id>.json` file per mailbox.
 pub const ANNOTATIONS_DIR: &str = "annotations";
-/// Sous-dossier de [`ANNOTATIONS_DIR`] où `remove_mailbox` met de côté le fichier d'une mailbox
-/// retirée (`<mailbox_id>.<taille>.<mtime>.json`, signature du fichier mbox au retrait) ; repris
-/// si un fichier de même signature est rouvert (ANN-R2).
+/// Subdirectory of [`ANNOTATIONS_DIR`] where `remove_mailbox` sets aside the file of a removed
+/// mailbox (`<mailbox_id>.<size>.<mtime>.json`, signature of the mbox file at removal); taken
+/// back if a file with the same signature is reopened (ANN-R2).
 pub const REMOVED_ANNOTATIONS_DIR: &str = "removed";
 
-/// Tag persisté (ordre du fichier = ordre de création).
+/// Persisted tag (file order = creation order).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct StoredTag {
     pub id: String,
@@ -143,7 +143,7 @@ pub struct StoredTag {
     pub created_at: i64,
 }
 
-/// Dossier virtuel persisté (ordre du fichier = ordre de création).
+/// Persisted virtual folder (file order = creation order).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct StoredFolder {
     pub id: String,
@@ -154,7 +154,7 @@ pub struct StoredFolder {
     pub created_at: i64,
 }
 
-/// Annotations d'une clé de message (ids triés par ordre de création des tags / dossiers).
+/// Annotations of a message key (ids sorted by creation order of the tags / folders).
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct MessageRefs {
     #[serde(default)]
@@ -169,7 +169,7 @@ impl MessageRefs {
     }
 }
 
-/// Contenu de `annotations/<mailbox_id>.json` (spec §3).
+/// Content of `annotations/<mailbox_id>.json` (spec §3).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AnnotationsFile {
     pub version: u32,
@@ -177,7 +177,7 @@ pub struct AnnotationsFile {
     pub tags: Vec<StoredTag>,
     #[serde(default)]
     pub folders: Vec<StoredFolder>,
-    /// Clé de message ([`message_key`]) → annotations.
+    /// Message key ([`message_key`]) → annotations.
     #[serde(default)]
     pub messages: BTreeMap<String, MessageRefs>,
 }
@@ -194,9 +194,9 @@ impl Default for AnnotationsFile {
 }
 
 impl AnnotationsFile {
-    /// Rend cohérent un fichier lu sur disque (édité à la main, version antérieure…) : ids de
-    /// tags/dossiers dupliqués ou vides retirés, couleur hors palette ramenée à 0, références
-    /// vers des tags/dossiers inexistants retirées, références triées par ordre de création.
+    /// Makes a file read from disk consistent (edited by hand, earlier version…): duplicated or
+    /// empty tag/folder ids removed, colour outside the palette brought back to 0, references
+    /// to non-existent tags/folders removed, references sorted by creation order.
     fn sanitize(&mut self) {
         let mut seen = HashSet::new();
         self.tags
@@ -219,33 +219,33 @@ impl AnnotationsFile {
     }
 }
 
-/// Position de chaque id dans l'ordre de création.
+/// Position of each id in the creation order.
 fn rank_of<'a>(ids: impl Iterator<Item = &'a str>) -> HashMap<String, usize> {
     ids.enumerate().map(|(i, id)| (id.to_string(), i)).collect()
 }
 
-/// Garde les ids connus, sans doublon, triés selon `rank`.
+/// Keeps the known ids, without duplicates, sorted according to `rank`.
 fn normalize_refs(ids: &mut Vec<String>, rank: &HashMap<String, usize>) {
     ids.retain(|id| rank.contains_key(id));
     ids.sort_by_key(|id| rank.get(id).copied().unwrap_or(usize::MAX));
     ids.dedup();
 }
 
-/// Nom validé (trim) : non vide, ≤ [`MAX_NAME_LEN`] caractères, sans caractère de contrôle ni
-/// guillemet (un nom doit pouvoir s'écrire `tag:"…"` / `folder:"…"` dans une requête).
+/// Validated (trimmed) name: not empty, ≤ [`MAX_NAME_LEN`] characters, without control
+/// characters or quotation marks (a name must be writable as `tag:"…"` / `folder:"…"` in a query).
 pub fn validate_name(raw: &str) -> Result<String> {
     let name = raw.trim();
     if name.is_empty() {
-        return Err(AppError::Other("Le nom ne peut pas être vide".to_string()));
+        return Err(AppError::Other("The name cannot be empty".to_string()));
     }
     if name.chars().count() > MAX_NAME_LEN {
         return Err(AppError::Other(format!(
-            "Le nom ne doit pas dépasser {MAX_NAME_LEN} caractères"
+            "The name cannot exceed {MAX_NAME_LEN} characters"
         )));
     }
     if name.chars().any(char::is_control) {
         return Err(AppError::Other(
-            "Le nom ne peut pas contenir de caractère de contrôle".to_string(),
+            "The name cannot contain control characters".to_string(),
         ));
     }
     if name
@@ -253,7 +253,7 @@ pub fn validate_name(raw: &str) -> Result<String> {
         .any(|c| matches!(c, '"' | '“' | '”' | '«' | '»' | '„'))
     {
         return Err(AppError::Other(
-            "Le nom ne peut pas contenir de guillemets".to_string(),
+            "The name cannot contain quotation marks".to_string(),
         ));
     }
     Ok(name.to_string())
@@ -264,21 +264,21 @@ fn validate_color(color: u8) -> Result<u8> {
         Ok(color)
     } else {
         Err(AppError::Other(format!(
-            "Couleur invalide : {color} (attendu : 0 à {})",
+            "Invalid color: {color} (expected 0 to {})",
             TAG_COLOR_COUNT - 1
         )))
     }
 }
 
-/// Forme de comparaison des noms (unicité et recherche insensibles à la casse).
+/// Comparison form of the names (case-insensitive uniqueness and lookup).
 fn name_key(name: &str) -> String {
     name.trim().to_lowercase()
 }
 
 static ID_COUNTER: AtomicU64 = AtomicU64::new(0);
 
-/// Identifiant court aléatoire `<prefix>_xxxxxx` (6 hex ; 16 après des collisions répétées)
-/// absent de `taken`.
+/// Short random identifier `<prefix>_xxxxxx` (6 hex; 16 after repeated collisions) absent
+/// from `taken`.
 fn new_id(prefix: &str, taken: impl Fn(&str) -> bool) -> String {
     let mut attempt = 0usize;
     loop {
@@ -304,7 +304,7 @@ fn new_id(prefix: &str, taken: impl Fn(&str) -> bool) -> String {
     }
 }
 
-/// Correspondance clé ↔ ids pour l'index courant (seulement les clés annotées).
+/// Key ↔ ids mapping for the current index (only the annotated keys).
 #[derive(Debug, Default)]
 struct Resolution {
     key_ids: HashMap<String, Vec<u64>>,
@@ -312,9 +312,9 @@ struct Resolution {
 }
 
 impl Resolution {
-    /// Ajoute les paires `(id, clé)` retenues par `keep`. Linéaire (SEC2-3) : les ids sont
-    /// empilés puis chaque liste touchée est triée et dédoublonnée une seule fois, même si des
-    /// centaines de milliers de messages partagent une clé (Message-ID dupliqué).
+    /// Adds the `(id, key)` pairs retained by `keep`. Linear (SEC2-3): the ids are pushed, then
+    /// each touched list is sorted and deduplicated only once, even if hundreds of thousands of
+    /// messages share a key (duplicated Message-ID).
     fn extend(&mut self, pairs: Vec<(u64, String)>, keep: impl Fn(&str) -> bool) {
         let mut touched: HashSet<String> = HashSet::new();
         for (id, key) in pairs {
@@ -344,29 +344,29 @@ impl Resolution {
     }
 }
 
-/// Annotations d'une mailbox : fichier persistant + résolution des clés en ids pour l'index
-/// courant. Toute modification est écrite (atomiquement) avant d'être appliquée en mémoire :
-/// un échec d'écriture laisse le store inchangé.
+/// Annotations of a mailbox: persistent file + resolution of the keys into ids for the current
+/// index. Every modification is written (atomically) before being applied in memory: a failed
+/// write leaves the store unchanged.
 #[derive(Debug)]
 pub struct AnnotationStore {
     path: PathBuf,
     data: AnnotationsFile,
     resolution: Option<Resolution>,
-    /// Lecture du fichier impossible (autre que « absent » ou « corrompu ») : les modifications
-    /// sont refusées pour ne jamais écraser un fichier qui n'a pas pu être lu.
+    /// The file could not be read (other than "missing" or "corrupt"): modifications are refused
+    /// so as never to overwrite a file that could not be read.
     load_error: Option<String>,
 }
 
 impl AnnotationStore {
-    /// Chemin du fichier d'annotations d'une mailbox.
+    /// Path of the annotation file of a mailbox.
     pub fn path_for(data_dir: &Path, mailbox_id: &str) -> PathBuf {
         data_dir
             .join(ANNOTATIONS_DIR)
             .join(format!("{mailbox_id}.json"))
     }
 
-    /// Charge le fichier (absent → store vide ; illisible ou d'une version inconnue → renommé
-    /// `<fichier>.bak-<horodatage>`, store vide, avertissement journalisé).
+    /// Loads the file (missing → empty store; unreadable or of an unknown version → renamed
+    /// `<file>.bak-<timestamp>`, empty store, warning logged).
     pub fn load(path: PathBuf) -> Self {
         let mut store = AnnotationStore {
             path,
@@ -381,20 +381,20 @@ impl AnnotationStore {
                     store.data = file;
                 }
                 Ok(file) => {
-                    store.set_aside(&format!("version {} non prise en charge", file.version))
+                    store.set_aside(&format!("version {} not supported", file.version))
                 }
                 Err(e) => store.set_aside(&e.to_string()),
             },
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
             Err(e) => {
-                log::error!("lecture de {} impossible : {e}", store.path.display());
+                log::error!("cannot read {}: {e}", store.path.display());
                 store.load_error = Some(e.to_string());
             }
         }
         store
     }
 
-    /// Met de côté un fichier inexploitable (`.bak-<horodatage>`).
+    /// Sets an unusable file aside (`.bak-<timestamp>`).
     fn set_aside(&mut self, reason: &str) {
         let name = self
             .path
@@ -410,12 +410,12 @@ impl AnnotationStore {
         }
         match std::fs::rename(&self.path, &backup) {
             Ok(()) => log::warn!(
-                "{} illisible ({reason}) : sauvegardé sous {}, annotations réinitialisées",
+                "{} unreadable ({reason}): saved as {}, annotations reset",
                 self.path.display(),
                 backup.display()
             ),
             Err(e) => log::error!(
-                "{} illisible ({reason}) et impossible à sauvegarder ({e}) : annotations réinitialisées",
+                "{} unreadable ({reason}) and cannot be saved ({e}): annotations reset",
                 self.path.display()
             ),
         }
@@ -429,7 +429,7 @@ impl AnnotationStore {
         &self.data
     }
 
-    /// Supprime le fichier (absent : sans erreur).
+    /// Deletes the file (missing: no error).
     pub fn delete_file(&self) -> Result<()> {
         match std::fs::remove_file(&self.path) {
             Ok(()) => Ok(()),
@@ -438,14 +438,14 @@ impl AnnotationStore {
         }
     }
 
-    // ------------------------------------------------------------ résolution
+    // ------------------------------------------------------------ resolution
 
-    /// Clés annotées (à résoudre en ids auprès de l'index).
+    /// Annotated keys (to be resolved into ids with the index).
     pub fn annotated_keys(&self) -> Vec<String> {
         self.data.messages.keys().cloned().collect()
     }
 
-    /// Clés de position héritées de la v0.2.0 (`seq:<id>`) et leur `id`, à migrer.
+    /// Position keys inherited from v0.2.0 (`seq:<id>`) and their `id`, to be migrated.
     pub fn legacy_position_keys(&self) -> Vec<(String, u64)> {
         self.data
             .messages
@@ -457,16 +457,16 @@ impl AnnotationStore {
             .collect()
     }
 
-    /// Date de dernière modification du fichier (secondes Unix), s'il existe.
+    /// Last modification date of the file (Unix seconds), if it exists.
     pub fn file_mtime(&self) -> Option<i64> {
         crate::state::file_signature(&self.path)
             .ok()
             .map(|(_, mtime)| mtime)
     }
 
-    /// Renomme des clés (migration) en une seule écriture ; les annotations d'une clé renommée
-    /// sont fusionnées avec celles déjà présentes sous la clé cible. La résolution est oubliée
-    /// (reconstruite au prochain accès).
+    /// Renames keys (migration) in a single write; the annotations of a renamed key are merged
+    /// with those already present under the target key. The resolution is forgotten (rebuilt on
+    /// the next access).
     pub fn rename_keys(&mut self, renames: &[(String, String)]) -> Result<()> {
         let mut next = self.data.clone();
         for (from, to) in renames {
@@ -486,15 +486,15 @@ impl AnnotationStore {
         Ok(())
     }
 
-    /// Remplace la résolution par `pairs` (`(id, clé)` issus de l'index) ; les clés non
-    /// annotées sont ignorées.
+    /// Replaces the resolution with `pairs` (`(id, key)` from the index); keys that are not
+    /// annotated are ignored.
     pub fn set_resolution(&mut self, pairs: Vec<(u64, String)>) {
         let mut resolution = Resolution::default();
         resolution.extend(pairs, |key| self.data.messages.contains_key(key));
         self.resolution = Some(resolution);
     }
 
-    /// Ajoute des correspondances (clés nouvellement annotées) à la résolution courante.
+    /// Adds mappings (newly annotated keys) to the current resolution.
     pub fn extend_resolution(&mut self, pairs: Vec<(u64, String)>) {
         let messages = &self.data.messages;
         self.resolution
@@ -502,7 +502,7 @@ impl AnnotationStore {
             .extend(pairs, |key| messages.contains_key(key));
     }
 
-    /// Oublie la résolution (index retiré ou remplacé).
+    /// Forgets the resolution (index removed or replaced).
     pub fn clear_resolution(&mut self) {
         self.resolution = None;
     }
@@ -511,7 +511,7 @@ impl AnnotationStore {
         self.resolution.is_some()
     }
 
-    /// Ids résolus portant une clé dont les annotations satisfont `pred`, triés.
+    /// Resolved ids carrying a key whose annotations satisfy `pred`, sorted.
     fn ids_where(&self, pred: impl Fn(&MessageRefs) -> bool) -> Vec<u64> {
         let Some(resolution) = &self.resolution else {
             return Vec::new();
@@ -530,12 +530,12 @@ impl AnnotationStore {
         out
     }
 
-    /// Ids (résolus) des messages portant le tag `tag_id`.
+    /// (Resolved) ids of the messages carrying the tag `tag_id`.
     pub fn ids_with_tag(&self, tag_id: &str) -> Vec<u64> {
         self.ids_where(|refs| refs.tags.iter().any(|t| t == tag_id))
     }
 
-    /// Ids (résolus) des messages du dossier `folder_id`.
+    /// (Resolved) ids of the messages of the folder `folder_id`.
     pub fn ids_in_folder(&self, folder_id: &str) -> Vec<u64> {
         self.ids_where(|refs| refs.folders.iter().any(|f| f == folder_id))
     }
@@ -553,8 +553,8 @@ impl AnnotationStore {
             .find(|f| name_key(&f.name) == wanted)
     }
 
-    /// Remplace chaque `Tag`/`Folder` de la requête par l'`IdSet` de ses messages ; un nom
-    /// inconnu donne un ensemble vide et un avertissement (retourné).
+    /// Replaces every `Tag`/`Folder` of the query with the `IdSet` of its messages; an unknown
+    /// name gives an empty set and a warning (returned).
     pub fn resolve_query(&self, root: &mut Node) -> Vec<String> {
         let mut warnings = Vec::new();
         self.resolve_node(root, &mut warnings);
@@ -576,14 +576,14 @@ impl AnnotationStore {
             Node::Tag(name) => Some(match self.tag_by_name(name) {
                 Some(tag) => self.ids_with_tag(&tag.id),
                 None => {
-                    push_unique(warnings, format!("Tag inconnu : \"{name}\""));
+                    push_unique(warnings, format!("Unknown tag: \"{name}\""));
                     Vec::new()
                 }
             }),
             Node::Folder(name) => Some(match self.folder_by_name(name) {
                 Some(folder) => self.ids_in_folder(&folder.id),
                 None => {
-                    push_unique(warnings, format!("Dossier inconnu : \"{name}\""));
+                    push_unique(warnings, format!("Unknown folder: \"{name}\""));
                     Vec::new()
                 }
             }),
@@ -594,7 +594,7 @@ impl AnnotationStore {
         }
     }
 
-    /// Renseigne `tag_ids` / `folder_ids` (ordre de création) d'un résumé.
+    /// Fills in `tag_ids` / `folder_ids` (creation order) of a summary.
     pub fn decorate(&self, summary: &mut MessageSummary) {
         let refs = self
             .resolution
@@ -613,8 +613,8 @@ impl AnnotationStore {
         }
     }
 
-    /// Vue envoyée au frontend. `count` = messages résolus ; sans résolution (mailbox non
-    /// prête), nombre de clés annotées.
+    /// View sent to the frontend. `count` = resolved messages; without resolution (mailbox not
+    /// ready), the number of annotated keys.
     pub fn view(&self, mailbox_id: &str) -> AnnotationsView {
         let mut tag_counts: HashMap<&str, u64> = HashMap::new();
         let mut folder_counts: HashMap<&str, u64> = HashMap::new();
@@ -675,19 +675,19 @@ impl AnnotationStore {
 
     // ---------------------------------------------------------- modifications
 
-    /// Écrit `next` puis l'adopte (rien ne change si l'écriture échoue).
+    /// Writes `next` then adopts it (nothing changes if the write fails).
     fn commit(&mut self, next: AnnotationsFile) -> Result<()> {
         self.write_file(&next)?;
         self.data = next;
         Ok(())
     }
 
-    /// Écrit `file` atomiquement, en JSON compact (R4 : fichier deux fois plus petit que
-    /// indenté, réécrit à chaque modification). Refusé si le fichier existant n'a pas pu être lu.
+    /// Writes `file` atomically, as compact JSON (R4: a file half the size of the indented one,
+    /// rewritten on every modification). Refused if the existing file could not be read.
     fn write_file(&self, file: &AnnotationsFile) -> Result<()> {
         if let Some(e) = &self.load_error {
             return Err(AppError::Other(format!(
-                "annotations illisibles ({e}) : modification refusée pour ne pas écraser {}",
+                "annotations unreadable ({e}): modification refused so as not to overwrite {}",
                 self.path.display()
             )));
         }
@@ -697,8 +697,8 @@ impl AnnotationStore {
         write_atomic(&self.path, &serde_json::to_vec(file)?)
     }
 
-    /// Modifie en place les listes de tags et de dossiers (sans toucher aux messages), écrit le
-    /// fichier, et restaure les listes si l'écriture échoue (pas de copie du store entier, R4).
+    /// Modifies the tag and folder lists in place (without touching the messages), writes the
+    /// file, and restores the lists if the write fails (no copy of the whole store, R4).
     fn edit_lists(
         &mut self,
         edit: impl FnOnce(&mut Vec<StoredTag>, &mut Vec<StoredFolder>),
@@ -712,11 +712,10 @@ impl AnnotationStore {
         Ok(())
     }
 
-    /// Modifie en place les annotations des clés `keys` (`edit` reçoit des annotations vides
-    /// pour une clé non annotée), écrit le fichier, et retourne `(clés nouvellement annotées,
-    /// clés vidées)`. Seules les clés modifiées sont sauvegardées et restaurées si l'écriture
-    /// échoue : pas de copie du store entier à chaque clic (R4). Rien n'est écrit si rien ne
-    /// change.
+    /// Modifies in place the annotations of the keys `keys` (`edit` receives empty annotations
+    /// for a key that is not annotated), writes the file, and returns `(newly annotated keys,
+    /// emptied keys)`. Only the modified keys are saved and restored if the write fails: no
+    /// copy of the whole store on every click (R4). Nothing is written if nothing changes.
     fn edit_messages(
         &mut self,
         keys: &[String],
@@ -770,7 +769,7 @@ impl AnnotationStore {
             .tags
             .iter()
             .position(|t| t.id == tag_id)
-            .ok_or_else(|| AppError::Other(format!("Tag introuvable : {tag_id}")))
+            .ok_or_else(|| AppError::Other(format!("Tag not found: {tag_id}")))
     }
 
     fn folder_index(&self, folder_id: &str) -> Result<usize> {
@@ -778,7 +777,7 @@ impl AnnotationStore {
             .folders
             .iter()
             .position(|f| f.id == folder_id)
-            .ok_or_else(|| AppError::Other(format!("Dossier introuvable : {folder_id}")))
+            .ok_or_else(|| AppError::Other(format!("Folder not found: {folder_id}")))
     }
 
     fn check_unique_tag(&self, name: &str, except: Option<&str>) -> Result<()> {
@@ -790,7 +789,7 @@ impl AnnotationStore {
             .any(|t| Some(t.id.as_str()) != except && name_key(&t.name) == wanted)
         {
             return Err(AppError::Other(format!(
-                "Un tag nommé « {name} » existe déjà"
+                "A tag named \"{name}\" already exists"
             )));
         }
         Ok(())
@@ -805,13 +804,13 @@ impl AnnotationStore {
             .any(|f| Some(f.id.as_str()) != except && name_key(&f.name) == wanted)
         {
             return Err(AppError::Other(format!(
-                "Un dossier nommé « {name} » existe déjà"
+                "A folder named \"{name}\" already exists"
             )));
         }
         Ok(())
     }
 
-    /// Crée un tag ; retourne son id.
+    /// Creates a tag; returns its id.
     pub fn create_tag(&mut self, name: &str, color: u8) -> Result<String> {
         let name = validate_name(name)?;
         let color = validate_color(color)?;
@@ -827,7 +826,7 @@ impl AnnotationStore {
         Ok(id)
     }
 
-    /// Renomme et/ou recolore un tag (`None` = inchangé).
+    /// Renames and/or recolours a tag (`None` = unchanged).
     pub fn update_tag(
         &mut self,
         tag_id: &str,
@@ -853,7 +852,7 @@ impl AnnotationStore {
         })
     }
 
-    /// Supprime un tag et le retire de tous les messages.
+    /// Deletes a tag and removes it from every message.
     pub fn delete_tag(&mut self, tag_id: &str) -> Result<()> {
         let index = self.tag_index(tag_id)?;
         let mut next = self.data.clone();
@@ -867,7 +866,7 @@ impl AnnotationStore {
         Ok(())
     }
 
-    /// Crée un dossier (requête d'origine facultative) ; retourne son id.
+    /// Creates a folder (optional original query); returns its id.
     pub fn create_folder(&mut self, name: &str, query: Option<&str>) -> Result<String> {
         let name = validate_name(name)?;
         self.check_unique_folder(&name, None)?;
@@ -897,7 +896,7 @@ impl AnnotationStore {
         })
     }
 
-    /// Supprime un dossier et le retire de tous les messages.
+    /// Deletes a folder and removes it from every message.
     pub fn delete_folder(&mut self, folder_id: &str) -> Result<()> {
         let index = self.folder_index(folder_id)?;
         let mut next = self.data.clone();
@@ -911,8 +910,8 @@ impl AnnotationStore {
         Ok(())
     }
 
-    /// Ajoute (`add`) puis retire (`remove`) des tags sur les clés `keys`. Tag inconnu → erreur
-    /// (rien n'est modifié). Retourne les clés nouvellement annotées (à résoudre).
+    /// Adds (`add`) then removes (`remove`) tags on the keys `keys`. Unknown tag → error
+    /// (nothing is modified). Returns the newly annotated keys (to be resolved).
     pub fn set_tags(
         &mut self,
         keys: &[String],
@@ -932,7 +931,7 @@ impl AnnotationStore {
         Ok(added)
     }
 
-    /// Ajoute les clés `keys` au dossier (idempotent). Retourne les clés nouvellement annotées.
+    /// Adds the keys `keys` to the folder (idempotent). Returns the newly annotated keys.
     pub fn add_to_folder(&mut self, folder_id: &str, keys: &[String]) -> Result<Vec<String>> {
         self.folder_index(folder_id)?;
         let rank = rank_of(self.data.folders.iter().map(|f| f.id.as_str()));
@@ -945,7 +944,7 @@ impl AnnotationStore {
         Ok(added)
     }
 
-    /// Retire les clés `keys` du dossier (idempotent).
+    /// Removes the keys `keys` from the folder (idempotent).
     pub fn remove_from_folder(&mut self, folder_id: &str, keys: &[String]) -> Result<()> {
         self.folder_index(folder_id)?;
         let (_, emptied) = self.edit_messages(keys, |refs| {
@@ -964,8 +963,8 @@ impl AnnotationStore {
     }
 }
 
-/// Réécrit, dans les requêtes mémorisées des dossiers, les termes `tag:`/`folder:` qui
-/// désignent `old` (renommé en `new`), pour que « Relancer la recherche d'origine » reste juste.
+/// Rewrites, in the stored folder queries, the `tag:`/`folder:` terms that designate `old`
+/// (renamed to `new`), so that "Rerun the original search" stays correct.
 fn rename_in_folder_queries(
     folders: &mut [StoredFolder],
     operator: AnnotationOperator,
@@ -986,7 +985,7 @@ fn rename_in_folder_queries(
     }
 }
 
-/// Retire les clés sans plus aucune annotation ; retourne ces clés.
+/// Removes the keys without any annotation left; returns those keys.
 fn drop_empty(file: &mut AnnotationsFile) -> Vec<String> {
     let emptied: Vec<String> = file
         .messages
@@ -1069,7 +1068,7 @@ mod tests {
         assert!(json["tags"][0]["created_at"].as_i64().unwrap_or(0) > 0);
         assert_eq!(json["folders"], serde_json::json!([]));
         assert_eq!(json["messages"], serde_json::json!({}));
-        // Rechargement : identique.
+        // Reload: identical.
         let again = store(&dir);
         assert_eq!(again.data(), s.data());
         assert_eq!(
@@ -1088,7 +1087,7 @@ mod tests {
         }
         assert!(
             s.create_tag(&"é".repeat(60), 0).is_ok(),
-            "60 caractères (multi-octets)"
+            "60 characters (multi-byte)"
         );
         assert!(s.create_folder("", None).is_err());
         assert!(s.create_folder(&"x".repeat(61), None).is_err());
@@ -1100,15 +1099,15 @@ mod tests {
         let dir = tempfile::tempdir().expect("tmp");
         let mut s = store(&dir);
         s.create_tag("Urgent", 0).expect("tag");
-        let err = s.create_tag(" URGENT ", 3).expect_err("doublon");
-        assert!(err.to_string().contains("existe déjà"), "{err}");
-        // Même nom pour un dossier : autorisé (espaces de noms distincts).
+        let err = s.create_tag(" URGENT ", 3).expect_err("duplicate");
+        assert!(err.to_string().contains("already exists"), "{err}");
+        // Same name for a folder: allowed (distinct namespaces).
         let folder = s.create_folder("urgent", None).expect("folder");
         assert!(s.create_folder("Urgent", None).is_err());
-        let other = s.create_folder("Autre", None).expect("folder");
+        let other = s.create_folder("Other", None).expect("folder");
         assert!(s.rename_folder(&other, "URGENT").is_err());
         s.rename_folder(&folder, "Urgent")
-            .expect("même dossier, autre casse");
+            .expect("same folder, other case");
     }
 
     #[test]
@@ -1133,7 +1132,7 @@ mod tests {
             ("Alpha", 9)
         );
         s.update_tag(&a, Some("ALPHA"), None)
-            .expect("même tag, autre casse");
+            .expect("same tag, other case");
         assert_eq!(
             (s.data().tags[0].name.as_str(), s.data().tags[0].color),
             ("ALPHA", 9)
@@ -1145,16 +1144,16 @@ mod tests {
 
     #[test]
     fn renaming_rewrites_the_stored_queries_of_folders() {
-        // R3 : « Relancer la recherche d'origine » doit rester juste après un renommage.
+        // R3: "Rerun the original search" must stay correct after a rename.
         let dir = tempfile::tempdir().expect("tmp");
         let mut s = store(&dir);
-        let t = s.create_tag("Traité", 0).expect("tag");
+        let t = s.create_tag("Processed", 0).expect("tag");
         let docs = s.create_folder("Docs", None).expect("docs");
-        let todo = s.create_folder("A faire", Some("-tag:Traité from:x")).expect("todo");
+        let todo = s.create_folder("To do", Some("-tag:Processed from:x")).expect("todo");
         let mixed = s
-            .create_folder("Mixte", Some("(tag:\"traité\" OR folder:Docs) subject:\"tag:Traité\""))
+            .create_folder("Mixed", Some("(tag:\"processed\" OR folder:Docs) subject:\"tag:Processed\""))
             .expect("mixed");
-        let other = s.create_folder("Autre", Some("tag:Traitement")).expect("other");
+        let other = s.create_folder("Other", Some("tag:Processing")).expect("other");
         let query_of = |s: &AnnotationStore, id: &str| {
             s.data()
                 .folders
@@ -1163,27 +1162,27 @@ mod tests {
                 .and_then(|f| f.query.clone())
         };
 
-        s.update_tag(&t, None, Some(3)).expect("couleur seule");
-        assert_eq!(query_of(&s, &todo).as_deref(), Some("-tag:Traité from:x"));
-        s.update_tag(&t, Some("Fait"), None).expect("rename tag");
-        assert_eq!(query_of(&s, &todo).as_deref(), Some("-tag:\"Fait\" from:x"));
+        s.update_tag(&t, None, Some(3)).expect("colour only");
+        assert_eq!(query_of(&s, &todo).as_deref(), Some("-tag:Processed from:x"));
+        s.update_tag(&t, Some("Done"), None).expect("rename tag");
+        assert_eq!(query_of(&s, &todo).as_deref(), Some("-tag:\"Done\" from:x"));
         assert_eq!(
             query_of(&s, &mixed).as_deref(),
-            Some("(tag:\"Fait\" OR folder:Docs) subject:\"tag:Traité\"")
+            Some("(tag:\"Done\" OR folder:Docs) subject:\"tag:Processed\"")
         );
-        assert_eq!(query_of(&s, &other).as_deref(), Some("tag:Traitement"));
+        assert_eq!(query_of(&s, &other).as_deref(), Some("tag:Processing"));
         assert_eq!(query_of(&s, &docs), None);
 
         s.rename_folder(&docs, "Documents 2026").expect("rename folder");
         assert_eq!(
             query_of(&s, &mixed).as_deref(),
-            Some("(tag:\"Fait\" OR folder:\"Documents 2026\") subject:\"tag:Traité\"")
+            Some("(tag:\"Done\" OR folder:\"Documents 2026\") subject:\"tag:Processed\"")
         );
-        // Persisté dans la même écriture ; la vue renvoyée au frontend suit.
+        // Persisted in the same write; the view sent to the frontend follows.
         assert_eq!(store(&dir).data(), s.data());
         let view = s.view("m");
         let todo_view = view.folders.iter().find(|f| f.id == todo).expect("todo");
-        assert_eq!(todo_view.query.as_deref(), Some("-tag:\"Fait\" from:x"));
+        assert_eq!(todo_view.query.as_deref(), Some("-tag:\"Done\" from:x"));
     }
 
     #[test]
@@ -1206,7 +1205,7 @@ mod tests {
         s.delete_tag(&t1).expect("delete t1");
         assert_eq!(s.data().messages["mid:a"].tags, vec![t2.clone()]);
         s.delete_tag(&t2).expect("delete t2");
-        // mid:a n'a plus rien : retiré du fichier et de la résolution.
+        // mid:a has nothing left: removed from the file and from the resolution.
         assert!(!s.data().messages.contains_key("mid:a"));
         assert_eq!(s.data().messages["mid:b"].folders, vec![f.clone()]);
         let mut m = summary(1);
@@ -1227,14 +1226,14 @@ mod tests {
         let dir = tempfile::tempdir().expect("tmp");
         let mut s = store(&dir);
         let a = s
-            .create_folder("A", Some("  label:Factures after:2026 "))
+            .create_folder("A", Some("  label:Invoices after:2026 "))
             .expect("a");
         s.create_folder("B", Some("   ")).expect("b");
         s.create_folder("C", None).expect("c");
         assert!(a.starts_with("f_"));
         let view = s.view("m");
         let queries: Vec<Option<&str>> = view.folders.iter().map(|f| f.query.as_deref()).collect();
-        assert_eq!(queries, vec![Some("label:Factures after:2026"), None, None]);
+        assert_eq!(queries, vec![Some("label:Invoices after:2026"), None, None]);
         assert!(view.folders.iter().all(|f| f.created_at > 0));
     }
 
@@ -1259,7 +1258,7 @@ mod tests {
         );
         assert_eq!(s.data(), &before);
         assert_eq!(store(&dir).data(), &before);
-        // Ajout + retrait dans le même appel ; retrait sur une clé non annotée : sans effet.
+        // Addition + removal in the same call; removal on a key that is not annotated: no effect.
         let added = s
             .set_tags(
                 &keys(&["mid:a", "mid:new"]),
@@ -1281,8 +1280,8 @@ mod tests {
     fn references_follow_creation_order() {
         let dir = tempfile::tempdir().expect("tmp");
         let mut s = store(&dir);
-        let z = s.create_tag("Zèbre", 0).expect("z");
-        let a = s.create_tag("Abeille", 1).expect("a");
+        let z = s.create_tag("Zebra", 0).expect("z");
+        let a = s.create_tag("Bee", 1).expect("a");
         s.set_tags(&keys(&["mid:x"]), std::slice::from_ref(&a), &[])
             .expect("a");
         s.set_tags(&keys(&["mid:x"]), &[z.clone(), a.clone()], &[])
@@ -1293,9 +1292,9 @@ mod tests {
         s.decorate(&mut m);
         assert_eq!(m.tag_ids, vec![z, a]);
         assert!(m.folder_ids.is_empty());
-        // Vue : triée par nom (casse ignorée), pas par création.
+        // View: sorted by name (case ignored), not by creation.
         let names: Vec<String> = s.view("m").tags.into_iter().map(|t| t.name).collect();
-        assert_eq!(names, vec!["Abeille".to_string(), "Zèbre".to_string()]);
+        assert_eq!(names, vec!["Bee".to_string(), "Zebra".to_string()]);
     }
 
     #[test]
@@ -1335,9 +1334,9 @@ mod tests {
         )
         .expect("tags");
         s.add_to_folder(&f, &keys(&["mid:dup"])).expect("folder");
-        // Sans résolution (mailbox non prête) : une unité par clé.
+        // Without resolution (mailbox not ready): one unit per key.
         assert_eq!(s.view("m").tags[0].count, 3);
-        // Message-ID dupliqué → 2 messages ; clé introuvable → non comptée.
+        // Duplicated Message-ID → 2 messages; key not found → not counted.
         s.set_resolution(vec![
             (1, "mid:dup".into()),
             (9, "mid:dup".into()),
@@ -1358,7 +1357,7 @@ mod tests {
         let mut unannotated = summary(8);
         s.decorate(&mut unannotated);
         assert!(unannotated.tag_ids.is_empty() && unannotated.folder_ids.is_empty());
-        // Nouvelle clé résolue incrémentalement.
+        // New key resolved incrementally.
         s.set_tags(&keys(&["mid:late"]), std::slice::from_ref(&t), &[])
             .expect("late");
         s.extend_resolution(vec![(20, "mid:late".into())]);
@@ -1370,7 +1369,7 @@ mod tests {
 
     #[test]
     fn resolving_many_duplicate_message_ids_is_linear() {
-        // SEC2-3 : 100 000 messages partageant un Message-ID (mbox forgé, envoi en masse).
+        // SEC2-3: 100,000 messages sharing a Message-ID (forged mbox, mass mailing).
         let dir = tempfile::tempdir().expect("tmp");
         let mut s = store(&dir);
         let t = s.create_tag("T", 0).expect("t");
@@ -1391,23 +1390,23 @@ mod tests {
         let dir = tempfile::tempdir().expect("tmp");
         let mut s = store(&dir);
         let t = s.create_tag("Client Atlas", 0).expect("t");
-        let f = s.create_folder("Factures", None).expect("f");
+        let f = s.create_folder("Invoices", None).expect("f");
         s.set_tags(&keys(&["mid:a"]), &[t], &[]).expect("tag");
         s.add_to_folder(&f, &keys(&["mid:b"])).expect("folder");
         s.set_resolution(vec![(3, "mid:a".into()), (4, "mid:b".into())]);
 
         let mut root =
-            crate::query::parse("tag:\"client atlas\" -folder:FACTURES OR tag:Inconnu").root;
+            crate::query::parse("tag:\"client atlas\" -folder:INVOICES OR tag:Unknown").root;
         let warnings = s.resolve_query(&mut root);
-        assert_eq!(warnings, vec!["Tag inconnu : \"Inconnu\"".to_string()]);
+        assert_eq!(warnings, vec!["Unknown tag: \"Unknown\"".to_string()]);
         assert_eq!(
             root.to_string(),
             "(and ids[3] (or (and ALL (not ids[4])) ids[]))"
         );
-        let mut folder = Node::Folder("Nulle part".into());
+        let mut folder = Node::Folder("Nowhere".into());
         assert_eq!(
             s.resolve_query(&mut folder),
-            vec!["Dossier inconnu : \"Nulle part\"".to_string()]
+            vec!["Unknown folder: \"Nowhere\"".to_string()]
         );
         assert_eq!(folder, Node::IdSet(Vec::new()));
         let mut plain = crate::query::parse("from:alice").root;
@@ -1423,7 +1422,7 @@ mod tests {
         std::fs::write(&path, b"{not json").expect("write");
         let mut s = AnnotationStore::load(path.clone());
         assert!(s.data().tags.is_empty());
-        assert!(!path.exists(), "fichier corrompu renommé");
+        assert!(!path.exists(), "corrupt file renamed");
         let backups = |dir: &Path| -> Vec<String> {
             std::fs::read_dir(dir)
                 .expect("ls")
@@ -1438,14 +1437,14 @@ mod tests {
             std::fs::read(parent.join(&backups(&parent)[0])).expect("bak"),
             b"{not json"
         );
-        // Reprise normale.
-        s.create_tag("Après", 0).expect("create");
+        // Normal resumption.
+        s.create_tag("After", 0).expect("create");
         assert_eq!(store(&dir).data().tags.len(), 1);
 
         std::fs::write(&path, br#"{"version": 99, "tags": []}"#).expect("write");
         let s = AnnotationStore::load(path.clone());
         assert!(s.data().tags.is_empty());
-        assert_eq!(backups(&parent).len(), 2, "seconde sauvegarde distincte");
+        assert_eq!(backups(&parent).len(), 2, "distinct second backup");
     }
 
     #[test]
@@ -1458,7 +1457,7 @@ mod tests {
             "tags": [
                 {"id": "t_b", "name": "B", "color": 99, "created_at": 1},
                 {"id": "t_a", "name": "A", "color": 2},
-                {"id": "t_b", "name": "Doublon", "color": 1},
+                {"id": "t_b", "name": "Duplicate", "color": 1},
             ],
             "folders": [{"id": "f_1", "name": "F"}],
             "messages": {
@@ -1471,7 +1470,7 @@ mod tests {
         let s = AnnotationStore::load(path);
         let data = s.data();
         assert_eq!(data.tags.len(), 2);
-        assert_eq!(data.tags[0].color, 0, "couleur hors palette ramenée à 0");
+        assert_eq!(data.tags[0].color, 0, "colour outside the palette brought back to 0");
         assert_eq!(data.messages["mid:x"].tags, keys(&["t_b", "t_a"]));
         assert!(data.messages["mid:x"].folders.is_empty());
         assert!(!data.messages.contains_key("mid:y"));
@@ -1482,11 +1481,11 @@ mod tests {
     fn unreadable_file_is_never_overwritten() {
         let dir = tempfile::tempdir().expect("tmp");
         let path = AnnotationStore::path_for(dir.path(), "0123456789abcdef");
-        // Un dossier à la place du fichier : lecture en échec (ni absent ni corrompu).
+        // A directory instead of the file: the read fails (neither missing nor corrupt).
         std::fs::create_dir_all(&path).expect("mkdir");
         let mut s = AnnotationStore::load(path.clone());
-        let err = s.create_tag("x", 0).expect_err("refusé");
-        assert!(err.to_string().contains("illisibles"), "{err}");
+        let err = s.create_tag("x", 0).expect_err("refused");
+        assert!(err.to_string().contains("unreadable"), "{err}");
         assert!(path.is_dir());
         assert!(s.data().tags.is_empty());
     }
@@ -1494,7 +1493,7 @@ mod tests {
     #[test]
     fn failed_write_leaves_the_store_unchanged() {
         let dir = tempfile::tempdir().expect("tmp");
-        // Le dossier parent est un fichier : création impossible.
+        // The parent directory is a file: creation impossible.
         std::fs::write(dir.path().join(ANNOTATIONS_DIR), b"x").expect("write");
         let mut s = store(&dir);
         assert!(s.create_tag("x", 0).is_err());
@@ -1503,7 +1502,7 @@ mod tests {
 
     #[test]
     fn file_is_compact_and_unchanged_assignments_are_not_rewritten() {
-        // R4 : JSON compact ; une assignation sans effet ne réécrit pas le fichier.
+        // R4: compact JSON; an assignment without effect does not rewrite the file.
         let dir = tempfile::tempdir().expect("tmp");
         let mut s = store(&dir);
         let t = s.create_tag("T", 0).expect("t");
@@ -1512,14 +1511,14 @@ mod tests {
             .expect("tags");
         s.add_to_folder(&f, &keys(&["mid:a"])).expect("folder");
         let bytes = std::fs::read(s.path()).expect("read");
-        assert!(!bytes.contains(&b'\n'), "JSON compact attendu");
+        assert!(!bytes.contains(&b'\n'), "compact JSON expected");
         assert_eq!(store(&dir).data(), s.data());
         std::fs::remove_file(s.path()).expect("rm");
         s.set_tags(&keys(&["mid:a"]), std::slice::from_ref(&t), &[])
-            .expect("déjà taggé");
-        s.add_to_folder(&f, &keys(&["mid:a"])).expect("déjà dans le dossier");
+            .expect("already tagged");
+        s.add_to_folder(&f, &keys(&["mid:a"])).expect("already in the folder");
         s.remove_from_folder(&f, &keys(&["mid:zz"])).expect("absent");
-        assert!(!s.path().exists(), "aucune écriture pour une assignation sans effet");
+        assert!(!s.path().exists(), "no write for an assignment without effect");
     }
 
     #[cfg(unix)]
@@ -1540,9 +1539,9 @@ mod tests {
         if !writable {
             assert!(s.set_tags(&keys(&["mid:a", "mid:new"]), &[], std::slice::from_ref(&t)).is_err());
             assert!(s.add_to_folder(&f, &keys(&["mid:b", "mid:c"])).is_err());
-            assert!(s.remove_from_folder(&f, &keys(&["mid:b"])).is_ok(), "sans effet : pas d'écriture");
+            assert!(s.remove_from_folder(&f, &keys(&["mid:b"])).is_ok(), "no effect: no write");
             assert!(s.create_tag("U", 2).is_err());
-            assert!(s.update_tag(&t, Some("Renommé"), Some(4)).is_err());
+            assert!(s.update_tag(&t, Some("Renamed"), Some(4)).is_err());
             assert!(s.create_folder("G", Some("tag:T")).is_err());
             assert!(s.rename_folder(&f, "F2").is_err());
             assert_eq!(s.data(), &before);
@@ -1561,7 +1560,7 @@ mod tests {
             assert!(id[2..].bytes().all(|b| b.is_ascii_hexdigit()));
             assert!(seen.insert(id));
         }
-        // Collisions systématiques sur 6 hex : bascule sur 16 hex.
+        // Systematic collisions on 6 hex: switch to 16 hex.
         let long = new_id("f", |id| id.len() == 8);
         assert_eq!(long.len(), 18);
     }
@@ -1593,12 +1592,12 @@ mod tests {
 
     #[test]
     fn message_key_prefers_message_id() {
-        let key = |mid: Option<&str>| message_key(&parsed(mid, "S", "corps"));
+        let key = |mid: Option<&str>| message_key(&parsed(mid, "S", "body"));
         assert_eq!(key(Some(" ABC@x.fr ")), "mid:abc@x.fr");
-        // Casse ASCII seulement : la clé est identique à celle indexée (champ `message_key`).
+        // ASCII case only: the key is identical to the indexed one (`message_key` field).
         assert_eq!(key(Some("<Ab@X>")), "mid:<ab@x>");
-        // Sans Message-ID exploitable : clé de contenu, quelle que soit la raison.
-        let content = content_key(&parsed(None, "S", "corps"));
+        // Without a usable Message-ID: content key, whatever the reason.
+        let content = content_key(&parsed(None, "S", "body"));
         assert!(content.starts_with("h:") && content.len() == 34, "{content}");
         assert!(content[2..].bytes().all(|b| b.is_ascii_hexdigit()));
         let huge = "a".repeat(MAX_MESSAGE_ID_KEY_BYTES + 1);
@@ -1609,8 +1608,8 @@ mod tests {
 
     #[test]
     fn content_key_ignores_position_status_headers_and_line_endings() {
-        // ANN-R1 : la clé ne dépend ni de la position, ni des en-têtes réécrits par les clients.
-        let base = parsed(None, "Brouillon A", "ligne 1\nligne 2\n");
+        // ANN-R1: the key depends neither on the position nor on the headers rewritten by clients.
+        let base = parsed(None, "Draft A", "line 1\nline 2\n");
         let key = content_key(&base);
         let mut rewritten = base.clone();
         rewritten.size += 40;
@@ -1618,14 +1617,14 @@ mod tests {
             name: "X-Mozilla-Status".into(),
             value: "0001".into(),
         });
-        rewritten.labels.push("Lus".into());
+        rewritten.labels.push("Opened".into());
         rewritten.date = Some(1);
-        rewritten.text_body = Some("ligne 1\r\nligne 2\r\n".into());
+        rewritten.text_body = Some("line 1\r\nline 2\r\n".into());
         assert_eq!(content_key(&rewritten), key);
-        // Contenu différent : clé différente.
+        // Different content: different key.
         for other in [
-            parsed(None, "Brouillon B", "ligne 1\nligne 2\n"),
-            parsed(None, "Brouillon A", "ligne 1\nautre\n"),
+            parsed(None, "Draft B", "line 1\nline 2\n"),
+            parsed(None, "Draft A", "line 1\nother\n"),
             ParsedMessage {
                 date_raw: Some("Tue, 2 Jan 2024 00:00:00 +0000".into()),
                 ..base.clone()
@@ -1640,7 +1639,7 @@ mod tests {
         ] {
             assert_ne!(content_key(&other), key);
         }
-        // Champs adjacents non confondus (« ab » + « c » ≠ « a » + « bc »).
+        // Adjacent fields not mixed up ("ab" + "c" ≠ "a" + "bc").
         let a = ParsedMessage {
             subject: Some("ab".into()),
             text_body: Some("c".into()),
@@ -1667,7 +1666,7 @@ mod tests {
         s.set_tags(&keys(&["h:aa"]), std::slice::from_ref(&t1), &[])
             .expect("h");
         s.set_tags(&keys(&["seq:x", "mid:seq:3"]), std::slice::from_ref(&t1), &[])
-            .expect("autres");
+            .expect("others");
         let mut legacy = s.legacy_position_keys();
         legacy.sort();
         assert_eq!(legacy, vec![("seq:1".to_string(), 1), ("seq:7".to_string(), 7)]);
@@ -1677,7 +1676,7 @@ mod tests {
             ("seq:7".into(), "orphan:seq:7".into()),
         ])
         .expect("rename");
-        assert!(!s.is_resolved(), "résolution à reconstruire");
+        assert!(!s.is_resolved(), "resolution to be rebuilt");
         let data = s.data();
         assert!(!data.messages.contains_key("seq:1"));
         assert_eq!(data.messages["h:aa"].tags, vec![t1.clone(), t2.clone()]);

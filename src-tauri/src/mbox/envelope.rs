@@ -1,33 +1,33 @@
-//! Reconnaissance et analyse des lignes d'enveloppe mbox (`From <expéditeur> <date asctime>`).
+//! Recognition and parsing of mbox envelope lines (`From <sender> <asctime date>`).
 //!
-//! Variantes acceptées (non exhaustif) :
-//! - `From user@example.com Sat Jan  3 01:05:34 1996` (classique, jour sur deux espaces) ;
-//! - `From 1234567890123456789@xxx Mon Jan 01 00:00:00 +0000 2024` (Gmail Takeout) ;
-//! - `From - Mon Jan 01 00:00:00 2024` (Thunderbird) ;
-//! - `From MAILER-DAEMON Fri Jul  8 12:08:34 2011` ;
-//! - fuseau numérique (`+0200`, `+05:30`) ou alphabétique (`UTC`, `GMT+01:00`) avant/après
-//!   l'année, commentaire final (`(PDT)`), jour de semaine absent, noms de jour et de mois
-//!   complets, heure sans secondes, expéditeur vide ;
-//! - expéditeur entre guillemets contenant des espaces (`"Jean Pierre de la Fontaine"`, DN
-//!   Exchange cité par readpst), de longueur quelconque (bornée par `MAX_ENVELOPE_LINE`) ;
-//! - date au format RFC 2822 (`Mon, 01 Jan 2024 00:00:00 +0000`).
+//! Accepted variants (not exhaustive):
+//! - `From user@example.com Sat Jan  3 01:05:34 1996` (classic, day padded with two spaces);
+//! - `From 1234567890123456789@xxx Mon Jan 01 00:00:00 +0000 2024` (Gmail Takeout);
+//! - `From - Mon Jan 01 00:00:00 2024` (Thunderbird);
+//! - `From MAILER-DAEMON Fri Jul  8 12:08:34 2011`;
+//! - numeric (`+0200`, `+05:30`) or alphabetic (`UTC`, `GMT+01:00`) time zone before/after the
+//!   year, trailing comment (`(PDT)`), missing weekday, full day and month names, time without
+//!   seconds, empty sender;
+//! - quoted sender containing spaces (`"Jean Pierre de la Fontaine"`, Exchange DN quoted by
+//!   readpst), of any length (bounded by `MAX_ENVELOPE_LINE`);
+//! - RFC 2822 date (`Mon, 01 Jan 2024 00:00:00 +0000`).
 //!
-//! Tout est borné : aucune allocation, aucune panique sur une entrée arbitraire.
+//! Everything is bounded: no allocation, no panic on arbitrary input.
 
 use chrono::NaiveDate;
 
-/// Longueur maximale (octets) d'une ligne d'enveloppe examinée. Au-delà, la ligne n'est
-/// pas considérée comme une enveloppe (évite de valider des lignes géantes de corps).
+/// Maximum length (bytes) of an examined envelope line. Beyond it, the line is not considered
+/// an envelope (avoids validating giant body lines).
 pub(crate) const MAX_ENVELOPE_LINE: usize = 1024;
 
-/// Nombre maximal de jetons que peut occuper un expéditeur **non cité** (au-delà, la ligne
-/// ressemble davantage à une phrase de corps qu'à une enveloppe).
+/// Maximum number of tokens an **unquoted** sender can occupy (beyond it, the line looks more
+/// like a body sentence than an envelope).
 const MAX_SENDER_TOKENS: usize = 3;
 
-/// Nombre maximal de jetons à analyser après l'expéditeur.
+/// Maximum number of tokens to parse after the sender.
 const MAX_TOKENS: usize = 12;
 
-/// Date d'enveloppe décomposée.
+/// Decomposed envelope date.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct AscTime {
     year: i32,
@@ -36,7 +36,7 @@ struct AscTime {
     hour: u32,
     minute: u32,
     second: u32,
-    /// Décalage du fuseau en secondes (est de UTC positif).
+    /// Time zone offset in seconds (positive east of UTC).
     offset_secs: i64,
 }
 
@@ -48,20 +48,20 @@ impl AscTime {
     }
 }
 
-/// Indique si `rest` (contenu de la ligne après `From `, sans fin de ligne) ressemble à une
-/// enveloppe mbox : `<expéditeur> <date asctime>`.
+/// Tells whether `rest` (content of the line after `From `, without line ending) looks like an
+/// mbox envelope: `<sender> <asctime date>`.
 pub(crate) fn is_envelope_rest(rest: &[u8]) -> bool {
     parse_envelope_rest(rest).is_some()
 }
 
-/// Date Unix UTC portée par une ligne d'enveloppe. Accepte la ligne avec ou sans le préfixe
-/// `From ` (le contenu de [`crate::mbox::RawMessage::from_line`] convient directement).
+/// Unix UTC date carried by an envelope line. Accepts the line with or without the `From `
+/// prefix (the content of [`crate::mbox::RawMessage::from_line`] works directly).
 pub fn envelope_date(from_line: &str) -> Option<i64> {
     let bytes = from_line.as_bytes();
     envelope_timestamp(bytes.strip_prefix(b"From ").unwrap_or(bytes))
 }
 
-/// Variante octets de [`envelope_date`] : `rest` = contenu de la ligne après `From `.
+/// Byte variant of [`envelope_date`]: `rest` = content of the line after `From `.
 pub(crate) fn envelope_timestamp(rest: &[u8]) -> Option<i64> {
     parse_envelope_rest(rest)?.to_unix()
 }
@@ -72,8 +72,8 @@ fn parse_envelope_rest(rest: &[u8]) -> Option<AscTime> {
     }
     let rest_len = rest.iter().rposition(|b| *b != b'\r').map_or(0, |i| i + 1);
     let rest = rest.get(..rest_len).unwrap_or_default();
-    // Expéditeur cité (`"Jean Pierre" …`, DN Exchange) : il s'étend jusqu'au guillemet fermant,
-    // espaces compris ; la date suit immédiatement.
+    // Quoted sender (`"Jean Pierre" …`, Exchange DN): it extends up to the closing quote,
+    // spaces included; the date follows immediately.
     let trimmed = rest.trim_ascii_start();
     if let Some(quoted) = trimmed.strip_prefix(b"\"")
         && let Some(close) = memchr::memchr(b'"', quoted)
@@ -86,12 +86,12 @@ fn parse_envelope_rest(rest: &[u8]) -> Option<AscTime> {
     }
     let mut tokens: [&[u8]; MAX_TOKENS] = [&[]; MAX_TOKENS];
     let tokens = tokenize(rest, &mut tokens)?;
-    // L'expéditeur occupe 0 à MAX_SENDER_TOKENS jetons ; la date suit immédiatement.
+    // The sender occupies 0 to MAX_SENDER_TOKENS tokens; the date follows immediately.
     (0..=MAX_SENDER_TOKENS.min(tokens.len()))
         .find_map(|start| parse_date_tokens(tokens.get(start..)?))
 }
 
-/// Découpe `line` en jetons (espaces/tabulations) dans `slots` ; `None` s'il y en a trop.
+/// Splits `line` into tokens (spaces/tabs) in `slots`; `None` if there are too many.
 fn tokenize<'a, 'b>(
     line: &'a [u8],
     slots: &'b mut [&'a [u8]; MAX_TOKENS],
@@ -107,13 +107,13 @@ fn tokenize<'a, 'b>(
     slots.get(..count)
 }
 
-/// Date d'enveloppe (asctime ou RFC 2822), commentaire final `(…)` toléré.
+/// Envelope date (asctime or RFC 2822), trailing `(…)` comment tolerated.
 fn parse_date_tokens(tokens: &[&[u8]]) -> Option<AscTime> {
     let tokens = strip_trailing_comment(tokens)?;
     parse_asctime(tokens).or_else(|| parse_rfc2822(tokens))
 }
 
-/// Retire un commentaire final entre parenthèses (`(PDT)`, `(heure de Paris)`).
+/// Removes a trailing comment between parentheses (`(PDT)`, `(Paris time)`).
 fn strip_trailing_comment<'a, 'b>(tokens: &'b [&'a [u8]]) -> Option<&'b [&'a [u8]]> {
     if !tokens.last().is_some_and(|t| t.ends_with(b")")) {
         return Some(tokens);
@@ -122,7 +122,7 @@ fn strip_trailing_comment<'a, 'b>(tokens: &'b [&'a [u8]]) -> Option<&'b [&'a [u8
     tokens.get(..open)
 }
 
-/// Analyse `[jour-semaine] mois jour hh:mm[:ss] [fuseau] année [fuseau]`, jetons exacts.
+/// Parses `[weekday] month day hh:mm[:ss] [zone] year [zone]`, exact tokens.
 fn parse_asctime(tokens: &[&[u8]]) -> Option<AscTime> {
     let mut idx = 0usize;
     if tokens.first().is_some_and(|t| is_weekday(t)) {
@@ -143,7 +143,7 @@ fn parse_asctime(tokens: &[&[u8]]) -> Option<AscTime> {
     })
 }
 
-/// Analyse `[jour-semaine,] jour mois année hh:mm[:ss] [fuseau]` (RFC 2822).
+/// Parses `[weekday,] day month year hh:mm[:ss] [zone]` (RFC 2822).
 fn parse_rfc2822(tokens: &[&[u8]]) -> Option<AscTime> {
     let mut idx = 0usize;
     if tokens.first().is_some_and(|t| is_weekday(t)) {
@@ -174,7 +174,7 @@ fn parse_rfc2822(tokens: &[&[u8]]) -> Option<AscTime> {
     })
 }
 
-/// Fin de date : l'année (4 chiffres) et au plus deux fuseaux, dans n'importe quel ordre.
+/// End of the date: the year (4 digits) and at most two time zones, in any order.
 fn parse_year_and_zone(tail: &[&[u8]]) -> Option<(i32, i64)> {
     if tail.is_empty() || tail.len() > 3 {
         return None;
@@ -198,7 +198,7 @@ fn parse_year_and_zone(tail: &[&[u8]]) -> Option<(i32, i64)> {
     Some((i32::try_from(year).ok()?, offset_secs))
 }
 
-/// Jour de la semaine en anglais, abrégé ou complet, virgule finale tolérée.
+/// Day of the week in English, abbreviated or full, trailing comma tolerated.
 fn is_weekday(token: &[u8]) -> bool {
     const DAYS: [&[u8]; 7] = [
         b"monday",
@@ -213,7 +213,7 @@ fn is_weekday(token: &[u8]) -> bool {
     DAYS.iter().any(|d| matches_name(d, token))
 }
 
-/// Mois en anglais, abrégé (3 lettres) ou complet.
+/// Month in English, abbreviated (3 letters) or full.
 fn month_number(token: &[u8]) -> Option<u32> {
     const MONTHS: [&[u8]; 12] = [
         b"january",
@@ -233,7 +233,7 @@ fn month_number(token: &[u8]) -> Option<u32> {
     u32::try_from(pos + 1).ok()
 }
 
-/// `token` = les 3 premières lettres de `full`, ou `full` entier (insensible à la casse).
+/// `token` = the first 3 letters of `full`, or the whole of `full` (case-insensitive).
 fn matches_name(full: &[u8], token: &[u8]) -> bool {
     (token.len() == 3 || token.len() == full.len())
         && full
@@ -241,7 +241,7 @@ fn matches_name(full: &[u8], token: &[u8]) -> bool {
             .is_some_and(|prefix| prefix.eq_ignore_ascii_case(token))
 }
 
-/// Nombre décimal de `min_len` à `max_len` chiffres ASCII.
+/// Decimal number of `min_len` to `max_len` ASCII digits.
 fn parse_number(token: &[u8], min_len: usize, max_len: usize) -> Option<u32> {
     if token.len() < min_len || token.len() > max_len || !token.iter().all(u8::is_ascii_digit) {
         return None;
@@ -258,7 +258,7 @@ fn parse_time(token: &[u8]) -> Option<(u32, u32, u32)> {
     let hour = parse_number(parts.next()?, 1, 2).filter(|h| *h <= 23)?;
     let minute = parse_number(parts.next()?, 2, 2).filter(|m| *m <= 59)?;
     let second = match parts.next() {
-        // 60 : seconde intercalaire, ramenée à 59.
+        // 60: leap second, brought back to 59.
         Some(s) => parse_number(s, 2, 2).filter(|s| *s <= 60)?.min(59),
         None => 0,
     };
@@ -268,9 +268,9 @@ fn parse_time(token: &[u8]) -> Option<(u32, u32, u32)> {
     Some((hour, minute, second))
 }
 
-/// Fuseau : `+hhmm`/`-hhmm`/`+hh:mm`, éventuellement précédé de `GMT`/`UTC`
-/// (`GMT+01:00`) → `Some(Some(décalage))` ; abréviation alphabétique seule (`UTC`, `CEST`)
-/// → `Some(None)` (ignorée, on suppose UTC) ; autre chose → `None` (pas une enveloppe).
+/// Time zone: `+hhmm`/`-hhmm`/`+hh:mm`, optionally preceded by `GMT`/`UTC` (`GMT+01:00`)
+/// → `Some(Some(offset))`; alphabetic abbreviation alone (`UTC`, `CEST`) → `Some(None)`
+/// (ignored, UTC assumed); anything else → `None` (not an envelope).
 fn parse_zone(token: &[u8]) -> Option<Option<i64>> {
     if (1..=5).contains(&token.len()) && token.iter().all(u8::is_ascii_alphabetic) {
         return Some(None);
@@ -310,7 +310,7 @@ mod tests {
         NaiveDate::from_ymd_opt(y, mo, d)
             .and_then(|date| date.and_hms_opt(h, mi, s))
             .map(|n| n.and_utc().timestamp())
-            .expect("date valide")
+            .expect("valid date")
     }
 
     #[test]
@@ -416,7 +416,7 @@ mod tests {
                 ts(2024, 1, 1, 17, 0, 0),
             ),
             (
-                "a@x Mon Jan  1 10:00:00 2024 (heure de Paris)",
+                "a@x Mon Jan  1 10:00:00 2024 (Paris time)",
                 ts(2024, 1, 1, 10, 0, 0),
             ),
             (
@@ -450,7 +450,7 @@ mod tests {
         ] {
             assert!(
                 !is_envelope_rest(line.as_bytes()),
-                "ligne acceptée à tort : {line:?}"
+                "line wrongly accepted: {line:?}"
             );
             assert_eq!(envelope_date(line), None);
         }
@@ -465,7 +465,7 @@ mod tests {
 
     #[test]
     fn invalid_calendar_date_is_envelope_without_timestamp() {
-        // 31 février : structure d'enveloppe valide, date non représentable.
+        // February 31: valid envelope structure, unrepresentable date.
         assert!(is_envelope_rest(b"x@y Mon Feb 31 00:00:00 2024"));
         assert_eq!(envelope_date("x@y Mon Feb 31 00:00:00 2024"), None);
     }

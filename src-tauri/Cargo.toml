@@ -1,7 +1,7 @@
 [package]
 name = "mbox-viewer"
 version = "0.2.0"
-description = "Ouvre, indexe et recherche des fichiers mbox (recherche façon Gmail)"
+description = "Open, index and search mbox files (Gmail-style search)"
 authors = ["Mbox Viewer contributors"]
 edition = "2024"
 rust-version = "1.94"
@@ -48,7 +48,7 @@ tempfile = "3"
 codegen-units = 1
 lto = true
 opt-level = 3
-panic = "unwind" # unwind : nécessaire pour que catch_unwind protège l'app d'une panique de mail-parser
+panic = "unwind" # unwind: required so that catch_unwind protects the app from a mail-parser panic
 strip = true
 
 [profile.dev]

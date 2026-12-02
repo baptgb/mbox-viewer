@@ -1,19 +1,19 @@
-//! Lexer tolérant : découpe la requête en jetons sans jamais échouer.
+//! Tolerant lexer: splits the query into tokens without ever failing.
 //!
-//! Règles :
-//! - séparateurs : espaces (Unicode, y compris insécables), `(` `)` `{` `}` `|` et guillemets ;
-//! - phrases entre guillemets droits ou typographiques (`"…"`, `“…”`, `« … »`, `„…“`) ;
-//!   guillemets non fermés → la phrase court jusqu'à la fin (avertissement) ;
-//! - `champ:` reconnu (insensible à la casse) → jeton `Field` ; la valeur qui le suit
-//!   immédiatement (sans espace) est lue telle quelle : `from:-x`, `subject:OR`, `from:a:b` ;
-//! - `-` en début de jeton suivi d'un terme → négation ; `-` isolé → ignoré ;
-//! - `OR` (majuscules uniquement, comme Gmail) et `|` → disjonction ; `AND` → ignoré ;
-//! - un deux-points sans opérateur connu reste dans le mot (`http://x`, `12:30`) ; si le
-//!   préfixe ressemble à un opérateur (lettres uniquement), un avertissement est émis.
+//! Rules:
+//! - separators: whitespace (Unicode, non-breaking included), `(` `)` `{` `}` `|` and quotes;
+//! - phrases between straight or typographic quotes (`"…"`, `“…”`, `« … »`, `„…“`);
+//!   unclosed quotes → the phrase runs to the end (warning);
+//! - `field:` recognised (case-insensitive) → `Field` token; the value immediately following
+//!   it (no space) is read as is: `from:-x`, `subject:OR`, `from:a:b`;
+//! - `-` at the start of a token followed by a term → negation; lone `-` → ignored;
+//! - `OR` (uppercase only, like Gmail) and `|` → disjunction; `AND` → ignored;
+//! - a colon without a known operator stays in the word (`http://x`, `12:30`); if the prefix
+//!   looks like an operator (letters only), a warning is emitted.
 
 use super::{AnnotationOperator, TextField, Warnings};
 
-/// Opérateur reconnu (`champ:`).
+/// Recognised operator (`field:`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Op {
     Text(TextField),
@@ -32,7 +32,7 @@ pub(super) enum Op {
 }
 
 impl Op {
-    /// `name` doit être déjà en minuscules.
+    /// `name` must already be lowercase.
     fn from_name(name: &str) -> Option<Op> {
         Some(match name {
             "from" => Op::Text(TextField::From),
@@ -59,7 +59,7 @@ impl Op {
         })
     }
 
-    /// Nom de l'opérateur tel qu'écrit par l'utilisateur (sans `:`).
+    /// Operator name as written by the user (without `:`).
     pub(super) fn name(self) -> &'static str {
         match self {
             Op::Text(field) => field.as_str(),
@@ -81,9 +81,9 @@ impl Op {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) enum Token {
-    /// Mot brut (casse d'origine).
+    /// Raw word (original case).
     Word(String),
-    /// Contenu d'une phrase, sans guillemets, espaces de bord retirés.
+    /// Content of a phrase, without quotes, edge spaces removed.
     Phrase(String),
     Field(Op),
     Or,
@@ -105,7 +105,7 @@ fn is_delimiter(c: char) -> bool {
     c.is_whitespace() || matches!(c, '(' | ')' | '{' | '}' | '|') || is_quote(c)
 }
 
-/// Le préfixe avant `:` ressemble-t-il à un opérateur (mais inconnu) ?
+/// Does the prefix before `:` look like an operator (but an unknown one)?
 fn looks_like_unknown_operator(name: &str, rest: &str) -> bool {
     !name.is_empty()
         && name.chars().all(|c| c.is_ascii_alphabetic() || c == '_')
@@ -118,7 +118,7 @@ pub(super) fn tokenize(input: &str, warnings: &mut Warnings) -> Vec<Token> {
     let len = chars.len();
     let mut tokens = Vec::new();
     let mut i = 0;
-    // Vrai quand le jeton courant suit immédiatement un `champ:` (c'est sa valeur).
+    // True when the current token immediately follows a `field:` (it is its value).
     let mut value_mode = false;
 
     'outer: while i < len {
@@ -144,7 +144,7 @@ pub(super) fn tokenize(input: &str, warnings: &mut Warnings) -> Vec<Token> {
                 let content_end = end.unwrap_or(len);
                 if end.is_none() {
                     warnings.push(
-                        "Guillemets non fermés : la phrase s'étend jusqu'à la fin de la requête"
+                        "Unclosed quotation marks (phrase runs to the end of the query)"
                             .into(),
                     );
                 }
@@ -153,7 +153,7 @@ pub(super) fn tokenize(input: &str, warnings: &mut Warnings) -> Vec<Token> {
                 i = end.map_or(len, |e| e + 1);
                 continue;
             }
-            // Guillemet fermant orphelin : ignoré.
+            // Orphan closing quote: ignored.
             c if CLOSE_QUOTES.contains(&c) => {}
             '-' if !in_value => {
                 let negates = chars.get(i + 1).is_some_and(|&n| {
@@ -193,7 +193,7 @@ pub(super) fn tokenize(input: &str, warnings: &mut Warnings) -> Vec<Token> {
                             let rest: String = chars[colon + 1..i].iter().collect();
                             if looks_like_unknown_operator(&name, &rest) {
                                 warnings.push(format!(
-                                    "Opérateur inconnu « {name}: » : \"{word}\" est recherché comme texte"
+                                    "Unknown operator \"{name}:\" (searched as text)"
                                 ));
                             }
                         }
@@ -208,8 +208,8 @@ pub(super) fn tokenize(input: &str, warnings: &mut Warnings) -> Vec<Token> {
     tokens
 }
 
-/// Voir [`super::rename_annotation_term`]. Parcours identique à [`tokenize`] (mêmes délimiteurs,
-/// phrases et valeurs d'opérateurs), mais qui garde la position des valeurs à remplacer.
+/// See [`super::rename_annotation_term`]. Same walk as [`tokenize`] (same delimiters, phrases
+/// and operator values), but keeps the position of the values to replace.
 pub(super) fn rename_annotation_term(
     input: &str,
     operator: AnnotationOperator,
@@ -223,7 +223,7 @@ pub(super) fn rename_annotation_term(
     let wanted = old.trim().to_lowercase();
     let chars: Vec<char> = input.chars().collect();
     let len = chars.len();
-    // Plages `[début, fin)` (en caractères) des valeurs à remplacer.
+    // `[start, end)` ranges (in characters) of the values to replace.
     let mut spans: Vec<(usize, usize)> = Vec::new();
     let mut i = 0;
     while i < len {
@@ -236,7 +236,7 @@ pub(super) fn rename_annotation_term(
             i = phrase_end(&chars, i);
             continue;
         }
-        // Mot (éventuellement `champ:` suivi immédiatement de sa valeur).
+        // Word (possibly a `field:` immediately followed by its value).
         let start = i;
         let mut field: Option<Op> = None;
         while i < len && !is_delimiter(chars[i]) {
@@ -250,13 +250,13 @@ pub(super) fn rename_annotation_term(
             i += 1;
         }
         let Some(op) = field else {
-            // Mot sans opérateur reconnu : un deux-points éventuel reste dans le mot.
+            // Word without a recognised operator: any colon stays in the word.
             while i < len && !is_delimiter(chars[i]) {
                 i += 1;
             }
             continue;
         };
-        // Valeur : phrase, ou mot lu tel quel (deux-points compris) jusqu'au délimiteur.
+        // Value: a phrase, or a word read as is (colons included) up to the delimiter.
         let value_start = i;
         let (value, value_end) = match chars.get(i) {
             Some(q) if OPEN_QUOTES.contains(q) => {
@@ -296,8 +296,8 @@ pub(super) fn rename_annotation_term(
     Some(out)
 }
 
-/// Position qui suit la phrase ouverte en `open` (guillemet fermant compris ; fin de la
-/// requête si elle n'est pas fermée).
+/// Position following the phrase opened at `open` (closing quote included; end of the query
+/// if it is not closed).
 fn phrase_end(chars: &[char], open: usize) -> usize {
     chars[open + 1..]
         .iter()

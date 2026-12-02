@@ -1,7 +1,7 @@
-// Menu contextuel HTML (pas de menu natif) : identique sur macOS et Windows, cases à cocher
-// colorées, sous-menus. Clavier : ↑/↓, Début/Fin, → ouvre un sous-menu, ← le ferme, Entrée/Espace
-// active, Échap ferme. Fermeture au clic extérieur, au défilement (molette, pavé tactile) hors du
-// menu, au redimensionnement et à la perte de focus de la fenêtre. Toujours positionné dans la fenêtre.
+// HTML context menu (not a native menu): identical on macOS and Windows, colored checkboxes,
+// submenus. Keyboard: ↑/↓, Home/End, → opens a submenu, ← closes it, Enter/Space activates,
+// Esc closes. Closes on outside click, on scrolling (wheel, trackpad) outside the menu, on
+// window resize and when the window loses focus. Always positioned inside the window.
 
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
@@ -16,10 +16,10 @@ export type MenuEntry =
       onSelect(): void;
       danger?: boolean;
       disabled?: boolean;
-      /** Le menu reste ouvert après activation (cases à cocher). */
+      /** The menu stays open after activation (checkboxes). */
       keepOpen?: boolean;
       checked?: boolean | "mixed";
-      /** Pastille de couleur (CSS) affichée avant le libellé. */
+      /** Color dot (CSS) shown before the label. */
       swatch?: string;
       icon?: ReactNode;
       testId?: string;
@@ -31,7 +31,7 @@ interface ContextMenuProps {
   x: number;
   y: number;
   entries: MenuEntry[];
-  /** Nom accessible du menu. */
+  /** Accessible name of the menu. */
   label: string;
   onClose(): void;
   testId?: string;
@@ -43,14 +43,14 @@ export function ContextMenu({ x, y, entries, label, onClose, testId = "context-m
   const rootRef = useRef<HTMLDivElement>(null);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
-  // capturé au premier rendu : l'effet de MenuPanel (enfant, exécuté avant celui-ci) a déjà
-  // déplacé le focus dans le menu
+  // captured on first render: the effect of MenuPanel (child, run before this one) has already
+  // moved the focus into the menu
   const [previous] = useState(() => document.activeElement);
 
   useEffect(() => {
     const close = () => onCloseRef.current();
-    // `wheel` plutôt que `scroll` : un défilement programmatique (ligne ramenée dans la vue à
-    // l'ouverture) ne doit pas fermer le menu ; le défilement interne du panneau est ignoré.
+    // `wheel` rather than `scroll`: a programmatic scroll (row brought into view on opening) must
+    // not close the menu; scrolling inside the panel is ignored.
     const onDown = (e: Event) => {
       if (!(e.target instanceof Node) || !rootRef.current?.contains(e.target)) close();
     };
@@ -63,7 +63,7 @@ export function ContextMenu({ x, y, entries, label, onClose, testId = "context-m
       document.removeEventListener("wheel", onDown, { capture: true });
       window.removeEventListener("resize", close);
       window.removeEventListener("blur", close);
-      // focus rendu à l'élément d'origine, sauf si un autre élément l'a pris entre-temps (dialogue)
+      // focus returned to the original element, unless another element took it meanwhile (dialog)
       const active = document.activeElement;
       const lost = !active || active === document.body || rootRef.current?.contains(active);
       if (lost && previous instanceof HTMLElement && previous.isConnected) previous.focus({ preventScroll: true });
@@ -85,9 +85,9 @@ interface PanelProps {
   label: string;
   depth: number;
   onClose(): void;
-  /** Sous-menu : ferme ce panneau et rend le focus à l'élément parent. */
+  /** Submenu: closes this panel and returns the focus to the parent item. */
   onBack?(): void;
-  /** Sous-menu : rectangle de l'élément parent (positionnement à droite, ou à gauche si pas de place). */
+  /** Submenu: rectangle of the parent item (positioned on the right, or on the left if there is no room). */
   anchor?: DOMRect;
   focusFirst?: boolean;
 }
@@ -104,8 +104,8 @@ function MenuPanel({ entries, x, y, label, depth, onClose, onBack, anchor, focus
   const [sub, setSub] = useState<OpenSub | null>(null);
   const hasChecks = entries.some((e) => e.type === "item" && e.checked !== undefined);
 
-  // Positionné avant la peinture (layout effect) : jamais masqué, car un élément en
-  // `visibility: hidden` ne peut pas recevoir le focus initial.
+  // Positioned before paint (layout effect): never hidden, because an element with
+  // `visibility: hidden` cannot receive the initial focus.
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
@@ -129,7 +129,7 @@ function MenuPanel({ entries, x, y, label, depth, onClose, onBack, anchor, focus
   useEffect(() => {
     if (focusFirst) items()[0]?.focus();
     else ref.current?.focus();
-    // focus initial seulement
+    // initial focus only
   }, []);
 
   const move = (delta: number | "first" | "last") => {
@@ -147,7 +147,7 @@ function MenuPanel({ entries, x, y, label, depth, onClose, onBack, anchor, focus
   const openSub = (key: string, el: HTMLElement, focus: boolean) => setSub({ key, anchor: el.getBoundingClientRect(), focus });
 
   const onKeyDown = (e: React.KeyboardEvent) => {
-    // le menu capte le clavier : aucun raccourci global ne doit s'exécuter derrière lui
+    // the menu captures the keyboard: no global shortcut must run behind it
     e.stopPropagation();
     if (e.target !== ref.current && !(e.target instanceof HTMLElement && e.target.parentElement === ref.current)) return;
     const focused = document.activeElement instanceof HTMLElement ? document.activeElement : null;

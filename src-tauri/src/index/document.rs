@@ -1,4 +1,4 @@
-//! Conversion `IndexedMessage` → document tantivy, et document stocké → `MessageSummary`.
+//! Conversion `IndexedMessage` → tantivy document, and stored document → `MessageSummary`.
 
 use tantivy::TantivyDocument;
 use tantivy::schema::{Facet, Value};
@@ -7,12 +7,12 @@ use super::schema::Fields;
 use super::{IndexedMessage, MessageSummary, compute_thread_id};
 use crate::mbox::{Address, Attachment};
 
-/// Taille maximale (octets) du corps stocké (sert aux extraits).
+/// Maximum size (bytes) of the stored body (used for snippets).
 pub const BODY_STORED_MAX_BYTES: usize = 64 * 1024;
-/// Nombre de caractères de l'aperçu.
+/// Number of characters of the preview.
 pub const PREVIEW_CHARS: usize = 160;
 
-/// Tronque `s` à au plus `max_bytes` octets, sur une frontière de caractère UTF-8.
+/// Truncates `s` to at most `max_bytes` bytes, on a UTF-8 character boundary.
 pub fn truncate_utf8(s: &str, max_bytes: usize) -> &str {
     if s.len() <= max_bytes {
         return s;
@@ -24,7 +24,7 @@ pub fn truncate_utf8(s: &str, max_bytes: usize) -> &str {
     &s[..end]
 }
 
-/// Compacte toutes les suites d'espaces (y compris retours à la ligne) en un seul espace.
+/// Collapses every run of whitespace (line breaks included) into a single space.
 pub fn normalize_ws(s: &str) -> String {
     let mut out = String::with_capacity(s.len().min(1 << 20));
     for word in s.split_whitespace() {
@@ -36,14 +36,14 @@ pub fn normalize_ws(s: &str) -> String {
     out
 }
 
-/// Aperçu : `PREVIEW_CHARS` premiers caractères du texte normalisé (non échappé).
+/// Preview: the first `PREVIEW_CHARS` characters of the normalised text (not escaped).
 pub fn make_preview(body: &str) -> String {
-    // On ne normalise qu'un préfixe borné du corps : l'aperçu n'en a pas besoin de plus.
+    // Only a bounded prefix of the body is normalised: the preview needs no more.
     let head = truncate_utf8(body, PREVIEW_CHARS * 16);
     normalize_ws(head).chars().take(PREVIEW_CHARS).collect()
 }
 
-/// Chaîne indexée pour une liste d'adresses : `nom <adresse>, …`.
+/// Indexed string for an address list: `name <address>, …`.
 pub fn format_addresses(addresses: &[Address]) -> String {
     let mut out = String::new();
     for a in addresses {
@@ -67,16 +67,16 @@ pub fn format_addresses(addresses: &[Address]) -> String {
     out
 }
 
-/// Une partie est une « vraie » pièce jointe (listée, comptée par `has:attachment`,
-/// `attachment_count`, cherchable par `filename:`) sauf si elle est affichée dans le corps :
-/// `Attachment::is_inline` (image `image/*` dont le `Content-ID` est référencé par `cid:` dans
-/// le HTML, voir `mbox::message`). Une partie `Content-Disposition: inline` non référencée ou
-/// qui n'est pas une image est donc une vraie pièce jointe.
+/// A part is a "real" attachment (listed, counted by `has:attachment`, `attachment_count`,
+/// searchable with `filename:`) unless it is displayed in the body: `Attachment::is_inline`
+/// (an `image/*` image whose `Content-ID` is referenced by `cid:` in the HTML, see
+/// `mbox::message`). A `Content-Disposition: inline` part that is not referenced or is not an
+/// image is therefore a real attachment.
 pub fn is_real_attachment(a: &Attachment) -> bool {
     !a.is_inline
 }
 
-/// Nettoie un label : trim, sans caractère NUL (séparateur interne des facettes).
+/// Cleans a label: trimmed, without NUL characters (internal facet separator).
 pub fn clean_label(label: &str) -> Option<String> {
     let cleaned: String = label.chars().filter(|c| *c != '\0').collect();
     let trimmed = cleaned.trim();
@@ -91,7 +91,7 @@ fn addresses_json(addresses: &[Address]) -> String {
     serde_json::to_string(addresses).unwrap_or_else(|_| "[]".to_string())
 }
 
-/// Construit le document tantivy d'un message.
+/// Builds the tantivy document of a message.
 pub fn build_document(f: &Fields, msg: &IndexedMessage) -> TantivyDocument {
     let p = &msg.parsed;
     let mut doc = TantivyDocument::default();
@@ -141,7 +141,7 @@ pub fn build_document(f: &Fields, msg: &IndexedMessage) -> TantivyDocument {
     let body = p.text_body.as_deref().unwrap_or("");
     doc.add_text(f.body, body);
     if let Some(attached) = p.attached_text.as_deref() {
-        // Messages joints : cherchables comme le corps, hors extraits et aperçu.
+        // Attached messages: searchable like the body, excluded from snippets and preview.
         doc.add_text(f.body, attached);
     }
     doc.add_text(f.body_stored, truncate_utf8(body, BODY_STORED_MAX_BYTES));
@@ -197,17 +197,17 @@ fn json_addresses(doc: &TantivyDocument, field: tantivy::schema::Field) -> Vec<A
         .unwrap_or_default()
 }
 
-/// Corps stocké (tronqué) d'un document.
+/// Stored (truncated) body of a document.
 pub fn stored_body(f: &Fields, doc: &TantivyDocument) -> String {
     first_str(doc, f.body_stored).unwrap_or_default()
 }
 
-/// `(offset, length)` d'un document stocké.
+/// `(offset, length)` of a stored document.
 pub fn location_of(f: &Fields, doc: &TantivyDocument) -> Option<(u64, u64)> {
     Some((first_u64(doc, f.offset)?, first_u64(doc, f.length)?))
 }
 
-/// Résumé d'un document stocké (sans extrait).
+/// Summary of a stored document (without snippet).
 pub fn summary_of(f: &Fields, doc: &TantivyDocument) -> MessageSummary {
     let date = doc
         .get_first(f.date)
@@ -242,7 +242,7 @@ mod tests {
 
     #[test]
     fn truncate_utf8_respects_char_boundaries() {
-        let s = "aé"; // 'é' = 2 octets (1..3)
+        let s = "aé"; // 'é' = 2 bytes (1..3)
         assert_eq!(truncate_utf8(s, 2), "a");
         assert_eq!(truncate_utf8(s, 3), "aé");
         assert_eq!(truncate_utf8("€€", 4), "€");
@@ -251,9 +251,9 @@ mod tests {
 
     #[test]
     fn preview_compacts_whitespace_and_limits_chars() {
-        let body = format!("  Bonjour\n\n  à   tous\t!{}", "é".repeat(300));
+        let body = format!("  Hello\n\n  to   all\t!{}", "é".repeat(300));
         let p = make_preview(&body);
-        assert!(p.starts_with("Bonjour à tous !"));
+        assert!(p.starts_with("Hello to all !"));
         assert_eq!(p.chars().count(), PREVIEW_CHARS);
     }
 
@@ -267,13 +267,13 @@ mod tests {
             content_id: content_id.map(str::to_string),
             is_inline,
         };
-        // Image affichée dans le corps (cid: référencé).
+        // Image displayed in the body (cid: referenced).
         assert!(!is_real_attachment(&part("image/png", Some("logo"), true)));
-        // `is_inline` fait foi, Content-ID compris.
+        // `is_inline` is authoritative, Content-ID included.
         assert!(!is_real_attachment(&part("image/png", None, true)));
-        // Image avec Content-ID non référencée, PDF « inline » d'un multipart/related.
+        // Image with an unreferenced Content-ID, "inline" PDF of a multipart/related.
         assert!(is_real_attachment(&part("image/png", Some("photo"), false)));
-        assert!(is_real_attachment(&part("application/pdf", Some("facture"), false)));
+        assert!(is_real_attachment(&part("application/pdf", Some("invoice"), false)));
         assert!(is_real_attachment(&part("application/pdf", None, false)));
     }
 

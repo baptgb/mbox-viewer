@@ -1,7 +1,7 @@
 From alice@example.com Thu Apr 11 15:00:00 2024
 From: Alice Martin <alice.martin@example.fr>
 To: Bob Dupont <bob.dupont@example.com>
-Subject: Rapport imbriqué
+Subject: Nested report
 Date: Thu, 11 Apr 2024 15:00:00 +0000
 Message-ID: <nested-1@example.fr>
 MIME-Version: 1.0
@@ -16,9 +16,9 @@ Content-Type: multipart/alternative; boundary="alt-boundary"
 Content-Type: text/plain; charset=utf-8
 Content-Transfer-Encoding: quoted-printable
 
-Bonjour Bob,
+Hello Bob,
 
-Voici le rapport d'activit=C3=A9 (version texte).
+Here is the activity report r=C3=A9sum=C3=A9 (text version).
 
 --alt-boundary
 Content-Type: multipart/related; boundary="rel-boundary"
@@ -27,8 +27,8 @@ Content-Type: multipart/related; boundary="rel-boundary"
 Content-Type: text/html; charset=utf-8
 
 <html><head><style>p { color: red; }</style></head><body>
-<p>Bonjour Bob,</p><p>Voici le <b>rapport d'activité</b> (version HTML).</p>
-<img src="cid:chart@example.fr" alt="graphique">
+<p>Hello Bob,</p><p>Here is the <b>activity report résumé</b> (HTML version).</p>
+<img src="cid:chart@example.fr" alt="chart">
 </body></html>
 
 --rel-boundary
@@ -43,8 +43,8 @@ awAAAABJRU5ErkJggg==
 --alt-boundary--
 
 --mixed-boundary
-Content-Type: application/pdf; name="rapport.pdf"
-Content-Disposition: attachment; filename="rapport.pdf"
+Content-Type: application/pdf; name="report.pdf"
+Content-Disposition: attachment; filename="report.pdf"
 Content-Transfer-Encoding: base64
 
 JVBERi0xLjQKMSAwIG9iajw8L1R5cGUvQ2F0YWxvZy9QYWdlcyAyIDAgUj4+ZW5kb2JqCjIgMCBv

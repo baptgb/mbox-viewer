@@ -1,8 +1,7 @@
-//! Traduction récursive de l'AST de requête (`crate::query::Node`) en requête tantivy.
+//! Recursive translation of the query AST (`crate::query::Node`) into a tantivy query.
 //!
-//! Convention : une traduction `None` est « neutre » (aucune contrainte — ex. requête vide ou
-//! mot ne produisant aucun token). `And` l'ignore, `Or` devient neutre, la racine devient
-//! `AllQuery`.
+//! Convention: a `None` translation is "neutral" (no constraint, e.g. an empty query or a word
+//! producing no token). `And` ignores it, `Or` becomes neutral, the root becomes `AllQuery`.
 
 use std::collections::BTreeSet;
 use std::ops::Bound;
@@ -20,27 +19,27 @@ use super::tokenizers::{fold, label_analyzer, split_chunks, text_analyzer, token
 use crate::error::{AppError, Result};
 use crate::query::{Node, Term as QTerm, TextField};
 
-/// Nombre maximal de termes d'un préfixe surlignés dans les extraits. N'affecte PAS les
-/// résultats : la correspondance d'un préfixe couvre tous les termes de tous les segments.
+/// Maximum number of terms of a prefix highlighted in snippets. Does NOT affect the results:
+/// a prefix match covers every term of every segment.
 pub const MAX_PREFIX_EXPANSIONS: usize = 200;
-/// Nombre maximal de complétions, par segment, du dernier terme d'une phrase préfixe
-/// (`PhrasePrefixQuery` alloue d'emblée ce nombre de listes : pas de mode illimité).
+/// Maximum number of completions, per segment, of the last term of a prefix phrase
+/// (`PhrasePrefixQuery` allocates that many lists up front: there is no unlimited mode).
 pub const MAX_PHRASE_PREFIX_EXPANSIONS: usize = 10_000;
 
 type BoxQuery = Box<dyn TQuery>;
 
-/// Famille d'analyse d'un champ texte.
+/// Analysis family of a text field.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Kind {
-    /// Texte libre (`subject`, `body`) : tokenizer `text`.
+    /// Free text (`subject`, `body`): `text` tokenizer.
     Text,
-    /// Champs composés (adresses, noms de fichiers) : morceaux + sous-parties.
+    /// Compound fields (addresses, file names): pieces + sub-parts.
     Compound,
-    /// Labels : un label = un token.
+    /// Labels: one label = one token.
     Label,
 }
 
-/// Normalise un identifiant de message / fil : trim, contenu entre `<…>`, minuscules.
+/// Normalises a message / thread identifier: trimmed, content between `<…>`, lowercase.
 pub fn normalize_id(raw: &str) -> String {
     let s = raw.trim();
     let inner = match s.find('<') {
@@ -65,7 +64,7 @@ fn term_query(field: Field, text: &str) -> BoxQuery {
     ))
 }
 
-/// 0 token → neutre ; 1 → `TermQuery` ; plusieurs → `PhraseQuery`.
+/// 0 tokens → neutral; 1 → `TermQuery`; several → `PhraseQuery`.
 fn tokens_query(field: Field, tokens: &[String]) -> Option<BoxQuery> {
     match tokens {
         [] => None,
@@ -98,7 +97,7 @@ fn must(mut clauses: Vec<BoxQuery>) -> Option<BoxQuery> {
     }
 }
 
-/// `AllQuery` privé de `excluded`.
+/// `AllQuery` minus `excluded`.
 fn all_but(excluded: BoxQuery) -> BoxQuery {
     Box::new(BooleanQuery::new(vec![
         (Occur::Must, Box::new(AllQuery) as BoxQuery),
@@ -111,9 +110,9 @@ pub struct Translator<'a> {
     fields: &'a Fields,
     text: TextAnalyzer,
     label: TextAnalyzer,
-    /// Requêtes positives (hors négation) sur `body`, pour les extraits.
+    /// Positive (non-negated) queries on `body`, for snippets.
     body_queries: Vec<BoxQuery>,
-    /// Avertissements produits par la traduction (préfixe trop général…).
+    /// Warnings produced by the translation (prefix too broad…).
     warnings: Vec<String>,
 }
 
@@ -129,7 +128,7 @@ impl<'a> Translator<'a> {
         }
     }
 
-    /// Avertissements de traduction (à joindre à ceux du parseur), dédoublonnés.
+    /// Translation warnings (to be merged with the parser's), deduplicated.
     pub fn warnings(&self) -> &[String] {
         &self.warnings
     }
@@ -140,14 +139,14 @@ impl<'a> Translator<'a> {
         }
     }
 
-    /// Traduit la racine ; `AllQuery` si la requête est neutre.
+    /// Translates the root; `AllQuery` if the query is neutral.
     pub fn translate(&mut self, root: &Node) -> Result<BoxQuery> {
         Ok(self
             .node(root, false)?
             .unwrap_or_else(|| Box::new(AllQuery)))
     }
 
-    /// Requête servant aux extraits (union des requêtes positives sur `body`), si au moins une.
+    /// Query used for snippets (union of the positive queries on `body`), if there is at least one.
     pub fn snippet_query(&self) -> Option<BoxQuery> {
         if self.body_queries.is_empty() {
             return None;
@@ -190,12 +189,12 @@ impl<'a> Translator<'a> {
             Node::IdSet(ids) => Some(self.id_set(ids)),
             Node::Tag(name) => {
                 return Err(AppError::Index(format!(
-                    "tag:\"{name}\" non résolu : la couche d'annotations doit le traduire en ensemble d'identifiants"
+                    "tag:\"{name}\" not resolved: the annotation layer must translate it into a set of identifiers"
                 )));
             }
             Node::Folder(name) => {
                 return Err(AppError::Index(format!(
-                    "folder:\"{name}\" non résolu : la couche d'annotations doit le traduire en ensemble d'identifiants"
+                    "folder:\"{name}\" not resolved: the annotation layer must translate it into a set of identifiers"
                 )));
             }
         })
@@ -272,9 +271,9 @@ impl<'a> Translator<'a> {
         Ok(should(clauses))
     }
 
-    /// Requête servant au surlignage d'un terme sur `body` : identique à `matching`, sauf pour un
-    /// préfixe d'un seul mot, remplacé par l'union (bornée) de ses termes, seule forme que le
-    /// générateur d'extraits sait surligner.
+    /// Query used to highlight a term on `body`: identical to `matching`, except for a
+    /// single-word prefix, replaced by the (bounded) union of its terms, the only form the
+    /// snippet generator can highlight.
     fn highlight_query(
         &mut self,
         field: Field,
@@ -288,7 +287,7 @@ impl<'a> Translator<'a> {
                 self.collect_prefix_terms(field, one, MAX_PREFIX_EXPANSIONS)?;
             if truncated {
                 self.warn(format!(
-                    "Préfixe « {p}* » très général : surlignage partiel des extraits"
+                    "Very broad prefix \"{p}*\": snippets partially highlighted"
                 ));
             }
             let clauses = terms.iter().map(|t| term_query(field, t)).collect();
@@ -362,9 +361,9 @@ impl<'a> Translator<'a> {
     fn label_field_query(&mut self, field: Field, term: &QTerm) -> Result<Option<BoxQuery>> {
         match term {
             QTerm::Word(w) | QTerm::Phrase(w) => {
-                // Le label entier, ou sa forme slug : syntaxe Gmail `label:reseaux-sociaux` pour
-                // « Réseaux sociaux », `label:projets-atlas` pour « Projets/Atlas ».
-                // (L'analyseur `label` émet les deux formes.)
+                // The whole label, or its slug form: Gmail syntax `label:social-networks` for
+                // "Social networks", `label:projects-atlas` for "Projects/Atlas".
+                // (The `label` analyser emits both forms.)
                 let mut alternatives: Vec<BoxQuery> = Vec::new();
                 let mut seen = BTreeSet::new();
                 for token in tokens_of(&mut self.label, w) {
@@ -384,8 +383,8 @@ impl<'a> Translator<'a> {
         }
     }
 
-    /// Les `limit` premiers termes (ordre lexicographique, tous segments confondus) de `field`
-    /// commençant par `prefix`, et `true` s'il en existe davantage.
+    /// The first `limit` terms (lexicographic order, all segments together) of `field` starting
+    /// with `prefix`, and `true` if there are more.
     fn collect_prefix_terms(
         &self,
         field: Field,
@@ -398,8 +397,8 @@ impl<'a> Translator<'a> {
             let inverted = segment.inverted_index(field)?;
             let mut stream = inverted.terms().range().ge(prefix_bytes).into_stream()?;
             let mut taken = 0usize;
-            // Au plus `limit + 1` termes par segment suffisent pour connaître les `limit`
-            // premiers de l'union et savoir si elle en contient plus.
+            // At most `limit + 1` terms per segment are enough to know the first `limit` of the
+            // union and whether it contains more.
             while taken <= limit && stream.advance() {
                 let key = stream.key();
                 if !key.starts_with(prefix_bytes) {
@@ -418,8 +417,8 @@ impl<'a> Translator<'a> {
         Ok((found, truncated))
     }
 
-    /// Nombre maximal, sur l'ensemble des segments, de termes de `field` commençant par `prefix`
-    /// (compté jusqu'à `cap + 1`).
+    /// Maximum number, over all segments, of terms of `field` starting with `prefix` (counted up
+    /// to `cap + 1`).
     fn max_prefix_terms_per_segment(
         &self,
         field: Field,
@@ -442,16 +441,16 @@ impl<'a> Translator<'a> {
         Ok(max)
     }
 
-    /// `PhrasePrefixQuery` (≥ 1 terme) dont le dernier terme est un préfixe. Le nombre de
-    /// complétions est ajusté au dictionnaire ; au-delà de `MAX_PHRASE_PREFIX_EXPANSIONS`,
-    /// les résultats peuvent être incomplets et un avertissement est émis.
+    /// `PhrasePrefixQuery` (≥ 1 term) whose last term is a prefix. The number of completions
+    /// is adjusted to the dictionary; beyond `MAX_PHRASE_PREFIX_EXPANSIONS`, the results may be
+    /// incomplete and a warning is emitted.
     fn phrase_prefix(&mut self, field: Field, tokens: &[String]) -> Result<BoxQuery> {
         let last = tokens.last().map(String::as_bytes).unwrap_or_default();
         let needed =
             self.max_prefix_terms_per_segment(field, last, MAX_PHRASE_PREFIX_EXPANSIONS)?;
         if needed > MAX_PHRASE_PREFIX_EXPANSIONS {
             self.warn(format!(
-                "Préfixe « {}* » trop général dans une expression : résultats possiblement incomplets",
+                "Prefix \"{}*\" too broad in a phrase: results may be incomplete",
                 tokens.join(" ")
             ));
         }
@@ -466,8 +465,8 @@ impl<'a> Translator<'a> {
         Ok(Box::new(q))
     }
 
-    /// Messages dont l'`id` appartient à `ids` (`TermSetQuery` sur le champ `id`) ; ensemble
-    /// vide → aucun résultat.
+    /// Messages whose `id` belongs to `ids` (`TermSetQuery` on the `id` field); empty set → no
+    /// result.
     fn id_set(&self, ids: &[u64]) -> BoxQuery {
         if ids.is_empty() {
             return Box::new(EmptyQuery);
@@ -495,7 +494,7 @@ impl<'a> Translator<'a> {
             Bound::Excluded(tantivy::Term::from_field_i64(f, v))
         });
         let range: BoxQuery = Box::new(RangeQuery::new(lower, upper));
-        // Les dates inconnues sont indexées à 0 : elles ne doivent pas répondre à before:/after:.
+        // Unknown dates are indexed as 0: they must not match before:/after:.
         let includes_zero = from.is_none_or(|a| a <= 0) && to.is_none_or(|b| b > 0);
         if includes_zero {
             let zero: BoxQuery = Box::new(TermQuery::new(
@@ -531,8 +530,8 @@ impl<'a> Translator<'a> {
     }
 }
 
-/// Tous les documents ayant, dans `field`, un terme commençant par `prefix` : intervalle
-/// `[prefix, successeur(prefix))` du dictionnaire de chaque segment, sans aucune troncature.
+/// Every document having, in `field`, a term starting with `prefix`: the range
+/// `[prefix, successor(prefix))` of each segment's dictionary, without any truncation.
 fn prefix_query(field: Field, prefix: &str) -> BoxQuery {
     let lower = Bound::Included(tantivy::Term::from_field_text(field, prefix));
     let upper = prefix_successor(prefix.as_bytes()).map_or(Bound::Unbounded, |next| {
@@ -541,8 +540,8 @@ fn prefix_query(field: Field, prefix: &str) -> BoxQuery {
     Box::new(InvertedIndexRangeQuery::new(lower, upper))
 }
 
-/// Plus petite suite d'octets strictement supérieure à toutes celles qui commencent par
-/// `prefix` ; `None` si elle n'existe pas (préfixe vide ou uniquement composé de `0xFF`).
+/// Smallest byte sequence strictly greater than every sequence starting with `prefix`; `None`
+/// if it does not exist (empty prefix or made only of `0xFF`).
 fn prefix_successor(prefix: &[u8]) -> Option<Vec<u8>> {
     let mut next = prefix.to_vec();
     while let Some(last) = next.pop() {
@@ -570,7 +569,7 @@ mod tests {
     fn normalize_id_strips_brackets_and_lowercases() {
         assert_eq!(normalize_id("  <ABC@Example.COM> "), "abc@example.com");
         assert_eq!(normalize_id("abc@x"), "abc@x");
-        assert_eq!(normalize_id("<a@b> (commentaire)"), "a@b");
+        assert_eq!(normalize_id("<a@b> (comment)"), "a@b");
         assert_eq!(normalize_id("<>"), "");
         assert_eq!(normalize_id("<abc"), "abc");
     }

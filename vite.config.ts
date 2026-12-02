@@ -31,7 +31,7 @@ export default defineConfig(() => ({
     },
   },
 
-  // Tests unitaires / composants (vitest + jsdom). Les tests E2E Playwright sont dans e2e/.
+  // Unit / component tests (vitest + jsdom). The Playwright E2E tests live in e2e/.
   test: {
     environment: "jsdom",
     setupFiles: ["./src/test/setup.ts"],

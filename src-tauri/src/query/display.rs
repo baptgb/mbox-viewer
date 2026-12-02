@@ -1,18 +1,18 @@
-//! Ré-impression lisible de l'AST (débogage, tests par snapshot).
+//! Readable re-printing of the AST (debugging, snapshot tests).
 //!
-//! Forme S-expression compacte :
-//! - `ALL` (MatchAll), `(and …)`, `(or …)`, `(not …)` ;
-//! - `champ:valeur` pour le texte (`any:foo`, `from:"john doe"`, `subject:rapp*`) ;
-//! - `has:attachment`, `thread:<id>`, `tag:<nom>`, `folder:<nom>`, `ids[1,2]` ;
-//! - `date>=2024-01-01T00:00:00Z`, `date<…`, `date[A,B)` (instants UTC) ;
-//! - `size>N`, `size<N`, `size(>N,<M)` (octets).
+//! Compact S-expression form:
+//! - `ALL` (MatchAll), `(and …)`, `(or …)`, `(not …)`;
+//! - `field:value` for text (`any:foo`, `from:"john doe"`, `subject:rapp*`);
+//! - `has:attachment`, `thread:<id>`, `tag:<name>`, `folder:<name>`, `ids[1,2]`;
+//! - `date>=2024-01-01T00:00:00Z`, `date<…`, `date[A,B)` (UTC instants);
+//! - `size>N`, `size<N`, `size(>N,<M)` (bytes).
 
 use std::fmt;
 
 use super::{Node, Term, TextField};
 
 impl TextField {
-    /// Nom de champ tel qu'utilisé dans la forme lisible (`any`, `from`, …).
+    /// Field name as used in the readable form (`any`, `from`, …).
     pub fn as_str(self) -> &'static str {
         match self {
             TextField::Any => "any",
@@ -49,7 +49,7 @@ fn write_quoted(f: &mut fmt::Formatter<'_>, s: &str) -> fmt::Result {
     f.write_str("\"")
 }
 
-/// `op:valeur`, valeur entre guillemets si elle contient un espace ou un guillemet.
+/// `op:value`, with the value quoted if it contains a space or a quotation mark.
 fn write_raw_value(f: &mut fmt::Formatter<'_>, op: &str, value: &str) -> fmt::Result {
     write!(f, "{op}:")?;
     if value.chars().any(|c| c.is_whitespace() || c == '"') {

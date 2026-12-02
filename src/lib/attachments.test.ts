@@ -16,49 +16,49 @@ const LOGO: InlineImage = { content_id: "<logo@example.com>", mime_type: "image/
 
 describe("isDisplayedInline / visibleAttachments", () => {
   const logo = att({ index: 0, filename: "logo.png", mime_type: "image/png", content_id: "logo@example.com", is_inline: true });
-  const invoice = att({ index: 1, filename: "facture.pdf", mime_type: "application/pdf", content_id: "facture@example.com", is_inline: true });
+  const invoice = att({ index: 1, filename: "invoice.pdf", mime_type: "application/pdf", content_id: "invoice@example.com", is_inline: true });
   const orphan = att({ index: 2, filename: "photo.jpg", mime_type: "image/jpeg", content_id: "photo@example.com", is_inline: true });
-  const html = '<p>Bonjour</p><img src="cid:logo@example.com">';
+  const html = '<p>Hello</p><img src="cid:logo@example.com">';
 
-  it("masque seulement les images affichées dans le corps via cid:", () => {
+  it("hides only the images displayed in the body through cid:", () => {
     const detail = { html_body: html, inline_images: [LOGO], attachments: [logo, invoice, orphan] };
     expect(isDisplayedInline(logo, detail)).toBe(true);
     expect(isDisplayedInline(invoice, detail)).toBe(false);
     expect(isDisplayedInline(orphan, detail)).toBe(false);
-    expect(visibleAttachments(detail).map((a) => a.filename)).toEqual(["facture.pdf", "photo.jpg"]);
+    expect(visibleAttachments(detail).map((a) => a.filename)).toEqual(["invoice.pdf", "photo.jpg"]);
   });
 
-  it("une image inline absente de inline_images (trop grosse) ou non référencée reste téléchargeable", () => {
+  it("an inline image missing from inline_images (too large) or not referenced stays downloadable", () => {
     expect(isDisplayedInline(logo, { html_body: html, inline_images: [] })).toBe(false);
-    expect(isDisplayedInline(logo, { html_body: "<p>sans image</p>", inline_images: [LOGO] })).toBe(false);
+    expect(isDisplayedInline(logo, { html_body: "<p>no image</p>", inline_images: [LOGO] })).toBe(false);
     expect(isDisplayedInline(logo, { html_body: null, inline_images: [LOGO] })).toBe(false);
   });
 
-  it("compare les Content-ID sans casse, chevrons ni encodage %", () => {
+  it("compares Content-IDs ignoring case, angle brackets and % encoding", () => {
     const detail = { html_body: '<img src="CID:Logo%40Example.com">', inline_images: [LOGO] };
     expect(isDisplayedInline({ ...logo, content_id: "<LOGO@example.com>" }, detail)).toBe(true);
   });
 });
 
 describe("safeFileName", () => {
-  it("ne garde que le nom de base, sans chemin ni ..", () => {
+  it("keeps only the base name, without path or ..", () => {
     expect(safeFileName("/Users/Shared/../../Applications/Utilities/x.command", "f")).toBe("x.command");
-    expect(safeFileName("..\\..\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Startup\\maj.bat", "f")).toBe("maj.bat");
-    expect(safeFileName("C:\\Documents and Settings\\x\\devis.doc", "f")).toBe("devis.doc");
-    expect(safeFileName("..", "piece.pdf")).toBe("piece.pdf");
-    expect(safeFileName(null, "piece.pdf")).toBe("piece.pdf");
-    expect(safeFileName("   ", "piece.pdf")).toBe("piece.pdf");
+    expect(safeFileName("..\\..\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Startup\\update.bat", "f")).toBe("update.bat");
+    expect(safeFileName("C:\\Documents and Settings\\x\\quote.doc", "f")).toBe("quote.doc");
+    expect(safeFileName("..", "attachment.pdf")).toBe("attachment.pdf");
+    expect(safeFileName(null, "attachment.pdf")).toBe("attachment.pdf");
+    expect(safeFileName("   ", "attachment.pdf")).toBe("attachment.pdf");
   });
 
-  it("remplace les caractères interdits, de contrôle et bidi", () => {
-    expect(safeFileName("RE: Projet?.eml", "f")).toBe("RE_ Projet_.eml");
+  it("replaces forbidden, control and bidi characters", () => {
+    expect(safeFileName("RE: Project?.eml", "f")).toBe("RE_ Project_.eml");
     expect(safeFileName("a:b.pdf", "f")).toBe("a_b.pdf");
     expect(safeFileName("a\u0000b\nc|d*e\"f<g>h.txt", "f")).toBe("a_b_c_d_e_f_g_h.txt");
-    expect(safeFileName("facture\u202Efdp.exe", "f")).toBe("facture_fdp.exe");
-    expect(safeFileName("  rapport.pdf. ", "f")).toBe("rapport.pdf");
+    expect(safeFileName("invoice\u202Efdp.exe", "f")).toBe("invoice_fdp.exe");
+    expect(safeFileName("  report.pdf. ", "f")).toBe("report.pdf");
   });
 
-  it("préfixe les noms réservés Windows et borne la longueur en gardant l'extension", () => {
+  it("prefixes reserved Windows names and bounds the length while keeping the extension", () => {
     expect(safeFileName("CON.txt", "f")).toBe("_CON.txt");
     expect(safeFileName("com1", "f")).toBe("_com1");
     const long = safeFileName(`${"é".repeat(300)}.pdf`, "f");
@@ -68,10 +68,10 @@ describe("safeFileName", () => {
 });
 
 describe("displayFileName", () => {
-  it("remplace les caractères de contrôle et de direction (bidi)", () => {
-    expect(displayFileName("facture‮fdp.exe")).toBe("facture_fdp.exe");
+  it("replaces control and direction (bidi) characters", () => {
+    expect(displayFileName("invoice‮fdp.exe")).toBe("invoice_fdp.exe");
     expect(displayFileName("a\u0000b‏c⁦d")).toBe("a_b_c_d");
-    expect(displayFileName("  Rapport été.pdf ")).toBe("Rapport été.pdf");
+    expect(displayFileName("  Résumé café.pdf ")).toBe("Résumé café.pdf");
     expect(displayFileName(null)).toBe("");
   });
 });

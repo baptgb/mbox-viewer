@@ -1,93 +1,90 @@
-# Journal des modifications
+# Changelog
 
-## 0.2.0 — 2026-12-01
+## 0.2.0 (2026-12-01)
 
-### Nouveautés
+### New
 
-- **Tags** : un nom et une couleur parmi 16, plusieurs par message. Pastilles dans la liste,
-  chips dans le volet de lecture, section « Tags » dans la barre latérale avec compteurs.
-- **Dossiers virtuels** : un message peut être dans plusieurs dossiers. « Enregistrer dans un
-  dossier ▾ » ajoute tous les résultats d'une recherche (jusqu'à 500 000), puis on complète par
-  clic droit ou glisser-déposer. Le dossier mémorise sa requête d'origine, qu'on peut relancer.
-- Opérateurs de recherche `tag:"Nom"` et `folder:"Nom"`, combinables et négatifs (`-tag:`).
-- Sélection multiple (`⌘`/`Ctrl`+clic, `Maj`+clic, `⌘A`/`Ctrl+A`), menus contextuels sur les
-  messages, les tags et les dossiers (utilisables au clavier), raccourci `t` pour les tags.
-- Annotations enregistrées à part (`annotations/<mailbox>.json`, écriture atomique) et
-  rattachées au Message-ID : elles survivent à une réindexation. Un fichier corrompu est mis de
-  côté (`.bak-<date>`) au lieu d'être écrasé.
-- Copie en un clic de toute adresse affichée ; un lien `mailto:` copie l'adresse ; les liens
-  `http(s)` s'ouvrent dans le navigateur, y compris depuis le corps HTML sous macOS.
+- **Tags**: a name and one of 16 colors, several per message. Dots in the list, chips in the
+  reading pane, a "Tags" section in the sidebar with counters.
+- **Virtual folders**: a message can be in several folders. "Save to folder ▾" adds every result
+  of a search (up to 500,000), then you complete the folder through right-click or drag and drop.
+  The folder remembers its original query, which can be run again.
+- Search operators `tag:"Name"` and `folder:"Name"`, combinable and negatable (`-tag:`).
+- Multi-select (`⌘`/`Ctrl`+click, `Shift`+click, `⌘A`/`Ctrl+A`), context menus on messages,
+  tags and folders (keyboard accessible), `t` shortcut for tags.
+- Annotations stored separately (`annotations/<mailbox>.json`, atomic write) and tied to the
+  Message-ID: they survive reindexing. A corrupt file is set aside (`.bak-<date>`) instead of
+  being overwritten.
+- One-click copy of any displayed address; a `mailto:` link copies the address; `http(s)` links
+  open in the browser, including from the HTML body on macOS.
 
-### Corrections (suites de la revue adversariale)
+### Fixes (follow-ups from the adversarial review)
 
-- Liens du corps HTML (SEC-6) : la webview ne peut plus ouvrir de fenêtre. `http(s)` part dans
-  le navigateur système, `mailto:` est transmis à l'interface, tout le reste est refusé.
-- « Enregistrer la pièce jointe » (SEC-10) : le dialogue natif est ouvert par le backend, qui
-  n'accepte plus de chemin venant de la webview.
-- Indexations simultanées limitées à 2 (CONC-5) : les suivantes s'affichent « En attente » et
-  restent annulables.
-- Messages supprimés par Thunderbird mais encore présents dans un dossier non compacté
-  (`X-Mozilla-Status`) : ils ne sont plus indexés (MBX-5).
-- Messages de plus de 64 Mio (MBX-8) : seul leur début est indexé et affiché, avec un corps
-  coupé à 8 Mio et marqué « [… contenu tronqué …] ». La source brute et les pièces jointes
-  lisent toujours le message entier.
-- Indexation annulée ou en échec sous Windows (WIN-3) : l'index partiel est libéré avant d'être
-  supprimé.
-- Pièces jointes : une partie marquée `inline` mais non affichée dans le corps est bien listée.
-- Interface : le focus initial des menus est corrigé (Échap ne ferme plus le message en même
-  temps que le menu), et le formulaire de création en place revient dans la vue.
-- Vues `tag:`, `-tag:`, `folder:`, `-folder:` (FE2-1) : après avoir retiré ou ajouté un tag, ou
-  ajouté un message à un dossier, la liste est relancée en place (sélection et défilement
-  conservés). Plus aucun message sauté en faisant défiler, et les lignes qui ne correspondent
-  plus disparaissent.
-- Lien `mailto:` du corps HTML sous Windows (SEC2-1) : l'adresse copiée ne contient plus de
-  retour à la ligne ni de caractère invisible, et sa longueur est bornée (2 048 octets). Cette
-  règle s'applique à toute adresse copiée.
-- « Enregistrer dans un dossier › Nouveau dossier… » (FE2-2) : le nom proposé est accepté tel
-  quel. Plus de guillemets ; pour une requête d'un seul terme, c'est le nom du tag ou du libellé.
-- Menu contextuel d'un message au clavier (FE2-3) : `Maj+F10` ou touche Menu. Le focus revient
-  à la liste à la fermeture des menus et du sélecteur de tags.
-- Erreurs de nom de tag ou de dossier (doublon, guillemets, longueur…) traduites en anglais
+- HTML body links (SEC-6): the webview can no longer open a window. `http(s)` goes to the system
+  browser, `mailto:` is passed to the interface, everything else is refused.
+- "Save attachment" (SEC-10): the native dialog is opened by the backend, which no longer
+  accepts a path coming from the webview.
+- Concurrent indexing limited to 2 (CONC-5): the next ones are shown as "Queued" and stay
+  cancellable.
+- Messages deleted by Thunderbird but still present in a non-compacted folder
+  (`X-Mozilla-Status`): they are no longer indexed (MBX-5).
+- Messages larger than 64 MiB (MBX-8): only their beginning is indexed and displayed, with a body
+  cut at 8 MiB and marked `[… content truncated …]`. The raw source and the attachments always
+  read the whole message.
+- Cancelled or failed indexing on Windows (WIN-3): the partial index is released before being
+  deleted.
+- Attachments: a part marked `inline` but not displayed in the body is now listed.
+- Interface: the initial focus of menus is fixed (Esc no longer closes the message together with
+  the menu), and the inline creation form scrolls back into view.
+- `tag:`, `-tag:`, `folder:`, `-folder:` views (FE2-1): after removing or adding a tag, or adding
+  a message to a folder, the list is refreshed in place (selection and scroll position kept). No
+  more skipped messages while scrolling, and rows that no longer match disappear.
+- HTML body `mailto:` link on Windows (SEC2-1): the copied address no longer contains a line
+  break or an invisible character, and its length is bounded (2,048 bytes). This rule applies to
+  every copied address.
+- "Save to folder › New folder…" (FE2-2): the suggested name is accepted as is. No more quotation
+  marks; for a single-term query, it is the name of the tag or label.
+- Message context menu from the keyboard (FE2-3): `Shift+F10` or the Menu key. Focus returns to
+  the list when the menus and the tag picker close.
+- Tag or folder name errors (duplicate, quotation marks, length…) translated into English
   (FE2-4).
-- Dialogues (FE2-5) : `Tab` reste dans le dialogue, et `Échap` le ferme même si le focus en est
-  sorti.
-- Nouveau tag ou dossier créé, mais impossible à appliquer (FE2-6) : le dialogue le signale, et
-  « Réessayer » ne fait que l'application (plus de « existe déjà »).
-- Compteurs des tags et dossiers rechargés après la réindexation d'un fichier modifié (FE2-7).
-- Les menus contextuels et le sélecteur de tags se ferment quand on fait défiler la page
-  derrière eux (FE2-8).
-- Index d'un format précédent ou indexation interrompue (LC-1) : le vrai motif est affiché
-  (« Index à reconstruire »), et non plus « Fichier modifié ». La reconstruction démarre dès
-  qu'on ouvre la mailbox.
-- Messages sans Message-ID (brouillons, notifications…) (ANN-R1) : leurs tags et dossiers
-  restent sur le bon message quand le fichier change (message ajouté en tête, suppression,
-  compactage par Thunderbird). Ils étaient rattachés à la position du message dans le fichier et
-  pouvaient passer sans bruit sur un autre message. Les annotations de ce type déjà posées sont
-  reprises si le fichier n'a pas changé depuis, sinon mises de côté (jamais réattribuées).
-- Archive déplacée ou renommée (ANN-R2) : en rouvrant le fichier à son nouvel emplacement, ses
-  tags et dossiers sont repris. Retirer une mailbox ne supprime plus ses annotations : elles sont
-  mises de côté et reviennent si le même fichier est rouvert.
-- Renommer un tag ou un dossier met à jour les requêtes mémorisées des dossiers (ANN-R3) :
-  « Relancer la recherche d'origine » reste juste.
-- Taguer ou classer un message reste rapide avec beaucoup d'annotations (ANN-R4) : fichier
-  d'annotations deux fois plus compact, et une action sans effet n'écrit plus rien.
-- Fin d'une réindexation (ANN-R5) : taguer, classer ou chercher pendant le remplacement de
-  l'index attend quelques millisecondes au lieu d'échouer (« n'est pas prête »).
-- Messages dont le Message-ID est partagé par des milliers d'autres (SEC2-3) : la première
-  recherche et chaque tag ne bloquent plus la mailbox pendant des secondes.
-- Lien `mailto:` du corps HTML sous macOS (SEC2-2) : les caractères invisibles ou d'inversion de
-  sens d'écriture sont retirés de l'adresse avant le toast et la copie.
-- Permissions de l'interface réduites au strict nécessaire (SEC2-4) : ouverture de liens
-  `http(s)` uniquement, dialogue d'ouverture de fichiers, copie de texte.
-- Messages de plus de 64 Mio (LC-2) : toutes les pièces jointes sont listées et enregistrables,
-  même situées après les 64 premiers Mio (jusqu'à 256 Mio), avec leur taille réelle ; la
-  troncature de l'affichage est signalée à l'interface.
-- Mailboxes en attente d'indexation (LC-3) : elles démarrent dans l'ordre d'ouverture.
-- Dialogues « Enregistrer sous », de confirmation d'ouverture et « Ouvrir… » (LC-4) : rattachés
-  à la fenêtre (feuille modale sous macOS), on ne peut plus en empiler plusieurs.
+- Dialogs (FE2-5): `Tab` stays inside the dialog, and `Esc` closes it even if focus has left it.
+- New tag or folder created but impossible to apply (FE2-6): the dialog says so, and "Retry" only
+  retries the application (no more "already exists").
+- Tag and folder counters reloaded after reindexing a modified file (FE2-7).
+- Context menus and the tag picker close when the page behind them is scrolled (FE2-8).
+- Index from a previous format or interrupted indexing (LC-1): the real reason is shown
+  ("Index to rebuild") instead of "File modified". The rebuild starts as soon as the mailbox is
+  opened.
+- Messages without a Message-ID (drafts, notifications…) (ANN-R1): their tags and folders stay on
+  the right message when the file changes (message added at the top, deletion, compaction by
+  Thunderbird). They were tied to the position of the message in the file and could silently move
+  to another message. Annotations of this kind already set are taken over if the file has not
+  changed since, otherwise set aside (never reassigned).
+- Moved or renamed archive (ANN-R2): reopening the file at its new location restores its tags and
+  folders. Removing a mailbox no longer deletes its annotations: they are set aside and come back
+  if the same file is reopened.
+- Renaming a tag or a folder updates the folders' stored queries (ANN-R3): "Run the original
+  search again" stays correct.
+- Tagging or filing a message stays fast with many annotations (ANN-R4): annotations file twice
+  as compact, and an action with no effect no longer writes anything.
+- End of a reindexing (ANN-R5): tagging, filing or searching while the index is being swapped
+  waits a few milliseconds instead of failing ("is not ready").
+- Messages whose Message-ID is shared by thousands of others (SEC2-3): the first search and each
+  tag no longer block the mailbox for seconds.
+- HTML body `mailto:` link on macOS (SEC2-2): invisible or bidirectional override characters are
+  removed from the address before the toast and the copy.
+- Interface permissions reduced to the strict minimum (SEC2-4): opening `http(s)` links only,
+  file open dialog, text copy.
+- Messages larger than 64 MiB (LC-2): every attachment is listed and can be saved, even those
+  located after the first 64 MiB (up to 256 MiB), with its real size; the display truncation is
+  reported to the interface.
+- Mailboxes waiting for indexing (LC-3): they start in the order they were opened.
+- "Save As", open confirmation and "Open…" dialogs (LC-4): attached to the window (sheet on
+  macOS), they can no longer be stacked.
 
-### À savoir
+### Good to know
 
-- Le format d'index change (version 4) : chaque mailbox déjà indexée est reconstruite
-  automatiquement la première fois qu'on l'ouvre (le fichier n'est pas relu ailleurs).
-- Les identifiants de messages ne sont plus forcément contigus (messages Thunderbird supprimés).
+- The index format changes (version 4): every already indexed mailbox is rebuilt automatically
+  the first time it is opened (the file is not reread elsewhere).
+- Message identifiers are no longer necessarily contiguous (deleted Thunderbird messages).

@@ -2,21 +2,21 @@ import { describe, expect, it } from "vitest";
 import { decodeEntities, highlightText, parseSnippet } from "./highlight";
 
 describe("parseSnippet", () => {
-  it("découpe sur <b> et décode les entités", () => {
-    expect(parseSnippet("la <b>réunion</b> &amp; le &lt;plan&gt;")).toEqual([
-      { text: "la ", hit: false },
-      { text: "réunion", hit: true },
-      { text: " & le <plan>", hit: false },
+  it("splits on <b> and decodes entities", () => {
+    expect(parseSnippet("the <b>résumé</b> &amp; the &lt;plan&gt;")).toEqual([
+      { text: "the ", hit: false },
+      { text: "résumé", hit: true },
+      { text: " & the <plan>", hit: false },
     ]);
   });
 
-  it("ne produit jamais de balise HTML active", () => {
+  it("never produces an active HTML tag", () => {
     const segs = parseSnippet("&lt;script&gt;alert(1)&lt;/script&gt; <i>x</i>");
     expect(segs.map((s) => s.text).join("")).toBe("<script>alert(1)</script> <i>x</i>");
     expect(segs.every((s) => !s.hit)).toBe(true);
   });
 
-  it("tolère une balise non fermée", () => {
+  it("tolerates an unclosed tag", () => {
     expect(parseSnippet("a <b>b")).toEqual([
       { text: "a ", hit: false },
       { text: "b", hit: true },
@@ -25,20 +25,20 @@ describe("parseSnippet", () => {
 });
 
 describe("decodeEntities", () => {
-  it("décode les entités numériques", () => {
+  it("decodes numeric entities", () => {
     expect(decodeEntities("&#233;t&#xE9; &#39;x&#39; &quot;")).toBe("été 'x' \"");
   });
 });
 
 describe("highlightText", () => {
-  it("surligne sans tenir compte des accents ni de la casse", () => {
-    expect(highlightText("Compte rendu de la Réunion", ["reunion"])).toEqual([
-      { text: "Compte rendu de la ", hit: false },
-      { text: "Réunion", hit: true },
+  it("highlights regardless of accents and case", () => {
+    expect(highlightText("Attached is my Résumé", ["resume"])).toEqual([
+      { text: "Attached is my ", hit: false },
+      { text: "Résumé", hit: true },
     ]);
   });
 
-  it("ne surligne qu'en début de mot et fusionne les chevauchements", () => {
+  it("highlights only at word starts and merges overlaps", () => {
     const segs = highlightText("planning plan", ["plan", "planning"]);
     expect(segs).toEqual([
       { text: "planning", hit: true },
@@ -48,7 +48,7 @@ describe("highlightText", () => {
     expect(highlightText("explanation", ["plan"])).toEqual([{ text: "explanation", hit: false }]);
   });
 
-  it("retourne le texte brut sans termes", () => {
+  it("returns the plain text without terms", () => {
     expect(highlightText("abc", [])).toEqual([{ text: "abc", hit: false }]);
   });
 });

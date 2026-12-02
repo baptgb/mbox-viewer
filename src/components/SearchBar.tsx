@@ -39,7 +39,7 @@ export function SearchBar() {
   };
   useEffect(() => cancelDebounce, []);
 
-  // Suggestions d'expéditeurs pendant la saisie de « from:… »
+  // Sender suggestions while typing "from:…"
   const fromMatch = FROM_TOKEN.exec(query);
   const fromPrefix = fromMatch?.[3] ?? "";
   useEffect(() => {
@@ -239,7 +239,7 @@ export function SearchBar() {
   );
 }
 
-/** Avertissements du parseur de requête (opérateur inconnu, date invalide…). */
+/** Query parser warnings (unknown operator, invalid date…). */
 export function SearchWarnings() {
   const warnings = useStore((s) => s.warnings);
   if (warnings.length === 0) return null;

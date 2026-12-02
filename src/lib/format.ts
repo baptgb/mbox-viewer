@@ -1,4 +1,4 @@
-// Formatage d'affichage (dates, tailles, adresses). Locale = étiquette BCP 47 ("fr", "en-GB"…).
+// Display formatting (dates, sizes, addresses). Locale = BCP 47 tag ("fr", "en-GB"…).
 
 import type { Address } from "../api/types";
 
@@ -14,7 +14,7 @@ function safeFormat(locale: string, options: Intl.DateTimeFormatOptions, date: D
   }
 }
 
-/** Date courte de la liste : aujourd'hui → heure, cette année → « 12 mars », sinon date complète. */
+/** Short date in the list: today → time, this year → "Mar 12", otherwise full date. */
 export function formatListDate(ts: number | null, now: Date, locale: string): string {
   if (ts === null || !Number.isFinite(ts)) return "";
   const d = new Date(ts * 1000);
@@ -24,7 +24,7 @@ export function formatListDate(ts: number | null, now: Date, locale: string): st
   return safeFormat(locale, { day: "2-digit", month: "2-digit", year: "numeric" }, d);
 }
 
-/** Date complète (infobulle, en-têtes du message). */
+/** Full date (tooltip, message headers). */
 export function formatFullDate(ts: number | null, locale: string): string {
   if (ts === null || !Number.isFinite(ts)) return "";
   const d = new Date(ts * 1000);
@@ -35,7 +35,7 @@ export function formatFullDate(ts: number | null, locale: string): string {
 const UNITS_FR = ["o", "Ko", "Mo", "Go", "To"];
 const UNITS_EN = ["B", "KB", "MB", "GB", "TB"];
 
-/** Taille lisible en base 1024 (« 1,5 Ko », « 25 MB »). */
+/** Human-readable size in base 1024 ("1.5 KB", "25 MB"). */
 export function formatSize(bytes: number, locale: string): string {
   const units = locale.toLowerCase().startsWith("fr") ? UNITS_FR : UNITS_EN;
   let value = Number.isFinite(bytes) && bytes > 0 ? bytes : 0;
@@ -53,7 +53,7 @@ export function formatSize(bytes: number, locale: string): string {
   return `${text} ${units[unit]}`;
 }
 
-/** Nombre localisé (séparateur de milliers). */
+/** Localized number (thousands separator). */
 export function formatNumber(n: number, locale: string): string {
   try {
     return new Intl.NumberFormat(locale).format(n);
@@ -62,14 +62,14 @@ export function formatNumber(n: number, locale: string): string {
   }
 }
 
-/** Nom affichable d'une adresse : nom, sinon adresse, sinon "". */
+/** Display name of an address: name, otherwise address, otherwise "". */
 export function formatAddress(a: Address): string {
   const name = a.name?.trim();
   if (name) return name;
   return a.address?.trim() ?? "";
 }
 
-/** Liste d'adresses ; `full` → « Nom <adresse> ». */
+/** List of addresses; `full` → "Name <address>". */
 export function formatAddressList(list: readonly Address[], full = false): string {
   return list
     .map((a) => {

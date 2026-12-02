@@ -1,8 +1,8 @@
-//! Langage de requête façon Gmail → AST.
+//! Gmail-style query language → AST.
 //!
-//! Grammaire et sémantique complètes : `docs/superpowers/specs/2026-12-01-mbox-viewer-design.md` §5.
-//! Le parseur ne retourne jamais d'erreur : il produit la meilleure `Query` possible et des
-//! `warnings` lisibles (en français) pour ce qui a été ignoré ou réinterprété.
+//! Full grammar and semantics: `docs/superpowers/specs/2026-12-01-mbox-viewer-design.md` §5.
+//! The parser never returns an error: it produces the best possible `Query` plus readable
+//! `warnings` (in English) for whatever was ignored or reinterpreted.
 
 use serde::{Deserialize, Serialize};
 
@@ -17,7 +17,7 @@ mod tests;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum TextField {
-    /// Texte libre : sujet, expéditeur, destinataires, corps, noms de pièces jointes.
+    /// Free text: subject, sender, recipients, body, attachment names.
     Any,
     From,
     To,
@@ -32,11 +32,11 @@ pub enum TextField {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Term {
-    /// Un mot (déjà en minuscules, non plié : le tokenizer de l'index s'en charge).
+    /// A word (already lowercase, not folded: the index tokenizer takes care of that).
     Word(String),
-    /// Phrase exacte entre guillemets (texte brut, non tokenisé).
+    /// Exact phrase between quotes (raw text, not tokenized).
     Phrase(String),
-    /// Préfixe (`rapp*`).
+    /// Prefix (`rapp*`).
     Prefix(String),
 }
 
@@ -51,60 +51,60 @@ pub enum Node {
         term: Term,
     },
     HasAttachment,
-    /// Bornes en secondes Unix UTC : `from` inclusif, `to` exclusif.
+    /// Bounds in Unix seconds, UTC: `from` inclusive, `to` exclusive.
     DateRange {
         from: Option<i64>,
         to: Option<i64>,
     },
-    /// Taille en octets : `larger_than` strict (>), `smaller_than` strict (<).
+    /// Size in bytes: `larger_than` strict (>), `smaller_than` strict (<).
     SizeRange {
         larger_than: Option<u64>,
         smaller_than: Option<u64>,
     },
-    /// `thread:<id>` — identifiant de fil exact.
+    /// `thread:<id>`: exact thread identifier.
     Thread(String),
-    /// `tag:<nom>` — nom de tag (couche d'annotations), valeur brute non pliée (trim).
-    /// Résolu par la couche état en [`Node::IdSet`] avant la recherche.
+    /// `tag:<name>`: tag name (annotation layer), raw value, not folded (trimmed).
+    /// Resolved by the state layer into [`Node::IdSet`] before the search.
     Tag(String),
-    /// `folder:<nom>` — nom de dossier virtuel, valeur brute non pliée (trim).
-    /// Résolu par la couche état en [`Node::IdSet`] avant la recherche.
+    /// `folder:<name>`: virtual folder name, raw value, not folded (trimmed).
+    /// Resolved by the state layer into [`Node::IdSet`] before the search.
     Folder(String),
-    /// Ensemble explicite d'identifiants de messages (`MessageSummary.id`) ; vide = aucun
-    /// résultat. Jamais produit par le parseur.
+    /// Explicit set of message identifiers (`MessageSummary.id`); empty = no result. Never
+    /// produced by the parser.
     IdSet(Vec<u64>),
-    /// Requête vide : tout.
+    /// Empty query: everything.
     MatchAll,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Query {
     pub root: Node,
-    /// Termes positifs de texte (mots/phrases/préfixes, tous champs) pour le surlignage côté UI.
+    /// Positive text terms (words/phrases/prefixes, all fields) for highlighting in the UI.
     pub highlight_terms: Vec<String>,
     pub warnings: Vec<String>,
 }
 
-/// Fuseau dans lequel `before:` / `after:` interprètent minuit.
+/// Time zone in which `before:` / `after:` interpret midnight.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DateZone {
-    /// Décalage fixe en secondes (heure locale − UTC, ex. +3600 pour UTC+1).
+    /// Fixed offset in seconds (local time − UTC, e.g. +3600 for UTC+1).
     Fixed(i32),
-    /// Fuseau de la machine : le décalage est celui **en vigueur à la date demandée**
-    /// (heure d'été / d'hiver), pas celui d'aujourd'hui.
+    /// Machine time zone: the offset is the one **in effect on the requested date**
+    /// (summer / winter time), not today's.
     Local,
 }
 
-/// Contexte de résolution des dates relatives et locales.
+/// Context for resolving relative and local dates.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ParseContext {
-    /// Instant courant (secondes Unix UTC) pour `older_than:` / `newer_than:`.
+    /// Current instant (Unix seconds, UTC) for `older_than:` / `newer_than:`.
     pub now: i64,
-    /// Fuseau des bornes de `before:` / `after:`.
+    /// Time zone of the `before:` / `after:` bounds.
     pub zone: DateZone,
 }
 
 impl ParseContext {
-    /// Contexte basé sur l'horloge et le fuseau local de la machine.
+    /// Context based on the machine clock and local time zone.
     pub fn local() -> Self {
         ParseContext {
             now: chrono::Utc::now().timestamp(),
@@ -113,18 +113,18 @@ impl ParseContext {
     }
 }
 
-/// Opérateur de la couche d'annotations désignant un nom (`tag:` ou `folder:`).
+/// Annotation-layer operator designating a name (`tag:` or `folder:`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AnnotationOperator {
     Tag,
     Folder,
 }
 
-/// Réécrit les termes `tag:<old>` / `folder:<old>` (selon `operator` ; casse et espaces de bord
-/// ignorés, comme la résolution des noms) en `tag:"<new>"` / `folder:"<new>"`, en suivant les
-/// règles du lexer (phrases, valeurs d'autres opérateurs, négation et parenthèses conservées).
-/// `None` si aucun terme ne désigne `old`. Sert à garder valides les requêtes mémorisées des
-/// dossiers quand un tag ou un dossier est renommé.
+/// Rewrites the `tag:<old>` / `folder:<old>` terms (according to `operator`; case and edge
+/// spaces ignored, like name resolution) into `tag:"<new>"` / `folder:"<new>"`, following the
+/// lexer rules (phrases, values of other operators, negation and parentheses preserved).
+/// `None` if no term designates `old`. Keeps the stored folder queries valid when a tag or a
+/// folder is renamed.
 pub fn rename_annotation_term(
     query: &str,
     operator: AnnotationOperator,
@@ -134,15 +134,15 @@ pub fn rename_annotation_term(
     lexer::rename_annotation_term(query, operator, old, new)
 }
 
-/// Analyse `input` avec le contexte local (horloge + fuseau de la machine).
+/// Parses `input` with the local context (machine clock + time zone).
 pub fn parse(input: &str) -> Query {
     parse_with(input, &ParseContext::local())
 }
 
-/// Nombre maximal d'avertissements retournés (les doublons sont fusionnés).
+/// Maximum number of warnings returned (duplicates are merged).
 const MAX_WARNINGS: usize = 20;
 
-/// Avertissements dédoublonnés et bornés.
+/// Deduplicated and bounded warnings.
 #[derive(Debug, Default)]
 struct Warnings(Vec<String>);
 
@@ -154,7 +154,7 @@ impl Warnings {
     }
 }
 
-/// Analyse `input` avec un contexte explicite (tests déterministes).
+/// Parses `input` with an explicit context (deterministic tests).
 pub fn parse_with(input: &str, ctx: &ParseContext) -> Query {
     let mut warnings = Warnings::default();
     let tokens = lexer::tokenize(input, &mut warnings);

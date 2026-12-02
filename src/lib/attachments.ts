@@ -1,5 +1,5 @@
-// Pièces jointes : quelles parties sont réellement affichées dans le corps, et nom de fichier sûr
-// à proposer dans le dialogue « Enregistrer ».
+// Attachments: which parts are actually displayed in the body, and a safe file name to
+// suggest in the "Save" dialog.
 
 import type { Attachment, InlineImage } from "../api/types";
 import { normalizeCid } from "./sanitize";
@@ -19,10 +19,10 @@ function referencedCids(html: string | null): Set<string> {
 }
 
 /**
- * Vrai seulement pour une image inline effectivement affichée dans le corps HTML via `cid:`
- * (présente dans `inline_images` et référencée par le HTML). Toute autre partie — PDF marqué
- * inline avec Content-ID (Apple Mail, factures en multipart/related), image trop grosse pour
- * `inline_images` ou non référencée — doit rester listée et téléchargeable.
+  * True only for an inline image actually displayed in the HTML body through `cid:`
+  * (present in `inline_images` and referenced by the HTML). Any other part (a PDF marked
+  * inline with a Content-ID by Apple Mail, invoices in multipart/related, an image too large for
+  * `inline_images` or not referenced) must stay listed and downloadable.
  */
 export function isDisplayedInline(a: Attachment, ctx: InlineContext, refs: Set<string> = referencedCids(ctx.html_body)): boolean {
   if (!a.is_inline || !a.content_id || !a.mime_type.toLowerCase().startsWith("image/")) return false;
@@ -30,14 +30,14 @@ export function isDisplayedInline(a: Attachment, ctx: InlineContext, refs: Set<s
   return refs.has(cid) && ctx.inline_images.some((img) => normalizeCid(img.content_id) === cid);
 }
 
-/** Pièces jointes à lister dans le volet de lecture. */
+/** Attachments to list in the reading pane. */
 export function visibleAttachments(detail: InlineContext & { attachments: readonly Attachment[] }): Attachment[] {
   const refs = referencedCids(detail.html_body);
   return detail.attachments.filter((a) => !isDisplayedInline(a, detail, refs));
 }
 
 const MAX_FILENAME_LENGTH = 200;
-// Caractères interdits sous Windows, contrôles C0/C1 et contrôles bidi (nom « facture‮fdp.exe »).
+// Characters forbidden on Windows, C0/C1 controls and bidi controls (name "invoice‮fdp.exe").
 const UNSAFE_CHARS = /[<>:"/\\|?*\u0000-\u001f\u007f-\u009f؜‎‏‪-‮⁦-⁩]/g;
 const RESERVED = /^(con|prn|aux|nul|com\d|lpt\d)$/i;
 
@@ -51,9 +51,9 @@ function truncateKeepingExtension(name: string, max: number): string {
 }
 
 /**
- * Nom de base sûr pour le dialogue « Enregistrer » (même règles que `sanitize_filename` côté
- * Rust) : jamais de chemin ni de `..`, caractères interdits remplacés par `_`, noms réservés
- * Windows préfixés, longueur bornée. Le dialogue ne doit pas pouvoir être dirigé par l'email.
+  * Safe base name for the "Save" dialog (same rules as `sanitize_filename` on the Rust
+  * side): never a path or `..`, forbidden characters replaced with `_`, reserved Windows names
+  * prefixed, bounded length. The email must not be able to steer the dialog.
  */
 export function safeFileName(name: string | null | undefined, fallback: string): string {
   const base = (name ?? "").split(/[\\/]/).pop() ?? "";
@@ -65,10 +65,10 @@ export function safeFileName(name: string | null | undefined, fallback: string):
   return out;
 }
 
-// Contrôles C0/C1 et contrôles bidi : un nom « facture\u202Efdp.exe » s'afficherait « facture exe.pdf ».
+// C0/C1 controls and bidi controls: a name "invoice\u202Efdp.exe" would display as "invoiceexe.pdf".
 const DISPLAY_UNSAFE = /[\u0000-\u001f\u007f-\u009f\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/g;
 
-/** Nom de pièce jointe à afficher : caractères de contrôle et de direction remplacés par « _ ». */
+/** Attachment name to display: control and direction characters replaced with "_". */
 export function displayFileName(name: string | null | undefined): string {
   return (name ?? "").replace(DISPLAY_UNSAFE, "_").trim();
 }

@@ -1,30 +1,29 @@
-//! Découpage d'un fichier mbox en messages bruts, en streaming (lecture bufferisée + memchr).
+//! Splitting of an mbox file into raw messages, streamed (buffered reads + memchr).
 //!
-//! Sémantique du découpage (contrat) :
-//! - Un message commence à une ligne d'enveloppe `From ` (début de fichier ou précédée d'une
-//!   ligne vide) dont le reste ressemble à `<expéditeur> <date asctime>` ; une ligne `From `
-//!   qui ne satisfait pas ce critère (ex. « From here on, … » dans un corps) ne découpe PAS.
-//! - `offset` = position du premier octet de la ligne d'enveloppe ; `length` = nombre
-//!   d'octets jusqu'à la ligne d'enveloppe suivante (exclue) ou la fin du fichier.
-//! - `bytes` = exactement `file[offset..offset+length]`, ligne d'enveloppe incluse, aucun
-//!   dé-échappement (`>From` reste tel quel — c'est `parse_message` qui dé-échappe).
-//! - Fins de ligne LF ou CRLF acceptées. Fichier vide → aucun message. Octets avant la
-//!   première enveloppe (ex. BOM, en-têtes de dossier) → ignorés.
-//! - Ne panique jamais sur un contenu arbitraire.
+//! Splitting semantics (contract):
+//! - A message starts at a `From ` envelope line (start of the file or preceded by a blank
+//!   line) whose rest looks like `<sender> <asctime date>`; a `From ` line that does not meet
+//!   this criterion (e.g. "From here on, …" in a body) does NOT split.
+//! - `offset` = position of the first byte of the envelope line; `length` = number of bytes up
+//!   to the next envelope line (excluded) or the end of the file.
+//! - `bytes` = exactly `file[offset..offset+length]`, envelope line included, no unescaping
+//!   (`>From` stays as is: `parse_message` does the unescaping).
+//! - LF or CRLF line endings accepted. Empty file → no message. Bytes before the first
+//!   envelope (e.g. BOM, folder headers) → ignored.
+//! - Never panics on arbitrary content.
 //!
-//! Précision d'implémentation : la *première* enveloppe du fichier n'exige pas de ligne vide
-//! devant elle (elle peut suivre un BOM UTF-8 ou du texte parasite en début de fichier) ;
-//! toutes les suivantes l'exigent.
+//! Implementation detail: the *first* envelope of the file does not require a blank line
+//! before it (it may follow a UTF-8 BOM or stray text at the start of the file); all the
+//! following ones do.
 //!
-//! Messages démesurés (MBX-8) : seuls les [`MAX_MESSAGE_BYTES`] premiers octets d'un message
-//! sont conservés dans `bytes` (`offset`/`length` restent exacts) ; au-delà, la fin du message est
-//! cherchée sans accumuler ses octets (fenêtre glissante), la mémoire reste bornée.
-//! [`RawMessage::is_truncated`] le signale.
+//! Oversized messages (MBX-8): only the first [`MAX_MESSAGE_BYTES`] bytes of a message are
+//! kept in `bytes` (`offset`/`length` stay exact); beyond that, the end of the message is
+//! searched without accumulating its bytes (sliding window), so memory stays bounded.
+//! [`RawMessage::is_truncated`] reports it.
 //!
-//! Le fichier est lu par blocs dans un tampon (pas de mmap) : si le fichier rapetisse pendant
-//! la lecture (écrasé, synchronisé, volume débranché), l'itérateur renvoie une erreur
-//! d'entrée/sortie au lieu de tuer le processus (SIGBUS). La lecture s'arrête à la taille
-//! relevée à l'ouverture.
+//! The file is read in blocks into a buffer (no mmap): if the file shrinks during the read
+//! (overwritten, synchronised, volume unplugged), the iterator returns an I/O error instead of
+//! killing the process (SIGBUS). Reading stops at the size recorded when the file was opened.
 
 use std::fs::File;
 use std::io::{Read, Seek, SeekFrom};
@@ -37,33 +36,33 @@ use crate::error::{AppError, Result};
 
 const ENVELOPE_PREFIX: &[u8] = b"From ";
 const UTF8_BOM: &[u8] = b"\xEF\xBB\xBF";
-/// Octets nécessaires après le début d'une ligne `From ` pour décider si c'est une enveloppe.
+/// Bytes needed after the start of a `From ` line to decide whether it is an envelope.
 const ENVELOPE_LOOKAHEAD: usize = ENVELOPE_PREFIX.len() + MAX_ENVELOPE_LINE + 2;
-/// Taille d'une lecture dans le fichier.
+/// Size of one read from the file.
 const DEFAULT_CHUNK_BYTES: usize = 4 * 1024 * 1024;
-/// Octets d'un message conservés au plus dans [`RawMessage::bytes`] (en-têtes et début du corps).
+/// Bytes of a message kept at most in [`RawMessage::bytes`] (headers and start of the body).
 pub const MAX_MESSAGE_BYTES: usize = 64 * 1024 * 1024;
-/// Octets conservés avant le point de reprise de la recherche d'enveloppe quand un message
-/// démesuré n'est plus accumulé (contexte de la ligne précédente et des en-têtes de partie).
+/// Bytes kept before the resume point of the envelope search when an oversized message is no
+/// longer accumulated (context of the previous line and of the part headers).
 const SPILL_WINDOW: usize = 64 * 1024;
 
-/// Message brut tel que découpé dans le fichier.
+/// Raw message as split from the file.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RawMessage {
-    /// Numéro séquentiel (0-based) dans le fichier.
+    /// Sequential number (0-based) in the file.
     pub index: u64,
-    /// Position du premier octet de la ligne d'enveloppe `From `.
+    /// Position of the first byte of the `From ` envelope line.
     pub offset: u64,
-    /// Longueur en octets du message (enveloppe incluse).
+    /// Length in bytes of the message (envelope included).
     pub length: u64,
-    /// Contenu de la ligne d'enveloppe après `From ` (sans fin de ligne), si présente.
+    /// Content of the envelope line after `From ` (without line ending), if present.
     pub from_line: Option<String>,
-    /// Octets bruts du message : `file[offset..offset+min(length, MAX_MESSAGE_BYTES)]`.
+    /// Raw bytes of the message: `file[offset..offset+min(length, MAX_MESSAGE_BYTES)]`.
     pub bytes: Vec<u8>,
 }
 
 impl RawMessage {
-    /// `bytes` ne contient que le début du message (message de plus de [`MAX_MESSAGE_BYTES`]).
+    /// `bytes` only contains the start of the message (message larger than [`MAX_MESSAGE_BYTES`]).
     pub fn is_truncated(&self) -> bool {
         (self.bytes.len() as u64) < self.length
     }
@@ -71,50 +70,50 @@ impl RawMessage {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum State {
-    /// Première enveloppe pas encore trouvée.
+    /// First envelope not found yet.
     Start,
-    /// `buf[pos..]` commence par l'enveloppe du prochain message.
+    /// `buf[pos..]` starts with the envelope of the next message.
     InMessage,
-    /// Fin de fichier atteinte ou erreur déjà signalée.
+    /// End of file reached or error already reported.
     Done,
 }
 
-/// Itérateur en streaming sur les messages d'un fichier mbox.
+/// Streaming iterator over the messages of an mbox file.
 pub struct MboxSplitter {
     file: File,
-    /// Taille du fichier à l'ouverture : la lecture s'arrête là.
+    /// Size of the file when opened: reading stops there.
     total: u64,
-    /// Octets déjà lus dans le fichier.
+    /// Bytes already read from the file.
     read_pos: u64,
-    /// Octets du fichier à partir de la position `buf_base`.
+    /// Bytes of the file from position `buf_base`.
     buf: Vec<u8>,
     buf_base: u64,
-    /// Début, dans `buf`, des octets non encore consommés.
+    /// Start, in `buf`, of the bytes not consumed yet.
     pos: usize,
     chunk: usize,
-    /// Octets conservés au plus par message ([`MAX_MESSAGE_BYTES`]).
+    /// Bytes kept at most per message ([`MAX_MESSAGE_BYTES`]).
     max_message: usize,
-    /// Fenêtre conservée pendant la recherche de la fin d'un message démesuré.
+    /// Window kept while searching for the end of an oversized message.
     window: usize,
     state: State,
     next_index: u64,
     bytes_read: u64,
 }
 
-/// Résultat d'une recherche d'enveloppe dans un tampon éventuellement incomplet.
+/// Result of an envelope search in a possibly incomplete buffer.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Search {
     Found(usize),
-    /// Aucune enveloppe jusqu'à la fin des données (complètes).
+    /// No envelope up to the end of the (complete) data.
     Missing,
-    /// Données insuffisantes : reprendre la recherche avec `from = resume` après lecture.
+    /// Not enough data: resume the search with `from = resume` after reading more.
     Incomplete {
         resume: usize,
     },
 }
 
 impl MboxSplitter {
-    /// Ouvre le fichier en lecture. Erreur si le fichier n'existe pas.
+    /// Opens the file for reading. Error if the file does not exist.
     pub fn open(path: &Path) -> Result<Self> {
         let file = File::open(path)?;
         let total = file.metadata()?.len();
@@ -134,14 +133,14 @@ impl MboxSplitter {
         })
     }
 
-    /// Taille réduite des lectures (tests des frontières de blocs).
+    /// Reduced read size (tests of block boundaries).
     #[cfg(test)]
     fn with_chunk_size(mut self, chunk: usize) -> Self {
         self.chunk = chunk.max(1);
         self
     }
 
-    /// Limites réduites des messages démesurés (tests).
+    /// Reduced limits for oversized messages (tests).
     #[cfg(test)]
     fn with_message_limits(mut self, max_message: usize, window: usize) -> Self {
         self.max_message = max_message;
@@ -149,28 +148,28 @@ impl MboxSplitter {
         self
     }
 
-    /// Taille totale du fichier en octets (relevée à l'ouverture).
+    /// Total size of the file in bytes (recorded when opened).
     pub fn total_bytes(&self) -> u64 {
         self.total
     }
 
-    /// Octets déjà consommés (pour la progression).
+    /// Bytes already consumed (for progress).
     pub fn bytes_read(&self) -> u64 {
         self.bytes_read
     }
 
-    /// Tout le fichier (jusqu'à la taille d'ouverture) est-il dans le tampon ?
+    /// Is the whole file (up to the size at opening) in the buffer?
     fn complete(&self) -> bool {
         self.read_pos >= self.total
     }
 
-    /// Octets non consommés du tampon.
+    /// Unconsumed bytes of the buffer.
     fn pending(&self) -> &[u8] {
         self.buf.get(self.pos..).unwrap_or_default()
     }
 
-    /// Lit le bloc suivant (après avoir compacté le tampon). Erreur si le fichier est plus
-    /// court qu'à l'ouverture ou illisible.
+    /// Reads the next block (after compacting the buffer). Error if the file is shorter than
+    /// when it was opened, or unreadable.
     fn fill(&mut self) -> Result<()> {
         if self.pos > 0 {
             self.buf.drain(..self.pos);
@@ -202,7 +201,7 @@ impl MboxSplitter {
             return Err(AppError::Io(std::io::Error::new(
                 std::io::ErrorKind::UnexpectedEof,
                 format!(
-                    "fichier modifié pendant l'indexation : {} octets lus sur {} attendus",
+                    "file modified during indexing: {} bytes read out of {} expected",
                     self.read_pos, self.total
                 ),
             )));
@@ -211,7 +210,7 @@ impl MboxSplitter {
         Ok(())
     }
 
-    /// Positionne `pos` sur la première enveloppe ; `false` s'il n'y en a aucune.
+    /// Positions `pos` on the first envelope; `false` if there is none.
     fn find_first(&mut self) -> Result<bool> {
         while !self.complete() && self.pending().len() < UTF8_BOM.len() + ENVELOPE_LOOKAHEAD {
             self.fill()?;
@@ -233,7 +232,7 @@ impl MboxSplitter {
                 }
                 Search::Missing => return Ok(false),
                 Search::Incomplete { resume } => {
-                    // Les octets parasites avant `resume - 1` ne servent plus : on les oublie.
+                    // The stray bytes before `resume - 1` are no longer needed: forget them.
                     let skip = resume.saturating_sub(1);
                     self.pos += skip;
                     from = resume - skip;
@@ -243,11 +242,11 @@ impl MboxSplitter {
         }
     }
 
-    /// Fin (relative à `pos` au retour) du message qui commence en `pos` à l'appel.
+    /// End (relative to `pos` on return) of the message starting at `pos` on entry.
     ///
-    /// Message démesuré : dès que plus de `max_message` octets sont en attente, leur début est
-    /// copié (`Some(head)`) puis le tampon n'en garde qu'une fenêtre avant le point de reprise
-    /// (`pos` avance) ; les frontières MIME déclarées dans `head` restent prises en compte.
+    /// Oversized message: as soon as more than `max_message` bytes are pending, their start is
+    /// copied (`Some(head)`), then the buffer only keeps a window before the resume point
+    /// (`pos` moves forward); the MIME boundaries declared in `head` are still taken into account.
     fn find_message_end(&mut self) -> Result<(usize, Option<Vec<u8>>)> {
         let mut from = 1usize;
         let mut head: Option<Vec<u8>> = None;
@@ -329,7 +328,7 @@ impl Iterator for MboxSplitter {
                 None
             }
             Err(e) => {
-                // Une seule erreur, puis fin de l'itération.
+                // A single error, then the end of the iteration.
                 self.state = State::Done;
                 self.buf = Vec::new();
                 self.pos = 0;
@@ -341,8 +340,8 @@ impl Iterator for MboxSplitter {
 
 impl std::iter::FusedIterator for MboxSplitter {}
 
-/// Découpe pure : retourne les `(offset, length)` de chaque message de `data`.
-/// Même sémantique que l'itérateur ; sert aux tests et à l'implémentation.
+/// Pure splitting: returns the `(offset, length)` of every message of `data`.
+/// Same semantics as the iterator; used by the tests and the implementation.
 pub fn split_mbox_bytes(data: &[u8]) -> Vec<(u64, u64)> {
     let mut out = Vec::new();
     let mut cursor = first_envelope(data);
@@ -354,7 +353,7 @@ pub fn split_mbox_bytes(data: &[u8]) -> Vec<(u64, u64)> {
     out
 }
 
-/// Relit les octets bruts d'un message à partir de sa position (enveloppe incluse).
+/// Rereads the raw bytes of a message from its position (envelope included).
 pub fn read_message_at(path: &Path, offset: u64, length: u64) -> Result<Vec<u8>> {
     let mut file = File::open(path)?;
     let file_len = file.metadata()?.len();
@@ -362,19 +361,19 @@ pub fn read_message_at(path: &Path, offset: u64, length: u64) -> Result<Vec<u8>>
         AppError::Io(std::io::Error::new(
             std::io::ErrorKind::UnexpectedEof,
             format!(
-                "plage {offset}+{length} hors du fichier ({file_len} octets) : le mbox a peut-être été modifié"
+                "range {offset}+{length} outside the file ({file_len} bytes): the mbox may have been modified"
             ),
         ))
     })?;
     let len = usize::try_from(end - offset)
-        .map_err(|_| AppError::Other(format!("message trop volumineux ({length} octets)")))?;
+        .map_err(|_| AppError::Other(format!("message too large ({length} bytes)")))?;
     file.seek(SeekFrom::Start(offset))?;
     let mut buf = vec![0u8; len];
     file.read_exact(&mut buf)?;
     Ok(buf)
 }
 
-/// Contenu de la ligne d'enveloppe (après `From `, sans `\r\n`) si `message` en commence une.
+/// Content of the envelope line (after `From `, without `\r\n`) if `message` starts with one.
 fn envelope_line(message: &[u8]) -> Option<String> {
     let rest = message.strip_prefix(ENVELOPE_PREFIX)?;
     let line = match memchr::memchr(b'\n', rest) {
@@ -384,8 +383,8 @@ fn envelope_line(message: &[u8]) -> Option<String> {
     Some(String::from_utf8_lossy(trim_trailing_cr(line)).into_owned())
 }
 
-/// Position de la première enveloppe : en tête de fichier (éventuellement après un BOM), ou à
-/// n'importe quel début de ligne ensuite (texte parasite toléré, sans exiger de ligne vide).
+/// Position of the first envelope: at the start of the file (possibly after a BOM), or at any
+/// line start afterwards (stray text tolerated, no blank line required).
 fn first_envelope(data: &[u8]) -> Option<usize> {
     if is_envelope_at(data, 0) {
         return Some(0);
@@ -396,7 +395,7 @@ fn first_envelope(data: &[u8]) -> Option<usize> {
     found(find_line_start_envelope(data, 1, None, true))
 }
 
-/// Position de l'enveloppe qui suit le message commençant en `start` (ligne vide exigée).
+/// Position of the envelope following the message starting at `start` (blank line required).
 fn next_envelope_after(data: &[u8], start: usize) -> Option<usize> {
     found(find_line_start_envelope(
         data,
@@ -413,16 +412,15 @@ fn found(search: Search) -> Option<usize> {
     }
 }
 
-/// Cherche la première position `p >= from` en début de ligne où commence une enveloppe
-/// valide.
+/// Finds the first position `p >= from` at a line start where a valid envelope begins.
 ///
-/// `message_start` : début du message en cours. S'il est donné, la ligne précédant l'enveloppe
-/// doit être vide (LF ou CRLF), et une ligne qui suit directement les en-têtes d'une partie
-/// MIME de ce message (patch `git format-patch` joint en clair dans un mbox non échappé) n'est
-/// pas une enveloppe.
+/// `message_start`: start of the current message. If given, the line preceding the envelope
+/// must be blank (LF or CRLF), and a line directly following the headers of a MIME part of
+/// this message (`git format-patch` patch attached in clear in an unescaped mbox) is not an
+/// envelope.
 ///
-/// `complete` : `data` va jusqu'à la fin du fichier. Sinon, un candidat trop proche de la fin
-/// des données pour être jugé (ou l'absence de candidat) donne `Incomplete`.
+/// `complete`: `data` goes up to the end of the file. Otherwise, a candidate too close to the
+/// end of the data to be judged (or the absence of a candidate) gives `Incomplete`.
 fn find_line_start_envelope(
     data: &[u8],
     from: usize,
@@ -432,8 +430,8 @@ fn find_line_start_envelope(
     find_line_start_envelope_with(data, from, message_start, complete, &[])
 }
 
-/// [`find_line_start_envelope`], où `declared` (début d'un message démesuré qui n'est plus dans
-/// `data`) compte aussi pour les déclarations `boundary=`.
+/// [`find_line_start_envelope`], where `declared` (start of an oversized message no longer in
+/// `data`) also counts for the `boundary=` declarations.
 fn find_line_start_envelope_with(
     data: &[u8],
     from: usize,
@@ -442,7 +440,7 @@ fn find_line_start_envelope_with(
     declared: &[u8],
 ) -> Search {
     let finder = memmem::Finder::new(b"\nFrom ");
-    // Le `\n` qui précède la ligne peut se trouver juste avant `from`.
+    // The `\n` preceding the line may be right before `from`.
     let mut search = from.saturating_sub(1);
     loop {
         let hit = data
@@ -452,7 +450,7 @@ fn find_line_start_envelope_with(
             return if complete {
                 Search::Missing
             } else {
-                // Un `\nFrom ` coupé en fin de tampon commence au plus tôt ici.
+                // A `\nFrom ` cut at the end of the buffer starts here at the earliest.
                 Search::Incomplete {
                     resume: from.max(data.len().saturating_sub(ENVELOPE_PREFIX.len())),
                 }
@@ -481,7 +479,7 @@ fn find_line_start_envelope_with(
     }
 }
 
-/// La ligne qui se termine par le `\n` situé en `newline` est-elle vide (`\r` tolérés) ?
+/// Is the line ending with the `\n` located at `newline` blank (`\r` tolerated)?
 fn line_before_is_blank(data: &[u8], newline: usize) -> bool {
     let Some(before) = data.get(..newline) else {
         return false;
@@ -495,13 +493,12 @@ fn trim_trailing_cr(line: &[u8]) -> &[u8] {
     line.get(..len).unwrap_or_default()
 }
 
-/// Nombre maximal de lignes d'en-têtes de partie MIME examinées en remontant.
+/// Maximum number of MIME part header lines examined when walking back.
 const MAX_PART_HEADER_LINES: usize = 64;
 
-/// La ligne vide qui se termine en `newline` suit-elle directement une frontière MIME
-/// (`--frontière`, non fermante, déclarée par `boundary=` dans le message commençant en
-/// `message_start`) et d'éventuels en-têtes de partie ? Alors ce qui suit est le contenu de
-/// la partie, pas une nouvelle enveloppe.
+/// Does the blank line ending at `newline` directly follow a MIME boundary (`--boundary`, not
+/// closing, declared by `boundary=` in the message starting at `message_start`) and optional
+/// part headers? Then what follows is the content of the part, not a new envelope.
 fn follows_mime_part_headers(
     data: &[u8],
     message_start: usize,
@@ -511,7 +508,7 @@ fn follows_mime_part_headers(
     let Some(region) = data.get(message_start..newline) else {
         return false;
     };
-    // `region` se termine par la ligne vide (sans son `\n`) : on remonte avant elle.
+    // `region` ends with the blank line (without its `\n`): walk back before it.
     let Some(mut end) = memchr::memrchr(b'\n', region) else {
         return false;
     };
@@ -544,7 +541,7 @@ fn follows_mime_part_headers(
     false
 }
 
-/// `region` contient-il `boundary=<token>` (guillemets optionnels, casse ignorée) ?
+/// Does `region` contain `boundary=<token>` (optional quotes, case ignored)?
 fn boundary_is_declared(region: &[u8], token: &[u8]) -> bool {
     memmem::find_iter(region, token).any(|at| {
         let before = region.get(..at).unwrap_or_default();
@@ -560,7 +557,7 @@ fn boundary_is_declared(region: &[u8], token: &[u8]) -> bool {
     })
 }
 
-/// Une ligne d'enveloppe valide commence-t-elle en `pos` ?
+/// Does a valid envelope line start at `pos`?
 fn is_envelope_at(data: &[u8], pos: usize) -> bool {
     let Some(rest) = data
         .get(pos..)
@@ -568,7 +565,7 @@ fn is_envelope_at(data: &[u8], pos: usize) -> bool {
     else {
         return false;
     };
-    // Fenêtre bornée : une ligne plus longue que MAX_ENVELOPE_LINE n'est pas une enveloppe.
+    // Bounded window: a line longer than MAX_ENVELOPE_LINE is not an envelope.
     let window = rest
         .get(..rest.len().min(MAX_ENVELOPE_LINE + 2))
         .unwrap_or(rest);
@@ -602,7 +599,7 @@ mod tests {
             .collect()
     }
 
-    /// Tailles de bloc testées : minuscules, autour de `ENVELOPE_LOOKAHEAD`, défaut.
+    /// Tested block sizes: tiny, around `ENVELOPE_LOOKAHEAD`, default.
     const CHUNKS: [usize; 5] = [
         5,
         64,
@@ -619,8 +616,8 @@ mod tests {
             .expect("messages")
     }
 
-    /// Vérifie que l'itérateur donne exactement les mêmes positions que `split_mbox_bytes`,
-    /// quelle que soit la taille des blocs lus.
+    /// Checks that the iterator gives exactly the same positions as `split_mbox_bytes`,
+    /// whatever the size of the blocks read.
     fn assert_iterator_matches(data: &[u8]) -> Vec<RawMessage> {
         let mut file = tempfile::NamedTempFile::new().expect("tempfile");
         file.write_all(data).expect("write");
@@ -631,7 +628,7 @@ mod tests {
             let messages = collect_with_chunk(file.path(), chunk);
             let from_iter: Vec<(u64, u64)> =
                 messages.iter().map(|m| (m.offset, m.length)).collect();
-            assert_eq!(from_iter, expected, "bloc de {chunk} octets");
+            assert_eq!(from_iter, expected, "block of {chunk} bytes");
             for (i, m) in messages.iter().enumerate() {
                 assert_eq!(m.index, i as u64);
                 assert_eq!(
@@ -809,7 +806,7 @@ mod tests {
 
     #[test]
     fn envelope_after_undeclared_boundary_like_line_still_splits() {
-        // `--x` n'est pas une frontière déclarée par le message : découpage normal.
+        // `--x` is not a boundary declared by the message: normal split.
         let data = format!("{ENV_A}Subject: a\n\n--x\n\n{ENV_B}Subject: b\n\ny\n");
         assert_eq!(assert_iterator_matches(data.as_bytes()).len(), 2);
     }
@@ -828,7 +825,7 @@ mod tests {
 
     #[test]
     fn envelope_split_across_chunk_boundaries() {
-        // Chaque position de coupure possible autour de `\n\nFrom ` et de la ligne d'enveloppe.
+        // Every possible cut position around `\n\nFrom ` and the envelope line.
         let first = format!("{ENV_A}Subject: a\n\nbody a\n\n");
         let data = format!("{first}{ENV_B}Subject: b\n\nbody b\n\nFrom here on, not an envelope\n");
         let mut file = tempfile::NamedTempFile::new().expect("tempfile");
@@ -840,7 +837,7 @@ mod tests {
                 .iter()
                 .map(|m| (m.offset, m.length))
                 .collect();
-            assert_eq!(got, expected, "bloc de {chunk} octets");
+            assert_eq!(got, expected, "block of {chunk} bytes");
         }
     }
 
@@ -848,11 +845,11 @@ mod tests {
     fn oversized_messages_keep_their_head_and_exact_positions() {
         const MAX: usize = 1_000;
         const WINDOW: usize = 64;
-        let mut data = format!("{ENV_A}Subject: gros\n\n").into_bytes();
+        let mut data = format!("{ENV_A}Subject: big\n\n").into_bytes();
         for i in 0..2_000 {
-            data.extend_from_slice(format!("ligne {i} du corps démesuré\n").as_bytes());
+            data.extend_from_slice(format!("line {i} of the oversized body\n").as_bytes());
         }
-        // Ligne `From ` sans ligne vide avant (pas une enveloppe), loin dans le message.
+        // `From ` line without a blank line before it (not an envelope), far into the message.
         data.extend_from_slice(format!("From x Mon Jan  1 10:00:00 2024\n\n{ENV_B}Subject: b\n\nb\n").as_bytes());
         data.extend_from_slice(format!("\n{ENV_A}Subject: c\n\n").as_bytes());
         data.extend(std::iter::repeat_n(b'z', 5_000));
@@ -869,11 +866,11 @@ mod tests {
                 .collect::<Result<Vec<_>>>()
                 .expect("messages");
             let positions: Vec<(u64, u64)> = messages.iter().map(|m| (m.offset, m.length)).collect();
-            assert_eq!(positions, expected, "bloc de {chunk} octets");
+            assert_eq!(positions, expected, "block of {chunk} bytes");
             for m in &messages {
                 let start = m.offset as usize;
                 let kept = (m.length as usize).min(MAX);
-                assert_eq!(m.bytes, &data[start..start + kept], "bloc de {chunk} octets");
+                assert_eq!(m.bytes, &data[start..start + kept], "block of {chunk} bytes");
                 assert_eq!(m.is_truncated(), m.length as usize > MAX);
             }
             assert!(messages[0].is_truncated() && !messages[1].is_truncated());
@@ -884,9 +881,9 @@ mod tests {
 
     #[test]
     fn oversized_message_keeps_mime_boundaries_declared_in_its_head() {
-        // Patch joint en clair après une frontière déclarée dans les en-têtes, très loin dans
-        // un message démesuré : la ligne `From ` qui suit les en-têtes de partie n'est pas une
-        // enveloppe, même quand la déclaration a quitté la fenêtre de recherche.
+        // Patch attached in clear after a boundary declared in the headers, very far into an
+        // oversized message: the `From ` line following the part headers is not an envelope,
+        // even when the declaration has left the search window.
         let mut data = format!(
             "{ENV_A}Content-Type: multipart/mixed; boundary=\"XYZ\"\n\n--XYZ\nContent-Type: text/plain\n\n"
         )
@@ -909,13 +906,13 @@ mod tests {
                 .map(|m| m.map(|m| (m.offset, m.length)))
                 .collect::<Result<Vec<_>>>()
                 .expect("messages");
-            assert_eq!(positions, expected, "bloc de {chunk} octets");
+            assert_eq!(positions, expected, "block of {chunk} bytes");
         }
     }
 
     #[test]
     fn long_leading_garbage_is_skipped_without_buffering_it() {
-        let mut data = "parasite sans enveloppe\n".repeat(20_000).into_bytes();
+        let mut data = "stray text without envelope\n".repeat(20_000).into_bytes();
         let garbage = data.len() as u64;
         data.extend_from_slice(format!("{ENV_A}Subject: a\n\nx\n").as_bytes());
         let messages = assert_iterator_matches(&data);
@@ -923,13 +920,13 @@ mod tests {
         assert_eq!(messages[0].offset, garbage);
     }
 
-    /// 2 Mio de petits messages.
+    /// 2 MiB of small messages.
     fn many_messages() -> Vec<u8> {
         let mut data = Vec::new();
         let mut i = 0;
         while data.len() < 2 * 1024 * 1024 {
             data.extend_from_slice(
-                format!("{ENV_A}Subject: m{i}\n\n{}\n\n", "texte ".repeat(100)).as_bytes(),
+                format!("{ENV_A}Subject: m{i}\n\n{}\n\n", "text ".repeat(100)).as_bytes(),
             );
             i += 1;
         }
@@ -948,15 +945,15 @@ mod tests {
         for _ in 0..10 {
             splitter.next().expect("message").expect("ok");
         }
-        file.as_file().set_len(100).expect("troncature");
+        file.as_file().set_len(100).expect("truncation");
         let rest: Vec<Result<RawMessage>> = splitter.by_ref().collect();
         let errors: Vec<&AppError> = rest.iter().filter_map(|r| r.as_ref().err()).collect();
-        assert_eq!(errors.len(), 1, "une seule erreur attendue");
+        assert_eq!(errors.len(), 1, "a single error expected");
         assert_eq!(errors[0].kind(), "io");
-        assert!(errors[0].to_string().contains("modifié"), "{}", errors[0]);
+        assert!(errors[0].to_string().contains("modified"), "{}", errors[0]);
         assert!(
             rest.last().is_some_and(Result::is_err),
-            "l'erreur termine l'itération"
+            "the error ends the iteration"
         );
         assert!(splitter.next().is_none());
     }
@@ -969,7 +966,7 @@ mod tests {
         file.flush().expect("flush");
         let splitter = MboxSplitter::open(file.path()).expect("open");
         file.write_all(format!("\n{ENV_B}Subject: b\n\ny\n").as_bytes())
-            .expect("ajout");
+            .expect("append");
         file.flush().expect("flush");
         let messages: Vec<RawMessage> = splitter.collect::<Result<_>>().expect("ok");
         assert_eq!(messages.len(), 1);
@@ -980,7 +977,7 @@ mod tests {
     fn open_missing_file_is_an_io_error() {
         let err = MboxSplitter::open(Path::new("/definitely/not/here.mbox"))
             .err()
-            .expect("erreur");
+            .expect("error");
         assert_eq!(err.kind(), "io");
     }
 
@@ -990,7 +987,7 @@ mod tests {
         let mut file = tempfile::NamedTempFile::new().expect("tempfile");
         file.write_all(data.as_bytes()).expect("write");
         for (offset, length) in split_mbox_bytes(data.as_bytes()) {
-            let bytes = read_message_at(file.path(), offset, length).expect("lecture");
+            let bytes = read_message_at(file.path(), offset, length).expect("read");
             assert_eq!(
                 bytes,
                 &data.as_bytes()[offset as usize..(offset + length) as usize]
@@ -998,24 +995,24 @@ mod tests {
         }
         let len = data.len() as u64;
         assert_eq!(
-            read_message_at(file.path(), len, 0).expect("vide"),
+            read_message_at(file.path(), len, 0).expect("empty"),
             Vec::<u8>::new()
         );
         assert_eq!(
             read_message_at(file.path(), len - 1, 2)
-                .expect_err("hors fichier")
+                .expect_err("outside the file")
                 .kind(),
             "io"
         );
         assert_eq!(
             read_message_at(file.path(), u64::MAX, 2)
-                .expect_err("débordement")
+                .expect_err("overflow")
                 .kind(),
             "io"
         );
         assert_eq!(
             read_message_at(Path::new("/nope/x.mbox"), 0, 1)
-                .expect_err("absent")
+                .expect_err("missing")
                 .kind(),
             "io"
         );
@@ -1041,7 +1038,7 @@ mod tests {
                 data.extend_from_slice(format!("\n\n{ENV_B}x").as_bytes());
             }
             let parts = split_mbox_bytes(&data);
-            // Les messages sont contigus et finissent en fin de fichier.
+            // Messages are contiguous and end at the end of the file.
             for pair in parts.windows(2) {
                 assert_eq!(pair[0].0 + pair[0].1, pair[1].0);
             }
@@ -1073,10 +1070,10 @@ mod tests {
             assert_eq!(pure, iter, "{}", path.display());
             checked += 1;
         }
-        assert!(checked >= 15, "fixtures manquantes ({checked})");
+        assert!(checked >= 15, "missing fixtures ({checked})");
     }
 
-    /// Nombre de messages attendu pour chaque fixture.
+    /// Expected number of messages for each fixture.
     #[test]
     fn fixture_message_counts() {
         let expected = [

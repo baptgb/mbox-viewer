@@ -1,6 +1,6 @@
 import type { Segment } from "../lib/highlight";
 
-/** Rend des segments texte ; les correspondances deviennent <mark>. Jamais de HTML brut. */
+/** Renders text segments; matches become <mark>. Never raw HTML. */
 export function Highlighted({ segments }: { segments: readonly Segment[] }) {
   return (
     <>

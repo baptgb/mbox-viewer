@@ -49,7 +49,7 @@ const Row = memo(function Row({ m, selected, opened, terms, now, locale, start, 
   const subject = m.subject.trim() || t("list.noSubject");
   const subjectSegs = useMemo(() => highlightText(subject, terms), [subject, terms]);
   const excerpt = useMemo(
-    // `preview` est échappé HTML (contrat) : décodé avant surlignage
+    // `preview` is HTML-escaped (contract): decoded before highlighting
     () => (m.snippet ? parseSnippet(m.snippet) : highlightText(decodeEntities(m.preview), terms)),
     [m.snippet, m.preview, terms],
   );
@@ -215,7 +215,7 @@ function ListHeader() {
   );
 }
 
-/** Menu contextuel d'une ligne : tags, dossiers, copie de l'adresse de l'expéditeur. */
+/** Context menu of a row: tags, folders, copy of the sender address. */
 function RowMenu({ x, y, rowId, ids, onClose }: { x: number; y: number; rowId: number; ids: number[]; onClose(): void }) {
   const annotations = useStore((s) => s.annotations);
   const results = useStore((s) => s.results);
@@ -313,9 +313,9 @@ function RowMenu({ x, y, rowId, ids, onClose }: { x: number; y: number; rowId: n
 }
 
 /**
- * Position de défilement mémorisée hors du composant : la liste est démontée quand un message
- * s'ouvre en plein écran (volet de lecture masqué) et doit retrouver sa position à la fermeture.
- * Clé = mailbox + recherche : une nouvelle recherche repart du haut.
+  * Scroll position stored outside the component: the list is unmounted when a message opens
+  * full screen (reading pane hidden) and must get its position back when it closes.
+  * Key = mailbox + search: a new search starts from the top.
  */
 let scrollMemory: { key: string; top: number } | null = null;
 
@@ -351,12 +351,12 @@ export function MessageList() {
   const virtualItems = virtualizer.getVirtualItems();
   const lastIndex = virtualItems.length ? (virtualItems[virtualItems.length - 1]?.index ?? -1) : -1;
 
-  // Défilement infini : charge la page suivante à l'approche de la fin.
+  // Infinite scrolling: loads the next page when approaching the end.
   useEffect(() => {
     if (lastIndex >= 0 && lastIndex >= results.length - 10 && results.length < total) void loadMore();
   }, [lastIndex, results.length, total, loadMore]);
 
-  // Remontage (volet de lecture masqué, message refermé) : position de défilement restaurée.
+  // Remount (reading pane hidden, message closed): scroll position restored.
   const restoredRef = useRef(false);
   useLayoutEffect(() => {
     if (restoredRef.current || !scrollRef.current) return;
@@ -364,8 +364,8 @@ export function MessageList() {
     if (restore && restore.key === memoryKey && restore.top > 0) virtualizer.scrollToOffset(restore.top);
   });
 
-  // Garde la sélection visible quand ELLE change (navigation clavier, page suivante chargée
-  // par moveSelection) — pas quand des pages s'ajoutent pendant que l'utilisateur fait défiler.
+  // Keeps the selection visible when IT changes (keyboard navigation, next page loaded
+  // by moveSelection), not when pages are appended while the user is scrolling.
   const lastScrolledId = useRef<number | null>(null);
   useEffect(() => {
     if (selectedId === null) {
@@ -382,7 +382,7 @@ export function MessageList() {
     virtualizer.scrollToIndex(index, { align: "auto" });
   }, [selectedId, results, virtualizer]);
 
-  // Nouvelle recherche (y compris tri modifié ou même requête relancée) → retour en haut.
+  // New search (including a changed sort or the same query re-run) → back to the top.
   const searchGenRef = useRef(searchGen);
   useEffect(() => {
     if (searchGenRef.current === searchGen) return;
@@ -404,14 +404,14 @@ export function MessageList() {
     () => (id: number, e: MouseEvent) => {
       e.preventDefault();
       const st = useStore.getState();
-      // clic droit hors de la sélection : la ligne devient la sélection (comme le Finder)
+      // right click outside the selection: the row becomes the selection (like the Finder)
       if (!st.selectedIds.includes(id)) st.select(id);
       setMenu({ x: e.clientX, y: e.clientY, rowId: id, ids: useStore.getState().targetIds(id) });
     },
     [],
   );
-  // Menu contextuel au clavier (Maj+F10, touche Menu) : les lignes ne sont pas focalisables
-  // (aria-activedescendant), le menu vise donc la ligne sélectionnée, ouvert sous elle.
+  // Keyboard context menu (Shift+F10, Menu key): rows are not focusable
+  // (aria-activedescendant), so the menu targets the selected row, opened below it.
   const openSelectionMenu = useMemo(
     () => () => {
       const st = useStore.getState();
@@ -435,7 +435,7 @@ export function MessageList() {
       if (!isMenuKey || e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey) return;
       const st = useStore.getState();
       if (st.helpOpen || st.dialog || isEditableTarget(e.target)) return;
-      // ailleurs (barre latérale…), le menu de l'élément focalisé garde la main
+      // elsewhere (sidebar…), the menu of the focused element stays in charge
       const inList = e.target instanceof Node && scrollRef.current?.contains(e.target);
       if (!inList && e.target !== document.body) return;
       if (openSelectionMenu()) e.preventDefault();
@@ -452,7 +452,7 @@ export function MessageList() {
   );
   useEffect(() => () => cancelDrag(), []);
 
-  // « maintenant » est recalculé à chaque nouveau jeu de résultats (dates relatives).
+  // "now" is recomputed for every new result set (relative dates).
   const now = useMemo(() => new Date(), [results]);
   const locale = getLocale();
 
@@ -492,7 +492,7 @@ export function MessageList() {
         aria-busy={status === "loading" || loadingMore}
         data-testid="message-list"
         onContextMenu={(e) => {
-          // contextmenu clavier natif : il vise l'élément focalisé, la liste elle-même
+          // native keyboard contextmenu: it targets the focused element, the list itself
           if (e.target !== e.currentTarget || e.defaultPrevented) return;
           e.preventDefault();
           openSelectionMenu();

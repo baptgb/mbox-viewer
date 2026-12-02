@@ -6,34 +6,34 @@ describe("mockApi", () => {
   beforeEach(() => resetMock());
   afterEach(() => vi.useRealTimers());
 
-  it("expose une mailbox prête avec labels et compteurs", async () => {
+  it("exposes a ready mailbox with labels and counters", async () => {
     const [mb] = await mockApi.listMailboxes();
     expect(mb?.status).toBe("ready");
     expect(mb?.message_count).toBeGreaterThanOrEqual(40);
     expect(mb?.labels.find((l) => l.label === "Inbox")?.count).toBeGreaterThan(0);
   });
 
-  it("getMessage retourne un détail complet (fil, en-têtes, images inline)", async () => {
+  it("getMessage returns a full detail (thread, headers, inline images)", async () => {
     const [mb] = await mockApi.listMailboxes();
-    if (!mb) throw new Error("mailbox attendue");
+    if (!mb) throw new Error("mailbox expected");
     const r = await mockApi.search(mb.id, "subject:collection", 0, 10);
     const id = r.items[0]?.id ?? -1;
     const d = await mockApi.getMessage(mb.id, id);
     expect(d.html_body).toContain("cid:logo@lumen");
     expect(d.inline_images[0]?.data_url).toMatch(/^data:image\/png;base64,/);
     expect(d.headers.some((h) => h.name === "Message-ID")).toBe(true);
-    const thread = await mockApi.search(mb.id, "annecy", 0, 10);
+    const thread = await mockApi.search(mb.id, "cornwall", 0, 10);
     const detail = await mockApi.getMessage(mb.id, thread.items[0]?.id ?? -1);
     expect(detail.thread.length).toBe(4);
   });
 
-  it("lève des AppError {kind, message}", async () => {
-    await expect(mockApi.getMessage("inconnu", 0)).rejects.toMatchObject({ kind: "mailbox_not_found" });
+  it("throws AppError {kind, message}", async () => {
+    await expect(mockApi.getMessage("unknown", 0)).rejects.toMatchObject({ kind: "mailbox_not_found" });
     const [mb] = await mockApi.listMailboxes();
     await expect(mockApi.getMessage(mb?.id ?? "", 9999)).rejects.toMatchObject({ kind: "message_not_found" });
   });
 
-  it("simule l'indexation progressive d'une nouvelle mailbox", async () => {
+  it("simulates the progressive indexing of a new mailbox", async () => {
     vi.useFakeTimers();
     const progress: IndexingProgress[] = [];
     const updates: MailboxInfo[] = [];

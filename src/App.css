@@ -1,4 +1,4 @@
-/* Jetons de design + styles de base. Thème clair/sombre selon le système. */
+/* Design tokens + base styles. Light/dark theme following the system. */
 
 :root {
   --bg: #f3f4f6;
@@ -127,7 +127,7 @@ button {
   white-space: nowrap;
 }
 
-/* Surligneur : l'élément distinctif de l'interface. */
+/* Highlighter: the distinctive element of the interface. */
 mark {
   color: var(--hl-text);
   background: linear-gradient(180deg, transparent 12%, var(--hl) 12%, var(--hl) 92%, transparent 92%);
@@ -138,7 +138,7 @@ mark {
   box-decoration-break: clone;
 }
 
-/* Boutons */
+/* Buttons */
 .btn {
   display: inline-flex;
   align-items: center;
@@ -192,7 +192,7 @@ mark {
   color: var(--accent);
 }
 
-/* Puces de libellés : teinte dérivée du nom (--chip-h). */
+/* Label chips: hue derived from the name (--chip-h). */
 .chip {
   display: inline-block;
   max-width: 160px;
@@ -218,7 +218,7 @@ kbd {
   background: var(--surface-2);
 }
 
-/* Structure de la fenêtre */
+/* Window layout */
 .app {
   display: grid;
   grid-template-rows: 56px minmax(0, 1fr);

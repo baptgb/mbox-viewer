@@ -8,7 +8,7 @@ export function focusSearchInput(): void {
   }
 }
 
-/** Vrai si l'événement clavier vient d'un champ de saisie (les raccourcis globaux s'effacent). */
+/** True if the keyboard event comes from an input field (global shortcuts step aside). */
 export function isEditableTarget(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false;
   if (target.isContentEditable) return true;

@@ -1,4 +1,4 @@
-// Données fictives du mode mock (navigateur, tests, E2E). Aucune donnée réelle.
+// Fictional data for the mock mode (browser, tests, E2E). No real data.
 
 import type { Address, Attachment, Header, InlineImage, MessageSummary } from "./types";
 
@@ -15,7 +15,7 @@ export interface MockMessage {
   in_reply_to: string | null;
   references: string[];
   date_raw: string | null;
-  /** `MessageDetail.truncated` : message de plus de 64 Mio, analysé sur son seul début. */
+  /** `MessageDetail.truncated`: message larger than 64 MiB, parsed from its beginning only. */
   truncated: boolean;
 }
 
@@ -32,32 +32,32 @@ interface Seed {
   to: Address[];
   cc?: Address[];
   subject: string;
-  /** Il y a combien d'heures. */
+  /** How many hours ago. */
   hoursAgo: number;
   labels: string[];
   text: string;
   html?: string;
   attachments?: SeedAttachment[];
-  /** Simule un message de plus de 64 Mio (bandeau de troncature dans le volet). */
+  /** Simulates a message larger than 64 MiB (truncation banner in the reading pane). */
   truncated?: boolean;
 }
 
 const a = (name: string | null, address: string): Address => ({ name, address });
 
-/** Échappement de `html_escape::encode_text` (backend) : & < > uniquement. */
+/** Escaping of `html_escape::encode_text` (backend): & < > only. */
 const escapeText = (s: string): string => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
-const ME = a("Camille Martin", "camille.martin@gmail.com");
-const JULIEN = a("Julien Moreau", "julien.moreau@atelier-nord.fr");
-const SOPHIE = a("Sophie Bernard", "sophie.bernard@atelier-nord.fr");
-const THOMAS = a("Thomas Petit", "thomas.petit@dev-collectif.example");
-const LEA = a("Léa Dubois", "lea.dubois@gmail.com");
-const HUGO = a("Hugo Lefèvre", "hugo.lefevre@gmail.com");
+const ME = a("Emma Carter", "emma.carter@gmail.com");
+const LIAM = a("Liam Walker", "liam.walker@brightline.example");
+const OLIVIA = a("Olivia Bennett", "olivia.bennett@brightline.example");
+const NOAH = a("Noah Hughes", "noah.hughes@devcollective.example");
+const SOPHIE = a("Sophie Laurent", "sophie.laurent@gmail.com");
+const JACK = a("Jack Turner", "jack.turner@gmail.com");
 const MICHAEL = a("Michael Chen", "m.chen@northwind.example");
-const EMMA = a("Emma Wilson", "emma.wilson@northwind.example");
+const GRACE = a("Grace Wilson", "grace.wilson@northwind.example");
 const CLARA = a("Clara Nguyen", "clara.nguyen@gmail.com");
-const MARIE = a("Marie Martin", "marie.martin@orange.example");
-const LUMEN = a("Boutique Lumen", "offres@lumen-boutique.example");
+const MUM = a("Margaret Carter", "margaret.carter@homemail.example");
+const LUMEN = a("Lumen Store", "offers@lumen-store.example");
 const FORGE = a("Forge", "notifications@forge.example");
 
 const PDF = "application/pdf";
@@ -77,162 +77,162 @@ const LUMEN_HTML = `<!doctype html>
 <div class="wrap">
   <p style="text-align:center"><img src="cid:logo@lumen" alt="Lumen" width="64" height="20"></p>
   <div class="hero">
-    <h1>−30 % sur la collection d'hiver</h1>
-    <p>Pulls en laine mérinos, écharpes et bonnets : jusqu'à dimanche minuit.</p>
-    <p><a class="cta" href="https://lumen-boutique.example/hiver?utm_source=mail">Découvrir la sélection</a></p>
+    <h1>30% off the winter collection</h1>
+    <p>Merino wool sweaters, scarves and beanies: until Sunday midnight.</p>
+    <p><a class="cta" href="https://lumen-store.example/winter?utm_source=mail">Shop the collection</a></p>
   </div>
-  <p><img src="https://images.lumen-boutique.example/hiver-2026/banniere.jpg" alt="Collection d'hiver" width="560"></p>
-  <p>Bonjour Camille,</p>
-  <p>Profitez de <strong>30 % de réduction</strong> avec le code <code>HIVER30</code>. Livraison offerte dès 49 €.</p>
-  <p onclick="alert('xss')">Retours gratuits sous 30 jours.</p>
+  <p><img src="https://images.lumen-store.example/winter-2026/banner.jpg" alt="Winter collection" width="560"></p>
+  <p>Hi Emma,</p>
+  <p>Enjoy <strong>30% off</strong> with the code <code>WINTER30</code>. Free shipping on orders over $49.</p>
+  <p onclick="alert('xss')">Free returns within 30 days.</p>
   <script>document.title = "pwned";</script>
-  <div class="foot">Vous recevez cet email car vous êtes inscrite à la newsletter Lumen.<br>
-  <a href="https://lumen-boutique.example/desinscription">Se désinscrire</a>
-  <img src="https://track.lumen-boutique.example/open.gif?u=42" width="1" height="1" alt=""></div>
+  <div class="foot">You are receiving this email because you subscribed to the Lumen newsletter.<br>
+  <a href="https://lumen-store.example/unsubscribe">Unsubscribe</a>
+  <img src="https://track.lumen-store.example/open.gif?u=42" width="1" height="1" alt=""></div>
 </div>
 </body></html>`;
 
 const SEEDS: Seed[] = [
   {
     thread: "atlas-kickoff",
-    from: JULIEN,
+    from: LIAM,
     to: [ME],
-    cc: [SOPHIE],
-    subject: "Réunion de lancement — projet Atlas",
+    cc: [OLIVIA],
+    subject: "Kickoff meeting: Atlas project",
     hoursAgo: 30 * 24 + 5,
-    labels: ["Inbox", "Important", "Opened", "Projets/Atlas"],
-    text: `Bonjour Camille,
+    labels: ["Inbox", "Important", "Opened", "Projects/Atlas"],
+    text: `Hi Emma,
 
-Je te propose la réunion de lancement du projet Atlas jeudi à 10h, salle Mont-Blanc.
+How about the Atlas kickoff meeting on Thursday at 10am in the Summit room?
 
-Ordre du jour :
-- périmètre et jalons du premier trimestre
-- répartition des rôles (Sophie sur les maquettes, toi sur l'indexation)
-- budget prévisionnel
+Agenda:
+- scope and milestones for the first quarter
+- roles (Olivia on the mockups, you on indexing)
+- provisional budget
 
-Le planning prévisionnel est en pièce jointe.
+The draft schedule is attached.
 
-À jeudi,
-Julien`,
-    attachments: [{ filename: "Atlas_planning.xlsx", mime: XLSX, size: 18_432 }],
+See you Thursday,
+Liam`,
+    attachments: [{ filename: "Atlas_schedule.xlsx", mime: XLSX, size: 18_432 }],
   },
   {
     thread: "atlas-kickoff",
     from: ME,
-    to: [JULIEN],
-    cc: [SOPHIE],
-    subject: "Re: Réunion de lancement — projet Atlas",
+    to: [LIAM],
+    cc: [OLIVIA],
+    subject: "Re: Kickoff meeting: Atlas project",
     hoursAgo: 30 * 24 + 2,
-    labels: ["Sent", "Projets/Atlas"],
-    text: `Parfait pour jeudi 10h. J'apporterai une première estimation pour l'indexation des archives.
+    labels: ["Sent", "Projects/Atlas"],
+    text: `Thursday at 10 works for me. I'll bring a first estimate for indexing the archives.
 
-Camille
+Emma
 
-> Je te propose la réunion de lancement du projet Atlas jeudi à 10h, salle Mont-Blanc.`,
+> How about the Atlas kickoff meeting on Thursday at 10am in the Summit room?`,
   },
   {
     thread: "atlas-kickoff",
-    from: SOPHIE,
-    to: [JULIEN, ME],
-    subject: "Re: Réunion de lancement — projet Atlas",
+    from: OLIVIA,
+    to: [LIAM, ME],
+    subject: "Re: Kickoff meeting: Atlas project",
     hoursAgo: 28 * 24,
-    labels: ["Inbox", "Opened", "Projets/Atlas"],
-    text: `Bonjour à tous,
+    labels: ["Inbox", "Opened", "Projects/Atlas"],
+    text: `Hi all,
 
-Voici le compte rendu de la réunion de lancement. Points clés : livraison d'un prototype de recherche fin janvier, revue des maquettes toutes les deux semaines.
+Here are the minutes of the kickoff meeting. Key points: a search prototype delivered at the end of January, mockup reviews every two weeks.
 
-Sophie`,
-    attachments: [{ filename: "CR_reunion_Atlas.pdf", mime: PDF, size: 142_336 }],
+Olivia`,
+    attachments: [{ filename: "Atlas_kickoff_minutes.pdf", mime: PDF, size: 142_336 }],
   },
   {
-    thread: "lumen-hiver",
+    thread: "lumen-winter",
     from: LUMEN,
     to: [ME],
-    subject: "−30 % sur la collection d'hiver ❄️",
+    subject: "30% off the winter collection ❄️",
     hoursAgo: 5,
-    labels: ["Inbox", "Unread", "Catégorie: Promotions"],
-    text: "−30 % sur la collection d'hiver. Pulls en laine mérinos, écharpes et bonnets : jusqu'à dimanche minuit. Code HIVER30.",
+    labels: ["Inbox", "Unread", "Category Promotions"],
+    text: "30% off the winter collection. Merino wool sweaters, scarves and beanies: until Sunday midnight. Code WINTER30.",
     html: LUMEN_HTML,
     attachments: [{ filename: "logo.png", mime: "image/png", size: 118, cid: "logo@lumen" }],
   },
   {
     thread: "rust-links",
-    from: THOMAS,
+    from: NOAH,
     to: [ME],
-    subject: "Liens utiles pour la migration vers Rust",
+    subject: "Useful links for the Rust migration",
     hoursAgo: 2 * 24 + 3,
     labels: ["Inbox", "Opened", "Starred"],
-    text: `Salut Camille,
+    text: `Hi Emma,
 
-Comme promis, quelques liens pour la migration :
+As promised, a few links for the migration:
 
-- le livre : https://doc.rust-lang.org/book/
-- tantivy (moteur de recherche) : https://github.com/quickwit-oss/tantivy
-- le guide Tauri 2 : www.tauri.app/start/
-- la discussion sur les index inversés : https://fr.wikipedia.org/wiki/Index_inversé
+- the book: https://doc.rust-lang.org/book/
+- tantivy (search engine): https://github.com/quickwit-oss/tantivy
+- the Tauri 2 guide: www.tauri.app/start/
+- the article on inverted indexes: https://en.wikipedia.org/wiki/Inverted_index
 
-Pour toute question sur la licence, écris à support@dev-collectif.example.
+For any licensing question, write to support@devcollective.example.
 
-Bonne lecture !
-Thomas`,
+Happy reading!
+Noah`,
   },
   {
-    thread: "facture-2024-118",
-    from: a("Énergie Plus", "factures@energie-plus.example"),
+    thread: "invoice-2024-118",
+    from: a("Brightwater Energy", "billing@brightwater-energy.example"),
     to: [ME],
-    subject: "Votre facture n° 2024-118 est disponible",
+    subject: "Your invoice #2024-118 is ready",
     hoursAgo: 12 * 24,
-    labels: ["Inbox", "Opened", "Factures"],
-    text: `Bonjour Madame Martin,
+    labels: ["Inbox", "Opened", "Invoices"],
+    text: `Dear Ms. Carter,
 
-Votre facture d'électricité n° 2024-118 d'un montant de 87,40 € est disponible. Elle sera prélevée le 15 du mois.
+Your electricity invoice #2024-118 for $87.40 is now available. It will be debited on the 15th of the month.
 
-Le service client Énergie Plus`,
-    // Content-ID sans référence cid: dans le corps (style Apple Mail) : vraie pièce jointe, listée.
-    attachments: [{ filename: "Facture_2024-118.pdf", mime: PDF, size: 86_016, cid: "facture-2024-118@energie-plus.example" }],
+Brightwater Energy customer service`,
+    // Content-ID not referenced by cid: in the body (Apple Mail style): a real, listed attachment.
+    attachments: [{ filename: "Invoice_2024-118.pdf", mime: PDF, size: 86_016, cid: "invoice-2024-118@brightwater-energy.example" }],
   },
   {
-    thread: "annecy",
-    from: LEA,
-    to: [ME, HUGO],
-    subject: "Weekend à Annecy 🏔️",
+    thread: "cornwall",
+    from: SOPHIE,
+    to: [ME, JACK],
+    subject: "Weekend in Cornwall 🌊",
     hoursAgo: 9 * 24 + 6,
     labels: ["Inbox", "Opened"],
-    text: `Coucou vous deux !
+    text: `Hi you two!
 
-On se fait ce weekend à Annecy dont on parle depuis des mois ? J'ai repéré un gîte près du lac pour le 12-13. Randonnée au Semnoz le samedi, marché le dimanche matin.
+Shall we finally do that weekend in Cornwall we've been talking about for months? I found a cottage near St Ives for the 12th and 13th. Coastal walk on Saturday, farmers' market on Sunday morning.
 
-Bisous,
-Léa`,
+Love,
+Sophie`,
   },
   {
-    thread: "annecy",
-    from: HUGO,
-    to: [LEA, ME],
-    subject: "Re: Weekend à Annecy 🏔️",
+    thread: "cornwall",
+    from: JACK,
+    to: [SOPHIE, ME],
+    subject: "Re: Weekend in Cornwall 🌊",
     hoursAgo: 9 * 24 + 4,
     labels: ["Inbox", "Opened"],
-    text: "Carrément partant ! Je peux conduire, il y a 4 places dans la voiture.",
+    text: "Count me in! I can drive, there are 4 seats in the car.",
   },
   {
-    thread: "annecy",
+    thread: "cornwall",
     from: ME,
-    to: [LEA, HUGO],
-    subject: "Re: Weekend à Annecy 🏔️",
+    to: [SOPHIE, JACK],
+    subject: "Re: Weekend in Cornwall 🌊",
     hoursAgo: 8 * 24 + 22,
     labels: ["Sent"],
-    text: "Super idée, je réserve le gîte ce soir. On partage les frais à trois ?",
+    text: "Great idea, I'll book the cottage tonight. Shall we split the costs three ways?",
   },
   {
-    thread: "annecy",
-    from: LEA,
-    to: [ME, HUGO],
-    subject: "Re: Weekend à Annecy 🏔️",
+    thread: "cornwall",
+    from: SOPHIE,
+    to: [ME, JACK],
+    subject: "Re: Weekend in Cornwall 🌊",
     hoursAgo: 3 * 24 + 2,
     labels: ["Inbox", "Unread", "Starred"],
-    text: `Les photos du weekend ! Le lever de soleil sur le lac était incroyable.
+    text: `Photos from the weekend! The sunrise over the bay was incredible.
 
-Léa`,
+Sophie`,
     attachments: [
       { filename: "IMG_2041.jpg", mime: JPEG, size: 2_516_582 },
       { filename: "IMG_2042.jpg", mime: JPEG, size: 2_202_009 },
@@ -242,10 +242,10 @@ Léa`,
     thread: "q3-report",
     from: MICHAEL,
     to: [ME],
-    subject: "Q3 report — draft for review",
+    subject: "Q3 report: draft for review",
     hoursAgo: 45 * 24,
     labels: ["Inbox", "Opened", "Important"],
-    text: `Hi Camille,
+    text: `Hi Emma,
 
 Please find attached the draft of the Q3 report. Could you review the search performance section before Friday? Numbers are in the appendix.
 
@@ -257,7 +257,7 @@ Michael`,
     thread: "q3-report",
     from: ME,
     to: [MICHAEL],
-    subject: "Re: Q3 report — draft for review",
+    subject: "Re: Q3 report: draft for review",
     hoursAgo: 44 * 24,
     labels: ["Sent"],
     text: "Hi Michael, done. I left comments on slides 4 and 7: the p95 latency figure should be 84 ms, not 48 ms.",
@@ -266,92 +266,92 @@ Michael`,
     thread: "q3-report",
     from: MICHAEL,
     to: [ME],
-    subject: "Re: Q3 report — draft for review",
+    subject: "Re: Q3 report: draft for review",
     hoursAgo: 43 * 24,
     labels: ["Inbox", "Opened"],
-    text: "Thanks Camille, I've updated slides 4 and 7. Final version goes to the board on Monday.",
+    text: "Thanks Emma, I've updated slides 4 and 7. The final version goes to the board on Monday.",
   },
   {
     thread: "forge-pr-42",
     from: FORGE,
     to: [ME],
-    subject: "[atlas/api] Pull request #42 : recherche plein texte",
+    subject: "[atlas/api] Pull request #42: full-text search",
     hoursAgo: 1,
-    labels: ["Inbox", "Unread", "Catégorie: Mises à jour"],
-    text: `julien-moreau a demandé votre relecture sur la pull request #42.
+    labels: ["Inbox", "Unread", "Category Updates"],
+    text: `liam-walker requested your review on pull request #42.
 
-Ajout de la recherche plein texte (tantivy) avec opérateurs from:, to:, subject: et has:attachment.
+Adds full-text search (tantivy) with the from:, to:, subject: and has:attachment operators.
 
-Voir la pull request : https://forge.example/atlas/api/pull/42`,
+View the pull request: https://forge.example/atlas/api/pull/42`,
   },
   {
     thread: "forge-ci-318",
     from: FORGE,
     to: [ME],
-    subject: "[atlas/api] CI échouée sur main (build #318)",
+    subject: "[atlas/api] CI failed on main (build #318)",
     hoursAgo: 26,
-    labels: ["Inbox", "Opened", "Catégorie: Mises à jour"],
-    text: "Le build #318 a échoué : test index::search_accents (assertion failed). Détails : https://forge.example/atlas/api/builds/318",
+    labels: ["Inbox", "Opened", "Category Updates"],
+    text: "Build #318 failed: test index::search_accents (assertion failed). Details: https://forge.example/atlas/api/builds/318",
   },
   {
-    thread: "releve-fevrier",
-    from: a("Banque Horizon", "no-reply@banque-horizon.example"),
+    thread: "statement-february",
+    from: a("Horizon Bank", "no-reply@horizon-bank.example"),
     to: [ME],
-    subject: "Votre relevé de compte de février est disponible",
+    subject: "Your February statement is available",
     hoursAgo: 280 * 24,
-    labels: ["Inbox", "Opened", "Factures"],
-    text: "Votre relevé de compte de février est disponible dans votre espace client et en pièce jointe.",
-    attachments: [{ filename: "Releve_2026-02.pdf", mime: PDF, size: 204_800 }],
+    labels: ["Inbox", "Opened", "Invoices"],
+    text: "Your February account statement is available in your online banking and attached to this email.",
+    attachments: [{ filename: "Statement_2026-02.pdf", mime: PDF, size: 204_800 }],
   },
   {
-    thread: "train-lyon",
-    from: a("Rail Express", "billets@rail-express.example"),
+    thread: "train-boston",
+    from: a("Rail Express", "tickets@rail-express.example"),
     to: [ME],
-    subject: "Confirmation de réservation : Paris → Lyon, vendredi 18:04",
+    subject: "Booking confirmation: New York → Boston, Friday 6:04 PM",
     hoursAgo: 20 * 24,
     labels: ["Inbox", "Opened"],
-    text: `Votre réservation est confirmée.
+    text: `Your booking is confirmed.
 
-Paris Gare de Lyon → Lyon Part-Dieu, vendredi 18:04, voiture 14, place 62.
-Référence de dossier : QXT4RM.`,
-    attachments: [{ filename: "e-billet_QXT4RM.pdf", mime: PDF, size: 96_256 }],
+New York Penn Station → Boston South Station, Friday 6:04 PM, car 14, seat 62.
+Booking reference: QXT4RM.`,
+    attachments: [{ filename: "e-ticket_QXT4RM.pdf", mime: PDF, size: 96_256 }],
   },
   {
-    thread: "dentiste",
-    from: a("Cabinet dentaire Rousseau", "rdv@cabinet-rousseau.example"),
+    thread: "dentist",
+    from: a("Rousseau Dental Care", "appointments@rousseau-dental.example"),
     to: [ME],
-    subject: "Rappel : rendez-vous le 4 décembre à 9h30",
+    subject: "Reminder: appointment on December 4 at 9:30 AM",
     hoursAgo: 20,
     labels: ["Inbox", "Unread", "Important"],
-    text: "Nous vous rappelons votre rendez-vous avec le Dr Anne Rousseau le 4 décembre à 9h30. En cas d'empêchement, merci de prévenir 48 h à l'avance.",
+    text: "This is a reminder of your appointment with Dr. Anne Rousseau on December 4 at 9:30 AM. If you can't make it, please let us know 48 hours in advance.",
   },
   {
-    thread: "noel",
-    from: MARIE,
+    thread: "christmas",
+    from: MUM,
     to: [ME],
-    subject: "Photos de Noël 🎄",
+    subject: "Christmas photos 🎄",
     hoursAgo: 340 * 24,
-    labels: ["Inbox", "Opened", "Famille"],
-    text: `Ma chérie,
+    labels: ["Inbox", "Opened", "Family"],
+    text: `Hi sweetheart,
 
-Voici les photos du réveillon. Ton père a enfin réussi la bûche !
+Here are the photos from Christmas Eve. Your dad finally pulled off the yule log!
 
-Gros bisous,
-Maman`,
+Lots of love,
+Mum`,
     attachments: [
-      { filename: "Noel_bûche.jpg", mime: JPEG, size: 3_145_728 },
-      { filename: "Noel_sapin.jpg", mime: JPEG, size: 2_831_155 },
+      { filename: "Christmas_yule_log.jpg", mime: JPEG, size: 3_145_728 },
+      { filename: "Christmas_tree.jpg", mime: JPEG, size: 2_831_155 },
     ],
     truncated: true,
   },
   {
-    thread: "noel",
+    thread: "christmas",
     from: ME,
-    to: [MARIE],
-    subject: "Re: Photos de Noël 🎄",
+    to: [MUM],
+    subject: "Re: Christmas photos 🎄",
     hoursAgo: 339 * 24,
     labels: ["Sent"],
-    text: "Merci Maman ! La bûche avait l'air délicieuse. On vous embrasse.",
+    text: "Thanks Mum! The yule log looked delicious. Love to you both.",
   },
   {
     thread: "rustconf",
@@ -360,91 +360,91 @@ Maman`,
     subject: "Your talk proposal has been accepted!",
     hoursAgo: 60 * 24,
     labels: ["Inbox", "Opened", "Starred", "Important"],
-    text: `Dear Camille,
+    text: `Dear Emma,
 
 Congratulations! Your talk "Searching a million emails in under 100 ms" has been accepted. Please confirm your attendance by replying to this email.
 
 The Program Committee`,
   },
   {
-    thread: "devis-cuisine",
-    from: a("Artisans Réunis", "devis@artisans-reunis.example"),
+    thread: "kitchen-quote",
+    from: a("United Craftsmen", "quotes@united-craftsmen.example"),
     to: [ME],
-    subject: "Devis n° D-5521 : rénovation de la cuisine",
+    subject: "Quote #D-5521: kitchen renovation",
     hoursAgo: 75 * 24,
-    labels: ["Inbox", "Opened", "Factures"],
-    text: "Veuillez trouver ci-joint notre devis pour la rénovation de votre cuisine (plan de travail, crédence, électricité). Validité : 3 mois.",
-    attachments: [{ filename: "Devis_D-5521.pdf", mime: PDF, size: 312_320 }],
+    labels: ["Inbox", "Opened", "Invoices"],
+    text: "Please find attached our quote for your kitchen renovation (countertop, backsplash, electrical work). Valid for 3 months.",
+    attachments: [{ filename: "Quote_D-5521.pdf", mime: PDF, size: 312_320 }],
   },
   {
     thread: "gazette-212",
-    from: a("La Gazette du Code", "hebdo@gazette-du-code.example"),
+    from: a("The Code Gazette", "weekly@code-gazette.example"),
     to: [ME],
-    subject: "Hebdo #212 : tantivy, Tauri 2 et l'art des index inversés",
+    subject: "Weekly #212: tantivy, Tauri 2 and the art of inverted indexes",
     hoursAgo: 6 * 24,
-    labels: ["Inbox", "Unread", "Catégorie: Mises à jour"],
-    text: `Au sommaire cette semaine :
+    labels: ["Inbox", "Unread", "Category Updates"],
+    text: `In this issue:
 
-1. Pourquoi les index inversés rendent la recherche instantanée
-2. Tauri 2 : des applications desktop légères pour macOS et Windows
-3. Pliage des accents : « réunion » = « reunion »
+1. Why inverted indexes make search instant
+2. Tauri 2: lightweight desktop apps for macOS and Windows
+3. Accent folding: "café" = "cafe", "résumé" = "resume"
 
-Lire en ligne : https://gazette-du-code.example/hebdo/212`,
+Read online: https://code-gazette.example/weekly/212`,
   },
   {
-    thread: "candidature-rust",
+    thread: "application-rust",
     from: CLARA,
     to: [ME],
-    subject: "Candidature — Développeuse Rust (réf. 2026-RS-04)",
+    subject: "Application: Rust developer (ref. 2026-RS-04)",
     hoursAgo: 15 * 24,
-    labels: ["Inbox", "Opened", "Recrutement"],
-    text: `Bonjour,
+    labels: ["Inbox", "Opened", "Recruiting"],
+    text: `Hello,
 
-Je vous adresse ma candidature pour le poste de développeuse Rust. Vous trouverez ci-joint mon CV et ma lettre de motivation.
+I am applying for the Rust developer position. Please find attached my résumé and cover letter.
 
-Cordialement,
+Best regards,
 Clara Nguyen`,
     attachments: [
-      { filename: "CV_Clara_Nguyen.pdf", mime: PDF, size: 158_720 },
-      { filename: "Lettre_motivation.pdf", mime: PDF, size: 64_512 },
+      { filename: "Résumé_Clara_Nguyen.pdf", mime: PDF, size: 158_720 },
+      { filename: "Cover_letter.pdf", mime: PDF, size: 64_512 },
     ],
   },
   {
-    thread: "candidature-rust",
+    thread: "application-rust",
     from: ME,
     to: [CLARA],
-    subject: "Re: Candidature — Développeuse Rust (réf. 2026-RS-04)",
+    subject: "Re: Application: Rust developer (ref. 2026-RS-04)",
     hoursAgo: 14 * 24,
-    labels: ["Sent", "Recrutement"],
-    text: "Bonjour Clara, merci pour votre candidature. Seriez-vous disponible pour un entretien mardi ou mercredi ?",
+    labels: ["Sent", "Recruiting"],
+    text: "Hi Clara, thank you for your application and your résumé. Would you be available for an interview on Tuesday or Wednesday?",
   },
   {
-    thread: "candidature-rust",
+    thread: "application-rust",
     from: CLARA,
     to: [ME],
-    subject: "Re: Candidature — Développeuse Rust (réf. 2026-RS-04)",
+    subject: "Re: Application: Rust developer (ref. 2026-RS-04)",
     hoursAgo: 13 * 24,
-    labels: ["Inbox", "Opened", "Recrutement"],
-    text: "Bonjour, je suis disponible mardi à 14h. Merci beaucoup !",
+    labels: ["Inbox", "Opened", "Recruiting"],
+    text: "Hello, Tuesday at 2 PM works for me. Thank you very much!",
   },
   {
-    thread: "conseil-ecole",
-    from: a("École Jean-Macé", "ecole.jean-mace@ac-exemple.fr"),
+    thread: "school-pta",
+    from: a("Lincoln Elementary School", "office@lincoln-elementary.example"),
     to: [ME],
-    subject: "Compte rendu du conseil d'école du 14 novembre",
+    subject: "PTA meeting minutes, November 14",
     hoursAgo: 16 * 24,
-    labels: ["Inbox", "Opened", "Famille"],
-    text: "Madame, Monsieur, veuillez trouver ci-joint le compte rendu du conseil d'école. Prochain conseil : mars.",
-    attachments: [{ filename: "CR_conseil_ecole.pdf", mime: PDF, size: 98_304 }],
+    labels: ["Inbox", "Opened", "Family"],
+    text: "Dear parents, please find attached the minutes of the PTA meeting. Next meeting: March.",
+    attachments: [{ filename: "PTA_minutes.pdf", mime: PDF, size: 98_304 }],
   },
   {
-    thread: "reseau-pro",
-    from: a("Réseau Pro", "notifications@reseau-pro.example"),
+    thread: "pro-network",
+    from: a("ProNetwork", "notifications@pronetwork.example"),
     to: [ME],
-    subject: "Julien Moreau a commenté votre publication",
+    subject: "Liam Walker commented on your post",
     hoursAgo: 4 * 24,
-    labels: ["Inbox", "Unread", "Catégorie: Réseaux sociaux"],
-    text: "Julien Moreau a commenté : « Bravo pour la conférence, hâte de voir la démo ! »",
+    labels: ["Inbox", "Unread", "Category Social"],
+    text: 'Liam Walker commented: "Congrats on the talk, can\'t wait to see the demo!"',
   },
   {
     thread: "order-shipped",
@@ -452,180 +452,180 @@ Clara Nguyen`,
     to: [ME],
     subject: "Your order #114-2289 has shipped",
     hoursAgo: 7 * 24,
-    labels: ["Inbox", "Opened", "Catégorie: Mises à jour"],
+    labels: ["Inbox", "Opened", "Category Updates"],
     text: "Good news! Your order #114-2289 (mechanical keyboard) has shipped and will arrive Thursday. Track it at https://shopmarket.example/track/114-2289",
   },
   {
-    thread: "lumen-livraison",
+    thread: "lumen-shipping",
     from: LUMEN,
     to: [ME],
-    subject: "Dernières heures : livraison offerte",
+    subject: "Last hours: free shipping",
     hoursAgo: 40 * 24,
-    labels: ["Archived", "Catégorie: Promotions"],
-    text: "Dernières heures pour profiter de la livraison offerte sur toute la boutique Lumen.",
+    labels: ["Archived", "Category Promotions"],
+    text: "Last hours to enjoy free shipping on the whole Lumen store.",
   },
   {
-    thread: "atlas-maquettes",
-    from: SOPHIE,
+    thread: "atlas-mockups",
+    from: OLIVIA,
     to: [ME],
-    subject: "Atlas — maquettes v2",
+    subject: "Atlas: mockups v2",
     hoursAgo: 22 * 24,
-    labels: ["Inbox", "Opened", "Projets/Atlas", "Important"],
-    text: `Camille,
+    labels: ["Inbox", "Opened", "Projects/Atlas", "Important"],
+    text: `Emma,
 
-Voici la v2 des maquettes : barre de recherche centrale, liste dense et volet de lecture à droite. Dis-moi ce que tu en penses avant vendredi.
+Here is v2 of the mockups: central search bar, dense list and reading pane on the right. Let me know what you think before Friday.
 
-Sophie`,
-    attachments: [{ filename: "Maquettes_Atlas_v2.fig", mime: "application/octet-stream", size: 7_130_317 }],
+Olivia`,
+    attachments: [{ filename: "Atlas_mockups_v2.fig", mime: "application/octet-stream", size: 7_130_317 }],
   },
   {
-    thread: "atlas-maquettes",
+    thread: "atlas-mockups",
     from: ME,
-    to: [SOPHIE],
-    subject: "Re: Atlas — maquettes v2",
+    to: [OLIVIA],
+    subject: "Re: Atlas: mockups v2",
     hoursAgo: 21 * 24,
-    labels: ["Sent", "Projets/Atlas"],
-    text: "Très réussi ! Seule remarque : les puces de labels sont un peu grandes dans la liste.",
+    labels: ["Sent", "Projects/Atlas"],
+    text: "Looks great! Just one note: the label chips are a little too large in the list.",
   },
   {
     thread: "atlas-budget",
-    from: JULIEN,
+    from: LIAM,
     to: [ME],
-    subject: "Atlas : point budget (confidentiel)",
+    subject: "Atlas: budget update (confidential)",
     hoursAgo: 18 * 24,
-    labels: ["Inbox", "Opened", "Projets/Atlas", "Important", "Starred"],
-    text: "Ci-joint le budget prévisionnel 2027 (R&D comprise). Merci de ne pas le diffuser au-delà de l'équipe projet.",
-    attachments: [{ filename: "Budget_Atlas_2027.xlsx", mime: XLSX, size: 45_056 }],
+    labels: ["Inbox", "Opened", "Projects/Atlas", "Important", "Starred"],
+    text: "Attached is the 2027 provisional budget (R&D included). Please don't share it beyond the project team.",
+    attachments: [{ filename: "Atlas_budget_2027.xlsx", mime: XLSX, size: 45_056 }],
   },
   {
-    thread: "assurance",
-    from: a("Assurance Sereine", "contact@assurance-sereine.example"),
+    thread: "insurance",
+    from: a("Serene Insurance", "contact@serene-insurance.example"),
     to: [ME],
-    subject: "Avis d'échéance 2027 — contrat habitation",
+    subject: "2027 renewal notice: home insurance",
     hoursAgo: 25 * 24,
-    labels: ["Inbox", "Opened", "Factures"],
-    text: "Votre avis d'échéance pour le contrat habitation n° HB-88213 est disponible. Montant annuel : 312,00 €.",
-    attachments: [{ filename: "Avis_echeance_2027.pdf", mime: PDF, size: 120_832 }],
+    labels: ["Inbox", "Opened", "Invoices"],
+    text: "Your renewal notice for home insurance policy #HB-88213 is available. Annual premium: $312.00.",
+    attachments: [{ filename: "Renewal_notice_2027.pdf", mime: PDF, size: 120_832 }],
   },
   {
-    thread: "foot",
-    from: HUGO,
+    thread: "soccer",
+    from: JACK,
     to: [ME],
-    subject: "Match de foot dimanche ?",
+    subject: "Soccer game on Sunday?",
     hoursAgo: 2.5,
     labels: ["Inbox", "Unread"],
-    text: "On organise un five dimanche 11h au stade Gerland, tu viens ? Il nous manque une joueuse.",
+    text: "We're putting together a pickup game on Sunday at 11 at Riverside Park, are you in? We're one player short.",
   },
   {
-    thread: "foot",
+    thread: "soccer",
     from: ME,
-    to: [HUGO],
-    subject: "Re: Match de foot dimanche ?",
+    to: [JACK],
+    subject: "Re: Soccer game on Sunday?",
     hoursAgo: 1.5,
     labels: ["Sent"],
-    text: "Je viens ! J'amène le ballon.",
+    text: "I'm in! I'll bring the ball.",
   },
   {
-    thread: "securite",
-    from: a("Sécurité du compte", "security@compte-mail.example"),
+    thread: "security",
+    from: a("Account Security", "security@mail-account.example"),
     to: [ME],
-    subject: "Nouvelle connexion depuis un Mac",
+    subject: "New sign-in from a Mac",
     hoursAgo: 50 * 24,
     labels: ["Inbox", "Opened", "Important"],
-    text: "Une nouvelle connexion à votre compte a été détectée depuis un Mac (Lyon, France). Si ce n'était pas vous, changez votre mot de passe.",
+    text: "A new sign-in to your account was detected from a Mac (Boston, MA, USA). If this wasn't you, change your password.",
   },
   {
     thread: "lunch",
-    from: EMMA,
+    from: GRACE,
     to: [ME],
     subject: "Lunch next week?",
     hoursAgo: 33 * 24,
     labels: ["Inbox", "Opened"],
-    text: "Hi Camille! I'll be in Lyon next week for the Northwind offsite. Lunch on Wednesday?",
+    text: "Hi Emma! I'll be in Boston next week for the Northwind offsite. Lunch on Wednesday?",
   },
   {
     thread: "lunch",
     from: ME,
-    to: [EMMA],
+    to: [GRACE],
     subject: "Re: Lunch next week?",
     hoursAgo: 33 * 24 - 3,
     labels: ["Sent"],
-    text: "With pleasure! There's a great bouchon near Bellecour, 12:30?",
+    text: "With pleasure! There's a lovely café near the harbor, 12:30?",
   },
   {
-    thread: "bibliotheque",
-    from: a("Bibliothèque municipale", "bibliotheque@ville-exemple.fr"),
+    thread: "library",
+    from: a("Springfield Public Library", "library@springfield-library.example"),
     to: [ME],
-    subject: "Vos documents sont à rendre avant le 10 décembre",
+    subject: "Your items are due before December 10",
     hoursAgo: 50,
     labels: ["Inbox", "Unread"],
-    text: "Rappel : « L'Étranger » et « Le Petit Prince » sont à rendre avant le 10 décembre.",
+    text: 'Reminder: "The Stranger" and "The Little Prince" are due before December 10.',
   },
   {
-    thread: "paie-novembre",
-    from: a("Atelier Nord — RH", "rh@atelier-nord.fr"),
+    thread: "payslip-november",
+    from: a("Brightline HR", "hr@brightline.example"),
     to: [ME],
-    subject: "Bulletin de paie — novembre 2026",
+    subject: "Payslip: November 2026",
     hoursAgo: 30,
-    labels: ["Inbox", "Opened", "Factures"],
-    text: "Votre bulletin de paie de novembre est disponible en pièce jointe (document protégé par votre date de naissance).",
-    attachments: [{ filename: "Bulletin_2026-11.pdf", mime: PDF, size: 75_776 }],
+    labels: ["Inbox", "Opened", "Invoices"],
+    text: "Your November payslip is attached (the document is protected by your date of birth).",
+    attachments: [{ filename: "Payslip_2026-11.pdf", mime: PDF, size: 75_776 }],
   },
   {
     thread: "cyrano",
-    from: a("Billetterie Scène Ouverte", "billetterie@scene-ouverte.example"),
+    from: a("Open Stage Box Office", "tickets@open-stage.example"),
     to: [ME],
-    subject: "Vos billets : « Cyrano de Bergerac », samedi 20h30",
+    subject: 'Your tickets: "Cyrano de Bergerac", Saturday 8:30 PM',
     hoursAgo: 400 * 24,
     labels: ["Archived", "Opened"],
-    text: "Merci pour votre réservation. Vos 2 billets (rang F, places 12-13) sont en pièce jointe.",
-    attachments: [{ filename: "billets_cyrano.pdf", mime: PDF, size: 51_200 }],
+    text: "Thank you for your booking. Your 2 tickets (row F, seats 12-13) are attached.",
+    attachments: [{ filename: "cyrano_tickets.pdf", mime: PDF, size: 51_200 }],
   },
   {
-    thread: "voeux-2026",
-    from: JULIEN,
-    to: [ME, SOPHIE],
-    subject: "Vœux 2026 et projets de l'année",
+    thread: "new-year-2026",
+    from: LIAM,
+    to: [ME, OLIVIA],
+    subject: "Happy New Year 2026 and this year's projects",
     hoursAgo: 335 * 24,
-    labels: ["Inbox", "Opened", "Projets/Atlas"],
-    text: "Meilleurs vœux à toutes les deux ! 2026 sera l'année d'Atlas : on démarre les ateliers en janvier.",
+    labels: ["Inbox", "Opened", "Projects/Atlas"],
+    text: "Happy New Year to you both! 2026 will be the year of Atlas: the workshops start in January.",
   },
   {
     thread: "wifi",
-    from: MARIE,
+    from: MUM,
     to: [ME],
-    subject: "Mot de passe de la box Wi-Fi",
+    subject: "Wi-Fi password",
     hoursAgo: 520 * 24,
-    labels: ["Inbox", "Opened", "Famille", "Starred"],
-    text: "Le nouveau mot de passe de la box est noté sur le frigo. Ton frère l'a changé dimanche.",
+    labels: ["Inbox", "Opened", "Family", "Starred"],
+    text: "The new router password is on the fridge. Your brother changed it on Sunday.",
   },
   {
-    thread: "resiliation",
+    thread: "cancellation",
     from: ME,
-    to: [a(null, "resiliation@salle-sport.example")],
-    subject: "Brouillon : lettre de résiliation",
+    to: [a(null, "cancel@city-gym.example")],
+    subject: "Draft: membership cancellation letter",
     hoursAgo: 10 * 24,
     labels: ["Drafts"],
-    text: "Madame, Monsieur, je souhaite résilier mon abonnement à compter du 1er janvier…",
+    text: "Dear Sir or Madam, I would like to cancel my membership effective January 1…",
   },
 ];
 
 const ARCHIVE_SUBJECTS = [
-  "Kick-off du site vitrine",
-  "Maquette page d'accueil",
-  "Retours client sur la v1",
-  "Planning de recette",
-  "Mise en production vendredi",
-  "Facture acompte 30 %",
-  "Bilan du projet",
-  "Invitation : afterwork de l'équipe",
-  "Hébergement : renouvellement du serveur",
+  "Kickoff: company website",
+  "Homepage mockup",
+  "Client feedback on v1",
+  "Acceptance testing schedule",
+  "Go-live on Friday",
+  "Deposit invoice (30%)",
+  "Project wrap-up",
+  "Invitation: team happy hour",
+  "Hosting: server renewal",
 ];
 
 function seedsForArchive(): Seed[] {
   const out: Seed[] = [];
   ARCHIVE_SUBJECTS.forEach((subject, i) => {
-    const from = i % 2 === 0 ? JULIEN : SOPHIE;
+    const from = i % 2 === 0 ? LIAM : OLIVIA;
     const base = (2026 - 2019) * 365 * 24 + (ARCHIVE_SUBJECTS.length - i) * 9 * 24;
     out.push({
       thread: `archive-${i}`,
@@ -634,8 +634,8 @@ function seedsForArchive(): Seed[] {
       subject,
       hoursAgo: base,
       labels: ["Archived", "Opened"],
-      text: `${subject}.\n\nMessage archivé de 2019 (projet site vitrine).`,
-      attachments: i % 3 === 0 ? [{ filename: `piece_${i + 1}.pdf`, mime: PDF, size: 40_000 + i * 1000 }] : undefined,
+      text: `${subject}.\n\nArchived message from 2019 (company website project).`,
+      attachments: i % 3 === 0 ? [{ filename: `document_${i + 1}.pdf`, mime: PDF, size: 40_000 + i * 1000 }] : undefined,
     });
     out.push({
       thread: `archive-${i}`,
@@ -644,7 +644,7 @@ function seedsForArchive(): Seed[] {
       subject: `Re: ${subject}`,
       hoursAgo: base - 4,
       labels: ["Sent"],
-      text: "Bien reçu, merci !",
+      text: "Got it, thanks!",
     });
   });
   return out;
@@ -668,7 +668,7 @@ function build(seeds: Seed[], domain: string, now: number): MockMessage[] {
     threadRoots.set(s.thread, root);
     const parent = lastInThread.get(s.thread) ?? null;
     lastInThread.set(s.thread, messageId);
-    // Comme le backend : `is_inline` = image dont le Content-ID est référencé par `cid:` dans le HTML.
+    // Like the backend: `is_inline` = image whose Content-ID is referenced by `cid:` in the HTML.
     const attachments: Attachment[] = (s.attachments ?? []).map((att, index) => ({
       index,
       filename: att.filename,
@@ -708,7 +708,7 @@ function build(seeds: Seed[], domain: string, now: number): MockMessage[] {
       to: s.to,
       cc: s.cc ?? [],
       subject: s.subject,
-      // comme le backend (html_escape::encode_text) : aperçu en texte brut échappé HTML
+      // like the backend (html_escape::encode_text): plain-text preview, HTML-escaped
       preview: escapeText(body.replace(/\s+/g, " ").trim().slice(0, 160)),
       snippet: null,
       has_attachment: listed.length > 0,
@@ -716,7 +716,7 @@ function build(seeds: Seed[], domain: string, now: number): MockMessage[] {
       attachment_names: listed.map((att) => att.filename ?? ""),
       labels: s.labels,
       size,
-      // remplis par la couche d'annotations (mock.ts), comme la couche état du backend
+      // filled in by the annotations layer (mock.ts), like the backend state layer
       tag_ids: [],
       folder_ids: [],
     };
@@ -743,5 +743,5 @@ export function buildArchiveMessages(now: number): MockMessage[] {
   return build(seedsForArchive(), "archives.example", now);
 }
 
-export const MAIN_MAILBOX_PATH = "/Users/camille/Takeout/Mail/Tous les messages.mbox";
-export const ARCHIVE_MAILBOX_PATH = "/Users/camille/Archives/Projets 2019.mbox";
+export const MAIN_MAILBOX_PATH = "/Users/emma/Takeout/Mail/All mail.mbox";
+export const ARCHIVE_MAILBOX_PATH = "/Users/emma/Archives/Projects 2019.mbox";

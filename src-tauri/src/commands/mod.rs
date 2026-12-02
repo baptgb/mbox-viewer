@@ -1,8 +1,8 @@
-//! Commandes Tauri exposées au frontend. Fines : validation, délégation à `state`/`index`/`mbox`,
-//! émission d'événements. Contrat détaillé : `docs/contracts.md`.
+//! Tauri commands exposed to the frontend. Thin: validation, delegation to
+//! `state`/`index`/`mbox`, event emission. Detailed contract: `docs/contracts.md`.
 //!
-//! Toute opération potentiellement longue (accès disque, index, analyse MIME) s'exécute dans
-//! `spawn_blocking` pour ne jamais bloquer le runtime IPC.
+//! Every potentially long operation (disk access, index, MIME parsing) runs inside
+//! `spawn_blocking` so as never to block the IPC runtime.
 
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
@@ -19,14 +19,14 @@ use crate::index::{MessageSummary, SearchResponse, SortOrder, Suggestion};
 use crate::mbox::{Address, Attachment, Header};
 use crate::state::{AppState, Emitter, MailboxInfo};
 
-/// Événement `indexing-progress` (payload `IndexingProgress`).
+/// `indexing-progress` event (payload `IndexingProgress`).
 pub const EVENT_INDEXING_PROGRESS: &str = "indexing-progress";
-/// Événement `mailbox-updated` (payload `MailboxInfo`).
+/// `mailbox-updated` event (payload `MailboxInfo`).
 pub const EVENT_MAILBOX_UPDATED: &str = "mailbox-updated";
-/// Événement `open-files` (payload `string[]`).
+/// `open-files` event (payload `string[]`).
 pub const EVENT_OPEN_FILES: &str = "open-files";
 
-/// Message complet pour le volet de lecture.
+/// Full message for the reading pane.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct MessageDetail {
     pub summary: MessageSummary,
@@ -37,16 +37,16 @@ pub struct MessageDetail {
     pub date_raw: Option<String>,
     pub headers: Vec<Header>,
     pub text_body: Option<String>,
-    /// HTML brut (non assaini : le frontend passe par DOMPurify + iframe sandbox).
+    /// Raw HTML (not sanitised: the frontend goes through DOMPurify + sandboxed iframe).
     pub html_body: Option<String>,
     pub attachments: Vec<Attachment>,
-    /// Images inline (`cid:`) encodées en data URI, limitées à 2 Mo chacune.
+    /// Inline images (`cid:`) encoded as data URIs, limited to 2 MB each.
     pub inline_images: Vec<InlineImage>,
-    /// Autres messages du même fil (date croissante), le message courant inclus.
+    /// Other messages of the same thread (ascending date), the current message included.
     pub thread: Vec<MessageSummary>,
-    /// Message de plus de `mbox::MAX_MESSAGE_BYTES` (64 Mio) : en-têtes, corps et images inline
-    /// ne proviennent que de son début (l'UI le signale). `attachments` est lu sur le message
-    /// entier tant qu'il ne dépasse pas `state::MAX_ATTACHMENT_SCAN_BYTES`.
+    /// Message larger than `mbox::MAX_MESSAGE_BYTES` (64 MiB): headers, body and inline images
+    /// only come from its beginning (the UI reports it). `attachments` is read over the whole
+    /// message as long as it does not exceed `state::MAX_ATTACHMENT_SCAN_BYTES`.
     #[serde(default)]
     pub truncated: bool,
 }
@@ -58,25 +58,25 @@ pub struct InlineImage {
     pub data_url: String,
 }
 
-/// Les événements partent vers toutes les fenêtres de l'application.
+/// Events go to every window of the application.
 impl<R: Runtime> Emitter for AppHandle<R> {
     fn emit_progress(&self, progress: &IndexingProgress) {
         if let Err(e) = tauri::Emitter::emit(self, EVENT_INDEXING_PROGRESS, progress) {
-            log::warn!("émission de {EVENT_INDEXING_PROGRESS} impossible : {e}");
+            log::warn!("cannot emit {EVENT_INDEXING_PROGRESS}: {e}");
         }
     }
 
     fn emit_mailbox(&self, mailbox: &MailboxInfo) {
         if let Err(e) = tauri::Emitter::emit(self, EVENT_MAILBOX_UPDATED, mailbox) {
-            log::warn!("émission de {EVENT_MAILBOX_UPDATED} impossible : {e}");
+            log::warn!("cannot emit {EVENT_MAILBOX_UPDATED}: {e}");
         }
     }
 }
 
-/// Fichiers à ouvrir reçus du système (argv, seconde instance, `RunEvent::Opened`) avant que
-/// le frontend n'écoute `open-files`. Le frontend branche ses écouteurs puis appelle
-/// `list_mailboxes` : cet appel marque le frontend prêt et déclenche l'émission des chemins
-/// en attente ; ensuite, les nouveaux chemins sont émis immédiatement.
+/// Files to open received from the system (argv, second instance, `RunEvent::Opened`) before
+/// the frontend listens to `open-files`. The frontend sets up its listeners then calls
+/// `list_mailboxes`: that call marks the frontend ready and triggers the emission of the
+/// pending paths; afterwards, new paths are emitted immediately.
 #[derive(Debug, Default)]
 pub struct PendingOpenFiles {
     inner: Mutex<PendingInner>,
@@ -89,7 +89,7 @@ struct PendingInner {
 }
 
 impl PendingOpenFiles {
-    /// Ajoute des chemins ; retourne ceux à émettre tout de suite si le frontend est prêt.
+    /// Adds paths; returns those to emit right away if the frontend is ready.
     pub fn push(&self, paths: Vec<String>) -> Option<Vec<String>> {
         let mut inner = self.inner.lock().unwrap_or_else(PoisonError::into_inner);
         if inner.frontend_ready {
@@ -103,7 +103,7 @@ impl PendingOpenFiles {
         None
     }
 
-    /// Marque le frontend prêt et retourne (en les retirant) les chemins en attente.
+    /// Marks the frontend ready and returns (removing them) the pending paths.
     pub fn mark_ready(&self) -> Vec<String> {
         let mut inner = self.inner.lock().unwrap_or_else(PoisonError::into_inner);
         inner.frontend_ready = true;
@@ -111,7 +111,7 @@ impl PendingOpenFiles {
     }
 }
 
-/// Émet `open-files` (chemins en attente si le frontend n'écoute pas encore).
+/// Emits `open-files` (pending paths if the frontend is not listening yet).
 pub fn queue_open_files<R: Runtime>(app: &AppHandle<R>, pending: &PendingOpenFiles, paths: &[PathBuf]) {
     let payload: Vec<String> = paths
         .iter()
@@ -127,11 +127,11 @@ pub fn queue_open_files<R: Runtime>(app: &AppHandle<R>, pending: &PendingOpenFil
 
 fn emit_open_files<R: Runtime>(app: &AppHandle<R>, paths: Vec<String>) {
     if let Err(e) = tauri::Emitter::emit(app, EVENT_OPEN_FILES, paths) {
-        log::warn!("émission de {EVENT_OPEN_FILES} impossible : {e}");
+        log::warn!("cannot emit {EVENT_OPEN_FILES}: {e}");
     }
 }
 
-/// Exécute `f` sur le pool de threads bloquants du runtime.
+/// Runs `f` on the blocking thread pool of the runtime.
 async fn blocking<T, F>(f: F) -> Result<T>
 where
     T: Send + 'static,
@@ -139,14 +139,14 @@ where
 {
     tauri::async_runtime::spawn_blocking(f)
         .await
-        .map_err(|e| AppError::Other(format!("tâche interrompue : {e}")))?
+        .map_err(|e| AppError::Other(format!("task interrupted: {e}")))?
 }
 
 fn emitter_for<R: Runtime>(app: &AppHandle<R>) -> Arc<dyn Emitter> {
     Arc::new(app.clone())
 }
 
-/// Enregistre la mailbox et lance l'indexation si nécessaire. Retourne l'état immédiat.
+/// Registers the mailbox and starts indexing if needed. Returns the immediate state.
 #[tauri::command]
 pub async fn open_mailbox(app: AppHandle, state: State<'_, AppState>, path: String) -> Result<MailboxInfo> {
     let state = state.inner().clone();
@@ -154,8 +154,8 @@ pub async fn open_mailbox(app: AppHandle, state: State<'_, AppState>, path: Stri
     blocking(move || state.open_mailbox(Path::new(&path), emitter)).await
 }
 
-/// Liste des mailboxes. Premier appel du frontend (écouteurs branchés) : les fichiers reçus
-/// du système avant son chargement sont alors émis via `open-files`.
+/// List of the mailboxes. First call of the frontend (listeners set up): the files received
+/// from the system before it loaded are then emitted via `open-files`.
 #[tauri::command]
 pub async fn list_mailboxes(
     app: AppHandle,
@@ -170,7 +170,7 @@ pub async fn list_mailboxes(
     Ok(list)
 }
 
-/// Oublie la mailbox et supprime son index.
+/// Forgets the mailbox and deletes its index.
 #[tauri::command]
 pub async fn remove_mailbox(state: State<'_, AppState>, mailbox_id: String) -> Result<()> {
     let state = state.inner().clone();
@@ -208,17 +208,17 @@ pub async fn get_message(state: State<'_, AppState>, mailbox_id: String, id: u64
     blocking(move || state.get_message(&mailbox_id, id)).await
 }
 
-/// Source brute du message (UTF-8 lossy), enveloppe incluse.
+/// Raw source of the message (UTF-8 lossy), envelope included.
 #[tauri::command]
 pub async fn get_raw_message(state: State<'_, AppState>, mailbox_id: String, id: u64) -> Result<String> {
     let state = state.inner().clone();
     blocking(move || state.raw_message(&mailbox_id, id)).await
 }
 
-/// Enregistre une pièce jointe : dialogue natif « Enregistrer sous » ouvert ici (dossier
-/// Téléchargements, nom assaini), jamais un chemin fourni par la webview (SEC-10).
-/// Retourne le chemin écrit, ou `None` si l'utilisateur annule. Le dialogue est rattaché à la
-/// fenêtre appelante (feuille modale sous macOS, fenêtre propriétaire sous Windows).
+/// Saves an attachment: native "Save as" dialog opened here (Downloads directory, sanitised
+/// name), never a path provided by the webview (SEC-10).
+/// Returns the written path, or `None` if the user cancels. The dialog is attached to the
+/// calling window (modal sheet on macOS, owner window on Windows).
 #[tauri::command]
 pub async fn save_attachment(
     app: AppHandle,
@@ -237,8 +237,8 @@ pub async fn save_attachment(
     .await
 }
 
-/// Dialogue natif « Enregistrer sous », modal pour `parent` (appel bloquant : hors thread
-/// principal uniquement).
+/// Native "Save as" dialog, modal for `parent` (blocking call: outside the main thread
+/// only).
 fn ask_save_path<R: Runtime>(
     app: &AppHandle<R>,
     parent: &WebviewWindow<R>,
@@ -258,21 +258,21 @@ fn ask_save_path<R: Runtime>(
         .set_can_create_directories(true);
     match app.path().download_dir() {
         Ok(dir) => dialog = dialog.set_directory(dir),
-        Err(e) => log::debug!("dossier Téléchargements introuvable : {e}"),
+        Err(e) => log::debug!("Downloads directory not found: {e}"),
     }
     let picked = dialog.blocking_save_file()?;
     match picked.into_path() {
         Ok(path) => Some(path),
         Err(e) => {
-            log::warn!("chemin d'enregistrement inutilisable : {e}");
+            log::warn!("unusable save path: {e}");
             None
         }
     }
 }
 
-/// Écrit la pièce jointe dans un fichier temporaire et l'ouvre avec l'application par défaut.
-/// Types exécutables : refusés ; types à risque (archives, macros, HTML…) : confirmation
-/// par un dialogue natif (refus → rien n'est ouvert, pas d'erreur).
+/// Writes the attachment into a temporary file and opens it with the default application.
+/// Executable types: refused; risky types (archives, macros, HTML…): confirmation through a
+/// native dialog (refusal → nothing is opened, no error).
 #[tauri::command]
 pub async fn open_attachment(
     app: AppHandle,
@@ -288,18 +288,18 @@ pub async fn open_attachment(
         let Some(path) =
             state.write_attachment_to_temp_confirmed(&mailbox_id, id, attachment_index, confirm)?
         else {
-            log::info!("ouverture de la pièce jointe {attachment_index} du message {id} annulée");
+            log::info!("opening of attachment {attachment_index} of message {id} cancelled");
             return Ok(());
         };
         app.opener()
             .open_path(path.to_string_lossy(), None::<&str>)
-            .map_err(|e| AppError::Other(format!("ouverture de {} impossible : {e}", path.display())))
+            .map_err(|e| AppError::Other(format!("cannot open {}: {e}", path.display())))
     })
     .await
 }
 
-/// Demande confirmation avant d'ouvrir un fichier à risque, dialogue modal pour `parent`
-/// (appel bloquant : hors thread principal uniquement).
+/// Asks for confirmation before opening a risky file, modal dialog for `parent` (blocking
+/// call: outside the main thread only).
 fn confirm_risky_open<R: Runtime>(app: &AppHandle<R>, parent: &WebviewWindow<R>, name: &str) -> bool {
     let (title, message, open, cancel) = if crate::locale::is_french() {
         (
@@ -350,7 +350,7 @@ mod tests {
         assert_eq!(pending.push(vec!["/a.mbox".into()]), None);
         assert_eq!(pending.push(vec!["/b.mbox".into(), "/a.mbox".into()]), None);
         assert_eq!(pending.mark_ready(), vec!["/a.mbox".to_string(), "/b.mbox".to_string()]);
-        // Ensuite : émission immédiate, plus rien en attente.
+        // Then: immediate emission, nothing pending any more.
         assert_eq!(
             pending.push(vec!["/c.mbox".into()]),
             Some(vec!["/c.mbox".to_string()])
@@ -360,8 +360,8 @@ mod tests {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Annotations (dossiers virtuels, tags) — spec docs/superpowers/specs/2026-12-01-annotations-design.md
-// Toutes les mutations retournent la vue à jour.
+// Annotations (virtual folders, tags): spec docs/superpowers/specs/2026-12-01-annotations-design.md
+// Every mutation returns the updated view.
 
 #[tauri::command]
 pub async fn get_annotations(state: State<'_, AppState>, mailbox_id: String) -> Result<AnnotationsView> {
@@ -421,7 +421,7 @@ pub async fn delete_folder(state: State<'_, AppState>, mailbox_id: String, folde
     blocking(move || state.delete_folder(&mailbox_id, &folder_id)).await
 }
 
-/// Applique (`add`) et retire (`remove`) des tags sur un lot de messages.
+/// Applies (`add`) and removes (`remove`) tags on a batch of messages.
 #[tauri::command]
 pub async fn set_message_tags(
     state: State<'_, AppState>,
@@ -456,7 +456,7 @@ pub async fn remove_from_folder(
     blocking(move || state.remove_from_folder(&mailbox_id, &folder_id, &ids)).await
 }
 
-/// Exécute `query` pour TOUS ses résultats (plafond `annotations::FOLDER_ADD_CAP`) et les ajoute au dossier.
+/// Runs `query` for ALL its results (cap `annotations::FOLDER_ADD_CAP`) and adds them to the folder.
 #[tauri::command]
 pub async fn add_search_to_folder(
     state: State<'_, AppState>,

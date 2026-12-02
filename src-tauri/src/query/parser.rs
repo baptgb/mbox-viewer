@@ -1,24 +1,24 @@
-//! Analyse syntaxique : jetons → AST `Node`.
+//! Syntax analysis: tokens → `Node` AST.
 //!
-//! Grammaire effective (tolérante, aucune erreur possible) :
+//! Effective grammar (tolerant, no error possible):
 //!
 //! ```text
-//! sequence := or_expr*                       -- AND implicite ; `AND` déjà retiré par le lexer
+//! sequence := or_expr*                       -- implicit AND; `AND` already removed by the lexer
 //! or_expr  := unary ( ('OR' | '|') unary )*
-//! unary    := '-'* atom                      -- parité des `-` : `--a` = `a`
+//! unary    := '-'* atom                      -- parity of the `-`: `--a` = `a`
 //! atom     := '(' sequence ')' | '{' or_expr* '}' | field ':' value | phrase | word
 //! value    := '(' sequence ')' | '{' or_expr* '}' | phrase | word
 //! ```
 //!
-//! **Priorité : `OR` lie plus fort que l'AND implicite**, comme Gmail :
-//! `a b OR c d` = `a AND (b OR c) AND d` (et non `(a b) OR (c d)`). C'est un écart assumé
-//! à la grammaire indicative de la spec §5, conforme au comportement réel de Gmail.
+//! **Precedence: `OR` binds tighter than the implicit AND**, like Gmail:
+//! `a b OR c d` = `a AND (b OR c) AND d` (not `(a b) OR (c d)`). This deliberately departs
+//! from the indicative grammar of spec §5, matching Gmail's actual behaviour.
 //!
-//! Dans un groupe de valeur (`from:(a b)`, `is:{unread starred}`), les termes nus prennent
-//! l'opérateur du groupe ; les opérateurs explicites internes gardent le leur.
+//! In a value group (`from:(a b)`, `is:{unread starred}`), bare terms take the operator of the
+//! group; explicit inner operators keep their own.
 //!
-//! Profondeur d'imbrication bornée à [`MAX_DEPTH`] : au-delà, les groupes sont aplatis
-//! (avertissement) — aucune récursion non bornée sur une entrée arbitraire.
+//! Nesting depth is bounded by [`MAX_DEPTH`]: beyond it, groups are flattened (warning), so
+//! there is no unbounded recursion on arbitrary input.
 
 use std::collections::HashSet;
 use std::iter::Peekable;
@@ -45,7 +45,7 @@ impl Group {
     }
 }
 
-/// Valeur brute d'un terme ou d'un opérateur.
+/// Raw value of a term or an operator.
 enum Value {
     Word(String),
     Phrase(String),
@@ -66,7 +66,7 @@ struct Parser<'a> {
     warnings: &'a mut Warnings,
 }
 
-/// Construit l'AST final (jamais d'erreur ; `MatchAll` pour une requête sans clause).
+/// Builds the final AST (never an error; `MatchAll` for a query without clauses).
 pub(super) fn parse_tokens(
     tokens: Vec<Token>,
     ctx: &ParseContext,
@@ -89,15 +89,15 @@ impl Parser<'_> {
         self.tokens.peek().is_some_and(pred)
     }
 
-    /// Suite de clauses jusqu'au fermant de `group` (ou fin). AND implicite, ou OR pour `{…}`.
+    /// Sequence of clauses up to the closing token of `group` (or the end). Implicit AND, or OR for `{…}`.
     fn parse_sequence(&mut self, op: Op, group: Option<Group>) -> Option<Node> {
         let mut items = Vec::new();
         loop {
             match self.tokens.peek() {
                 None => {
                     match group {
-                        Some(Group::Paren) => self.warnings.push("Parenthèse non fermée".into()),
-                        Some(Group::Brace) => self.warnings.push("Accolade non fermée".into()),
+                        Some(Group::Paren) => self.warnings.push("Unclosed parenthesis".into()),
+                        Some(Group::Brace) => self.warnings.push("Unclosed brace".into()),
                         None => {}
                     }
                     break;
@@ -108,9 +108,9 @@ impl Parser<'_> {
                         break;
                     }
                     let msg = if matches!(tok, Token::RParen) {
-                        "Parenthèse fermante sans ouverture (ignorée)"
+                        "Closing parenthesis without an opening one (ignored)"
                     } else {
-                        "Accolade fermante sans ouverture (ignorée)"
+                        "Closing brace without an opening one (ignored)"
                     };
                     self.warnings.push(msg.into());
                     self.tokens.next();
@@ -129,7 +129,7 @@ impl Parser<'_> {
             while self.next_is(|t| *t == Token::Or) {
                 self.tokens.next();
             }
-            self.warnings.push("OR sans terme à gauche (ignoré)".into());
+            self.warnings.push("OR without a left operand (ignored)".into());
         }
         let mut alternatives = Vec::new();
         alternatives.extend(self.parse_unary(op));
@@ -142,7 +142,7 @@ impl Parser<'_> {
                 .peek()
                 .is_none_or(|t| matches!(t, Token::RParen | Token::RBrace))
             {
-                self.warnings.push("OR sans terme à droite (ignoré)".into());
+                self.warnings.push("OR without a right operand (ignored)".into());
                 break;
             }
             alternatives.extend(self.parse_unary(op));
@@ -161,7 +161,7 @@ impl Parser<'_> {
     }
 
     fn parse_atom(&mut self, op: Op) -> Option<Node> {
-        // Les fermants et OR sont gérés par l'appelant : ne pas les consommer ici.
+        // Closing tokens and OR are handled by the caller: do not consume them here.
         if self.next_is(|t| matches!(t, Token::RParen | Token::RBrace | Token::Or)) {
             return None;
         }
@@ -192,17 +192,17 @@ impl Parser<'_> {
             }
             _ => {
                 self.warnings
-                    .push(format!("Valeur manquante pour {}: (ignoré)", op.name()));
+                    .push(format!("Missing value for {}: (ignored)", op.name()));
                 None
             }
         }
     }
 
-    /// Le jeton ouvrant est déjà consommé.
+    /// The opening token is already consumed.
     fn parse_group(&mut self, op: Op, group: Group) -> Option<Node> {
         if self.depth >= MAX_DEPTH {
             self.warnings.push(format!(
-                "Imbrication trop profonde : groupes aplatis au-delà de {MAX_DEPTH} niveaux"
+                "Nesting too deep: groups flattened beyond {MAX_DEPTH} levels"
             ));
             return None;
         }
@@ -219,7 +219,7 @@ impl Parser<'_> {
                 "attachment" => Some(Node::HasAttachment),
                 "nouserlabels" => {
                     self.warnings
-                        .push("has:nouserlabels n'est pas pris en charge (ignoré)".into());
+                        .push("has:nouserlabels is not supported (ignored)".into());
                     None
                 }
                 _ => self.unsupported(op, &value),
@@ -238,13 +238,13 @@ impl Parser<'_> {
                 "spam" => Some(any_label(SPAM)),
                 "trash" => Some(any_label(TRASH)),
                 "anywhere" => Some(Node::MatchAll),
-                // Gmail accepte `in:<libellé>` : traité comme `label:<libellé>`.
+                // Gmail accepts `in:<label>`: treated as `label:<label>`.
                 _ => self.text_node(TextField::Label, value),
             },
             Op::Before | Op::After => {
                 let Some(ts) = parse_date_start(value.raw(), self.ctx.zone) else {
                     self.warnings.push(format!(
-                        "Date invalide pour {}: : \"{}\"",
+                        "Invalid date for {}: \"{}\"",
                         op.name(),
                         value.raw()
                     ));
@@ -267,7 +267,7 @@ impl Parser<'_> {
                     parse_relative_secs(value.raw()).and_then(|d| self.ctx.now.checked_sub(d))
                 else {
                     self.warnings.push(format!(
-                        "Durée invalide pour {}: : \"{}\" (attendu : un nombre suivi de d, w, m ou y)",
+                        "Invalid duration for {}: \"{}\"",
                         op.name(),
                         value.raw()
                     ));
@@ -288,7 +288,7 @@ impl Parser<'_> {
             Op::Larger | Op::Smaller => {
                 let Some(bytes) = parse_size(value.raw()) else {
                     self.warnings.push(format!(
-                        "Taille invalide pour {}: : \"{}\" (attendu : 10M, 500K, 1G ou un nombre d'octets)",
+                        "Invalid size for {}: \"{}\"",
                         op.name(),
                         value.raw()
                     ));
@@ -310,7 +310,7 @@ impl Parser<'_> {
                 let raw = value.raw().trim();
                 if raw.is_empty() {
                     self.warnings
-                        .push(format!("Valeur manquante pour {}: (ignoré)", op.name()));
+                        .push(format!("Missing value for {}: (ignored)", op.name()));
                     return None;
                 }
                 let raw = raw.to_string();
@@ -325,7 +325,7 @@ impl Parser<'_> {
 
     fn unsupported(&mut self, op: Op, value: &Value) -> Option<Node> {
         self.warnings.push(format!(
-            "Valeur non prise en charge pour {}: : \"{}\" (ignoré)",
+            "Unsupported value for {}: \"{}\" (ignored)",
             op.name(),
             value.raw()
         ));
@@ -333,7 +333,7 @@ impl Parser<'_> {
     }
 
     fn text_node(&mut self, field: TextField, value: Value) -> Option<Node> {
-        // Les libellés gardent leur casse (le pliage est fait par l'index).
+        // Labels keep their case (folding is done by the index).
         let keep_case = field == TextField::Label;
         let normalize = |s: &str| {
             if keep_case {
@@ -371,14 +371,14 @@ impl Parser<'_> {
 
     fn ignored_term(&mut self, raw: &str) {
         self.warnings.push(format!(
-            "Terme ignoré (aucune lettre ni chiffre) : \"{raw}\""
+            "Term ignored (no letter or digit): \"{raw}\""
         ));
     }
 }
 
-// Libellés système Gmail tels qu'ils apparaissent dans `X-Gmail-Labels` selon la langue du
-// compte exporté (anglais, français). Miroir de `SYSTEM` dans `src/lib/labels.ts` : garder les
-// deux tables alignées. L'index compare les libellés entiers, casse et accents pliés.
+// Gmail system labels as they appear in `X-Gmail-Labels` depending on the language of the
+// exported account (English, French). Mirror of `SYSTEM` in `src/lib/labels.ts`: keep both
+// tables aligned. The index compares whole labels, with case and accents folded.
 const UNREAD: &[&str] = &["Unread", "Non lus"];
 const STARRED: &[&str] = &["Starred", "Suivis"];
 const IMPORTANT: &[&str] = &["Important"];
@@ -388,7 +388,7 @@ const DRAFTS: &[&str] = &["Drafts", "Draft", "Brouillons"];
 const SPAM: &[&str] = &["Spam"];
 const TRASH: &[&str] = &["Trash", "Corbeille"];
 
-/// Un des libellés `names` (un seul → le libellé lui-même).
+/// One of the `names` labels (a single one → the label itself).
 fn any_label(names: &[&str]) -> Node {
     match names {
         [one] => label(one),
@@ -403,7 +403,7 @@ fn label(name: &str) -> Node {
     }
 }
 
-/// Négation avec élimination de la double négation.
+/// Negation with double-negation elimination.
 fn negate(node: Node) -> Node {
     match node {
         Node::Not(inner) => *inner,
@@ -411,7 +411,7 @@ fn negate(node: Node) -> Node {
     }
 }
 
-/// AND aplati : sous-AND fusionnés, `MatchAll` absorbé, une seule clause → la clause.
+/// Flattened AND: nested ANDs merged, `MatchAll` absorbed, a single clause → the clause.
 fn build_and(items: Vec<Node>) -> Option<Node> {
     let mut out = Vec::with_capacity(items.len());
     let mut saw_all = false;
@@ -429,7 +429,7 @@ fn build_and(items: Vec<Node>) -> Option<Node> {
     }
 }
 
-/// OR aplati : sous-OR fusionnés, `MatchAll` absorbant, une seule alternative → elle-même.
+/// Flattened OR: nested ORs merged, `MatchAll` absorbing, a single alternative → itself.
 fn build_or(items: Vec<Node>) -> Option<Node> {
     let mut out = Vec::with_capacity(items.len());
     for item in items {
@@ -446,8 +446,8 @@ fn build_or(items: Vec<Node>) -> Option<Node> {
     }
 }
 
-/// Rend chaque négation évaluable par l'index : un `Not` n'apparaît que dans un `And`
-/// contenant au moins une clause positive (`MatchAll` ajouté au besoin).
+/// Makes every negation evaluable by the index: a `Not` only appears in an `And` containing
+/// at least one positive clause (`MatchAll` added if needed).
 fn finalize(root: Node) -> Node {
     match root {
         not @ Node::Not(_) => Node::And(vec![Node::MatchAll, anchor_negations(not)]),
@@ -478,7 +478,7 @@ fn anchor_negations(node: Node) -> Node {
     }
 }
 
-/// Termes positifs de texte (hors libellés), forme brute, dédoublonnés, ordre d'apparition.
+/// Positive text terms (labels excluded), raw form, deduplicated, in order of appearance.
 pub(super) fn highlight_terms(root: &Node) -> Vec<String> {
     let mut out = Vec::new();
     let mut seen = HashSet::new();

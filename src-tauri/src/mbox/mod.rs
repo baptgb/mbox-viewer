@@ -1,4 +1,4 @@
-//! Lecture de fichiers mbox : découpage en messages bruts et analyse MIME.
+//! Reading mbox files: splitting into raw messages and MIME parsing.
 
 mod envelope;
 pub mod message;

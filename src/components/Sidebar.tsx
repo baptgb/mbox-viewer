@@ -55,12 +55,12 @@ function mailboxMenuEntries(mailbox: MailboxInfo): MenuEntry[] {
   return entries;
 }
 
-/** Progression d'une (ré)indexation encore en cours. */
+/** Progress of a (re)indexing still running. */
 function isRunning(p: IndexingProgress): boolean {
   return p.phase !== "done" && p.phase !== "cancelled" && p.phase !== "failed";
 }
 
-/** Phase « en attente » (file d'indexation côté backend). */
+/** "Queued" phase (indexing queue on the backend side). */
 function isQueued(p: IndexingProgress | null): boolean {
   return p?.phase === "queued";
 }
@@ -92,7 +92,7 @@ function MailboxStatusLine({ m }: { m: MailboxInfo }) {
     case "missing":
     case "stale":
     case "error": {
-      // `stale` : fichier modifié, ou index à reconstruire alors que le fichier n'a pas changé
+      // `stale`: file changed, or index to rebuild although the file has not changed
       const reason = staleReason(m);
       return (
         <span className={`mb-status mb-status-${m.status}`} title={m.status_message ?? undefined}>
@@ -102,7 +102,7 @@ function MailboxStatusLine({ m }: { m: MailboxInfo }) {
       );
     }
     default:
-      // réindexation d'un fichier inchangé : la mailbox reste consultable, progression affichée
+      // reindexing an unchanged file: the mailbox stays searchable, progress shown
       if (m.progress && isQueued(m.progress)) {
         return (
           <span className="mb-meta mb-queued" data-testid="mailbox-queued">

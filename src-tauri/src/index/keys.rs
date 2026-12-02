@@ -1,5 +1,5 @@
-//! Correspondance `id` ↔ clé d'annotation (`message_key`) lue dans les champs rapides :
-//! aucun document stocké n'est chargé, même pour des centaines de milliers de messages.
+//! Mapping between `id` and annotation key (`message_key`), read from the fast fields:
+//! no stored document is loaded, even for hundreds of thousands of messages.
 
 use std::collections::HashMap;
 
@@ -9,13 +9,13 @@ use tantivy::{DocId, Score, SegmentOrdinal, SegmentReader, TantivyError};
 
 use super::schema::{F_ID, F_MESSAGE_KEY};
 
-/// Collecte `(id, clé)` de chaque document correspondant (ordre non spécifié).
+/// Collects `(id, key)` for every matching document (unspecified order).
 pub struct KeyCollector;
 
 pub struct KeySegmentCollector {
     ids: Column<u64>,
     keys: StrColumn,
-    /// `(id, ordinal de la clé dans le dictionnaire du segment)`.
+    /// `(id, ordinal of the key in the segment dictionary)`.
     hits: Vec<(u64, u64)>,
 }
 
@@ -31,7 +31,7 @@ impl Collector for KeyCollector {
         let fast = segment.fast_fields();
         let ids = fast.u64(F_ID)?;
         let keys = fast.str(F_MESSAGE_KEY)?.ok_or_else(|| {
-            TantivyError::SchemaError(format!("champ rapide `{F_MESSAGE_KEY}` absent"))
+            TantivyError::SchemaError(format!("fast field `{F_MESSAGE_KEY}` missing"))
         })?;
         Ok(KeySegmentCollector {
             ids,
@@ -72,8 +72,8 @@ impl SegmentCollector for KeySegmentCollector {
     }
 }
 
-/// Texte des ordinaux référencés par `hits` (un parcours trié du dictionnaire ; repli ordinal
-/// par ordinal si le dictionnaire est incohérent).
+/// Text of the ordinals referenced by `hits` (one sorted pass over the dictionary; falls back
+/// to one ordinal at a time if the dictionary is inconsistent).
 fn ord_names(keys: &StrColumn, hits: &[(u64, u64)]) -> HashMap<u64, String> {
     let mut ords: Vec<u64> = hits.iter().map(|(_, ord)| *ord).collect();
     ords.sort_unstable();
@@ -96,8 +96,8 @@ fn ord_names(keys: &StrColumn, hits: &[(u64, u64)]) -> HashMap<u64, String> {
             Ok(true) => {
                 names.insert(ord, buffer.clone());
             }
-            Ok(false) => log::warn!("clé d'annotation introuvable (ordinal {ord})"),
-            Err(e) => log::warn!("lecture de la clé d'annotation {ord} impossible : {e}"),
+            Ok(false) => log::warn!("annotation key not found (ordinal {ord})"),
+            Err(e) => log::warn!("cannot read annotation key {ord}: {e}"),
         }
     }
     names

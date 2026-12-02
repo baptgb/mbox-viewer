@@ -1,14 +1,14 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
 
 /**
- * Ferme un popover au clic extérieur, à la molette hors de lui, au redimensionnement ou à la perte
- * de focus de la fenêtre, et rend le focus à l'élément actif à l'ouverture (si personne ne l'a pris
- * entre-temps).
+  * Closes a popover on outside click, on wheel scrolling outside it, on window resize or when the
+  * window loses focus, and returns the focus to the element that was active when it opened (unless
+  * something else took it meanwhile).
  */
 export function useDismiss(ref: RefObject<HTMLElement | null>, onClose: () => void) {
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
-  // capturé au premier rendu, avant qu'un `autoFocus` du popover ne prenne le focus
+  // captured on first render, before an `autoFocus` in the popover takes the focus
   const [previous] = useState(() => document.activeElement);
   useEffect(() => {
     const close = () => onCloseRef.current();
@@ -16,7 +16,7 @@ export function useDismiss(ref: RefObject<HTMLElement | null>, onClose: () => vo
       if (!(e.target instanceof Node) || !ref.current?.contains(e.target)) close();
     };
     document.addEventListener("mousedown", onDown, true);
-    // défilement à la molette hors du popover (le sien est ignoré) : il ne suit pas la liste
+    // wheel scrolling outside the popover (its own is ignored): it does not follow the list
     document.addEventListener("wheel", onDown, { capture: true, passive: true });
     window.addEventListener("resize", close);
     window.addEventListener("blur", close);

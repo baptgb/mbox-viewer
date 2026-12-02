@@ -1,5 +1,5 @@
-// Annotations du mode mock (tags, dossiers virtuels), en mémoire, par mailbox. Reproduit les règles
-// du contrat (docs/contracts.md « Couche d'annotations ») : erreurs AppError {kind: "other"}.
+// Annotations for the mock mode (tags, virtual folders), in memory, per mailbox. Reproduces the
+// contract rules (docs/contracts.md, annotations layer): AppError {kind: "other"} errors.
 
 import type { AnnotationsView, AppError, FolderInfo, TagInfo } from "./types";
 import { TAG_COLORS } from "./types";
@@ -21,14 +21,14 @@ interface StoredFolder {
   created_at: number;
 }
 
-/** Résolution des opérateurs `tag:` / `folder:` et décoration des résumés (mockSearch). */
+/** Resolution of the `tag:` / `folder:` operators and decoration of summaries (mockSearch). */
 export interface AnnotationResolver {
   tagMembers(name: string): ReadonlySet<number> | null;
   folderMembers(name: string): ReadonlySet<number> | null;
   decorate(id: number): { tag_ids: string[]; folder_ids: string[] };
 }
 
-// `char::is_control` (Rust) : catégorie Unicode Cc.
+// `char::is_control` (Rust): Unicode category Cc.
 const CONTROL = /\p{Cc}/u;
 const QUOTES = /["“”«»„]/;
 
@@ -40,7 +40,7 @@ function key(name: string): string {
   return name.trim().toLowerCase();
 }
 
-/** Ordre de `String` en Rust : points de code (≠ unités UTF-16 de `<` en JS). */
+/** Ordering of `String` in Rust: code points (not the UTF-16 units compared by `<` in JS). */
 function compareCodePoints(x: string, y: string): number {
   const a = Array.from(x, (c) => c.codePointAt(0) ?? 0);
   const b = Array.from(y, (c) => c.codePointAt(0) ?? 0);
@@ -51,37 +51,37 @@ function compareCodePoints(x: string, y: string): number {
   return a.length - b.length;
 }
 
-/** Tri de `AnnotationStore::view` : nom en minuscules, puis id. */
+/** Sort order of `AnnotationStore::view`: lowercase name, then id. */
 function byName<T extends { id: string; name: string }>(a: T, b: T): number {
   return compareCodePoints(key(a.name), key(b.name)) || compareCodePoints(a.id, b.id);
 }
 
-// Lexer de la requête (`query::lexer`, Rust) : guillemets droits ou typographiques.
+// Query lexer (`query::lexer`, Rust): straight or typographic quotation marks.
 const OPEN_QUOTES = ['"', "“", "«", "„"];
 const CLOSE_QUOTES = ['"', "”", "»", "“"];
 const OPERATORS = new Set([
   "from", "to", "cc", "bcc", "subject", "body", "filename", "label", "has", "is", "in",
   "before", "after", "older_than", "newer_than", "larger", "smaller", "thread", "tag", "folder",
 ]);
-// `char::is_whitespace` (Rust) : propriété Unicode White_Space.
+// `char::is_whitespace` (Rust): Unicode White_Space property.
 const WHITESPACE = /^\p{White_Space}$/u;
 const isWhitespace = (c: string): boolean => WHITESPACE.test(c);
 const isQuote = (c: string): boolean => OPEN_QUOTES.includes(c) || CLOSE_QUOTES.includes(c);
 const isDelimiter = (c: string): boolean => isWhitespace(c) || "(){}|".includes(c) || isQuote(c);
-/** `str::trim` (Rust) : espaces Unicode de bord. */
+/** `str::trim` (Rust): leading and trailing Unicode whitespace. */
 const rustTrim = (s: string): string => s.replace(/^\p{White_Space}+|\p{White_Space}+$/gu, "");
 
-/** `phrase_end` (Rust) : position qui suit la phrase ouverte en `open` (fin si non fermée). */
+/** `phrase_end` (Rust): position after the phrase opened at `open` (end of input if unclosed). */
 function phraseEnd(chars: readonly string[], open: number): number {
   for (let j = open + 1; j < chars.length; j++) if (CLOSE_QUOTES.includes(chars[j] ?? "")) return j + 1;
   return chars.length;
 }
 
 /**
- * Port de `query::rename_annotation_term` (Rust) : réécrit les termes `tag:<old>` / `folder:<old>`
- * (casse et espaces de bord ignorés) en `tag:"<new>"` / `folder:"<new>"`, en suivant les règles du
- * lexer (phrases, valeurs d'autres opérateurs, négation et parenthèses conservées). `null` si aucun
- * terme ne désigne `old`.
+ * Port of `query::rename_annotation_term` (Rust): rewrites the `tag:<old>` / `folder:<old>` terms
+ * (case and surrounding whitespace ignored) as `tag:"<new>"` / `folder:"<new>"`, following the lexer
+ * rules (phrases, values of other operators, negation and parentheses preserved). `null` when no
+ * term refers to `old`.
  */
 export function renameAnnotationTerm(input: string, operator: "tag" | "folder", old: string, next: string): string | null {
   const wanted = rustTrim(old).toLowerCase();
@@ -99,7 +99,7 @@ export function renameAnnotationTerm(input: string, operator: "tag" | "folder", 
       i = phraseEnd(chars, i);
       continue;
     }
-    // Mot (éventuellement `champ:` suivi immédiatement de sa valeur).
+    // Word (possibly `field:` immediately followed by its value).
     const start = i;
     let field: string | null = null;
     while (i < len && !isDelimiter(chars[i] ?? "")) {
@@ -112,11 +112,11 @@ export function renameAnnotationTerm(input: string, operator: "tag" | "folder", 
       i++;
     }
     if (field === null) {
-      // Mot sans opérateur reconnu : un deux-points éventuel reste dans le mot.
+      // Word without a known operator: any colon stays inside the word.
       while (i < len && !isDelimiter(chars[i] ?? "")) i++;
       continue;
     }
-    // Valeur : phrase, ou mot lu tel quel (deux-points compris) jusqu'au délimiteur.
+    // Value: a phrase, or a word read as is (colons included) up to the delimiter.
     const valueStart = i;
     let value: string;
     let valueEnd: number;
@@ -144,7 +144,7 @@ export function renameAnnotationTerm(input: string, operator: "tag" | "folder", 
   return out + chars.slice(last).join("");
 }
 
-/** `group_thousands` (Rust) : 500000 → « 500 000 ». */
+/** `group_thousands` (Rust): 500000 → "500 000". */
 function groupThousands(n: number): string {
   return String(n).replace(/\B(?=(\d{3})+$)/g, " ");
 }
@@ -167,46 +167,46 @@ export class MockAnnotations implements AnnotationResolver {
     return Math.floor(Date.now() / 1000);
   }
 
-  /** Mêmes règles et messages que `annotations::validate_name` (Rust). */
+  /** Same rules and messages as `annotations::validate_name` (Rust). */
   private validName(name: string): string {
     const trimmed = name.trim();
-    if (!trimmed) throw other("Le nom ne peut pas être vide");
-    if (Array.from(trimmed).length > MAX_NAME_LEN) throw other(`Le nom ne doit pas dépasser ${MAX_NAME_LEN} caractères`);
-    if (CONTROL.test(trimmed)) throw other("Le nom ne peut pas contenir de caractère de contrôle");
-    // le nom doit pouvoir s'écrire `tag:"…"` / `folder:"…"` dans une requête
-    if (QUOTES.test(trimmed)) throw other("Le nom ne peut pas contenir de guillemets");
+    if (!trimmed) throw other("The name cannot be empty");
+    if (Array.from(trimmed).length > MAX_NAME_LEN) throw other(`The name cannot exceed ${MAX_NAME_LEN} characters`);
+    if (CONTROL.test(trimmed)) throw other("The name cannot contain control characters");
+    // the name must be writable as `tag:"…"` / `folder:"…"` in a query
+    if (QUOTES.test(trimmed)) throw other("The name cannot contain quotation marks");
     return trimmed;
   }
 
-  /** `check_unique_tag` / `check_unique_folder` (Rust), après validation du nom et de la couleur. */
+  /** `check_unique_tag` / `check_unique_folder` (Rust), after validating the name and the color. */
   private checkUnique(name: string, kind: "tag" | "folder", existing: Iterable<{ id: string; name: string }>, selfId?: string): void {
     for (const item of existing) {
       if (item.id !== selfId && key(item.name) === key(name)) {
-        throw other(kind === "tag" ? `Un tag nommé « ${name} » existe déjà` : `Un dossier nommé « ${name} » existe déjà`);
+        throw other(kind === "tag" ? `A tag named "${name}" already exists` : `A folder named "${name}" already exists`);
       }
     }
   }
 
   private validColor(color: number): number {
     if (!Number.isInteger(color) || color < 0 || color >= TAG_COLORS.length) {
-      throw other(`Couleur invalide : ${color} (attendu : 0 à ${TAG_COLORS.length - 1})`);
+      throw other(`Invalid color: ${color} (expected 0 to ${TAG_COLORS.length - 1})`);
     }
     return color;
   }
 
   private tag(id: string): StoredTag {
     const t = this.tags.get(id);
-    if (!t) throw other(`Tag introuvable : ${id}`);
+    if (!t) throw other(`Tag not found: ${id}`);
     return t;
   }
 
   private folder(id: string): StoredFolder {
     const f = this.folders.get(id);
-    if (!f) throw other(`Dossier introuvable : ${id}`);
+    if (!f) throw other(`Folder not found: ${id}`);
     return f;
   }
 
-  /** Ids valides de la mailbox (les autres sont ignorés, comme le backend). */
+  /** Valid ids of the mailbox (the others are ignored, like the backend does). */
   private validIds(ids: readonly number[]): number[] {
     const n = this.messageCount();
     return ids.filter((id) => Number.isInteger(id) && id >= 0 && id < n);
@@ -248,7 +248,7 @@ export class MockAnnotations implements AnnotationResolver {
     if (patch.name != null) this.renameInFolderQueries("tag", tag.name, name);
   }
 
-  /** `rename_in_folder_queries` (Rust) : garde justes les requêtes mémorisées des dossiers. */
+  /** `rename_in_folder_queries` (Rust): keeps the saved folder queries accurate. */
   private renameInFolderQueries(operator: "tag" | "folder", old: string, next: string): void {
     if (old === next) return;
     for (const folder of this.folders.values()) {
@@ -267,7 +267,7 @@ export class MockAnnotations implements AnnotationResolver {
     const clean = this.validName(name);
     this.checkUnique(clean, "folder", this.folders.values());
     const id = this.nextId("f");
-    // requête trim ; vide → null (comme le Rust)
+    // trimmed query; empty → null (like the Rust code)
     const q = query?.trim() || null;
     this.folders.set(id, { id, name: clean, query: q, created_at: this.now() });
     this.folderMembersById.set(id, new Set());
@@ -301,11 +301,11 @@ export class MockAnnotations implements AnnotationResolver {
     }
   }
 
-  /** `add_search_to_folder` : plus de FOLDER_ADD_CAP résultats → erreur, rien n'est ajouté. */
+  /** `add_search_to_folder`: more than FOLDER_ADD_CAP results → error, nothing is added. */
   addSearchResults(folderId: string, ids: readonly number[]): void {
     this.folder(folderId);
     if (ids.length > FOLDER_ADD_CAP) {
-      throw other(`Trop de résultats (${groupThousands(ids.length)}) pour un dossier (max ${groupThousands(FOLDER_ADD_CAP)})`);
+      throw other(`Too many results (${groupThousands(ids.length)}) for a folder (max ${groupThousands(FOLDER_ADD_CAP)})`);
     }
     this.addToFolder(folderId, ids);
   }

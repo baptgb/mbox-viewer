@@ -1,10 +1,12 @@
 import type { PlaywrightTestConfig } from "@playwright/test";
 
-// E2E sur le mode mock (hors Tauri). Serveur Vite dédié sur le port 1430
-// (1420 est réservé à `tauri dev`).
-// Pas d'import à l'exécution : @playwright/test peut être installé globalement (package "type": "module"
-// → la résolution ESM ignore NODE_PATH ; e2e/package.json force CommonJS pour les specs).
-// Variables optionnelles (scripts pw-*) : PW_HEADED=1, PW_SLOW_MO=ms, PW_VIDEO=1, PW_OUTPUT_DIR=dir.
+// E2E on the mock mode (outside Tauri). Dedicated Vite server on port 1430
+// (1420 is reserved for `tauri dev`).
+// No runtime import: @playwright/test may be installed globally (package "type": "module"
+// → ESM resolution ignores NODE_PATH; e2e/package.json forces CommonJS for the specs).
+// Optional variables (pw-* scripts): PW_HEADED=1, PW_SLOW_MO=ms, PW_VIDEO=1, PW_OUTPUT_DIR=dir.
+// Projects: chromium-en (en-US) runs the whole suite; chromium-fr (fr-FR) runs the French smoke
+// tests tagged @fr.
 const PORT = 1430;
 const baseURL = process.env.PW_BASE_URL || `http://localhost:${PORT}`;
 const headed = process.env.PW_HEADED === "1";
@@ -27,14 +29,14 @@ const config: PlaywrightTestConfig = {
   },
   projects: [
     {
-      name: "chromium-fr",
-      grepInvert: /@en/,
-      use: { browserName: "chromium", viewport: { width: 1280, height: 820 }, locale: "fr-FR" },
+      name: "chromium-en",
+      grepInvert: /@fr/,
+      use: { browserName: "chromium", viewport: { width: 1280, height: 820 }, locale: "en-US" },
     },
     {
-      name: "chromium-en",
-      grep: /@en/,
-      use: { browserName: "chromium", viewport: { width: 1280, height: 820 }, locale: "en-US" },
+      name: "chromium-fr",
+      grep: /@fr/,
+      use: { browserName: "chromium", viewport: { width: 1280, height: 820 }, locale: "fr-FR" },
     },
   ],
   webServer: {

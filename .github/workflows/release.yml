@@ -1,8 +1,9 @@
-name: Build & Release
+name: Build installers
 
+# Manual only. Releases are published by hand on GitHub with the installers built locally by
+# scripts/package.sh (universal .dmg, NSIS .exe and SHA256SUMS.txt). This workflow reproduces
+# the builds on GitHub-hosted runners and uploads the bundles as workflow artifacts.
 on:
-  push:
-    tags: ["v*"]
   workflow_dispatch:
 
 jobs:
@@ -16,9 +17,11 @@ jobs:
           - platform: macos-latest
             args: "--target universal-apple-darwin"
             rust_targets: "aarch64-apple-darwin,x86_64-apple-darwin"
+            artifact: mbox-viewer-macos-universal
           - platform: windows-latest
             args: ""
             rust_targets: ""
+            artifact: mbox-viewer-windows-x64
     runs-on: ${{ matrix.platform }}
     steps:
       - uses: actions/checkout@v4
@@ -38,22 +41,32 @@ jobs:
 
       - run: npm ci
 
-      - name: Build and (on tag) publish a draft release
+      # Default case (run from a branch): build the bundles, no GitHub release.
+      - name: Build bundles
+        if: github.ref_type != 'tag'
+        run: npm run tauri build -- ${{ matrix.args }}
+
+      # Only when the workflow is started on a tag ref: tauri-action builds the bundles and
+      # attaches them to a draft release named after the tag.
+      - name: Build and publish a draft release
+        if: github.ref_type == 'tag'
         uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
-          tagName: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
-          releaseName: ${{ github.ref_type == 'tag' && format('Mbox Viewer {0}', github.ref_name) || '' }}
+          tagName: ${{ github.ref_name }}
+          releaseName: Mbox Viewer ${{ github.ref_name }}
           releaseDraft: true
           prerelease: false
           args: ${{ matrix.args }}
 
+      # macOS: src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg
+      # Windows: src-tauri/target/release/bundle/nsis/*.exe (and msi/*.msi if enabled)
       - name: Upload bundles as workflow artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: bundles-${{ matrix.platform }}
-          if-no-files-found: warn
+          name: ${{ matrix.artifact }}
+          if-no-files-found: error
           path: |
             src-tauri/target/**/release/bundle/dmg/*.dmg
             src-tauri/target/**/release/bundle/nsis/*.exe

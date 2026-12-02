@@ -1,9 +1,9 @@
-//! Schéma tantivy (spec §4) et poignées de champs.
+//! Tantivy schema (spec §4) and field handles.
 //!
-//! Écart d'implémentation par rapport au tableau de la spec : tantivy indexe et stocke la même
-//! valeur ; or `from/to/cc/bcc` doivent être indexés sous forme « nom <adresse> » mais stockés
-//! en JSON, et `body` indexé en entier mais stocké tronqué. On utilise donc des champs stockés
-//! compagnons (`*_json`, `body_stored`). Les noms des champs indexés sont ceux de la spec.
+//! Implementation deviation from the spec table: tantivy indexes and stores the same value,
+//! but `from/to/cc/bcc` must be indexed as "name <address>" while stored as JSON, and `body`
+//! is indexed in full but stored truncated. We therefore use companion stored fields
+//! (`*_json`, `body_stored`). The indexed field names are the ones from the spec.
 
 use tantivy::schema::{
     FAST, FacetOptions, Field, INDEXED, IndexRecordOption, STORED, STRING, Schema,
@@ -13,24 +13,23 @@ use tantivy::schema::{
 use super::tokenizers::{EMAIL_TOKENIZER, FILENAME_TOKENIZER, LABEL_TOKENIZER, TEXT_TOKENIZER};
 use crate::error::{AppError, Result};
 
-/// Version du format d'index (schéma, tokenizers, contenu des champs). Toute modification
-/// l'incrémente : un index d'un autre format est reconstruit à la réouverture
-/// (`mailbox-meta.json` → `index_format`).
+/// Index format version (schema, tokenizers, field contents). Any change increments it: an
+/// index with another format is rebuilt when reopened (`mailbox-meta.json` → `index_format`).
 ///
-/// - 1 : v0.1 (implicite : `mailbox-meta.json` sans `index_format`) ;
-/// - 2 : champ `message_key` (couche d'annotations) ;
-/// - 3 : messages supprimés de Thunderbird (`X-Mozilla-Status` & 0x0008) non indexés ; message
-///   de plus de `mbox::MAX_MESSAGE_BYTES` indexé sur son début, avec sa taille réelle ;
-/// - 4 : `message_key` d'un message sans Message-ID = empreinte du contenu (`h:`) au lieu de
-///   sa position (`seq:`), qui changeait quand le fichier était modifié (ANN-R1).
+/// - 1: v0.1 (implicit: `mailbox-meta.json` without `index_format`);
+/// - 2: `message_key` field (annotation layer);
+/// - 3: Thunderbird deleted messages (`X-Mozilla-Status` & 0x0008) not indexed; a message
+///   larger than `mbox::MAX_MESSAGE_BYTES` indexed on its beginning, with its real size;
+/// - 4: `message_key` of a message without Message-ID = content fingerprint (`h:`) instead of
+///   its position (`seq:`), which changed when the file was modified (ANN-R1).
 pub const INDEX_FORMAT_VERSION: u32 = 4;
 
 pub const F_ID: &str = "id";
 pub const F_OFFSET: &str = "offset";
 pub const F_LENGTH: &str = "length";
 pub const F_MESSAGE_ID: &str = "message_id";
-/// Clé d'annotation du message (`annotations::message_key`) : indexée telle quelle (raw) et en
-/// champ rapide, pour résoudre clé → id et id → clé sans charger les documents stockés.
+/// Annotation key of the message (`annotations::message_key`): indexed as is (raw) and as a
+/// fast field, to resolve key → id and id → key without loading the stored documents.
 pub const F_MESSAGE_KEY: &str = "message_key";
 pub const F_THREAD_ID: &str = "thread_id";
 pub const F_DATE: &str = "date";
@@ -54,7 +53,7 @@ pub const F_LABELS: &str = "labels";
 pub const F_LABEL_FACET: &str = "label_facet";
 pub const F_PREVIEW: &str = "preview";
 
-/// Poignées de tous les champs du schéma.
+/// Handles of every field of the schema.
 #[derive(Debug, Clone, Copy)]
 pub struct Fields {
     pub id: Field,
@@ -97,7 +96,7 @@ fn text_options(tokenizer: &str, stored: bool) -> TextOptions {
     }
 }
 
-/// Construit le schéma de l'index.
+/// Builds the index schema.
 pub fn build_schema() -> Schema {
     let mut b = Schema::builder();
     b.add_u64_field(F_ID, INDEXED | STORED | FAST);
@@ -132,13 +131,13 @@ pub fn build_schema() -> Schema {
 fn field(schema: &Schema, name: &str) -> Result<Field> {
     schema.get_field(name).map_err(|_| {
         AppError::Index(format!(
-            "schéma d'index incompatible : champ `{name}` absent"
+            "incompatible index schema: field `{name}` missing"
         ))
     })
 }
 
 impl Fields {
-    /// Résout les champs dans `schema` ; échoue si l'index a un schéma incompatible.
+    /// Resolves the fields in `schema`; fails if the index has an incompatible schema.
     pub fn from_schema(schema: &Schema) -> Result<Fields> {
         Ok(Fields {
             id: field(schema, F_ID)?,

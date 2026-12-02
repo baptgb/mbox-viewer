@@ -1,4 +1,4 @@
-// Surlignage sûr : on ne produit que des segments de texte, jamais de HTML injecté.
+// Safe highlighting: only text segments are produced, never injected HTML.
 
 import { foldWithMap, fold } from "./fold";
 
@@ -16,7 +16,7 @@ const NAMED: Record<string, string> = {
   nbsp: " ",
 };
 
-/** Décode les entités HTML courantes (nommées de base + numériques). Les inconnues restent telles quelles. */
+/** Decodes common HTML entities (basic named ones + numeric). Unknown ones are left as is. */
 export function decodeEntities(s: string): string {
   return s.replace(/&(#x[0-9a-f]+|#[0-9]+|[a-z]+);/gi, (whole, body: string) => {
     if (body[0] === "#") {
@@ -40,7 +40,7 @@ function pushSegment(out: Segment[], text: string, hit: boolean) {
   else out.push({ text, hit });
 }
 
-/** Extrait backend (HTML échappé, seul `<b>` autorisé) → segments texte. */
+/** Backend snippet (HTML-escaped, only `<b>` allowed) → text segments. */
 export function parseSnippet(snippet: string): Segment[] {
   const out: Segment[] = [];
   let hit = false;
@@ -57,7 +57,7 @@ export function parseSnippet(snippet: string): Segment[] {
 
 const WORD = /[\p{L}\p{N}]/u;
 
-/** Surligne les occurrences des termes (début de mot, sans accents ni casse) dans `text`. */
+/** Highlights the occurrences of the terms (start of word, accents and case ignored) in `text`. */
 export function highlightText(text: string, terms: readonly string[]): Segment[] {
   const needles = [...new Set(terms.map((t) => fold(t.replace(/\*+$/, "").trim())).filter((t) => t.length > 0))];
   if (!text || needles.length === 0) return text ? [{ text, hit: false }] : [];
@@ -86,7 +86,7 @@ export function highlightText(text: string, terms: readonly string[]): Segment[]
   let cursor = 0;
   for (const [start, end] of merged) {
     const s = map[start] ?? text.length;
-    // fin : premier index d'origine après le dernier caractère plié couvert
+    // end: first original index after the last folded character covered
     const e = end >= folded.length ? text.length : (map[end] ?? text.length);
     pushSegment(out, text.slice(cursor, s), false);
     pushSegment(out, text.slice(s, e), true);

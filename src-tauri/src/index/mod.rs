@@ -1,8 +1,8 @@
-//! Index plein texte tantivy d'une mailbox : schéma, écriture, recherche, facettes.
+//! Tantivy full-text index of a mailbox: schema, writing, search, facets.
 //!
-//! Schéma et tokenizers : spec §4. Traduction AST → requête tantivy : spec §3.2.
-//! Les méthodes publiques ci-dessous constituent le contrat utilisé par `indexer`, `state`
-//! et `commands`. La structure interne de `MailboxIndex` / `IndexWriterHandle` est libre.
+//! Schema and tokenizers: spec §4. AST → tantivy query translation: spec §3.2.
+//! The public methods below form the contract used by `indexer`, `state` and `commands`. The
+//! internal structure of `MailboxIndex` / `IndexWriterHandle` is free.
 
 mod document;
 pub mod indexer;
@@ -51,7 +51,7 @@ pub struct SearchOptions {
     pub offset: usize,
     pub limit: usize,
     pub sort: SortOrder,
-    /// Générer un extrait surligné (`snippet`) pour chaque résultat.
+    /// Generate a highlighted snippet (`snippet`) for every result.
     pub with_snippets: bool,
 }
 
@@ -66,42 +66,42 @@ impl Default for SearchOptions {
     }
 }
 
-/// Résumé d'un message pour la liste (tout vient des champs stockés de l'index).
+/// Summary of a message for the list (everything comes from the stored fields of the index).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct MessageSummary {
     pub id: u64,
     pub message_id: Option<String>,
     pub thread_id: String,
-    /// Secondes Unix UTC ; `None` si inconnue.
+    /// Unix seconds, UTC; `None` if unknown.
     pub date: Option<i64>,
     pub from: Vec<Address>,
     pub to: Vec<Address>,
     pub cc: Vec<Address>,
     pub subject: String,
-    /// 160 premiers caractères du corps texte (sans surlignage).
+    /// First 160 characters of the text body (without highlighting).
     pub preview: String,
-    /// Extrait surligné : texte échappé HTML, correspondances dans `<b>…</b>`. `None` si non demandé
-    /// ou si aucun terme ne correspond dans le corps.
+    /// Highlighted snippet: HTML-escaped text, matches in `<b>…</b>`. `None` if not requested
+    /// or if no term matches in the body.
     pub snippet: Option<String>,
     pub has_attachment: bool,
     pub attachment_count: u32,
     pub attachment_names: Vec<String>,
     pub labels: Vec<String>,
     pub size: u64,
-    /// Tags appliqués (couche d'annotations) ; rempli par la couche état, vide côté index.
+    /// Applied tags (annotation layer); filled by the state layer, empty on the index side.
     #[serde(default)]
     pub tag_ids: Vec<String>,
-    /// Dossiers virtuels contenant le message ; rempli par la couche état, vide côté index.
+    /// Virtual folders containing the message; filled by the state layer, empty on the index side.
     #[serde(default)]
     pub folder_ids: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SearchResponse {
-    /// Nombre total de correspondances (pas seulement la page).
+    /// Total number of matches (not only the page).
     pub total: u64,
     pub items: Vec<MessageSummary>,
-    /// Termes à surligner côté UI (issus de `Query::highlight_terms`).
+    /// Terms to highlight in the UI (from `Query::highlight_terms`).
     pub highlight_terms: Vec<String>,
     pub warnings: Vec<String>,
     pub took_ms: u64,
@@ -126,16 +126,16 @@ pub struct IndexStats {
     pub date_max: Option<i64>,
 }
 
-/// Résultat de [`MailboxIndex::keys_matching`].
+/// Result of [`MailboxIndex::keys_matching`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum MatchingKeys {
-    /// `(id, clé d'annotation)` de tous les messages correspondants, triés par `id`.
+    /// `(id, annotation key)` of every matching message, sorted by `id`.
     Found(Vec<(u64, String)>),
-    /// Nombre de correspondances, supérieur au plafond demandé : rien n'est collecté.
+    /// Number of matches, above the requested cap: nothing is collected.
     TooMany(u64),
 }
 
-/// Message prêt à être indexé.
+/// Message ready to be indexed.
 #[derive(Debug, Clone)]
 pub struct IndexedMessage {
     pub id: u64,
@@ -144,18 +144,18 @@ pub struct IndexedMessage {
     pub parsed: ParsedMessage,
 }
 
-/// `limit` maximal d'une page de recherche.
+/// Maximum `limit` of a search page.
 pub const MAX_SEARCH_LIMIT: usize = 200;
-/// Nombre maximal de messages retournés par `thread`.
+/// Maximum number of messages returned by `thread`.
 const MAX_THREAD_LIMIT: usize = 10_000;
-/// Longueur maximale (caractères) d'un extrait.
+/// Maximum length (characters) of a snippet.
 const SNIPPET_MAX_CHARS: usize = 160;
-/// Bornes du budget mémoire du writer (tantivy impose ≥ 15 Mo par thread).
+/// Bounds of the writer memory budget (tantivy requires ≥ 15 MB per thread).
 const MIN_WRITER_HEAP: usize = 15_000_000;
 const MAX_WRITER_HEAP: usize = 2_000_000_000;
 
-/// Identifiant de fil : `X-GM-THRID`, sinon première entrée de `References`, sinon
-/// `In-Reply-To`, sinon `Message-ID`, sinon `"msg-<fallback_id>"`. Normalisé (sans `<>`, trim).
+/// Thread identifier: `X-GM-THRID`, else the first entry of `References`, else `In-Reply-To`,
+/// else `Message-ID`, else `"msg-<fallback_id>"`. Normalised (without `<>`, trimmed).
 pub fn compute_thread_id(parsed: &ParsedMessage, fallback_id: u64) -> String {
     let candidates = parsed
         .gmail_thread_id
@@ -172,7 +172,7 @@ pub fn compute_thread_id(parsed: &ParsedMessage, fallback_id: u64) -> String {
     format!("msg-{fallback_id}")
 }
 
-/// Avertissements du parseur suivis de ceux de la traduction, sans doublon.
+/// Parser warnings followed by the translation ones, without duplicates.
 fn merge_warnings(parser: &[String], translator: &[String]) -> Vec<String> {
     let mut out = parser.to_vec();
     for w in translator {
@@ -183,7 +183,7 @@ fn merge_warnings(parser: &[String], translator: &[String]) -> Vec<String> {
     out
 }
 
-/// Index tantivy d'une mailbox (ouvert en lecture ; `writer()` pour écrire).
+/// Tantivy index of a mailbox (opened for reading; `writer()` to write).
 pub struct MailboxIndex {
     index: Index,
     reader: IndexReader,
@@ -191,7 +191,7 @@ pub struct MailboxIndex {
 }
 
 impl MailboxIndex {
-    /// Crée un index vide dans `dir` (le vide s'il existe).
+    /// Creates an empty index in `dir` (emptying it if it exists).
     pub fn create(dir: &Path) -> Result<Self> {
         if dir.exists() {
             std::fs::remove_dir_all(dir)?;
@@ -201,11 +201,11 @@ impl MailboxIndex {
         Self::from_index(index)
     }
 
-    /// Ouvre un index existant.
+    /// Opens an existing index.
     pub fn open(dir: &Path) -> Result<Self> {
         if !dir.is_dir() {
             return Err(AppError::Index(format!(
-                "index introuvable : {}",
+                "index not found: {}",
                 dir.display()
             )));
         }
@@ -214,7 +214,7 @@ impl MailboxIndex {
     }
 
     fn from_index(index: Index) -> Result<Self> {
-        // Les tokenizers custom ne sont pas persistés : à enregistrer à chaque ouverture.
+        // Custom tokenizers are not persisted: register them on every opening.
         tokenizers::register_all(index.tokenizers());
         let fields = Fields::from_schema(&index.schema())?;
         let reader = index
@@ -228,7 +228,7 @@ impl MailboxIndex {
         })
     }
 
-    /// Obtient un writer (un seul à la fois par index).
+    /// Gets a writer (only one at a time per index).
     pub fn writer(&self, heap_bytes: usize) -> Result<IndexWriterHandle> {
         let heap = heap_bytes.clamp(MIN_WRITER_HEAP, MAX_WRITER_HEAP);
         let writer: IndexWriter<TantivyDocument> = self.index.writer(heap)?;
@@ -239,7 +239,7 @@ impl MailboxIndex {
         })
     }
 
-    /// Recharge le reader après un commit externe.
+    /// Reloads the reader after an external commit.
     pub fn reload(&self) -> Result<()> {
         self.reader.reload()?;
         Ok(())
@@ -293,16 +293,15 @@ impl MailboxIndex {
         })
     }
 
-    /// Compte total + adresses de la page demandée, selon l'ordre de tri.
+    /// Total count + addresses of the requested page, according to the sort order.
     ///
-    /// Pagination profonde (SRCH-8) : `TopDocs::for_doc_range` collecte les `offset + limit`
-    /// meilleurs documents puis saute les `offset` premiers ; tantivy 0.27 garde pour cela un
-    /// tampon d'au plus 2 × (`offset + limit`) entrées par segment, élagué par seuil. Le temps
-    /// reste linéaire en nombre de correspondances et la mémoire en O(`offset`) (quelques
-    /// dizaines d'octets par entrée et par segment), `offset` étant borné par
-    /// [`MailboxIndex::search`] au nombre de documents : le pire cas n'est atteint qu'en
-    /// faisant défiler la liste jusqu'au bout. Pas de pagination par curseur
-    /// (`search_after`) : inutile au défilement infini de l'UI.
+    /// Deep pagination (SRCH-8): `TopDocs::for_doc_range` collects the best `offset + limit`
+    /// documents then skips the first `offset`; for that, tantivy 0.27 keeps a buffer of at most
+    /// 2 × (`offset + limit`) entries per segment, pruned by threshold. Time stays linear in the
+    /// number of matches and memory in O(`offset`) (a few dozen bytes per entry and per
+    /// segment), `offset` being bounded by [`MailboxIndex::search`] to the number of documents:
+    /// the worst case is only reached by scrolling the list to the very end. No cursor-based
+    /// pagination (`search_after`): useless for the infinite scrolling of the UI.
     fn top_docs(
         &self,
         searcher: &Searcher,
@@ -341,7 +340,7 @@ impl MailboxIndex {
         })
     }
 
-    /// `(id, clé d'annotation)` des documents correspondant à `query`, triés par `id`.
+    /// `(id, annotation key)` of the documents matching `query`, sorted by `id`.
     fn collect_keys(&self, searcher: &Searcher, query: &dyn TQuery) -> Result<Vec<(u64, String)>> {
         let mut pairs = searcher.search(query, &KeyCollector)?;
         pairs.sort_unstable();
@@ -349,8 +348,8 @@ impl MailboxIndex {
         Ok(pairs)
     }
 
-    /// Clés d'annotation (`annotations::message_key`) des messages `ids` existants, triées par
-    /// `id` ; les ids inconnus sont ignorés.
+    /// Annotation keys (`annotations::message_key`) of the existing messages `ids`, sorted by
+    /// `id`; unknown ids are ignored.
     pub fn keys_for_ids(&self, ids: &[u64]) -> Result<Vec<(u64, String)>> {
         if ids.is_empty() {
             return Ok(Vec::new());
@@ -361,8 +360,8 @@ impl MailboxIndex {
         self.collect_keys(&searcher, &query)
     }
 
-    /// Messages portant l'une des clés d'annotation `keys` : `(id, clé)` triés par `id`. Une clé
-    /// peut désigner plusieurs messages (Message-ID dupliqué) ; une clé introuvable est absente.
+    /// Messages carrying one of the annotation keys `keys`: `(id, key)` sorted by `id`. A key may
+    /// designate several messages (duplicated Message-ID); a key not found is absent.
     pub fn ids_for_keys(&self, keys: &[String]) -> Result<Vec<(u64, String)>> {
         if keys.is_empty() {
             return Ok(Vec::new());
@@ -374,8 +373,8 @@ impl MailboxIndex {
         self.collect_keys(&searcher, &query)
     }
 
-    /// Tous les messages correspondant à `query` (sans pagination), avec leur clé
-    /// d'annotation, ou [`MatchingKeys::TooMany`] s'il y en a plus de `cap`.
+    /// Every message matching `query` (no pagination), with its annotation key, or
+    /// [`MatchingKeys::TooMany`] if there are more than `cap`.
     pub fn keys_matching(&self, query: &Query, cap: usize) -> Result<MatchingKeys> {
         let searcher = self.reader.searcher();
         let mut translator = Translator::new(&searcher, &self.fields);
@@ -387,7 +386,7 @@ impl MailboxIndex {
         Ok(MatchingKeys::Found(self.collect_keys(&searcher, &*tquery)?))
     }
 
-    /// Document stocké du message `id`, s'il existe.
+    /// Stored document of the message `id`, if it exists.
     fn doc_by_id(&self, id: u64) -> Result<Option<TantivyDocument>> {
         let searcher = self.reader.searcher();
         let query = TermQuery::new(
@@ -407,14 +406,14 @@ impl MailboxIndex {
             .map(|doc| summary_of(&self.fields, &doc)))
     }
 
-    /// `(offset, length)` du message dans le fichier mbox.
+    /// `(offset, length)` of the message in the mbox file.
     pub fn location(&self, id: u64) -> Result<Option<(u64, u64)>> {
         Ok(self
             .doc_by_id(id)?
             .and_then(|doc| location_of(&self.fields, &doc)))
     }
 
-    /// Messages d'un fil, triés par date croissante.
+    /// Messages of a thread, sorted by ascending date.
     pub fn thread(&self, thread_id: &str, limit: usize) -> Result<Vec<MessageSummary>> {
         let limit = limit.min(MAX_THREAD_LIMIT);
         if limit == 0 {
@@ -438,7 +437,7 @@ impl MailboxIndex {
         Ok(out)
     }
 
-    /// Compteurs de labels (facettes), triés par count décroissant puis nom.
+    /// Label counters (facets), sorted by descending count then name.
     pub fn label_counts(&self) -> Result<Vec<LabelCount>> {
         let searcher = self.reader.searcher();
         let mut collector = FacetCollector::for_field(F_LABEL_FACET);
@@ -481,7 +480,7 @@ impl MailboxIndex {
         })
     }
 
-    /// Adresses d'expéditeur commençant par `prefix` (minuscules), les plus fréquentes d'abord.
+    /// Sender addresses starting with `prefix` (lowercase), most frequent first.
     pub fn suggest_senders(&self, prefix: &str, limit: usize) -> Result<Vec<Suggestion>> {
         if limit == 0 {
             return Ok(Vec::new());
@@ -514,11 +513,11 @@ impl MailboxIndex {
     }
 }
 
-/// Poignée d'écriture. `add` est `&self` pour permettre l'ajout depuis plusieurs threads (rayon).
+/// Write handle. `add` takes `&self` to allow adding from several threads (rayon).
 pub struct IndexWriterHandle {
     writer: IndexWriter<TantivyDocument>,
     fields: Fields,
-    /// Reader de la `MailboxIndex` d'origine, rechargé après chaque commit.
+    /// Reader of the originating `MailboxIndex`, reloaded after every commit.
     reader: IndexReader,
 }
 
@@ -535,12 +534,12 @@ impl IndexWriterHandle {
         Ok(())
     }
 
-    /// Commit final + attente de la fusion des segments. En cas d'échec du commit, l'écriture
-    /// est abandonnée comme par [`IndexWriterHandle::abort`] (fichiers relâchés).
+    /// Final commit + wait for the segment merges. If the commit fails, writing is abandoned as
+    /// by [`IndexWriterHandle::abort`] (files released).
     pub fn finish(mut self) -> Result<()> {
         if let Err(e) = self.writer.commit() {
             if let Err(abort) = self.abort() {
-                log::warn!("abandon de l'écriture après un commit en échec : {abort}");
+                log::warn!("abandoning the write after a failed commit: {abort}");
             }
             return Err(e.into());
         }
@@ -549,10 +548,10 @@ impl IndexWriterHandle {
         Ok(())
     }
 
-    /// Abandon (annulation, erreur) : annule les documents non commités puis **attend la fin
-    /// des fusions de segments**, qui sinon continuent après la destruction du writer en
-    /// gardant des fichiers ouverts/mappés. À appeler avant de supprimer le dossier d'index
-    /// (sous Windows, un fichier mappé ne peut pas être supprimé).
+    /// Abort (cancellation, error): rolls back the uncommitted documents then **waits for the
+    /// segment merges to finish**, which otherwise continue after the writer is dropped while
+    /// keeping files open/mapped. Call it before deleting the index directory (on Windows, a
+    /// mapped file cannot be deleted).
     pub fn abort(mut self) -> Result<()> {
         let rolled_back = self.writer.rollback();
         let merged = self.writer.wait_merging_threads();

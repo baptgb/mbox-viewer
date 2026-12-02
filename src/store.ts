@@ -1,4 +1,4 @@
-// État global de l'application (zustand). Toutes les interactions backend passent par getApi().
+// Global application state (zustand). Every backend interaction goes through getApi().
 
 import { create } from "zustand";
 import {
@@ -29,7 +29,7 @@ import { pushHistory } from "./lib/query";
 import { isStringArray, loadJson, saveJson } from "./lib/storage";
 
 export const PAGE_SIZE = 50;
-/** Plafond de `limit` appliqué par la commande `search` (contrat). */
+/** Cap on `limit` applied by the `search` command (contract). */
 const MAX_SEARCH_LIMIT = 200;
 export const MBOX_EXTENSION = /\.(mbox|mbx)$/i;
 const RECENT_MAX = 8;
@@ -76,15 +76,15 @@ function loadPrefs(): Prefs {
   };
 }
 
-/** Dialogues de la couche d'annotations (rendus par AnnotationDialogs). */
+/** Dialogs of the annotations layer (rendered by AnnotationDialogs). */
 export type DialogRequest =
-  /** Créer un tag puis l'appliquer à `ids` (peut être vide). */
+  /** Create a tag, then apply it to `ids` (may be empty). */
   | { kind: "new-tag"; ids: number[] }
-  /** Créer un dossier puis y ajouter `ids`, ou tous les résultats de `query` si `fromSearch`. */
+  /** Create a folder, then add `ids` to it, or all the results of `query` when `fromSearch`. */
   | { kind: "new-folder"; ids: number[]; query: string | null; fromSearch: boolean; name: string }
   | { kind: "confirm-delete"; target: AnnotationKind; id: string };
 
-/** Sélecteur de tags (popover) ouvert sur `ids`, à la position (x, y) de la fenêtre. */
+/** Tag picker (popover) opened on `ids`, at window position (x, y). */
 export interface TagPickerRequest {
   ids: number[];
   x: number;
@@ -100,9 +100,9 @@ export interface AppState {
   activeMailboxId: string | null;
 
   query: string;
-  /** Requête correspondant aux résultats affichés. */
+  /** Query matching the displayed results. */
   activeQuery: string;
-  /** Identifiant de la dernière recherche lancée (change à chaque runSearch, même requête identique). */
+  /** Identifier of the last search started (changes on every runSearch, even for the same query). */
   searchGen: number;
   sort: SortOrder;
   pageSize: number;
@@ -116,9 +116,9 @@ export interface AppState {
   loadingMore: boolean;
 
   selectedId: number | null;
-  /** Sélection multiple (contient `selectedId` quand il est défini). */
+  /** Multiple selection (contains `selectedId` when it is set). */
   selectedIds: number[];
-  /** Point de départ d'une sélection par plage (Maj+clic). */
+  /** Anchor of a range selection (Shift+click). */
   anchorId: number | null;
   openId: number | null;
   detail: MessageDetail | null;
@@ -132,7 +132,7 @@ export interface AppState {
   recentPaths: string[];
   helpOpen: boolean;
 
-  /** Tags et dossiers de la mailbox active (null tant qu'ils ne sont pas chargés). */
+  /** Tags and folders of the active mailbox (null until they are loaded). */
   annotations: AnnotationsView | null;
   dialog: DialogRequest | null;
   tagPicker: TagPickerRequest | null;
@@ -160,16 +160,16 @@ export interface AppState {
   openSelected(): void;
   closeMessage(): void;
 
-  /** Clic sur une ligne : simple, avec Cmd/Ctrl (`toggle`) ou Maj (`range`). */
+  /** Click on a row: plain, with Cmd/Ctrl (`toggle`) or Shift (`range`). */
   clickRow(id: number, mods?: { toggle?: boolean; range?: boolean }): void;
   selectAll(): void;
-  /** Réduit une sélection multiple au message courant. */
+  /** Reduces a multiple selection to the current message. */
   clearSelection(): void;
-  /** Messages visés par une action : la sélection si `id` en fait partie (ou n'est pas donné), sinon `id`. */
+  /** Messages targeted by an action: the selection if `id` belongs to it (or is not given), otherwise `id`. */
   targetIds(id?: number | null): number[];
 
   loadAnnotations(): Promise<void>;
-  // Mutations d'annotations : rejettent avec une AppError (à afficher par l'appelant, voir `guard`).
+  // Annotation mutations: reject with an AppError (to be displayed by the caller, see `guard`).
   createTag(name: string, color: number): Promise<TagInfo>;
   updateTag(tagId: string, patch: { name?: string; color?: number }): Promise<void>;
   deleteTag(tagId: string): Promise<void>;
@@ -180,7 +180,7 @@ export interface AppState {
   addToFolder(folderId: string, ids: readonly number[]): Promise<void>;
   removeFromFolder(folderId: string, ids: readonly number[]): Promise<void>;
   addSearchToFolder(folderId: string, query: string): Promise<void>;
-  /** Exécute `p` et affiche son éventuelle erreur en toast ; undefined en cas d'échec. */
+  /** Runs `p` and shows its error, if any, as a toast; undefined on failure. */
   guard<T>(p: Promise<T>): Promise<T | undefined>;
 
   openDialog(d: DialogRequest): void;
@@ -188,9 +188,9 @@ export interface AppState {
   openTagPicker(req: TagPickerRequest): void;
   closeTagPicker(): void;
 
-  /** Copie une adresse dans le presse-papiers (toast « Adresse copiée »). */
+  /** Copies an address to the clipboard ("Address copied" toast). */
   copyAddress(address: string): Promise<void>;
-  /** Lien d'un email : http(s) → navigateur, mailto: → copie de l'adresse, autre schéma → toast. */
+  /** Link in an email: http(s) → browser, mailto: → address copied, other scheme → toast. */
   openLink(href: string | null | undefined): Promise<void>;
 
   toggleReader(): void;
@@ -205,7 +205,7 @@ let searchSeq = 0;
 let detailSeq = 0;
 let toastSeq = 0;
 let annotationsSeq = 0;
-/** Mailboxes dont la reconstruction automatique a été demandée et n'a pas encore répondu. */
+/** Mailboxes whose automatic rebuild was requested and has not answered yet. */
 const autoRebuilding = new Set<string>();
 
 function savePrefs(s: Pick<AppState, "readerVisible" | "sort" | "showRemoteImages" | "activeMailboxId">) {
@@ -268,7 +268,7 @@ function initialData() {
   };
 }
 
-/** Applique `fn` aux résumés chargés (liste, message ouvert et son fil). */
+/** Applies `fn` to the loaded summaries (list, open message and its thread). */
 function patchSummaries(s: AppState, fn: (m: MessageSummary) => MessageSummary) {
   const results = s.results.map(fn);
   const detail = s.detail ? { ...s.detail, summary: fn(s.detail.summary), thread: s.detail.thread.map(fn) } : null;
@@ -289,18 +289,18 @@ export const useStore = create<AppState>()((set, get) => ({
       const api = await getApi();
       const mailboxes = await api.listMailboxes();
       const last = loadPrefs().lastMailboxId;
-      // Une mailbox déjà en cours d'indexation au chargement a été ouverte au lancement de
-      // l'application (double-clic sur un .mbox, argument de ligne de commande) : c'est elle que
-      // l'utilisateur veut voir, pas la dernière consultée. Les mailboxes restaurées du registre
-      // ne sont jamais en indexation (prêtes, obsolètes ou introuvables).
+      // A mailbox already being indexed at load time was opened when the app was launched
+      // (double-click on an .mbox file, command-line argument): that is the one the user wants to
+      // see, not the last one viewed. Mailboxes restored from the registry are never being indexed
+      // (they are ready, stale or missing).
       const active =
         mailboxes.find((m) => m.status === "indexing") ??
         mailboxes.find((m) => m.id === last) ??
         mailboxes.find((m) => m.status === "ready") ??
         mailboxes[0] ??
         null;
-      // Une ouverture (`open-files` libéré par ce premier list_mailboxes) peut avoir abouti
-      // pendant l'attente : ne pas écraser la mailbox ajoutée ni la sélection qu'elle a faite.
+      // An opening (`open-files` released by this first list_mailboxes) may have completed
+      // meanwhile: do not overwrite the added mailbox or the selection it made.
       const opened = get();
       const merged = opened.mailboxes.reduce(upsert, mailboxes);
       if (opened.activeMailboxId !== null) {
@@ -336,8 +336,8 @@ export const useStore = create<AppState>()((set, get) => ({
       return;
     }
     if (m.id === s.activeMailboxId && m.status === "ready" && prev?.status !== "ready") {
-      // nouvel index : les clés d'annotations sont résolues à nouveau (messages ajoutés ou
-      // disparus), les compteurs de la barre latérale aussi
+      // new index: annotation keys are resolved again (messages added or removed), and so are
+      // the sidebar counters
       void s.loadAnnotations();
       void s.runSearch();
     }
@@ -345,7 +345,7 @@ export const useStore = create<AppState>()((set, get) => ({
 
   async openPaths(paths) {
     for (const path of paths) {
-      // mêmes extensions que les dialogues d'ouverture (menu natif et bouton Ouvrir)
+      // same extensions as the open dialogs (native menu and Open button)
       if (MBOX_EXTENSION.test(path.trim())) {
         await get().openMailbox(path);
       } else {
@@ -535,7 +535,7 @@ export const useStore = create<AppState>()((set, get) => ({
     index = Math.max(0, index);
     const next = get().results[index];
     if (next && next.id !== get().selectedId) get().select(next.id);
-    // précharge la page suivante quand on approche de la fin
+    // prefetch the next page when approaching the end
     if (index >= get().results.length - 5) void get().loadMore();
   },
 
@@ -548,7 +548,7 @@ export const useStore = create<AppState>()((set, get) => ({
     set({
       openId: id,
       selectedId: inResults ? id : cur.selectedId,
-      // ouvrir un message hors de la sélection multiple la remplace
+      // opening a message outside the multiple selection replaces it
       ...(inResults && !cur.selectedIds.includes(id) ? { selectedIds: [id], anchorId: id } : {}),
       detailStatus: "loading",
       detailError: null,
@@ -700,14 +700,14 @@ export const useStore = create<AppState>()((set, get) => ({
     if (!view) return;
     const wanted = new Set(ids);
     set((s) => patchSummaries(s, (m) => (wanted.has(m.id) ? { ...m, folder_ids: withIds(m.folder_ids, [], [folderId]) } : m)));
-    // vue `folder:` (seule ou composée) : les messages retirés peuvent ne plus y correspondre
+    // `folder:` view (alone or combined): removed messages may no longer match it
     if (queryMentions(get().activeQuery, "folder")) await refreshActiveSearch();
   },
 
   async addSearchToFolder(folderId, query) {
     const view = await mutateAnnotations((api, id) => api.addSearchToFolder(id, folderId, query));
     if (!view) return;
-    // les résultats affichés sont ceux de cette requête : tous sont désormais dans le dossier
+    // the displayed results are those of this query: all of them are now in the folder
     if (query.trim() === get().activeQuery) {
       set((s) => patchSummaries(s, (m) => ({ ...m, folder_ids: withIds(m.folder_ids, [folderId], []) })));
     }
@@ -741,7 +741,7 @@ export const useStore = create<AppState>()((set, get) => ({
   },
 
   async copyAddress(address) {
-    // toute provenance (en-têtes, corps, mailto-requested) : pas de CR/LF ni d'invisible copié
+    // whatever the source (headers, body, mailto-requested): no CR/LF or invisible character copied
     const value = cleanAddress(address);
     if (!value) return;
     try {
@@ -767,7 +767,7 @@ export const useStore = create<AppState>()((set, get) => ({
       }
       return;
     }
-    // ancre ou lien relatif : ignoré en silence ; schéma explicite non pris en charge : signalé
+    // anchor or relative link: silently ignored; unsupported explicit scheme: reported
     if (href && hasExplicitScheme(href)) get().pushToast("info", t("toast.unsupportedLink"));
   },
 
@@ -801,7 +801,7 @@ export const useStore = create<AppState>()((set, get) => ({
   },
 }));
 
-/** Branche les événements backend sur le store. Retourne la fonction de désabonnement. */
+/** Connects the backend events to the store. Returns the unsubscribe function. */
 export async function connectBackendEvents(): Promise<() => void> {
   const api = await getApi();
   const store = useStore.getState();
@@ -818,9 +818,9 @@ export async function connectBackendEvents(): Promise<() => void> {
 }
 
 /**
- * Index inutilisable alors que le fichier n'a pas changé (format d'une version précédente,
- * indexation interrompue) : la reconstruction est lancée à l'ouverture, sans attendre un clic.
- * Un fichier réellement modifié attend « Réindexer ».
+  * Index unusable although the file has not changed (format of an earlier version, interrupted
+  * indexing): the rebuild starts when the mailbox is opened, without waiting for a click.
+  * A file that really changed waits for "Reindex".
  */
 function autoRebuild(m: MailboxInfo) {
   if (!needsAutoRebuild(m) || autoRebuilding.has(m.id)) return;
@@ -832,8 +832,8 @@ function autoRebuild(m: MailboxInfo) {
 }
 
 /**
- * Exécute une mutation d'annotations sur la mailbox active et enregistre la vue retournée.
- * Retourne null si la mailbox active a changé entre-temps (résultat ignoré). Rejette avec une AppError.
+  * Runs an annotation mutation on the active mailbox and stores the returned view.
+  * Returns null if the active mailbox changed in the meantime (result ignored). Rejects with an AppError.
  */
 async function mutateAnnotations(
   fn: (api: Awaited<ReturnType<typeof getApi>>, mailboxId: string) => Promise<AnnotationsView>,
@@ -853,13 +853,13 @@ async function mutateAnnotations(
 }
 
 /**
- * Relance en place la requête active après une mutation qui peut y faire entrer ou sortir des
- * messages (tag retiré en vue `tag:`, ajout au dossier en vue `-folder:`…). Sans cela, la page
- * suivante, demandée à l'offset `results.length` d'un ensemble qui a changé, sauterait des
- * messages, et les lignes qui ne correspondent plus resteraient affichées. Recharge au moins
- * autant de lignes qu'affichées, sans passer par l'état « loading » (ni clignotement, ni perte du
- * défilement) ; la sélection est conservée pour les messages toujours présents. `searchSeq`
- * invalide un `loadMore` en vol.
+  * Re-runs the active query in place after a mutation that may move messages in or out of it
+  * (tag removed in a `tag:` view, added to a folder in a `-folder:` view…). Otherwise the next
+  * page, requested at offset `results.length` of a set that has changed, would skip messages,
+  * and the rows that no longer match would stay displayed. Reloads at least as many rows as are
+  * displayed, without going through the "loading" state (no flicker, no loss of scroll
+  * position); the selection is kept for the messages that are still present. `searchSeq`
+  * invalidates an in-flight `loadMore`.
  */
 async function refreshActiveSearch(): Promise<void> {
   const s = useStore.getState();
@@ -868,7 +868,7 @@ async function refreshActiveSearch(): Promise<void> {
   const { activeQuery: query, sort } = s;
   const want = Math.max(s.pageSize, s.results.length);
   const seq = ++searchSeq;
-  // le loadMore invalidé ne remettra pas ce drapeau à false lui-même
+  // the invalidated loadMore will not reset this flag to false itself
   useStore.setState({ loadingMore: false });
   try {
     const api = await getApi();
@@ -898,20 +898,20 @@ async function refreshActiveSearch(): Promise<void> {
   }
 }
 
-/** Un tag ou dossier renommé : la requête courante qui le cite est réécrite et relancée. */
+/** A renamed tag or folder: the current query that mentions it is rewritten and re-run. */
 function followRename(kind: AnnotationKind, oldName: string, newName: string) {
   const s = useStore.getState();
   const next = renameTermInQuery(s.activeQuery, kind, oldName, newName);
   if (next !== null) void s.runSearch(next);
 }
 
-/** Un tag ou dossier supprimé : son terme est retiré de la requête courante. */
+/** A deleted tag or folder: its term is removed from the current query. */
 function followDelete(kind: AnnotationKind, name: string) {
   const s = useStore.getState();
   if (queryUses(s.activeQuery, kind, name)) void s.runSearch(removeTermFromQuery(s.activeQuery, kind, name));
 }
 
-/** Réinitialise le store (tests). */
+/** Resets the store (tests). */
 export function resetStore() {
   autoRebuilding.clear();
   searchSeq++;

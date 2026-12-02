@@ -15,10 +15,10 @@ interface Props {
 const INITIAL_HEIGHT = 240;
 const MAX_HEIGHT = 60_000;
 
-/** Lien (`a[href]`, `area[href]`) visé par un clic, y compris quand la cible est un nœud texte. */
+/** Link (`a[href]`, `area[href]`) targeted by a click, including when the target is a text node. */
 function linkFromEvent(e: Event): Element | null {
   for (const target of e.composedPath()) {
-    // l'iframe a son propre royaume JS : pas d'`instanceof Element` ici
+    // the iframe has its own JS realm: no `instanceof Element` here
     const node = target as Node;
     if (node.nodeType !== 1) continue;
     const el = node as Element;
@@ -28,17 +28,17 @@ function linkFromEvent(e: Event): Element | null {
 }
 
 /**
- * Corps HTML assaini (DOMPurify) rendu dans une iframe sandbox SANS `allow-scripts` : aucun script
- * ne peut s'exécuter dans l'iframe (DOMPurify + CSP `script-src 'none'` + sandbox).
+  * Sanitized HTML body (DOMPurify) rendered in a sandboxed iframe WITHOUT `allow-scripts`: no script
+  * can run in the iframe (DOMPurify + CSP `script-src 'none'` + sandbox).
  *
- * - `allow-same-origin` : la page parente mesure le contenu et pose ses écouteurs dans l'iframe.
- * - Liens : http(s) ouverts dans le navigateur par défaut, `mailto:` → adresse copiée (archive en
- *   lecture seule), autres schémas refusés avec un toast ; jamais de navigation dans l'iframe. Chromium (WebView2, mode navigateur) exécute les écouteurs posés par la
- *   page parente : le clic est intercepté ici. WebKit (WKWebView, macOS) ne les exécute PAS dans
- *   un document sans scripts : le lien (`target=_blank`, `<base target>`) produit alors une demande
- *   de nouvelle fenêtre, d'où `allow-popups` (sans `allow-popups-to-escape-sandbox`), que le
- *   backend doit traiter (`on_new_window` : ouvrir l'URL filtrée avec l'opener, refuser la fenêtre).
- * - Même limite WebKit pour le relais des raccourcis clavier pressés dans l'iframe.
+  * - `allow-same-origin`: the parent page measures the content and attaches its listeners in the iframe.
+  * - Links: http(s) opened in the default browser, `mailto:` → address copied (read-only
+  *   archive), other schemes refused with a toast; never any navigation in the iframe. Chromium (WebView2, browser mode) runs the listeners attached by the
+  *   parent page: the click is intercepted here. WebKit (WKWebView, macOS) does NOT run them in
+  *   a document without scripts: the link (`target=_blank`, `<base target>`) then produces a
+  *   new-window request, hence `allow-popups` (without `allow-popups-to-escape-sandbox`), which the
+  *   backend must handle (`on_new_window`: open the filtered URL with the opener, refuse the window).
+  * - Same WebKit limitation for relaying keyboard shortcuts pressed inside the iframe.
  */
 export function HtmlBody({ html, inlineImages, allowRemote, onBlocked }: Props) {
   const sanitized = useMemo(() => sanitizeEmailHtml(html, { inlineImages, allowRemote }), [html, inlineImages, allowRemote]);
@@ -66,7 +66,7 @@ export function HtmlBody({ html, inlineImages, allowRemote, onBlocked }: Props) 
     const doc = frame?.contentDocument;
     if (!frame || !doc?.documentElement) return;
 
-    // Hauteur : suit le contenu sans boucler sur un contenu qui dépend du viewport (100vh…).
+    // Height: follows the content without looping on content that depends on the viewport (100vh…).
     tracker.reset();
     const measure = (fromObserver: boolean) => {
       const next = tracker.next(measureContentHeight(doc), fromObserver);
@@ -82,27 +82,27 @@ export function HtmlBody({ html, inlineImages, allowRemote, onBlocked }: Props) 
       ro.observe(doc.body);
     }
 
-    // Liens : l'iframe ne doit jamais naviguer elle-même ni ouvrir de fenêtre (Tauri refuse les
-    // nouvelles fenêtres par défaut) ; on ouvre l'URL filtrée avec l'API.
+    // Links: the iframe must never navigate by itself or open a window (Tauri refuses new
+    // windows by default); the filtered URL is opened through the API.
     const onLinkClick = (e: MouseEvent) => {
       if (e.type === "auxclick" && e.button !== 1) return;
       const link = linkFromEvent(e);
       if (!link) return;
       e.preventDefault();
-      // Attribut brut, pas `.href` : une URL relative ou une ancre serait résolue contre l'URL de
-      // l'application (http://tauri.localhost/ sous Windows) et ouverte dans le navigateur.
+      // Raw attribute, not `.href`: a relative URL or an anchor would be resolved against the app's
+      // URL (http://tauri.localhost/ on Windows) and opened in the browser.
       void useStore.getState().openLink(link.getAttribute("href"));
     };
-    // Liens mailto: : le clic copie l'adresse, l'infobulle l'annonce.
+    // mailto: links: a click copies the address, the tooltip says so.
     for (const a of Array.from(doc.querySelectorAll("a[href]"))) {
       if (/^\s*mailto:/i.test(a.getAttribute("href") ?? "")) a.setAttribute("title", t("reader.mailtoHint"));
     }
     doc.addEventListener("click", onLinkClick);
     doc.addEventListener("auxclick", onLinkClick);
 
-    // Raccourcis : les touches pressées dans l'iframe ne remontent pas à la fenêtre parente.
+    // Shortcuts: keys pressed inside the iframe do not bubble up to the parent window.
     const onKeyDown = (e: KeyboardEvent) => {
-      // Entrée sur un lien focalisé de l'email : laisser l'activation du lien (→ onLinkClick)
+      // Enter on a focused link of the email: let the link activate (→ onLinkClick)
       const target = e.target as Element | null;
       if (e.key === "Enter" && target?.nodeType === 1 && target.closest("a[href], area[href], summary")) return;
       const relayed = new KeyboardEvent("keydown", {

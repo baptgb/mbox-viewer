@@ -218,7 +218,7 @@
   }
 }
 
-/* En-tête : sélection multiple et « Enregistrer dans un dossier » */
+/* Header: multiple selection and "Save to folder" */
 .list {
   container-type: inline-size;
   container-name: list;

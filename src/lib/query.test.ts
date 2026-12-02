@@ -2,31 +2,32 @@ import { describe, expect, it } from "vitest";
 import { addTermToQuery, buildAdvancedQuery, emptyCriteria, labelTerm, pushHistory, quoteValue } from "./query";
 
 describe("quoteValue", () => {
-  it("met entre guillemets si nécessaire", () => {
+  it("quotes when needed", () => {
     expect(quoteValue("Inbox")).toBe("Inbox");
-    expect(quoteValue("Catégorie: Promotions")).toBe('"Catégorie: Promotions"');
-    expect(quoteValue('dit "bonjour"')).toBe('"dit bonjour"');
+    expect(quoteValue("Category Promotions")).toBe('"Category Promotions"');
+    expect(quoteValue("Projects:Atlas")).toBe('"Projects:Atlas"');
+    expect(quoteValue('say "hello"')).toBe('"say hello"');
   });
 });
 
 describe("labelTerm / addTermToQuery", () => {
-  it("ajoute un label sans doublon", () => {
-    expect(labelTerm("Catégorie: Promotions")).toBe('label:"Catégorie: Promotions"');
+  it("adds a label without duplicates", () => {
+    expect(labelTerm("Category Promotions")).toBe('label:"Category Promotions"');
     expect(addTermToQuery("", "label:Inbox")).toBe("label:Inbox");
-    expect(addTermToQuery("facture", "label:Inbox")).toBe("facture label:Inbox");
-    expect(addTermToQuery("facture label:Inbox", "label:Inbox")).toBe("facture label:Inbox");
+    expect(addTermToQuery("invoice", "label:Inbox")).toBe("invoice label:Inbox");
+    expect(addTermToQuery("invoice label:Inbox", "label:Inbox")).toBe("invoice label:Inbox");
   });
 });
 
 describe("buildAdvancedQuery", () => {
-  it("génère une requête texte façon Gmail", () => {
+  it("generates a Gmail-style text query", () => {
     const q = buildAdvancedQuery({
       ...emptyCriteria(),
-      from: "Julien Moreau",
-      to: "camille@gmail.com",
-      subject: "réunion",
+      from: "Liam Walker",
+      to: "emma@gmail.com",
+      subject: "résumé",
       hasWords: "atlas planning",
-      notWords: 'brouillon "version 1"',
+      notWords: 'draft "version 1"',
       hasAttachment: true,
       sizeOp: "larger",
       size: "2",
@@ -35,12 +36,12 @@ describe("buildAdvancedQuery", () => {
       before: "2024-04-15",
     });
     expect(q).toBe(
-      'from:"Julien Moreau" to:camille@gmail.com subject:réunion atlas planning -brouillon -"version 1" ' +
+      'from:"Liam Walker" to:emma@gmail.com subject:résumé atlas planning -draft -"version 1" ' +
         "has:attachment larger:2M after:2024/03/01 before:2024/04/15",
     );
   });
 
-  it("n'émet que des tailles entières (le parseur Rust refuse les décimales)", () => {
+  it("emits only integer sizes (the Rust parser refuses decimals)", () => {
     const size = (value: string, sizeUnit: "M" | "K" | "") => buildAdvancedQuery({ ...emptyCriteria(), size: value, sizeUnit });
     expect(size("1.5", "M")).toBe("larger:1536K");
     expect(size("1,5", "M")).toBe("larger:1536K");
@@ -52,13 +53,13 @@ describe("buildAdvancedQuery", () => {
     for (const q of [size("1.5", "M"), size("1.3", "M"), size("0.5", "K")]) expect(q).toMatch(/^larger:\d+[KM]?$/);
   });
 
-  it("ignore les champs vides et les tailles invalides", () => {
+  it("ignores empty fields and invalid sizes", () => {
     expect(buildAdvancedQuery({ ...emptyCriteria(), size: "abc", subject: "  " })).toBe("");
   });
 });
 
 describe("pushHistory", () => {
-  it("garde les 10 dernières requêtes uniques, la plus récente en tête", () => {
+  it("keeps the last 10 unique queries, most recent first", () => {
     let h: string[] = [];
     for (let i = 0; i < 12; i++) h = pushHistory(h, `q${i}`);
     expect(h).toHaveLength(10);

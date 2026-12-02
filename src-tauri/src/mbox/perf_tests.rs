@@ -1,7 +1,7 @@
-//! Test de performance (ignoré par défaut) : `cargo test --release --lib mbox::perf_tests -- --ignored --nocapture`.
+//! Performance test (ignored by default): `cargo test --release --lib mbox::perf_tests -- --ignored --nocapture`.
 //!
-//! Génère un mbox synthétique de 50 000 messages variés dans un dossier temporaire puis mesure
-//! le débit splitter + `parse_message`, en séquentiel et en parallèle (rayon, comme l'indexeur).
+//! Generates a synthetic mbox of 50,000 varied messages in a temporary directory, then measures
+//! the splitter + `parse_message` throughput, sequentially and in parallel (rayon, like the indexer).
 
 use std::io::{BufWriter, Write};
 use std::time::Instant;
@@ -16,8 +16,8 @@ const BATCH: usize = 2_000;
 
 fn write_synthetic_mbox(path: &std::path::Path) -> std::io::Result<u64> {
     let mut out = BufWriter::with_capacity(1 << 20, std::fs::File::create(path)?);
-    let paragraph = "Bonjour à tous, voici le compte rendu de la réunion de ce matin. \
-                     Les points abordés : budget, planning, recrutement et communication. \
+    let paragraph = "Hello everyone, here are the minutes of this morning's meeting. \
+                     Topics covered: budget, planning, hiring and communication. \
                      From now on we will meet every Monday at 10am in room B.\n";
     let attachment: String = {
         let raw: Vec<u8> = (0..6_000u32).map(|i| (i * 31 % 251) as u8).collect();
@@ -34,9 +34,9 @@ fn write_synthetic_mbox(path: &std::path::Path) -> std::io::Result<u64> {
         write!(
             out,
             "From {i}@xxx Mon Jan {day:02} {hour:02}:00:00 +0000 2024\n\
-             X-GM-THRID: {thread}\nX-Gmail-Labels: Inbox,Important,Catégorie: Réseaux sociaux\n\
-             From: =?UTF-8?Q?Exp=C3=A9diteur_{i}?= <sender{s}@example.com>\nTo: dest{d}@example.org\n\
-             Subject: Message de test numéro {i} — réunion\nDate: Mon, {day:02} Jan 2024 {hour:02}:00:00 +0100\n\
+             X-GM-THRID: {thread}\nX-Gmail-Labels: Inbox,Important,Category Social\n\
+             From: =?UTF-8?Q?Ren=C3=A9e_{i}?= <sender{s}@example.com>\nTo: dest{d}@example.org\n\
+             Subject: Test message number {i}: café meeting\nDate: Mon, {day:02} Jan 2024 {hour:02}:00:00 +0100\n\
              Message-ID: <msg-{i}@example.com>\nReferences: <msg-{r}@example.com>\nMIME-Version: 1.0\n",
             thread = i / 4,
             s = i % 500,
@@ -98,13 +98,13 @@ fn mb_per_s(bytes: u64, secs: f64) -> f64 {
 }
 
 #[test]
-#[ignore = "test de performance : lancer avec --release -- --ignored --nocapture"]
+#[ignore = "performance test: run with --release -- --ignored --nocapture"]
 fn splitter_and_parser_throughput() {
     let dir = tempfile::tempdir().expect("tempdir");
     let path = dir.path().join("synthetic.mbox");
-    let size = write_synthetic_mbox(&path).expect("génération");
+    let size = write_synthetic_mbox(&path).expect("generation");
 
-    // Séquentiel : un seul thread, splitter + parse_message.
+    // Sequential: a single thread, splitter + parse_message.
     let start = Instant::now();
     let mut count = 0usize;
     let mut attachments = 0usize;
@@ -117,7 +117,7 @@ fn splitter_and_parser_throughput() {
     assert_eq!(count, MESSAGES);
     assert_eq!(attachments, MESSAGES / 4);
 
-    // Parallèle : splitter séquentiel, analyse par lots avec rayon (pipeline de l'indexeur).
+    // Parallel: sequential splitter, batched parsing with rayon (indexer pipeline).
     let start = Instant::now();
     let mut splitter = MboxSplitter::open(&path).expect("open");
     let mut parsed_count = 0usize;
@@ -140,16 +140,16 @@ fn splitter_and_parser_throughput() {
     assert_eq!(parsed_count, MESSAGES);
 
     println!(
-        "mbox synthétique : {MESSAGES} messages, {:.1} Mo — séquentiel {sequential:.1} Mo/s, parallèle ({} threads) {parallel:.1} Mo/s",
+        "synthetic mbox: {MESSAGES} messages, {:.1} MB; sequential {sequential:.1} MB/s, parallel ({} threads) {parallel:.1} MB/s",
         size as f64 / (1024.0 * 1024.0),
         rayon::current_num_threads(),
     );
     assert!(
         sequential >= MIN_MB_PER_S,
-        "débit séquentiel {sequential:.1} Mo/s < {MIN_MB_PER_S} Mo/s"
+        "sequential throughput {sequential:.1} MB/s < {MIN_MB_PER_S} MB/s"
     );
     assert!(
         parallel >= MIN_MB_PER_S,
-        "débit parallèle {parallel:.1} Mo/s < {MIN_MB_PER_S} Mo/s"
+        "parallel throughput {parallel:.1} MB/s < {MIN_MB_PER_S} MB/s"
     );
 }

@@ -1,17 +1,17 @@
-//! Tokenizers de l'index (spec §4).
+//! Index tokenizers (spec §4).
 //!
-//! - `text` : `SimpleTokenizer` → `TruncateLongFilter(64)` → `LowerCaser` → `AsciiFoldingFilter`.
-//!   Un token trop long est **tronqué** (et non supprimé), à l'indexation comme à la requête :
-//!   un hash ou un identifiant de 64 caractères et plus reste cherchable.
-//! - `email` : découpe en « morceaux » (adresses, mots du nom) puis émet le morceau entier, la
-//!   partie locale, le domaine et les sous-parties alphanumériques, en minuscules pliées.
-//! - `filename` : nom complet + sous-parties alphanumériques (dont l'extension).
-//! - `label` : chaque valeur (un label) est UN token plié, sans découpe (un label peut contenir
-//!   une virgule) ; s'y ajoute sa forme « slug » (suites de non-alphanumériques → `-`) pour la
-//!   convention Gmail `label:projets-atlas` = `Projets/Atlas`.
+//! - `text`: `SimpleTokenizer` → `TruncateLongFilter(64)` → `LowerCaser` → `AsciiFoldingFilter`.
+//!   A token that is too long is **truncated** (not removed), at indexing time as at query
+//!   time: a hash or an identifier of 64 characters or more stays searchable.
+//! - `email`: splits into "chunks" (addresses, words of the name), then emits the whole chunk,
+//!   the local part, the domain and the alphanumeric sub-parts, lowercased and folded.
+//! - `filename`: full name + alphanumeric sub-parts (extension included).
+//! - `label`: each value (a label) is ONE folded token, not split (a label may contain a
+//!   comma); its "slug" form (runs of non-alphanumerics → `-`) is added for the Gmail
+//!   convention `label:projects-atlas` = `Projects/Atlas`.
 //!
-//! Les tokenizers custom ne sont pas persistés par tantivy : `register_all` doit être appelé à
-//! chaque ouverture/création d'index.
+//! Custom tokenizers are not persisted by tantivy: `register_all` must be called every time an
+//! index is opened or created.
 
 use tantivy::tokenizer::{
     AsciiFoldingFilter, LowerCaser, RawTokenizer, SimpleTokenizer, TextAnalyzer, Token,
@@ -23,12 +23,12 @@ pub const EMAIL_TOKENIZER: &str = "email";
 pub const FILENAME_TOKENIZER: &str = "filename";
 pub const LABEL_TOKENIZER: &str = "label";
 
-/// Longueur maximale (octets) d'un token de texte libre.
+/// Maximum length (bytes) of a free-text token.
 const TEXT_TOKEN_MAX_LEN: usize = 64;
-/// Longueur maximale (octets) d'un token d'adresse / nom de fichier / label.
+/// Maximum length (bytes) of an address / file name / label token.
 const LONG_TOKEN_MAX_LEN: usize = 256;
 
-/// Enregistre les quatre analyseurs custom dans le gestionnaire de l'index.
+/// Registers the four custom analysers in the index manager.
 pub fn register_all(manager: &TokenizerManager) {
     manager.register(TEXT_TOKENIZER, text_analyzer());
     manager.register(EMAIL_TOKENIZER, email_analyzer());
@@ -68,9 +68,9 @@ pub fn label_analyzer() -> TextAnalyzer {
         .build()
 }
 
-/// Tronque les tokens de plus de `limit` octets (sur une frontière de caractère) au lieu de
-/// les supprimer comme `RemoveLongFilter` : appliqué à l'indexation et à la requête, un terme
-/// très long reste cherchable au lieu de devenir « neutre ».
+/// Truncates tokens longer than `limit` bytes (on a character boundary) instead of removing
+/// them like `RemoveLongFilter`: applied at indexing and at query time, a very long term stays
+/// searchable instead of becoming "neutral".
 #[derive(Clone, Copy, Debug)]
 pub struct TruncateLongFilter {
     limit: usize,
@@ -143,8 +143,8 @@ impl<S: TokenStream> TokenStream for TruncateLongStream<S> {
     }
 }
 
-/// Forme « slug » d'un label : suites de caractères non alphanumériques remplacées par un seul
-/// `-`, sans `-` en bord (`Projets/Atlas` → `Projets-Atlas`).
+/// "Slug" form of a label: runs of non-alphanumeric characters replaced by a single `-`,
+/// without `-` at the edges (`Projects/Atlas` → `Projects-Atlas`).
 pub fn label_slug(label: &str) -> String {
     let mut out = String::with_capacity(label.len());
     let mut pending_dash = false;
@@ -162,7 +162,7 @@ pub fn label_slug(label: &str) -> String {
     out
 }
 
-/// Minuscules + pliage ASCII d'une chaîne entière (sans découpe).
+/// Lowercase + ASCII folding of a whole string (not split).
 pub fn fold(text: &str) -> String {
     let mut analyzer = TextAnalyzer::builder(RawTokenizer::default())
         .filter(LowerCaser)
@@ -176,7 +176,7 @@ pub fn fold(text: &str) -> String {
     out
 }
 
-/// Textes des tokens produits par `analyzer` sur `text`, dans l'ordre.
+/// Texts of the tokens produced by `analyzer` on `text`, in order.
 pub fn tokens_of(analyzer: &mut TextAnalyzer, text: &str) -> Vec<String> {
     let mut stream = analyzer.token_stream(text);
     let mut out = Vec::new();
@@ -187,10 +187,10 @@ pub fn tokens_of(analyzer: &mut TextAnalyzer, text: &str) -> Vec<String> {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Découpe en morceaux (partagée entre indexation et requête)
+// Chunk splitting (shared between indexing and query)
 // ---------------------------------------------------------------------------------------------
 
-/// Caractères de liaison autorisés à l'intérieur d'un morceau (adresse, identifiant).
+/// Joining characters allowed inside a chunk (address, identifier).
 fn is_joiner(c: char) -> bool {
     matches!(c, '@' | '.' | '_' | '-' | '+' | '\'')
 }
@@ -199,20 +199,20 @@ fn is_chunk_char(c: char) -> bool {
     c.is_alphanumeric() || is_joiner(c)
 }
 
-/// Un morceau de texte et ses sous-parties alphanumériques (plages d'octets dans le texte source).
+/// A chunk of text and its alphanumeric sub-parts (byte ranges in the source text).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Chunk {
     pub range: std::ops::Range<usize>,
     pub parts: Vec<std::ops::Range<usize>>,
-    /// Plage de la partie locale (avant le premier `@`) si c'est une adresse.
+    /// Range of the local part (before the first `@`) if it is an address.
     pub local: Option<std::ops::Range<usize>>,
-    /// Plage du domaine (après le premier `@`) si c'est une adresse.
+    /// Range of the domain (after the first `@`) if it is an address.
     pub domain: Option<std::ops::Range<usize>>,
-    /// Index de la première sous-partie appartenant au domaine.
+    /// Index of the first sub-part belonging to the domain.
     pub domain_first_part: usize,
 }
 
-/// Sous-parties alphanumériques de `text[range]`.
+/// Alphanumeric sub-parts of `text[range]`.
 fn alnum_parts(text: &str, range: std::ops::Range<usize>) -> Vec<std::ops::Range<usize>> {
     let mut parts = Vec::new();
     let mut start: Option<usize> = None;
@@ -232,7 +232,7 @@ fn alnum_parts(text: &str, range: std::ops::Range<usize>) -> Vec<std::ops::Range
     parts
 }
 
-/// Retire les caractères de liaison en tête et en queue d'une plage.
+/// Removes the leading and trailing joining characters of a range.
 fn trim_joiners(text: &str, range: std::ops::Range<usize>) -> std::ops::Range<usize> {
     let slice = &text[range.clone()];
     let trimmed_start = slice.trim_start_matches(is_joiner);
@@ -241,8 +241,8 @@ fn trim_joiners(text: &str, range: std::ops::Range<usize>) -> std::ops::Range<us
     start..start + trimmed.len()
 }
 
-/// Découpe `text` en morceaux séparés par tout caractère qui n'est ni alphanumérique ni un
-/// caractère de liaison (`@ . _ - + '`).
+/// Splits `text` into chunks separated by any character that is neither alphanumeric nor a
+/// joining character (`@ . _ - + '`).
 pub fn split_chunks(text: &str) -> Vec<Chunk> {
     let mut raw_ranges = Vec::new();
     let mut start: Option<usize> = None;
@@ -306,7 +306,7 @@ fn make_token(text: &str, range: &std::ops::Range<usize>, position: usize) -> To
     }
 }
 
-/// Flux de tokens pré-calculés.
+/// Stream of precomputed tokens.
 pub struct VecTokenStream {
     tokens: Vec<Token>,
     cursor: Option<usize>,
@@ -349,12 +349,12 @@ impl TokenStream for VecTokenStream {
 // email
 // ---------------------------------------------------------------------------------------------
 
-/// Tokenizer des champs d'adresses (`from`, `to`, `cc`, `bcc`).
+/// Tokenizer of the address fields (`from`, `to`, `cc`, `bcc`).
 ///
-/// Pour `Jean Dupont <Jean.Dupont@Example.com>` (avant minuscules/pliage) émet :
+/// For `Jean Dupont <Jean.Dupont@Example.com>` (before lowercasing/folding) it emits:
 /// `Jean`@0, `Dupont`@1, `Jean.Dupont@Example.com`@2, `Jean.Dupont`@2, `Jean`@2, `Dupont`@3,
-/// `Example.com`@4, `Example`@4, `com`@5. Les positions sont croissantes, si bien que les
-/// phrases (`"jean dupont"`, `"dupont example com"`) fonctionnent.
+/// `Example.com`@4, `Example`@4, `com`@5. Positions are non-decreasing, so phrases
+/// (`"jean dupont"`, `"dupont example com"`) work.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct EmailTokenizer;
 
@@ -397,8 +397,8 @@ impl Tokenizer for EmailTokenizer {
 // filename
 // ---------------------------------------------------------------------------------------------
 
-/// Tokenizer des noms de pièces jointes : nom complet (trim) @0 puis sous-parties alphanumériques
-/// @0, @1, … (l'extension est la dernière sous-partie).
+/// Tokenizer of attachment names: full name (trimmed) @0 then alphanumeric sub-parts @0, @1, …
+/// (the extension is the last sub-part).
 #[derive(Clone, Copy, Debug, Default)]
 pub struct FilenameTokenizer;
 
@@ -429,8 +429,8 @@ impl Tokenizer for FilenameTokenizer {
 // label
 // ---------------------------------------------------------------------------------------------
 
-/// Tokenizer des labels : la valeur entière (trim) est un token, suivie de sa forme slug si
-/// elle diffère (même position : ce sont deux orthographes du même label).
+/// Tokenizer of labels: the whole value (trimmed) is one token, followed by its slug form if
+/// it differs (same position: they are two spellings of the same label).
 #[derive(Clone, Copy, Debug, Default)]
 pub struct LabelTokenizer;
 
@@ -487,8 +487,8 @@ mod tests {
         let mut a = text_analyzer();
         let long = "a".repeat(80);
         assert_eq!(
-            tokens_of(&mut a, &format!("court {long} fin")),
-            vec!["court", &long[..TEXT_TOKEN_MAX_LEN], "fin"]
+            tokens_of(&mut a, &format!("short {long} end")),
+            vec!["short", &long[..TEXT_TOKEN_MAX_LEN], "end"]
         );
     }
 
@@ -506,7 +506,7 @@ mod tests {
         ] {
             assert!(
                 toks.contains(&expected.to_string()),
-                "manque {expected}: {toks:?}"
+                "missing {expected}: {toks:?}"
             );
         }
         assert!(toks.iter().all(|t| t.chars().all(|c| !c.is_uppercase())));
@@ -518,7 +518,7 @@ mod tests {
         let toks = tokens_with_pos(&mut a, "Jean Dupont <jean.dupont@mail.example.com>, a@b.fr");
         let positions: Vec<usize> = toks.iter().map(|(_, p)| *p).collect();
         assert!(positions.windows(2).all(|w| w[0] <= w[1]), "{toks:?}");
-        // Les mots du nom sont consécutifs (phrases possibles).
+        // The words of the name are consecutive (phrases possible).
         assert_eq!(toks[0], ("jean".to_string(), 0));
         assert_eq!(toks[1], ("dupont".to_string(), 1));
     }
@@ -535,12 +535,12 @@ mod tests {
     #[test]
     fn filename_tokenizer_full_name_parts_and_extension() {
         let mut a = filename_analyzer();
-        let toks = tokens_of(&mut a, "Rapport_Final 2024.PDF");
-        assert_eq!(toks[0], "rapport_final 2024.pdf");
-        for expected in ["rapport", "final", "2024", "pdf"] {
+        let toks = tokens_of(&mut a, "Report_Final 2024.PDF");
+        assert_eq!(toks[0], "report_final 2024.pdf");
+        for expected in ["report", "final", "2024", "pdf"] {
             assert!(
                 toks.contains(&expected.to_string()),
-                "manque {expected}: {toks:?}"
+                "missing {expected}: {toks:?}"
             );
         }
     }
@@ -553,12 +553,12 @@ mod tests {
             vec!["categorie: reseaux sociaux", "categorie-reseaux-sociaux"]
         );
         assert_eq!(
-            tokens_of(&mut a, "Projets, perso"),
-            vec!["projets, perso", "projets-perso"]
+            tokens_of(&mut a, "Projects, personal"),
+            vec!["projects, personal", "projects-personal"]
         );
         assert_eq!(tokens_of(&mut a, "Inbox"), vec!["inbox"]);
         assert!(tokens_of(&mut a, "  ").is_empty());
-        assert_eq!(label_slug("--Projets//Atlas--"), "Projets-Atlas");
+        assert_eq!(label_slug("--Projects//Atlas--"), "Projects-Atlas");
         assert_eq!(label_slug("/"), "");
     }
 

@@ -1,6 +1,6 @@
-// Implémentation réelle : commandes Tauri (`invoke`) + événements + dialogues natifs.
-// Les noms de commandes et de paramètres (snake_case → camelCase automatique côté Tauri)
-// doivent correspondre à src-tauri/src/commands/mod.rs.
+// Real implementation: Tauri commands (`invoke`) + events + native dialogs.
+// Command and parameter names (snake_case → automatic camelCase on the Tauri side)
+// must match src-tauri/src/commands/mod.rs.
 
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
@@ -55,8 +55,8 @@ export const tauriApi: Api = {
     getCurrentWebview().onDragDropEvent((event) => {
       if (event.payload.type === "drop") cb(event.payload.paths);
     }),
-  // Le glisser-déposer natif de Tauri intercepte les fichiers : la page ne reçoit pas les
-  // événements HTML5 dragenter/dragleave, seul cet événement permet un retour visuel.
+  // Tauri's native drag-and-drop intercepts files: the page does not receive the HTML5
+  // dragenter/dragleave events, only this event allows visual feedback.
   onDragHover: (cb) =>
     getCurrentWebview().onDragDropEvent((event) => {
       const type = event.payload.type;

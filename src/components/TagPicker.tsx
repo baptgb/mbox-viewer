@@ -1,4 +1,4 @@
-// Sélecteur de tags (popover) : filtrer, cocher/décocher pour la sélection, créer un tag à la volée.
+// Tag picker (popover): filter, check/uncheck for the selection, create a tag on the fly.
 
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { MessageSummary, TagInfo } from "../api";

@@ -50,7 +50,7 @@ function TextBody({ text, terms }: { text: string; terms: readonly string[] }) {
   const parts = useMemo(() => linkify(text), [text]);
   const openLink = useStore((s) => s.openLink);
   const onClick = (e: MouseEvent<HTMLAnchorElement>) => {
-    // jamais de navigation dans la webview : http(s) → navigateur, mailto: → copie de l'adresse
+    // never any navigation in the webview: http(s) → browser, mailto: → address copied
     e.preventDefault();
     void openLink(e.currentTarget.getAttribute("href"));
   };
@@ -85,7 +85,7 @@ function Attachments({ detail, mailboxId }: { detail: MessageDetail; mailboxId: 
   if (list.length === 0) return null;
   const locale = getLocale();
   const id = detail.summary.id;
-  // nom assaini pour l'affichage : pas de caractères de contrôle ni de renversement bidi
+  // name sanitized for display: no control characters or bidi reversal
   const displayName = (a: Attachment) => displayFileName(a.filename) || `${t("reader.attachment")} ${a.index + 1}`;
 
   const open = async (a: Attachment) => {
@@ -97,8 +97,8 @@ function Attachments({ detail, mailboxId }: { detail: MessageDetail; mailboxId: 
   };
   const save = async (a: Attachment) => {
     try {
-      // Le dialogue « Enregistrer sous » est ouvert côté backend (Téléchargements, nom assaini) :
-      // le chemin écrit, ou null si l'utilisateur a annulé.
+      // The "Save As" dialog is opened on the backend side (Downloads, sanitized name):
+      // the written path, or null if the user cancelled.
       const written = await (await getApi()).saveAttachment(mailboxId, id, a.index);
       if (!written) return;
       const name = written.split(/[\\/]/).pop() || displayName(a);
@@ -206,7 +206,7 @@ function Thread({ detail }: { detail: MessageDetail }) {
   );
 }
 
-/** Tags (avec « + » vers le sélecteur) et dossiers du message, sous l'objet. */
+/** Tags (with "+" opening the picker) and folders of the message, below the subject. */
 function MessageAnnotations({ summary }: { summary: MessageSummary }) {
   const annotations = useStore((st) => st.annotations);
   const openTagPicker = useStore((st) => st.openTagPicker);
@@ -284,8 +284,8 @@ function MessageAnnotations({ summary }: { summary: MessageSummary }) {
 }
 
 /**
- * Au-delà de cette taille, le HTML n'est pas assaini automatiquement : DOMPurify travaille de
- * façon synchrone sur le thread de l'interface (≈ 0,3 s par Mo), l'application gèlerait.
+  * Beyond this size, the HTML is not sanitized automatically: DOMPurify works synchronously
+  * on the UI thread (≈ 0.3 s per MB), the app would freeze.
  */
 export const HTML_AUTO_RENDER_LIMIT = 5 * 1024 * 1024;
 

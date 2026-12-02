@@ -1,5 +1,5 @@
-// Miroir TypeScript des DTO Rust (serde, snake_case). Source de vérité : src-tauri/src/*.rs.
-// Ne pas renommer un champ ici sans modifier le Rust correspondant (et inversement).
+// TypeScript mirror of the Rust DTOs (serde, snake_case). Source of truth: src-tauri/src/*.rs.
+// Do not rename a field here without changing the corresponding Rust code (and vice versa).
 
 export interface AppError {
   kind:
@@ -40,23 +40,23 @@ export interface MessageSummary {
   id: number;
   message_id: string | null;
   thread_id: string;
-  /** Secondes Unix UTC, null si inconnue. */
+  /** Unix seconds UTC, null if unknown. */
   date: number | null;
   from: Address[];
   to: Address[];
   cc: Address[];
   subject: string;
   preview: string;
-  /** HTML échappé, correspondances dans <b>…</b>. */
+  /** HTML-escaped, matches wrapped in <b>…</b>. */
   snippet: string | null;
   has_attachment: boolean;
   attachment_count: number;
   attachment_names: string[];
   labels: string[];
   size: number;
-  /** Tags appliqués (couche d'annotations). */
+  /** Applied tags (annotations layer). */
   tag_ids: string[];
-  /** Dossiers virtuels contenant le message. */
+  /** Virtual folders containing the message. */
   folder_ids: string[];
 }
 
@@ -125,35 +125,35 @@ export interface MessageDetail {
   date_raw: string | null;
   headers: Header[];
   text_body: string | null;
-  /** HTML brut, à assainir (DOMPurify) avant affichage dans un iframe sandbox. */
+  /** Raw HTML, to be sanitized (DOMPurify) before being displayed in a sandboxed iframe. */
   html_body: string | null;
   attachments: Attachment[];
   inline_images: InlineImage[];
   thread: MessageSummary[];
   /**
-   * Message de plus de 64 Mio : en-têtes, corps et images inline ne proviennent que de son début
-   * (à signaler dans le volet). `attachments` est lu sur le message entier jusqu'à 256 Mio.
-   * Toujours envoyé par le backend ; absent = `false` (mock).
+    * Message larger than 64 MiB: headers, body and inline images come from its beginning only
+    * (to be reported in the reading pane). `attachments` is read from the whole message up to 256 MiB.
+    * Always sent by the backend; missing = `false` (mock).
    */
   truncated?: boolean;
 }
 
-/** Noms des événements émis par le backend (tauri `emit`). */
+/** Names of the events emitted by the backend (tauri `emit`). */
 export const EVENTS = {
   indexingProgress: "indexing-progress", // payload: IndexingProgress
   mailboxUpdated: "mailbox-updated", // payload: MailboxInfo
-  openFiles: "open-files", // payload: string[] (chemins .mbox à ouvrir : menu, association, argv)
-  /** Clic sur un lien mailto: dans le corps HTML (intercepté côté Rust sous macOS) : l'UI copie l'adresse. */
+  openFiles: "open-files", // payload: string[] (.mbox paths to open: menu, file association, argv)
+  /** Click on a mailto: link in the HTML body (intercepted on the Rust side on macOS): the UI copies the address. */
   mailtoRequested: "mailto-requested", // payload: { address: string }
 } as const;
 
-// --- Couche d'annotations (dossiers virtuels, tags) --------------------------------------------
-// Spec : docs/superpowers/specs/2026-12-01-annotations-design.md
+// --- Annotations layer (virtual folders, tags) -------------------------------------------------
+// Spec: docs/superpowers/specs/2026-12-01-annotations-design.md
 
 export interface TagInfo {
   id: string;
   name: string;
-  /** Index dans TAG_COLORS (0..15). */
+  /** Index in TAG_COLORS (0..15). */
   color: number;
   count: number;
 }
@@ -161,7 +161,7 @@ export interface TagInfo {
 export interface FolderInfo {
   id: string;
   name: string;
-  /** Requête d'origine si le dossier a été créé depuis une recherche. */
+  /** Original query if the folder was created from a search. */
   query: string | null;
   count: number;
   created_at: number;
@@ -173,7 +173,7 @@ export interface AnnotationsView {
   folders: FolderInfo[];
 }
 
-/** Palette fixe de 16 couleurs (index = `TagInfo.color`). `fg` est la couleur de texte lisible sur `bg`. */
+/** Fixed palette of 16 colors (index = `TagInfo.color`). `fg` is the text color readable on `bg`. */
 export const TAG_COLORS: ReadonlyArray<{ key: string; bg: string; fg: string }> = [
   { key: "red", bg: "#ef4444", fg: "#ffffff" },
   { key: "orange", bg: "#f97316", fg: "#ffffff" },

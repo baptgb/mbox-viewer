@@ -1,12 +1,12 @@
-// Glisser-déposer interne par pointer events (pas l'API HTML5 : l'interception native du dépôt de
-// fichiers par Tauri la casse sous WebView2). Le glisser ne démarre qu'au-delà d'un seuil, pour ne
-// pas gêner le clic ni la sélection.
+// Internal drag-and-drop with pointer events (not the HTML5 API: Tauri's native interception of
+// file drops breaks it on WebView2). Dragging only starts beyond a threshold, so as not to
+// interfere with clicking or selecting.
 
 export interface PointerDragOptions {
   startX: number;
   startY: number;
   pointerId: number;
-  /** Distance (px) à parcourir avant de démarrer le glisser. */
+  /** Distance (px) to travel before dragging starts. */
   threshold?: number;
   onStart(x: number, y: number): void;
   onMove(x: number, y: number, under: Element | null): void;
@@ -14,14 +14,14 @@ export interface PointerDragOptions {
   onCancel(): void;
 }
 
-/** Élément sous le pointeur (elementFromPoint si disponible, sinon la cible de l'événement). */
+/** Element under the pointer (elementFromPoint if available, otherwise the event target). */
 function elementUnder(e: PointerEvent): Element | null {
   const fromPoint = typeof document.elementFromPoint === "function" ? document.elementFromPoint(e.clientX, e.clientY) : null;
   if (fromPoint) return fromPoint;
   return e.target instanceof Element ? e.target : null;
 }
 
-/** Suit un pointeur depuis un pointerdown. Retourne une fonction qui abandonne le suivi. */
+/** Tracks a pointer from a pointerdown. Returns a function that stops tracking. */
 export function trackPointerDrag(opts: PointerDragOptions): () => void {
   const threshold = opts.threshold ?? 5;
   let started = false;

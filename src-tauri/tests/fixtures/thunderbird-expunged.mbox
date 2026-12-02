@@ -1,39 +1,39 @@
 From - Mon Jan 01 00:00:00 2024
 X-Mozilla-Status: 0001
 X-Mozilla-Status2: 00800008
-From: Gardé <garde@example.com>
-Subject: Conservé lu
+From: Kept <kept@example.com>
+Subject: Kept read
 Message-ID: <tb-0@example.com>
 
-Zéro : conservé (X-Mozilla-Status2 n'est pas X-Mozilla-Status).
+Zero: kept (X-Mozilla-Status2 is not X-Mozilla-Status).
 
 From - Tue Jan 02 00:00:00 2024
 X-Mozilla-Status: 0009
-From: Supprimé <supprime@example.com>
-Subject: Supprimé lu
+From: Deleted <deleted@example.com>
+Subject: Deleted read
 Message-ID: <tb-1@example.com>
 
-Un : supprimé (expunged + lu), mot-clé fantomedisparu.
+One: deleted (expunged + read), keyword vanishedghost.
 
 From - Wed Jan 03 00:00:00 2024
-From: Sans statut <sans@example.com>
-Subject: Sans statut
+From: No status <nostatus@example.com>
+Subject: No status
 Message-ID: <tb-2@example.com>
 
-Deux : pas d'en-tête Mozilla, conservé.
+Two: no Mozilla header, kept.
 
 From - Thu Jan 04 00:00:00 2024
 x-mozilla-status:   0008
-From: Supprimé <supprime@example.com>
-Subject: Supprimé non lu
+From: Deleted <deleted@example.com>
+Subject: Deleted unread
 Message-ID: <tb-3@example.com>
 
-Trois : supprimé (en-tête en minuscules), mot-clé fantomedisparu.
+Three: deleted (lowercase header), keyword vanishedghost.
 
 From - Fri Jan 05 00:00:00 2024
 X-Mozilla-Status: zz08
-From: Invalide <invalide@example.com>
-Subject: Statut invalide
+From: Invalid <invalid@example.com>
+Subject: Invalid status
 Message-ID: <tb-4@example.com>
 
-Quatre : valeur illisible, conservé.
+Four: unreadable value, kept.

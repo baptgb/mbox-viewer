@@ -1,4 +1,4 @@
-// Accès localStorage tolérant (navigation privée, quota, données corrompues).
+// Tolerant localStorage access (private browsing, quota, corrupted data).
 
 export function loadJson<T>(key: string, fallback: T, validate: (v: unknown) => v is T): T {
   try {
@@ -15,7 +15,7 @@ export function saveJson(key: string, value: unknown): void {
   try {
     window.localStorage.setItem(key, JSON.stringify(value));
   } catch {
-    // stockage indisponible : préférence non persistée
+    // storage unavailable: preference not persisted
   }
 }
 

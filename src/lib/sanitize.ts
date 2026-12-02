@@ -1,7 +1,7 @@
-// Assainissement du HTML des emails (DOMPurify) + document srcdoc de l'iframe sandbox.
-// Défense en profondeur : DOMPurify (balises/attributs dangereux, images distantes)
-// + CSP dans le document de l'iframe (aucun script, ressources distantes interdites par défaut)
-// + iframe sandbox sans `allow-scripts`.
+// Sanitizing email HTML (DOMPurify) + srcdoc document of the sandboxed iframe.
+// Defense in depth: DOMPurify (dangerous tags/attributes, remote images)
+// + CSP in the iframe document (no script, remote resources forbidden by default)
+// + sandboxed iframe without `allow-scripts`.
 
 import DOMPurify from "dompurify";
 import type { InlineImage } from "../api/types";
@@ -14,7 +14,7 @@ export interface SanitizeOptions {
 
 export interface SanitizedHtml {
   html: string;
-  /** Nombre de ressources distantes bloquées (0 si `allowRemote`). */
+  /** Number of blocked remote resources (0 if `allowRemote`). */
   blockedRemote: number;
 }
 
@@ -50,14 +50,14 @@ const REMOTE_URL = /^\s*(?:https?:)?\/\//i;
 const CSS_REMOTE_URL = /url\(\s*(['"]?)\s*(?:https?:)?\/\/[^)]*\)/gi;
 const CSS_IMPORT = /@import\s+[^;]+;?/gi;
 
-/** Content-ID normalisé (sans `cid:`, chevrons, encodage % ni casse) pour comparer les références. */
+/** Normalized Content-ID (without `cid:`, angle brackets, % encoding or case) to compare references. */
 export function normalizeCid(value: string): string {
   let v = value.trim();
   if (v.toLowerCase().startsWith("cid:")) v = v.slice(4);
   try {
     v = decodeURIComponent(v);
   } catch {
-    // séquence % invalide : on garde la valeur brute
+    // invalid % sequence: keep the raw value
   }
   return v.replace(/^<|>$/g, "").trim().toLowerCase();
 }
@@ -83,10 +83,10 @@ export function sanitizeEmailHtml(raw: string, options: SanitizeOptions): Saniti
     return out;
   };
 
-  // Le CSS des <style> est nettoyé AVANT les contrôles de DOMPurify (`uponSanitizeElement`) :
-  // la sonde mXSS de DOMPurify voit ainsi le texte final. Modifier le texte après validation
-  // permettrait de fabriquer un « </style> » (`<@import a;/style>` → `</style>`) qui, une fois
-  // resérialisé puis réanalysé dans le srcdoc, ferait sortir du <style> du HTML non assaini.
+  // The CSS of <style> elements is cleaned BEFORE the DOMPurify checks (`uponSanitizeElement`):
+  // that way, the DOMPurify mXSS probe sees the final text. Changing the text after validation
+  // would allow crafting a "</style>" (`<@import a;/style>` → `</style>`) which, once
+  // reserialized and reparsed in the srcdoc, would let unsanitized HTML escape from the <style>.
   purify.addHook("uponSanitizeElement", (node) => {
     if (node.nodeName === "STYLE" && node.textContent) {
       node.textContent = cleanCss(node.textContent);
@@ -124,14 +124,14 @@ export function sanitizeEmailHtml(raw: string, options: SanitizeOptions): Saniti
     FORBID_ATTR,
   });
 
-  // Défense en profondeur : aucun « < » ne doit subsister dans le texte d'un <style> (il ne peut
-  // servir qu'à refermer l'élément après resérialisation). `\3C ` est l'échappement CSS équivalent.
+  // Defense in depth: no "<" may remain in the text of a <style> (it could only serve to
+  // close the element after reserialization). `\3C ` is the equivalent CSS escape.
   for (const style of Array.from(root.querySelectorAll("style"))) {
     const css = style.textContent ?? "";
     if (css.includes("<")) style.textContent = css.replace(/</g, "\\3C ");
   }
 
-  // Les <style> de l'en-tête sont conservés (mise en forme des newsletters) ; le reste du <head> non.
+  // The <style> elements of the head are kept (newsletter formatting); the rest of the <head> is not.
   const head = root.querySelector("head");
   const body = root.querySelector("body");
   const styles = head ? Array.from(head.querySelectorAll("style"), (s) => s.outerHTML).join("") : "";
@@ -150,7 +150,7 @@ a{color:#1f5fbf;}
 blockquote{margin:0 0 0 8px;padding-left:12px;border-left:3px solid #d5d9df;color:#5f6672;}
 `;
 
-/** Document complet pour l'attribut `srcdoc` de l'iframe. */
+/** Full document for the iframe `srcdoc` attribute. */
 export function buildSrcDoc(sanitizedBody: string, options: { allowRemote: boolean }): string {
   const remote = options.allowRemote ? " https: http:" : "";
   const csp = [

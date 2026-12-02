@@ -16,7 +16,7 @@ import { focusSearchInput, isEditableTarget } from "./lib/focus";
 import { connectBackendEvents, useStore, type AppState } from "./store";
 import "./App.css";
 
-/** Ouvre le sélecteur de tags sur la sélection, sous la ligne courante (ou au centre). */
+/** Opens the tag picker on the selection, below the current row (or centered). */
 function openTagPickerOnSelection(s: AppState) {
   const ids = s.targetIds();
   if (ids.length === 0) return;
@@ -29,7 +29,7 @@ function openTagPickerOnSelection(s: AppState) {
   });
 }
 
-/** Raccourcis clavier globaux (voir HelpDialog). */
+/** Global keyboard shortcuts (see HelpDialog). */
 function useShortcuts() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -41,7 +41,7 @@ function useShortcuts() {
         void s.pickAndOpen();
         return;
       }
-      // Cmd/Ctrl+A : tous les messages chargés (hors champ de saisie, liste affichée)
+      // Cmd/Ctrl+A: all loaded messages (outside input fields, list displayed)
       if (mod && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "a") {
         if (isEditableTarget(e.target) || s.helpOpen || s.dialog || s.results.length === 0) return;
         if (!document.querySelector("[data-testid=message-list]")) return;
@@ -108,8 +108,8 @@ function MainPane() {
   if (!mailbox) {
     return <section className="main" />;
   }
-  // `stale` : le backend n'a pas d'index ouvert pour un fichier modifié (recherche impossible) :
-  // on propose la réindexation au lieu d'une liste vide.
+  // `stale`: the backend has no open index for a changed file (search impossible):
+  // reindexing is offered instead of an empty list.
   if (mailbox.status !== "ready") {
     return (
       <section className="main">

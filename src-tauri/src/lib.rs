@@ -1,4 +1,4 @@
-//! Point d'assemblage Tauri : plugins, état, menu natif, événements système, commandes.
+//! Tauri assembly point: plugins, state, native menu, system events, commands.
 
 pub mod annotations;
 pub mod commands;
@@ -18,10 +18,10 @@ use tauri::{AppHandle, Manager, RunEvent};
 use crate::commands::{PendingOpenFiles, queue_open_files};
 use crate::state::{AppState, Emitter};
 
-/// Ancien identifiant de l'application (dossier de données des versions précédentes).
+/// Former identifier of the application (data directory of the previous versions).
 const LEGACY_IDENTIFIER: &str = "com.mboxviewer.app";
 
-/// Verrou exclusif du dossier de données, gardé pendant toute la vie du processus.
+/// Exclusive lock of the data directory, kept for the whole life of the process.
 struct InstanceLock {
     _file: std::fs::File,
 }
@@ -34,15 +34,15 @@ pub fn run() {
         log::LevelFilter::Info
     };
     let builder = tauri::Builder::default();
-    // En premier : une seconde instance (double-clic sur un .mbox sous Windows) transmet ses
-    // arguments à la première puis se termine, avant d'initialiser quoi que ce soit.
+    // First: a second instance (double click on a .mbox on Windows) forwards its arguments to
+    // the first one then exits, before initialising anything.
     #[cfg(desktop)]
     let builder = builder.plugin(tauri_plugin_single_instance::init(on_second_instance));
     let builder = builder
         .plugin(
             tauri_plugin_log::Builder::new()
                 .level(log_level)
-                // tantivy est très bavard en debug (fusions de segments).
+                // tantivy is very verbose in debug (segment merges).
                 .level_for("tantivy", log::LevelFilter::Info)
                 .build(),
         )
@@ -54,12 +54,11 @@ pub fn run() {
         .menu(menu::build)
         .on_menu_event(menu::on_event)
         .setup(|app| {
-            // Données locales (index volumineux régénérables : pas dans le profil itinérant
-            // Windows `Roaming`).
+            // Local data (large regenerable indexes: not in the Windows `Roaming` profile).
             let data_dir = app.path().app_local_data_dir()?;
-            // Garde-fou indépendant du plugin single-instance : deux processus sur le même
-            // dossier de données s'écraseraient le registre et les index. Échec → l'application
-            // s'arrête sans toucher au registre ni au dossier temporaire.
+            // Safeguard independent of the single-instance plugin: two processes on the same
+            // data directory would overwrite each other's registry and indexes. Failure → the
+            // application stops without touching the registry or the temporary directory.
             let lock = state::acquire_instance_lock(&data_dir)?;
             app.manage(InstanceLock { _file: lock });
             let mut legacy = vec![app.path().app_data_dir()?];
@@ -68,7 +67,7 @@ pub fn run() {
             }
             state::migrate_data_dir(&legacy, &data_dir);
             log::info!(
-                "Mbox Viewer {} — données : {}",
+                "Mbox Viewer {}, data: {}",
                 state::APP_VERSION,
                 data_dir.display()
             );
@@ -77,9 +76,9 @@ pub fn run() {
             state.cleanup_orphan_indexes();
             state.cleanup_temp();
             app.manage(state.clone());
-            // Après l'enregistrement de l'état : les premières commandes du frontend le trouvent.
+            // After registering the state: the first frontend commands find it.
             create_main_window(app)?;
-            // Windows / Linux : association de fichiers et « Ouvrir avec » passent par argv.
+            // Windows / Linux: file association and "Open with" go through argv.
             let cwd = std::env::current_dir().unwrap_or_default();
             let paths = mbox_args(std::env::args_os().skip(1), &cwd);
             open_paths_now(app.handle(), &state, &paths);
@@ -116,19 +115,19 @@ pub fn run() {
     match builder.build(tauri::generate_context!()) {
         Ok(app) => app.run(on_run_event),
         Err(e) => {
-            log::error!("démarrage de l'application impossible : {e}");
-            eprintln!("démarrage de l'application impossible : {e}");
+            log::error!("cannot start the application: {e}");
+            eprintln!("cannot start the application: {e}");
             std::process::exit(1);
         }
     }
 }
 
-/// Libellé de la fenêtre principale (capabilities, window-state, seconde instance).
+/// Label of the main window (capabilities, window-state, second instance).
 const MAIN_WINDOW: &str = "main";
 
-/// Crée la fenêtre principale décrite dans `tauri.conf.json` (`"create": false` : Tauri ne la
-/// crée pas lui-même) avec le gestionnaire des demandes de nouvelle fenêtre (liens du corps
-/// HTML sous WebKit, voir [`links`]) : aucune fenêtre n'est jamais ouverte.
+/// Creates the main window described in `tauri.conf.json` (`"create": false`: Tauri does not
+/// create it itself) with the handler of the new-window requests (links of the HTML body under
+/// WebKit, see [`links`]): no window is ever opened.
 fn create_main_window(app: &tauri::App) -> std::result::Result<(), Box<dyn std::error::Error>> {
     let config = app
         .config()
@@ -137,8 +136,8 @@ fn create_main_window(app: &tauri::App) -> std::result::Result<(), Box<dyn std::
         .iter()
         .find(|w| w.label == MAIN_WINDOW)
         .cloned()
-        .ok_or("fenêtre « main » absente de tauri.conf.json")?;
-    // Serveur de dev (`devUrl`) : origine de l'application en développement.
+        .ok_or("\"main\" window missing from tauri.conf.json")?;
+    // Dev server (`devUrl`): origin of the application in development.
     let dev_origin = if cfg!(debug_assertions) {
         app.config().build.dev_url.clone()
     } else {
@@ -151,12 +150,12 @@ fn create_main_window(app: &tauri::App) -> std::result::Result<(), Box<dyn std::
             tauri::webview::NewWindowResponse::Deny
         })
         .build()?;
-    log::debug!("fenêtre « {MAIN_WINDOW} » créée");
+    log::debug!("window \"{MAIN_WINDOW}\" created");
     Ok(())
 }
 
-/// Une seconde instance a été lancée (association `.mbox` sous Windows, ligne de commande) :
-/// elle se termine aussitôt ; ses fichiers sont ouverts ici et la fenêtre passe au premier plan.
+/// A second instance was launched (`.mbox` association on Windows, command line): it exits
+/// immediately; its files are opened here and the window comes to the foreground.
 #[cfg(desktop)]
 fn on_second_instance(app: &AppHandle, argv: Vec<String>, cwd: String) {
     if let Some(window) = app.get_webview_window(MAIN_WINDOW) {
@@ -168,14 +167,14 @@ fn on_second_instance(app: &AppHandle, argv: Vec<String>, cwd: String) {
     if paths.is_empty() {
         return;
     }
-    log::info!("ouverture demandée par une seconde instance : {paths:?}");
+    log::info!("opening requested by a second instance: {paths:?}");
     open_in_background(app, paths);
 }
 
-/// Événements du cycle de vie de l'application.
+/// Lifecycle events of the application.
 fn on_run_event(app: &AppHandle, event: RunEvent) {
     match event {
-        // macOS : fichier ouvert depuis le Finder (association `.mbox`, glisser sur l'icône).
+        // macOS: file opened from the Finder (`.mbox` association, drop on the icon).
         #[cfg(target_os = "macos")]
         RunEvent::Opened { urls } => {
             let paths: Vec<PathBuf> = urls
@@ -185,32 +184,32 @@ fn on_run_event(app: &AppHandle, event: RunEvent) {
             if paths.is_empty() {
                 return;
             }
-            log::info!("ouverture demandée par le système : {paths:?}");
+            log::info!("opening requested by the system: {paths:?}");
             open_in_background(app, paths);
         }
-        RunEvent::Exit => log::info!("fermeture de l'application"),
+        RunEvent::Exit => log::info!("application exiting"),
         _ => {
             let _ = app;
         }
     }
 }
 
-/// Enregistre (et indexe si besoin) les chemins hors du thread principal, puis notifie le
-/// frontend (`open-files`, différé jusqu'à ce qu'il écoute) qui sélectionnera la mailbox.
+/// Registers (and indexes if needed) the paths outside the main thread, then notifies the
+/// frontend (`open-files`, deferred until it listens), which will select the mailbox.
 fn open_in_background(app: &AppHandle, paths: Vec<PathBuf>) {
     let handle = app.clone();
     let to_open = paths.clone();
     tauri::async_runtime::spawn_blocking(move || match handle.try_state::<AppState>() {
         Some(state) => open_paths_now(&handle, &state, &to_open),
-        None => log::warn!("état non initialisé : ouverture laissée au frontend"),
+        None => log::warn!("state not initialised: opening left to the frontend"),
     });
     if let Some(pending) = app.try_state::<PendingOpenFiles>() {
         queue_open_files(app, &pending, &paths);
     }
 }
 
-/// Arguments de ligne de commande désignant des fichiers `.mbox` existants, résolus par
-/// rapport à `cwd` (répertoire courant du processus qui les a reçus).
+/// Command-line arguments designating existing `.mbox` files, resolved relative to `cwd`
+/// (current directory of the process that received them).
 fn mbox_args(args: impl Iterator<Item = OsString>, cwd: &Path) -> Vec<PathBuf> {
     args.map(|arg| cwd.join(arg))
         .filter(|p| {
@@ -221,24 +220,24 @@ fn mbox_args(args: impl Iterator<Item = OsString>, cwd: &Path) -> Vec<PathBuf> {
         .collect()
 }
 
-/// Enregistre (et indexe si besoin) chaque chemin, en journalisant les échecs.
+/// Registers (and indexes if needed) each path, logging the failures.
 fn open_paths_now(app: &AppHandle, state: &AppState, paths: &[PathBuf]) {
     for path in paths {
         let emitter: Arc<dyn Emitter> = Arc::new(app.clone());
         match state.open_mailbox(path, emitter) {
-            Ok(info) => log::info!("{} ouvert ({:?})", path.display(), info.status),
-            Err(e) => log::warn!("ouverture de {} impossible : {e}", path.display()),
+            Ok(info) => log::info!("{} opened ({:?})", path.display(), info.status),
+            Err(e) => log::warn!("cannot open {}: {e}", path.display()),
         }
     }
 }
 
-/// Langue des textes natifs (menus, dialogues).
+/// Language of the native texts (menus, dialogs).
 pub(crate) mod locale {
-    /// Français si la langue préférée du système commence par « fr », anglais sinon : même
-    /// règle que le frontend (`detectLang(navigator.language)` dans `src/i18n.ts`).
-    /// `sys-locale` lit la préférence système (Windows : `GetUserDefaultLocaleName`, macOS :
-    /// `CFLocale`), contrairement à `LANG`, absente des applications lancées depuis
-    /// l'Explorateur ou le Finder.
+    /// French if the preferred system language starts with "fr", English otherwise: same rule
+    /// as the frontend (`detectLang(navigator.language)` in `src/i18n.ts`).
+    /// `sys-locale` reads the system preference (Windows: `GetUserDefaultLocaleName`, macOS:
+    /// `CFLocale`), unlike `LANG`, which is missing from applications launched from Explorer
+    /// or the Finder.
     pub fn is_french() -> bool {
         is_french_locale(sys_locale::get_locale().as_deref())
     }
@@ -248,7 +247,7 @@ pub(crate) mod locale {
     }
 }
 
-/// Barre de menus native.
+/// Native menu bar.
 mod menu {
     use tauri::menu::{
         AboutMetadata, Menu, MenuBuilder, MenuEvent, MenuItemBuilder, SubmenuBuilder,
@@ -260,12 +259,12 @@ mod menu {
     use crate::state::APP_VERSION;
 
     pub const ID_OPEN: &str = "file-open";
-    /// Plein écran (hors macOS : l'élément prédéfini n'y est pas pris en charge).
+    /// Full screen (except on macOS: the predefined item is not supported there).
     #[cfg(not(target_os = "macos"))]
     pub const ID_FULLSCREEN: &str = "view-fullscreen";
     const APP_NAME: &str = "Mbox Viewer";
 
-    /// Libellés selon la langue du système (voir [`crate::locale`]).
+    /// Labels according to the system language (see [`crate::locale`]).
     struct Labels {
         file: &'static str,
         open: &'static str,
@@ -351,7 +350,7 @@ mod menu {
         maximize: "Maximize",
         help: "Help",
         about: "About Mbox Viewer",
-        about_comments: "Opens, indexes and searches mbox files.",
+        about_comments: "Open, index and search mbox files.",
         dialog_title: "Open mbox files",
         #[cfg(target_os = "macos")]
         services: "Services",
@@ -462,15 +461,15 @@ mod menu {
             if let Some(window) = app.get_webview_window(crate::MAIN_WINDOW) {
                 let fullscreen = window.is_fullscreen().unwrap_or(false);
                 if let Err(e) = window.set_fullscreen(!fullscreen) {
-                    log::warn!("plein écran impossible : {e}");
+                    log::warn!("cannot toggle full screen: {e}");
                 }
             }
             return;
         }
         if event.id() == ID_OPEN {
             let handle = app.clone();
-            // Version non bloquante du dialogue (le gestionnaire tourne sur le thread principal),
-            // rattachée à la fenêtre principale (feuille modale sous macOS).
+            // Non-blocking version of the dialog (the handler runs on the main thread), attached
+            // to the main window (modal sheet on macOS).
             let mut dialog = app
                 .dialog()
                 .file()
@@ -527,7 +526,7 @@ mod tests {
             c.into_os_string(),
             tmp.path().join("absent.mbox").into_os_string(),
         ];
-        // Chemins absolus : le répertoire courant n'intervient pas.
+        // Absolute paths: the current directory plays no part.
         assert_eq!(mbox_args(args.into_iter(), elsewhere.path()), vec![a, b]);
     }
 
@@ -540,10 +539,10 @@ mod tests {
         let args: Vec<OsString> = vec![
             "sub/Rel.MBOX".into(),
             "sub/absent.mbox".into(),
-            "Rel.MBOX".into(), // n'existe pas relativement à `cwd`
+            "Rel.MBOX".into(), // does not exist relative to `cwd`
         ];
         assert_eq!(mbox_args(args.into_iter(), tmp.path()), vec![tmp.path().join("sub/Rel.MBOX")]);
-        // Avec un autre répertoire courant, rien n'est retenu.
+        // With another current directory, nothing is kept.
         let other = tempfile::tempdir().expect("tempdir");
         assert!(mbox_args(["sub/Rel.MBOX".into()].into_iter(), other.path()).is_empty());
     }
@@ -556,8 +555,8 @@ mod tests {
         let main = windows
             .iter()
             .find(|w| w["label"] == MAIN_WINDOW)
-            .expect("fenêtre main");
-        // Créée par `create_main_window` (gestionnaire `on_new_window`), pas par Tauri.
+            .expect("main window");
+        // Created by `create_main_window` (`on_new_window` handler), not by Tauri.
         assert_eq!(main["create"], false);
         assert_eq!(main["dragDropEnabled"], true);
         assert_eq!(main["width"], 1280);
@@ -573,9 +572,9 @@ mod tests {
 
     #[test]
     fn webview_permissions_are_least_privilege() {
-        // SEC2-4 : la webview n'utilise que `open` (dialog), `openUrl` http(s) (opener) et
-        // `writeText` (presse-papiers) ; « Enregistrer sous » et les confirmations sont ouverts
-        // côté Rust, qui n'a pas besoin de permission.
+        // SEC2-4: the webview only uses `open` (dialog), http(s) `openUrl` (opener) and
+        // `writeText` (clipboard); "Save as" and the confirmations are opened on the Rust side,
+        // which needs no permission.
         let capability: serde_json::Value =
             serde_json::from_str(include_str!("../capabilities/default.json")).expect("capability");
         let permissions = capability["permissions"].as_array().expect("permissions");
@@ -601,7 +600,7 @@ mod tests {
         let open_url = permissions
             .iter()
             .find(|p| p["identifier"] == "opener:allow-open-url")
-            .expect("opener:allow-open-url avec portée");
+            .expect("opener:allow-open-url with scope");
         let mut urls: Vec<&str> = open_url["allow"]
             .as_array()
             .expect("allow")

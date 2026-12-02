@@ -30,8 +30,8 @@
     "active": true,
     "targets": ["app", "dmg", "nsis"],
     "category": "Productivity",
-    "shortDescription": "Ouvre et recherche des fichiers mbox",
-    "longDescription": "Mbox Viewer ouvre des fichiers .mbox, indexe les emails et offre une recherche instantanée façon Gmail.",
+    "shortDescription": "Open and search mbox files",
+    "longDescription": "Mbox Viewer opens .mbox files, indexes the emails and offers instant Gmail-style search.",
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
