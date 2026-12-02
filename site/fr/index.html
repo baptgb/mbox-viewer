@@ -105,7 +105,7 @@
           <small>.exe, Windows 10 et 11 (x64)</small>
         </a>
       </div>
-      <p class="release-note">Version <span id="version">0.3.1</span>, licence MIT. <a href="https://github.com/baptgb/mbox-viewer/releases">Toutes les versions et sommes de contrôle</a></p>
+      <p class="release-note">Version <span id="version" data-version>0.3.1</span>, licence MIT. <a href="https://github.com/baptgb/mbox-viewer/releases">Toutes les versions et sommes de contrôle</a></p>
     </div>
   </section>
 
@@ -114,6 +114,7 @@
       <figure class="shot-main">
         <img src="../screenshots/main.png" width="2560" height="1640" fetchpriority="high"
              alt="Fenêtre de Mbox Viewer : libellés Gmail, tags et dossiers dans la barre latérale, liste des messages au centre et message ouvert à droite">
+        <figcaption>Libellés, tags et dossiers dans la barre latérale, le message ouvert à droite.</figcaption>
       </figure>
       <div class="shots">
         <figure>
@@ -135,43 +136,90 @@
     </div>
   </section>
 
+  <section class="block steps-block" id="how" aria-labelledby="how-title">
+    <div class="wrap">
+      <p class="eyebrow">Prise en main</p>
+      <h2 id="how-title">Comment ça marche</h2>
+      <ol class="steps">
+        <li class="step">
+          <span class="step-num" aria-hidden="true">1</span>
+          <div>
+            <h3>Ouvrez le fichier</h3>
+            <p>Déposez un fichier <code>.mbox</code> sur la fenêtre ou utilisez le bouton Ouvrir.</p>
+          </div>
+        </li>
+        <li class="step">
+          <span class="step-num" aria-hidden="true">2</span>
+          <div>
+            <h3>Il est indexé une fois</h3>
+            <p>Une barre de progression suit le premier passage. Rouvrir le même fichier est instantané.</p>
+          </div>
+        </li>
+        <li class="step">
+          <span class="step-num" aria-hidden="true">3</span>
+          <div>
+            <h3>Cherchez et triez</h3>
+            <p>Tapez une requête à la Gmail, puis posez des tags ou enregistrez les résultats dans des dossiers.</p>
+          </div>
+        </li>
+      </ol>
+    </div>
+  </section>
+
   <section class="block" id="features" aria-labelledby="features-title">
     <div class="wrap">
+      <p class="eyebrow">Fonctions</p>
       <h2 id="features-title">Ce qu'il fait</h2>
       <p class="section-intro">Les archives de messagerie finissent en fichiers mbox. Mbox Viewer en ouvre un comme une archive en lecture seule, l'indexe une fois, et vous permet de retrouver et classer les messages sans rien importer dans un logiciel de messagerie.</p>
 
-      <div class="features">
-        <div class="feature">
+      <div class="cards">
+        <article class="card">
+          <span class="card-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 5h13L21 13v6a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-6z"/><path d="M3 13h5l1.5 2.5h5L16 13h5"/></svg></span>
+          <p class="card-eyebrow">Gmail, Thunderbird, Apple Mail</p>
           <h3>Ouvrir des archives mbox</h3>
           <p>Ouvrez un fichier <code>.mbox</code> ou <code>.mbx</code> avec le bouton Ouvrir, par glisser-déposer ou d'un double-clic. Plusieurs boîtes peuvent être ouvertes en même temps.</p>
-          <ul>
+          <ul class="checks">
             <li><strong>Gmail Takeout</strong>, libellés compris.</li>
             <li>Dossiers <strong>Thunderbird</strong>, après avoir ajouté l'extension <code>.mbox</code> à une copie.</li>
             <li>Exports <strong>Apple Mail</strong> (Boîte aux lettres, Exporter la boîte aux lettres).</li>
           </ul>
-        </div>
-        <div class="feature">
+        </article>
+        <article class="card">
+          <span class="card-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3h8.5l9.5 9.5-8.5 8.5L3 11.5z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg></span>
+          <p class="card-eyebrow">Tags et dossiers virtuels</p>
           <h3>Trier et classer</h3>
-          <p>Posez des tags sur les messages (un nom et une couleur parmi 16) et rangez-les dans des dossiers virtuels. Enregistrez tous les résultats d'une recherche dans un dossier en un clic, puis affinez par glisser-déposer ou clic droit.</p>
-          <p>Tags et dossiers sont stockés à côté de l'index, pas dans la mbox, et survivent à une réindexation.</p>
-        </div>
-        <div class="feature">
-          <h3>Confidentiel par conception</h3>
-          <ul>
-            <li><strong>Uniquement en local</strong> : pas de compte, pas de télémétrie, pas de vérification de mise à jour, aucune connexion réseau de sa part.</li>
-            <li><strong>Images distantes bloquées</strong> par défaut : les pixels espions restent muets.</li>
-            <li><strong>Aucun script</strong> : les e-mails HTML sont nettoyés et affichés dans un cadre isolé.</li>
+          <p>Posez des tags sur les messages (un nom et une couleur parmi 16) et rangez-les dans des dossiers virtuels.</p>
+          <ul class="checks">
+            <li>Enregistrez tous les résultats d'une recherche dans un dossier en un clic.</li>
+            <li>Affinez par glisser-déposer ou clic droit.</li>
+            <li>Tags et dossiers sont stockés à côté de l'index, pas dans la mbox, et survivent à une réindexation.</li>
           </ul>
-        </div>
+        </article>
+        <article class="card">
+          <span class="card-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg></span>
+          <p class="card-eyebrow">Recherche plein texte</p>
+          <h3>Retrouver n'importe quel message</h3>
+          <p>Cherchez dans toute l'archive d'un coup, avec les opérateurs que vous connaissez déjà dans Gmail.</p>
+          <ul class="checks">
+            <li>Insensible aux accents et à la casse.</li>
+            <li>Extraits surlignés dans les résultats.</li>
+            <li>Un formulaire avancé qui écrit la syntaxe. <a href="#search">Voir les opérateurs</a></li>
+          </ul>
+        </article>
       </div>
+    </div>
+  </section>
 
-      <div class="search-feature" id="search">
-        <div>
-          <h3>Recherche instantanée, à la Gmail</h3>
-          <p>Recherche plein texte dans toute l'archive, insensible aux accents et à la casse (<code>reunion</code> trouve « Réunion »), avec extraits surlignés.</p>
-          <p>Plusieurs termes sont tous requis. Utilisez <code>OR</code> pour une alternative, <code>-</code> pour exclure, des parenthèses pour grouper, des guillemets pour une phrase exacte et <code>mot*</code> pour un préfixe. Un formulaire de recherche avancée écrit la syntaxe pour vous.</p>
-        </div>
-        <div class="table-wrap">
+  <section class="block" id="search" aria-labelledby="search-title">
+    <div class="wrap search-feature">
+      <div>
+        <p class="eyebrow">Recherche</p>
+        <h2 id="search-title">Recherche instantanée, à la Gmail</h2>
+        <p>Recherche plein texte dans toute l'archive, insensible aux accents et à la casse (<code>reunion</code> trouve « Réunion »), avec extraits surlignés.</p>
+        <p>Plusieurs termes sont tous requis. Utilisez <code>OR</code> pour une alternative, <code>-</code> pour exclure, des parenthèses pour grouper, des guillemets pour une phrase exacte et <code>mot*</code> pour un préfixe. Un formulaire de recherche avancée écrit la syntaxe pour vous.</p>
+      </div>
+      <div class="table-card">
+        <div class="table-scroll" tabindex="0" role="region" aria-label="Opérateurs de recherche">
           <table>
             <caption class="sr-only">Opérateurs de recherche</caption>
             <thead><tr><th scope="col">Opérateur</th><th scope="col">Exemple</th></tr></thead>
@@ -192,37 +240,69 @@
     </div>
   </section>
 
+  <section class="band" id="privacy" aria-labelledby="privacy-title">
+    <div class="wrap">
+      <p class="eyebrow">Confidentialité</p>
+      <h2 id="privacy-title">Confidentiel par conception</h2>
+      <ul class="privacy">
+        <li>
+          <span class="band-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="11" rx="1.5"/><path d="M2 19h20"/></svg></span>
+          <h3>Uniquement en local</h3>
+          <p>Pas de compte, pas de télémétrie, pas de vérification de mise à jour, aucune connexion réseau de sa part.</p>
+        </li>
+        <li>
+          <span class="band-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m3 16 5-5 4 4 2-2"/><path d="m3 3 18 18"/></svg></span>
+          <h3>Images distantes bloquées</h3>
+          <p>Bloquées par défaut : les pixels espions restent muets.</p>
+        </li>
+        <li>
+          <span class="band-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4 6v6c0 4.5 3.4 7.8 8 9 4.6-1.2 8-4.5 8-9V6z"/><path d="m9 12 2 2 4-4"/></svg></span>
+          <h3>Aucun script</h3>
+          <p>Les e-mails HTML sont nettoyés et affichés dans un cadre isolé.</p>
+        </li>
+      </ul>
+    </div>
+  </section>
+
   <section class="block" id="install" aria-labelledby="install-title">
     <div class="wrap">
+      <p class="eyebrow">macOS et Windows</p>
       <h2 id="install-title">Installation</h2>
-      <p class="section-intro">Les versions ne sont pas signées avec un Apple Developer ID ni un certificat Windows : les deux systèmes vous avertissent au premier lancement. Les lancements suivants se font normalement.</p>
+      <div class="callout" role="note">
+        <span class="callout-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.9 2.4 17.5A2 2 0 0 0 4.1 20.5h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4.5"/><path d="M12 17h.01"/></svg></span>
+        <p><strong>Attention&nbsp;:</strong> ces builds ne sont pas signés avec un identifiant Apple Developer ni un certificat Windows : les deux systèmes affichent un avertissement à la première ouverture de l'application.</p>
+      </div>
       <div class="install">
-        <div>
-          <h3>macOS 10.15 ou plus récent</h3>
+        <article class="card install-card">
+          <h3>macOS</h3>
+          <p class="install-meta">image disque <code>.dmg</code>, macOS 10.15 ou plus récent</p>
           <ol>
             <li>Ouvrez <code>Mbox Viewer_&lt;version&gt;_universal.dmg</code> et glissez Mbox Viewer dans Applications.</li>
             <li>Gatekeeper bloque le premier lancement. Dans le Terminal, lancez :
               <pre><code>xattr -cr "/Applications/Mbox Viewer.app"</code></pre>
               Cela corrige aussi le message indiquant que l'application « est endommagée ». Sinon, faites Contrôle-clic sur l'application puis Ouvrir (macOS 14 et antérieur), ou passez par Réglages Système, Confidentialité et sécurité, Ouvrir quand même (macOS 15 et plus récent).</li>
           </ol>
-        </div>
-        <div>
-          <h3>Windows 10 et 11 (x64)</h3>
+        </article>
+        <article class="card install-card">
+          <h3>Windows</h3>
+          <p class="install-meta">installateur <code>.exe</code>, Windows 10 et 11 (x64)</p>
           <ol>
             <li>Lancez <code>Mbox Viewer_&lt;version&gt;_x64-setup.exe</code>. Il s'installe pour l'utilisateur courant, sans droits d'administrateur.</li>
-            <li>SmartScreen affiche « Windows a protégé votre ordinateur ». Cliquez sur <strong>Informations complémentaires</strong>, puis <strong>Exécuter quand même</strong>.</li>
+            <li>SmartScreen affiche « Windows a protégé votre ordinateur ». Cliquez sur :
+              <pre class="clicks"><code>Informations complémentaires &gt; Exécuter quand même</code></pre></li>
             <li>Si le runtime WebView2 manque (il est déjà présent sur Windows 11 et la plupart des Windows 10), l'installateur le télécharge, ce qui demande une connexion Internet.</li>
           </ol>
-        </div>
+        </article>
       </div>
     </div>
   </section>
 
   <section class="block" id="faq" aria-labelledby="faq-title">
     <div class="wrap">
+      <p class="eyebrow">FAQ</p>
       <h2 id="faq-title">Questions</h2>
       <div class="faq">
-        <details>
+        <details open>
           <summary>Mbox Viewer est-il gratuit&nbsp;?</summary>
           <p>Oui. Il est gratuit et open source, sous licence MIT. Pas de version payante, pas de compte, pas de publicité. Le code source est sur <a href="https://github.com/baptgb/mbox-viewer">GitHub</a>.</p>
         </details>
@@ -264,7 +344,7 @@
       <li><a href="https://github.com/baptgb/mbox-viewer/blob/main/LICENSE">Licence MIT</a></li>
       <li><a href="../" hreflang="en" lang="en">English version</a></li>
     </ul>
-    <p>Mbox Viewer, gratuit et open source.</p>
+    <p>Mbox Viewer <span data-version>0.3.1</span>, gratuit et open source.</p>
   </div>
 </footer>
 <script src="../main.js" defer></script>

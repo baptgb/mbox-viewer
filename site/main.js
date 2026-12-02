@@ -2,7 +2,6 @@
 (function () {
   var mac = document.getElementById("dl-mac");
   var win = document.getElementById("dl-win");
-  var version = document.getElementById("version");
   if (!mac || !win || !window.fetch) return;
 
   fetch("https://api.github.com/repos/baptgb/mbox-viewer/releases/latest", {
@@ -16,7 +15,8 @@
       });
       var v = String(rel.tag_name || "").replace(/^v/, "");
       if (!/^\d+(\.\d+)*/.test(v)) return;
-      if (version) version.textContent = v;
+      var spots = document.querySelectorAll("[data-version]");
+      for (var i = 0; i < spots.length; i++) spots[i].textContent = v;
       var ld = document.getElementById("ld-app");
       if (ld) {
         try {
