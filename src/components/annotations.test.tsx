@@ -460,6 +460,31 @@ describe("Sidebar: folders and tags", () => {
     expect(sidebarItem("folder", "Trips")).toHaveAttribute("aria-pressed", "true");
   });
 
+  it("tags and folders: plain click selects one item, Cmd/Ctrl/Shift+click combines (AND)", async () => {
+    await renderApp();
+    fireEvent.click(sidebarItem("tag", "Client Atlas"));
+    await waitFor(() => expect(useStore.getState().activeQuery).toBe('tag:"Client Atlas"'));
+    fireEvent.click(sidebarItem("folder", "Trips"), { metaKey: true });
+    await waitFor(() => expect(useStore.getState().activeQuery).toBe('tag:"Client Atlas" folder:"Trips"'));
+    expect(sidebarItem("tag", "Client Atlas")).toHaveAttribute("aria-pressed", "true");
+    expect(sidebarItem("folder", "Trips")).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(sidebarItem("tag", "To review"), { shiftKey: true });
+    await waitFor(() => expect(useStore.getState().activeQuery).toBe('tag:"Client Atlas" folder:"Trips" tag:"To review"'));
+    fireEvent.click(sidebarItem("tag", "Client Atlas"), { ctrlKey: true });
+    await waitFor(() => expect(useStore.getState().activeQuery).toBe('folder:"Trips" tag:"To review"'));
+    expect(sidebarItem("tag", "Client Atlas")).toHaveAttribute("aria-pressed", "false");
+    // plain click: only that folder, then a second plain click clears the query
+    fireEvent.click(sidebarItem("folder", "Trips"));
+    await waitFor(() => expect(useStore.getState().activeQuery).toBe('folder:"Trips"'));
+    expect(sidebarItem("tag", "To review")).toHaveAttribute("aria-pressed", "false");
+    fireEvent.click(sidebarItem("folder", "Trips"));
+    await waitFor(() => expect(useStore.getState().activeQuery).toBe(""));
+    expect(sidebarItem("folder", "Trips")).toHaveAttribute("aria-pressed", "false");
+    // keyboard with a modifier combines
+    fireEvent.keyDown(sidebarItem("tag", "To review"), { key: " ", metaKey: true });
+    await waitFor(() => expect(useStore.getState().activeQuery).toBe('tag:"To review"'));
+  });
+
   it("in-place tag creation (color grid) and duplicate error", async () => {
     await renderApp();
     fireEvent.click(screen.getByTestId("new-tag"));

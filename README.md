@@ -146,6 +146,8 @@ with their message counts.
   delete it (after confirmation; messages are not touched).
 - **Find**: clicking a tag or folder runs `tag:"Name"` / `folder:"Name"`, which combine with every
   other operator. Renaming a tag or folder updates the stored queries that mention it.
+- **Select or combine**: a click on a label, tag or folder shows only that item (click it again to
+  show everything); `⌘`/`Ctrl`+click or `Shift`+click combines several of them (AND).
 - **Names**: at most 60 characters, unique per mailbox (case insensitive), without quotation marks
   so they can be written as `tag:"…"`.
 

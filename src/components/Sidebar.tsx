@@ -4,7 +4,7 @@ import { getLocale, t, tn } from "../i18n";
 import { formatSize } from "../lib/format";
 import { labelHue, sidebarLabels, systemLabel, type SystemLabel } from "../lib/labels";
 import { indexNeedsRebuild, statusText } from "../lib/mailbox";
-import { addTermToQuery, labelTerm, splitTerms } from "../lib/query";
+import { labelTerm, queryHasTerm, selectTerm, sidebarSelectHandlers } from "../lib/query";
 import { useStore } from "../store";
 import {
   DraftIcon,
@@ -135,14 +135,12 @@ export function Sidebar() {
 
   const active = mailboxes.find((m) => m.id === activeId) ?? null;
   const labels = active?.status === "ready" ? sidebarLabels(active.labels) : [];
-  const terms = new Set(splitTerms(activeQuery));
   const menuMailbox = menu ? mailboxes.find((m) => m.id === menu.id) : undefined;
 
   const openMenu = (id: string, x: number, y: number) => setMenu({ id, x, y });
 
-  const applyLabel = (label: string) => {
-    const term = labelTerm(label);
-    const q = addTermToQuery(activeQuery, term);
+  const applyLabel = (label: string, combine: boolean) => {
+    const q = selectTerm(activeQuery, labelTerm(label), combine);
     addHistory(q);
     void runSearch(q);
   };
@@ -213,7 +211,7 @@ export function Sidebar() {
           <ul className="sb-list sb-labels">
             {labels.map(({ label, count }) => {
               const sys = systemLabel(label);
-              const selected = terms.has(labelTerm(label));
+              const selected = queryHasTerm(activeQuery, labelTerm(label));
               return (
                 <li key={label}>
                   <button
@@ -223,7 +221,7 @@ export function Sidebar() {
                     data-testid="sidebar-label"
                     data-label={label}
                     title={t("sidebar.labelFilter", { label })}
-                    onClick={() => applyLabel(label)}
+                    {...sidebarSelectHandlers((combine) => applyLabel(label, combine))}
                   >
                     <span className="lb-icon" aria-hidden="true">
                       {sys && SYSTEM_ICONS[sys] ? (

@@ -120,6 +120,49 @@ test.describe("Search", () => {
     await expect(invoices).toHaveAttribute("aria-pressed", "false");
   });
 
+  test("a plain label click replaces the query; clicking the active label clears it", async ({ page }) => {
+    await gotoApp(page);
+    const invoices = page.locator('[data-testid="sidebar-label"][data-label="Invoices"]');
+    const inbox = page.locator('[data-testid="sidebar-label"][data-label="Inbox"]');
+    await search(page, "atlas");
+    await invoices.click();
+    await expect(page.getByTestId("search-input")).toHaveValue("label:Invoices");
+    await expect(page.getByTestId("result-count")).toHaveText("5 results");
+
+    await inbox.click();
+    await expect(page.getByTestId("search-input")).toHaveValue("label:Inbox");
+    await expect(inbox).toHaveAttribute("aria-pressed", "true");
+    await expect(invoices).toHaveAttribute("aria-pressed", "false");
+
+    await inbox.click();
+    await expect(page.getByTestId("search-input")).toHaveValue("");
+    await expect(page.getByTestId("result-count")).toHaveText(`${TOTAL} messages`);
+    await expect(inbox).toHaveAttribute("aria-pressed", "false");
+  });
+
+  test("Cmd/Ctrl+click and Shift+click combine labels (AND) and toggle them", async ({ page }) => {
+    await gotoApp(page);
+    const invoices = page.locator('[data-testid="sidebar-label"][data-label="Invoices"]');
+    const inbox = page.locator('[data-testid="sidebar-label"][data-label="Inbox"]');
+    await invoices.click();
+    await expect(page.getByTestId("result-count")).toHaveText("5 results");
+
+    await inbox.click({ modifiers: ["ControlOrMeta"] });
+    await expect(page.getByTestId("search-input")).toHaveValue("label:Invoices label:Inbox");
+    await expect(invoices).toHaveAttribute("aria-pressed", "true");
+    await expect(inbox).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByTestId("result-count")).toHaveText(/results?$/);
+
+    await invoices.click({ modifiers: ["Shift"] });
+    await expect(page.getByTestId("search-input")).toHaveValue("label:Inbox");
+    await expect(invoices).toHaveAttribute("aria-pressed", "false");
+
+    // keyboard: Enter with the modifier held combines too
+    await invoices.focus();
+    await page.keyboard.press("ControlOrMeta+Enter");
+    await expect(page.getByTestId("search-input")).toHaveValue("label:Inbox label:Invoices");
+  });
+
   test("the Clear search button restores the full list", async ({ page }) => {
     await gotoApp(page);
     await search(page, '"soccer game"');

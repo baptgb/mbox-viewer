@@ -115,6 +115,7 @@ export function HelpDialog() {
             </tbody>
           </table>
           <p className="help-dates">{t("help.dates")}</p>
+          <p className="help-dates" data-testid="help-sidebar">{t("help.sidebar", { mod })}</p>
           <h3>{t("help.shortcuts")}</h3>
           <dl className="help-keys">
             <dt>

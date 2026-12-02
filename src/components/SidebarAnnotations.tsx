@@ -5,9 +5,9 @@ import { useEffect, useRef, useState, type FocusEvent, type FormEvent, type Mous
 import type { FolderInfo, TagInfo } from "../api";
 import { dropTargetProps, useDnd } from "../dnd";
 import { getLocale, t } from "../i18n";
-import { activeFolderId, folderTerm, nameKey, nextTagColor, sortByName, tagColor, tagTerm } from "../lib/annotations";
+import { folderTerm, nextTagColor, sortByName, tagColor, tagTerm } from "../lib/annotations";
 import { errorMessage } from "../lib/errors";
-import { splitTerms } from "../lib/query";
+import { queryHasTerm, selectTerm, sidebarSelectHandlers } from "../lib/query";
 import { useStore } from "../store";
 import { ColorGrid, colorName } from "./ColorGrid";
 import { ContextMenu, type MenuEntry } from "./ContextMenu";
@@ -118,7 +118,7 @@ function useDropState(kind: Kind, id: string) {
   });
 }
 
-function FolderRow({ folder, selected, onMenu, onOpen }: { folder: FolderInfo; selected: boolean; onMenu(e: MouseEvent, anchor?: boolean): void; onOpen(): void }) {
+function FolderRow({ folder, selected, onMenu, onSelect }: { folder: FolderInfo; selected: boolean; onMenu(e: MouseEvent, anchor?: boolean): void; onSelect(combine: boolean): void }) {
   const drop = useDropState("folder", folder.id);
   return (
     <li className={`an-row${drop}`} {...dropTargetProps({ kind: "folder", id: folder.id })}>
@@ -129,7 +129,7 @@ function FolderRow({ folder, selected, onMenu, onOpen }: { folder: FolderInfo; s
         title={t("sidebar.folderFilter", { name: folder.name })}
         data-testid="sidebar-folder"
         data-name={folder.name}
-        onClick={onOpen}
+        {...sidebarSelectHandlers(onSelect)}
         onContextMenu={(e) => onMenu(e)}
       >
         <span className="an-icon" aria-hidden="true">
@@ -152,7 +152,7 @@ function FolderRow({ folder, selected, onMenu, onOpen }: { folder: FolderInfo; s
   );
 }
 
-function TagRow({ tag, selected, onMenu, onOpen }: { tag: TagInfo; selected: boolean; onMenu(e: MouseEvent, anchor?: boolean): void; onOpen(): void }) {
+function TagRow({ tag, selected, onMenu, onSelect }: { tag: TagInfo; selected: boolean; onMenu(e: MouseEvent, anchor?: boolean): void; onSelect(combine: boolean): void }) {
   const drop = useDropState("tag", tag.id);
   return (
     <li className={`an-row${drop}`} {...dropTargetProps({ kind: "tag", id: tag.id })}>
@@ -163,7 +163,7 @@ function TagRow({ tag, selected, onMenu, onOpen }: { tag: TagInfo; selected: boo
         title={t("sidebar.tagFilter", { name: tag.name })}
         data-testid="sidebar-tag"
         data-name={tag.name}
-        onClick={onOpen}
+        {...sidebarSelectHandlers(onSelect)}
         onContextMenu={(e) => onMenu(e)}
       >
         <span className="an-icon" aria-hidden="true">
@@ -199,13 +199,12 @@ export function SidebarAnnotations() {
   const locale = getLocale();
   const folders = sortByName(annotations.folders, locale);
   const tags = sortByName(annotations.tags, locale);
-  const currentFolder = activeFolderId(activeQuery, annotations);
-  const terms = new Set(splitTerms(activeQuery).map((x) => x.toLowerCase()));
 
   const open = (q: string) => {
     addHistory(q);
     void runSearch(q);
   };
+  const select = (term: string, combine: boolean) => open(selectTerm(activeQuery, term, combine));
 
   const openMenu = (kind: Kind, id: string) => (e: MouseEvent, anchor = false) => {
     e.preventDefault();
@@ -327,8 +326,8 @@ export function SidebarAnnotations() {
               <FolderRow
                 key={folder.id}
                 folder={folder}
-                selected={currentFolder === folder.id}
-                onOpen={() => open(folderTerm(folder.name))}
+                selected={queryHasTerm(activeQuery, folderTerm(folder.name))}
+                onSelect={(combine) => select(folderTerm(folder.name), combine)}
                 onMenu={openMenu("folder", folder.id)}
               />
             ),
@@ -384,8 +383,8 @@ export function SidebarAnnotations() {
               <TagRow
                 key={tag.id}
                 tag={tag}
-                selected={terms.has(tagTerm(tag.name).toLowerCase()) || [...terms].some((x) => x === `tag:${nameKey(tag.name)}`)}
-                onOpen={() => open(tagTerm(tag.name))}
+                selected={queryHasTerm(activeQuery, tagTerm(tag.name))}
+                onSelect={(combine) => select(tagTerm(tag.name), combine)}
                 onMenu={openMenu("tag", tag.id)}
               />
             ),

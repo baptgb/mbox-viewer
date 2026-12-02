@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.3.1 (2026-12-02)
+
+### Fixes
+
+- **Sidebar selection**: clicking a label, a tag or a folder no longer accumulates terms in the
+  search query (which filtered with an AND). A plain click now shows only that item (the query
+  becomes `label:"Inbox"`, `tag:"Client Atlas"` or `folder:"Trips"`), and clicking the item that
+  is already the whole query clears it. `⌘`/`Ctrl`+click or `Shift`+click (or `Enter`/`Space`
+  with the modifier held) toggles the item in the current query and keeps the rest, to combine
+  several items (AND). Labels, tags and folders behave identically, and every item present in
+  the query is shown as pressed. The help dialog and the README describe the new behaviour.
+
 ## 0.3.0 (2026-12-02)
 
 ### New

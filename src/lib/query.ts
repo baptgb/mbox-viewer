@@ -23,6 +23,57 @@ export function addTermToQuery(query: string, term: string): string {
   return q ? `${q} ${term}` : term;
 }
 
+/** Comparison key of a term: quotes and case ignored (the index folds case). */
+function termKey(term: string): string {
+  return term.replace(/"/g, "").toLowerCase();
+}
+
+/** True if the query contains `term` (quotes and case ignored). */
+export function queryHasTerm(query: string, term: string): boolean {
+  const key = termKey(term);
+  return splitTerms(query).some((x) => termKey(x) === key);
+}
+
+/**
+ * Sidebar selection of a label, tag or folder term. Plain click (`combine` false): the query
+ * becomes exactly `term`, or empty if `term` already was the whole query. Combine click
+ * (Cmd/Ctrl/Shift): toggles `term` in the query and keeps the rest (implicit AND).
+ */
+export function selectTerm(query: string, term: string, combine: boolean): string {
+  const terms = splitTerms(query.trim());
+  const key = termKey(term);
+  if (!combine) return terms.length === 1 && termKey(terms[0] ?? "") === key ? "" : term;
+  if (terms.some((x) => termKey(x) === key)) return terms.filter((x) => termKey(x) !== key).join(" ");
+  return addTermToQuery(query, term);
+}
+
+interface ModifierState {
+  metaKey: boolean;
+  ctrlKey: boolean;
+  shiftKey: boolean;
+}
+
+/** Cmd (macOS), Ctrl (Windows) or Shift held: the click combines instead of selecting. */
+export function isCombineEvent(e: ModifierState): boolean {
+  return e.metaKey || e.ctrlKey || e.shiftKey;
+}
+
+/**
+ * Click and keyboard handlers of a sidebar item. Enter/Space without modifier fall back to the
+ * native button click (plain selection); with a modifier they combine.
+ */
+export function sidebarSelectHandlers(onSelect: (combine: boolean) => void) {
+  return {
+    onClick: (e: ModifierState) => onSelect(isCombineEvent(e)),
+    onKeyDown: (e: ModifierState & { key: string; preventDefault(): void }) => {
+      if ((e.key === "Enter" || e.key === " ") && isCombineEvent(e)) {
+        e.preventDefault();
+        onSelect(true);
+      }
+    },
+  };
+}
+
 export type SizeOp = "larger" | "smaller";
 export type SizeUnit = "M" | "K" | "";
 

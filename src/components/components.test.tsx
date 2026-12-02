@@ -594,11 +594,58 @@ describe("App", () => {
     expect(search).not.toHaveBeenCalled();
   });
 
-  it("clicking a label adds it to the query", async () => {
+  it("clicking a label selects only that label; clicking it again clears the query", async () => {
     render(<App />);
-    const button = await screen.findByRole("button", { name: /Category Promotions/ });
-    fireEvent.click(button);
+    const promotions = await screen.findByRole("button", { name: /Category Promotions/ });
+    const invoices = screen.getByRole("button", { name: /Invoices/ });
+    fireEvent.click(promotions);
     await waitFor(() => expect(useStore.getState().activeQuery).toBe('label:"Category Promotions"'));
     await waitFor(() => expect(screen.getByTestId("result-count")).toHaveTextContent("2 results"));
+    expect(promotions).toHaveAttribute("aria-pressed", "true");
+    // a plain click on another label replaces the query (no accumulation)
+    fireEvent.click(invoices);
+    await waitFor(() => expect(useStore.getState().activeQuery).toBe("label:Invoices"));
+    expect(promotions).toHaveAttribute("aria-pressed", "false");
+    expect(invoices).toHaveAttribute("aria-pressed", "true");
+    // free text is replaced too
+    act(() => void useStore.getState().runSearch("invoice from:liam"));
+    await waitFor(() => expect(invoices).toHaveAttribute("aria-pressed", "false"));
+    fireEvent.click(invoices);
+    await waitFor(() => expect(useStore.getState().activeQuery).toBe("label:Invoices"));
+    // plain click on the label that is the whole query: deselected, full list
+    fireEvent.click(invoices);
+    await waitFor(() => expect(useStore.getState().activeQuery).toBe(""));
+    expect(invoices).toHaveAttribute("aria-pressed", "false");
+    await waitFor(() => expect(screen.getByTestId("result-count")).toHaveTextContent("45 messages"));
+  });
+
+  it("Cmd/Ctrl/Shift+click (or Enter with the modifier) combines labels by toggling them", async () => {
+    render(<App />);
+    const promotions = await screen.findByRole("button", { name: /Category Promotions/ });
+    const invoices = screen.getByRole("button", { name: /Invoices/ });
+    fireEvent.click(promotions);
+    await waitFor(() => expect(useStore.getState().activeQuery).toBe('label:"Category Promotions"'));
+    fireEvent.click(invoices, { metaKey: true });
+    await waitFor(() => expect(useStore.getState().activeQuery).toBe('label:"Category Promotions" label:Invoices'));
+    expect(promotions).toHaveAttribute("aria-pressed", "true");
+    expect(invoices).toHaveAttribute("aria-pressed", "true");
+    // combine click on a present label removes only that label
+    fireEvent.click(promotions, { ctrlKey: true });
+    await waitFor(() => expect(useStore.getState().activeQuery).toBe("label:Invoices"));
+    expect(promotions).toHaveAttribute("aria-pressed", "false");
+    fireEvent.click(promotions, { shiftKey: true });
+    await waitFor(() => expect(useStore.getState().activeQuery).toBe('label:Invoices label:"Category Promotions"'));
+    // keyboard: Enter with a modifier combines (removes here)
+    fireEvent.keyDown(invoices, { key: "Enter", ctrlKey: true });
+    await waitFor(() => expect(useStore.getState().activeQuery).toBe('label:"Category Promotions"'));
+    // Enter without modifier is left to the native button click (plain selection)
+    const plain = fireEvent.keyDown(invoices, { key: "Enter" });
+    expect(plain).toBe(true);
+    expect(useStore.getState().activeQuery).toBe('label:"Category Promotions"');
+    // combine keeps free text
+    act(() => void useStore.getState().runSearch("invoice"));
+    await waitFor(() => expect(promotions).toHaveAttribute("aria-pressed", "false"));
+    fireEvent.click(invoices, { metaKey: true });
+    await waitFor(() => expect(useStore.getState().activeQuery).toBe("invoice label:Invoices"));
   });
 });

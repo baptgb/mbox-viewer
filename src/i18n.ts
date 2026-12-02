@@ -307,6 +307,8 @@ const en = {
   "help.sc.tags": "Tag the selection",
   "help.sc.menu": "Context menu of the selection (or the Menu key)",
   "help.click": "click",
+  "help.sidebar":
+    "Sidebar: a click shows a single label, tag or folder (click it again to show everything); {mod}+click or Shift+click combines several (all required, AND).",
   "error.annotationsChanged": "The mailbox changed during the operation: try again.",
   "error.name_empty": "The name cannot be empty",
   "error.name_too_long": "The name cannot exceed {max} characters",
@@ -659,6 +661,8 @@ const fr: Record<MessageKey, string> = {
   "help.sc.tags": "Appliquer des tags à la sélection",
   "help.sc.menu": "Menu contextuel de la sélection (ou touche Menu)",
   "help.click": "clic",
+  "help.sidebar":
+    "Barre latérale : un clic affiche un seul libellé, tag ou dossier (un second clic affiche tout) ; {mod}+clic ou Maj+clic en combine plusieurs (tous requis, ET).",
   "error.annotationsChanged": "La boîte mail a changé pendant l'opération : réessayez.",
   "error.name_empty": "Le nom ne peut pas être vide",
   "error.name_too_long": "Le nom ne doit pas dépasser {max} caractères",
