@@ -3,9 +3,13 @@
 [![Platform: macOS | Windows](https://img.shields.io/badge/platform-macOS%20%7C%20Windows-blue)](#works-on)
 [![Latest release](https://img.shields.io/github/v/release/baptgb/mbox-viewer?include_prereleases)](https://github.com/baptgb/mbox-viewer/releases)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
+[![MCP server built in](https://img.shields.io/badge/MCP%20server-built%20in-8b5cf6)](#use-it-from-an-ai-agent-mcp)
 
 **Mbox Viewer does one thing well, and only one: open, search and sort an mbox file.**
 Everything else is out of scope on purpose: no sending, no accounts, no sync, no cloud.
+
+It is also the mbox tool built for AI agents. A local MCP server lets Claude Desktop, Claude Code
+or any MCP client search and read the mailboxes you choose, and nothing leaves your computer.
 
 A desktop app for macOS and Windows. It indexes `.mbox` archives on your computer (including
 multi-GB Gmail Takeout exports) and gives you instant, Gmail-style search over them. The `.mbox`
