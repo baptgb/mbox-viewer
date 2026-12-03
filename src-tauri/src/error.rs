@@ -97,7 +97,16 @@ impl Serialize for AppError {
 
 impl From<tantivy::TantivyError> for AppError {
     fn from(e: tantivy::TantivyError) -> Self {
-        AppError::Index(e.to_string())
+        match &e {
+            // A full disk stays recognisable (`StorageFull`, v0.8).
+            tantivy::TantivyError::IoError(io) if io.kind() == std::io::ErrorKind::StorageFull => {
+                AppError::Io(std::io::Error::new(
+                    std::io::ErrorKind::StorageFull,
+                    e.to_string(),
+                ))
+            }
+            _ => AppError::Index(e.to_string()),
+        }
     }
 }
 
@@ -112,6 +121,19 @@ pub type Result<T> = std::result::Result<T, AppError>;
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_full_disk_in_the_index_stays_a_storage_full_error() {
+        let full = tantivy::TantivyError::IoError(std::sync::Arc::new(std::io::Error::from(
+            std::io::ErrorKind::StorageFull,
+        )));
+        assert!(matches!(
+            AppError::from(full),
+            AppError::Io(e) if e.kind() == std::io::ErrorKind::StorageFull
+        ));
+        let other = tantivy::TantivyError::IoError(std::sync::Arc::new(std::io::Error::other("x")));
+        assert!(matches!(AppError::from(other), AppError::Index(_)));
+    }
     use serde_json::json;
 
     #[test]

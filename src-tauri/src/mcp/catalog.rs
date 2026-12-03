@@ -92,9 +92,13 @@ impl Registry {
     }
 }
 
-/// Display name of a registered mailbox (file name without extension, folder name).
+/// Display name of a registered mailbox (file name without extension, folder name; the name
+/// recorded for an `archive_zip` source).
 pub fn name_of(meta: &MailboxMeta) -> String {
-    display_name(Path::new(&meta.path), meta.kind)
+    match &meta.archive {
+        Some(archive) => archive.name.clone(),
+        None => display_name(Path::new(&meta.path), meta.kind),
+    }
 }
 
 pub fn index_dir(data_dir: &Path, id: &str) -> PathBuf {
@@ -111,9 +115,20 @@ fn staging_dir(data_dir: &Path, id: &str) -> PathBuf {
 /// not found), `stale` (file modified since indexing, or outdated index) or `error`.
 pub fn status_of(data_dir: &Path, meta: &MailboxMeta) -> &'static str {
     let source = Path::new(&meta.path);
-    if meta.kind == MailboxKind::Folder {
+    if meta.kind.is_folder() {
         if !source.is_dir() {
             return "missing";
+        }
+    } else if let Some(archive) = meta
+        .archive
+        .as_ref()
+        .filter(|_| meta.kind == MailboxKind::ArchiveZip)
+    {
+        let Ok(signature) = crate::import::archive::parts_signature(&archive.parts) else {
+            return "missing";
+        };
+        if signature != meta.source_signature() {
+            return "stale";
         }
     } else {
         let Ok(signature) = file_signature(source) else {

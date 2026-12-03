@@ -2,15 +2,15 @@
   "baseUrl": "https://baptgb.github.io/mbox-viewer/",
   "repo": "https://github.com/baptgb/mbox-viewer",
   "editBase": "https://github.com/baptgb/mbox-viewer/blob/main/",
-  "homeUpdated": "2026-12-02",
+  "homeUpdated": "2026-12-03",
   "defaultImage": "screenshots/main.png",
   "defaultImageAlt": {
     "en": "Mbox Viewer showing an inbox with a message open",
     "fr": "Mbox Viewer affichant une boîte de réception avec un message ouvert"
   },
   "llms": {
-    "summary": "Mbox Viewer is a free, open source desktop app for macOS, Windows and Linux that opens, searches and sorts mbox files on your computer. It also imports .eml files, Apple Mail .emlx files and folders of them into an mbox copy. Search covers the text of PDF, Office, OpenDocument, RTF, text and HTML attachments, and a facets panel counts the senders, months and labels of a search. Dynamic folders keep a saved search up to date, and a folder or a selection of messages can be exported to one .mbox file or a zip of .eml files. It never modifies your mail files and sends nothing over the Internet. Its local MCP server gives AI agents 18 tools, including attachment text, statistics, similar messages, search across mailboxes and export to .mbox or .eml files.",
-    "details": "The documentation below covers installation, opening archives from Gmail Takeout, Thunderbird and Apple Mail, opening .eml files and folders, the search operators, search inside attachments, statistics and facets, tags, static and dynamic virtual folders, the export of messages, the reading pane and similar messages, the MCP server for AI agents, the command line, settings and troubleshooting. Each page ends with a list of frequently asked questions. A French version of every page lives under /fr/docs/."
+    "summary": "Mbox Viewer is a free, open source desktop app for macOS, Windows and Linux that opens, searches and sorts mbox files on your computer. It also opens Google Takeout .zip archives, split exports included, .mbox.gz files and Maildir folders, and imports .eml files, Apple Mail .emlx files and folders of them into an mbox copy. Search covers the text of PDF, Office, OpenDocument, RTF, text and HTML attachments, and a facets panel counts the senders, months and labels of a search. Dynamic folders keep a saved search up to date, and a folder or a selection of messages can be exported to one .mbox file or a zip of .eml files. It never modifies your mail files and sends nothing over the Internet. Its local MCP server gives AI agents 18 tools, including attachment text, statistics, similar messages, search across mailboxes and export to .mbox or .eml files.",
+    "details": "The documentation below covers installation, export guides for Gmail, Thunderbird, Apple Mail, Outlook, Outlook.com, iCloud Mail, Proton Mail, Fastmail, Yahoo Mail, Microsoft 365, Exchange and Zimbra, opening .eml files, folders and Maildir, the search operators, search inside attachments, statistics and facets, tags, static and dynamic virtual folders, the export of messages, the reading pane and similar messages, the MCP server for AI agents, the command line, settings and troubleshooting. Each page ends with a list of frequently asked questions. A French version of every page lives under /fr/docs/."
   },
   "strings": {
     "en": {

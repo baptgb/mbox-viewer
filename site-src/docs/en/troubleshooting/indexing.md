@@ -113,7 +113,7 @@ want to index the file.
 
 An `.eml` file, an `.emlx` file or a folder of them is first imported into
 `imports/<mailbox id>.mbox` in the data folder, and that copy is then indexed. The import follows
-the rules of [Open .eml files and folders](/docs/getting-started/open-eml-files-and-folders).
+the rules of [Open .eml files, folders and Maildir](/docs/getting-started/open-eml-files-and-folders).
 
 | Symptom | Cause | What to do |
 |---|---|---|

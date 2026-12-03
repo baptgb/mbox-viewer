@@ -3,14 +3,14 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
   <url>
     <loc>https://baptgb.github.io/mbox-viewer/</loc>
-    <lastmod>2026-12-02</lastmod>
+    <lastmod>2026-12-03</lastmod>
     <xhtml:link rel="alternate" hreflang="en" href="https://baptgb.github.io/mbox-viewer/"/>
     <xhtml:link rel="alternate" hreflang="fr" href="https://baptgb.github.io/mbox-viewer/fr/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://baptgb.github.io/mbox-viewer/"/>
   </url>
   <url>
     <loc>https://baptgb.github.io/mbox-viewer/fr/</loc>
-    <lastmod>2026-12-02</lastmod>
+    <lastmod>2026-12-03</lastmod>
     <xhtml:link rel="alternate" hreflang="en" href="https://baptgb.github.io/mbox-viewer/"/>
     <xhtml:link rel="alternate" hreflang="fr" href="https://baptgb.github.io/mbox-viewer/fr/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://baptgb.github.io/mbox-viewer/"/>
@@ -52,42 +52,98 @@
   </url>
   <url>
     <loc>https://baptgb.github.io/mbox-viewer/docs/getting-started/open-your-first-mbox.html</loc>
-    <lastmod>2026-12-02</lastmod>
+    <lastmod>2026-12-03</lastmod>
     <xhtml:link rel="alternate" hreflang="en" href="https://baptgb.github.io/mbox-viewer/docs/getting-started/open-your-first-mbox.html"/>
     <xhtml:link rel="alternate" hreflang="fr" href="https://baptgb.github.io/mbox-viewer/fr/docs/getting-started/open-your-first-mbox.html"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://baptgb.github.io/mbox-viewer/docs/getting-started/open-your-first-mbox.html"/>
   </url>
   <url>
+    <loc>https://baptgb.github.io/mbox-viewer/docs/getting-started/choose-your-export-path.html</loc>
+    <lastmod>2026-12-03</lastmod>
+    <xhtml:link rel="alternate" hreflang="en" href="https://baptgb.github.io/mbox-viewer/docs/getting-started/choose-your-export-path.html"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://baptgb.github.io/mbox-viewer/fr/docs/getting-started/choose-your-export-path.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://baptgb.github.io/mbox-viewer/docs/getting-started/choose-your-export-path.html"/>
+  </url>
+  <url>
     <loc>https://baptgb.github.io/mbox-viewer/docs/getting-started/export-from-gmail.html</loc>
-    <lastmod>2026-12-02</lastmod>
+    <lastmod>2026-12-03</lastmod>
     <xhtml:link rel="alternate" hreflang="en" href="https://baptgb.github.io/mbox-viewer/docs/getting-started/export-from-gmail.html"/>
     <xhtml:link rel="alternate" hreflang="fr" href="https://baptgb.github.io/mbox-viewer/fr/docs/getting-started/export-from-gmail.html"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://baptgb.github.io/mbox-viewer/docs/getting-started/export-from-gmail.html"/>
   </url>
   <url>
     <loc>https://baptgb.github.io/mbox-viewer/docs/getting-started/export-from-thunderbird.html</loc>
-    <lastmod>2026-12-02</lastmod>
+    <lastmod>2026-12-03</lastmod>
     <xhtml:link rel="alternate" hreflang="en" href="https://baptgb.github.io/mbox-viewer/docs/getting-started/export-from-thunderbird.html"/>
     <xhtml:link rel="alternate" hreflang="fr" href="https://baptgb.github.io/mbox-viewer/fr/docs/getting-started/export-from-thunderbird.html"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://baptgb.github.io/mbox-viewer/docs/getting-started/export-from-thunderbird.html"/>
   </url>
   <url>
     <loc>https://baptgb.github.io/mbox-viewer/docs/getting-started/export-from-apple-mail.html</loc>
-    <lastmod>2026-12-02</lastmod>
+    <lastmod>2026-12-03</lastmod>
     <xhtml:link rel="alternate" hreflang="en" href="https://baptgb.github.io/mbox-viewer/docs/getting-started/export-from-apple-mail.html"/>
     <xhtml:link rel="alternate" hreflang="fr" href="https://baptgb.github.io/mbox-viewer/fr/docs/getting-started/export-from-apple-mail.html"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://baptgb.github.io/mbox-viewer/docs/getting-started/export-from-apple-mail.html"/>
   </url>
   <url>
+    <loc>https://baptgb.github.io/mbox-viewer/docs/getting-started/export-from-outlook.html</loc>
+    <lastmod>2026-12-03</lastmod>
+    <xhtml:link rel="alternate" hreflang="en" href="https://baptgb.github.io/mbox-viewer/docs/getting-started/export-from-outlook.html"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://baptgb.github.io/mbox-viewer/fr/docs/getting-started/export-from-outlook.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://baptgb.github.io/mbox-viewer/docs/getting-started/export-from-outlook.html"/>
+  </url>
+  <url>
+    <loc>https://baptgb.github.io/mbox-viewer/docs/getting-started/export-from-outlook-com.html</loc>
+    <lastmod>2026-12-03</lastmod>
+    <xhtml:link rel="alternate" hreflang="en" href="https://baptgb.github.io/mbox-viewer/docs/getting-started/export-from-outlook-com.html"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://baptgb.github.io/mbox-viewer/fr/docs/getting-started/export-from-outlook-com.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://baptgb.github.io/mbox-viewer/docs/getting-started/export-from-outlook-com.html"/>
+  </url>
+  <url>
+    <loc>https://baptgb.github.io/mbox-viewer/docs/getting-started/export-from-icloud-mail.html</loc>
+    <lastmod>2026-12-03</lastmod>
+    <xhtml:link rel="alternate" hreflang="en" href="https://baptgb.github.io/mbox-viewer/docs/getting-started/export-from-icloud-mail.html"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://baptgb.github.io/mbox-viewer/fr/docs/getting-started/export-from-icloud-mail.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://baptgb.github.io/mbox-viewer/docs/getting-started/export-from-icloud-mail.html"/>
+  </url>
+  <url>
+    <loc>https://baptgb.github.io/mbox-viewer/docs/getting-started/export-from-proton-mail.html</loc>
+    <lastmod>2026-12-03</lastmod>
+    <xhtml:link rel="alternate" hreflang="en" href="https://baptgb.github.io/mbox-viewer/docs/getting-started/export-from-proton-mail.html"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://baptgb.github.io/mbox-viewer/fr/docs/getting-started/export-from-proton-mail.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://baptgb.github.io/mbox-viewer/docs/getting-started/export-from-proton-mail.html"/>
+  </url>
+  <url>
+    <loc>https://baptgb.github.io/mbox-viewer/docs/getting-started/export-from-fastmail.html</loc>
+    <lastmod>2026-12-03</lastmod>
+    <xhtml:link rel="alternate" hreflang="en" href="https://baptgb.github.io/mbox-viewer/docs/getting-started/export-from-fastmail.html"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://baptgb.github.io/mbox-viewer/fr/docs/getting-started/export-from-fastmail.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://baptgb.github.io/mbox-viewer/docs/getting-started/export-from-fastmail.html"/>
+  </url>
+  <url>
+    <loc>https://baptgb.github.io/mbox-viewer/docs/getting-started/export-from-yahoo-mail.html</loc>
+    <lastmod>2026-12-03</lastmod>
+    <xhtml:link rel="alternate" hreflang="en" href="https://baptgb.github.io/mbox-viewer/docs/getting-started/export-from-yahoo-mail.html"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://baptgb.github.io/mbox-viewer/fr/docs/getting-started/export-from-yahoo-mail.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://baptgb.github.io/mbox-viewer/docs/getting-started/export-from-yahoo-mail.html"/>
+  </url>
+  <url>
+    <loc>https://baptgb.github.io/mbox-viewer/docs/getting-started/export-from-exchange-or-zimbra.html</loc>
+    <lastmod>2026-12-03</lastmod>
+    <xhtml:link rel="alternate" hreflang="en" href="https://baptgb.github.io/mbox-viewer/docs/getting-started/export-from-exchange-or-zimbra.html"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://baptgb.github.io/mbox-viewer/fr/docs/getting-started/export-from-exchange-or-zimbra.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://baptgb.github.io/mbox-viewer/docs/getting-started/export-from-exchange-or-zimbra.html"/>
+  </url>
+  <url>
     <loc>https://baptgb.github.io/mbox-viewer/docs/getting-started/open-eml-files-and-folders.html</loc>
-    <lastmod>2026-12-02</lastmod>
+    <lastmod>2026-12-03</lastmod>
     <xhtml:link rel="alternate" hreflang="en" href="https://baptgb.github.io/mbox-viewer/docs/getting-started/open-eml-files-and-folders.html"/>
     <xhtml:link rel="alternate" hreflang="fr" href="https://baptgb.github.io/mbox-viewer/fr/docs/getting-started/open-eml-files-and-folders.html"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://baptgb.github.io/mbox-viewer/docs/getting-started/open-eml-files-and-folders.html"/>
   </url>
   <url>
     <loc>https://baptgb.github.io/mbox-viewer/docs/getting-started/where-your-data-lives.html</loc>
-    <lastmod>2026-12-02</lastmod>
+    <lastmod>2026-12-03</lastmod>
     <xhtml:link rel="alternate" hreflang="en" href="https://baptgb.github.io/mbox-viewer/docs/getting-started/where-your-data-lives.html"/>
     <xhtml:link rel="alternate" hreflang="fr" href="https://baptgb.github.io/mbox-viewer/fr/docs/getting-started/where-your-data-lives.html"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://baptgb.github.io/mbox-viewer/docs/getting-started/where-your-data-lives.html"/>
@@ -374,42 +430,98 @@
   </url>
   <url>
     <loc>https://baptgb.github.io/mbox-viewer/fr/docs/getting-started/open-your-first-mbox.html</loc>
-    <lastmod>2026-12-02</lastmod>
+    <lastmod>2026-12-03</lastmod>
     <xhtml:link rel="alternate" hreflang="en" href="https://baptgb.github.io/mbox-viewer/docs/getting-started/open-your-first-mbox.html"/>
     <xhtml:link rel="alternate" hreflang="fr" href="https://baptgb.github.io/mbox-viewer/fr/docs/getting-started/open-your-first-mbox.html"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://baptgb.github.io/mbox-viewer/docs/getting-started/open-your-first-mbox.html"/>
   </url>
   <url>
+    <loc>https://baptgb.github.io/mbox-viewer/fr/docs/getting-started/choose-your-export-path.html</loc>
+    <lastmod>2026-12-03</lastmod>
+    <xhtml:link rel="alternate" hreflang="en" href="https://baptgb.github.io/mbox-viewer/docs/getting-started/choose-your-export-path.html"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://baptgb.github.io/mbox-viewer/fr/docs/getting-started/choose-your-export-path.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://baptgb.github.io/mbox-viewer/docs/getting-started/choose-your-export-path.html"/>
+  </url>
+  <url>
     <loc>https://baptgb.github.io/mbox-viewer/fr/docs/getting-started/export-from-gmail.html</loc>
-    <lastmod>2026-12-02</lastmod>
+    <lastmod>2026-12-03</lastmod>
     <xhtml:link rel="alternate" hreflang="en" href="https://baptgb.github.io/mbox-viewer/docs/getting-started/export-from-gmail.html"/>
     <xhtml:link rel="alternate" hreflang="fr" href="https://baptgb.github.io/mbox-viewer/fr/docs/getting-started/export-from-gmail.html"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://baptgb.github.io/mbox-viewer/docs/getting-started/export-from-gmail.html"/>
   </url>
   <url>
     <loc>https://baptgb.github.io/mbox-viewer/fr/docs/getting-started/export-from-thunderbird.html</loc>
-    <lastmod>2026-12-02</lastmod>
+    <lastmod>2026-12-03</lastmod>
     <xhtml:link rel="alternate" hreflang="en" href="https://baptgb.github.io/mbox-viewer/docs/getting-started/export-from-thunderbird.html"/>
     <xhtml:link rel="alternate" hreflang="fr" href="https://baptgb.github.io/mbox-viewer/fr/docs/getting-started/export-from-thunderbird.html"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://baptgb.github.io/mbox-viewer/docs/getting-started/export-from-thunderbird.html"/>
   </url>
   <url>
     <loc>https://baptgb.github.io/mbox-viewer/fr/docs/getting-started/export-from-apple-mail.html</loc>
-    <lastmod>2026-12-02</lastmod>
+    <lastmod>2026-12-03</lastmod>
     <xhtml:link rel="alternate" hreflang="en" href="https://baptgb.github.io/mbox-viewer/docs/getting-started/export-from-apple-mail.html"/>
     <xhtml:link rel="alternate" hreflang="fr" href="https://baptgb.github.io/mbox-viewer/fr/docs/getting-started/export-from-apple-mail.html"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://baptgb.github.io/mbox-viewer/docs/getting-started/export-from-apple-mail.html"/>
   </url>
   <url>
+    <loc>https://baptgb.github.io/mbox-viewer/fr/docs/getting-started/export-from-outlook.html</loc>
+    <lastmod>2026-12-03</lastmod>
+    <xhtml:link rel="alternate" hreflang="en" href="https://baptgb.github.io/mbox-viewer/docs/getting-started/export-from-outlook.html"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://baptgb.github.io/mbox-viewer/fr/docs/getting-started/export-from-outlook.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://baptgb.github.io/mbox-viewer/docs/getting-started/export-from-outlook.html"/>
+  </url>
+  <url>
+    <loc>https://baptgb.github.io/mbox-viewer/fr/docs/getting-started/export-from-outlook-com.html</loc>
+    <lastmod>2026-12-03</lastmod>
+    <xhtml:link rel="alternate" hreflang="en" href="https://baptgb.github.io/mbox-viewer/docs/getting-started/export-from-outlook-com.html"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://baptgb.github.io/mbox-viewer/fr/docs/getting-started/export-from-outlook-com.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://baptgb.github.io/mbox-viewer/docs/getting-started/export-from-outlook-com.html"/>
+  </url>
+  <url>
+    <loc>https://baptgb.github.io/mbox-viewer/fr/docs/getting-started/export-from-icloud-mail.html</loc>
+    <lastmod>2026-12-03</lastmod>
+    <xhtml:link rel="alternate" hreflang="en" href="https://baptgb.github.io/mbox-viewer/docs/getting-started/export-from-icloud-mail.html"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://baptgb.github.io/mbox-viewer/fr/docs/getting-started/export-from-icloud-mail.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://baptgb.github.io/mbox-viewer/docs/getting-started/export-from-icloud-mail.html"/>
+  </url>
+  <url>
+    <loc>https://baptgb.github.io/mbox-viewer/fr/docs/getting-started/export-from-proton-mail.html</loc>
+    <lastmod>2026-12-03</lastmod>
+    <xhtml:link rel="alternate" hreflang="en" href="https://baptgb.github.io/mbox-viewer/docs/getting-started/export-from-proton-mail.html"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://baptgb.github.io/mbox-viewer/fr/docs/getting-started/export-from-proton-mail.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://baptgb.github.io/mbox-viewer/docs/getting-started/export-from-proton-mail.html"/>
+  </url>
+  <url>
+    <loc>https://baptgb.github.io/mbox-viewer/fr/docs/getting-started/export-from-fastmail.html</loc>
+    <lastmod>2026-12-03</lastmod>
+    <xhtml:link rel="alternate" hreflang="en" href="https://baptgb.github.io/mbox-viewer/docs/getting-started/export-from-fastmail.html"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://baptgb.github.io/mbox-viewer/fr/docs/getting-started/export-from-fastmail.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://baptgb.github.io/mbox-viewer/docs/getting-started/export-from-fastmail.html"/>
+  </url>
+  <url>
+    <loc>https://baptgb.github.io/mbox-viewer/fr/docs/getting-started/export-from-yahoo-mail.html</loc>
+    <lastmod>2026-12-03</lastmod>
+    <xhtml:link rel="alternate" hreflang="en" href="https://baptgb.github.io/mbox-viewer/docs/getting-started/export-from-yahoo-mail.html"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://baptgb.github.io/mbox-viewer/fr/docs/getting-started/export-from-yahoo-mail.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://baptgb.github.io/mbox-viewer/docs/getting-started/export-from-yahoo-mail.html"/>
+  </url>
+  <url>
+    <loc>https://baptgb.github.io/mbox-viewer/fr/docs/getting-started/export-from-exchange-or-zimbra.html</loc>
+    <lastmod>2026-12-03</lastmod>
+    <xhtml:link rel="alternate" hreflang="en" href="https://baptgb.github.io/mbox-viewer/docs/getting-started/export-from-exchange-or-zimbra.html"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://baptgb.github.io/mbox-viewer/fr/docs/getting-started/export-from-exchange-or-zimbra.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://baptgb.github.io/mbox-viewer/docs/getting-started/export-from-exchange-or-zimbra.html"/>
+  </url>
+  <url>
     <loc>https://baptgb.github.io/mbox-viewer/fr/docs/getting-started/open-eml-files-and-folders.html</loc>
-    <lastmod>2026-12-02</lastmod>
+    <lastmod>2026-12-03</lastmod>
     <xhtml:link rel="alternate" hreflang="en" href="https://baptgb.github.io/mbox-viewer/docs/getting-started/open-eml-files-and-folders.html"/>
     <xhtml:link rel="alternate" hreflang="fr" href="https://baptgb.github.io/mbox-viewer/fr/docs/getting-started/open-eml-files-and-folders.html"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://baptgb.github.io/mbox-viewer/docs/getting-started/open-eml-files-and-folders.html"/>
   </url>
   <url>
     <loc>https://baptgb.github.io/mbox-viewer/fr/docs/getting-started/where-your-data-lives.html</loc>
-    <lastmod>2026-12-02</lastmod>
+    <lastmod>2026-12-03</lastmod>
     <xhtml:link rel="alternate" hreflang="en" href="https://baptgb.github.io/mbox-viewer/docs/getting-started/where-your-data-lives.html"/>
     <xhtml:link rel="alternate" hreflang="fr" href="https://baptgb.github.io/mbox-viewer/fr/docs/getting-started/where-your-data-lives.html"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://baptgb.github.io/mbox-viewer/docs/getting-started/where-your-data-lives.html"/>

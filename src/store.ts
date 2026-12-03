@@ -38,7 +38,7 @@ import { hasExplicitScheme, httpUrl } from "./lib/linkify";
 import { needsAutoRebuild } from "./lib/mailbox";
 import { DEFAULT_MCP, normalizeMcp } from "./lib/mcp";
 import { pushHistory } from "./lib/query";
-import { planOpen } from "./lib/sources";
+import { planOpen, splitPart } from "./lib/sources";
 import { isStringArray, loadJson, saveJson } from "./lib/storage";
 
 export const PAGE_SIZE = 50;
@@ -187,12 +187,17 @@ export interface AppState {
   applyMailboxUpdate(m: MailboxInfo): void;
   /**
    * Opens what was picked, dropped or received through `open-files`: mbox files, .eml / .emlx
-   * files and folders (the backend decides); several message files together become one mailbox.
+   * files, folders, .mbox.gz files and zip archives (the backend decides); several message files
+   * together become one mailbox, several zip archives together one `open_archives` call.
    */
   openPaths(paths: readonly string[]): Promise<void>;
   openMailbox(path: string): Promise<void>;
   /** Several .eml / .emlx files opened at once: ONE mailbox (`open_messages`). */
   openMessages(paths: string[]): Promise<void>;
+  /** One zip archive: its mbox entries are listed, then each one opens in turn as a mailbox (v0.8). */
+  openArchive(path: string): Promise<void>;
+  /** Several zip archives opened at once (`open_archives`): the parts of a split export are joined (v0.8). */
+  openArchives(paths: string[]): Promise<void>;
   pickAndOpen(): Promise<void>;
   /** Folder picker, then the folder is imported as a mailbox. */
   pickFolderAndOpen(): Promise<void>;
@@ -487,23 +492,64 @@ export const useStore = create<AppState>()((set, get) => ({
   },
 
   async openPaths(paths) {
+    // one request at a time, in order: the opening queue of the dialog, a drop or `open-files`
     for (const request of planOpen(paths)) {
       if (request.type === "path") await get().openMailbox(request.path);
-      else await get().openMessages(request.paths);
+      else if (request.type === "messages") await get().openMessages(request.paths);
+      else if (request.type === "archive") await get().openArchive(request.path);
+      else await get().openArchives(request.paths);
     }
   },
 
   async openMailbox(path) {
+    // a .mbox.gz file is extracted inside the indexing job (phase `extracting` of the panel)
     try {
       const api = await getApi();
       const info = await api.openMailbox(path);
-      const recentPaths = [info.path, ...get().recentPaths.filter((p) => p !== info.path)].slice(0, RECENT_MAX);
-      saveJson(KEY_RECENT, recentPaths);
-      set((s) => ({ mailboxes: upsert(s.mailboxes, info), recentPaths }));
+      addRecent(info.path);
+      set((s) => ({ mailboxes: upsert(s.mailboxes, info) }));
       get().selectMailbox(info.id);
     } catch (e) {
       get().reportError(e);
     }
+  },
+
+  async openArchive(path) {
+    let entries: (string | undefined)[];
+    try {
+      const listing = await (await getApi()).listArchive(path);
+      // two parts of one split export in this archive: joined like archives opened together
+      const keys = listing.entries.flatMap((e) => splitPart(path, e.name)?.key ?? []);
+      if (new Set(keys).size < keys.length) {
+        if (await openArchivesWith([path])) addRecent(path);
+        return;
+      }
+      // no mbox entry: opening the archive itself gets the backend's own refusal
+      entries = listing.entries.length > 0 ? listing.entries.map((e) => e.name) : [undefined];
+    } catch (e) {
+      get().reportError(e);
+      return;
+    }
+    let opened = false;
+    for (const entry of entries) {
+      try {
+        const api = await getApi();
+        const info = entry === undefined ? await api.openMailbox(path) : await api.openMailbox(path, entry);
+        set((s) => ({ mailboxes: upsert(s.mailboxes, info) }));
+        get().selectMailbox(info.id);
+        opened = true;
+      } catch (e) {
+        // a failed entry does not stop the next ones
+        get().reportError(e);
+      }
+    }
+    // a recent entry reopens the whole archive (every entry), whatever the mailbox paths
+    if (opened) addRecent(path);
+  },
+
+  async openArchives(paths) {
+    // not a recent entry: one of these archives reopened alone would be one part of an export
+    await openArchivesWith(paths);
   },
 
   async openMessages(paths) {
@@ -1400,6 +1446,31 @@ function followRename(kind: AnnotationKind, oldName: string, newName: string) {
 function followDelete(kind: AnnotationKind, name: string) {
   const s = useStore.getState();
   if (queryUses(s.activeQuery, kind, name)) void s.runSearch(removeTermFromQuery(s.activeQuery, kind, name));
+}
+
+/** Puts `path` first in the recently opened sources (persisted). */
+function addRecent(path: string) {
+  const recentPaths = [path, ...useStore.getState().recentPaths.filter((p) => p !== path)].slice(0, RECENT_MAX);
+  saveJson(KEY_RECENT, recentPaths);
+  useStore.setState({ recentPaths });
+}
+
+/**
+ * `open_archives(paths)`: the mailboxes are added and the last one selected. True when the call
+ * succeeded (the extraction happens inside each indexing job, phase `extracting`).
+ */
+async function openArchivesWith(paths: string[]): Promise<boolean> {
+  try {
+    const api = await getApi();
+    const infos = await api.openArchives(paths);
+    useStore.setState((s) => ({ mailboxes: infos.reduce(upsert, s.mailboxes) }));
+    const last = infos[infos.length - 1];
+    if (last) useStore.getState().selectMailbox(last.id);
+    return true;
+  } catch (e) {
+    useStore.getState().reportError(e);
+    return false;
+  }
 }
 
 /** Resets the store (tests). */

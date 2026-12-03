@@ -1,10 +1,11 @@
 ---
 title: Exporter vos e-mails Gmail avec Google Takeout
-description: Exportez votre courrier Gmail en fichier mbox avec Google Takeout, puis ouvrez-le dans Mbox Viewer avec ses libellés, son état lu, ses suivis et ses fils.
+description: Exportez Gmail avec Google Takeout et ouvrez le .zip tel quel dans Mbox Viewer, parties d'un export scindé comprises, avec libellés, état lu et fils.
 section: getting-started
 order: 4
-updated: 2026-12-02
+updated: 2026-12-03
 related:
+  - getting-started/choose-your-export-path
   - getting-started/open-your-first-mbox
   - getting-started/export-from-apple-mail
   - getting-started/where-your-data-lives
@@ -12,9 +13,25 @@ related:
 faq:
   - q: Google Takeout exporte-t-il Gmail au format mbox ?
     a: >-
-      Oui. Takeout exporte la messagerie sous la forme d'un seul fichier `.mbox`, placé dans une
-      archive `.zip` ou `.tgz`. Il se trouve dans le dossier du courrier de l'archive, qui s'appelle
+      Oui. Takeout exporte la messagerie sous la forme d'un fichier `.mbox`, placé dans une archive
+      `.zip` ou `.tgz`. Il se trouve dans le dossier du courrier de l'archive, qui s'appelle
       `Takeout/Mail/` pour un compte en anglais.
+  - q: Dois-je décompresser le zip de Takeout ?
+    a: >-
+      Non. Mbox Viewer ouvre le fichier `.zip` tel quel. Il trouve les fichiers `.mbox` qu'il
+      contient, copie chacun d'eux dans son dossier de données et indexe ces copies. Une
+      archive `.tgz` doit être décompressée avant.
+  - q: Google a scindé mon export en plusieurs fichiers zip. Que faire ?
+    a: >-
+      Sélectionnez tous les fichiers zip ensemble dans la fenêtre d'ouverture, ou déposez-les
+      ensemble sur la fenêtre. Mbox Viewer réunit en une seule boîte mail les parties mbox qui
+      partagent un même nom de base, et il suit l'ordre de leurs numéros. Une partie ouverte seule
+      devient une boîte mail avec un avertissement qui réclame les autres parties.
+  - q: Quel espace disque l'ouverture du zip demande-t-elle ?
+    a: >-
+      Il faut environ la taille décompressée du fichier mbox plus 5 % sur le disque du dossier de
+      données. Mbox Viewer vérifie l'espace libre avant d'extraire le fichier. Il refuse l'import
+      avec un message qui donne les deux tailles quand le fichier ne tient pas.
   - q: Mes libellés Gmail sont-ils conservés dans l'export ?
     a: >-
       Oui. Takeout écrit les libellés de chaque message dans un en-tête `X-Gmail-Labels`. Mbox
@@ -39,11 +56,6 @@ faq:
       Oui. Takeout exporte ces états sous forme de libellés, comme Non lus, Suivis et Important dans
       un compte en français. Cherchez `is:unread`, `is:starred` ou `is:important` pour les
       retrouver, et `is:read` pour les messages sans le libellé des non lus.
-  - q: Mbox Viewer peut-il ouvrir un export Gmail de plusieurs gigaoctets ?
-    a: >-
-      Oui. L'application lit le fichier en flux continu et a été conçue pour les exports Takeout de
-      plusieurs gigaoctets. L'indexation n'a lieu qu'une fois, et les ouvertures suivantes du même
-      fichier sont instantanées.
   - q: Ouvrir l'export modifie-t-il quelque chose dans mon compte Gmail ?
     a: >-
       Non. Mbox Viewer travaille sur le fichier présent sur votre ordinateur et ne se connecte
@@ -60,11 +72,14 @@ faq:
       « Non lus ».
 ---
 
-Google Takeout exporte votre courrier Gmail dans un seul fichier `.mbox`. Rendez-vous sur
-[takeout.google.com](https://takeout.google.com), sélectionnez uniquement la messagerie, créez
-l'export et téléchargez l'archive quand Google vous envoie le lien par e-mail. Décompressez
-l'archive et ouvrez le fichier `.mbox` dans Mbox Viewer. Les libellés, l'état lu ou non lu, les
-suivis et les conversations sont conservés.
+Google Takeout exporte votre courrier Gmail dans un fichier `.mbox` placé dans une archive `.zip`.
+Rendez-vous sur [takeout.google.com](https://takeout.google.com), sélectionnez uniquement la
+messagerie, créez l'export et téléchargez l'archive quand Google vous envoie le lien par e-mail.
+Ouvrez le fichier `.zip` tel quel dans Mbox Viewer. Vous n'avez pas besoin de le décompresser. Les
+libellés, l'état lu ou non lu, les suivis et les conversations sont conservés. Quand Google scinde
+un gros export en plusieurs fichiers zip, ouvrez-les tous ensemble. L'ouverture directe du
+fichier `.zip` demande Mbox Viewer 0.8.0 ou une version ultérieure, et ce guide décrit la version
+{{version}}.
 
 ## Comment créer l'export ?
 
@@ -76,31 +91,77 @@ suivis et les conversations sont conservés.
 4. Cliquez sur **Étape suivante**.
 5. Choisissez le mode de réception, comme un lien de téléchargement envoyé par e-mail, et
    demandez un export unique.
-6. Choisissez le type de fichier (`.zip` ou `.tgz`) et la plus grande taille proposée, pour que le
-   courrier tienne dans une seule archive.
+6. Choisissez **Fichiers ZIP** comme type de fichier, pour que Mbox Viewer ouvre l'archive
+   directement. Choisissez la plus grande taille d'archive proposée, pour réduire le risque que le
+   courrier soit scindé.
 7. Cliquez sur **Créer une exportation**.
 
 Google prépare l'archive en arrière-plan. Pour une grande boîte, cela peut prendre des heures ou
-des jours. Google vous prévient par e-mail quand l'archive est prête, et le téléchargement reste
-disponible pendant une durée limitée.
+des jours. Google vous prévient par e-mail quand l'archive est prête. La page d'aide de Google
+[Comment télécharger vos données Google](https://support.google.com/accounts/answer/3024190?hl=fr)
+précise que l'archive expire après sept jours environ et qu'elle ne peut être téléchargée que cinq
+fois.
 
 > Remarque : Takeout est un service de Google, qui peut renommer ses boutons à tout moment. Les
-> étapes ci-dessus correspondent à la page Takeout au moment de la rédaction.
+> étapes ci-dessus correspondent à la page Takeout au moment de la rédaction, et la page d'aide de
+> Google donne les intitulés à jour.
 
-## Où se trouve le fichier mbox dans l'archive ?
+## Comment ouvrir le zip de Takeout ?
 
-Décompressez l'archive. Le fichier mbox se trouve dans le dossier réservé au courrier, qui
-s'appelle `Takeout/Mail/` pour un compte en anglais. Le nom exact du dossier et du fichier dépend
-de la langue de votre compte Google. En anglais, le fichier s'appelle
-`All mail Including Spam and Trash.mbox`.
+Ouvrez le fichier `.zip` comme un fichier mbox. Cliquez sur **Ouvrir**, appuyez sur `⌘O` sur macOS
+ou `Ctrl+O` sur Windows, ou déposez le fichier sur la fenêtre. Mbox Viewer procède alors dans cet
+ordre :
 
-Mbox Viewer donne à la boîte mail le nom du fichier sans son extension. Renommez le fichier avant de
-l'ouvrir si vous préférez un nom plus court comme `Gmail 2026.mbox`. Ouvrez-le ensuite en suivant
-la page [Ouvrir votre premier fichier mbox](/docs/getting-started/open-your-first-mbox).
+1. Il liste les fichiers `.mbox`, `.mbx`, `.mbox.gz` et `.mbx.gz` de l'archive, où qu'ils se
+   trouvent. Takeout les
+   place dans le dossier du courrier, qui s'appelle `Takeout/Mail/` pour un compte en anglais. Les autres fichiers de l'archive sont ignorés.
+2. Quand l'archive contient plusieurs fichiers mbox, il les ouvre l'un après l'autre et place
+   chacun dans sa propre boîte mail.
+3. Il vérifie que le disque de son dossier de données peut accueillir le fichier décompressé plus
+   5 %.
+4. Il extrait le fichier en flux continu dans son propre dossier `imports`. L'archive n'est donc
+   jamais chargée en mémoire.
+5. Il indexe la copie comme n'importe quel fichier mbox.
 
-> Attention : L'export contient toute votre boîte mail en clair. Gardez l'archive et le fichier
-> décompressé dans un dossier qui n'est pas synchronisé avec un espace partagé. Supprimez le
-> `.zip` ou le `.tgz` après l'extraction si vous n'en avez plus besoin.
+La boîte mail prend le nom du fichier mbox sans son extension. Pour un compte en anglais, ce nom
+est `All mail Including Spam and Trash`. Quand l'archive contient plusieurs fichiers mbox, le nom
+du zip vient en premier et donne un nom comme
+`takeout-20261203T101500Z-001: All mail Including Spam and Trash`. Le nom exact des fichiers dépend
+de la langue de votre compte Google.
+
+Si vous avez choisi `.tgz` dans Takeout, décompressez d'abord l'archive et ouvrez le fichier
+`.mbox` du dossier du courrier. Mbox Viewer lit les archives `.zip` mais pas les archives `.tgz`.
+
+> Attention : L'export contient toute votre boîte mail en clair. Gardez l'archive dans un dossier
+> qui n'est pas synchronisé avec un espace partagé. La copie qu'extrait Mbox Viewer se trouve dans
+> le [dossier de données](/docs/getting-started/where-your-data-lives).
+
+## Que faire si Google a scindé l'export en plusieurs fichiers zip ?
+
+La page d'aide de Google indique que les archives qui dépassent la taille maximale choisie sont
+scindées en plusieurs fichiers. Elle ne décrit pas les noms des fichiers. Dans les exports observés
+jusqu'ici, les fichiers zip portent des noms comme `takeout-20261203T101500Z-001.zip` et
+`takeout-20261203T101500Z-002.zip`. La boîte mail qu'ils contiennent est découpée de la même façon,
+en `All mail Including Spam and Trash-001.mbox`, `All mail Including Spam and Trash-002.mbox` et
+ainsi de suite.
+
+1. Téléchargez toutes les parties dans un même dossier.
+2. Dans Mbox Viewer, cliquez sur **Ouvrir** et sélectionnez tous les fichiers zip à la fois, ou
+   déposez-les ensemble sur la fenêtre.
+
+Mbox Viewer repère les parties mbox qui partagent un nom de base suivi d'un suffixe comme `-001`
+ou `-002`.
+Il les réunit dans l'ordre de leurs numéros en une seule boîte mail. Cette boîte prend le nom de
+base, qui est `All mail Including Spam and Trash` pour un compte en anglais, et son info-bulle
+donne le nombre de parties. La vérification de l'espace disque porte sur toutes les parties
+ensemble. Le suffixe doit compter exactement trois chiffres et le fichier zip doit venir de
+Takeout : une boîte nommée d'après une année, comme `Archive-2019`, n'est donc jamais prise pour
+une partie. Un seul fichier zip qui contient plusieurs parties, par exemple des parties que vous
+avez de nouveau compressées ensemble, est réuni de la même façon.
+
+Une partie ouverte seule est importée seule. Sa boîte mail affiche un avertissement avec le numéro
+de la partie, qui vous invite à ouvrir toutes les parties ensemble. Retirez cette boîte de la
+liste, puis ouvrez tous les fichiers zip à la fois.
 
 ## Que lit Mbox Viewer dans un export Gmail ?
 
@@ -147,7 +208,21 @@ liste des résultats et choisissez un dossier virtuel. La page
 
 ## Que faire si j'exporte de nouveau plus tard ?
 
-Un nouvel export Takeout produit un nouveau fichier. Ouvrez-le comme une nouvelle boîte mail, ou
-remplacez l'ancien fichier par celui-ci au même emplacement et choisissez **Réindexer**. Les tags
-et les dossiers virtuels sont rattachés au Message-ID de chaque message. Ils reviennent donc sur
-les messages encore présents dans le nouvel export.
+Un nouvel export Takeout produit une nouvelle archive. Ouvrez-la comme une nouvelle boîte mail, ou
+mettez-la à la place de l'ancienne archive, avec le même nom et au même emplacement, puis
+choisissez **Réindexer**. Mbox Viewer extrait alors de nouveau l'archive. Les tags et les dossiers
+virtuels sont rattachés au Message-ID de chaque message. Ils reviennent donc sur les messages
+encore présents dans le nouvel export.
+
+## Quelles sont les limites d'un zip Takeout ?
+
+| Élément | Limite |
+|---|---|
+| Formats d'archive ouverts directement | `.zip`, y compris les archives zip64 de plus de 4 Go |
+| Entrées listées dans une archive | Les fichiers qui se terminent par `.mbox`, `.mbx`, `.mbox.gz` ou `.mbx.gz` |
+| Espace libre nécessaire | La taille décompressée du fichier mbox, plus 5 % |
+| Archives à décompresser avant | `.tgz` et `.tar.gz` |
+
+Une extraction qui échoue en cours de route, par exemple quand le disque se remplit, supprime la
+copie partielle et laisse l'archive intacte. Des données abîmées au milieu d'une entrée comptent
+pour une erreur dans la boîte mail, et les messages extraits avant restent consultables.

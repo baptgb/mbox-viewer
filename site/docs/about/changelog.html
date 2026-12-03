@@ -111,7 +111,7 @@
       "name": "What is the latest version of Mbox Viewer?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "The latest version is 0.7.0. It was released on 3 December 2026. It adds dynamic folders, which follow a saved search, and exports folders or selected messages to .mbox or .eml files from the app. This documentation describes that version."
+        "text": "The latest version is 0.8.0. It was released on 3 December 2026. It opens Maildir folders, Google Takeout .zip archives and .mbox.gz files directly. This documentation describes that version."
       }
     },
     {
@@ -152,6 +152,14 @@
       "acceptedAnswer": {
         "@type": "Answer",
         "text": "Yes. The .mcpb bundle holds a copy of the app executable, so export it again from Settings › MCP server (AI agents) and open the new file. If Claude Desktop asks for the token, click Copy token in Mbox Viewer and paste it."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Which version added Maildir, Takeout zip files and .mbox.gz files?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Version 0.8.0 added all three. A Maildir folder opens with its subfolders as labels, a Takeout .zip opens without extraction, split parts included, and a .mbox.gz file opens directly."
       }
     },
     {
@@ -242,10 +250,18 @@
         <li><a href="../../docs/getting-started/install-windows.html">Install Mbox Viewer on Windows</a></li>
         <li><a href="../../docs/getting-started/install-linux.html">Install Mbox Viewer on Linux</a></li>
         <li><a href="../../docs/getting-started/open-your-first-mbox.html">Open your first mbox</a></li>
+        <li><a href="../../docs/getting-started/choose-your-export-path.html">Choose your export path</a></li>
         <li><a href="../../docs/getting-started/export-from-gmail.html">Export your mail from Gmail with Takeout</a></li>
         <li><a href="../../docs/getting-started/export-from-thunderbird.html">Export from Thunderbird</a></li>
         <li><a href="../../docs/getting-started/export-from-apple-mail.html">Export from Apple Mail</a></li>
-        <li><a href="../../docs/getting-started/open-eml-files-and-folders.html">Open .eml files and folders</a></li>
+        <li><a href="../../docs/getting-started/export-from-outlook.html">Export from Outlook for Windows and Mac</a></li>
+        <li><a href="../../docs/getting-started/export-from-outlook-com.html">Export from Outlook.com</a></li>
+        <li><a href="../../docs/getting-started/export-from-icloud-mail.html">Export from iCloud Mail</a></li>
+        <li><a href="../../docs/getting-started/export-from-proton-mail.html">Export from Proton Mail</a></li>
+        <li><a href="../../docs/getting-started/export-from-fastmail.html">Export from Fastmail</a></li>
+        <li><a href="../../docs/getting-started/export-from-yahoo-mail.html">Export from Yahoo Mail</a></li>
+        <li><a href="../../docs/getting-started/export-from-exchange-or-zimbra.html">Export from Microsoft 365, Exchange or Zimbra</a></li>
+        <li><a href="../../docs/getting-started/open-eml-files-and-folders.html">Open .eml files, folders and Maildir</a></li>
         <li><a href="../../docs/getting-started/where-your-data-lives.html">Where your data lives</a></li>
       </ul>
     </div>
@@ -335,7 +351,7 @@
 <a href="https://github.com/baptgb/mbox-viewer/blob/main/CHANGELOG.md">CHANGELOG.md</a> in the GitHub
 repository. The <a href="https://github.com/baptgb/mbox-viewer/releases">releases page</a> holds the
 installers of each version. This page summarises each release and explains how to follow and
-install new ones. The documentation describes version 0.7.0.</p>
+install new ones. The documentation describes version 0.8.0.</p>
 <h2 id="where-are-the-changelog-and-the-downloads">Where are the changelog and the downloads?</h2>
 <div class="table-scroll doc-table" tabindex="0" role="region" aria-label="Resource, Address, What it contains">
 <table>
@@ -369,6 +385,11 @@ install new ones. The documentation describes version 0.7.0.</p>
 </tr>
 </thead>
 <tbody><tr>
+<td>0.8.0</td>
+<td>3 December 2026</td>
+<td>The app opens <a href="../../docs/getting-started/open-eml-files-and-folders.html">Maildir folders</a> and turns each subfolder into a label. It opens Google Takeout <code>.zip</code> archives directly and joins the parts of a split export opened together. It also opens <code>.mbox.gz</code> and <code>.mbx.gz</code> files. It checks the free disk space before it extracts an archive. New guides explain <a href="../../docs/getting-started/choose-your-export-path.html">how to export from each mail client</a>.</td>
+</tr>
+<tr>
 <td>0.7.0</td>
 <td>3 December 2026</td>
 <td><a href="../../docs/sort-and-classify/dynamic-folders.html">Dynamic folders</a> follow a saved search and refresh after a reindex or a change of the tags or folders that their query names. They never refresh on a timer. A right-click on a folder or a selection <a href="../../docs/sort-and-classify/export-messages.html">exports the messages</a> to one <code>.mbox</code> file or a zip of <code>.eml</code> files. <code>export_messages</code> and <code>--export</code> accept a folder, and the folder lists of the MCP server and the command line give the kind of each folder.</td>
@@ -455,7 +476,7 @@ earlier versions do not read, and an older extension reports them as unavailable
       </details>
       <details>
         <summary>What is the latest version of Mbox Viewer?</summary>
-        <div class="faq-answer"><p>The latest version is 0.7.0. It was released on 3 December 2026. It adds dynamic folders, which follow a saved search, and exports folders or selected messages to <code>.mbox</code> or <code>.eml</code> files from the app. This documentation describes that version.</p></div>
+        <div class="faq-answer"><p>The latest version is 0.8.0. It was released on 3 December 2026. It opens Maildir folders, Google Takeout <code>.zip</code> archives and <code>.mbox.gz</code> files directly. This documentation describes that version.</p></div>
       </details>
       <details>
         <summary>Does Mbox Viewer tell me when an update is available?</summary>
@@ -476,6 +497,10 @@ earlier versions do not read, and an older extension reports them as unavailable
       <details>
         <summary>Do I need to export the Claude Desktop extension again after an update?</summary>
         <div class="faq-answer"><p>Yes. The <code>.mcpb</code> bundle holds a copy of the app executable, so export it again from <strong>Settings › MCP server (AI agents)</strong> and open the new file. If Claude Desktop asks for the token, click <strong>Copy token</strong> in Mbox Viewer and paste it.</p></div>
+      </details>
+      <details>
+        <summary>Which version added Maildir, Takeout zip files and .mbox.gz files?</summary>
+        <div class="faq-answer"><p>Version 0.8.0 added all three. A Maildir folder opens with its subfolders as labels, a Takeout <code>.zip</code> opens without extraction, split parts included, and a <code>.mbox.gz</code> file opens directly.</p></div>
       </details>
       <details>
         <summary>Which version added dynamic folders and export from the app?</summary>
@@ -510,7 +535,7 @@ earlier versions do not read, and an older extension reports them as unavailable
         <li><a href="../../docs/getting-started/install-windows.html">Install Mbox Viewer on Windows</a><span>Install Mbox Viewer on Windows 10 or 11 (x64) without administrator rights, and get past the SmartScreen warning that the unsigned installer triggers.</span></li>
         <li><a href="../../docs/getting-started/install-linux.html">Install Mbox Viewer on Linux</a><span>Install Mbox Viewer on Linux (x86_64) from the AppImage or the .deb package, make the AppImage executable and find where the app keeps its data.</span></li>
         <li><a href="../../docs/getting-started/where-your-data-lives.html">Where your data lives</a><span>Mbox Viewer writes its indexes, imports, tags and logs to two folders. This page gives their paths on macOS, Windows and Linux and says what to back up.</span></li>
-        <li><a href="../../docs/about/limits.html">Limits and known issues</a><span>Mbox Viewer 0.7.0 parses the first 64 MiB of a message and reads attachments up to 20 MiB. This page lists every limit and the known issues.</span></li>
+        <li><a href="../../docs/about/limits.html">Limits and known issues</a><span>Mbox Viewer 0.8.0 parses the first 64 MiB of a message and reads attachments up to 20 MiB. This page lists every limit and the known issues.</span></li>
       </ul>
     </section>
     <footer class="doc-meta">
@@ -530,7 +555,7 @@ earlier versions do not read, and an older extension reports them as unavailable
       <li><a href="https://github.com/baptgb/mbox-viewer/blob/main/LICENSE">MIT license</a></li>
       <li><a href="../../fr/docs/about/changelog.html" hreflang="fr" lang="fr">Version française</a></li>
     </ul>
-    <p>Mbox Viewer <span data-version>0.7.0</span> is free and open source.</p>
+    <p>Mbox Viewer <span data-version>0.8.0</span> is free and open source.</p>
   </div>
 </footer>
 <script src="../../docs/docs.js" defer></script>

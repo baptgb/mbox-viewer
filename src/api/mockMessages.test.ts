@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import messagesDoc from "../../docs/messages.md?raw";
-import { ERRORS, WARNINGS } from "./mockMessages";
+import { ERRORS, SOURCE_WARNINGS, WARNINGS } from "./mockMessages";
 
 /** `[code, message]` of the rows of the docs/messages.md section starting at `heading`. */
 function rowsOf(heading: string): [string, string][] {
@@ -20,5 +20,11 @@ describe("mock message tables follow docs/messages.md", () => {
     const rows = rowsOf("## Search warnings").filter(([code]) => code !== "other");
     expect(rows.length).toBeGreaterThanOrEqual(17);
     expect(Object.entries(WARNINGS).sort()).toEqual(rows.sort());
+  });
+
+  it("mailbox warning codes and English templates (v0.8)", () => {
+    const rows = rowsOf("## Mailbox warnings");
+    expect(rows.length).toBeGreaterThanOrEqual(1);
+    expect(Object.entries(SOURCE_WARNINGS).sort()).toEqual(rows.sort());
   });
 });

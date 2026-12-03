@@ -1,5 +1,95 @@
 # Changelog
 
+## 0.8.0 (2026-12-03)
+
+### New
+
+- **Maildir folders**: a folder with `cur/` or `new/` at its root opens as a mailbox. Every file in
+  `cur/` and `new/` is one RFC 822 message (`tmp/` is ignored), imported into the app-owned
+  `imports/<mailbox id>.mbox` through the same pipeline as a folder of `.eml` files, with the same
+  limit of 500,000 mail files. Maildir++ subfolders (dot-prefixed folders such as `.Sent` or
+  `.Archive.2020`) and plain nested folders holding `cur/` or `new/` (the Dovecot FS layout) are
+  included. Each message gets a label named after its subfolder, with the leading dot removed and
+  the dots turned into `/` (`Sent`, `Archive/2020`); the top-level `cur/` and `new/` give `Inbox`.
+  The import writes the label into an `X-Mbox-Viewer-Labels` header (comma-separated, like
+  `X-Gmail-Labels`), which the index reads like Gmail labels, so `label:` and the **Labels**
+  section of the sidebar work on a Maildir. Only a first header of that name counts, read as
+  written, so a folder name or a header of the message itself cannot add labels. Moving a message
+  to another Maildir folder marks the mailbox as changed, so its labels are rebuilt at the next
+  reindex; a flag change does not. Thunderbird accounts set to "File per message (maildir)" store
+  each folder this way.
+- **Google Takeout zip opened directly**: a `.zip` opens without extraction. The new command
+  `list_archive(path)` lists the `.mbox`, `.mbx`, `.mbox.gz` and `.mbx.gz` entries anywhere inside
+  (Takeout puts them under `Takeout/Mail/`), and `open_mailbox(path, entry)` opens one of them
+  (`entry` is required when the archive holds more than one). The app opens every entry of an
+  archive, one after the other. Each entry is extracted as a stream, zip64 included, into
+  `imports/<mailbox id>.mbox`, then indexed like any imported mailbox. The mailbox is named after
+  the entry, or `<zip name>: <entry name>` when the archive holds several entries, and its tooltip
+  names the entry inside the archive. Damaged data in the middle of an entry counts one error and
+  keeps what was extracted, and so does an entry whose data goes past the size the archive
+  declares (extraction of that entry stops there). The extraction is the first phase of the
+  indexing panel, "Extracting the compressed file". One call opens at most 500 mailboxes (new
+  error `too_many_archive_mailboxes`).
+- **Split Takeout exports**: Google splits an export larger than the archive size you choose into
+  several zip files. In the exports seen so far, the zip files are numbered
+  (`takeout-<date>-001.zip`, `-002.zip`) and the mailbox inside them is split into parts that share
+  a base name with a `-001`, `-002` suffix (`All mail Including Spam and Trash-001.mbox`); Google's
+  help page does not describe these names. The app treats an entry as a part only in a Takeout
+  archive (a zip named `takeout-...` or an entry under `Takeout/`) and only with exactly three
+  digits, so a dated name such as `Archive-2019.mbox` stays a mailbox of its own.
+  Opening several zips at once (new command `open_archives(paths)`, used by the open dialog and by
+  drag and drop) concatenates the parts of each base name in suffix order into one mailbox named
+  after the base, and so does opening one zip that holds several parts. The tooltip of the joined
+  mailbox gives the number of parts and the first one. A part opened alone imports alone and its mailbox carries the warning
+  `takeout_split_part`, with the part number, asking you to open every part together.
+- **`.mbox.gz` and `.mbx.gz` files**, and `.gz` files with no inner extension (a compressed
+  Thunderbird folder file), open directly: they are gunzipped as a stream into
+  `imports/<mailbox id>.mbox`. Like an `.eml` import, the size and the modification date of the
+  source tell the app when it changed.
+- **Disk space check**: before extracting a `.zip` entry or a `.gz` file, the app compares the
+  uncompressed size with the free space of its data folder and refuses with the new error
+  `not_enough_disk_space` (space needed and available) when it does not fit with a 5 percent
+  margin. Extractions running at the same time each reserve their space, so they never count on
+  the same free space twice. A gzip file stores its size modulo 4 GiB, so the size is only a hint
+  there and the free space is also checked while writing: past the announced size, the extraction
+  stops before less than 1 GiB stays free on the disk. The same check runs before a reindex. An
+  extraction that fails midway removes the partial file, and a mailbox whose extraction or
+  indexing stops on a full disk says so in the interface language. Sizes in these messages use
+  decimal units with one decimal (52.5 GB), in the app and in the English text alike.
+- **Open dialog and drag and drop**: the open dialog lists `.zip` and `.gz` files, and dropping a
+  `.zip`, a `.gz` file or a folder opens it. The open buttons and menus read "Open mbox, eml, zip
+  or gz files", and the message for a file the app cannot open lists `.mbox.gz` and `.zip` and
+  names the full extension of a refused compressed file (`.tar.gz`). The sidebar icon and its tooltip tell the kind of each
+  mailbox (mbox file, Maildir folder, zip archive, gzip file), and `MailboxInfo.kind` carries the
+  new kinds `maildir`, `archive_zip` and `gzip`. `MailboxInfo.warnings` carries the warnings of a
+  mailbox, shown as chips above the list and as a sign after its name in the sidebar.
+- **Export guides**: the documentation gains one export guide per mail client (Outlook for Windows
+  and Mac, Outlook.com, iCloud Mail, Proton Mail, Fastmail, Yahoo Mail, Microsoft 365, Exchange and
+  Zimbra) and a hub page, Choose your export path, with one table of every route. Each vendor step
+  links the help page of the vendor. The Gmail, Thunderbird, Apple Mail, `.eml` and first-mbox
+  pages describe the new formats.
+
+### Good to know
+
+- **Maildir flags are ignored**: the flags at the end of Maildir file names (`:2,S`, `:2,RS` and so
+  on) are not read, so `is:unread` and `is:starred` find nothing in a Maildir, and a message
+  flagged as trashed is imported like the others.
+- **A folder with both Maildir subfolders and loose `.eml` files** is a Maildir only when `cur/` or
+  `new/` exists at its root; otherwise it is imported as a folder of `.eml` files, as before.
+- **Not read**: Outlook `.pst`, `.ost`, `.olm` and `.msg` files, and `.tgz` or `.tar.gz` archives
+  (extract them first). The export guides go through `.eml` files or Thunderbird instead.
+- **New codes**: the errors `not_enough_disk_space`, `archive_unreadable`,
+  `archive_has_no_mailbox`, `archive_entry_not_found`, `archive_entry_required` and
+  `too_many_archive_mailboxes`, the warning `takeout_split_part`, the status reason
+  `not_enough_disk_space` and the indexing phase `extracting`, translated in English and French.
+  `MailboxInfo.archive_parts` lists the entries of an archive mailbox.
+- **Maildir details**: hidden files, names starting with a dot and loose files next to `cur/` and
+  `new/` are skipped, symbolic links are never followed, and folder names in IMAP modified UTF-7
+  (`&AOk-`) are decoded.
+- **Known limitation**: the MCP server and the command line do not walk folders, so they report a
+  Maildir or a folder of `.eml` files as missing when it is gone, never as changed. The app itself
+  checks them.
+
 ## 0.7.0 (2026-12-03)
 
 ### New

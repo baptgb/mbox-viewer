@@ -34,6 +34,8 @@ use crate::export::{
     DestinationConflict, ExportError, ExportFormat, ExportItem, ExportOutcome, MAX_EXPORT_BYTES,
     MAX_EXPORT_MESSAGES, ProtectedSource,
 };
+use crate::import::archive::{ArchivePart, ArchiveSource};
+use crate::import::disk::FreeSpaceProbe;
 use crate::import::{DataSignature, MailboxKind, SourceSignature};
 use crate::index::indexer::{IndexingPhase, IndexingProgress, index_mailbox, read_meta};
 use crate::index::schema::INDEX_FORMAT_VERSION;
@@ -45,7 +47,8 @@ use crate::mbox::{
     Attachment, MAX_MESSAGE_BYTES, attachment_bytes, attachments_bytes, list_attachments,
     parse_message, read_message_at,
 };
-use crate::messages::ErrorCode;
+use crate::messages::{ErrorCode, WarningCode};
+use crate::query::Warning;
 use crate::settings::Settings;
 
 /// Application version (informative in the metadata; the compatibility of an index is decided
@@ -109,6 +112,7 @@ const MSG_UNREADABLE_INDEX: &str = "Index unreadable";
 const MSG_INTERNAL: &str = "Internal error during indexing";
 const MSG_NO_MAIL_FILES: &str = "No .eml or .emlx file left in the folder";
 const MSG_TOO_MANY_FILES: &str = "Too many mail files in the folder";
+const MSG_NOT_ENOUGH_DISK_SPACE: &str = "Not enough disk space to extract or index this mailbox";
 /// Minimum delay between two background checks of a folder source triggered by a search.
 const SOURCE_CHECK_INTERVAL: std::time::Duration = std::time::Duration::from_secs(60);
 
@@ -128,10 +132,12 @@ pub enum StatusReason {
     NoMailFiles,
     /// Folder source above [`crate::import::MAX_IMPORT_FILES`] mail files.
     TooManyFiles,
+    /// Extraction or indexing stopped by a full disk (v0.8).
+    NotEnoughDiskSpace,
 }
 
 impl StatusReason {
-    pub const ALL: [StatusReason; 9] = [
+    pub const ALL: [StatusReason; 10] = [
         StatusReason::Cancelled,
         StatusReason::Missing,
         StatusReason::Modified,
@@ -141,6 +147,7 @@ impl StatusReason {
         StatusReason::Internal,
         StatusReason::NoMailFiles,
         StatusReason::TooManyFiles,
+        StatusReason::NotEnoughDiskSpace,
     ];
 
     /// English `status_message` of the reason (`MSG_*`).
@@ -155,6 +162,7 @@ impl StatusReason {
             StatusReason::Internal => MSG_INTERNAL,
             StatusReason::NoMailFiles => MSG_NO_MAIL_FILES,
             StatusReason::TooManyFiles => MSG_TOO_MANY_FILES,
+            StatusReason::NotEnoughDiskSpace => MSG_NOT_ENOUGH_DISK_SPACE,
         }
     }
 
@@ -213,6 +221,14 @@ pub struct MailboxInfo {
     /// `None` otherwise: tells a selection from the whole folder, which has the same name.
     #[serde(default)]
     pub selected_files: Option<u64>,
+    /// Warnings about the source (v0.8): `takeout_split_part` for a single part of a split
+    /// Takeout export. Derived from the source, never stored.
+    #[serde(default)]
+    pub warnings: Vec<Warning>,
+    /// Entries of an `archive_zip` mailbox, in join order (v0.8; empty for every other kind):
+    /// tells the mailboxes of one archive, and a joined split export, apart.
+    #[serde(default)]
+    pub archive_parts: Vec<ArchivePart>,
     /// Bookkeeping of an imported source (never sent to the frontend).
     #[serde(skip)]
     pub source: SourceState,
@@ -223,18 +239,24 @@ pub struct MailboxInfo {
 pub struct SourceState {
     /// Number of mail files of the source (1 for a file).
     pub files: u64,
+    /// Folder layout of a Maildir source ([`SourceSignature::layout`]).
+    pub layout: u64,
     /// Files of a selection (several message files opened at once), empty otherwise.
     pub members: Arc<Vec<PathBuf>>,
     /// Signature of the imported mbox file the index was built from (imported kinds).
     pub import: Option<DataSignature>,
+    /// Entries of an `archive_zip` source (v0.8).
+    pub archive: Option<Arc<ArchiveSource>>,
 }
 
 impl Default for SourceState {
     fn default() -> Self {
         SourceState {
             files: 1,
+            layout: 0,
             members: Arc::default(),
             import: None,
+            archive: None,
         }
     }
 }
@@ -262,6 +284,10 @@ pub struct MailboxMeta {
     /// Number of mail files of the source, part of its signature (missing = 1).
     #[serde(default = "one")]
     pub source_files: u64,
+    /// Folder layout of a Maildir source, part of its signature
+    /// ([`SourceSignature::layout`]; v0.8, omitted when 0).
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub source_layout: u64,
     /// Several message files opened at once (`folder` kind): their list is kept in
     /// `imports/<id>.members.json` ([`crate::import::members_path`]), not here, so that the
     /// registry stays small.
@@ -270,10 +296,17 @@ pub struct MailboxMeta {
     /// Signature of the imported mbox file the index was built from (imported kinds).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub import: Option<DataSignature>,
+    /// Name and entries of an `archive_zip` source (v0.8; omitted for the other kinds).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub archive: Option<ArchiveSource>,
 }
 
 fn one() -> u64 {
     1
+}
+
+fn is_zero(n: &u64) -> bool {
+    *n == 0
 }
 
 impl MailboxMeta {
@@ -283,6 +316,7 @@ impl MailboxMeta {
             size: self.size_bytes,
             mtime: self.modified_at,
             files: self.source_files,
+            layout: self.source_layout,
         }
     }
 
@@ -524,6 +558,11 @@ pub struct AppState {
     /// Export destinations: chosen in the native "Save as" dialog (accepted once by
     /// `export_messages_to_file`), and written (may be revealed) during this session.
     export_paths: Arc<Mutex<ExportPaths>>,
+    /// Reads the free space of the data directory before and during an extraction (v0.8);
+    /// `None`: the real one ([`crate::import::disk::system_probe`]).
+    free_space: Option<FreeSpaceProbe>,
+    /// Space promised to the extractions in progress (v0.8): counted as used by every check.
+    disk_reservations: crate::import::disk::Reservations,
 }
 
 /// See [`AppState::remember_export_destination`].
@@ -557,6 +596,8 @@ impl AppState {
             settings: Arc::new(Mutex::new(Settings::default())),
             source_checks: Arc::new(Mutex::new(HashMap::new())),
             export_paths: Arc::new(Mutex::new(ExportPaths::default())),
+            free_space: None,
+            disk_reservations: crate::import::disk::Reservations::default(),
         }
     }
 
@@ -647,6 +688,18 @@ impl AppState {
     pub fn with_temp_dir(mut self, temp_dir: PathBuf) -> Self {
         self.temp_dir = temp_dir;
         self
+    }
+
+    /// Changes how the free space of the data directory is read (tests).
+    pub fn with_free_space(mut self, probe: FreeSpaceProbe) -> Self {
+        self.free_space = Some(probe);
+        self
+    }
+
+    fn free_space_probe(&self) -> FreeSpaceProbe {
+        self.free_space
+            .clone()
+            .unwrap_or_else(crate::import::disk::system_probe)
     }
 
     /// Stable identifier of a mailbox from its path (canonicalised if possible).
@@ -790,10 +843,115 @@ impl AppState {
     /// An Apple Mail export bundle (`Name.mbox/` folder holding a `mbox` file) opens its inner
     /// mbox file ([`crate::import::apple_mail_export`]).
     pub fn open_mailbox(&self, path: &Path, emitter: Arc<dyn Emitter>) -> Result<MailboxInfo> {
+        self.open_mailbox_entry(path, None, emitter)
+    }
+
+    /// [`AppState::open_mailbox`] with the entry to open inside a `.zip` archive (v0.8,
+    /// `open_mailbox(path, entry)`): required when the archive holds several mailbox entries
+    /// (`archive_entry_required`), ignored for any other source.
+    pub fn open_mailbox_entry(
+        &self,
+        path: &Path,
+        entry: Option<&str>,
+        emitter: Arc<dyn Emitter>,
+    ) -> Result<MailboxInfo> {
         let canonical = canonical_or_error(path)?;
         let canonical = crate::import::apple_mail_export(&canonical).unwrap_or(canonical);
         let kind = crate::import::detect_kind(&canonical)?;
-        self.open_source(&canonical, kind, Vec::new(), emitter)
+        if kind == MailboxKind::ArchiveZip {
+            let listing = crate::import::archive::list_archive(&canonical)?;
+            let chosen = crate::import::archive::resolve_entry(&listing, entry)?;
+            let source = ArchiveSource {
+                name: crate::import::archive::single_entry_name(
+                    &canonical,
+                    &chosen.name,
+                    listing.entries.len(),
+                ),
+                parts: vec![ArchivePart {
+                    path: canonical.to_string_lossy().into_owned(),
+                    entry: chosen.name.clone(),
+                }],
+            };
+            return self.open_archive_source(source, emitter);
+        }
+        self.open_source(&canonical, kind, Vec::new(), None, emitter)
+    }
+
+    /// Mailbox entries of a `.zip` archive (`list_archive`, v0.8).
+    pub fn list_archive(&self, path: &Path) -> Result<crate::import::archive::ArchiveListing> {
+        let canonical = canonical_or_error(path)?;
+        crate::import::archive::list_archive(&canonical)
+    }
+
+    /// Opens every mailbox entry of several `.zip` archives at once (`open_archives`, v0.8):
+    /// the parts of a split Takeout export become ONE mailbox named after their base name
+    /// ([`crate::import::archive::plan_sources`]). Every path must be a readable archive holding
+    /// a mailbox entry, checked before anything is opened. A mailbox that cannot be opened does
+    /// not stop the others: the first error is returned after the opened mailboxes are announced
+    /// with `mailbox-updated`.
+    pub fn open_archives(
+        &self,
+        paths: &[PathBuf],
+        emitter: Arc<dyn Emitter>,
+    ) -> Result<Vec<MailboxInfo>> {
+        let mut listings = Vec::with_capacity(paths.len());
+        for path in paths {
+            let canonical = canonical_or_error(path)?;
+            if crate::import::detect_kind(&canonical)? != MailboxKind::ArchiveZip {
+                return Err(crate::import::unsupported_file(
+                    canonical.extension().unwrap_or_default(),
+                ));
+            }
+            if listings.iter().any(|(p, _)| *p == canonical) {
+                continue;
+            }
+            let listing = crate::import::archive::list_archive(&canonical)?;
+            listings.push((canonical, listing));
+        }
+        let sources = crate::import::archive::plan_sources(&listings);
+        crate::import::archive::check_source_count(sources.len())?;
+        let mut opened = Vec::new();
+        let mut first_error = None;
+        for source in sources {
+            let name = source.name.clone();
+            match self.open_archive_source(source, Arc::clone(&emitter)) {
+                Ok(info) => opened.push(info),
+                Err(e) => {
+                    log::warn!("{name}: {e}");
+                    first_error.get_or_insert(e);
+                }
+            }
+        }
+        match first_error {
+            None => Ok(opened),
+            Some(e) => {
+                for info in &opened {
+                    emitter.emit_mailbox(info);
+                }
+                Err(e)
+            }
+        }
+    }
+
+    /// Opens the `archive_zip` source `source` (one entry, or the parts of a split export),
+    /// after checking that its entries can be extracted.
+    fn open_archive_source(
+        &self,
+        source: ArchiveSource,
+        emitter: Arc<dyn Emitter>,
+    ) -> Result<MailboxInfo> {
+        let first = source
+            .parts
+            .first()
+            .map(|part| PathBuf::from(&part.path))
+            .ok_or_else(|| AppError::coded(ErrorCode::ArchiveHasNoMailbox, []))?;
+        self.open_source(
+            &first,
+            MailboxKind::ArchiveZip,
+            Vec::new(),
+            Some(source),
+            emitter,
+        )
     }
 
     /// Opens several `.eml` / `.emlx` files as ONE mailbox: a `folder` mailbox on their common
@@ -817,8 +975,8 @@ impl AppState {
             let kind = crate::import::detect_kind(&canonical)?;
             match kind {
                 MailboxKind::Eml | MailboxKind::Emlx => files.push(canonical),
-                MailboxKind::Folder => folders.push(canonical),
-                MailboxKind::Mbox => {
+                MailboxKind::Folder | MailboxKind::Maildir => folders.push(canonical),
+                MailboxKind::Mbox | MailboxKind::ArchiveZip | MailboxKind::Gzip => {
                     return Err(crate::import::unsupported_file(
                         canonical.extension().unwrap_or_default(),
                     ));
@@ -856,11 +1014,16 @@ impl AppState {
                     .take()
                     .unwrap_or_else(|| AppError::coded(ErrorCode::NoMailFilesInFolder, []))),
             },
-            ([single], _) => crate::import::detect_kind(single)
-                .and_then(|kind| self.open_source(single, kind, Vec::new(), Arc::clone(&emitter))),
-            (_, Some(parent)) => {
-                self.open_source(&parent, MailboxKind::Folder, files, Arc::clone(&emitter))
-            }
+            ([single], _) => crate::import::detect_kind(single).and_then(|kind| {
+                self.open_source(single, kind, Vec::new(), None, Arc::clone(&emitter))
+            }),
+            (_, Some(parent)) => self.open_source(
+                &parent,
+                MailboxKind::Folder,
+                files,
+                None,
+                Arc::clone(&emitter),
+            ),
             (_, None) => Err(AppError::coded(ErrorCode::FilesInDifferentFolders, [])),
         };
         match (opened, first_error) {
@@ -876,15 +1039,20 @@ impl AppState {
     /// Opens the paths received at once from the system (argv, Finder, File > Open menu) the
     /// way the frontend does with the same `open-files` list: in order, one mailbox per path,
     /// except the `.eml` / `.emlx` files when there are two or more, opened together as ONE
-    /// mailbox ([`AppState::open_messages`]) at the place of the first one.
+    /// mailbox ([`AppState::open_messages`]) at the place of the first one, and the `.zip`
+    /// archives when there are two or more, opened together ([`AppState::open_archives`]) at the
+    /// place of the first one.
     pub fn open_paths(
         &self,
         paths: &[PathBuf],
         emitter: Arc<dyn Emitter>,
     ) -> Vec<(PathBuf, Result<MailboxInfo>)> {
         let is_message = |p: &PathBuf| p.is_file() && crate::import::message_kind(p).is_some();
+        let is_archive = |p: &PathBuf| p.is_file() && crate::import::archive::is_zip_name(p);
         let messages: Vec<PathBuf> = paths.iter().filter(|p| is_message(p)).cloned().collect();
+        let archives: Vec<PathBuf> = paths.iter().filter(|p| is_archive(p)).cloned().collect();
         let grouped = messages.len() >= 2;
+        let archives_grouped = archives.len() >= 2;
         let mut results = Vec::with_capacity(paths.len());
         for path in paths {
             if grouped && is_message(path) {
@@ -893,6 +1061,17 @@ impl AppState {
                         path.clone(),
                         self.open_messages(&messages, Arc::clone(&emitter)),
                     ));
+                }
+                continue;
+            }
+            if archives_grouped && is_archive(path) {
+                if archives.first() == Some(path) {
+                    match self.open_archives(&archives, Arc::clone(&emitter)) {
+                        Ok(infos) => {
+                            results.extend(infos.into_iter().map(|info| (path.clone(), Ok(info))));
+                        }
+                        Err(e) => results.push((path.clone(), Err(e))),
+                    }
                 }
                 continue;
             }
@@ -911,14 +1090,19 @@ impl AppState {
         canonical: &Path,
         kind: MailboxKind,
         members: Vec<PathBuf>,
+        archive: Option<ArchiveSource>,
         emitter: Arc<dyn Emitter>,
     ) -> Result<MailboxInfo> {
         let selection = !members.is_empty();
-        let id = if selection {
-            selection_id(canonical, &members)
-        } else {
-            Self::mailbox_id_for(canonical)
+        let archive = archive.map(Arc::new);
+        let id = match &archive {
+            Some(archive) => archive_id(&archive.parts),
+            None if selection => selection_id(canonical, &members),
+            None => Self::mailbox_id_for(canonical),
         };
+        // Size of a compressed source once extracted (checked against the free space before an
+        // extraction).
+        let mut expected = None;
         let signature = match kind {
             MailboxKind::Folder => {
                 if selection {
@@ -927,6 +1111,27 @@ impl AppState {
                     crate::import::probe_folder(canonical)?;
                 }
                 None
+            }
+            MailboxKind::Maildir => {
+                crate::import::maildir::probe(canonical)?;
+                None
+            }
+            MailboxKind::ArchiveZip => {
+                let parts = archive
+                    .as_ref()
+                    .map(|a| a.parts.as_slice())
+                    .unwrap_or_default();
+                expected = Some(crate::import::archive::check_parts(parts)?);
+                Some(crate::import::archive::parts_signature(parts)?)
+            }
+            MailboxKind::Gzip => {
+                expected = Some(crate::import::archive::gzip_size_hint(canonical)?);
+                Some(crate::import::source_signature(
+                    canonical,
+                    kind,
+                    &[],
+                    &AtomicBool::new(false),
+                )?)
             }
             MailboxKind::Eml | MailboxKind::Emlx => {
                 crate::import::check_message_file(canonical, kind)?;
@@ -950,6 +1155,7 @@ impl AppState {
         let source = SourceSpec {
             kind,
             members: Arc::new(members),
+            archive,
         };
 
         let mut map = self.lock_map();
@@ -960,7 +1166,7 @@ impl AppState {
                 MailboxStatus::Ready if up_to_date && entry.index.is_some() => {
                     let info = entry.info.clone();
                     drop(map);
-                    if kind == MailboxKind::Folder {
+                    if kind.is_folder() {
                         // Opened again on purpose: a changed folder is imported again.
                         self.schedule_source_check(&id, true, Some(emitter));
                     }
@@ -978,13 +1184,23 @@ impl AppState {
                 .then(|| read_meta(&self.index_dir(&id)).map(|meta| meta.source_signature()))
                 .flatten()
         });
-        if let (false, Some(sig)) = (known, signature) {
-            self.adopt_annotations(&map, &id, sig.size, sig.mtime);
-        }
         let reused = match signature {
             Some(sig) => self.try_reuse_index(&id, canonical, kind, sig, &source.members),
             None => Err(StatusReason::Incomplete),
         };
+        // A compressed source to extract must fit on the disk; refused before anything is
+        // registered or adopted.
+        if let (Err(_), Some(expected)) = (&reused, expected) {
+            crate::import::disk::check_before(
+                &self.free_space_probe(),
+                &self.data_dir,
+                expected,
+                &self.disk_reservations,
+            )?;
+        }
+        if let (false, Some(sig)) = (known, signature) {
+            self.adopt_annotations(&map, &id, sig.size, sig.mtime);
+        }
         let (info, check) = match reused {
             Ok((info, index)) => {
                 log::info!("{}: existing index reused", canonical.display());
@@ -996,7 +1212,7 @@ impl AppState {
                         cancel: None,
                     },
                 );
-                (info, kind == MailboxKind::Folder)
+                (info, kind.is_folder())
             }
             Err(reason) => {
                 log::info!("{}: indexing ({})", canonical.display(), reason.message());
@@ -1235,22 +1451,40 @@ impl AppState {
             .ok_or_else(|| AppError::MailboxNotFound(mailbox_id.to_string()))?;
         // A folder is not walked here: the job lists it (cancellable), and a folder found empty
         // or too large ends in `error` (`no_mail_files` / `too_many_files`).
-        let signature = if source.kind == MailboxKind::Folder {
+        let signature = if source.kind.is_folder() {
             require_folder(&path).map(|()| SourceSignature::default())
         } else {
-            crate::import::source_signature(
-                &path,
-                source.kind,
-                &source.members,
-                &AtomicBool::new(false),
-            )
+            current_signature(&path, &source, &AtomicBool::new(false))
         };
+        // A compressed source is extracted again: it must still be readable and fit on the disk
+        // (the mailbox is left unchanged otherwise).
+        if signature.is_ok() {
+            let expected = match source.kind {
+                MailboxKind::ArchiveZip => Some(crate::import::archive::check_parts(
+                    source
+                        .archive
+                        .as_ref()
+                        .map(|a| a.parts.as_slice())
+                        .unwrap_or_default(),
+                )?),
+                MailboxKind::Gzip => Some(crate::import::archive::gzip_size_hint(&path)?),
+                _ => None,
+            };
+            if let Some(expected) = expected {
+                crate::import::disk::check_before(
+                    &self.free_space_probe(),
+                    &self.data_dir,
+                    expected,
+                    &self.disk_reservations,
+                )?;
+            }
+        }
         let mut map = self.lock_map();
         let entry = map
             .get_mut(mailbox_id)
             .ok_or_else(|| AppError::MailboxNotFound(mailbox_id.to_string()))?;
         let signature = match signature {
-            Ok(_) if source.kind == MailboxKind::Folder => info_signature(&entry.info),
+            Ok(_) if source.kind.is_folder() => info_signature(&entry.info),
             Ok(sig) => sig,
             Err(e) => {
                 entry.info.status = MailboxStatus::Missing;
@@ -1317,7 +1551,7 @@ impl AppState {
         let is_folder = self
             .lock_map()
             .get(mailbox_id)
-            .is_some_and(|e| e.info.kind == MailboxKind::Folder);
+            .is_some_and(|e| e.info.kind.is_folder());
         if !is_folder {
             return;
         }
@@ -1345,7 +1579,7 @@ impl AppState {
         let ids: Vec<String> = self
             .lock_map()
             .values()
-            .filter(|e| e.info.kind == MailboxKind::Folder && e.index.is_some())
+            .filter(|e| e.info.kind.is_folder() && e.index.is_some())
             .map(|e| e.info.id.clone())
             .collect();
         for id in ids {
@@ -1398,23 +1632,22 @@ impl AppState {
         let checked = {
             let map = self.lock_map();
             map.get(mailbox_id)
-                .filter(|e| {
-                    e.info.kind == MailboxKind::Folder && e.info.status == MailboxStatus::Ready
-                })
+                .filter(|e| e.info.kind.is_folder() && e.info.status == MailboxStatus::Ready)
                 .and_then(|e| {
                     let index = e.index.clone()?;
                     Some((
                         PathBuf::from(&e.info.path),
+                        e.info.kind,
                         Arc::clone(&e.info.source.members),
                         index,
                         info_signature(&e.info),
                     ))
                 })
         };
-        let Some((path, members, index, recorded)) = checked else {
+        let Some((path, kind, members, index, recorded)) = checked else {
             return;
         };
-        let current = crate::import::source_signature(&path, MailboxKind::Folder, &members, cancel);
+        let current = crate::import::source_signature(&path, kind, &members, cancel);
         match current {
             Ok(sig) if sig == recorded => {}
             Ok(sig) => match reimport {
@@ -1590,6 +1823,7 @@ impl AppState {
                         size,
                         mtime,
                         files: 1,
+                        layout: 0,
                     };
                     self.invalidate(
                         mailbox_id,
@@ -1641,6 +1875,7 @@ impl AppState {
                     size,
                     mtime,
                     files: 1,
+                    layout: 0,
                 };
                 self.invalidate(
                     mailbox_id,
@@ -1701,6 +1936,7 @@ impl AppState {
                 entry.info.size_bytes = sig.size;
                 entry.info.modified_at = sig.mtime;
                 entry.info.source.files = sig.files;
+                entry.info.source.layout = sig.layout;
             }
             let info = entry.info.clone();
             self.persist(&map);
@@ -2326,8 +2562,11 @@ impl AppState {
             .map(|entry| ProtectedSource {
                 name: entry.info.name.clone(),
                 path: PathBuf::from(&entry.info.path),
-                is_folder: entry.info.kind == MailboxKind::Folder,
-                members: entry.info.source.members.to_vec(),
+                is_folder: entry.info.kind.is_folder(),
+                members: match &entry.info.source.archive {
+                    Some(archive) => archive_paths(archive),
+                    None => entry.info.source.members.to_vec(),
+                },
             })
             .collect();
         match crate::export::destination_conflict(dest, &sources) {
@@ -2526,7 +2765,7 @@ impl AppState {
                     .import
                     .map(|s| (s.size_bytes, s.modified_at)),
                 imported,
-                source_file: matches!(entry.info.kind, MailboxKind::Eml | MailboxKind::Emlx)
+                source_file: single_source_file(&entry.info)
                     .then(|| (PathBuf::from(&entry.info.path), recorded)),
             }
         } else {
@@ -2615,13 +2854,19 @@ impl AppState {
             None => {
                 let mut info = base_info(id, path, source.kind, size, signature.mtime);
                 info.source.files = signature.files;
+                info.source.layout = signature.layout;
                 set_members(&mut info, Arc::clone(&source.members));
+                if let Some(archive) = &source.archive {
+                    set_archive(&mut info, Arc::clone(archive));
+                }
                 info.status = MailboxStatus::Indexing;
                 info
             }
         };
         let phase = if self.indexing_queue.is_full() {
             IndexingPhase::Queued
+        } else if source.kind.is_compressed() {
+            IndexingPhase::Extracting
         } else {
             IndexingPhase::Scanning
         };
@@ -2842,6 +3087,10 @@ impl AppState {
                 }
             }
             Err(AppError::Cancelled) => set_error(entry, MSG_CANCELLED.to_string()),
+            Err(e) if is_disk_full(&e) => {
+                log::warn!("indexing of {id} stopped: {e}");
+                set_error(entry, MSG_NOT_ENOUGH_DISK_SPACE.to_string());
+            }
             Err(e) => set_error(entry, e.to_string()),
         }
         let info = entry.info.clone();
@@ -2853,7 +3102,8 @@ impl AppState {
 
     /// Indexing of an imported source: the mail files are listed again (signature taken before
     /// reading them: a change during the import makes the index outdated at the next opening),
-    /// written into the staging import (phase `scanning`, `messages` = files read), indexed, and
+    /// written into the staging import (phase `scanning`, `messages` = files read; a compressed
+    /// source is extracted there instead, phase `extracting`), indexed, and
     /// `mailbox-meta.json` records the source and the signature of the import.
     fn import_and_index(&self, job: &Job<'_>, staging_dir: &Path) -> Result<()> {
         let Job {
@@ -2866,39 +3116,45 @@ impl AppState {
             ..
         } = *job;
         let started = std::time::Instant::now();
-        self.on_job_progress(
-            id,
-            cancel,
-            initial_progress(id, IndexingPhase::Scanning, size),
-            emitter,
-        );
-        let listing = crate::import::list_source(path, source.kind, &source.members, cancel)?;
-        let files = listing.files;
-        let signature = crate::import::signature_of(&files);
-        if source.kind == MailboxKind::Folder {
-            // The signature of a folder is only known now: annotations set aside for it (or left
-            // by a moved folder) are taken back as `open_source` does for a file.
-            let map = self.lock_map();
-            if map.get(id).is_some_and(|e| is_current(e, cancel)) {
-                self.adopt_annotations(&map, id, signature.size, signature.mtime);
-            }
-        }
+        let first_phase = if source.kind.is_compressed() {
+            IndexingPhase::Extracting
+        } else {
+            IndexingPhase::Scanning
+        };
+        self.on_job_progress(id, cancel, initial_progress(id, first_phase, size), emitter);
         let staging_import = crate::import::staging_import_path(&self.data_dir, id);
-        let outcome = crate::import::write_import(&files, &staging_import, cancel, &mut |p| {
-            let mut progress = initial_progress(id, IndexingPhase::Scanning, signature.size);
-            progress.bytes_read = p.bytes_read;
-            progress.messages = p.files_read;
-            progress.errors = p.errors.saturating_add(listing.unreadable);
-            progress.elapsed_ms = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
-            self.on_job_progress(id, cancel, progress, emitter);
-        })?;
-        log::info!(
-            "{}: {} file(s) imported, {} skipped, {} unreadable entries",
-            path.display(),
-            outcome.messages,
-            outcome.errors,
-            listing.unreadable
-        );
+        let (signature, import_errors) = if source.kind.is_compressed() {
+            self.extract_source(job, &staging_import, started)?
+        } else {
+            let listing = crate::import::list_source(path, source.kind, &source.members, cancel)?;
+            let files = listing.files;
+            let signature = crate::import::signature_of(&files);
+            if source.kind.is_folder() {
+                // The signature of a folder is only known now: annotations set aside for it (or
+                // left by a moved folder) are taken back as `open_source` does for a file.
+                let map = self.lock_map();
+                if map.get(id).is_some_and(|e| is_current(e, cancel)) {
+                    self.adopt_annotations(&map, id, signature.size, signature.mtime);
+                }
+            }
+            let outcome = crate::import::write_import(&files, &staging_import, cancel, &mut |p| {
+                let mut progress = initial_progress(id, IndexingPhase::Scanning, signature.size);
+                progress.bytes_read = p.bytes_read;
+                progress.messages = p.files_read;
+                progress.errors = p.errors.saturating_add(listing.unreadable);
+                progress.elapsed_ms =
+                    u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
+                self.on_job_progress(id, cancel, progress, emitter);
+            })?;
+            log::info!(
+                "{}: {} file(s) imported, {} skipped, {} unreadable entries",
+                path.display(),
+                outcome.messages,
+                outcome.errors,
+                listing.unreadable
+            );
+            (signature, outcome.errors.saturating_add(listing.unreadable))
+        };
         index_mailbox(id, &staging_import, staging_dir, cancel, &mut |progress| {
             self.on_job_progress(id, cancel, progress, emitter);
         })?;
@@ -2910,22 +3166,89 @@ impl AppState {
             meta.size_bytes = signature.size;
             meta.modified_at = signature.mtime;
             meta.source_files = signature.files;
+            meta.source_layout = signature.layout;
             meta.kind = source.kind;
             meta.selection = !source.members.is_empty();
+            meta.archive = source.archive.as_deref().cloned();
             meta.import = Some(DataSignature {
                 size_bytes: import_size,
                 modified_at: import_mtime,
             });
-            meta.error_count = meta
-                .error_count
-                .saturating_add(outcome.errors)
-                .saturating_add(listing.unreadable);
+            meta.error_count = meta.error_count.saturating_add(import_errors);
             write_json_atomic(&staging_dir.join(crate::index::indexer::META_FILE), &meta)
         })();
         if recorded.is_err() {
             discard_staging(staging_dir);
         }
         recorded
+    }
+
+    /// Extraction of a compressed source (`archive_zip`, `gzip`) into the staging import (phase
+    /// `extracting`, `bytes_read` / `total_bytes` = bytes written / expected size), free space
+    /// checked while writing. Returns the signature of the source, taken before reading it, and
+    /// the number of entries cut by a read error.
+    fn extract_source(
+        &self,
+        job: &Job<'_>,
+        staging_import: &Path,
+        started: std::time::Instant,
+    ) -> Result<(SourceSignature, u64)> {
+        let Job {
+            id,
+            path,
+            source,
+            cancel,
+            emitter,
+            ..
+        } = *job;
+        let signature = current_signature(path, source, cancel)?;
+        let parts = source
+            .archive
+            .as_ref()
+            .map(|a| a.parts.as_slice())
+            .unwrap_or_default();
+        let expected = match source.kind {
+            MailboxKind::ArchiveZip => crate::import::archive::check_parts(parts)?,
+            _ => crate::import::archive::gzip_size_hint(path)?,
+        };
+        // Reserved until the extraction ends: a parallel extraction counts it as used.
+        let guard = crate::import::disk::DiskGuard::start(
+            self.free_space_probe(),
+            &self.data_dir,
+            expected,
+            &self.disk_reservations,
+        )?;
+        let mut on_progress = |written: u64| {
+            let mut progress =
+                initial_progress(id, IndexingPhase::Extracting, expected.max(written));
+            progress.bytes_read = written;
+            progress.elapsed_ms = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
+            self.on_job_progress(id, cancel, progress, emitter);
+        };
+        let outcome = if source.kind == MailboxKind::ArchiveZip {
+            crate::import::archive::extract_parts(
+                parts,
+                staging_import,
+                guard,
+                cancel,
+                &mut on_progress,
+            )?
+        } else {
+            crate::import::archive::extract_gzip(
+                path,
+                staging_import,
+                guard,
+                cancel,
+                &mut on_progress,
+            )?
+        };
+        log::info!(
+            "{}: {} bytes extracted, {} damaged entries",
+            path.display(),
+            outcome.bytes,
+            outcome.errors
+        );
+        Ok((signature, outcome.errors))
     }
 
     /// Records the progress (if the job is still the current job) and emits it.
@@ -3021,17 +3344,22 @@ impl AppState {
         info.indexed_at = (registered.indexed_at > 0).then_some(registered.indexed_at);
         info.source = SourceState {
             files: registered.source_files,
+            layout: registered.source_layout,
             members: Arc::default(),
             import: registered.import,
+            archive: None,
         };
+        if let Some(archive) = &registered.archive {
+            set_archive(&mut info, Arc::new(archive.clone()));
+        }
         let signature = match (kind, members) {
             (_, None) => None,
-            (MailboxKind::Folder, Some(members)) => {
+            (MailboxKind::Folder | MailboxKind::Maildir, Some(members)) => {
                 set_members(&mut info, Arc::new(members));
                 path.is_dir().then(|| registered.source_signature())
             }
             (_, Some(_)) => {
-                crate::import::source_signature(&path, kind, &[], &AtomicBool::new(false)).ok()
+                current_signature(&path, &SourceSpec::of(&info), &AtomicBool::new(false)).ok()
             }
         };
         let Some(signature) = signature else {
@@ -3054,6 +3382,7 @@ impl AppState {
                 info.size_bytes = signature.size;
                 info.modified_at = signature.mtime;
                 info.source.files = signature.files;
+                info.source.layout = signature.layout;
                 info.status = MailboxStatus::Stale;
                 set_reason(&mut info, reason);
                 MailboxEntry {
@@ -3081,8 +3410,10 @@ impl AppState {
                 index_format: INDEX_FORMAT_VERSION,
                 kind: e.info.kind,
                 source_files: e.info.source.files,
+                source_layout: e.info.source.layout,
                 selection: !e.info.source.members.is_empty(),
                 import: e.info.source.import,
+                archive: e.info.source.archive.as_deref().cloned(),
             })
             .collect();
         metas.sort_by(|a, b| a.path.cmp(&b.path).then_with(|| a.id.cmp(&b.id)));
@@ -3720,6 +4051,8 @@ struct SourceSpec {
     kind: MailboxKind,
     /// Selection of a `folder` (several files opened at once), empty otherwise.
     members: Arc<Vec<PathBuf>>,
+    /// Entries of an `archive_zip` source.
+    archive: Option<Arc<ArchiveSource>>,
 }
 
 impl SourceSpec {
@@ -3727,8 +4060,65 @@ impl SourceSpec {
         SourceSpec {
             kind: info.kind,
             members: Arc::clone(&info.source.members),
+            archive: info.source.archive.clone(),
         }
     }
+}
+
+/// Current signature of a non-folder source (the archives of the parts for `archive_zip`, the
+/// file itself otherwise).
+fn current_signature(
+    path: &Path,
+    source: &SourceSpec,
+    cancel: &AtomicBool,
+) -> Result<SourceSignature> {
+    match (&source.archive, source.kind) {
+        (Some(archive), MailboxKind::ArchiveZip) => {
+            crate::import::archive::parts_signature(&archive.parts)
+        }
+        _ => crate::import::source_signature(path, source.kind, &source.members, cancel),
+    }
+}
+
+/// Is the source a single file checked on each read (a message file, a gzip file, an archive
+/// whose parts are all in one file)?
+fn single_source_file(info: &MailboxInfo) -> bool {
+    match info.kind {
+        MailboxKind::Eml | MailboxKind::Emlx | MailboxKind::Gzip => true,
+        MailboxKind::ArchiveZip => info.source.archive.as_ref().is_some_and(|a| {
+            a.parts
+                .iter()
+                .all(|p| Path::new(&p.path) == Path::new(&info.path))
+        }),
+        MailboxKind::Mbox | MailboxKind::Folder | MailboxKind::Maildir => false,
+    }
+}
+
+/// Distinct archive files of an `archive_zip` source.
+fn archive_paths(archive: &ArchiveSource) -> Vec<PathBuf> {
+    let mut paths: Vec<PathBuf> = Vec::new();
+    for part in &archive.parts {
+        let path = PathBuf::from(&part.path);
+        if !paths.contains(&path) {
+            paths.push(path);
+        }
+    }
+    paths
+}
+
+/// Identifier of an `archive_zip` mailbox: its archives and entries, distinct from the
+/// identifier of the archive file itself.
+fn archive_id(parts: &[ArchivePart]) -> String {
+    let mut hasher = blake3::Hasher::new();
+    hasher.update(b"zip");
+    for part in parts {
+        hasher.update(b"\n");
+        hasher.update(part.path.as_bytes());
+        hasher.update(b"\0");
+        hasher.update(part.entry.as_bytes());
+    }
+    let hex = hasher.finalize().to_hex();
+    hex.as_str().get(..16).unwrap_or(hex.as_str()).to_string()
 }
 
 /// Index of a ready mailbox and the file its messages are reread from.
@@ -3749,6 +4139,7 @@ fn info_signature(info: &MailboxInfo) -> SourceSignature {
         size: info.size_bytes,
         mtime: info.modified_at,
         files: info.source.files,
+        layout: info.source.layout,
     }
 }
 
@@ -3841,7 +4232,21 @@ pub(crate) fn file_stem_name(path: &Path) -> String {
 /// bundle (`Inbox`).
 pub(crate) fn display_name(path: &Path, kind: MailboxKind) -> String {
     match (kind, path.file_name()) {
-        (MailboxKind::Folder, Some(name)) => name.to_string_lossy().into_owned(),
+        (MailboxKind::Folder | MailboxKind::Maildir, Some(name)) => {
+            name.to_string_lossy().into_owned()
+        }
+        (MailboxKind::Gzip, Some(_)) => {
+            // `Inbox.mbox.gz` → `Inbox`, `Inbox.gz` → `Inbox`.
+            let inner = Path::new(path.file_stem().unwrap_or_default());
+            let known = inner
+                .extension()
+                .is_some_and(|e| e.eq_ignore_ascii_case("mbox") || e.eq_ignore_ascii_case("mbx"));
+            if known {
+                file_stem_name(inner)
+            } else {
+                inner.to_string_lossy().into_owned()
+            }
+        }
         (MailboxKind::Mbox, Some(name)) if name == "mbox" => match path.parent() {
             Some(bundle)
                 if bundle
@@ -3875,6 +4280,8 @@ fn base_info(id: &str, path: &Path, kind: MailboxKind, size: u64, mtime: i64) ->
         labels: Vec::new(),
         progress: None,
         selected_files: None,
+        warnings: Vec::new(),
+        archive_parts: Vec::new(),
         source: SourceState::default(),
     }
 }
@@ -3906,10 +4313,15 @@ fn ready_info(
     let mut info = base_info(id, path, meta.kind, meta.size_bytes, meta.modified_at);
     info.source = SourceState {
         files: meta.source_files,
+        layout: meta.source_layout,
         members: Arc::default(),
         import: meta.import,
+        archive: None,
     };
     set_members(&mut info, Arc::clone(members));
+    if let Some(archive) = &meta.archive {
+        set_archive(&mut info, Arc::new(archive.clone()));
+    }
     info.status = MailboxStatus::Ready;
     info.message_count = meta.message_count;
     info.error_count = meta.error_count;
@@ -3918,6 +4330,17 @@ fn ready_info(
     info.date_max = stats.date_max;
     info.labels = labels;
     Some(info)
+}
+
+/// Entries of an `archive_zip` source: its name and its warnings (a single split part).
+fn set_archive(info: &mut MailboxInfo, archive: Arc<ArchiveSource>) {
+    info.name = archive.name.clone();
+    info.archive_parts = archive.parts.clone();
+    info.warnings = crate::import::archive::lone_split_part(&archive)
+        .map(|part| Warning::new(WarningCode::TakeoutSplitPart, [("part", part.to_string())]))
+        .into_iter()
+        .collect();
+    info.source.archive = Some(archive);
 }
 
 /// Files of a selection (empty otherwise), and their number sent to the frontend.
@@ -3948,6 +4371,19 @@ fn require_folder(path: &Path) -> Result<()> {
 fn set_reason(info: &mut MailboxInfo, reason: StatusReason) {
     info.status_message = Some(reason.message().to_string());
     info.status_reason = Some(reason);
+}
+
+/// Error of a job stopped by a full disk: `not_enough_disk_space`, or a write that failed with
+/// `StorageFull` (in the indexer too).
+fn is_disk_full(e: &AppError) -> bool {
+    match e {
+        AppError::Coded {
+            code: ErrorCode::NotEnoughDiskSpace,
+            ..
+        } => true,
+        AppError::Io(io) => io.kind() == std::io::ErrorKind::StorageFull,
+        _ => false,
+    }
 }
 
 /// `error` status with `message` (its reason if it is one of the `MSG_*` texts).
@@ -4450,6 +4886,9 @@ pub fn is_dangerous_filename(name: &str) -> bool {
 mod import_tests;
 
 #[cfg(test)]
+mod archive_tests;
+
+#[cfg(test)]
 mod tests {
     use super::*;
     use crate::index::indexer::META_FILE;
@@ -4817,7 +5256,8 @@ mod tests {
                 "unreadable_index",
                 "internal",
                 "no_mail_files",
-                "too_many_files"
+                "too_many_files",
+                "not_enough_disk_space"
             ]
         );
         for reason in StatusReason::ALL {
@@ -4836,6 +5276,10 @@ mod tests {
             ("MSG_INTERNAL", StatusReason::Internal),
             ("MSG_NO_MAIL_FILES", StatusReason::NoMailFiles),
             ("MSG_TOO_MANY_FILES", StatusReason::TooManyFiles),
+            (
+                "MSG_NOT_ENOUGH_DISK_SPACE",
+                StatusReason::NotEnoughDiskSpace,
+            ),
         ] {
             let name = serde_json::to_value(reason).expect("json");
             let row = format!(

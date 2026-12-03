@@ -14,17 +14,17 @@
 <meta property="og:title" content="Similar messages">
 <meta property="og:description" content="The reading pane of Mbox Viewer lists messages similar to the one you read, found from the words of its subject, body and attachments.">
 <meta property="og:url" content="https://baptgb.github.io/mbox-viewer/docs/reading/similar-messages.html">
-<meta property="og:image" content="https://baptgb.github.io/mbox-viewer/screenshots/main.png">
+<meta property="og:image" content="https://baptgb.github.io/mbox-viewer/docs/img/similar-messages.png">
 <meta property="og:image:width" content="2560">
 <meta property="og:image:height" content="1640">
-<meta property="og:image:alt" content="Mbox Viewer showing an inbox with a message open">
+<meta property="og:image:alt" content="The reading pane shows the Q3 report that Michael Chen sent. Below its body, the Conversation section lists three messages and the Similar messages section lists five messages from other conversations.">
 <meta property="og:locale" content="en_US">
 <meta property="og:locale:alternate" content="fr_FR">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Similar messages">
 <meta name="twitter:description" content="The reading pane of Mbox Viewer lists messages similar to the one you read, found from the words of its subject, body and attachments.">
-<meta name="twitter:image" content="https://baptgb.github.io/mbox-viewer/screenshots/main.png">
-<meta name="twitter:image:alt" content="Mbox Viewer showing an inbox with a message open">
+<meta name="twitter:image" content="https://baptgb.github.io/mbox-viewer/docs/img/similar-messages.png">
+<meta name="twitter:image:alt" content="The reading pane shows the Q3 report that Michael Chen sent. Below its body, the Conversation section lists three messages and the Similar messages section lists five messages from other conversations.">
 <meta name="theme-color" content="#f4f7fb" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0c1322" media="(prefers-color-scheme: dark)">
 <link rel="icon" type="image/png" href="../../favicon.png">
@@ -42,7 +42,7 @@
   "dateModified": "2026-12-02",
   "url": "https://baptgb.github.io/mbox-viewer/docs/reading/similar-messages.html",
   "mainEntityOfPage": "https://baptgb.github.io/mbox-viewer/docs/reading/similar-messages.html",
-  "image": "https://baptgb.github.io/mbox-viewer/screenshots/main.png",
+  "image": "https://baptgb.github.io/mbox-viewer/docs/img/similar-messages.png",
   "author": {
     "@type": "Organization",
     "name": "Mbox Viewer",
@@ -202,10 +202,18 @@
         <li><a href="../../docs/getting-started/install-windows.html">Install Mbox Viewer on Windows</a></li>
         <li><a href="../../docs/getting-started/install-linux.html">Install Mbox Viewer on Linux</a></li>
         <li><a href="../../docs/getting-started/open-your-first-mbox.html">Open your first mbox</a></li>
+        <li><a href="../../docs/getting-started/choose-your-export-path.html">Choose your export path</a></li>
         <li><a href="../../docs/getting-started/export-from-gmail.html">Export your mail from Gmail with Takeout</a></li>
         <li><a href="../../docs/getting-started/export-from-thunderbird.html">Export from Thunderbird</a></li>
         <li><a href="../../docs/getting-started/export-from-apple-mail.html">Export from Apple Mail</a></li>
-        <li><a href="../../docs/getting-started/open-eml-files-and-folders.html">Open .eml files and folders</a></li>
+        <li><a href="../../docs/getting-started/export-from-outlook.html">Export from Outlook for Windows and Mac</a></li>
+        <li><a href="../../docs/getting-started/export-from-outlook-com.html">Export from Outlook.com</a></li>
+        <li><a href="../../docs/getting-started/export-from-icloud-mail.html">Export from iCloud Mail</a></li>
+        <li><a href="../../docs/getting-started/export-from-proton-mail.html">Export from Proton Mail</a></li>
+        <li><a href="../../docs/getting-started/export-from-fastmail.html">Export from Fastmail</a></li>
+        <li><a href="../../docs/getting-started/export-from-yahoo-mail.html">Export from Yahoo Mail</a></li>
+        <li><a href="../../docs/getting-started/export-from-exchange-or-zimbra.html">Export from Microsoft 365, Exchange or Zimbra</a></li>
+        <li><a href="../../docs/getting-started/open-eml-files-and-folders.html">Open .eml files, folders and Maildir</a></li>
         <li><a href="../../docs/getting-started/where-your-data-lives.html">Where your data lives</a></li>
       </ul>
     </div>
@@ -303,6 +311,10 @@ comparison runs in the index on your computer.</p>
 </ol>
 <p>The section shows one message per conversation, the closest one, so that a long thread does not fill
 the list. Open that message to see the rest of its conversation.</p>
+<figure class="doc-figure">
+  <img src="../../docs/img/similar-messages.png" width="2560" height="1640" alt="The reading pane shows the Q3 report that Michael Chen sent. Below its body, the Conversation section lists three messages and the Similar messages section lists five messages from other conversations." loading="lazy" decoding="async">
+  <figcaption>The Similar messages section lists one message per conversation with its sender, its subject and its date. A click on one of them opens it.</figcaption>
+</figure>
 <p>The section works like the <strong>Conversation</strong> section described in
 <a href="../../docs/reading/threads.html">Conversations and threads</a>. The message you open from it becomes the
 selected message, and its own similar messages replace the list.</p>
@@ -372,7 +384,7 @@ parameters.</p>
       <ul>
         <li><a href="../../docs/reading/reading-pane.html">The reading pane</a><span>The reading pane shows the message you select. You can hide it, move between messages with j and k, block remote images and view the original source.</span></li>
         <li><a href="../../docs/reading/threads.html">Conversations and threads</a><span>Mbox Viewer groups messages into conversations from their headers and lists them under the body. The thread: operator finds every message of one thread.</span></li>
-        <li><a href="../../docs/search/attachments-content.html">Search inside attachments</a><span>Mbox Viewer 0.7.0 indexes the text found in PDF, Office, OpenDocument, RTF, text and HTML attachments, and the attachment operator searches it.</span></li>
+        <li><a href="../../docs/search/attachments-content.html">Search inside attachments</a><span>Mbox Viewer 0.8.0 indexes the text found in PDF, Office, OpenDocument, RTF, text and HTML attachments, and the attachment operator searches it.</span></li>
         <li><a href="../../docs/mcp/tools.html">Tools reference</a><span>The Mbox Viewer MCP server provides 18 tools, 3 prompts and resources. This page gives their parameters, answers, limits and error codes.</span></li>
       </ul>
     </section>
@@ -393,7 +405,7 @@ parameters.</p>
       <li><a href="https://github.com/baptgb/mbox-viewer/blob/main/LICENSE">MIT license</a></li>
       <li><a href="../../fr/docs/reading/similar-messages.html" hreflang="fr" lang="fr">Version française</a></li>
     </ul>
-    <p>Mbox Viewer <span data-version>0.7.0</span> is free and open source.</p>
+    <p>Mbox Viewer <span data-version>0.8.0</span> is free and open source.</p>
   </div>
 </footer>
 <script src="../../docs/docs.js" defer></script>

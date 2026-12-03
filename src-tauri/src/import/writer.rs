@@ -9,6 +9,14 @@
 //! every line matching `^>*From `), a final line break if missing and a blank line. Only the
 //! header block (at most [`MAX_HEADER_BYTES`]) and one read buffer are held in memory.
 //!
+//! A file with a label (a Maildir message, v0.8) gets an `X-Mbox-Viewer-Labels: <label>` header
+//! right after its envelope, as its first header (with the line ending of its first line; a label
+//! holding a comma or a quotation mark is quoted, its own quotation marks removed). Any
+//! `X-Mbox-Viewer-Labels` header of the file itself (continuation lines included) is dropped from
+//! the header block kept in memory, with or without a label; only the first header of a message
+//! is read as labels, so one left in a header block longer than [`MAX_HEADER_BYTES`] is never
+//! read either.
+//!
 //! A file that cannot be read, or that does not start with a header block, is skipped and
 //! counted in [`ImportOutcome::errors`]; a write failure aborts the import. `cancel` is checked
 //! before each file and after each chunk of [`READ_BUFFER`] bytes, so a large file never delays
@@ -20,7 +28,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
 use super::{
-    MailboxKind, SourceFile, is_header_field, looks_like_message, message_kind, parse_byte_count,
+    LABELS_HEADER, MailboxKind, SourceFile, is_header_field, looks_like_message, message_kind,
+    parse_byte_count,
 };
 use crate::error::{AppError, Result};
 
@@ -100,7 +109,13 @@ pub(super) fn write_import_every(
         }
         let kind = message_kind(&source.path).unwrap_or(MailboxKind::Eml);
         let bytes_before = tracker.progress.bytes_read;
-        match append_message(&mut out, &source.path, kind, source.mtime, &mut tracker) {
+        let file = FileToAppend {
+            path: &source.path,
+            kind,
+            mtime: source.mtime,
+            label: source.label.as_deref(),
+        };
+        match append_message(&mut out, &file, &mut tracker) {
             Ok(Appended::Message) => outcome.messages += 1,
             Ok(Appended::Recovered) => {
                 log::warn!(
@@ -186,20 +201,33 @@ enum Failure {
     Cancelled,
 }
 
-/// Appends the message of the file `path` to `out`.
-fn append_message<W: Write>(
-    out: &mut MboxWriter<W>,
-    path: &Path,
+/// A message file to append.
+struct FileToAppend<'a> {
+    path: &'a Path,
     kind: MailboxKind,
     mtime: i64,
+    label: Option<&'a str>,
+}
+
+/// Appends the message of the file `source` to `out`.
+fn append_message<W: Write>(
+    out: &mut MboxWriter<W>,
+    source: &FileToAppend<'_>,
     tracker: &mut Tracker<'_>,
 ) -> std::result::Result<Appended, Failure> {
+    let FileToAppend {
+        path,
+        kind,
+        mtime,
+        label,
+    } = *source;
     let mut file = std::fs::File::open(path).map_err(|e| Failure::Read(e, false))?;
     if kind != MailboxKind::Emlx {
         return append_stream(
             out,
             BufReader::with_capacity(READ_BUFFER, file),
             mtime,
+            label,
             tracker,
         );
     }
@@ -209,7 +237,7 @@ fn append_message<W: Write>(
     file.seek(SeekFrom::Start(bounds.start))
         .map_err(|e| Failure::Read(e, false))?;
     let reader = BufReader::with_capacity(READ_BUFFER, file).take(bounds.end - bounds.start);
-    match append_stream(out, reader, mtime, tracker)? {
+    match append_stream(out, reader, mtime, label, tracker)? {
         Appended::Message if !bounds.count_ok => Ok(Appended::Recovered),
         appended => Ok(appended),
     }
@@ -284,18 +312,29 @@ fn append_stream<W: Write>(
     out: &mut MboxWriter<W>,
     mut reader: impl BufRead,
     mtime: i64,
+    label: Option<&str>,
     tracker: &mut Tracker<'_>,
 ) -> std::result::Result<Appended, Failure> {
     let read = |e| Failure::Read(e, false);
     if reader.fill_buf().map_err(read)?.starts_with(UTF8_BOM) {
         reader.consume(UTF8_BOM.len());
     }
-    let head = read_header_block(&mut reader).map_err(read)?;
+    let mut head = read_header_block(&mut reader).map_err(read)?;
     if !looks_like_message(&head) {
         return Ok(Appended::NotAMessage);
     }
     let envelope = envelope_line(&head, mtime);
     out.write_raw(envelope.as_bytes()).map_err(Failure::Write)?;
+    let eol: &[u8] = match memchr::memchr(b'\n', &head) {
+        Some(i) if i > 0 && head.get(i - 1) == Some(&b'\r') => b"\r\n",
+        _ => b"\n",
+    };
+    head = without_header(&head, LABELS_HEADER);
+    if let Some(label) = label {
+        let mut line = format!("{LABELS_HEADER}: {}", label_value(label)).into_bytes();
+        line.extend_from_slice(eol);
+        out.write_escaped(&line).map_err(Failure::Write)?;
+    }
     out.write_escaped(&head).map_err(Failure::Write)?;
     let copied = loop {
         let chunk = match reader.fill_buf() {
@@ -340,6 +379,57 @@ fn read_header_block(reader: &mut impl BufRead) -> std::io::Result<Vec<u8>> {
         }
     }
     Ok(head)
+}
+
+/// Value of a label header: one line, quoted when it holds a comma (its quotation marks
+/// removed), as `X-Gmail-Labels` is split.
+fn label_value(label: &str) -> String {
+    let clean: String = label
+        .chars()
+        .filter(|c| *c != '"')
+        .map(|c| if c.is_control() { ' ' } else { c })
+        .collect();
+    let clean = clean.trim();
+    if clean.contains(',') {
+        format!("\"{clean}\"")
+    } else {
+        clean.to_string()
+    }
+}
+
+/// `head` without the header fields named `name` (case-insensitive), continuation lines
+/// included; everything after the first blank line is kept as is.
+fn without_header(head: &[u8], name: &str) -> Vec<u8> {
+    let mut out = Vec::with_capacity(head.len());
+    let mut skipping = false;
+    let mut in_body = false;
+    for line in head.split_inclusive(|b| *b == b'\n') {
+        if in_body {
+            out.extend_from_slice(line);
+            continue;
+        }
+        if matches!(line, b"\n" | b"\r\n") {
+            in_body = true;
+            out.extend_from_slice(line);
+            continue;
+        }
+        if line.starts_with(b" ") || line.starts_with(b"\t") {
+            if !skipping {
+                out.extend_from_slice(line);
+            }
+            continue;
+        }
+        skipping = line
+            .get(..name.len())
+            .is_some_and(|n| n.eq_ignore_ascii_case(name.as_bytes()))
+            && line
+                .get(name.len()..)
+                .is_some_and(|rest| rest.trim_ascii_start().starts_with(b":"));
+        if !skipping {
+            out.extend_from_slice(line);
+        }
+    }
+    out
 }
 
 /// `From <sender> <asctime date>\n` for the message whose header block is `head`.

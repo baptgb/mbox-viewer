@@ -1,5 +1,6 @@
 import type { AppError, Warning } from "../api/types";
-import { translate } from "../i18n";
+import { getLocale, translate } from "../i18n";
+import { formatDecimalSize } from "./format";
 
 const KINDS: ReadonlySet<string> = new Set([
   "io",
@@ -15,6 +16,11 @@ const KINDS: ReadonlySet<string> = new Set([
 
 /** Params rendered as numbers (digit grouping of the current locale); the others stay text. */
 const NUMERIC_PARAMS: ReadonlySet<string> = new Set(["count", "max"]);
+/**
+ * Byte counts rendered as sizes (`not_enough_disk_space`, v0.8): decimal units with one decimal,
+ * like the backend's English message, so both texts of one failure give the same numbers.
+ */
+const SIZE_PARAMS: ReadonlySet<string> = new Set(["needed", "available"]);
 
 function stringParams(v: unknown): Record<string, string> {
   const out: Record<string, string> = {};
@@ -43,7 +49,10 @@ export function toAppError(e: unknown): AppError {
 
 function displayParams(params: Record<string, string>): Record<string, string | number> {
   const out: Record<string, string | number> = {};
-  for (const [k, v] of Object.entries(params)) out[k] = NUMERIC_PARAMS.has(k) && /^\d+$/.test(v) ? Number(v) : v;
+  for (const [k, v] of Object.entries(params)) {
+    const digits = /^\d+$/.test(v);
+    out[k] = digits && SIZE_PARAMS.has(k) ? formatDecimalSize(Number(v), getLocale()) : digits && NUMERIC_PARAMS.has(k) ? Number(v) : v;
+  }
   return out;
 }
 

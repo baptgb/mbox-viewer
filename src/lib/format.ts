@@ -35,6 +35,31 @@ export function formatFullDate(ts: number | null, locale: string): string {
 const UNITS_FR = ["o", "Ko", "Mo", "Go", "To"];
 const UNITS_EN = ["B", "KB", "MB", "GB", "TB"];
 
+/**
+ * Size in decimal units with one decimal, the rule of the backend's `not_enough_disk_space`
+ * message (`1.5 GB`, `512.0 MB`, `900 bytes`; 1 KB = 1,000 bytes), in the locale's number format
+ * and units ("52,5 Go" in French).
+ */
+export function formatDecimalSize(bytes: number, locale: string): string {
+  const fr = locale.toLowerCase().startsWith("fr");
+  const value0 = Number.isFinite(bytes) && bytes > 0 ? bytes : 0;
+  if (value0 < 1000) return `${formatNumber(value0, locale)} ${fr ? "octets" : "bytes"}`;
+  const units = fr ? UNITS_FR : UNITS_EN;
+  let value = value0 / 1000;
+  let unit = 1;
+  while (value >= 1000 && unit < units.length - 1) {
+    value /= 1000;
+    unit++;
+  }
+  let text: string;
+  try {
+    text = new Intl.NumberFormat(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(value);
+  } catch {
+    text = value.toFixed(1);
+  }
+  return `${text} ${units[unit]}`;
+}
+
 /** Human-readable size in base 1024 ("1.5 KB", "25 MB"). */
 export function formatSize(bytes: number, locale: string): string {
   const units = locale.toLowerCase().startsWith("fr") ? UNITS_FR : UNITS_EN;

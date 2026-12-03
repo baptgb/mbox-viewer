@@ -3,6 +3,7 @@
 
 import type {
   AnnotationsView,
+  ArchiveListing,
   ExportFormat,
   ExportResult,
   ExportSelection,
@@ -25,12 +26,23 @@ export type Unsubscribe = () => void;
 
 export interface Api {
   /**
-   * Opens an mbox file, a single `.eml` / `.emlx` message or a folder of them (the backend decides
-   * from the path; anything else is refused with code `unsupported_file`).
+   * Opens an mbox file, a single `.eml` / `.emlx` message, a folder of them, a Maildir folder, a
+   * `.mbox.gz` file or one mbox entry of a zip archive (the backend decides from the path; anything
+   * else is refused with code `unsupported_file`). `entry` (v0.8) is the entry name inside a zip
+   * archive, as listed by `listArchive`: required when the archive holds several entries, ignored
+   * for any other source.
    */
-  openMailbox(path: string): Promise<MailboxInfo>;
+  openMailbox(path: string, entry?: string): Promise<MailboxInfo>;
   /** Imports several `.eml` / `.emlx` files opened at once into ONE mailbox (`open_messages`). */
   openMessages(paths: string[]): Promise<MailboxInfo>;
+  /** The `.mbox` and `.mbox.gz` entries of a zip archive, anywhere inside (`list_archive`, v0.8). */
+  listArchive(path: string): Promise<ArchiveListing>;
+  /**
+   * Opens every mbox entry of several zip archives at once (`open_archives`, v0.8): the parts of a
+   * split Takeout export (same base name, `-001`, `-002` suffixes) are joined into one mailbox named
+   * after the base. Returns the mailboxes opened, in order.
+   */
+  openArchives(paths: string[]): Promise<MailboxInfo[]>;
   listMailboxes(): Promise<MailboxInfo[]>;
   removeMailbox(mailboxId: string): Promise<void>;
   reindexMailbox(mailboxId: string): Promise<MailboxInfo>;
@@ -56,9 +68,9 @@ export interface Api {
   /** Messages most similar to `id`, best first, the message itself excluded (`search_similar`, v0.6); `limit` 1..50. */
   searchSimilar(mailboxId: string, id: number, limit: number): Promise<MessageSummary[]>;
 
-  /** Native dialog to pick mail files (.mbox, .mbx, .eml, .emlx); [] if cancelled. */
+  /** Native dialog to pick mail files (.mbox, .mbx, .eml, .emlx, .zip, .gz); [] if cancelled. */
   pickMailFiles(): Promise<string[]>;
-  /** Native folder picker for a folder of .eml / .emlx files; null if cancelled. */
+  /** Native folder picker for a folder of .eml / .emlx files or a Maildir folder; null if cancelled. */
   pickFolder(): Promise<string | null>;
   /** Opens an http(s)/mailto URL in the default browser or mail client. */
   openExternal(url: string): Promise<void>;

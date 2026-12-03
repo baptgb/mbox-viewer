@@ -6,7 +6,7 @@
 |---|---|---|
 | Errors | `src-tauri/src/error.rs`, `messages.rs` | `AppError` → `{kind, message, code, params}`; codes and English templates |
 | mbox | `src-tauri/src/mbox/splitter.rs`, `message.rs` | `MboxSplitter`, `RawMessage`, `ParsedMessage`, `parse_message`, `attachment_bytes`, `attachments_bytes` (several attachments in a single parse) |
-| Import | `src-tauri/src/import/mod.rs`, `writer.rs` | `MailboxKind`, `detect_kind`, `list_source`, `SourceSignature`, `write_import` (v0.5, "Mail sources") |
+| Import | `src-tauri/src/import/mod.rs`, `writer.rs`, `maildir.rs`, `archive.rs`, `disk.rs` | `MailboxKind`, `detect_kind`, `list_source`, `SourceSignature`, `write_import` (v0.5, "Mail sources"); Maildir, zip and gzip sources, disk space (v0.8, "Archives and Maildir") |
 | Query | `src-tauri/src/query/mod.rs` | `parse`, `parse_with`, AST `Node`/`Term`/`TextField`, `Query` |
 | Index | `src-tauri/src/index/mod.rs`, `indexer.rs` | `MailboxIndex`, `IndexWriterHandle`, `SearchOptions`, `MessageSummary`, `SearchResponse`, `index_mailbox`, `IndexingProgress` |
 | Engine (v0.6) | `src-tauri/src/mbox/extract/`, `index/stats.rs`, `index/similar.rs`, `index/multi.rs`, `export.rs` | `attachment_text`, `MailboxIndex::statistics`, `MailboxIndex::similar`, `search_many`, `write_mbox` / `write_eml_zip` ("Engine additions (v0.6)") |
@@ -26,7 +26,9 @@ in `docs/messages.md`, which is authoritative for their exact wording.
 
 | Command | Parameters | Returns | Notes |
 |---|---|---|---|
-| `open_mailbox` | `path` | `MailboxInfo` | Registers the mailbox, starts indexing if the index is missing or outdated; returns immediately (status `indexing` or `ready`). Opening the same path twice = same `id`, no double indexing. |
+| `open_mailbox` | `path, entry?` | `MailboxInfo` | Registers the mailbox, starts indexing if the index is missing or outdated; returns immediately (status `indexing` or `ready`). Opening the same path twice = same `id`, no double indexing. v0.8: `entry` names the entry of a `.zip` archive (see "Archives and Maildir (v0.8)"). |
+| `list_archive` | `path` | `ArchiveListing` | v0.8: mailbox entries of a `.zip` archive (see "Archives and Maildir (v0.8)"). |
+| `open_archives` | `paths` | `MailboxInfo[]` | v0.8: every mailbox entry of several `.zip` archives, the parts of a split Takeout export joined (see "Archives and Maildir (v0.8)"). |
 | `open_messages` | `paths` | `MailboxInfo` | v0.5: several `.eml` / `.emlx` files opened at once (dialog, drop, `open-files`) become ONE mailbox, `kind` `folder`, `path` and `name` = their common parent folder, importing these files only (`selected_files` = their number). A folder among the paths is opened as its own mailbox and announced with `mailbox-updated`. Same errors and behavior as `open_mailbox`, plus `files_in_different_folders` (see "Mail sources (v0.5)"). |
 | `list_mailboxes` | (none) | `MailboxInfo[]` | Restores `mailboxes.json` at startup; missing files → `missing`, modified files → `stale`. The reason for a `stale` status is in `status_reason` (English text in `status_message`, `MSG_*` constants of `state.rs`, see `docs/messages.md`; `src/lib/mailbox.ts` reads the reason only): `modified` (reindexing on the user's initiative), `old_format` and `incomplete` (file unchanged: the frontend starts `reindex_mailbox` as soon as the mailbox is opened), `unreadable_index`. The frontend calls it **after** attaching its listeners: the first call releases the `open-files` received before (argv, second instance, Finder open at launch). |
 | `remove_mailbox` | `mailboxId` | (none) | Cancels the running indexing, deletes the index and the persisted entry. The annotations file is set aside (see "Persistence"), not deleted. |
@@ -53,7 +55,7 @@ Error: the `invoke` promise is rejected with `AppError` (`{kind, message, code, 
 
 | Name | Payload | When |
 |---|---|---|
-| `indexing-progress` | `IndexingProgress` | ≤ 10×/s during indexing, then the final phase. Phase `queued`: at most 2 concurrent indexing jobs (`state::MAX_CONCURRENT_INDEXING`), the next ones wait and start in arrival order (cancellable through `cancel_indexing` / `remove_mailbox`); the UI shows "Queued". |
+| `indexing-progress` | `IndexingProgress` | ≤ 10×/s during indexing, then the final phase. Phase `queued`: at most 2 concurrent indexing jobs (`state::MAX_CONCURRENT_INDEXING`), the next ones wait and start in arrival order (cancellable through `cancel_indexing` / `remove_mailbox`); the UI shows "Queued". Phase `extracting` (v0.8): first phase of an `archive_zip` or `gzip` job, while the source is decompressed into the staging import (`bytes_read` / `total_bytes` = bytes written / expected size). |
 | `mailbox-updated` | `MailboxInfo` | status change (ready/error/cancelled/removed…), including a modified (`stale`) or vanished (`missing`) file detected while rereading a message |
 | `open-settings` | (none, `null`) | "Preferences…" / "Settings…" item of the native menu (see "i18n layer (v0.3)") |
 | `open-files` | `string[]` | File › Open and File › Open Folder menus (after the native dialog on the Rust side), `.mbox` association (macOS `RunEvent::Opened`, Windows argv at launch or from a second instance, single-instance plugin), deferred until the first `list_mailboxes` |
@@ -230,8 +232,9 @@ free texts are all kept.
 
 `MailboxInfo.status_reason: StatusReason | null` with `StatusReason` = `cancelled | missing |
 modified | incomplete | old_format | unreadable_index | internal | no_mail_files |
-too_many_files` (the last two since v0.5, `error` status of a folder source that can no longer be
-imported), set whenever `status_message` is one of the `MSG_*` constants. `status_message` stays (English). The UI reads
+too_many_files | not_enough_disk_space` (`no_mail_files` and `too_many_files` since v0.5, `error`
+status of a folder source that can no longer be imported; `not_enough_disk_space` since v0.8,
+`error` status of a job stopped by a full disk during its extraction or its indexing), set whenever `status_message` is one of the `MSG_*` constants. `status_message` stays (English). The UI reads
 `status_reason` only (no more pattern matching on English text) and falls back to
 `status_message` when the reason is `null`.
 
@@ -1174,3 +1177,224 @@ and the reveal run on the Rust side, like `save_attachment` and `reveal_mcp_audi
   a `folder` mailbox (`export::destination_conflict` on `tools::protected_sources`).
 - `--tags-and-folders` prints `KIND NAME COUNT DETAIL` with `KIND` `tag`, `folder` or `dynamic`
   (`DETAIL`: the color of a tag, the query of a folder); the JSON result is the MCP one.
+
+## Archives and Maildir (v0.8)
+
+Spec: `src-tauri/src/import/` (module docs of `mod.rs`, `maildir.rs`, `archive.rs`, `disk.rs`).
+Codes: `docs/messages.md`, "Opening a source" (errors) and "Mailbox warnings" (warnings).
+
+### Kinds
+
+`MailboxKind` (Rust `import::MailboxKind`, TS `MailboxKind`, serde snake_case) gains three values:
+
+| Kind | Source (`MailboxInfo.path`) | `MailboxInfo.name` | Imported into `imports/<id>.mbox` by |
+|---|---|---|---|
+| `maildir` | a folder holding `cur/` or `new/` at its root | the folder name | the message import of v0.5 (one file = one message), with labels |
+| `archive_zip` | a `.zip` file (the archive of the first part for a split export) | see "Zip archives" | streaming extraction of one entry, or of the joined parts of a split export |
+| `gzip` | a `.mbox.gz`, `.mbx.gz` or `.gz` file (no inner extension, as a Thunderbird folder) | the file name without `.gz` and without `.mbox` / `.mbx` | streaming decompression |
+
+`MailboxKind::is_imported()` is true for every kind but `mbox`; `MailboxKind::is_folder()` is true
+for `folder` and `maildir` (a directory source: probed when opened, walked by the indexing job and
+by the background check, never walked on the startup path). The MCP `list_mailboxes` items, the
+MCP catalog and the command line (`--list`, ambiguous name candidates) carry the new kinds as the
+same `kind` string, with no other change of shape.
+
+### Maildir
+
+- Detection (`import::detect_kind`): a directory with a `cur` or `new` subdirectory at its root is
+  a `maildir`, even when it also holds loose `.eml` files (they are ignored). Any other directory
+  stays a `folder` (v0.5 rules).
+- Listing (`import::maildir::walk`): every regular file of `cur/` and `new/` is one RFC 822
+  message (no extension filter); `tmp/` is ignored, and so are names starting with `.`, symbolic
+  links (never followed) and files with the hidden attribute or flag. Subfolders that hold `cur/`
+  or `new/` are mailboxes too, in both layouts: Maildir++ (`.Sent`, `.Archive.2020` at the root)
+  and the Dovecot FS layout (plain nested folders such as `Archive/2020/cur`). Other folders are
+  descended into, looking for such subfolders. Files are sorted by path. The caps and errors are
+  those of a `folder`: more than 500,000 messages `too_many_files`, none `no_mail_files_in_folder`,
+  unreadable entries counted in `error_count`.
+- Labels: each message gets one label, its mailbox folder. The root `cur/` and `new/` give
+  `Inbox`. A subfolder gives its path relative to the root, components joined with `/`; a
+  component starting with a dot (Maildir++) loses the dot and its other dots become `/`
+  (`.Archive.2020` gives `Archive/2020`, `.Sent` gives `Sent`), a plain component is kept as is
+  (`Archive/2020/cur` gives `Archive/2020`). Folder names in IMAP modified UTF-7 (`&AOk-`) are
+  decoded; control characters become spaces.
+- The label travels through a header the import writer adds right after the `From ` envelope:
+  `X-Mbox-Viewer-Labels: <label>`, the first header of the message (comma separated like
+  `X-Gmail-Labels`; a label holding a comma or a quotation mark is written between quotation
+  marks, its own quotation marks removed). Any `X-Mbox-Viewer-Labels` header of a message file
+  (Maildir or `.eml` / `.emlx`) is dropped by the writer from the header block it holds in memory
+  (the first 1 MiB). The parser (`mbox::parse_message`) reads the header only when it is the FIRST
+  header of a message, as written, without RFC 2047 decoding (a folder named like an encoded word
+  stays one literal label), and adds its labels like `X-Gmail-Labels` (merged, deduplicated, order
+  preserved, control characters turned into spaces for both headers), so labels, facets,
+  `label:` / `in:` and the MCP server work unchanged; that first header is left out of
+  `MessageDetail.headers`. A later `X-Mbox-Viewer-Labels` header is an ordinary header: shown, and
+  not read as labels. The rule holds for every source: a plain mbox file whose messages start with
+  this header gets these labels, as it would with `X-Gmail-Labels`. The raw source
+  (`get_raw_message`) and the exports keep the bytes of the import, header included.
+- Maildir flags in file names (`:2,S`, `:2,RS`, or `!2,S` / `;2,S` on Windows) are ignored: read
+  state, replies and flags are not imported.
+- Signature and staleness: those of a `folder` (number of message files, total size, newest
+  mtime; background check, `stale` / `modified`), plus a layout digest
+  (`SourceSignature.layout`, `MailboxMeta.source_layout`, omitted when 0: blake3 of the sorted
+  `(label, message count)` pairs), so that a message moved to another folder makes the mailbox
+  `stale`. Renaming a file to change its flags keeps the signature. The MCP catalog and the
+  command line do not walk directory sources: they report a `folder` or `maildir` mailbox as
+  `missing` when the folder is gone, never as `stale`.
+
+### Zip archives
+
+- `list_archive(path)` → `ArchiveListing { entries: ArchiveEntry[] }`, `ArchiveEntry { name:
+  string, size: number, kind: "mbox" | "gzip_mbox" }` (Rust `import::archive::{ArchiveListing,
+  ArchiveEntry, ArchiveEntryKind}`). `name` is the full name of the entry inside the archive, as
+  stored (`/` separators, such as `Takeout/Mail/All mail Including Spam and Trash.mbox`); `size`
+  is its uncompressed size in bytes (for a `gzip_mbox`, the size of the `.gz` data, not of the
+  mbox). Entries: names ending in `.mbox` or `.mbx` (`mbox`), `.mbox.gz` or `.mbx.gz`
+  (`gzip_mbox`), any case, anywhere in the archive, plus an Apple Mail export bundle (`X.mbox/mbox`,
+  kind `mbox`); directories, `__MACOSX/` entries and `._` files are skipped. Sorted by name.
+  Errors: a path that is not a `.zip` file → `unsupported_file`; not a zip, truncated, damaged →
+  `archive_unreadable`; no mailbox entry → `archive_has_no_mailbox`; more than 500 mailbox entries
+  (`import::archive::MAX_ARCHIVE_MAILBOXES`) → `too_many_archive_mailboxes` (param `max`). Only the
+  central directory is read (no extraction).
+- `open_mailbox(path, entry?)`: `entry` (JS `entry: string | null`, optional) is the `name` of an
+  entry of `list_archive`; it is ignored for any source other than a `.zip` file. Without `entry`,
+  an archive with one mailbox entry opens it, an archive with several fails with
+  `archive_entry_required` (param `count`); an unknown `entry` fails with `archive_entry_not_found`
+  (param `entry`). An encrypted entry or an entry compressed with a method other than stored or
+  deflate fails with `archive_unreadable`. The mailbox `id` hashes the canonical archive path and
+  the entry name (opening the same entry again gives the same `id`, no double indexing).
+- Name of a single entry: the entry file name without its folders and without `.mbox`, `.mbx`,
+  `.mbox.gz` or `.mbx.gz` (the bundle name for `X.mbox/mbox`); when the archive holds several
+  mailbox entries it is prefixed by the archive name without `.zip` and `: `
+  (`takeout-20261201T000000Z-001: Work`).
+- `open_archives(paths)` → `MailboxInfo[]` (Rust `AppState::open_archives`): every path must be a
+  `.zip` file (`unsupported_file` otherwise), readable and holding a mailbox entry
+  (`archive_unreadable`, `archive_has_no_mailbox`), all checked before anything is opened. Every
+  mailbox entry of every archive is opened; more than 500 mailboxes in one call (after grouping)
+  → `too_many_archive_mailboxes`, before anything is opened. Split exports: Google Takeout splits an export larger
+  than the chosen archive size into several archives (`takeout-<date>-001.zip`, `-002.zip`, ...)
+  and a large mailbox into numbered parts, such as `Takeout/Mail/All mail Including Spam and
+  Trash-001.mbox` in one archive and `...-002.mbox` in the next. An entry whose name without
+  extension ends in `-` followed by exactly three digits (`-001` to `-999`), in a Google Takeout
+  archive (an archive whose file name starts with `takeout-`, any case, or an entry under a
+  `Takeout/` folder), is a part; a year (`Archive-2019.mbox`) or a numbered name in another archive
+  is not. Parts with the same folder and
+  base name (the name without the suffix) inside the archives opened together, two or more of
+  them, become ONE `archive_zip` mailbox named after the base (`All mail Including Spam and
+  Trash`), its parts joined by plain concatenation in ascending part number (then archive path)
+  order. Identical parts (same archive, same entry) are counted once. Other entries open as
+  single entries (names above). The result lists the mailboxes in the order of their first entry
+  (archive order as given, then entry name). A mailbox that cannot be opened (for example
+  `not_enough_disk_space`) does not stop the others: the call fails with the first error after the
+  mailboxes already opened are announced with `mailbox-updated`.
+- A part opened alone (through `open_mailbox`, or a part without its siblings in
+  `open_archives`) imports alone, and the mailbox carries the warning `takeout_split_part` (param
+  `part`, the part number without leading zeros) in `MailboxInfo.warnings`.
+- `MailboxInfo.archive_parts: ArchivePart[]` (`{ path: string, entry: string }`, Rust
+  `Vec<import::archive::ArchivePart>`, always serialised, empty for every other kind): the entries
+  of an `archive_zip` mailbox in join order. The sidebar tooltip names the entry, or the number of
+  parts and the first one of a joined split export.
+- `MailboxInfo.warnings: Warning[]` (Rust `Vec<query::Warning>`, always serialised, empty for
+  every other mailbox): `{ code, params, message }` like the search warnings, translated through
+  `warning.<code>`. Derived from the source on every update (never stored).
+- Extraction (inside the indexing job, phase `extracting`, cancellable after every 256 KiB chunk,
+  `bytes_read` / `total_bytes` = bytes written / expected size): the entry is streamed from the
+  archive (never held in memory; zip64 archives and entries above 4 GiB are supported) into the
+  staging import, a `gzip_mbox` entry gunzipped on the fly. A read error in the middle of an entry
+  (damaged data, CRC mismatch) keeps what was extracted, counts one error in `error_count` and
+  goes on with the next part. An `mbox` entry (stored or deflate) is read up to the uncompressed
+  size its archive declares: data past that size counts one error the same way, and the rest of
+  the entry is skipped (a `gzip_mbox` entry has no such bound: see "Disk space"); an archive or an entry that can no longer be opened fails the job.
+- Registry and `mailbox-meta.json` (`MailboxMeta.archive`, omitted for other kinds):
+  `{ name: string, parts: [{ path: string, entry: string }] }` (Rust
+  `import::archive::ArchiveSource`, `ArchivePart`). Signature of the source: total size, newest
+  mtime and number of distinct archive files of the parts; any change gives `stale` / `modified`
+  (checked at startup, on `open_mailbox`, `reindex_mailbox`, and on each message read for a
+  single archive). `remove_mailbox` never touches the archives.
+- The MCP catalog and the export destination guard treat every archive of the parts as a source
+  file (`ProtectedSource.members`), and a `maildir` like a `folder`.
+
+### Gzip files
+
+- `.mbox.gz`, `.mbx.gz`, and `.gz` without an inner extension open as `gzip`; another inner
+  extension (`.tar.gz`, `.eml.gz`) or a file that does not start with the gzip magic bytes →
+  `unsupported_file` (param `extension`: the compound extension of the refused name, such as
+  `tar.gz` or `eml.gz`, or `gz` for a `.mbox.gz` file that is not gzip data). Multi-member gzip
+  files are read to the end.
+- Decompressed into `imports/<id>.mbox` like an archive entry (same progress, cancellation and
+  degradation on a read error). Signature and staleness: size and mtime of the `.gz` file, like a
+  `.eml` source (checked on each message read too).
+
+### Disk space
+
+- Before an extraction (`open_mailbox` / `open_archives` of an archive or gzip source that has no
+  usable index, and `reindex_mailbox`), the expected size is compared with the space available to
+  the user on the volume of the app data folder (`import::disk::available_space`, through `fs4`:
+  `statvfs` on Unix, `GetDiskFreeSpaceExW` on Windows). Expected size: the uncompressed sizes of
+  the entries from the central directory (for a `gzip_mbox` entry, its compressed size); for a
+  gzip file, the size stored in its trailer (modulo 4 GiB) or the compressed size when larger.
+  When `expected + 5 %` does not fit, the command fails with `not_enough_disk_space` (params
+  `needed` = expected size plus the margin, `available`, bytes, plain digits) and nothing is
+  registered (`reindex_mailbox`: the mailbox is unchanged). The margin also covers the index built
+  after the extraction (it stores no message body: well under 5 % of the mbox size). A free space
+  that cannot be read does not block.
+- Parallel extractions (`import::disk::Reservations`, one per `AppState`): an extraction reserves
+  `expected + 5 %` when it starts (`DiskGuard::start`, which checks it again) and releases it as
+  it writes and when it ends. Every check counts the space reserved by the other extractions in
+  progress as used (`available` is the free space minus those reservations), so two mailboxes
+  extracted at the same time never both count on the same free space.
+- While writing, the free space is read again every 16 MiB: the extraction stops with the same
+  error when what is left does not cover the rest of the expected size plus 5 % of the size
+  reached so far, or when a write fails because the disk is full. Past the expected size plus
+  64 KiB (a gzip trailer or a compressed size that understates the content: nothing bounds it),
+  it goes on only while at least 1 GiB (`import::disk::OVERRUN_RESERVE`), or 5 % of the size
+  reached when larger, stays free after the next write. A failed or cancelled extraction removes
+  the partial staging file; the mailbox gets the `error` status with the reason
+  `not_enough_disk_space` (English `status_message` "Not enough disk space to extract or index
+  this mailbox"; the same reason when the indexing that follows fails on a full disk), a reindex
+  keeps the previous index and import.
+
+### Opening paths, menus and drag and drop
+
+- File > "Open…" filters on `mbox`, `mbx`, `eml`, `emlx`, `zip`, `gz` (same list for the
+  command-line arguments, `lib.rs` `MAIL_FILE_EXTENSIONS`); File > "Open Folder…" also opens a
+  Maildir folder. Drag and drop accepts the same files and folders (frontend).
+- `AppState::open_paths` (argv, Finder, second instance) follows the frontend grouping rule of
+  `planOpen`: two or more `.zip` files form one `open_archives` call at the place of the first one;
+  a single `.zip` opens through `open_mailbox(path, null)` (an archive with several entries fails
+  there with `archive_entry_required`, and the frontend, which receives the same `open-files`
+  list, opens each entry in turn, see "Frontend" below).
+
+### Frontend (`src/lib/sources.ts`, `src/store.ts`, `src/api/`)
+
+- `MAIL_FILE_EXTENSIONS` (dialog filter of `Api.pickMailFiles`): `mbox`, `mbx`, `eml`, `emlx`,
+  `zip`, `gz`. `Api.pickFolder` also picks a Maildir folder.
+- `planOpen` returns `OpenRequest` = `{ type: "path" }` | `{ type: "messages" }` (v0.5) |
+  `{ type: "archive", path }` (a single `.zip` among the paths) | `{ type: "archives", paths }`
+  (two or more `.zip` files, at the place of the first one). `.gz` files and folders stay `path`.
+- `Api.openMailbox(path, entry?)` calls `open_mailbox` with `entry` or `null`;
+  `Api.listArchive(path)` calls `list_archive`; `Api.openArchives(paths)` calls `open_archives`.
+- An `archive` request lists the archive, then opens every entry with `openMailbox(path, entry)`,
+  one after the other (a failed entry is reported and the next one still opens); the archive path
+  becomes one recent entry. When two entries of that one archive are parts of the same split export
+  (`splitPart` in `src/lib/sources.ts`, the backend rule), the archive is opened with
+  `openArchives([path])` instead, so the parts are joined; it is a recent entry too. An `archives`
+  request is one `openArchives` call, not a recent entry. The last mailbox opened is selected.
+- No busy state around the open calls: they only list and check the sources and return at once.
+  The extraction shows in the indexing panel, phase `extracting` ("Extracting the compressed
+  file"), like the mock, which simulates it as the first phase of its indexing.
+- `MailboxInfo.warnings` appear as chips above the list and in the indexing panel
+  (`data-testid="mailbox-warnings"`) and as a warning sign after the name in the sidebar
+  (`data-testid="mailbox-warning-badge"`, the texts in its tooltip). The sidebar icon
+  (`data-icon` `maildir`, `archive`, `compressed`) and tooltip name the kind (`sourceTitle`,
+  `sourceText` in `src/lib/mailbox.ts`). The byte params `needed` and `available` of
+  `not_enough_disk_space` are shown as sizes with one decimal in decimal units, the rule of the
+  backend's English message (`52.5 GB`, French `52,5 Go`), so both texts of one failure agree.
+
+### Commands (additions)
+
+| Command | JS parameters | Returns | Notes |
+|---|---|---|---|
+| `open_mailbox` | `path, entry?` | `MailboxInfo` | `entry`: entry name inside a `.zip` archive (see "Zip archives"); ignored otherwise |
+| `list_archive` | `path` | `ArchiveListing` | mailbox entries of a `.zip` archive, without extracting anything |
+| `open_archives` | `paths` | `MailboxInfo[]` | every mailbox entry of several archives, split parts joined |

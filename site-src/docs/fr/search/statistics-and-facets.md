@@ -11,6 +11,15 @@ related:
   - search/labels
   - mcp/tools
   - about/command-line
+screenshots:
+  - file: facets-panel.png
+    alt: >-
+      Le panneau Filters de Mbox Viewer (interface en anglais) affiche les principaux expéditeurs,
+      une bande de barres mensuelles et le nombre de messages par libellé pour une recherche sur le
+      libellé Projects/Atlas. Une puce qui nomme ce libellé apparaît au-dessus des sept résultats.
+    caption: >-
+      Un clic sur le libellé Projects/Atlas dans le panneau a ajouté le filtre et sa puce, et chaque
+      nombre porte désormais sur les sept messages trouvés.
 faq:
   - q: Comment ouvrir le panneau des facettes ?
     a: >-
@@ -95,6 +104,8 @@ puce pour retirer ce filtre et élargir de nouveau la recherche. Vous pouvez emp
 filtres, un expéditeur et un mois par exemple, et les retirer dans n'importe quel ordre. Quand vous
 retirez une puce au clavier, le focus passe à la puce suivante, si bien que vous pouvez en retirer
 plusieurs à la suite.
+
+<!-- screenshot: facets-panel.png -->
 
 ## Quelles statistiques un agent IA ou un script peut-il obtenir ?
 

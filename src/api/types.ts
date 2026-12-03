@@ -139,7 +139,8 @@ export interface Suggestion {
   count: number;
 }
 
-export type IndexingPhase = "queued" | "scanning" | "indexing" | "committing" | "done" | "cancelled" | "failed";
+/** `extracting` (v0.8): a zip entry or a `.gz` file is decompressed before it is read. */
+export type IndexingPhase = "queued" | "extracting" | "scanning" | "indexing" | "committing" | "done" | "cancelled" | "failed";
 
 export interface IndexingProgress {
   mailbox_id: string;
@@ -163,7 +164,8 @@ export type StatusReason =
   | "unreadable_index"
   | "internal"
   | "no_mail_files"
-  | "too_many_files";
+  | "too_many_files"
+  | "not_enough_disk_space";
 
 /** Interface language preference: "system" follows the OS locale. */
 export type Language = "system" | "en" | "fr";
@@ -227,9 +229,33 @@ export type McpExecutableWarning = "translocated" | "removable_volume" | "dev_bu
 /**
  * Source of a mailbox (v0.5): an mbox file, or messages imported into an mbox file owned by the
  * app (a single `.eml`, a single Apple Mail `.emlx`, a folder of them, or several message files
- * opened at once).
+ * opened at once). v0.8: `maildir` (a Maildir folder, its subfolders become labels), `archive_zip`
+ * (an mbox entry of a zip archive such as a Gmail Takeout export, or the joined parts of a split
+ * export), `gzip` (a gzip-compressed mbox file: `.mbox.gz`, `.mbx.gz`, or `.gz` without an inner extension).
  */
-export type MailboxKind = "mbox" | "eml" | "emlx" | "folder";
+export type MailboxKind = "mbox" | "eml" | "emlx" | "folder" | "maildir" | "archive_zip" | "gzip";
+
+/** Kind of an entry of a zip archive (`list_archive`, v0.8). */
+export type ArchiveEntryKind = "mbox" | "gzip_mbox";
+
+/** A mailbox entry of a zip archive: `name` is its full name inside the archive (`/` separators). */
+export interface ArchiveEntry {
+  name: string;
+  /** Uncompressed size in bytes (for a `gzip_mbox`, the size of the `.gz` data). */
+  size: number;
+  kind: ArchiveEntryKind;
+}
+
+/** One entry of an `archive_zip` mailbox (v0.8): the zip file and the entry name inside it. */
+export interface ArchivePart {
+  path: string;
+  entry: string;
+}
+
+/** Answer of `list_archive(path)` (v0.8): the `.mbox` / `.mbx` and `.mbox.gz` / `.mbx.gz` entries, anywhere inside, sorted by name. */
+export interface ArchiveListing {
+  entries: ArchiveEntry[];
+}
 
 export interface MailboxInfo {
   id: string;
@@ -256,6 +282,16 @@ export interface MailboxInfo {
    * otherwise: tells a selection from the whole folder, which has the same name.
    */
   selected_files: number | null;
+  /**
+   * Warnings about the source (v0.8), such as `takeout_split_part` for one part of a split Takeout
+   * export opened alone; translated through `warning.<code>`. Always sent, empty for most mailboxes.
+   */
+  warnings: Warning[];
+  /**
+   * Entries of an `archive_zip` mailbox in join order (v0.8): one, or the parts of a split export.
+   * Always sent, empty for the other kinds.
+   */
+  archive_parts: ArchivePart[];
 }
 
 export interface InlineImage {

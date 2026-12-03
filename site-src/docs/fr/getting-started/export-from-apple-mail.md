@@ -3,8 +3,10 @@ title: Exporter depuis Apple Mail
 description: Exportez une boîte aux lettres d'Apple Mail et ouvrez son fichier mbox, ou ouvrez directement les fichiers .emlx que Mail garde pour chaque message.
 section: getting-started
 order: 6
-updated: 2026-12-02
+updated: 2026-12-03
 related:
+  - getting-started/choose-your-export-path
+  - getting-started/export-from-icloud-mail
   - getting-started/open-your-first-mbox
   - getting-started/open-eml-files-and-folders
   - getting-started/export-from-gmail
@@ -52,6 +54,11 @@ faq:
       Oui. Mbox Viewer ouvre un fichier `.emlx` isolé et importe tous les fichiers `.emlx` d'un
       dossier déposé sur sa fenêtre. Copiez d'abord le dossier de la boîte hors de `~/Library/Mail`,
       car macOS protège ce dossier et Mail le modifie sans cesse.
+  - q: Puis-je compresser le fichier exporté avant de l'ouvrir ?
+    a: >-
+      Oui. Une copie compressée avec gzip s'ouvre directement quand son nom se termine par
+      `.mbox.gz`. Mbox Viewer la décompresse dans son dossier de données, et le disque doit donc
+      toujours avoir la place de la taille complète.
   - q: Pourquoi macOS demande-t-il une autorisation quand un agent IA lit le fichier ?
     a: >-
       macOS protège les dossiers Documents, Bureau et Téléchargements. Quand un client MCP lit une
@@ -76,7 +83,10 @@ page.
 3. Choisissez un dossier de destination, le Bureau par exemple, et confirmez.
 
 Mail crée un dossier nommé `Travail.mbox` à l'emplacement choisi. Les messages se trouvent dans le
-fichier nommé `mbox` à l'intérieur.
+fichier nommé `mbox` à l'intérieur. Apple décrit l'export dans
+[Importer ou exporter des boîtes aux lettres dans Mail sur Mac](https://support.apple.com/fr-fr/guide/mail/mlhlp1030/mac).
+Quand vous exportez de nouveau une boîte, Mail ne remplace pas le paquet précédent. Il ajoute un
+numéro au nom du nouveau, ce qui donne un nom comme `Travail 3.mbox`.
 
 ## Comment sortir le fichier mbox ?
 
@@ -130,6 +140,20 @@ Si vous comptez laisser un agent IA lire la boîte mail, évitez `~/Documents`, 
 sécurité › Fichiers et dossiers** quand macOS le demande. La page
 [Configurer Claude Desktop](/docs/mcp/claude-desktop) explique la mise en place.
 
+## Puis-je garder l'export compressé ?
+
+Oui. Une copie du fichier `mbox` compressée avec gzip s'ouvre directement quand son nom se termine
+par `.mbox.gz` ou `.mbx.gz`. Cette commande du Terminal compresse la copie et garde l'original :
+
+```sh
+gzip -k ~/Documents/Travail.mbox
+```
+
+Ouvrez `Travail.mbox.gz` dans Mbox Viewer. L'application le décompresse dans son dossier `imports`
+avant de l'indexer. Le disque du dossier de données doit donc avoir la place de la taille
+décompressée. Comme pour un fichier mbox, la boîte mail affiche **Fichier modifié** quand le
+fichier compressé change.
+
 ## Puis-je ouvrir directement les fichiers .emlx de Mail ?
 
 Oui. Apple Mail range chaque message dans un fichier `.emlx` sous `~/Library/Mail/`, à l'intérieur
@@ -145,7 +169,7 @@ sans passer par un export :
 Mbox Viewer importe tous les fichiers `.emlx` de la copie, sous-dossiers compris, dans un fichier
 mbox qui lui appartient, puis l'indexe. Un fichier `.emlx` isolé s'ouvre de la même façon. Les
 règles de l'import sont décrites dans
-[Ouvrir des fichiers .eml et des dossiers](/docs/getting-started/open-eml-files-and-folders).
+[Ouvrir des fichiers .eml, des dossiers et des Maildir](/docs/getting-started/open-eml-files-and-folders).
 
 > Remarque : travaillez sur une copie. macOS protège `~/Library/Mail`, et l'application risque de
 > ne pas avoir le droit de le lire. Mail modifie en outre ses fichiers en permanence, ce qui

@@ -14,6 +14,14 @@ The content is in English, except where the language is what a fixture tests: RF
 encoded words, legacy and CJK charsets, and the labels of a French Gmail export
 (`gmail-labels.mbox`).
 
+Archive and Maildir fixtures (v0.8: split Takeout zips, a zip without a mailbox, a truncated
+zip, `.mbox.gz` files, a Maildir with subfolders) live in `archives/`, built by their own
+generator (its docstring lists every file):
+
+```sh
+python3 -I src-tauri/tests/fixtures/archives/generate.py
+```
+
 ## Edge cases (one file per case)
 
 | File | Msgs | What is covered |

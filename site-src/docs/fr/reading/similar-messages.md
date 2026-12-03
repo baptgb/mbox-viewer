@@ -10,6 +10,15 @@ related:
   - reading/threads
   - search/attachments-content
   - mcp/tools
+screenshots:
+  - file: similar-messages.png
+    alt: >-
+      Le volet de lecture (interface en anglais) affiche le rapport du troisième trimestre envoyé
+      par Michael Chen. Sous son corps, la section Conversation liste trois messages et la section
+      Similar messages liste cinq messages d'autres conversations.
+    caption: >-
+      La section Messages similaires liste un message par conversation avec son expéditeur, son
+      objet et sa date. Un clic sur l'un d'eux l'ouvre.
 faq:
   - q: Comment trouver les messages proches de celui que je lis ?
     a: >-
@@ -65,6 +74,8 @@ comparaison se fait dans l'index, et l'index reste sur votre ordinateur.
 
 La section montre un message par conversation, le plus proche, pour qu'un long fil ne remplisse pas
 la liste. Ouvrez ce message pour voir le reste de sa conversation.
+
+<!-- screenshot: similar-messages.png -->
 
 La section fonctionne comme la section **Conversation** décrite dans
 [Conversations et fils de discussion](/docs/reading/threads). Le message ouvert depuis la liste

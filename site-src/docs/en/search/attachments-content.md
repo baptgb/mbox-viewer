@@ -11,6 +11,15 @@ related:
   - reading/attachments
   - about/limits
   - mcp/tools
+screenshots:
+  - file: attachment-match.png
+    alt: >-
+      The search attachment:percentile finds one message, and its row in the list shows an In
+      attachment badge. The reading pane says that the search matches the text of an attachment and
+      lists the file Q3_report_draft.pdf.
+    caption: >-
+      The In attachment badge and the line above the attachments show that the word percentile
+      appears only inside the PDF.
 faq:
   - q: Does Mbox Viewer search inside attachments?
     a: >-
@@ -110,6 +119,8 @@ Open the message to see the attachment in the reading pane. A line above the att
 "Your search matches the text of an attachment of this message." The reading pane lists the
 attachments under the headers. **Open** and **Save…** give you the file itself, as
 [Attachments](/docs/reading/attachments) describes.
+
+<!-- screenshot: attachment-match.png -->
 
 ## Why does my mailbox reindex after the update?
 

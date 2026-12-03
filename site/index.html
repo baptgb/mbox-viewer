@@ -50,7 +50,7 @@
   "url": "https://baptgb.github.io/mbox-viewer/",
   "operatingSystem": "macOS, Windows, Linux",
   "applicationCategory": "UtilitiesApplication",
-  "softwareVersion": "0.7.0",
+  "softwareVersion": "0.8.0",
   "downloadUrl": "https://github.com/baptgb/mbox-viewer/releases/latest",
   "license": "https://github.com/baptgb/mbox-viewer/blob/main/LICENSE",
   "inLanguage": ["en", "fr"],
@@ -74,7 +74,8 @@
     {"@type": "Question", "name": "Where is my data stored?", "acceptedAnswer": {"@type": "Answer", "text": "Your data stays on your computer. Mbox Viewer stores it in ~/Library/Application Support/com.mboxviewer.viewer/ on macOS, in %LOCALAPPDATA%\\com.mboxviewer.viewer\\ on Windows and in ~/.local/share/com.mboxviewer.viewer/ on Linux. Tags and folders are in the annotations subfolder. Back it up if you care about them, because indexes can be rebuilt but annotations cannot."}},
     {"@type": "Question", "name": "Does it run on Linux?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. Since version 0.5.1, each release offers an AppImage and a .deb package for x86_64 Linux. The .deb package needs WebKitGTK 4.1, which apt installs on Ubuntu 22.04, Debian 12 or later. Make the AppImage executable with chmod +x before the first launch. The Linux files are not signed, so compare them with the SHA256SUMS.txt file of the release."}},
     {"@type": "Question", "name": "Does it send anything over the Internet?", "acceptedAnswer": {"@type": "Answer", "text": "No. The app has no account, no telemetry and no update check, and makes no network connection of its own. Remote images in emails are blocked unless you choose to show them, and links open in your browser only when you click them."}},
-    {"@type": "Question", "name": "How do I open my Gmail archive?", "acceptedAnswer": {"@type": "Answer", "text": "Export your mail with Google Takeout, then open the .mbox file it contains. Go to takeout.google.com, select only Mail and export. Extract the downloaded archive, which contains one .mbox file (for example All mail Including Spam and Trash.mbox), and open that file with Mbox Viewer. Gmail labels are kept and searchable with label:, is: and in:."}},
+    {"@type": "Question", "name": "Which formats can it open?", "acceptedAnswer": {"@type": "Answer", "text": "Mbox Viewer opens .mbox and .mbx files, .mbox.gz and .mbx.gz files, .zip archives that hold .mbox files, such as a Google Takeout export, and Maildir folders. It also opens single .eml and .emlx files and folders of them. Every source other than a plain mbox file is copied into an mbox file in the app data folder, and the original is only read. Outlook .pst, .ost, .olm and .msg files are not read, so the export guides go through .eml files or Thunderbird instead."}},
+    {"@type": "Question", "name": "How do I open my Gmail archive?", "acceptedAnswer": {"@type": "Answer", "text": "Export your mail with Google Takeout, then open the .zip file as it is. Go to takeout.google.com, select only Mail and export as .zip. Open the downloaded zip with Mbox Viewer, which extracts the .mbox file it contains (for example All mail Including Spam and Trash.mbox). When Google splits the export into several zip files, select them all at once. Gmail labels are kept and searchable with label:, is: and in:."}},
     {"@type": "Question", "name": "Can it handle large files?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. Mbox Viewer indexes a multi-GB Gmail Takeout export once and shows a progress bar that you can cancel. The index is kept, so reopening an already indexed mbox is instant."}},
     {"@type": "Question", "name": "Which languages does it support?", "acceptedAnswer": {"@type": "Answer", "text": "Mbox Viewer is available in English and French. The app follows the system language by default. When you pick English or Français in Settings, the whole interface switches at once, and so do the menus and dialogs."}},
     {"@type": "Question", "name": "Does it search inside attachments?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. Since version 0.6.0, Mbox Viewer indexes the text of PDF, Word, PowerPoint, Excel, OpenDocument, RTF, plain text, CSV, Markdown, HTML and .eml attachments on your computer. A plain search word also matches that text, and attachment: searches it alone. Scanned pages and images carry no text, because the app does no OCR."}},
@@ -125,7 +126,7 @@
           <small>.AppImage, x86_64 Linux</small>
         </a>
       </div>
-      <p class="release-note">Version <span id="version" data-version>0.7.0</span> is released under the MIT license. On Debian or Ubuntu you can install the <a id="dl-deb" href="https://github.com/baptgb/mbox-viewer/releases/latest">.deb package</a> instead. <a href="https://github.com/baptgb/mbox-viewer/releases">All releases and checksums</a></p>
+      <p class="release-note">Version <span id="version" data-version>0.8.0</span> is released under the MIT license. On Debian or Ubuntu you can install the <a id="dl-deb" href="https://github.com/baptgb/mbox-viewer/releases/latest">.deb package</a> instead. <a href="https://github.com/baptgb/mbox-viewer/releases">All releases and checksums</a></p>
     </div>
   </section>
 
@@ -164,8 +165,8 @@
         <li class="step">
           <span class="step-num" aria-hidden="true">1</span>
           <div>
-            <h3>Open the file</h3>
-            <p>Drop a <code>.mbox</code> file on the window or use the Open button.</p>
+            <h3>Export, then open</h3>
+            <p>Export your mail with the <a href="docs/getting-started/choose-your-export-path.html">guide for your mail client</a>. Then drop the file, the zip or the folder on the window, or use the Open button.</p>
           </div>
         </li>
         <li class="step">
@@ -195,14 +196,15 @@
       <div class="cards">
         <article class="card">
           <span class="card-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 5h13L21 13v6a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-6z"/><path d="M3 13h5l1.5 2.5h5L16 13h5"/></svg></span>
-          <p class="card-eyebrow">Gmail, Thunderbird, Apple Mail</p>
+          <p class="card-eyebrow">Gmail, Thunderbird, Apple Mail, Outlook and more</p>
           <h3>Open mbox archives</h3>
-          <p>Open a <code>.mbox</code> or <code>.mbx</code> file with the Open button, drag and drop, or a double-click. Single <code>.eml</code> and <code>.emlx</code> files and whole folders of them open too, and the app imports them into an mbox copy first. Several mailboxes can be open at once.</p>
+          <p>Open a <code>.mbox</code> or <code>.mbx</code> file with the Open button, drag and drop, or a double-click. Takeout <code>.zip</code> archives, <code>.mbox.gz</code> files, Maildir folders, single <code>.eml</code> and <code>.emlx</code> files and whole folders of them open too, and the app copies them into an mbox file of its own first. Several mailboxes can be open at once.</p>
           <ul class="checks">
-            <li><strong>Gmail Takeout</strong> exports keep their labels.</li>
-            <li><strong>Thunderbird</strong> folders open once you add the <code>.mbox</code> extension to a copy.</li>
-            <li>For an <strong>Apple Mail</strong> export, copy the <code>mbox</code> file out of the exported folder and add the <code>.mbox</code> extension. Mail's own <code>.emlx</code> files open directly.</li>
-            <li>A <strong>folder</strong> of <code>.eml</code> or <code>.emlx</code> files becomes one mailbox, subfolders included.</li>
+            <li>A <strong>Gmail Takeout</strong> <code>.zip</code> opens without extraction and keeps its labels. The parts of a split export open together as one mailbox.</li>
+            <li>A <strong>Maildir</strong> folder opens with each of its subfolders as a label.</li>
+            <li>A <code>.mbox.gz</code> file opens directly, after a check of the free disk space.</li>
+            <li>An <strong>Apple Mail</strong> export opens when you drop its <code>Name.mbox</code> folder on the window, and Mail's own <code>.emlx</code> files open too.</li>
+            <li>A <strong>folder</strong> of <code>.eml</code> or <code>.emlx</code> files becomes one mailbox, subfolders included. <a href="docs/getting-started/choose-your-export-path.html">Export guides for each mail client</a></li>
           </ul>
         </article>
         <article class="card">
@@ -483,8 +485,12 @@
           <p>No. The app has no account, no telemetry and no update check, and makes no network connection of its own. Remote images in emails are blocked unless you choose to show them, and links open in your browser only when you click them.</p>
         </details>
         <details>
+          <summary>Which formats can it open?</summary>
+          <p>Mbox Viewer opens <code>.mbox</code> and <code>.mbx</code> files, <code>.mbox.gz</code> and <code>.mbx.gz</code> files, <code>.zip</code> archives that hold <code>.mbox</code> files, such as a Google Takeout export, and Maildir folders. It also opens single <code>.eml</code> and <code>.emlx</code> files and folders of them. Every source other than a plain mbox file is copied into an mbox file in the app data folder, and the original is only read. Outlook <code>.pst</code>, <code>.ost</code>, <code>.olm</code> and <code>.msg</code> files are not read, so the export guides go through <code>.eml</code> files or Thunderbird instead. <a href="docs/getting-started/choose-your-export-path.html">Choose your export path</a></p>
+        </details>
+        <details>
           <summary>How do I open my Gmail archive?</summary>
-          <p>Export your mail with Google Takeout, then open the <code>.mbox</code> file it contains. Go to <a href="https://takeout.google.com">takeout.google.com</a>, select only Mail and export. Extract the downloaded archive, which contains one <code>.mbox</code> file (for example <code>All mail Including Spam and Trash.mbox</code>), and open that file with Mbox Viewer. Gmail labels are kept and searchable with <code>label:</code>, <code>is:</code> and <code>in:</code>.</p>
+          <p>Export your mail with Google Takeout, then open the <code>.zip</code> file as it is. Go to <a href="https://takeout.google.com">takeout.google.com</a>, select only Mail and export as <code>.zip</code>. Open the downloaded zip with Mbox Viewer, which extracts the <code>.mbox</code> file it contains (for example <code>All mail Including Spam and Trash.mbox</code>). When Google splits the export into several zip files, select them all at once. Gmail labels are kept and searchable with <code>label:</code>, <code>is:</code> and <code>in:</code>. <a href="docs/getting-started/export-from-gmail.html">Export from Gmail</a></p>
         </details>
         <details>
           <summary>Can it handle large files?</summary>
@@ -540,7 +546,7 @@
       <li><a href="https://github.com/baptgb/mbox-viewer/blob/main/LICENSE">MIT license</a></li>
       <li><a href="fr/" hreflang="fr" lang="fr">Version française</a></li>
     </ul>
-    <p>Mbox Viewer <span data-version>0.7.0</span> is free and open source.</p>
+    <p>Mbox Viewer <span data-version>0.8.0</span> is free and open source.</p>
   </div>
 </footer>
 <script src="main.js" defer></script>

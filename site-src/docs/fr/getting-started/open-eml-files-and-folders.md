@@ -1,11 +1,12 @@
 ---
-title: Ouvrir des fichiers .eml et des dossiers
-description: Ouvrez un fichier .eml, un fichier .emlx d'Apple Mail ou tout un dossier. Mbox Viewer importe les messages dans une copie mbox et l'indexe.
+title: Ouvrir des fichiers .eml, des dossiers et des Maildir
+description: Ouvrez un fichier .eml ou .emlx, tout un dossier ou un dossier Maildir. Mbox Viewer importe les messages dans une copie mbox et l'indexe.
 section: getting-started
 order: 7
-updated: 2026-12-02
+updated: 2026-12-03
 published: 2026-12-02
 related:
+  - getting-started/choose-your-export-path
   - getting-started/open-your-first-mbox
   - getting-started/export-from-apple-mail
   - getting-started/export-from-thunderbird
@@ -14,10 +15,11 @@ related:
 faq:
   - q: Quels fichiers Mbox Viewer peut-il ouvrir ?
     a: >-
-      Mbox Viewer ouvre les fichiers `.mbox` et `.mbx`, les fichiers `.eml` et `.emlx` isolés, et les
-      dossiers qui contiennent des fichiers `.eml` ou `.emlx`. Un fichier `.eml`, un fichier `.emlx`
-      ou un dossier est d'abord importé dans une copie mbox, puis indexé comme n'importe quel
-      fichier mbox.
+      Mbox Viewer ouvre les fichiers `.mbox` et `.mbx`, les fichiers `.mbox.gz` et `.mbx.gz`, les
+      archives `.zip` qui contiennent des fichiers mbox, les fichiers `.eml` et `.emlx` isolés, les
+      dossiers qui contiennent des fichiers `.eml` ou `.emlx` et les dossiers Maildir. Toute source
+      autre qu'un fichier mbox simple est d'abord copiée dans un fichier mbox, puis indexée comme
+      n'importe quel fichier mbox.
   - q: Mbox Viewer modifie-t-il mes fichiers .eml ?
     a: >-
       Non. L'application se contente de lire les fichiers `.eml` et `.emlx` et les dossiers qui les
@@ -62,6 +64,19 @@ faq:
     a: >-
       Oui. Une source importée est une boîte mail ordinaire : vous pouvez la partager avec le serveur
       MCP comme les autres. L'agent la voit sous le nom affiché dans la barre latérale.
+  - q: Comment Mbox Viewer reconnaît-il un dossier Maildir ?
+    a: >-
+      Un dossier qui a un sous-dossier `cur` ou `new` à sa racine est un Maildir. Chaque fichier de
+      `cur` et de `new` est importé comme un message, et le sous-dossier `tmp` est ignoré.
+  - q: Les sous-dossiers d'un Maildir deviennent-ils des libellés ?
+    a: >-
+      Oui. Un message de `.Sent` reçoit le libellé Sent, un message de `.Archive.2020` reçoit
+      Archive/2020, et les messages placés à la racine du Maildir reçoivent Inbox. Cherchez-les avec
+      `label:` ou cliquez sur le libellé dans la barre latérale.
+  - q: Les indicateurs Maildir comme lu ou répondu sont-ils conservés ?
+    a: >-
+      Non. Mbox Viewer ignore les indicateurs écrits après `:2,` dans les noms de fichiers. Un message
+      marqué comme supprimé dans son nom de fichier est importé comme les autres.
   - q: Retirer de la liste supprime-t-il mes fichiers .eml ?
     a: >-
       Non. **Retirer de la liste** supprime l'index et la copie importée dans `imports`. Les fichiers
@@ -69,10 +84,11 @@ faq:
 ---
 
 En plus des fichiers `.mbox`, Mbox Viewer ouvre les fichiers `.eml`, les fichiers `.emlx` d'Apple
-Mail et des dossiers entiers qui en contiennent. Il importe les messages dans un fichier mbox qui
+Mail, des dossiers entiers qui en contiennent et les dossiers Maildir. Il importe les messages dans un fichier mbox qui
 lui appartient, puis indexe cette copie comme n'importe quel fichier mbox. La recherche, les tags,
 les dossiers virtuels et le serveur MCP fonctionnent ensuite sur la boîte importée exactement comme
-sur un fichier mbox.
+sur un fichier mbox. Les dossiers Maildir, les archives `.zip` et les fichiers `.mbox.gz` demandent
+Mbox Viewer 0.8.0 ou une version ultérieure, et cette page décrit la version {{version}}.
 
 ## Quelles sources puis-je ouvrir ?
 
@@ -82,6 +98,7 @@ sur un fichier mbox.
 | Un fichier `.emlx` | Un message enregistré par Apple Mail. L'application lit le nombre d'octets de la première ligne et le message qui suit. Elle ignore la liste de propriétés placée à la fin. | Le nom du fichier sans son extension |
 | Plusieurs fichiers `.eml` à la fois | Tous les fichiers sélectionnés, dans une seule boîte mail | Le nom du dossier qui les contient |
 | Un dossier | Tous les fichiers `.eml` et `.emlx` du dossier et de ses sous-dossiers | Le nom du dossier |
+| Un dossier Maildir | Chaque fichier de ses sous-dossiers `cur` et `new`, et de ceux de ses sous-dossiers Maildir | Le nom du dossier |
 
 La plupart des logiciels de messagerie enregistrent un message en fichier `.eml` quand vous le
 glissez sur le bureau ou que vous choisissez **Enregistrer sous**. Apple Mail conserve chaque
@@ -121,6 +138,60 @@ Un dossier sans aucun fichier `.eml` ou `.emlx` est refusé avec une erreur. Il 
 un dossier qui en contient plus de 500 000. Répartissez un dossier plus gros dans plusieurs
 dossiers et ouvrez-les un par un.
 
+## Comment ouvrir un dossier Maildir ?
+
+Le format Maildir range chaque message dans son propre fichier. Un dossier Maildir contient un
+sous-dossier `cur` pour les messages déjà vus par un client de messagerie, un sous-dossier `new`
+pour les nouveaux messages et un sous-dossier `tmp` pour les livraisons en cours. Des serveurs de
+messagerie comme Dovecot et Courier, des outils de synchronisation comme mbsync et OfflineIMAP, et
+Thunderbird avec son stockage maildir écrivent cette structure.
+
+Ouvrez un dossier Maildir comme n'importe quel dossier. Déposez-le sur la fenêtre ou choisissez
+**Fichier › Ouvrir un dossier…** (`⌘⇧O` sur macOS, `Ctrl+Maj+O` sur Windows). Mbox Viewer traite un
+dossier comme un Maildir quand il a un sous-dossier `cur` ou `new` à sa racine :
+
+- Il importe chaque fichier de `cur` et de `new` comme un message. Le nom du fichier n'a pas
+  d'importance.
+- Il ignore `tmp`, qui contient des messages dont la livraison n'est pas terminée.
+- Il ignore les fichiers cachés, les fichiers dont le nom commence par un point et les fichiers
+  isolés placés à côté de `cur` et de `new`. Il ne suit jamais un lien symbolique.
+- Il inclut les sous-dossiers Maildir++. Ce sont des dossiers dont le nom commence par un point,
+  comme `.Sent` ou `.Archive.2020`, et qui ont leurs propres `cur` ou `new`.
+- Il inclut les dossiers imbriqués ordinaires qui ont leurs propres `cur` ou `new`. Dans
+  `Archive/2020/cur`, le dossier `Archive/2020` en fait partie. Dovecot appelle cette organisation
+  la structure FS.
+
+Un dossier sans `cur` ni `new` à sa racine est importé comme un dossier de fichiers `.eml`, même
+quand certains de ses sous-dossiers sont des Maildir. Les fichiers de messages de ces sous-dossiers
+n'ont pas l'extension `.eml`, et l'import les ignore donc. Pour lire un tel Maildir, ouvrez le
+sous-dossier qui contient `cur` et `new`.
+
+## Quels libellés reçoivent les messages d'un Maildir ?
+
+Chaque message reçoit un libellé qui nomme le dossier d'où il vient. Mbox Viewer liste ces libellés
+sous **Libellés** dans la barre latérale, et l'opérateur `label:` les cherche comme il cherche les
+libellés d'un export Gmail.
+
+| Emplacement du fichier du message | Libellé |
+|---|---|
+| `cur` ou `new` à la racine du Maildir | Inbox |
+| `.Sent/cur` | Sent |
+| `.Archive.2020/new` | Archive/2020 |
+| `Archive/2020/cur` | Archive/2020 |
+
+Le point initial d'un dossier Maildir++ disparaît, et chaque point à l'intérieur de son nom devient
+un `/`. Un nom de dossier encodé à la manière d'IMAP, comme `&AOk-` pour é, est décodé. Une recherche comme `label:Archive/2020` trouve alors les messages de ce dossier. L'import
+écrit le libellé dans un en-tête `X-Mbox-Viewer-Labels`, le premier en-tête de chaque message de la
+copie, et le volet de lecture ne montre pas cet en-tête parmi les en-têtes du message. L'application
+ne lit le libellé que dans ce premier en-tête, tel qu'il a été écrit : un en-tête du même nom placé
+dans un message n'ajoute donc aucun libellé. Un fichier mbox simple dont les messages commencent par
+cet en-tête reçoit lui aussi ces libellés, comme avec l'en-tête `X-Gmail-Labels` d'un export Gmail.
+
+Le nom de fichier d'un message Maildir peut se terminer par des indicateurs placés après `:2,`,
+comme `S` pour lu, `R` pour répondu, `F` pour suivi ou `T` pour supprimé. Mbox Viewer ignore ces
+indicateurs. Un message marqué comme supprimé est importé comme les autres, et `is:unread` ou
+`is:starred` ne trouvent rien dans un Maildir.
+
 ## Comment la copie importée est-elle construite ?
 
 L'import écrit chaque message dans `imports/<identifiant de la boîte>.mbox`, à l'intérieur du
@@ -150,8 +221,12 @@ ouverture. Une recherche le vérifie de nouveau au plus une fois par minute.
 |---|---|
 | Fichier `.eml` ou `.emlx` | La taille et la date de modification du fichier |
 | Dossier | Le nombre de fichiers `.eml` et `.emlx`, leur taille totale et la date de modification la plus récente |
+| Dossier Maildir | Le nombre de fichiers de messages, leur taille totale, la date de modification la plus récente et le nombre de messages de chaque sous-dossier |
 
-Quand la signature diffère, la boîte mail affiche **Fichier modifié**. Rouvrir le dossier l'importe
+Un message déplacé vers un autre dossier Maildir change donc la signature, et son libellé est mis à
+jour au prochain import. Un changement d'indicateur renomme le fichier dans le même dossier et ne
+compte pas comme une modification. Quand la signature diffère, la boîte mail affiche **Fichier
+modifié**. Rouvrir le dossier l'importe
 de nouveau tout de suite. Sinon, choisissez **Réindexer** dans le menu de la boîte mail pour
 importer de nouveau la source et reconstruire l'index. Un dossier qui ne contient plus aucun
 fichier de messages affiche une erreur à la place. Vos tags
@@ -170,6 +245,8 @@ de nouveau.
 |---|---|
 | Fichiers de messages dans un dossier, sous-dossiers compris | 500 000 |
 | Extensions lues dans un dossier | `.eml` et `.emlx` |
+| Fichiers lus dans un Maildir | Chaque fichier de `cur` et de `new`, quelle que soit son extension |
+| Indicateurs Maildir dans les noms de fichiers | Ignorés |
 | Liens symboliques qui mènent hors du dossier | Non suivis |
 | Place occupée par la copie importée | À peu près la taille totale des fichiers de messages |
 | Drapeaux et couleurs posés dans Apple Mail | Non lus |

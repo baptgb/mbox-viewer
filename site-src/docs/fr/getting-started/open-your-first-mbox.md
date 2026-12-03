@@ -1,10 +1,11 @@
 ---
 title: Ouvrir votre premier fichier mbox
-description: Ouvrez un fichier .mbox dans Mbox Viewer, suivez l'indexation qui n'a lieu qu'une fois et découvrez ce que montre la barre latérale ensuite.
+description: Ouvrez un fichier .mbox, .mbox.gz ou un zip Takeout dans Mbox Viewer, suivez l'indexation unique et découvrez ce que montre la barre latérale.
 section: getting-started
 order: 3
-updated: 2026-12-02
+updated: 2026-12-03
 related:
+  - getting-started/choose-your-export-path
   - getting-started/export-from-gmail
   - getting-started/export-from-thunderbird
   - getting-started/export-from-apple-mail
@@ -30,10 +31,17 @@ screenshots:
 faq:
   - q: Quels types de fichiers Mbox Viewer ouvre-t-il ?
     a: >-
-      Mbox Viewer ouvre directement les fichiers `.mbox` et `.mbx`. Il importe aussi dans une copie
-      mbox les fichiers `.eml` et `.emlx` isolés et les dossiers qui en contiennent. Un fichier avec
+      Mbox Viewer ouvre directement les fichiers `.mbox` et `.mbx`. Il copie aussi dans un fichier
+      mbox qui lui appartient les fichiers `.mbox.gz` et `.mbx.gz`, les archives `.zip` qui
+      contiennent des fichiers `.mbox`, les fichiers `.eml` et `.emlx` isolés, les dossiers qui en
+      contiennent et les dossiers Maildir. Un fichier avec
       une autre extension, ou sans extension, est refusé. Renommez donc un fichier mbox sans
       extension avant de l'ouvrir.
+  - q: Puis-je ouvrir un fichier mbox compressé ?
+    a: >-
+      Oui. Un fichier `.mbox.gz` ou `.mbx.gz` s'ouvre directement, tout comme une archive `.zip` qui
+      contient des fichiers `.mbox`. Mbox Viewer vérifie l'espace disque libre, puis décompresse le
+      courrier dans son dossier de données.
   - q: Combien de temps dure l'indexation ?
     a: >-
       L'indexation lit tout le fichier une fois, et sa durée augmente donc avec la taille de
@@ -96,13 +104,16 @@ services et des logiciels de messagerie savent en produire un :
 | Gmail | Export avec Google Takeout ([guide](/docs/getting-started/export-from-gmail)) |
 | Thunderbird | Copie d'un fichier de dossier du profil ([guide](/docs/getting-started/export-from-thunderbird)) |
 | Apple Mail | Commande **Boîte aux lettres › Exporter la boîte aux lettres…** ([guide](/docs/getting-started/export-from-apple-mail)) |
+| Outlook, Outlook.com, iCloud, Proton Mail, Fastmail, Yahoo, Exchange, Zimbra | Voir [Choisir votre méthode d'export](/docs/getting-started/choose-your-export-path) |
 
-L'application ouvre les fichiers dont le nom se termine par `.mbox` ou `.mbx`. Thunderbird et Apple
-Mail produisent des fichiers sans extension. Renommez donc la copie avant de l'ouvrir.
+L'application ouvre les fichiers dont le nom se termine par `.mbox` ou `.mbx`, les mêmes noms
+suivis de `.gz` et les archives `.zip`. Thunderbird produit des fichiers sans extension. Renommez
+donc la copie avant de l'ouvrir.
 
-Les messages enregistrés en fichiers `.eml`, les fichiers `.emlx` d'Apple Mail et les dossiers qui
-en contiennent s'ouvrent aussi. Mbox Viewer les importe d'abord dans une copie mbox, comme
-l'explique la page [Ouvrir des fichiers .eml et des dossiers](/docs/getting-started/open-eml-files-and-folders).
+Les messages enregistrés en fichiers `.eml`, les fichiers `.emlx` d'Apple Mail, les dossiers qui en
+contiennent et les dossiers Maildir s'ouvrent aussi. Mbox Viewer les importe d'abord dans une copie
+mbox, comme l'explique la page
+[Ouvrir des fichiers .eml, des dossiers et des Maildir](/docs/getting-started/open-eml-files-and-folders).
 
 ## Comment ouvrir le fichier ?
 
@@ -110,7 +121,7 @@ Chacune de ces méthodes fonctionne, et la fenêtre d'ouverture accepte plusieur
 
 | Méthode | Action |
 |---|---|
-| Écran d'accueil | Cliquez sur **Ouvrir des fichiers mbox ou eml** ou déposez le fichier sur la fenêtre |
+| Écran d'accueil | Cliquez sur **Ouvrir des fichiers mbox, eml, zip ou gz** ou déposez le fichier sur la fenêtre |
 | Barre du haut | Cliquez sur **Ouvrir** |
 | Barre latérale | Cliquez sur **+** à côté de **Boîtes mail** |
 | Menu | Choisissez **Fichier › Ouvrir…** (`⌘O` sur macOS, `Ctrl+O` sur Windows) |
@@ -124,6 +135,30 @@ boîte mail.
 
 L'écran d'accueil liste aussi jusqu'à 8 fichiers sous **Ouverts récemment**. Un clic sur l'un
 d'eux le rouvre.
+
+## Comment ouvrir un fichier .gz ou une archive zip ?
+
+Ouvrez-le comme un fichier mbox, avec **Ouvrir**, le menu ou un dépôt sur la fenêtre. La fenêtre
+d'ouverture liste les fichiers `.gz` et `.zip` à côté des fichiers mbox.
+
+| Ce que vous ouvrez | Ce que fait Mbox Viewer |
+|---|---|
+| Fichier `.mbox.gz` ou `.mbx.gz`, ou fichier `.gz` sans autre extension | Il décompresse le fichier dans une copie mbox de son dossier `imports`, puis indexe la copie |
+| Archive `.zip` avec un seul fichier `.mbox`, `.mbx`, `.mbox.gz` ou `.mbx.gz` | Il extrait ce fichier dans une copie mbox, puis l'indexe |
+| Archive `.zip` qui en contient plusieurs | Il ouvre chacun d'eux dans sa propre boîte mail, l'un après l'autre |
+| Plusieurs fichiers zip Takeout sélectionnés ensemble | Il réunit les parties numérotées d'un export scindé en une seule boîte mail, comme l'explique [Exporter depuis Gmail](/docs/getting-started/export-from-gmail) |
+
+Avant d'écrire la copie, Mbox Viewer compare la taille décompressée à l'espace libre du disque qui
+contient son dossier de données. Il refuse de commencer quand la copie et une marge de 5 % ne
+tiennent pas, et le message indique l'espace nécessaire et l'espace disponible. Un fichier gzip
+n'enregistre sa taille décompressée de façon exacte que jusqu'à 4 Gio. L'application vérifie donc
+aussi l'espace libre pendant l'écriture. Si le disque se remplit, l'application s'arrête,
+supprime la copie partielle et affiche une erreur. Des données abîmées au milieu d'une entrée
+comptent pour une erreur dans la boîte mail, et les messages lus avant restent consultables. La
+même vérification a lieu avant un **Réindexer**.
+
+Le fichier `.gz` ou `.zip` d'origine est seulement lu. La boîte mail affiche **Fichier modifié**
+quand sa taille ou sa date de modification change, et **Réindexer** l'extrait alors de nouveau.
 
 ## Que se passe-t-il pendant l'indexation ?
 
@@ -186,7 +221,10 @@ Une boîte mail peut afficher l'un de ces états dans la barre latérale :
 | Élément | Limite |
 |---|---|
 | Extensions ouvertes directement | `.mbox` et `.mbx` |
+| Fichiers compressés décompressés dans une copie mbox | `.mbox.gz`, `.mbx.gz` et les archives `.zip` qui contiennent des fichiers `.mbox` ou `.mbox.gz` |
 | Extensions importées dans une copie mbox | `.eml` et `.emlx`, seuls ou dans un dossier |
+| Dossiers importés dans une copie mbox | Les dossiers de fichiers `.eml` et `.emlx`, et les dossiers Maildir |
+| Espace disque libre pour une copie décompressée | La taille décompressée plus 5 % |
 | Fichiers de messages dans un dossier importé | 500 000 |
 | Fichiers associés à l'application | `.mbox` |
 | Partie analysée de chaque message | Les 64 premiers Mio |

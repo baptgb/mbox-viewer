@@ -24,11 +24,20 @@
 //!   mailbox `stale` (`modified`), and a reindex imports the source again.
 //! - Writing ([`writer::write_import`]): files are streamed one at a time (never a whole folder
 //!   in memory), each message gets a `From <sender> <asctime>` envelope and mboxrd escaping.
+//!
+//! v0.8 ("Archives and Maildir" in `docs/contracts.md`): a Maildir folder ([`maildir`], messages
+//! labelled with their subfolder through an `X-Mbox-Viewer-Labels` header added by the writer),
+//! an mbox entry of a zip archive or the joined parts of a split Takeout export, and a gzip mbox
+//! file ([`archive`], extracted by streaming after a free space check, [`disk`]).
 
+pub mod archive;
+pub mod disk;
+pub mod maildir;
 pub mod writer;
 
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use serde::{Deserialize, Serialize};
@@ -38,6 +47,9 @@ use crate::messages::ErrorCode;
 
 pub use writer::{ImportOutcome, ImportProgress, write_import};
 
+/// Header added by the import writer to carry the label of a message (Maildir folder), read
+/// like `X-Gmail-Labels` by the parser and never shown as a user header (v0.8).
+pub const LABELS_HEADER: &str = "X-Mbox-Viewer-Labels";
 /// Directory of the imported mbox files, under the app data directory.
 pub const IMPORTS_DIR: &str = "imports";
 /// Suffix of the mbox file being imported, renamed to [`import_path`] when the new index is
@@ -65,12 +77,30 @@ pub enum MailboxKind {
     Emlx,
     /// Folder of `.eml` / `.emlx` files (or several of them opened at once).
     Folder,
+    /// Maildir folder (v0.8): `cur/` and `new/`, subfolders as labels.
+    Maildir,
+    /// Mbox entry of a zip archive, or the joined parts of a split Takeout export (v0.8).
+    ArchiveZip,
+    /// Gzip-compressed mbox file (v0.8).
+    Gzip,
 }
 
 impl MailboxKind {
     /// Imported into an mbox file owned by the app (every kind but `mbox`).
     pub fn is_imported(self) -> bool {
         self != MailboxKind::Mbox
+    }
+
+    /// Directory source (`folder`, `maildir`): probed when opened, walked by the indexing job
+    /// and the background check, never on the startup path.
+    pub fn is_folder(self) -> bool {
+        matches!(self, MailboxKind::Folder | MailboxKind::Maildir)
+    }
+
+    /// Source extracted into the import (`archive_zip`, `gzip`) instead of converted file by
+    /// file.
+    pub fn is_compressed(self) -> bool {
+        matches!(self, MailboxKind::ArchiveZip | MailboxKind::Gzip)
     }
 }
 
@@ -83,6 +113,10 @@ pub struct SourceSignature {
     pub mtime: i64,
     /// Number of mail files (1 for a file).
     pub files: u64,
+    /// Digest of the folder of each message of a Maildir (labels and their message counts), so
+    /// that a message moved to another folder changes the signature while a flag change (a
+    /// rename inside `cur/`) does not; 0 for every other source (v0.8).
+    pub layout: u64,
 }
 
 /// Mail files of a source, in import order.
@@ -100,6 +134,8 @@ pub struct SourceFile {
     pub path: PathBuf,
     pub size: u64,
     pub mtime: i64,
+    /// Label written into the import (`X-Mbox-Viewer-Labels`): the folder of a Maildir message.
+    pub label: Option<Arc<str>>,
 }
 
 /// Size and modification date of an imported mbox file (`MailboxMeta.import`).
@@ -189,19 +225,40 @@ pub fn message_kind(path: &Path) -> Option<MailboxKind> {
     }
 }
 
-/// Kind of the source at `path`: a directory is a `folder`; a file is decided by its
-/// extension (`.eml`, `.emlx`; `.mbox`, `.mbx` or no extension, as Thunderbird folders: `mbox`).
-/// Any other extension → `unsupported_file`.
+/// Kind of the source at `path`: a directory is a `maildir` when it holds `cur/` or `new/`, a
+/// `folder` otherwise; a file is decided by its extension (`.eml`, `.emlx`; `.mbox`, `.mbx` or
+/// no extension, as Thunderbird folders: `mbox`; `.zip`: `archive_zip`; `.mbox.gz`, `.mbx.gz` or
+/// `.gz` without an inner extension: `gzip`). Any other extension → `unsupported_file`.
 pub fn detect_kind(path: &Path) -> Result<MailboxKind> {
     let meta = std::fs::metadata(path).map_err(|e| io_error(path, e))?;
     if meta.is_dir() {
-        return Ok(MailboxKind::Folder);
+        return Ok(if maildir::is_maildir(path) {
+            MailboxKind::Maildir
+        } else {
+            MailboxKind::Folder
+        });
     }
     if !meta.is_file() {
         return Err(AppError::Other(format!("{} is not a file", path.display())));
     }
     if let Some(kind) = message_kind(path) {
         return Ok(kind);
+    }
+    if archive::is_zip_name(path) {
+        return Ok(MailboxKind::ArchiveZip);
+    }
+    match archive::gzip_name_kind(path) {
+        Some(true) => return Ok(MailboxKind::Gzip),
+        Some(false) => {
+            // The compound extension names what was refused (`tar.gz`, `eml.gz`).
+            let inner = path
+                .file_stem()
+                .and_then(|stem| Path::new(stem).extension())
+                .map(|ext| ext.to_string_lossy().into_owned())
+                .unwrap_or_default();
+            return Err(unsupported_file(OsStr::new(&format!("{inner}.gz"))));
+        }
+        None => {}
     }
     match path.extension() {
         None => Ok(MailboxKind::Mbox),
@@ -292,9 +349,11 @@ pub(crate) fn is_header_field(line: &[u8]) -> bool {
             .is_some_and(|rest| rest.starts_with(b":"))
 }
 
-/// Mail files of a source, in import order. `mbox`, `eml`, `emlx`: the file itself. `folder`:
-/// `members` if not empty (several files opened at once, each still a regular mail file inside
-/// `path`), otherwise every mail file of the folder (see the module contract).
+/// Mail files of a source, in import order. `mbox`, `eml`, `emlx`, `gzip`, `archive_zip`: the
+/// file itself (the parts of a split archive: [`archive::parts_signature`]). `folder`: `members`
+/// if not empty (several files opened at once, each still a regular mail file inside `path`),
+/// otherwise every mail file of the folder (see the module contract). `maildir`: its messages
+/// ([`maildir::walk`]).
 pub fn list_source(
     path: &Path,
     kind: MailboxKind,
@@ -302,7 +361,11 @@ pub fn list_source(
     cancel: &AtomicBool,
 ) -> Result<SourceListing> {
     match kind {
-        MailboxKind::Mbox | MailboxKind::Eml | MailboxKind::Emlx => {
+        MailboxKind::Mbox
+        | MailboxKind::Eml
+        | MailboxKind::Emlx
+        | MailboxKind::Gzip
+        | MailboxKind::ArchiveZip => {
             let meta = std::fs::metadata(path).map_err(|e| io_error(path, e))?;
             if !meta.is_file() {
                 return Err(AppError::Io(std::io::Error::new(
@@ -315,12 +378,14 @@ pub fn list_source(
                     path: path.to_path_buf(),
                     size: meta.len(),
                     mtime: mtime_secs(&meta),
+                    label: None,
                 }],
                 unreadable: 0,
             })
         }
         MailboxKind::Folder if members.is_empty() => walk_folder(path, MAX_IMPORT_FILES, cancel),
         MailboxKind::Folder => list_members(path, members, MAX_IMPORT_FILES),
+        MailboxKind::Maildir => maildir::walk(path, MAX_IMPORT_FILES, cancel),
     }
 }
 
@@ -330,7 +395,30 @@ pub fn signature_of(files: &[SourceFile]) -> SourceSignature {
         size: files.iter().fold(0u64, |sum, f| sum.saturating_add(f.size)),
         mtime: files.iter().map(|f| f.mtime).max().unwrap_or(0),
         files: files.len() as u64,
+        layout: layout_of(files),
     }
+}
+
+/// [`SourceSignature::layout`]: blake3 of the sorted `(label, message count)` pairs, 0 when no
+/// file has a label.
+fn layout_of(files: &[SourceFile]) -> u64 {
+    let mut counts: std::collections::BTreeMap<&str, u64> = std::collections::BTreeMap::new();
+    for label in files.iter().filter_map(|f| f.label.as_deref()) {
+        *counts.entry(label).or_default() += 1;
+    }
+    if counts.is_empty() {
+        return 0;
+    }
+    let mut hasher = blake3::Hasher::new();
+    for (label, count) in counts {
+        hasher.update(label.as_bytes());
+        hasher.update(&[0]);
+        hasher.update(&count.to_le_bytes());
+    }
+    let mut first = [0u8; 8];
+    first.copy_from_slice(hasher.finalize().as_bytes().get(..8).unwrap_or(&[0; 8]));
+    // Never 0, which stands for "no layout".
+    u64::from_le_bytes(first).max(1)
 }
 
 /// Current signature of a source (walks a folder; `cancel` stops the walk).
@@ -486,6 +574,7 @@ fn walk(
                 path,
                 size: meta.len(),
                 mtime: mtime_secs(&meta),
+                label: None,
             };
             if let Visit::Stop = on_file(file)? {
                 return Ok(WalkEnd {
@@ -555,6 +644,7 @@ fn list_members(root: &Path, members: &[PathBuf], cap: usize) -> Result<SourceLi
                 path: path.clone(),
                 size: meta.len(),
                 mtime: mtime_secs(&meta),
+                label: None,
             })
         })
         .collect();

@@ -116,6 +116,8 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             commands::open_mailbox,
             commands::open_messages,
+            commands::list_archive,
+            commands::open_archives,
             commands::list_mailboxes,
             commands::remove_mailbox,
             commands::reindex_mailbox,
@@ -254,12 +256,13 @@ fn open_in_background(app: &AppHandle, paths: Vec<PathBuf>) {
     }
 }
 
-/// Extensions of the mail files opened from the command line and offered by File > Open.
-const MAIL_FILE_EXTENSIONS: [&str; 4] = ["mbox", "mbx", "eml", "emlx"];
+/// Extensions of the mail files opened from the command line and offered by File > Open
+/// (`zip`: Takeout archives, `gz`: compressed mbox files, v0.8).
+const MAIL_FILE_EXTENSIONS: [&str; 6] = ["mbox", "mbx", "eml", "emlx", "zip", "gz"];
 
-/// Command-line arguments designating existing mail files (`.mbox`, `.mbx`, `.eml`, `.emlx`) or
-/// folders (folder sources), resolved relative to `cwd` (current directory of the process that
-/// received them).
+/// Command-line arguments designating existing mail files (`.mbox`, `.mbx`, `.eml`, `.emlx`,
+/// `.zip`, `.gz`) or folders (folder and Maildir sources), resolved relative to `cwd` (current
+/// directory of the process that received them).
 fn mbox_args(args: impl Iterator<Item = OsString>, cwd: &Path) -> Vec<PathBuf> {
     args.map(|arg| cwd.join(arg))
         .filter(|p| {
@@ -806,6 +809,18 @@ pub(crate) mod menu {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn mbox_args_keeps_archives_and_gzip_files() {
+        let tmp = tempfile::tempdir().expect("tempdir");
+        let zip = tmp.path().join("takeout-001.ZIP");
+        let gz = tmp.path().join("Inbox.mbox.gz");
+        for p in [&zip, &gz] {
+            std::fs::write(p, b"").expect("write");
+        }
+        let args = [zip.clone().into_os_string(), gz.clone().into_os_string()];
+        assert_eq!(mbox_args(args.into_iter(), tmp.path()), vec![zip, gz]);
+    }
 
     #[test]
     fn mbox_args_keeps_existing_mail_files_only() {

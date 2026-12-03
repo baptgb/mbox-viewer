@@ -44,7 +44,8 @@ export const ERRORS = {
     "Mbox Viewer is running from a quarantined download, a disk image or an external disk: move it to the Applications folder (on Linux, to a folder in your home folder) and open it from there before exporting the Claude Desktop extension",
   no_mail_files_in_folder: "The folder contains no .eml or .emlx file",
   too_many_files: "The folder contains more than {max} mail files",
-  unsupported_file: "Cannot open this .{extension} file: open an mbox file, an .eml or .emlx message, or a folder of messages",
+  unsupported_file:
+    "Cannot open this .{extension} file: open an mbox file (.mbox, .mbx, .mbox.gz), an .eml or .emlx message, a .zip archive, or a folder of messages",
   files_in_different_folders: "The files are in different places: open files from a single folder",
   dynamic_folder_query_empty: "The query of a dynamic folder cannot be empty",
   dynamic_folder_query_too_long: "The query of a dynamic folder cannot exceed {max} characters",
@@ -57,6 +58,12 @@ export const ERRORS = {
   export_too_large: "The messages to export exceed 2 GiB",
   export_destination_refused: "The export cannot be written to this location: choose another one",
   export_destination_mailbox: 'The export would replace or write into the mail of "{name}": choose another location',
+  archive_unreadable: "The archive cannot be read: it may be damaged, incomplete or encrypted",
+  archive_has_no_mailbox: "The archive contains no mbox file",
+  archive_entry_not_found: 'The archive contains no mailbox named "{entry}"',
+  archive_entry_required: "The archive contains {count} mailboxes: choose the one to open",
+  not_enough_disk_space: "Not enough disk space to extract this mailbox: {needed} needed, {available} available",
+  too_many_archive_mailboxes: "The archives contain more than {max} mailboxes, the most the app opens at once",
 } as const;
 
 export type ErrorCode = keyof typeof ERRORS;
@@ -84,6 +91,14 @@ export const WARNINGS = {
 
 export type WarningCode = keyof typeof WARNINGS;
 
+/** English templates of the warnings about a mailbox source (`MailboxInfo.warnings`, v0.8). */
+export const SOURCE_WARNINGS = {
+  takeout_split_part:
+    "This is part {part} of a Google Takeout export split into several files: open all the parts together to see every message",
+} as const;
+
+export type SourceWarningCode = keyof typeof SOURCE_WARNINGS;
+
 function fill(template: string, params: Params): string {
   return template.replace(/\{(\w+)\}/g, (whole, name: string) => params[name] ?? whole);
 }
@@ -104,6 +119,10 @@ export function codedError(kind: AppError["kind"], code: ErrorCode, params: Para
 
 export function warning(code: WarningCode, params: Params = {}): Warning {
   return { code, params: { ...params }, message: fill(WARNINGS[code], params) };
+}
+
+export function sourceWarning(code: SourceWarningCode, params: Params = {}): Warning {
+  return { code, params: { ...params }, message: fill(SOURCE_WARNINGS[code], params) };
 }
 
 /**

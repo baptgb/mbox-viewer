@@ -1,11 +1,12 @@
 ---
-title: Open .eml files and folders
-description: Open a single .eml or Apple Mail .emlx file, or a whole folder of them. Mbox Viewer imports the messages into an mbox copy and indexes it.
+title: Open .eml files, folders and Maildir
+description: Open a single .eml or .emlx file, a folder of them or a Maildir folder. Mbox Viewer imports the messages into an mbox copy and indexes it.
 section: getting-started
 order: 7
-updated: 2026-12-02
+updated: 2026-12-03
 published: 2026-12-02
 related:
+  - getting-started/choose-your-export-path
   - getting-started/open-your-first-mbox
   - getting-started/export-from-apple-mail
   - getting-started/export-from-thunderbird
@@ -14,9 +15,10 @@ related:
 faq:
   - q: Which files can Mbox Viewer open?
     a: >-
-      Mbox Viewer opens `.mbox` and `.mbx` files, single `.eml` and `.emlx` files, and folders that
-      contain `.eml` or `.emlx` files. An `.eml` file, an `.emlx` file or a folder is first imported
-      into an mbox copy, then indexed like any mbox file.
+      Mbox Viewer opens `.mbox` and `.mbx` files, `.mbox.gz` and `.mbx.gz` files, `.zip` archives
+      that hold mbox files, single `.eml` and `.emlx` files, folders that contain `.eml` or `.emlx`
+      files and Maildir folders. Every source other than a plain mbox file is first copied into an
+      mbox file, then indexed like any mbox file.
   - q: Does Mbox Viewer modify my .eml files?
     a: >-
       No. The app only reads the `.eml` and `.emlx` files and the folders that hold them. It writes
@@ -57,16 +59,30 @@ faq:
     a: >-
       Yes. An imported source is a regular mailbox, so you can share it with the MCP server like any
       other. The agent sees it under the name shown in the sidebar.
+  - q: How does Mbox Viewer recognise a Maildir folder?
+    a: >-
+      A folder with a `cur` or `new` subfolder at its root is a Maildir. Every file in `cur` and
+      `new` is imported as one message, and the `tmp` subfolder is ignored.
+  - q: Do Maildir subfolders become labels?
+    a: >-
+      Yes. A message from `.Sent` gets the label Sent, one from `.Archive.2020` gets Archive/2020,
+      and the messages at the top of the Maildir get Inbox. Search them with `label:` or click the
+      label in the sidebar.
+  - q: Are the Maildir flags such as seen or replied kept?
+    a: >-
+      No. Mbox Viewer ignores the flags written after `:2,` in the file names. A message marked as
+      trashed in its file name is imported like any other.
   - q: Does Remove from list delete my .eml files?
     a: >-
       No. **Remove from list** deletes the index and the imported copy in `imports`. The `.eml` and
       `.emlx` files and their folder stay where they are.
 ---
 
-Mbox Viewer opens single `.eml` files, Apple Mail `.emlx` files and whole folders of them, as
-well as `.mbox` files. It imports the messages into an mbox file of its own, then indexes that copy
+Mbox Viewer opens single `.eml` files, Apple Mail `.emlx` files, whole folders of them and Maildir
+folders, as well as `.mbox` files. It imports the messages into an mbox file of its own, then indexes that copy
 like any mbox file. Search, tags, virtual folders and the MCP server then work on the imported
-mailbox exactly as on an mbox file.
+mailbox exactly as on an mbox file. Maildir folders, `.zip` archives and `.mbox.gz` files need Mbox
+Viewer 0.8.0 or later, and this page describes version {{version}}.
 
 ## Which sources can I open?
 
@@ -76,6 +92,7 @@ mailbox exactly as on an mbox file.
 | One `.emlx` file | One message saved by Apple Mail. The app reads the byte count on the first line and the message that follows. It ignores the property list at the end. | The file name without its extension |
 | Several `.eml` files at once | Every selected file, in one mailbox | The name of the folder that contains them |
 | A folder | Every `.eml` and `.emlx` file in the folder and its subfolders | The folder name |
+| A Maildir folder | Every file in its `cur` and `new` subfolders, and in those of its Maildir subfolders | The folder name |
 
 Most mail clients save a message as an `.eml` file when you drag it to the desktop or choose
 **Save As**. Apple Mail keeps each message of its own storage as an `.emlx` file.
@@ -113,6 +130,56 @@ Mbox Viewer walks through the folder and all its subfolders:
 A folder with no `.eml` or `.emlx` file is refused with an error, and so is a folder with more than
 500,000 of them. Split a larger folder into several folders and open each one.
 
+## How do I open a Maildir folder?
+
+Maildir stores each message in its own file. A Maildir folder holds a `cur` subfolder for the
+messages already seen by a mail client, a `new` subfolder for new messages and a `tmp` subfolder
+for deliveries in progress. Mail servers such as Dovecot and Courier, sync tools such as mbsync and
+OfflineIMAP, and Thunderbird with its maildir storage write this layout.
+
+Open a Maildir folder like any folder. Drop it onto the window or choose **File › Open Folder…**
+(`⌘⇧O` on macOS, `Ctrl+Shift+O` on Windows). Mbox Viewer treats a folder as a Maildir when it has a
+`cur` or a `new` subfolder at its root:
+
+- It imports every file in `cur` and `new` as one message. The name of the file does not matter.
+- It ignores `tmp`, which holds messages that were not fully delivered.
+- It ignores hidden files, files whose name starts with a dot and loose files next to `cur` and
+  `new`. It never follows a symbolic link.
+- It includes the Maildir++ subfolders. These are folders whose name starts with a dot, such as
+  `.Sent` or `.Archive.2020`, and that hold their own `cur` or `new`.
+- It includes plain nested folders that hold their own `cur` or `new`. In `Archive/2020/cur`, the
+  folder `Archive/2020` is one of them. Dovecot calls this the FS layout.
+
+A folder with no `cur` or `new` at its root is imported as a folder of `.eml` files, even when some
+of its subfolders are Maildirs. The message files of those subfolders have no `.eml` extension, so
+the import skips them. To read such a Maildir, open the subfolder that holds `cur` and `new`.
+
+## Which labels do Maildir messages get?
+
+Each message gets one label that names the folder it came from. Mbox Viewer lists these labels
+under **Labels** in the sidebar, and `label:` searches them as it searches the labels of a Gmail
+export.
+
+| Where the message file is | Label |
+|---|---|
+| `cur` or `new` at the root of the Maildir | Inbox |
+| `.Sent/cur` | Sent |
+| `.Archive.2020/new` | Archive/2020 |
+| `Archive/2020/cur` | Archive/2020 |
+
+The leading dot of a Maildir++ folder is removed, and each dot inside its name becomes a `/`. A
+folder name encoded the IMAP way, such as `&AOk-` for é, is decoded. A
+search such as `label:Archive/2020` then finds the messages of that folder. The import writes the
+label into an `X-Mbox-Viewer-Labels` header, the first header of each message of the copy, and the
+reading pane does not list that header among the headers of the message. The app reads the label
+only from that first header, as it was written, so a header of the same name inside a message does
+not add labels. A plain mbox file whose messages start with that header gets these labels too, as
+it would with the `X-Gmail-Labels` header of a Gmail export.
+
+The file name of a Maildir message can end with flags after `:2,`, such as `S` for seen, `R` for
+replied, `F` for flagged or `T` for trashed. Mbox Viewer ignores these flags. A message marked as
+trashed is imported like the others, and `is:unread` or `is:starred` find nothing in a Maildir.
+
 ## How is the imported copy built?
 
 The import writes each message into `imports/<mailbox id>.mbox` in the
@@ -141,8 +208,11 @@ most once a minute.
 |---|---|
 | `.eml` or `.emlx` file | The size and the modification date of the file |
 | Folder | The number of `.eml` and `.emlx` files, their total size and the newest modification date among them |
+| Maildir folder | The number of message files, their total size, the newest modification date among them and the number of messages in each subfolder |
 
-When the signature differs, the mailbox shows **File changed**. Opening the folder again imports it
+A message moved to another Maildir folder therefore changes the signature, and its label is updated
+at the next import. A flag change renames the file inside the same folder and does not count as a
+change. When the signature differs, the mailbox shows **File changed**. Opening the folder again imports it
 again at once. Otherwise, choose **Reindex** in the mailbox menu to import the source again and
 rebuild the index. A folder that no longer holds any mail file shows an error instead. Your tags and virtual folders stay on their
 messages, because they are tied to the Message-ID. When the file or folder is gone, the mailbox
@@ -159,6 +229,8 @@ files and their folder stay on disk. Opening the same source again imports it ag
 |---|---|
 | Mail files in one folder, subfolders included | 500,000 |
 | Extensions read inside a folder | `.eml` and `.emlx` |
+| Files read inside a Maildir | Every file of `cur` and `new`, whatever its extension |
+| Maildir flags in file names | Ignored |
 | Symbolic links leading out of the folder | Not followed |
 | Disk space of the imported copy | About the total size of the mail files |
 | Flags and colors set in Apple Mail | Not read |

@@ -416,7 +416,7 @@ test.describe("Mail sources (v0.5)", () => {
     await gotoApp(page);
     await page.getByTestId("open-menu-button").click();
     const menu = page.getByTestId("open-menu");
-    await expect(menu.getByRole("menuitem", { name: "Open mbox or eml file(s)" })).toBeVisible();
+    await expect(menu.getByRole("menuitem", { name: "Open mbox, eml, zip or gz files" })).toBeVisible();
     await menu.getByRole("menuitem", { name: "Open a folder of .eml files" }).click();
     await expect(menu).toHaveCount(0);
     const folder = page.getByTestId("sidebar-mailbox").filter({ hasText: "Exported messages" });
@@ -442,6 +442,103 @@ test.describe("Mail sources (v0.5)", () => {
     await expect(trip.locator(".mb-name")).toHaveText("Trip (2 files)");
     await expect(trip).toHaveAttribute("title", "Imported from /Users/emma/Desktop/Trip");
     await expect(trip).toHaveAttribute("data-status", "ready", { timeout: 10_000 });
+  });
+});
+
+test.describe("Archives, compressed files and Maildir (v0.8)", () => {
+  async function openFiles(page: Page, paths: string[]) {
+    await page.evaluate(
+      (list) => (window as unknown as { __mboxMock: { openFiles(paths: string[]): void } }).__mboxMock.openFiles(list),
+      paths,
+    );
+  }
+
+  test("a Takeout zip dropped on the window: one mailbox per entry, each extracted in its indexing job", async ({ page }) => {
+    await page.goto("/?mock=empty");
+    await expect(page.getByTestId("welcome")).toBeVisible();
+    // drop of a file named Takeout.zip (the mock builds its path from the name)
+    await page.evaluate(() => {
+      const data = new DataTransfer();
+      data.items.add(new File(["PK"], "Takeout.zip", { type: "application/zip" }));
+      window.dispatchEvent(new DragEvent("drop", { dataTransfer: data, bubbles: true, cancelable: true }));
+    });
+    const mailboxes = page.getByTestId("sidebar-mailbox");
+    await expect(mailboxes).toHaveCount(2);
+    // the extraction is the first phase of the indexing panel
+    await expect(page.getByTestId("indexing-panel").locator(".mbstate-phase")).toHaveText("Extracting the compressed file");
+    await expect(mailboxes.locator(".mb-name")).toHaveText(["Takeout: Inbox", "Takeout: Sent"]);
+    for (const [m, entry] of (await mailboxes.all()).map((m, i) => [m, ["Inbox", "Sent"][i]] as const)) {
+      await expect(m).toHaveAttribute("data-kind", "archive_zip");
+      await expect(m).toHaveAttribute("title", `Extracted from Takeout/Mail/${entry}.mbox in the zip archive /Users/emma/Desktop/Takeout.zip`);
+      await expect(m.locator("[data-icon=archive]")).toBeVisible();
+    }
+    const sent = mailboxes.filter({ hasText: "Takeout: Sent" });
+    await expect(sent).toHaveAttribute("aria-current", "true");
+    await expect(sent).toHaveAttribute("data-status", "ready", { timeout: 10_000 });
+    await expect(sent).toContainText("Extracted from a zip archive");
+    await expect(page.getByTestId("result-count")).toHaveText("6 messages");
+    await mailboxes.filter({ hasText: "Takeout: Inbox" }).click();
+    await expect(page.getByTestId("result-count")).toHaveText("18 messages", { timeout: 10_000 });
+  });
+
+  test("the parts of a split export opened together make one mailbox; one part alone carries a warning", async ({ page }) => {
+    await page.goto("/?mock=empty");
+    await expect(page.getByTestId("welcome")).toBeVisible();
+    const parts = ["/Users/emma/Downloads/takeout-20261130T091500Z-001.zip", "/Users/emma/Downloads/takeout-20261130T091500Z-002.zip"];
+    await openFiles(page, parts);
+    const mailboxes = page.getByTestId("sidebar-mailbox");
+    await expect(mailboxes).toHaveCount(1);
+    await expect(mailboxes.locator(".mb-name")).toHaveText("All mail Including Spam and Trash");
+    await expect(mailboxes).toHaveAttribute(
+      "title",
+      `Joined from the 2 parts of a split export, the first one being Takeout/Mail/All mail Including Spam and Trash-001.mbox in the zip archive ${parts[0]}`,
+    );
+    await expect(page.getByTestId("mailbox-warning-badge")).toHaveCount(0);
+    await expect(mailboxes).toHaveAttribute("data-status", "ready", { timeout: 10_000 });
+    await expect(page.getByTestId("result-count")).toHaveText("45 messages");
+    await expect(page.getByTestId("mailbox-warnings")).toHaveCount(0);
+
+    await openFiles(page, [parts[1] ?? ""]);
+    const part = mailboxes.filter({ hasText: "All mail Including Spam and Trash-002" });
+    await expect(part).toHaveAttribute("aria-current", "true");
+    const text = "This mailbox is part 2 of a Google Takeout export split into several zip files. Open all the zip files together to see every message.";
+    await expect(part.getByTestId("mailbox-warning-badge")).toHaveAttribute("title", text);
+    await expect(page.getByTestId("mailbox-warnings")).toHaveText(text);
+    await expect(part).toHaveAttribute("data-status", "ready", { timeout: 10_000 });
+    await expect(page.getByTestId("mailbox-warnings")).toHaveText(text);
+  });
+
+  test("a Maildir folder opens with its subfolders as labels", async ({ page }) => {
+    await gotoApp(page);
+    await openFiles(page, ["/Users/emma/Mail/Maildir"]);
+    const maildir = page.getByTestId("sidebar-mailbox").filter({ hasText: "Maildir" });
+    await expect(maildir).toHaveAttribute("data-kind", "maildir");
+    await expect(maildir).toHaveAttribute("title", "Maildir folder imported from /Users/emma/Mail/Maildir");
+    await expect(maildir.locator("[data-icon=maildir]")).toBeVisible();
+    await expect(maildir).toHaveAttribute("data-status", "ready", { timeout: 10_000 });
+    await expect(maildir).toContainText("Imported from a Maildir folder");
+    await expect(page.getByTestId("result-count")).toHaveText("6 messages");
+    const labels = page.getByTestId("sidebar-label");
+    await expect(labels.filter({ hasText: "Inbox" })).toBeVisible();
+    await expect(labels.filter({ hasText: "Sent" })).toBeVisible();
+    const archive = page.locator('[data-testid=sidebar-label][data-label="Archive/2020"]');
+    await expect(archive).toBeVisible();
+    await archive.click();
+    await expect(page.getByTestId("search-input")).toHaveValue("label:Archive/2020");
+    await expect(rows(page)).toHaveCount(3);
+  });
+
+  test("a .mbox.gz file opens like an mbox file once extracted", async ({ page }) => {
+    await gotoApp(page);
+    await openFiles(page, ["/Users/emma/Archives/Old mail.mbox.gz"]);
+    const gz = page.getByTestId("sidebar-mailbox").filter({ hasText: "Old mail" });
+    await expect(gz).toHaveAttribute("data-kind", "gzip");
+    await expect(page.getByTestId("indexing-panel").locator(".mbstate-phase")).toHaveText("Extracting the compressed file");
+    await expect(gz).toHaveAttribute("title", "Extracted from the compressed file /Users/emma/Archives/Old mail.mbox.gz");
+    await expect(gz.locator("[data-icon=compressed]")).toBeVisible();
+    await expect(gz).toHaveAttribute("data-status", "ready", { timeout: 10_000 });
+    await expect(gz).toContainText("Extracted from a .gz file");
+    await expect(page.getByTestId("result-count")).toHaveText("18 messages");
   });
 });
 

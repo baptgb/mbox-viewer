@@ -13,8 +13,9 @@ or any MCP client search and read the mailboxes you choose, and nothing leaves y
 
 A desktop app for macOS, Windows and Linux. It indexes `.mbox` archives on your computer (including
 multi-GB Gmail Takeout exports) and gives you instant, Gmail-style search over them. It also opens
-single `.eml` files, Apple Mail `.emlx` files and folders of them. Your mail files are never
-modified.
+Google Takeout `.zip` archives directly (split exports included), `.mbox.gz` files, Maildir
+folders, single `.eml` files, Apple Mail `.emlx` files and folders of them. Your mail files are
+never modified.
 
 **Works on:** macOS 10.15+ (Intel and Apple Silicon), Windows 10/11 (x64) and Linux (x86_64,
 AppImage or `.deb`).
@@ -133,15 +134,17 @@ app: double-click one to open it.
 ## Open an mbox
 
 Use the **Open** button, **File › Open…** (`⌘O` / `Ctrl+O`), drag and drop onto the window, or
-double-click a `.mbox` file. Accepted extensions: `.mbox` and `.mbx`, plus `.eml` and `.emlx`
-(see below). A progress bar is shown while indexing, and indexing can be cancelled. Several
+double-click a `.mbox` file. Accepted: `.mbox` and `.mbx` files, `.mbox.gz` and `.mbx.gz` files,
+`.zip` archives that hold `.mbox` files, `.eml` and `.emlx` files, folders of them and Maildir
+folders (see below). A progress bar is shown while indexing, and indexing can be cancelled. Several
 mailboxes can be open at once; they are listed in the sidebar.
 
 Where mbox files come from:
 
-- **Gmail (Google Takeout)**: export "Mail" from [takeout.google.com](https://takeout.google.com).
-  The archive contains one `.mbox` file (for example `All mail Including Spam and Trash.mbox`).
-  Gmail labels are kept and searchable with `label:`, `is:` and `in:`.
+- **Gmail (Google Takeout)**: export "Mail" from [takeout.google.com](https://takeout.google.com)
+  as `.zip` and open the zip as it is (see below). The archive contains one `.mbox` file (for
+  example `All mail Including Spam and Trash.mbox`) under `Takeout/Mail/`. Gmail labels are kept
+  and searchable with `label:`, `is:` and `in:`.
 - **Thunderbird**: each folder is an mbox file without extension in the profile folder
   (`Mail/` or `ImapMail/`, next to a `.msf` file you can ignore). Copy the file, add the `.mbox`
   extension (for example `Inbox` becomes `Inbox.mbox`) and open the copy. Messages deleted but
@@ -150,6 +153,43 @@ Where mbox files come from:
   a file named `mbox` without extension. Copy that file out, rename it (for example `Name.mbox`)
   and open the copy. The `.emlx` files that Mail keeps under `~/Library/Mail` also open directly
   (copy the mailbox folder elsewhere first).
+- **Outlook, Outlook.com, iCloud Mail, Proton Mail, Fastmail, Yahoo Mail, Microsoft 365, Exchange
+  and Zimbra**: one guide per client, checked against the vendor help pages, starts from
+  [Choose your export path](https://baptgb.github.io/mbox-viewer/docs/getting-started/choose-your-export-path.html).
+  `.pst`, `.ost`, `.olm` and `.msg` files are not read; the guides go through `.eml` files or
+  Thunderbird instead.
+
+### Open a Takeout zip or a `.mbox.gz` file
+
+| Source | What happens | Mailbox name |
+|---|---|---|
+| `.mbox.gz` / `.mbx.gz`, or `.gz` with no inner extension (a compressed Thunderbird folder file) | Gunzipped as a stream into `imports/<mailbox id>.mbox` | The file name without `.gz` and without `.mbox` / `.mbx` |
+| `.zip` with one `.mbox`, `.mbx`, `.mbox.gz` or `.mbx.gz` entry (anywhere inside, zip64 supported) | The entry is extracted as a stream into `imports/<mailbox id>.mbox` | The entry name without folders and extension |
+| `.zip` with several entries | Each entry opens as its own mailbox, one after the other | `<zip name>: <entry name>` |
+| Several Takeout zips opened together | Parts sharing a base name with a `-001`, `-002` suffix (`All mail Including Spam and Trash-001.mbox`, ...) are concatenated in suffix order into one mailbox | The base name |
+
+A Takeout part opened alone imports alone, and its mailbox carries a warning asking to open every
+part together. Before extracting, the app compares the uncompressed size with the free space of the
+data directory and refuses with a `not_enough_disk_space` error (space needed and available) when
+it does not fit with a 5 percent margin; for `.gz` files, whose trailer stores the size modulo
+4 GiB, the free space is also checked while writing. An extraction that fails midway (disk full,
+cancellation) removes the partial copy; damaged data inside an entry counts one error and keeps
+what was extracted. The `.zip` or `.gz` file is only read; its size and modification date tell the app
+when it changed. `.tgz` archives are not opened: extract them first.
+
+### Open a Maildir folder
+
+A folder with `cur/` or `new/` at its root opens as a Maildir (`tmp/` is ignored): every file in
+`cur/` and `new/` is one message, imported like a folder of `.eml` files. Maildir++ subfolders
+(`.Sent`, `.Archive.2020`) and plain nested folders holding `cur/` or `new/` (Dovecot FS layout)
+are included. Each message gets a label named after its subfolder, with the leading dot removed
+and dots turned into `/` (`Sent`, `Archive/2020`); the top-level `cur/` and `new/` give `Inbox`.
+The import writes it into an `X-Mbox-Viewer-Labels` header of the copy, which the index reads like
+`X-Gmail-Labels`, so `label:` and the **Labels** section of the sidebar work. Flags in file names
+(`:2,S` and so on) are ignored, and so are hidden files, names starting with a dot and loose files
+next to `cur/` and `new/`. A folder without `cur/` or `new/` at its root is imported as a
+folder of `.eml` files, as before. Thunderbird accounts set to "File per message (maildir)" store
+each folder this way.
 
 ### Open .eml files and folders
 
@@ -637,7 +677,7 @@ the native menus and dialogs, and is remembered in `settings.json`.
 |---|---|---|---|
 | Mailbox registry and indexes | `~/Library/Application Support/com.mboxviewer.viewer/` | `%LOCALAPPDATA%\com.mboxviewer.viewer\` | `~/.local/share/com.mboxviewer.viewer/` (`$XDG_DATA_HOME/com.mboxviewer.viewer/` when set) |
 | Tags and virtual folders | same folder, `annotations/` | same folder, `annotations\` | same folder, `annotations/` |
-| Imported `.eml` / `.emlx` files and folders | same folder, `imports/<mailbox id>.mbox` | same folder, `imports\<mailbox id>.mbox` | same folder, `imports/<mailbox id>.mbox` |
+| Imported `.eml` / `.emlx` files, folders, Maildir folders, `.zip` and `.gz` files | same folder, `imports/<mailbox id>.mbox` | same folder, `imports\<mailbox id>.mbox` | same folder, `imports/<mailbox id>.mbox` |
 | Settings (language, MCP server) | same folder, `settings.json` | same folder, `settings.json` | same folder, `settings.json` |
 | Logs | `~/Library/Logs/com.mboxviewer.viewer/` | `%LOCALAPPDATA%\com.mboxviewer.viewer\logs\` | `~/.local/share/com.mboxviewer.viewer/logs/` |
 | MCP audit log | logs folder, `mcp-audit.jsonl` | logs folder, `mcp-audit.jsonl` | logs folder, `mcp-audit.jsonl` |
@@ -648,7 +688,7 @@ the native menus and dialogs, and is remembered in `settings.json`.
 of the app may rebuild them on first launch), and imported copies too, as long as their source
 still exists; annotations cannot, so back up the `annotations` folder if you care about them.
 Removing a mailbox from the sidebar deletes its index (and its imported copy, for an `.eml` or
-`.emlx` file or a folder); its annotations are set aside in `annotations/removed/` and come back if
+`.emlx` file, a folder, a `.zip` or a `.gz` file); its annotations are set aside in `annotations/removed/` and come back if
 the same file is opened again.
 
 **Uninstall**: on macOS, delete `/Applications/Mbox Viewer.app`, then the folders above. On

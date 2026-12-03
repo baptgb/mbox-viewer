@@ -116,7 +116,7 @@ describe("store", () => {
     expect(open).toHaveBeenCalledWith("/tmp/notes.txt");
     expect(s().toasts[s().toasts.length - 1]).toMatchObject({
       kind: "error",
-      message: "A .txt file can't be opened. Open an mbox file, an .eml or .emlx message, or a folder of messages.",
+      message: "A .txt file can't be opened. Open an mbox file (.mbox, .mbx or .mbox.gz), an .eml or .emlx message, a .zip archive or a folder of messages.",
     });
     setLang("fr");
     await s().openPaths(["/Users/emma/Empty folder"]);
@@ -451,6 +451,112 @@ describe("store: copying addresses", () => {
     expect(copy).toHaveBeenLastCalledWith("sophie@ex.comrm -rf ~");
     expect(s().toasts[s().toasts.length - 1]?.message).toBe("sophie@ex.comrm -rf ~");
     copy.mockRestore();
+  });
+});
+
+describe("store: archives, compressed files and Maildir (v0.8)", () => {
+  const TAKEOUT = "/Users/emma/Downloads/Takeout.zip";
+  const PARTS = ["/Users/emma/Downloads/takeout-20261130T091500Z-001.zip", "/Users/emma/Downloads/takeout-20261130T091500Z-002.zip"];
+
+  beforeEach(async () => {
+    setLang("en");
+    resetMock();
+    resetStore();
+    await s().init();
+  });
+  afterEach(() => vi.restoreAllMocks());
+
+  it("a zip with several entries is listed, then each entry opens in turn as its own mailbox", async () => {
+    const list = vi.spyOn(mockApi, "listArchive");
+    const open = vi.spyOn(mockApi, "openMailbox");
+    const before = s().mailboxes.length;
+    await s().openPaths([TAKEOUT]);
+    expect(list).toHaveBeenCalledTimes(1);
+    expect(list).toHaveBeenCalledWith(TAKEOUT);
+    expect(open.mock.calls).toEqual([
+      [TAKEOUT, "Takeout/Mail/Inbox.mbox"],
+      [TAKEOUT, "Takeout/Mail/Sent.mbox"],
+    ]);
+    expect(s().mailboxes).toHaveLength(before + 2);
+    expect(s().mailboxes.filter((m) => m.kind === "archive_zip").map((m) => m.name)).toEqual(["Takeout: Inbox", "Takeout: Sent"]);
+    const active = s().mailboxes.find((m) => m.id === s().activeMailboxId);
+    expect(active?.name).toBe("Takeout: Sent");
+    // like the backend, the entry is extracted inside the indexing job, not during the open call
+    expect(active?.progress?.phase).toBe("extracting");
+    expect(active?.archive_parts).toEqual([{ path: TAKEOUT, entry: "Takeout/Mail/Sent.mbox" }]);
+    // the archive is a recent entry once: reopening it lists it again
+    expect(s().recentPaths.filter((p) => p === TAKEOUT)).toHaveLength(1);
+    expect(s().toasts.some((x) => x.kind === "error")).toBe(false);
+  });
+
+  it("several zips opened together form one open_archives call: the parts of a split export make one mailbox", async () => {
+    const grouped = vi.spyOn(mockApi, "openArchives");
+    const list = vi.spyOn(mockApi, "listArchive");
+    const before = s().mailboxes.length;
+    await s().openPaths(PARTS);
+    expect(grouped).toHaveBeenCalledTimes(1);
+    expect(grouped).toHaveBeenCalledWith(PARTS);
+    expect(list).not.toHaveBeenCalled();
+    expect(s().mailboxes).toHaveLength(before + 1);
+    expect(s().mailboxes.find((m) => m.id === s().activeMailboxId)).toMatchObject({ kind: "archive_zip", name: "All mail Including Spam and Trash" });
+    // a group of archives is not a recent entry: one of them alone would be one part only
+    expect(s().recentPaths.some((p) => PARTS.includes(p))).toBe(false);
+  });
+
+  it("one zip holding several parts of one split export joins them like archives opened together", async () => {
+    const zip = "/Users/emma/Downloads/takeout-all-parts.zip";
+    const grouped = vi.spyOn(mockApi, "openArchives");
+    const open = vi.spyOn(mockApi, "openMailbox");
+    await s().openPaths([zip]);
+    expect(grouped).toHaveBeenCalledWith([zip]);
+    expect(open).not.toHaveBeenCalled();
+    const active = s().mailboxes.find((m) => m.id === s().activeMailboxId);
+    expect(active).toMatchObject({ kind: "archive_zip", name: "All mail Including Spam and Trash", warnings: [] });
+    expect(active?.archive_parts.map((p) => p.entry)).toEqual([
+      "Takeout/Mail/All mail Including Spam and Trash-001.mbox",
+      "Takeout/Mail/All mail Including Spam and Trash-002.mbox",
+    ]);
+    // a single archive holding the whole export reopens the same way
+    expect(s().recentPaths[0]).toBe(zip);
+  });
+
+  it("one part opened alone keeps its takeout_split_part warning", async () => {
+    await s().openPaths([PARTS[0] ?? ""]);
+    const active = s().mailboxes.find((m) => m.id === s().activeMailboxId);
+    expect(active?.warnings?.map((w) => w.code)).toEqual(["takeout_split_part"]);
+  });
+
+  it("a zip without any mbox entry and a failed listing are reported, nothing is opened", async () => {
+    const before = s().mailboxes.length;
+    await s().openPaths(["/Users/emma/Downloads/empty export.zip"]);
+    expect(s().toasts[s().toasts.length - 1]).toMatchObject({ kind: "error", message: "The archive contains no mbox file." });
+    vi.spyOn(mockApi, "listArchive").mockRejectedValueOnce({ kind: "io", message: "I/O: unreadable zip", code: null, params: {} });
+    await s().openPaths([TAKEOUT]);
+    expect(s().toasts[s().toasts.length - 1]).toMatchObject({ kind: "error", message: "I/O: unreadable zip" });
+    expect(s().mailboxes).toHaveLength(before);
+  });
+
+  it("an entry that fails does not stop the next one", async () => {
+    const original = mockApi.openMailbox.bind(mockApi);
+    vi.spyOn(mockApi, "openMailbox").mockImplementation(async (path, entry) => {
+      if (entry === "Takeout/Mail/Inbox.mbox") throw { kind: "io", message: "I/O: disk error", code: null, params: {} };
+      return original(path, entry);
+    });
+    await s().openPaths([TAKEOUT]);
+    expect(s().toasts.filter((x) => x.kind === "error")).toHaveLength(1);
+    expect(s().mailboxes.find((m) => m.id === s().activeMailboxId)?.name).toBe("Takeout: Sent");
+  });
+
+  it("a .mbox.gz file is extracted in the indexing job (phase extracting); a Maildir folder is read directly", async () => {
+    await s().openPaths(["/Users/emma/Archives/Old mail.mbox.gz"]);
+    const gz = s().mailboxes.find((m) => m.id === s().activeMailboxId);
+    expect(gz).toMatchObject({ kind: "gzip", name: "Old mail", archive_parts: [] });
+    expect(gz?.progress?.phase).toBe("extracting");
+    expect(s().recentPaths[0]).toBe("/Users/emma/Archives/Old mail.mbox.gz");
+    await s().openPaths(["/Users/emma/Mail/Maildir"]);
+    const maildir = s().mailboxes.find((m) => m.id === s().activeMailboxId);
+    expect(maildir).toMatchObject({ kind: "maildir", name: "Maildir" });
+    expect(maildir?.progress?.phase).toBe("scanning");
   });
 });
 

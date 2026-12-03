@@ -8,7 +8,12 @@
 //! - mboxrd unescaping: the `>From `, `>>From `… lines lose one `>`.
 //! - `date` is in Unix seconds, UTC. `text_body` = concatenation of the `text/plain` parts
 //!   (separated by `\n`); if there are none, derived from `html_body` via HTML→text conversion.
-//! - `labels` = `X-Gmail-Labels` header split on `,`, trimmed, deduplicated, order preserved.
+//! - `labels` = `X-Gmail-Labels` header split on `,` outside quotes, control characters turned
+//!   into spaces, trimmed, deduplicated, order preserved, followed by the labels of an
+//!   `X-Mbox-Viewer-Labels` header (v0.8, same syntax, read as written: no RFC 2047 decoding)
+//!   when it is the FIRST header of the message, where the import of a Maildir writes it. That
+//!   first header is left out of `headers` (never shown as a user header); any other
+//!   `X-Mbox-Viewer-Labels` header is an ordinary header, shown and not read as labels.
 //! - Addresses are decoded (RFC 2047); `address` is lowercase.
 //! - `attachments` lists, in order of appearance, every non-body part (attachments and inline
 //!   images with a `content_id`); `index` = position in this Vec. An attached message
@@ -179,9 +184,19 @@ fn parse_message_with(raw: &[u8], with_attachment_text: bool) -> ParsedMessage {
     };
     let root = message.root();
     let headers = root.headers();
+    // The import writes its label header first, right after the envelope: only that one counts.
+    let app_labels = headers
+        .iter()
+        .next()
+        .filter(|h| {
+            h.raw_name()
+                .eq_ignore_ascii_case(crate::import::LABELS_HEADER)
+        })
+        .map(|h| raw_header_text(&h));
 
     parsed.headers = headers
         .iter()
+        .skip(usize::from(app_labels.is_some()))
         .map(|h| Header {
             name: h.raw_name().to_owned(),
             value: decode_header_text(&h),
@@ -216,6 +231,13 @@ fn parse_message_with(raw: &[u8], with_attachment_text: bool) -> ParsedMessage {
         .get(GMAIL_LABELS)
         .map(|h| split_labels(&decode_header_text(&h)))
         .unwrap_or_default();
+    if let Some(value) = &app_labels {
+        for label in split_labels(value) {
+            if !parsed.labels.contains(&label) {
+                parsed.labels.push(label);
+            }
+        }
+    }
 
     let html = html_body(root);
     let (text, from_html) = text_body_with_source(root, html.as_deref());
@@ -646,6 +668,14 @@ fn decode_header_text(header: &mail_parser::Header<'_>) -> String {
         .unwrap_or_default()
 }
 
+/// Header value as written (no RFC 2047 decoding), unfolded, edge spaces removed.
+fn raw_header_text(header: &mail_parser::Header<'_>) -> String {
+    String::from_utf8_lossy(header.raw_value())
+        .replace(['\r', '\n'], "")
+        .trim()
+        .to_owned()
+}
+
 fn non_empty(value: Option<&str>) -> Option<String> {
     value
         .map(str::trim)
@@ -666,11 +696,16 @@ fn addresses(list: Option<AddressList<'_>>) -> Vec<Address> {
         .collect()
 }
 
-/// Splits `X-Gmail-Labels` on the commas outside quotes; trimmed, without empty values, deduplicated.
+/// Splits `X-Gmail-Labels` on the commas outside quotes; control characters turned into spaces,
+/// trimmed, without empty values, deduplicated.
 fn split_labels(value: &str) -> Vec<String> {
     let mut labels: Vec<String> = Vec::new();
     let mut push = |label: &str| {
-        let label = label.trim();
+        let clean: String = label
+            .chars()
+            .map(|c| if c.is_control() { ' ' } else { c })
+            .collect();
+        let label = clean.trim();
         if !label.is_empty() && !labels.iter().any(|l| l == label) {
             labels.push(label.to_owned());
         }
@@ -1175,6 +1210,54 @@ mod tests {
             vec!["Ouvert", "Inbox", "Projets, perso", "Envoyés", "Important"]
         );
         assert_eq!(m[1].date, Some(utc(2024, 10, 1, 9, 0, 0)));
+    }
+
+    #[test]
+    fn app_labels_header_adds_labels_and_is_hidden() {
+        let m = parse_message(
+            b"X-Mbox-Viewer-Labels: Archive/2020, \"a, b\"\nX-Gmail-Labels: Inbox,Archive/2020\n\
+              Subject: x\n\nbody\n",
+        );
+        assert_eq!(m.labels, ["Inbox", "Archive/2020", "a, b"]);
+        let names: Vec<&str> = m.headers.iter().map(|h| h.name.as_str()).collect();
+        assert_eq!(names, ["X-Gmail-Labels", "Subject"]);
+        let only = parse_message(
+            b"From a@b Mon Jan  1 00:00:00 2024\nx-mbox-viewer-labels: Sent\nSubject: y\n\nb\n",
+        );
+        assert_eq!(only.labels, ["Sent"]);
+        assert_eq!(only.headers.len(), 1);
+    }
+
+    #[test]
+    fn only_a_first_app_labels_header_counts() {
+        // A later header (after a long header block, for example) is an ordinary header.
+        let m = parse_message(
+            b"X-Mbox-Viewer-Labels: Sent\nSubject: x\nX-Mbox-Viewer-Labels: Spoofed\n\nbody\n",
+        );
+        assert_eq!(m.labels, ["Sent"]);
+        let names: Vec<&str> = m.headers.iter().map(|h| h.name.as_str()).collect();
+        assert_eq!(names, ["Subject", "X-Mbox-Viewer-Labels"]);
+        let later = parse_message(b"Subject: x\nX-Mbox-Viewer-Labels: Spoofed\n\nbody\n");
+        assert!(later.labels.is_empty());
+        assert_eq!(later.headers.len(), 2);
+    }
+
+    #[test]
+    fn app_labels_are_read_as_written() {
+        // Encoded words are not decoded: no comma, quotation mark or line break comes out.
+        let m = parse_message(
+            b"X-Mbox-Viewer-Labels: =?utf-8?q?Work=2CPersonal?=\nSubject: x\n\nbody\n",
+        );
+        assert_eq!(m.labels, ["=?utf-8?q?Work=2CPersonal?="]);
+        let m = parse_message(
+            b"X-Mbox-Viewer-Labels: =?utf-8?b?QQ0KWC1FdmlsOiAx?=\nSubject: x\n\nbody\n",
+        );
+        assert_eq!(m.labels, ["=?utf-8?b?QQ0KWC1FdmlsOiAx?="]);
+        // Control characters decoded from a Gmail label become spaces.
+        let m = parse_message(
+            b"X-Gmail-Labels: =?utf-8?b?QQ0KWC1FdmlsOiAx?=,Inbox\nSubject: x\n\nbody\n",
+        );
+        assert_eq!(m.labels, ["A  X-Evil: 1", "Inbox"]);
     }
 
     #[test]

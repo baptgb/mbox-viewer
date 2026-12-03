@@ -16,6 +16,16 @@ faq:
     a: >-
       No fixed maximum applies to the file. The app reads it as a stream, and Gmail Takeout exports
       of several gigabytes index normally. The limits apply to single messages and to some actions.
+  - q: Is there a maximum size for a zip or .gz file?
+    a: >-
+      No fixed maximum applies, and zip64 archives over 4 GB open too. The limit is the free space of
+      the disk that holds the app data folder, which must fit the uncompressed mbox file plus 5
+      percent.
+  - q: What happens when the disk fills during an extraction?
+    a: >-
+      The extraction stops, the partial copy is deleted and the mailbox shows an error in the
+      language of the app. The archive itself is never changed. When the archive understates its
+      size, the extraction stops before less than 1 GiB stays free on the disk.
   - q: What happens with a message larger than 64 MiB?
     a: >-
       Only its first 64 MiB are indexed and parsed, and its body is cut at 8 MiB with the marker
@@ -65,9 +75,11 @@ issues and their workarounds.
 
 ## What can Mbox Viewer do, and what is out of scope?
 
-The app opens, searches and sorts `.mbox` and `.mbx` files. It also imports `.eml` and `.emlx`
-files and folders of them into an mbox copy, as described in
-[Open .eml files and folders](/docs/getting-started/open-eml-files-and-folders). It runs on macOS 10.15 Catalina or later,
+The app opens, searches and sorts `.mbox` and `.mbx` files. It also copies `.mbox.gz` and `.mbx.gz`
+files, `.zip` archives that hold mbox files, `.eml` and `.emlx` files, folders of them and Maildir
+folders into an mbox file of its own, as described in
+[Open your first mbox](/docs/getting-started/open-your-first-mbox) and
+[Open .eml files, folders and Maildir](/docs/getting-started/open-eml-files-and-folders). It runs on macOS 10.15 Catalina or later,
 on Windows 10 and 11 in their x64 editions and on x86_64 Linux with WebKitGTK 4.1. The interface is available in English and French.
 
 Some features are out of scope on purpose. Mbox Viewer does not:
@@ -75,7 +87,9 @@ Some features are out of scope on purpose. Mbox Viewer does not:
 - send, reply to or forward mail;
 - connect to a mail server, an IMAP account or a cloud service;
 - change the `.mbox` file, which it opens read-only;
-- read `.pst` files, or the message files of a Maildir folder that do not end in `.eml`;
+- read the `.pst`, `.ost`, `.olm` or `.msg` files of Outlook;
+- open `.tgz` or `.tar.gz` archives, which have to be extracted first;
+- read the flags of Maildir file names, such as seen or replied;
 - update an index incrementally, so a modified file is indexed again in full.
 
 ## Which limits apply to files and messages?
@@ -83,8 +97,13 @@ Some features are out of scope on purpose. Mbox Viewer does not:
 | Item | Limit | What happens beyond it |
 |---|---|---|
 | Size of a `.mbox` file | No fixed limit | The file is read as a stream. |
-| Mail files in one imported folder | 500,000 | The folder is refused and nothing is imported. |
+| Mail files in one imported folder or Maildir | 500,000 | The folder is refused and nothing is imported. |
 | Free disk space for an import | About the size of the source, and twice that during a reindex | The import stops with a disk error, and a reindex keeps the previous copy. |
+| Size of a `.zip` archive | No fixed limit, zip64 included | The entry is extracted as a stream. |
+| Free disk space to extract a `.zip` or `.gz` file | The uncompressed size plus 5 percent | The import is refused before it starts, with the space needed and the space available. |
+| Uncompressed size recorded in a `.gz` file | Exact up to 4 GiB | Beyond that, the app checks the free space while it writes and stops before less than 1 GiB stays free. |
+| Mailbox entries of `.zip` archives | 500 per archive, and 500 mailboxes per opening of several archives | The opening is refused and nothing is extracted. |
+| Parts of a split Takeout export | Opened together, in one selection | A part opened alone becomes its own mailbox with a warning. |
 | Mailboxes indexed at the same time | 2 | The others wait as **Queued**. |
 | Part of a message that is parsed | 64 MiB | Only the beginning is indexed and shown. |
 | Body shown in the reading pane | 8 MiB | The body ends with `[… content truncated …]`. |

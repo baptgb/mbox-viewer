@@ -11,6 +11,15 @@ related:
   - search/labels
   - mcp/tools
   - about/command-line
+screenshots:
+  - file: facets-panel.png
+    alt: >-
+      The Filters panel of Mbox Viewer shows the top senders, a strip of monthly bars and the label
+      counts of a search on the Projects/Atlas label. A chip that names this label sits above the
+      seven results.
+    caption: >-
+      A click on the Projects/Atlas label in the panel added the filter and its chip, and every
+      count now covers the seven matching messages.
 faq:
   - q: How do I open the facets panel?
     a: >-
@@ -85,6 +94,8 @@ olivia@example.com", "Month: March 2024" or "Label: Projects". Click the cross o
 that filter and widen the search again. You can stack several filters, for example one sender and
 one month, and remove them in any order. When you remove a chip with the keyboard, the focus moves
 to the next chip, so you can remove several in a row.
+
+<!-- screenshot: facets-panel.png -->
 
 ## Which statistics can an AI agent or a script get?
 

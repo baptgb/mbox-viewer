@@ -73,11 +73,11 @@ describe("i18n", () => {
 
   it("every code of docs/messages.md has a translation (error.<code>, warning.<code>, stale.<reason>)", () => {
     const errors = [...codesOf("## Annotations"), ...codesOf("## Opening a source"), ...codesOf("## Dynamic folders and export")];
-    const warnings = codesOf("## Search warnings").filter((c) => c !== "other");
+    const warnings = [...codesOf("## Search warnings"), ...codesOf("## Mailbox warnings")].filter((c) => c !== "other");
     const reasons = [...messagesDoc.matchAll(/^\| `MSG_[A-Z_]+` \| `([a-z_]+)` \|/gm)].map((m) => m[1] ?? "");
     expect(errors.length).toBeGreaterThanOrEqual(22);
     expect(warnings.length).toBeGreaterThanOrEqual(17);
-    expect(reasons).toHaveLength(9);
+    expect(reasons).toHaveLength(10);
     const keys = new Set(Object.keys(MESSAGES.en));
     const missing = [
       ...errors.map((c) => `error.${c}`),

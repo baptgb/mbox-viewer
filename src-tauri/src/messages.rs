@@ -54,10 +54,16 @@ pub enum ErrorCode {
     ExportTooLarge,
     ExportDestinationRefused,
     ExportDestinationMailbox,
+    ArchiveUnreadable,
+    ArchiveHasNoMailbox,
+    ArchiveEntryNotFound,
+    ArchiveEntryRequired,
+    NotEnoughDiskSpace,
+    TooManyArchiveMailboxes,
 }
 
 impl ErrorCode {
-    pub const ALL: [ErrorCode; 32] = [
+    pub const ALL: [ErrorCode; 38] = [
         ErrorCode::NameEmpty,
         ErrorCode::NameTooLong,
         ErrorCode::NameControlChars,
@@ -90,6 +96,12 @@ impl ErrorCode {
         ErrorCode::ExportTooLarge,
         ErrorCode::ExportDestinationRefused,
         ErrorCode::ExportDestinationMailbox,
+        ErrorCode::ArchiveUnreadable,
+        ErrorCode::ArchiveHasNoMailbox,
+        ErrorCode::ArchiveEntryNotFound,
+        ErrorCode::ArchiveEntryRequired,
+        ErrorCode::NotEnoughDiskSpace,
+        ErrorCode::TooManyArchiveMailboxes,
     ];
 
     /// `(code, English template)`: the tables of `docs/messages.md`, sections "Annotations",
@@ -158,8 +170,8 @@ impl ErrorCode {
             ),
             ErrorCode::UnsupportedFile => (
                 "unsupported_file",
-                "Cannot open this .{extension} file: open an mbox file, an .eml or .emlx \
-                 message, or a folder of messages",
+                "Cannot open this .{extension} file: open an mbox file (.mbox, .mbx, \
+                 .mbox.gz), an .eml or .emlx message, a .zip archive, or a folder of messages",
             ),
             ErrorCode::FilesInDifferentFolders => (
                 "files_in_different_folders",
@@ -204,6 +216,31 @@ impl ErrorCode {
                 "The export would replace or write into the mail of \"{name}\": choose another \
                  location",
             ),
+            ErrorCode::ArchiveUnreadable => (
+                "archive_unreadable",
+                "The archive cannot be read: it may be damaged, incomplete or encrypted",
+            ),
+            ErrorCode::ArchiveHasNoMailbox => (
+                "archive_has_no_mailbox",
+                "The archive contains no mbox file",
+            ),
+            ErrorCode::ArchiveEntryNotFound => (
+                "archive_entry_not_found",
+                "The archive contains no mailbox named \"{entry}\"",
+            ),
+            ErrorCode::ArchiveEntryRequired => (
+                "archive_entry_required",
+                "The archive contains {count} mailboxes: choose the one to open",
+            ),
+            ErrorCode::NotEnoughDiskSpace => (
+                "not_enough_disk_space",
+                "Not enough disk space to extract this mailbox: {needed} needed, {available} \
+                 available",
+            ),
+            ErrorCode::TooManyArchiveMailboxes => (
+                "too_many_archive_mailboxes",
+                "The archives contain more than {max} mailboxes, the most the app opens at once",
+            ),
         }
     }
 
@@ -227,17 +264,23 @@ impl ErrorCode {
     }
 
     /// English text. The numbers of the folder cap and of the import cap are shown with digit
-    /// grouping (params stay plain digits).
+    /// grouping, the byte counts of the disk space error as sizes (params stay plain digits).
     pub fn render(self, params: &Params) -> String {
         render(self.template(), params, |name, value| match (self, name) {
             (ErrorCode::FolderCap, "count" | "max")
+            | (ErrorCode::ArchiveEntryRequired, "count")
             | (
                 ErrorCode::TooManyFiles
+                | ErrorCode::TooManyArchiveMailboxes
                 | ErrorCode::ExportTooMany
                 | ErrorCode::DynamicFolderQueryTooLong,
                 "max",
             ) => match value.parse::<u64>() {
                 Ok(n) => group_thousands(n),
+                Err(_) => value.to_string(),
+            },
+            (ErrorCode::NotEnoughDiskSpace, "needed" | "available") => match value.parse::<u64>() {
+                Ok(n) => format_bytes(n),
                 Err(_) => value.to_string(),
             },
             _ => value.to_string(),
@@ -266,11 +309,13 @@ pub enum WarningCode {
     MissingValue,
     UnsupportedValue,
     PrefixHighlightLimited,
+    /// Mailbox warning (`MailboxInfo.warnings`, v0.8): one part of a split Takeout export.
+    TakeoutSplitPart,
     Other,
 }
 
 impl WarningCode {
-    pub const ALL: [WarningCode; 18] = [
+    pub const ALL: [WarningCode; 19] = [
         WarningCode::UnknownTag,
         WarningCode::UnknownFolder,
         WarningCode::UnclosedParen,
@@ -288,10 +333,12 @@ impl WarningCode {
         WarningCode::MissingValue,
         WarningCode::UnsupportedValue,
         WarningCode::PrefixHighlightLimited,
+        WarningCode::TakeoutSplitPart,
         WarningCode::Other,
     ];
 
-    /// `(code, English template)`: the table of `docs/messages.md`, section "Search warnings".
+    /// `(code, English template)`: the tables of `docs/messages.md`, sections "Search warnings"
+    /// and "Mailbox warnings".
     /// The template of `other` is the message itself.
     fn spec(self) -> (&'static str, &'static str) {
         match self {
@@ -338,6 +385,11 @@ impl WarningCode {
             WarningCode::PrefixHighlightLimited => (
                 "prefix_highlight_limited",
                 "Highlighting of \"{term}*\" is limited to the most frequent matches",
+            ),
+            WarningCode::TakeoutSplitPart => (
+                "takeout_split_part",
+                "This is part {part} of a Google Takeout export split into several files: open \
+                 all the parts together to see every message",
             ),
             WarningCode::Other => ("other", ""),
         }
@@ -402,6 +454,26 @@ fn placeholders(template: &str) -> Vec<String> {
         rest = &after[close + 1..];
     }
     out
+}
+
+/// Size in decimal units with one decimal (`1.5 GB`), `n bytes` below 1,000.
+pub fn format_bytes(n: u64) -> String {
+    const UNITS: [&str; 4] = ["KB", "MB", "GB", "TB"];
+    if n < 1000 {
+        return format!("{n} bytes");
+    }
+    let mut value = n as f64 / 1000.0;
+    let mut unit = 0;
+    while value >= 1000.0 && unit + 1 < UNITS.len() {
+        value /= 1000.0;
+        unit += 1;
+    }
+    // Rounding up to the next unit (999.95 MB) is shown in the next unit.
+    if format!("{value:.1}") == "1000.0" && unit + 1 < UNITS.len() {
+        value /= 1000.0;
+        unit += 1;
+    }
+    format!("{value:.1} {}", UNITS.get(unit).copied().unwrap_or("TB"))
 }
 
 /// `1234567` → `1 234 567` (grouping by thousands, space separator).
@@ -561,6 +633,10 @@ mod tests {
             "value",
             "term",
             "extension",
+            "entry",
+            "needed",
+            "available",
+            "part",
         ];
         for template in ErrorCode::ALL
             .iter()
@@ -591,8 +667,8 @@ mod tests {
         );
         assert_eq!(
             ErrorCode::UnsupportedFile.render(&params([("extension", "pdf".to_string())])),
-            "Cannot open this .pdf file: open an mbox file, an .eml or .emlx message, or a folder \
-             of messages"
+            "Cannot open this .pdf file: open an mbox file (.mbox, .mbx, .mbox.gz), an .eml or \
+             .emlx message, a .zip archive, or a folder of messages"
         );
         assert_eq!(ErrorCode::NoMailFilesInFolder.kind(), "other");
     }
@@ -615,6 +691,52 @@ mod tests {
         ] {
             assert_eq!(code.kind(), "other");
         }
+    }
+
+    #[test]
+    fn archive_errors_render_their_params() {
+        assert_eq!(
+            ErrorCode::NotEnoughDiskSpace.render(&params([
+                ("needed", "1572864000".to_string()),
+                ("available", "900".to_string())
+            ])),
+            "Not enough disk space to extract this mailbox: 1.6 GB needed, 900 bytes available"
+        );
+        assert_eq!(
+            ErrorCode::ArchiveEntryRequired.render(&params([("count", "1200".to_string())])),
+            "The archive contains 1 200 mailboxes: choose the one to open"
+        );
+        assert_eq!(
+            ErrorCode::TooManyArchiveMailboxes.render(&params([("max", "500".to_string())])),
+            "The archives contain more than 500 mailboxes, the most the app opens at once"
+        );
+        assert_eq!(
+            ErrorCode::ArchiveEntryNotFound.render(&params([("entry", "a/b.mbox".to_string())])),
+            "The archive contains no mailbox named \"a/b.mbox\""
+        );
+        for code in [
+            ErrorCode::ArchiveUnreadable,
+            ErrorCode::ArchiveHasNoMailbox,
+            ErrorCode::NotEnoughDiskSpace,
+        ] {
+            assert_eq!(code.kind(), "other");
+        }
+        assert_eq!(
+            WarningCode::TakeoutSplitPart.render(&params([("part", "2".to_string())])),
+            "This is part 2 of a Google Takeout export split into several files: open all the \
+             parts together to see every message"
+        );
+    }
+
+    #[test]
+    fn byte_sizes_in_decimal_units() {
+        assert_eq!(format_bytes(0), "0 bytes");
+        assert_eq!(format_bytes(999), "999 bytes");
+        assert_eq!(format_bytes(1000), "1.0 KB");
+        assert_eq!(format_bytes(512_000_000), "512.0 MB");
+        assert_eq!(format_bytes(1_549_999_999), "1.5 GB");
+        assert_eq!(format_bytes(2_000_000_000_000), "2.0 TB");
+        assert_eq!(format_bytes(u64::MAX), "18446744.1 TB");
     }
 
     #[test]

@@ -3,7 +3,7 @@ title: Where your data lives
 description: Mbox Viewer writes its indexes, imports, tags and logs to two folders. This page gives their paths on macOS, Windows and Linux and says what to back up.
 section: getting-started
 order: 8
-updated: 2026-12-02
+updated: 2026-12-03
 related:
   - getting-started/install-macos
   - getting-started/install-windows
@@ -98,7 +98,7 @@ draws the interface. The AppImage and the `.deb` package share the same folders.
 |---|---|---|
 | `mailboxes.json` | The list of open mailboxes with their path, size, date and status | Yes, by opening the files again |
 | `indexes/<mailbox id>/` | The search index of one mailbox and its `mailbox-meta.json` | Yes, with **Reindex** |
-| `imports/<mailbox id>.mbox` | The mbox copy of an imported `.eml` file, `.emlx` file or folder, which takes about the size of the source and twice that during a reindex | Yes, with **Reindex**, while the source exists |
+| `imports/<mailbox id>.mbox` | The mbox copy of an imported `.eml` file, `.emlx` file, folder or Maildir folder, or the mbox extracted from a `.zip` or `.gz` file. It takes about the size of the uncompressed mail, and twice that during a reindex | Yes, with **Reindex**, while the source exists |
 | `imports/<mailbox id>.members.json` | The list of the `.eml` files that you opened together as one mailbox | Yes, by opening the files again |
 | `annotations/<mailbox id>.json` | The tags and virtual folders of one mailbox | No |
 | `annotations/removed/` | Tags and folders of removed mailboxes, kept for a later reopening | No |

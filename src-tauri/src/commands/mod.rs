@@ -156,16 +156,43 @@ fn emitter_for<R: Runtime>(app: &AppHandle<R>) -> Arc<dyn Emitter> {
     Arc::new(app.clone())
 }
 
-/// Registers the mailbox and starts indexing if needed. Returns the immediate state.
+/// Registers the mailbox and starts indexing if needed. Returns the immediate state. `entry`
+/// (v0.8): the entry to open inside a `.zip` archive (`AppState::open_mailbox_entry`), ignored
+/// for any other source.
 #[tauri::command]
 pub async fn open_mailbox(
     app: AppHandle,
     state: State<'_, AppState>,
     path: String,
+    entry: Option<String>,
 ) -> Result<MailboxInfo> {
     let state = state.inner().clone();
     let emitter = emitter_for(&app);
-    blocking(move || state.open_mailbox(Path::new(&path), emitter)).await
+    blocking(move || state.open_mailbox_entry(Path::new(&path), entry.as_deref(), emitter)).await
+}
+
+/// Mailbox entries of a `.zip` archive, read from its central directory (v0.8).
+#[tauri::command]
+pub async fn list_archive(
+    state: State<'_, AppState>,
+    path: String,
+) -> Result<crate::import::archive::ArchiveListing> {
+    let state = state.inner().clone();
+    blocking(move || state.list_archive(Path::new(&path))).await
+}
+
+/// Opens every mailbox entry of several `.zip` archives, the parts of a split Takeout export
+/// joined into one mailbox (`AppState::open_archives`, v0.8). Returns the immediate states.
+#[tauri::command]
+pub async fn open_archives(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    paths: Vec<String>,
+) -> Result<Vec<MailboxInfo>> {
+    let state = state.inner().clone();
+    let emitter = emitter_for(&app);
+    let paths: Vec<std::path::PathBuf> = paths.into_iter().map(std::path::PathBuf::from).collect();
+    blocking(move || state.open_archives(&paths, emitter)).await
 }
 
 /// Opens several `.eml` / `.emlx` files as ONE mailbox named after their common parent folder

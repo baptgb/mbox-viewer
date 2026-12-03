@@ -1478,9 +1478,19 @@ pub(crate) fn protected_sources(data_dir: &Path, registry: &Registry) -> Vec<Pro
         .map(|meta| ProtectedSource {
             name: name_of(meta),
             path: PathBuf::from(&meta.path),
-            is_folder: meta.kind == crate::import::MailboxKind::Folder,
+            is_folder: meta.kind.is_folder(),
             members: if meta.selection {
                 crate::import::read_members(data_dir, &meta.id).unwrap_or_default()
+            } else if let Some(archive) = &meta.archive {
+                // Every archive of an `archive_zip` source is protected (v0.8).
+                let mut paths: Vec<PathBuf> = Vec::new();
+                for part in &archive.parts {
+                    let path = PathBuf::from(&part.path);
+                    if !paths.contains(&path) {
+                        paths.push(path);
+                    }
+                }
+                paths
             } else {
                 Vec::new()
             },

@@ -48,6 +48,33 @@ describe("errorMessage: translation by code", () => {
     expect(errorMessage(coded("indexing_start_failed", { error: "disk full" }, "x"))).toBe("L'indexation n'a pas pu démarrer : disk full");
   });
 
+  it("archive codes (v0.8): byte counts of not_enough_disk_space shown as sizes, in English and French", () => {
+    setLang("en");
+    expect(errorMessage(coded("not_enough_disk_space", { needed: "52500000000", available: "12000000000" }, "x"))).toBe(
+      "There isn't enough disk space to extract this mailbox: 52.5 GB needed, 12.0 GB available. Free up some space and try again.",
+    );
+    expect(errorMessage(coded("archive_entry_required", { count: "1200" }, "x"))).toBe(
+      "The archive contains 1,200 mailboxes. Choose the one to open.",
+    );
+    expect(errorMessage(coded("archive_entry_not_found", { entry: "Takeout/Mail/Work.mbox" }, "x"))).toBe(
+      "The archive contains no mailbox named “Takeout/Mail/Work.mbox”.",
+    );
+    expect(errorMessage(coded("archive_has_no_mailbox", {}, "x"))).toBe("The archive contains no mbox file.");
+    expect(errorMessage(coded("archive_unreadable", {}, "x"))).toBe(
+      "The archive can't be read. It may be damaged, incomplete or encrypted.",
+    );
+    setLang("fr");
+    expect(errorMessage(coded("not_enough_disk_space", { needed: "52500000000", available: "12000000000" }, "x"))).toBe(
+      "Il n'y a pas assez d'espace disque pour extraire cette boîte : 52,5 Go nécessaires, 12,0 Go disponibles. Libérez de l'espace et réessayez.",
+    );
+    expect(errorMessage(coded("not_enough_disk_space", { needed: "900", available: "512000000" }, "x"))).toBe(
+      "Il n'y a pas assez d'espace disque pour extraire cette boîte : 900 octets nécessaires, 512,0 Mo disponibles. Libérez de l'espace et réessayez.",
+    );
+    // a value that is not plain digits is shown as received
+    setLang("en");
+    expect(errorMessage(coded("not_enough_disk_space", { needed: "about 5 GB", available: "1 GB" }, "x"))).toMatch(/: about 5 GB needed, 1 GB available\./);
+  });
+
   it("a name made of digits is not reformatted as a number", () => {
     expect(errorMessage(coded("tag_exists", { name: "2024" }, "x"))).toBe("A tag named “2024” already exists");
   });

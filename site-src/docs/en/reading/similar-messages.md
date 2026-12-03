@@ -10,6 +10,15 @@ related:
   - reading/threads
   - search/attachments-content
   - mcp/tools
+screenshots:
+  - file: similar-messages.png
+    alt: >-
+      The reading pane shows the Q3 report that Michael Chen sent. Below its body, the Conversation
+      section lists three messages and the Similar messages section lists five messages from other
+      conversations.
+    caption: >-
+      The Similar messages section lists one message per conversation with its sender, its subject
+      and its date. A click on one of them opens it.
 faq:
   - q: How do I find messages similar to the one I am reading?
     a: >-
@@ -61,6 +70,8 @@ comparison runs in the index on your computer.
 
 The section shows one message per conversation, the closest one, so that a long thread does not fill
 the list. Open that message to see the rest of its conversation.
+
+<!-- screenshot: similar-messages.png -->
 
 The section works like the **Conversation** section described in
 [Conversations and threads](/docs/reading/threads). The message you open from it becomes the

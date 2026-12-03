@@ -187,7 +187,7 @@ L'application ouvre les fichiers dont l'extension est `.mbox` ou `.mbx`. Le doub
 pour les fichiers `.mbox` sur les deux systèmes, car l'installateur associe cette extension à Mbox
 Viewer. L'application importe aussi les fichiers `.eml` et `.emlx` et les dossiers qui en
 contiennent, comme l'explique la page
-[Ouvrir des fichiers .eml et des dossiers](/docs/getting-started/open-eml-files-and-folders). Un
+[Ouvrir des fichiers .eml, des dossiers et des Maildir](/docs/getting-started/open-eml-files-and-folders). Un
 fichier d'une autre extension est refusé avec un message qui donne son nom.
 
 Thunderbird stocke chaque dossier dans un fichier mbox sans extension, et un export d'Apple Mail

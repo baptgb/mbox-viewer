@@ -1,10 +1,11 @@
 ---
 title: Open your first mbox
-description: Open an .mbox file in Mbox Viewer, follow the one-time indexing, and learn what the sidebar shows when the mailbox is ready to search.
+description: Open an .mbox, .mbox.gz or Takeout .zip file in Mbox Viewer, follow the one-time indexing and see what the sidebar shows once it is ready.
 section: getting-started
 order: 3
-updated: 2026-12-02
+updated: 2026-12-03
 related:
+  - getting-started/choose-your-export-path
   - getting-started/export-from-gmail
   - getting-started/export-from-thunderbird
   - getting-started/export-from-apple-mail
@@ -29,9 +30,15 @@ screenshots:
 faq:
   - q: Which file types can Mbox Viewer open?
     a: >-
-      Mbox Viewer opens `.mbox` and `.mbx` files directly. It also imports single `.eml` and
-      `.emlx` files and folders of them into an mbox copy. A file with another extension, or none,
-      is refused, so rename an mbox file without an extension before you open it.
+      Mbox Viewer opens `.mbox` and `.mbx` files directly. It copies `.mbox.gz` and `.mbx.gz` files,
+      `.zip` archives that hold `.mbox` files, single `.eml` and `.emlx` files, folders of them and
+      Maildir folders into an mbox file of its own. A file with another extension, or none, is
+      refused, so rename an mbox file without an extension before you open it.
+  - q: Can I open a compressed mbox file?
+    a: >-
+      Yes. A `.mbox.gz` or `.mbx.gz` file opens directly, and so does a `.zip` archive that holds
+      `.mbox` files. Mbox Viewer checks the free disk space, then
+      decompresses the mail into its data folder.
   - q: How long does indexing take?
     a: >-
       Indexing reads the whole file once, so the time grows with the size of the archive. The design target is at least 50 MB per second on an Apple Silicon Mac, which means about 30 seconds for 1 GB. The
@@ -87,13 +94,15 @@ clients can produce one:
 | Gmail | Export with Google Takeout ([guide](/docs/getting-started/export-from-gmail)) |
 | Thunderbird | Copy a folder file from the profile ([guide](/docs/getting-started/export-from-thunderbird)) |
 | Apple Mail | Use **Mailbox › Export Mailbox…** ([guide](/docs/getting-started/export-from-apple-mail)) |
+| Outlook, Outlook.com, iCloud, Proton Mail, Fastmail, Yahoo, Exchange, Zimbra | See [Choose your export path](/docs/getting-started/choose-your-export-path) |
 
-The app opens files whose name ends in `.mbox` or `.mbx`. Thunderbird and Apple Mail produce files
-without an extension, so rename the copy before you open it.
+The app opens files whose name ends in `.mbox` or `.mbx`, the same names followed by `.gz`, and
+`.zip` archives. Thunderbird produces files without an extension, so rename the copy before you
+open it.
 
-Single messages saved as `.eml` files, Apple Mail `.emlx` files and whole folders of them open too.
-Mbox Viewer imports them into an mbox copy first, as explained in
-[Open .eml files and folders](/docs/getting-started/open-eml-files-and-folders).
+Single messages saved as `.eml` files, Apple Mail `.emlx` files, whole folders of them and Maildir
+folders open too. Mbox Viewer imports them into an mbox copy first, as explained in
+[Open .eml files, folders and Maildir](/docs/getting-started/open-eml-files-and-folders).
 
 ## How do I open the file?
 
@@ -101,7 +110,7 @@ Any of these methods works, and the open dialog accepts several files at once:
 
 | Method | What to do |
 |---|---|
-| Welcome screen | Click **Open mbox or eml file(s)**, or drop the file onto the window |
+| Welcome screen | Click **Open mbox, eml, zip or gz files**, or drop the file onto the window |
 | Top bar | Click **Open** |
 | Sidebar | Click **+** next to **Mailboxes** |
 | Menu | Choose **File › Open…** (`⌘O` on macOS, `Ctrl+O` on Windows) |
@@ -114,6 +123,29 @@ files selected or dropped together become one mailbox.
 
 The welcome screen also lists up to 8 files under **Recently opened**. A click on one opens it
 again.
+
+## How do I open a .gz file or a zip archive?
+
+Open it like an mbox file, with **Open**, the menu or a drop onto the window. The open dialog lists
+`.gz` and `.zip` files next to the mbox files.
+
+| What you open | What Mbox Viewer does |
+|---|---|
+| `.mbox.gz` or `.mbx.gz` file, or a `.gz` file with no other extension | Decompresses the file into an mbox copy in its `imports` folder, then indexes the copy |
+| `.zip` archive with one `.mbox`, `.mbx`, `.mbox.gz` or `.mbx.gz` file | Extracts that file into an mbox copy, then indexes it |
+| `.zip` archive with several of them | Opens each of them as its own mailbox, one after the other |
+| Several Takeout zip files selected together | Joins the numbered parts of a split export into one mailbox, as [Export from Gmail](/docs/getting-started/export-from-gmail) explains |
+
+Before it writes the copy, Mbox Viewer compares the uncompressed size with the free space of the
+disk that holds its data folder. It refuses to start when the copy and a margin of 5 percent do not
+fit, and the message gives the space needed and the space available. A gzip file records its
+uncompressed size only up to 4 GiB, so the app also checks the free space while it writes. If the
+disk fills, the app stops, deletes the partial copy and shows an error. Damaged data in the middle
+of an entry counts as one error on the mailbox, and the messages read before it stay searchable.
+The same check runs again before a **Reindex**.
+
+The original `.gz` or `.zip` file is only read. The mailbox shows **File changed** when its size or
+modification date changes, and **Reindex** then extracts it again.
 
 ## What happens during indexing?
 
@@ -172,7 +204,10 @@ A mailbox can show one of these statuses in the sidebar:
 | Item | Limit |
 |---|---|
 | Extensions opened directly | `.mbox` and `.mbx` |
+| Compressed files decompressed into an mbox copy | `.mbox.gz`, `.mbx.gz` and `.zip` archives that hold `.mbox` or `.mbox.gz` files |
 | Extensions imported into an mbox copy | `.eml` and `.emlx`, alone or in a folder |
+| Folders imported into an mbox copy | Folders of `.eml` and `.emlx` files, and Maildir folders |
+| Free disk space for a decompressed copy | The uncompressed size plus 5 percent |
 | Mail files in one imported folder | 500,000 |
 | Files associated with the app | `.mbox` |
 | Part of a message that is parsed | First 64 MiB |

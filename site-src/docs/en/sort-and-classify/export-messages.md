@@ -11,6 +11,21 @@ related:
   - sort-and-classify/multiple-selection
   - getting-started/open-eml-files-and-folders
   - about/command-line
+screenshots:
+  - file: folder-context-menu.png
+    alt: >-
+      The context menu of the dynamic folder Atlas files is open in the sidebar. It offers Refresh,
+      Edit query… and Rename at the top, the two export entries in the middle and Delete… at the
+      bottom.
+    caption: >-
+      The two export entries sit in the middle of the menu that a right-click on a folder opens.
+  - file: export-selection-menu.png
+    alt: >-
+      Two messages are selected in the list, and their context menu is open. The submenu Export
+      selected messages shows the entries As .mbox… and As a zip of .eml… next to the menu.
+    caption: >-
+      The header of the list counts the selected messages, and the submenu exports them all into one
+      file.
 faq:
   - q: How do I export a folder?
     a: >-
@@ -72,6 +87,8 @@ The export works on static and dynamic folders alike. A dynamic folder exports t
 last refresh, so click **Refresh** first if you want the latest results. The
 [Dynamic folders](/docs/sort-and-classify/dynamic-folders) page explains refreshes.
 
+<!-- screenshot: folder-context-menu.png -->
+
 ## How do I export selected messages?
 
 1. Select the messages in the list. See
@@ -83,6 +100,8 @@ last refresh, so click **Refresh** first if you want the latest results. The
 
 The selection holds only the messages loaded in the list. To export every result of a search,
 save the search to a folder with **Save to folder**, then export that folder.
+
+<!-- screenshot: export-selection-menu.png -->
 
 ## Which format should I choose?
 
@@ -144,7 +163,7 @@ the app. To keep them, back up the `annotations` folder described in
   select the file. The app indexes it as a new mailbox, with no tags and no folders.
 - A zip of `.eml` files must be unzipped first. Then click **Open a folder of .eml files**, or choose
   **File › Open Folder…**, and select the unzipped folder.
-  [Open .eml files and folders](/docs/getting-started/open-eml-files-and-folders) explains the import.
+  [Open .eml files, folders and Maildir](/docs/getting-started/open-eml-files-and-folders) explains the import.
 
 The export keeps the bytes of each message, so a message keeps its Message-ID header when it has
 one. A tag you put on such a message in the new mailbox stays tied to it even after a reindex.

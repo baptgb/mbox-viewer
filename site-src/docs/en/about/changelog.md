@@ -18,9 +18,9 @@ faq:
       Good to know.
   - q: What is the latest version of Mbox Viewer?
     a: >-
-      The latest version is 0.7.0. It was released on 3 December 2026. It adds dynamic folders,
-      which follow a saved search, and exports folders or selected messages to `.mbox` or `.eml`
-      files from the app. This documentation describes that version.
+      The latest version is 0.8.0. It was released on 3 December 2026. It opens Maildir folders,
+      Google Takeout `.zip` archives and `.mbox.gz` files directly. This documentation describes that
+      version.
   - q: Does Mbox Viewer tell me when an update is available?
     a: >-
       No. The app has no update check and makes no network connection of its own. Watch the
@@ -43,6 +43,10 @@ faq:
       Yes. The `.mcpb` bundle holds a copy of the app executable, so export it again from
       **Settings › MCP server (AI agents)** and open the new file. If Claude Desktop asks for the
       token, click **Copy token** in Mbox Viewer and paste it.
+  - q: Which version added Maildir, Takeout zip files and .mbox.gz files?
+    a: >-
+      Version 0.8.0 added all three. A Maildir folder opens with its subfolders as labels, a Takeout
+      `.zip` opens without extraction, split parts included, and a `.mbox.gz` file opens directly.
   - q: Which version added dynamic folders and export from the app?
     a: >-
       Version 0.7.0 added both. A dynamic folder takes its messages from a saved query, and a
@@ -88,6 +92,7 @@ install new ones. The documentation describes version {{version}}.
 
 | Version | Date | Main changes |
 |---|---|---|
+| 0.8.0 | 3 December 2026 | The app opens [Maildir folders](/docs/getting-started/open-eml-files-and-folders) and turns each subfolder into a label. It opens Google Takeout `.zip` archives directly and joins the parts of a split export opened together. It also opens `.mbox.gz` and `.mbx.gz` files. It checks the free disk space before it extracts an archive. New guides explain [how to export from each mail client](/docs/getting-started/choose-your-export-path). |
 | 0.7.0 | 3 December 2026 | [Dynamic folders](/docs/sort-and-classify/dynamic-folders) follow a saved search and refresh after a reindex or a change of the tags or folders that their query names. They never refresh on a timer. A right-click on a folder or a selection [exports the messages](/docs/sort-and-classify/export-messages) to one `.mbox` file or a zip of `.eml` files. `export_messages` and `--export` accept a folder, and the folder lists of the MCP server and the command line give the kind of each folder. |
 | 0.6.0 | 2 December 2026 | Search reads the text of PDF, Office, OpenDocument, RTF, text and HTML attachments, and the new `attachment:` operator searches only that text. A facets panel counts senders, months and labels, and the reading pane lists similar messages. The MCP server adds five tools, three prompts and two resources, and the command line can count, compare and export messages. Existing indexes are rebuilt once. |
 | 0.5.1 | 2 December 2026 | Linux joins macOS and Windows with an AppImage and a `.deb` package. A read-only [command line](/docs/about/command-line) lists and searches the indexed mailboxes and prints messages, threads, labels, tags and folders, as text or JSON. |

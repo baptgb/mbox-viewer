@@ -14,17 +14,17 @@
 <meta property="og:title" content="Statistiques et facettes">
 <meta property="og:description" content="Le panneau des facettes compte les expéditeurs, les mois et les libellés d'une recherche. Les agents IA obtiennent les mêmes comptes avec get_statistics.">
 <meta property="og:url" content="https://baptgb.github.io/mbox-viewer/fr/docs/search/statistics-and-facets.html">
-<meta property="og:image" content="https://baptgb.github.io/mbox-viewer/screenshots/main.png">
+<meta property="og:image" content="https://baptgb.github.io/mbox-viewer/docs/img/facets-panel.png">
 <meta property="og:image:width" content="2560">
 <meta property="og:image:height" content="1640">
-<meta property="og:image:alt" content="Mbox Viewer affichant une boîte de réception avec un message ouvert">
+<meta property="og:image:alt" content="Le panneau Filters de Mbox Viewer (interface en anglais) affiche les principaux expéditeurs, une bande de barres mensuelles et le nombre de messages par libellé pour une recherche sur le libellé Projects/Atlas. Une puce qui nomme ce libellé apparaît au-dessus des sept résultats.">
 <meta property="og:locale" content="fr_FR">
 <meta property="og:locale:alternate" content="en_US">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Statistiques et facettes">
 <meta name="twitter:description" content="Le panneau des facettes compte les expéditeurs, les mois et les libellés d'une recherche. Les agents IA obtiennent les mêmes comptes avec get_statistics.">
-<meta name="twitter:image" content="https://baptgb.github.io/mbox-viewer/screenshots/main.png">
-<meta name="twitter:image:alt" content="Mbox Viewer affichant une boîte de réception avec un message ouvert">
+<meta name="twitter:image" content="https://baptgb.github.io/mbox-viewer/docs/img/facets-panel.png">
+<meta name="twitter:image:alt" content="Le panneau Filters de Mbox Viewer (interface en anglais) affiche les principaux expéditeurs, une bande de barres mensuelles et le nombre de messages par libellé pour une recherche sur le libellé Projects/Atlas. Une puce qui nomme ce libellé apparaît au-dessus des sept résultats.">
 <meta name="theme-color" content="#f4f7fb" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0c1322" media="(prefers-color-scheme: dark)">
 <link rel="icon" type="image/png" href="../../../favicon.png">
@@ -42,7 +42,7 @@
   "dateModified": "2026-12-02",
   "url": "https://baptgb.github.io/mbox-viewer/fr/docs/search/statistics-and-facets.html",
   "mainEntityOfPage": "https://baptgb.github.io/mbox-viewer/fr/docs/search/statistics-and-facets.html",
-  "image": "https://baptgb.github.io/mbox-viewer/screenshots/main.png",
+  "image": "https://baptgb.github.io/mbox-viewer/docs/img/facets-panel.png",
   "author": {
     "@type": "Organization",
     "name": "Mbox Viewer",
@@ -210,10 +210,18 @@
         <li><a href="../../../fr/docs/getting-started/install-windows.html">Installer Mbox Viewer sur Windows</a></li>
         <li><a href="../../../fr/docs/getting-started/install-linux.html">Installer Mbox Viewer sur Linux</a></li>
         <li><a href="../../../fr/docs/getting-started/open-your-first-mbox.html">Ouvrir votre premier fichier mbox</a></li>
+        <li><a href="../../../fr/docs/getting-started/choose-your-export-path.html">Choisir votre méthode d'export</a></li>
         <li><a href="../../../fr/docs/getting-started/export-from-gmail.html">Exporter vos e-mails Gmail avec Google Takeout</a></li>
         <li><a href="../../../fr/docs/getting-started/export-from-thunderbird.html">Exporter depuis Thunderbird</a></li>
         <li><a href="../../../fr/docs/getting-started/export-from-apple-mail.html">Exporter depuis Apple Mail</a></li>
-        <li><a href="../../../fr/docs/getting-started/open-eml-files-and-folders.html">Ouvrir des fichiers .eml et des dossiers</a></li>
+        <li><a href="../../../fr/docs/getting-started/export-from-outlook.html">Exporter depuis Outlook pour Windows et Mac</a></li>
+        <li><a href="../../../fr/docs/getting-started/export-from-outlook-com.html">Exporter depuis Outlook.com</a></li>
+        <li><a href="../../../fr/docs/getting-started/export-from-icloud-mail.html">Exporter depuis Mail iCloud</a></li>
+        <li><a href="../../../fr/docs/getting-started/export-from-proton-mail.html">Exporter depuis Proton Mail</a></li>
+        <li><a href="../../../fr/docs/getting-started/export-from-fastmail.html">Exporter depuis Fastmail</a></li>
+        <li><a href="../../../fr/docs/getting-started/export-from-yahoo-mail.html">Exporter depuis Yahoo Mail</a></li>
+        <li><a href="../../../fr/docs/getting-started/export-from-exchange-or-zimbra.html">Exporter depuis Microsoft 365, Exchange ou Zimbra</a></li>
+        <li><a href="../../../fr/docs/getting-started/open-eml-files-and-folders.html">Ouvrir des fichiers .eml, des dossiers et des Maildir</a></li>
         <li><a href="../../../fr/docs/getting-started/where-your-data-lives.html">Où sont stockées vos données</a></li>
       </ul>
     </div>
@@ -330,6 +338,10 @@ puce pour retirer ce filtre et élargir de nouveau la recherche. Vous pouvez emp
 filtres, un expéditeur et un mois par exemple, et les retirer dans n&#39;importe quel ordre. Quand vous
 retirez une puce au clavier, le focus passe à la puce suivante, si bien que vous pouvez en retirer
 plusieurs à la suite.</p>
+<figure class="doc-figure">
+  <img src="../../../docs/img/facets-panel.png" width="2560" height="1640" alt="Le panneau Filters de Mbox Viewer (interface en anglais) affiche les principaux expéditeurs, une bande de barres mensuelles et le nombre de messages par libellé pour une recherche sur le libellé Projects/Atlas. Une puce qui nomme ce libellé apparaît au-dessus des sept résultats." loading="lazy" decoding="async">
+  <figcaption>Un clic sur le libellé Projects/Atlas dans le panneau a ajouté le filtre et sa puce, et chaque nombre porte désormais sur les sept messages trouvés.</figcaption>
+</figure>
 <h2 id="quelles-statistiques-un-agent-ia-ou-un-script-peut-il-obtenir">Quelles statistiques un agent IA ou un script peut-il obtenir ?</h2>
 <p>L&#39;outil MCP <code>get_statistics</code> et la commande <code>--stats</code> comptent les messages d&#39;une requête selon un
 critère. Ils renvoient d&#39;abord les groupes les plus gros. Les mois et les jours de la semaine
@@ -453,7 +465,7 @@ aucun mois et aucun jour.</p>
       <li><a href="https://github.com/baptgb/mbox-viewer/blob/main/LICENSE">Licence MIT</a></li>
       <li><a href="../../../docs/search/statistics-and-facets.html" hreflang="en" lang="en">English version</a></li>
     </ul>
-    <p>Mbox Viewer <span data-version>0.7.0</span> est gratuit et open source.</p>
+    <p>Mbox Viewer <span data-version>0.8.0</span> est gratuit et open source.</p>
   </div>
 </footer>
 <script src="../../../docs/docs.js" defer></script>

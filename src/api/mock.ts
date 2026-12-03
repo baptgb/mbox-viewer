@@ -2,8 +2,16 @@
 // Two mailboxes: "All mail" (ready, ~45 messages) and "Projects 2019", opened through
 // pickMailFiles, whose indexing is simulated (~3 s of indexing-progress events). `pickFolder`
 // returns "Exported messages", a folder of .eml files imported like the backend does (v0.5).
-// Any path that is not an .mbox, .mbx, .eml or .emlx file is taken as a folder; a folder whose
-// name contains "empty" holds no mail file, one whose name contains "huge" is over the file cap.
+// Any path that is not an .mbox, .mbx, .eml, .emlx, .zip or .gz file is taken as a folder; a folder
+// whose name contains "empty" holds no mail file, one whose name contains "huge" is over the file
+// cap, one whose name contains "maildir" is a Maildir folder (v0.8). Zip archives (v0.8) are told
+// apart by file name, like a dropped file: `Takeout.zip` holds two mbox entries, a name ending in
+// `-001.zip`, `-002.zip`… holds one part of a split Takeout export, a name containing "all-parts"
+// holds the two parts of a split export (re-zipped together), a name containing "empty" holds
+// no mbox entry, "damaged" cannot be read, any other zip holds one mbox entry named after it. A zip
+// or .gz file whose name contains "huge" does not fit on the disk (`not_enough_disk_space`).
+// Like the backend, an archive entry or a .gz file is extracted inside the simulated indexing
+// (first phase `extracting`), never during the open call.
 //
 // Control from the console / Playwright: `window.__mboxMock.openFiles([...])`,
 // `window.__mboxMock.reset({ empty: true })`, `window.__mboxMock.api` (mock API called without the
@@ -12,6 +20,7 @@
 import { safeFileName } from "../lib/attachments";
 import { fold } from "../lib/fold";
 import { DEFAULT_MCP, normalizeMcp } from "../lib/mcp";
+import { splitPart } from "../lib/sources";
 import type { Api, Unsubscribe } from "./index";
 import { MockAnnotations, groupThousands } from "./mockAnnotations";
 import {
@@ -21,12 +30,14 @@ import {
   buildArchiveMessages,
   buildFolderMessages,
   buildMainMessages,
+  buildMaildirMessages,
   type MockMessage,
 } from "./mockData";
-import { codedError, plainError } from "./mockMessages";
+import { codedError, plainError, sourceWarning } from "./mockMessages";
 import { mockSearch, mockSearchIds, mockSimilar, mockStatistics } from "./mockSearch";
 import type {
   AnnotationsView,
+  ArchiveEntry,
   ExportSelection,
   IndexingProgress,
   Language,
@@ -171,7 +182,7 @@ function lastSegment(path: string): string {
 
 function basename(path: string): string {
   const file = lastSegment(path);
-  return file.replace(/\.(mbox|mbx|eml|emlx)$/i, "") || file;
+  return file.replace(/(\.(mbox|mbx))?\.gz$|\.(mbox|mbx|eml|emlx|zip)$/i, "") || file;
 }
 
 /** Cap on the mail files of a folder import (backend: 500,000). */
@@ -183,19 +194,87 @@ function sourceKind(path: string): MailboxKind {
   if (/\.(mbox|mbx)$/i.test(name)) return "mbox";
   if (/\.eml$/i.test(name)) return "eml";
   if (/\.emlx$/i.test(name)) return "emlx";
+  // .mbox.gz, .mbx.gz, or .gz without an inner extension (a gzipped Thunderbird folder)
+  if (/\.gz$/i.test(name)) {
+    if (/\.(mbox|mbx)\.gz$/i.test(name) || !/\.[^.]+\.gz$/i.test(name)) return "gzip";
+    // the compound extension names what was refused (backend rule): "tar.gz", "eml.gz"
+    throw unsupportedFile(/\.([^.]+\.gz)$/i.exec(name)?.[1] ?? "gz");
+  }
+  if (/\.zip$/i.test(name)) return "archive_zip";
   // the mock has no file system: a name with a common document extension is an unsupported file,
   // anything else a folder (a folder name may contain a dot, such as "Mail.backup")
-  const other = /\.(txt|pdf|zip|doc|docx|png|jpg|jpeg|json|csv|html?)$/i.exec(name);
+  const other = /\.(txt|pdf|doc|docx|png|jpg|jpeg|json|csv|html?)$/i.exec(name);
   if (other) throw unsupportedFile(other[1] ?? "");
   if (/empty/i.test(name)) throw codedError("other", "no_mail_files_in_folder");
   if (/huge/i.test(name)) {
     throw codedError("other", "too_many_files", { max: String(MAX_IMPORT_FILES) }, { max: MAX_IMPORT_FILES.toLocaleString("en-US") });
   }
+  if (/maildir/i.test(name)) return "maildir";
   return "folder";
 }
 
 function unsupportedFile(extension: string) {
   return codedError("other", "unsupported_file", { extension: extension.toLowerCase() });
+}
+
+function extensionOf(path: string): string {
+  return /\.([^.\\/]+)$/.exec(path)?.[1] ?? "";
+}
+
+/** Sizes of `not_enough_disk_space` in its English message: one decimal, decimal units (backend rule). */
+function decimalSize(bytes: number): string {
+  if (bytes < 1000) return `${bytes} bytes`;
+  const units = ["KB", "MB", "GB", "TB"];
+  let value = bytes / 1000;
+  let unit = 0;
+  while (value >= 1000 && unit < units.length - 1) {
+    value /= 1000;
+    unit++;
+  }
+  return `${value.toFixed(1)} ${units[unit] ?? "TB"}`;
+}
+
+/** A zip or .gz source whose name contains "huge" does not fit on the disk (checked before extracting). */
+function checkDiskSpace(path: string): void {
+  if (!/huge/i.test(lastSegment(path))) return;
+  const needed = 52_500_000_000;
+  const available = 12_000_000_000;
+  throw codedError(
+    "other",
+    "not_enough_disk_space",
+    { needed: String(needed), available: String(available) },
+    { needed: decimalSize(needed), available: decimalSize(available) },
+  );
+}
+
+/**
+ * The mbox entries of a zip archive of the demo, told apart by the file name (see the header), sorted
+ * by name; an archive without any entry or a damaged one is refused like the backend's `list_archive`.
+ */
+function archiveEntries(path: string): ArchiveEntry[] {
+  const name = lastSegment(path);
+  if (/damaged/i.test(name)) throw codedError("other", "archive_unreadable");
+  if (/empty/i.test(name)) throw codedError("other", "archive_has_no_mailbox");
+  if (/^takeout\.zip$/i.test(name)) {
+    return [
+      { name: "Takeout/Mail/Inbox.mbox", size: 1_840_000, kind: "mbox" },
+      { name: "Takeout/Mail/Sent.mbox", size: 420_000, kind: "mbox" },
+    ];
+  }
+  if (/all-parts/i.test(name)) {
+    return [
+      { name: "Takeout/Mail/All mail Including Spam and Trash-001.mbox", size: 2_100_000, kind: "mbox" },
+      { name: "Takeout/Mail/All mail Including Spam and Trash-002.mbox", size: 1_300_000, kind: "mbox" },
+    ];
+  }
+  const part = /-(\d{3})\.zip$/i.exec(name);
+  if (part) return [{ name: `Takeout/Mail/All mail Including Spam and Trash-${part[1] ?? ""}.mbox`, size: 2_100_000, kind: "mbox" }];
+  return [{ name: `${basename(path)}.mbox`, size: 900_000, kind: "mbox" }];
+}
+
+/** File name of an archive entry without its folders and its `.mbox` / `.mbox.gz` extension. */
+function entryStem(entry: string): string {
+  return basename(entry.split("/").pop() ?? entry);
 }
 
 /** Deepest folder containing every path; like the backend, a disk root is refused. */
@@ -240,6 +319,8 @@ function readyInfo(path: string, messages: MockMessage[], now: number, kind: Mai
     labels: labelCounts(messages),
     progress: null,
     selected_files: null,
+    warnings: [],
+    archive_parts: [],
   };
 }
 
@@ -256,8 +337,14 @@ function emitProgress(p: IndexingProgress) {
   for (const cb of listeners.progress) cb(clone(p));
 }
 
+/** First phase of an indexing: an archive entry or a .gz file is extracted first (backend rule). */
+function firstPhase(kind: MailboxKind): IndexingProgress["phase"] {
+  return kind === "archive_zip" || kind === "gzip" ? "extracting" : "scanning";
+}
+
 function startIndexing(mb: MockMailbox) {
   if (mb.timer) clearTimeout(mb.timer);
+  const first = firstPhase(mb.info.kind);
   const total = mb.info.size_bytes;
   const count = mb.messages.length;
   const started = Date.now();
@@ -270,7 +357,7 @@ function startIndexing(mb: MockMailbox) {
     labels: [],
     progress: {
       mailbox_id: mb.info.id,
-      phase: "scanning",
+      phase: first,
       bytes_read: 0,
       total_bytes: total,
       messages: 0,
@@ -283,7 +370,8 @@ function startIndexing(mb: MockMailbox) {
   const tick = () => {
     step++;
     const ratio = Math.min(1, step / INDEXING_STEPS);
-    const phase: IndexingProgress["phase"] = step < 2 ? "scanning" : step < INDEXING_STEPS ? "indexing" : "committing";
+    const phase: IndexingProgress["phase"] =
+      step < 6 && first === "extracting" ? "extracting" : step < 2 ? "scanning" : step < INDEXING_STEPS ? "indexing" : "committing";
     const progress: IndexingProgress = {
       mailbox_id: mb.info.id,
       phase,
@@ -302,8 +390,17 @@ function startIndexing(mb: MockMailbox) {
     }
     mb.timer = null;
     emitProgress({ ...progress, phase: "done", elapsed_ms: Date.now() - started });
-    // same identity and source kind: only the counters and dates are rebuilt
-    mb.info = { ...readyInfo(mb.info.path, mb.messages, Date.now(), mb.info.kind), id: mb.info.id, indexed_at: Math.floor(Date.now() / 1000) };
+    // same identity, name and source: only the counters and dates are rebuilt
+    const { id, name, selected_files, warnings, archive_parts } = mb.info;
+    mb.info = {
+      ...readyInfo(mb.info.path, mb.messages, Date.now(), mb.info.kind),
+      id,
+      name,
+      selected_files,
+      warnings,
+      archive_parts,
+      indexed_at: Math.floor(Date.now() / 1000),
+    };
     mb.generation++;
     emitUpdated(mb);
   };
@@ -330,7 +427,7 @@ function startReindex(mb: MockMailbox) {
     elapsed_ms: Date.now() - started,
     message: null,
   });
-  mb.info = { ...mb.info, progress: progressAt("scanning", 0) };
+  mb.info = { ...mb.info, progress: progressAt(firstPhase(mb.info.kind), 0) };
   const tick = () => {
     step++;
     const ratio = Math.min(1, step / INDEXING_STEPS);
@@ -490,22 +587,116 @@ function selectionIds(mb: MockMailbox, selection: ExportSelection): number[] {
   return [...new Set(ids)].sort((a, b) => a - b);
 }
 
+/**
+ * One mbox entry of a zip archive (already extracted): its own mailbox, named after the archive and
+ * the entry when the archive holds several entries. One part of a split export carries the
+ * `takeout_split_part` warning.
+ */
+function openArchiveEntry(zip: string, entry: ArchiveEntry, several: boolean): MailboxInfo {
+  const key = `${zip}\n${entry.name}`;
+  const existing = mailboxes.get(mailboxId(key));
+  if (existing) return existing.info;
+  const now = Date.now();
+  const split = splitPart(zip, entry.name);
+  const messages = /sent/i.test(entryStem(entry.name)) ? buildFolderMessages(now) : buildArchiveMessages(now);
+  const mb = addMailbox(zip, messages, false, "archive_zip", key);
+  const name = several ? `${basename(zip)}: ${entryStem(entry.name)}` : entryStem(entry.name);
+  mb.info = {
+    ...mb.info,
+    name,
+    warnings: split ? [sourceWarning("takeout_split_part", { part: String(split.part) })] : [],
+    archive_parts: [{ path: zip, entry: entry.name }],
+  };
+  return mb.info;
+}
+
+/** The parts of a split Takeout export, joined in suffix order into one mailbox named after the base. */
+function openJoinedParts(base: string, parts: readonly { zip: string; entry: ArchiveEntry; part: number }[]): MailboxInfo {
+  const sorted = [...parts].sort((x, y) => x.part - y.part);
+  const key = `split:${base}\n${sorted.map((p) => p.zip).join("\n")}`;
+  const existing = mailboxes.get(mailboxId(key));
+  if (existing) return existing.info;
+  const mb = addMailbox(sorted[0]?.zip ?? base, buildMainMessages(Date.now()), false, "archive_zip", key);
+  mb.info = { ...mb.info, name: base, archive_parts: sorted.map((p) => ({ path: p.zip, entry: p.entry.name })) };
+  return mb.info;
+}
+
 export const mockApi: Api = {
-  async openMailbox(path) {
+  async openMailbox(path, entry) {
     if (/missing/i.test(path)) throw plainError("io", `file not found: ${path}`);
     const kind = sourceKind(path);
+    if (kind === "archive_zip") {
+      const entries = archiveEntries(path);
+      const chosen = entry === undefined ? (entries.length === 1 ? entries[0] : undefined) : entries.find((e) => e.name === entry);
+      if (!chosen) {
+        throw entry === undefined
+          ? codedError("other", "archive_entry_required", { count: String(entries.length) })
+          : codedError("other", "archive_entry_not_found", { entry });
+      }
+      if (!mailboxes.has(mailboxId(`${path}\n${chosen.name}`))) checkDiskSpace(path);
+      return clone(openArchiveEntry(path, chosen, entries.length > 1));
+    }
     const existing = mailboxes.get(mailboxId(path));
     if (existing) return clone(existing.info);
+    if (kind === "gzip") checkDiskSpace(path);
     const now = Date.now();
     const messages =
       kind === "folder"
         ? buildFolderMessages(now)
-        : kind !== "mbox"
-          ? buildFolderMessages(now, 1)
-          : path === MAIN_MAILBOX_PATH
-            ? buildMainMessages(now)
-            : buildArchiveMessages(now);
+        : kind === "maildir"
+          ? buildMaildirMessages(now)
+          : kind === "eml" || kind === "emlx"
+            ? buildFolderMessages(now, 1)
+            : path === MAIN_MAILBOX_PATH
+              ? buildMainMessages(now)
+              : buildArchiveMessages(now);
     return clone(addMailbox(path, messages, false, kind).info);
+  },
+
+  async listArchive(path) {
+    if (/missing/i.test(path)) throw plainError("io", `file not found: ${path}`);
+    const kind = sourceKind(path);
+    if (kind !== "archive_zip") throw unsupportedFile(extensionOf(path));
+    return { entries: archiveEntries(path) };
+  },
+
+  async openArchives(paths) {
+    const zips = [...new Set(paths)];
+    // every archive is checked before anything is opened
+    const listed = zips.map((zip) => {
+      if (/missing/i.test(zip)) throw plainError("io", `file not found: ${zip}`);
+      if (sourceKind(zip) !== "archive_zip") throw unsupportedFile(extensionOf(zip));
+      return { zip, entries: archiveEntries(zip) };
+    });
+    for (const { zip } of listed) checkDiskSpace(zip);
+    // entries in order; the parts of a split export take the place of their first part
+    type Part = { zip: string; entry: ArchiveEntry; part: number; several: boolean };
+    const order: ({ zip: string; entry: ArchiveEntry; several: boolean } | { group: string })[] = [];
+    const groups = new Map<string, { base: string; parts: Part[] }>();
+    for (const { zip, entries } of listed) {
+      const several = entries.length > 1;
+      for (const entry of entries) {
+        const split = splitPart(zip, entry.name);
+        if (!split) {
+          order.push({ zip, entry, several });
+          continue;
+        }
+        const group = groups.get(split.key);
+        if (group) group.parts.push({ zip, entry, part: split.part, several });
+        else {
+          groups.set(split.key, { base: split.base, parts: [{ zip, entry, part: split.part, several }] });
+          order.push({ group: split.key });
+        }
+      }
+    }
+    return order.map((item) => {
+      if (!("group" in item)) return clone(openArchiveEntry(item.zip, item.entry, item.several));
+      const group = groups.get(item.group);
+      const only = group?.parts.length === 1 ? group.parts[0] : undefined;
+      // a part without its siblings imports alone, with the takeout_split_part warning
+      if (only) return clone(openArchiveEntry(only.zip, only.entry, only.several));
+      return clone(openJoinedParts(group?.base ?? item.group, group?.parts ?? []));
+    });
   },
 
   async openMessages(paths) {

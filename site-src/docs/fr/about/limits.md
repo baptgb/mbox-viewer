@@ -17,6 +17,17 @@ faq:
       Non, le fichier n'a pas de taille maximale. L'application le lit en flux, et des exports
       Gmail Takeout de plusieurs gigaoctets s'indexent normalement. Les limites portent sur les
       messages pris un par un et sur certaines actions.
+  - q: Existe-t-il une taille maximale pour un fichier zip ou .gz ?
+    a: >-
+      Non, aucune taille maximale fixe ne s'applique, et les archives zip64 de plus de 4 Go s'ouvrent
+      aussi. La limite vient de l'espace libre du disque qui contient le dossier de données, qui doit
+      accueillir le fichier mbox décompressé plus 5 %.
+  - q: Que se passe-t-il quand le disque se remplit pendant une extraction ?
+    a: >-
+      L'extraction s'arrête, la copie partielle est supprimée et la boîte mail affiche une erreur
+      dans la langue de l'application. L'archive elle-même n'est jamais modifiée. Quand l'archive
+      sous-estime sa taille, l'extraction s'arrête avant qu'il reste moins de 1 Gio libre sur le
+      disque.
   - q: Que devient un message de plus de 64 Mio ?
     a: >-
       Seuls ses 64 premiers Mio sont analysés et indexés, et son corps est coupé à 8 Mio avec la
@@ -68,9 +79,12 @@ la façon de les contourner.
 
 ## Que fait Mbox Viewer, et qu'est-ce qui sort de son périmètre ?
 
-L'application ouvre, cherche et classe les fichiers `.mbox` et `.mbx`. Elle importe aussi dans une
-copie mbox les fichiers `.eml` et `.emlx` et les dossiers qui en contiennent, comme l'explique la
-page [Ouvrir des fichiers .eml et des dossiers](/docs/getting-started/open-eml-files-and-folders). Elle fonctionne sur
+L'application ouvre, cherche et classe les fichiers `.mbox` et `.mbx`. Elle copie aussi dans un
+fichier mbox qui lui appartient les fichiers `.mbox.gz` et `.mbx.gz`, les archives `.zip` qui
+contiennent des fichiers mbox, les fichiers `.eml` et `.emlx`, les dossiers qui en contiennent et
+les dossiers Maildir. Les pages [Ouvrir votre premier fichier mbox](/docs/getting-started/open-your-first-mbox)
+et [Ouvrir des fichiers .eml, des dossiers et des Maildir](/docs/getting-started/open-eml-files-and-folders)
+l'expliquent. Elle fonctionne sur
 macOS 10.15 Catalina ou plus récent, sur Windows 10 et 11 en version x64 et sur Linux x86_64 avec
 WebKitGTK 4.1. L'interface existe en
 anglais et en français.
@@ -80,8 +94,9 @@ Ces fonctions sont volontairement exclues :
 - L'application n'envoie pas de courrier et ne permet ni de répondre ni de transférer.
 - L'application ne se connecte à aucun serveur de messagerie, compte IMAP ou service en ligne.
 - L'application ne modifie pas le fichier `.mbox`, qu'elle ouvre en lecture seule.
-- L'application ne lit pas les fichiers `.pst`, ni les fichiers de messages d'un dossier Maildir
-  dont le nom ne se termine pas par `.eml`.
+- L'application ne lit pas les fichiers `.pst`, `.ost`, `.olm` ou `.msg` d'Outlook.
+- L'application n'ouvre pas les archives `.tgz` ou `.tar.gz`, qu'il faut décompresser avant.
+- L'application ne lit pas les indicateurs des noms de fichiers Maildir, comme lu ou répondu.
 - L'application ne met pas un index à jour par petites touches. Un fichier modifié est réindexé
   en entier.
 
@@ -90,8 +105,13 @@ Ces fonctions sont volontairement exclues :
 | Élément | Limite | Au-delà |
 |---|---|---|
 | Taille d'un fichier `.mbox` | Aucune limite fixe | Le fichier est lu en flux. |
-| Fichiers de messages dans un dossier importé | 500 000 | Le dossier est refusé et rien n'est importé. |
+| Fichiers de messages dans un dossier importé ou un Maildir | 500 000 | Le dossier est refusé et rien n'est importé. |
 | Espace disque libre pour un import | Environ la taille de la source, et le double pendant une réindexation | L'import s'arrête sur une erreur de disque, et une réindexation garde la copie précédente. |
+| Taille d'une archive `.zip` | Aucune limite fixe, zip64 compris | L'entrée est extraite en flux continu. |
+| Espace disque libre pour extraire un fichier `.zip` ou `.gz` | La taille décompressée plus 5 % | L'import est refusé avant de commencer, avec l'espace nécessaire et l'espace disponible. |
+| Taille décompressée enregistrée dans un fichier `.gz` | Exacte jusqu'à 4 Gio | Au-delà, l'application vérifie l'espace libre pendant l'écriture et s'arrête avant qu'il reste moins de 1 Gio libre. |
+| Boîtes contenues dans des archives `.zip` | 500 par archive, et 500 boîtes par ouverture de plusieurs archives | L'ouverture est refusée et rien n'est extrait. |
+| Parties d'un export Takeout scindé | À ouvrir ensemble, dans une même sélection | Une partie ouverte seule devient sa propre boîte mail et affiche un avertissement. |
 | Boîtes mail indexées en même temps | 2 | Les autres attendent avec l'état **En attente**. |
 | Partie analysée d'un message | 64 Mio | Seul le début est indexé et affiché. |
 | Corps affiché dans le volet de lecture | 8 Mio | Le corps se termine par `[… content truncated …]`. |

@@ -1,6 +1,6 @@
 [package]
 name = "mbox-viewer"
-version = "0.7.0"
+version = "0.8.0"
 description = "Open, index and search mbox files (Gmail-style search)"
 authors = ["Mbox Viewer contributors"]
 edition = "2024"
@@ -42,6 +42,10 @@ subtle = "2.6"
 dirs = "7"
 # MCP bundles (v0.4.1): .mcpb zip writer, deflate through flate2 + zlib-rs (pure Rust, cross-compiles).
 zip = { version = "8.6", default-features = false, features = ["deflate-flate2-zlib-rs"] }
+# Archives (v0.8): .mbox.gz and gzip entries of a zip (flate2, already in the tree through zip),
+# free disk space before an extraction (fs4, already in the tree through tantivy).
+flate2 = { version = "1.1", default-features = false, features = ["zlib-rs"] }
+fs4 = "0.13"
 # Command line (v0.5.1): mailbox names compared in NFC (already a transitive dependency).
 unicode-normalization = "0.1"
 # Attachment text (v0.6): PDF through lopdf (pure Rust, bounded stream decompression), Office and

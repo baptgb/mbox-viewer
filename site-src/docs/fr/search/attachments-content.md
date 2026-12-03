@@ -11,6 +11,15 @@ related:
   - reading/attachments
   - about/limits
   - mcp/tools
+screenshots:
+  - file: attachment-match.png
+    alt: >-
+      La recherche attachment:percentile trouve un message, dont la ligne porte le badge In
+      attachment (interface en anglais). Le volet de lecture indique que la recherche correspond au
+      texte d'une pièce jointe et liste le fichier Q3_report_draft.pdf.
+    caption: >-
+      Le badge et la ligne au-dessus des pièces jointes montrent que le mot percentile ne figure que
+      dans le PDF.
 faq:
   - q: Mbox Viewer cherche-t-il dans le contenu des pièces jointes ?
     a: >-
@@ -114,6 +123,8 @@ Ouvrez le message pour voir la pièce jointe dans le volet de lecture. Une ligne
 pièces jointes indique « Votre recherche correspond au texte d'une pièce jointe de ce message. »
 Les boutons **Ouvrir** et **Enregistrer…** donnent accès au fichier lui-même, comme l'explique
 la page [Pièces jointes](/docs/reading/attachments).
+
+<!-- screenshot: attachment-match.png -->
 
 ## Pourquoi ma boîte mail se réindexe-t-elle après la mise à jour ?
 

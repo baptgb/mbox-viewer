@@ -14,17 +14,17 @@
 <meta property="og:title" content="Dossiers dynamiques">
 <meta property="og:description" content="Un dossier dynamique de Mbox Viewer est une recherche enregistrée. Il suit sa requête et se met à jour après une réindexation ou un changement de ses tags.">
 <meta property="og:url" content="https://baptgb.github.io/mbox-viewer/fr/docs/sort-and-classify/dynamic-folders.html">
-<meta property="og:image" content="https://baptgb.github.io/mbox-viewer/screenshots/main.png">
+<meta property="og:image" content="https://baptgb.github.io/mbox-viewer/docs/img/edit-query-dialog.png">
 <meta property="og:image:width" content="2560">
 <meta property="og:image:height" content="1640">
-<meta property="og:image:alt" content="Mbox Viewer affichant une boîte de réception avec un message ouvert">
+<meta property="og:image:alt" content="La fenêtre de modification de la requête du dossier Atlas files (interface en anglais) contient une requête sur le libellé Projects/Atlas et l'expéditrice Olivia. Sous le champ, une ligne indique que deux messages correspondent.">
 <meta property="og:locale" content="fr_FR">
 <meta property="og:locale:alternate" content="en_US">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Dossiers dynamiques">
 <meta name="twitter:description" content="Un dossier dynamique de Mbox Viewer est une recherche enregistrée. Il suit sa requête et se met à jour après une réindexation ou un changement de ses tags.">
-<meta name="twitter:image" content="https://baptgb.github.io/mbox-viewer/screenshots/main.png">
-<meta name="twitter:image:alt" content="Mbox Viewer affichant une boîte de réception avec un message ouvert">
+<meta name="twitter:image" content="https://baptgb.github.io/mbox-viewer/docs/img/edit-query-dialog.png">
+<meta name="twitter:image:alt" content="La fenêtre de modification de la requête du dossier Atlas files (interface en anglais) contient une requête sur le libellé Projects/Atlas et l'expéditrice Olivia. Sous le champ, une ligne indique que deux messages correspondent.">
 <meta name="theme-color" content="#f4f7fb" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0c1322" media="(prefers-color-scheme: dark)">
 <link rel="icon" type="image/png" href="../../../favicon.png">
@@ -42,7 +42,7 @@
   "dateModified": "2026-12-03",
   "url": "https://baptgb.github.io/mbox-viewer/fr/docs/sort-and-classify/dynamic-folders.html",
   "mainEntityOfPage": "https://baptgb.github.io/mbox-viewer/fr/docs/sort-and-classify/dynamic-folders.html",
-  "image": "https://baptgb.github.io/mbox-viewer/screenshots/main.png",
+  "image": "https://baptgb.github.io/mbox-viewer/docs/img/edit-query-dialog.png",
   "author": {
     "@type": "Organization",
     "name": "Mbox Viewer",
@@ -218,10 +218,18 @@
         <li><a href="../../../fr/docs/getting-started/install-windows.html">Installer Mbox Viewer sur Windows</a></li>
         <li><a href="../../../fr/docs/getting-started/install-linux.html">Installer Mbox Viewer sur Linux</a></li>
         <li><a href="../../../fr/docs/getting-started/open-your-first-mbox.html">Ouvrir votre premier fichier mbox</a></li>
+        <li><a href="../../../fr/docs/getting-started/choose-your-export-path.html">Choisir votre méthode d'export</a></li>
         <li><a href="../../../fr/docs/getting-started/export-from-gmail.html">Exporter vos e-mails Gmail avec Google Takeout</a></li>
         <li><a href="../../../fr/docs/getting-started/export-from-thunderbird.html">Exporter depuis Thunderbird</a></li>
         <li><a href="../../../fr/docs/getting-started/export-from-apple-mail.html">Exporter depuis Apple Mail</a></li>
-        <li><a href="../../../fr/docs/getting-started/open-eml-files-and-folders.html">Ouvrir des fichiers .eml et des dossiers</a></li>
+        <li><a href="../../../fr/docs/getting-started/export-from-outlook.html">Exporter depuis Outlook pour Windows et Mac</a></li>
+        <li><a href="../../../fr/docs/getting-started/export-from-outlook-com.html">Exporter depuis Outlook.com</a></li>
+        <li><a href="../../../fr/docs/getting-started/export-from-icloud-mail.html">Exporter depuis Mail iCloud</a></li>
+        <li><a href="../../../fr/docs/getting-started/export-from-proton-mail.html">Exporter depuis Proton Mail</a></li>
+        <li><a href="../../../fr/docs/getting-started/export-from-fastmail.html">Exporter depuis Fastmail</a></li>
+        <li><a href="../../../fr/docs/getting-started/export-from-yahoo-mail.html">Exporter depuis Yahoo Mail</a></li>
+        <li><a href="../../../fr/docs/getting-started/export-from-exchange-or-zimbra.html">Exporter depuis Microsoft 365, Exchange ou Zimbra</a></li>
+        <li><a href="../../../fr/docs/getting-started/open-eml-files-and-folders.html">Ouvrir des fichiers .eml, des dossiers et des Maildir</a></li>
         <li><a href="../../../fr/docs/getting-started/where-your-data-lives.html">Où sont stockées vos données</a></li>
       </ul>
     </div>
@@ -408,6 +416,10 @@ ni créé ni modifié.</li>
 </ul>
 <p>Quand la requête nomme le dossier lui-même, la fenêtre affiche le refus à la place du nombre de
 messages, et le bouton <strong>Enregistrer</strong> ou <strong>Créer</strong> reste désactivé.</p>
+<figure class="doc-figure">
+  <img src="../../../docs/img/edit-query-dialog.png" width="2560" height="1640" alt="La fenêtre de modification de la requête du dossier Atlas files (interface en anglais) contient une requête sur le libellé Projects/Atlas et l'expéditrice Olivia. Sous le champ, une ligne indique que deux messages correspondent." loading="lazy" decoding="async">
+  <figcaption>Le nombre affiché sous la requête suit chaque modification, si bien que vous connaissez la taille du dossier avant de l'enregistrer.</figcaption>
+</figure>
 <h2 id="quand-un-dossier-dynamique-s-actualise-t-il">Quand un dossier dynamique s&#39;actualise-t-il ?</h2>
 <p>Un dossier dynamique ne s&#39;actualise que lorsque ses résultats ont pu changer. À chaque
 actualisation, l&#39;application note avec le dossier la génération de l&#39;index, qui change quand la
@@ -451,6 +463,10 @@ n&#39;apparaît que sur les dossiers dynamiques.</li>
 </ul>
 <p>Une actualisation manuelle relance toujours la requête, même quand le dossier n&#39;est pas périmé. Le
 nombre de messages du dossier change à la fin de l&#39;actualisation.</p>
+<figure class="doc-figure">
+  <img src="../../../docs/img/dynamic-folder-row.png" width="464" height="1528" alt="La barre latérale de Mbox Viewer (interface en anglais) liste le dossier dynamique Atlas files au-dessus du dossier statique Trips. Le pointeur survole la ligne Atlas files, qui montre son bouton d'actualisation et son bouton de menu." loading="lazy" decoding="async">
+  <figcaption>Un dossier dynamique a sa propre icône, et son bouton d'actualisation apparaît quand le pointeur survole sa ligne.</figcaption>
+</figure>
 <h2 id="que-signifie-l-icone-d-avertissement-sur-un-dossier">Que signifie l&#39;icône d&#39;avertissement sur un dossier ?</h2>
 <p>Une icône d&#39;avertissement apparaît sur un dossier dynamique dans deux cas. Survolez-la pour lire la
 raison.</p>
@@ -517,6 +533,10 @@ modifier la requête. Dans <strong>Ajouter au dossier</strong> et <strong>Enregi
 dynamique apparaît grisé avec la même explication. Dans un dossier dynamique, le menu contextuel
 d&#39;un message ne propose pas <strong>Retirer du dossier « Nom »</strong>. La page
 <a href="../../../fr/docs/sort-and-classify/export-messages.html">Exporter des messages</a> décrit les deux formats d&#39;export.</p>
+<figure class="doc-figure">
+  <img src="../../../docs/img/folder-context-menu.png" width="2560" height="1640" alt="Le menu contextuel du dossier dynamique Atlas files est ouvert dans la barre latérale (interface en anglais). Il propose Refresh, Edit query… et Rename en haut, les deux entrées d'export au milieu et Delete… en bas." loading="lazy" decoding="async">
+  <figcaption>Un clic droit sur un dossier dynamique ouvre le menu que décrit le tableau ci-dessus.</figcaption>
+</figure>
 <h2 id="ou-les-dossiers-dynamiques-sont-ils-enregistres">Où les dossiers dynamiques sont-ils enregistrés ?</h2>
 <p>Les dossiers dynamiques sont enregistrés dans le même fichier que les dossiers statiques et les
 tags. Ce fichier s&#39;appelle <code>annotations/&lt;identifiant de la boîte mail&gt;.json</code> et se trouve dans le
@@ -607,7 +627,7 @@ dans ce fichier.</p>
       <li><a href="https://github.com/baptgb/mbox-viewer/blob/main/LICENSE">Licence MIT</a></li>
       <li><a href="../../../docs/sort-and-classify/dynamic-folders.html" hreflang="en" lang="en">English version</a></li>
     </ul>
-    <p>Mbox Viewer <span data-version>0.7.0</span> est gratuit et open source.</p>
+    <p>Mbox Viewer <span data-version>0.8.0</span> est gratuit et open source.</p>
   </div>
 </footer>
 <script src="../../../docs/docs.js" defer></script>

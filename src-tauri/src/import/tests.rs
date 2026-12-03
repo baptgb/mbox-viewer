@@ -285,6 +285,7 @@ fn files_that_are_not_messages_or_unreadable_are_counted_as_errors() {
         path: tmp.path().join("vanished.eml"),
         size: 10,
         mtime: 0,
+        label: None,
     });
     let (messages, outcome) = import(&files);
     assert_eq!(
@@ -500,6 +501,197 @@ fn registry_values_of_the_kind_are_snake_case() {
     assert_eq!(MailboxKind::default(), MailboxKind::Mbox);
     assert!(!MailboxKind::Mbox.is_imported());
     assert!(MailboxKind::Eml.is_imported());
+    for (kind, value) in [
+        (MailboxKind::Maildir, "\"maildir\""),
+        (MailboxKind::ArchiveZip, "\"archive_zip\""),
+        (MailboxKind::Gzip, "\"gzip\""),
+    ] {
+        assert_eq!(serde_json::to_string(&kind).expect("json"), value);
+        assert!(kind.is_imported());
+    }
+    assert!(MailboxKind::Maildir.is_folder() && MailboxKind::Folder.is_folder());
+    assert!(!MailboxKind::Gzip.is_folder() && MailboxKind::Gzip.is_compressed());
+    assert!(MailboxKind::ArchiveZip.is_compressed() && !MailboxKind::Folder.is_compressed());
+}
+
+// ------------------------------------------------------------------------ v0.8 sources
+
+#[test]
+fn archives_gzip_and_maildir_kinds() {
+    let tmp = tempfile::tempdir().expect("tmp");
+    for (name, expected) in [
+        ("t.zip", Ok(MailboxKind::ArchiveZip)),
+        ("T.ZIP", Ok(MailboxKind::ArchiveZip)),
+        ("a.mbox.gz", Ok(MailboxKind::Gzip)),
+        ("a.mbx.GZ", Ok(MailboxKind::Gzip)),
+        ("Inbox.gz", Ok(MailboxKind::Gzip)),
+        ("a.tar.gz", Err("tar.gz")),
+        ("a.EML.gz", Err("eml.gz")),
+    ] {
+        let path = tmp.path().join(name);
+        std::fs::write(&path, b"x").expect("write");
+        match (detect_kind(&path), expected) {
+            (Ok(kind), Ok(expected)) => assert_eq!(kind, expected, "{name}"),
+            (Err(AppError::Coded { code, params }), Err(ext)) => {
+                assert_eq!(code, ErrorCode::UnsupportedFile, "{name}");
+                assert_eq!(params.get("extension").map(String::as_str), Some(ext));
+            }
+            (other, _) => panic!("{name}: {other:?}"),
+        }
+    }
+    // A folder with `cur/` or `new/` is a Maildir, even with loose .eml files.
+    let maildir = tmp.path().join("box");
+    std::fs::create_dir_all(maildir.join("new")).expect("mkdir");
+    std::fs::write(maildir.join("loose.eml"), "From: a\n\nb\n").expect("write");
+    assert_eq!(detect_kind(&maildir).expect("dir"), MailboxKind::Maildir);
+    // Subfolders holding cur/ without one at the root: a folder of .eml files.
+    let parent = tmp.path().join("parent");
+    std::fs::create_dir_all(parent.join(".Sent").join("cur")).expect("mkdir");
+    assert_eq!(detect_kind(&parent).expect("dir"), MailboxKind::Folder);
+}
+
+#[test]
+fn compressed_sources_are_listed_as_one_file() {
+    let path =
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/archives/inbox.mbox.gz");
+    let listing = list_source(&path, MailboxKind::Gzip, &[], &never()).expect("list");
+    assert_eq!(listing.files.len(), 1);
+    assert_eq!(listing.files[0].path, path);
+    let maildir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/archives/maildir");
+    let sig = source_signature(&maildir, MailboxKind::Maildir, &[], &never()).expect("sig");
+    assert_eq!(sig.files, 6);
+}
+
+#[test]
+fn labels_are_written_into_the_import_and_read_back() {
+    let tmp = tempfile::tempdir().expect("tmp");
+    let root = tmp.path().join("box");
+    std::fs::create_dir_all(root.join("cur")).expect("mkdir");
+    std::fs::create_dir_all(root.join(".Sent, old").join("cur")).expect("mkdir");
+    std::fs::write(
+        root.join("cur").join("1.a"),
+        "From: a@example.com\r\nX-Mbox-Viewer-Labels: Forged,\r\n Other\r\nSubject: crlf\r\n\r\nbody\r\n",
+    )
+    .expect("write");
+    std::fs::write(
+        root.join(".Sent, old").join("cur").join("2.a"),
+        "From: b@example.com\nSubject: sent\nX-Gmail-Labels: Starred\n\nbody\n",
+    )
+    .expect("write");
+    let listing = list_source(&root, MailboxKind::Maildir, &[], &never()).expect("list");
+    let (mut messages, outcome) = import(&listing.files);
+    assert_eq!(outcome.messages, 2);
+    // Sorted by path: `.Sent, old/` comes before `cur/`.
+    messages.reverse();
+    let first = String::from_utf8_lossy(&messages[0]).into_owned();
+    assert!(
+        first.contains("\nX-Mbox-Viewer-Labels: Inbox\r\nFrom: a@example.com\r\n"),
+        "{first:?}"
+    );
+    assert!(
+        !first.contains("Forged") && !first.contains(" Other"),
+        "{first:?}"
+    );
+    let parsed = crate::mbox::parse_message(&messages[0]);
+    assert_eq!(parsed.labels, ["Inbox"]);
+    assert!(header(&parsed, "X-Mbox-Viewer-Labels").is_none());
+    assert_eq!(parsed.subject.as_deref(), Some("crlf"));
+    let second = crate::mbox::parse_message(&messages[1]);
+    assert_eq!(second.labels, ["Starred", "Sent, old"]);
+    let raw = String::from_utf8_lossy(&messages[1]).into_owned();
+    assert!(
+        raw.contains("X-Mbox-Viewer-Labels: \"Sent, old\"\n"),
+        "{raw:?}"
+    );
+}
+
+// `?` is not allowed in Windows file names.
+#[cfg(unix)]
+#[test]
+fn folder_names_written_as_encoded_words_stay_one_literal_label() {
+    let tmp = tempfile::tempdir().expect("tmp");
+    let root = tmp.path().join("box");
+    std::fs::create_dir_all(root.join("cur")).expect("mkdir");
+    for folder in ["=?utf-8?q?a=2Cb?=", ".=?utf-8?b?QQ0KWC1FdmlsOiAx?="] {
+        std::fs::create_dir_all(root.join(folder).join("cur")).expect("mkdir");
+        std::fs::write(
+            root.join(folder).join("cur").join("1.a"),
+            "From: a@example.com\nSubject: s\n\nbody\n",
+        )
+        .expect("write");
+    }
+    let listing = list_source(&root, MailboxKind::Maildir, &[], &never()).expect("list");
+    let (messages, outcome) = import(&listing.files);
+    assert_eq!(outcome.messages, 2);
+    let mut labels: Vec<Vec<String>> = messages
+        .iter()
+        .map(|m| crate::mbox::parse_message(m).labels)
+        .collect();
+    labels.sort();
+    assert_eq!(
+        labels,
+        [
+            vec!["=?utf-8?b?QQ0KWC1FdmlsOiAx?=".to_string()],
+            vec!["=?utf-8?q?a=2Cb?=".to_string()],
+        ]
+    );
+}
+
+#[test]
+fn a_label_header_of_an_eml_file_is_dropped() {
+    let tmp = tempfile::tempdir().expect("tmp");
+    let path = tmp.path().join("a.eml");
+    std::fs::write(
+        &path,
+        "X-Mbox-Viewer-Labels: Forged\nFrom: a@example.com\nSubject: s\n\nbody\n",
+    )
+    .expect("write");
+    let (messages, outcome) = import(&source(&path));
+    assert_eq!(outcome.messages, 1);
+    let text = String::from_utf8_lossy(&messages[0]).into_owned();
+    assert!(!text.contains("Forged"), "{text:?}");
+    let parsed = crate::mbox::parse_message(&messages[0]);
+    assert!(parsed.labels.is_empty());
+    assert_eq!(parsed.subject.as_deref(), Some("s"));
+}
+
+// `:` is not allowed in Windows file names.
+#[cfg(unix)]
+#[test]
+fn moving_a_maildir_message_changes_the_signature_but_a_flag_change_does_not() {
+    let tmp = tempfile::tempdir().expect("tmp");
+    let root = tmp.path().join("box");
+    for folder in ["cur", ".Sent/cur", ".Archive/cur"] {
+        std::fs::create_dir_all(root.join(folder)).expect("mkdir");
+    }
+    std::fs::write(root.join("cur").join("1.a:2,"), "From: a\n\nb\n").expect("write");
+    let moved = root.join(".Sent").join("cur").join("2.a:2,S");
+    std::fs::write(&moved, "From: b\n\nc\n").expect("write");
+    let sig =
+        |root: &Path| source_signature(root, MailboxKind::Maildir, &[], &never()).expect("sig");
+    let before = sig(&root);
+    assert_ne!(before.layout, 0);
+    // Flag change: a rename inside the same folder.
+    let flagged = root.join(".Sent").join("cur").join("2.a:2,RS");
+    std::fs::rename(&moved, &flagged).expect("rename");
+    assert_eq!(sig(&root), before);
+    // Filed into another folder: same files, sizes and dates, other label.
+    std::fs::rename(&flagged, root.join(".Archive").join("cur").join("2.a:2,RS")).expect("move");
+    let after = sig(&root);
+    assert_eq!(
+        (after.size, after.mtime, after.files),
+        (before.size, before.mtime, before.files)
+    );
+    assert_ne!(after, before);
+    // Other sources have no layout.
+    let eml = tmp.path().join("a.eml");
+    std::fs::write(&eml, "From: a\n\nb\n").expect("write");
+    assert_eq!(
+        source_signature(&eml, MailboxKind::Eml, &[], &never())
+            .expect("sig")
+            .layout,
+        0
+    );
 }
 
 // ------------------------------------------------------------------------ review fixes (v0.5)

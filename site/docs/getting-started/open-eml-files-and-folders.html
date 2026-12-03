@@ -3,16 +3,16 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Open .eml files and folders | Mbox Viewer</title>
-<meta name="description" content="Open a single .eml or Apple Mail .emlx file, or a whole folder of them. Mbox Viewer imports the messages into an mbox copy and indexes it.">
+<title>Open .eml files, folders and Maildir | Mbox Viewer</title>
+<meta name="description" content="Open a single .eml or .emlx file, a folder of them or a Maildir folder. Mbox Viewer imports the messages into an mbox copy and indexes it.">
 <link rel="canonical" href="https://baptgb.github.io/mbox-viewer/docs/getting-started/open-eml-files-and-folders.html">
 <link rel="alternate" hreflang="en" href="https://baptgb.github.io/mbox-viewer/docs/getting-started/open-eml-files-and-folders.html">
 <link rel="alternate" hreflang="fr" href="https://baptgb.github.io/mbox-viewer/fr/docs/getting-started/open-eml-files-and-folders.html">
 <link rel="alternate" hreflang="x-default" href="https://baptgb.github.io/mbox-viewer/docs/getting-started/open-eml-files-and-folders.html">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Mbox Viewer">
-<meta property="og:title" content="Open .eml files and folders">
-<meta property="og:description" content="Open a single .eml or Apple Mail .emlx file, or a whole folder of them. Mbox Viewer imports the messages into an mbox copy and indexes it.">
+<meta property="og:title" content="Open .eml files, folders and Maildir">
+<meta property="og:description" content="Open a single .eml or .emlx file, a folder of them or a Maildir folder. Mbox Viewer imports the messages into an mbox copy and indexes it.">
 <meta property="og:url" content="https://baptgb.github.io/mbox-viewer/docs/getting-started/open-eml-files-and-folders.html">
 <meta property="og:image" content="https://baptgb.github.io/mbox-viewer/screenshots/main.png">
 <meta property="og:image:width" content="2560">
@@ -21,8 +21,8 @@
 <meta property="og:locale" content="en_US">
 <meta property="og:locale:alternate" content="fr_FR">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Open .eml files and folders">
-<meta name="twitter:description" content="Open a single .eml or Apple Mail .emlx file, or a whole folder of them. Mbox Viewer imports the messages into an mbox copy and indexes it.">
+<meta name="twitter:title" content="Open .eml files, folders and Maildir">
+<meta name="twitter:description" content="Open a single .eml or .emlx file, a folder of them or a Maildir folder. Mbox Viewer imports the messages into an mbox copy and indexes it.">
 <meta name="twitter:image" content="https://baptgb.github.io/mbox-viewer/screenshots/main.png">
 <meta name="twitter:image:alt" content="Mbox Viewer showing an inbox with a message open">
 <meta name="theme-color" content="#f4f7fb" media="(prefers-color-scheme: light)">
@@ -35,11 +35,11 @@
 {
   "@context": "https://schema.org",
   "@type": "TechArticle",
-  "headline": "Open .eml files and folders",
-  "description": "Open a single .eml or Apple Mail .emlx file, or a whole folder of them. Mbox Viewer imports the messages into an mbox copy and indexes it.",
+  "headline": "Open .eml files, folders and Maildir",
+  "description": "Open a single .eml or .emlx file, a folder of them or a Maildir folder. Mbox Viewer imports the messages into an mbox copy and indexes it.",
   "inLanguage": "en",
   "datePublished": "2026-12-02",
-  "dateModified": "2026-12-02",
+  "dateModified": "2026-12-03",
   "url": "https://baptgb.github.io/mbox-viewer/docs/getting-started/open-eml-files-and-folders.html",
   "mainEntityOfPage": "https://baptgb.github.io/mbox-viewer/docs/getting-started/open-eml-files-and-folders.html",
   "image": "https://baptgb.github.io/mbox-viewer/screenshots/main.png",
@@ -86,7 +86,7 @@
     {
       "@type": "ListItem",
       "position": 3,
-      "name": "Open .eml files and folders",
+      "name": "Open .eml files, folders and Maildir",
       "item": "https://baptgb.github.io/mbox-viewer/docs/getting-started/open-eml-files-and-folders.html"
     }
   ]
@@ -103,7 +103,7 @@
       "name": "Which files can Mbox Viewer open?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Mbox Viewer opens .mbox and .mbx files, single .eml and .emlx files, and folders that contain .eml or .emlx files. An .eml file, an .emlx file or a folder is first imported into an mbox copy, then indexed like any mbox file."
+        "text": "Mbox Viewer opens .mbox and .mbx files, .mbox.gz and .mbx.gz files, .zip archives that hold mbox files, single .eml and .emlx files, folders that contain .eml or .emlx files and Maildir folders. Every source other than a plain mbox file is first copied into an mbox file, then indexed like any mbox file."
       }
     },
     {
@@ -180,6 +180,30 @@
     },
     {
       "@type": "Question",
+      "name": "How does Mbox Viewer recognise a Maildir folder?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "A folder with a cur or new subfolder at its root is a Maildir. Every file in cur and new is imported as one message, and the tmp subfolder is ignored."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Do Maildir subfolders become labels?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Yes. A message from .Sent gets the label Sent, one from .Archive.2020 gets Archive/2020, and the messages at the top of the Maildir get Inbox. Search them with label: or click the label in the sidebar."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Are the Maildir flags such as seen or replied kept?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "No. Mbox Viewer ignores the flags written after :2, in the file names. A message marked as trashed in its file name is imported like any other."
+      }
+    },
+    {
+      "@type": "Question",
       "name": "Does Remove from list delete my .eml files?",
       "acceptedAnswer": {
         "@type": "Answer",
@@ -226,10 +250,18 @@
         <li><a href="../../docs/getting-started/install-windows.html">Install Mbox Viewer on Windows</a></li>
         <li><a href="../../docs/getting-started/install-linux.html">Install Mbox Viewer on Linux</a></li>
         <li><a href="../../docs/getting-started/open-your-first-mbox.html">Open your first mbox</a></li>
+        <li><a href="../../docs/getting-started/choose-your-export-path.html">Choose your export path</a></li>
         <li><a href="../../docs/getting-started/export-from-gmail.html">Export your mail from Gmail with Takeout</a></li>
         <li><a href="../../docs/getting-started/export-from-thunderbird.html">Export from Thunderbird</a></li>
         <li><a href="../../docs/getting-started/export-from-apple-mail.html">Export from Apple Mail</a></li>
-        <li><a href="../../docs/getting-started/open-eml-files-and-folders.html" aria-current="page">Open .eml files and folders</a></li>
+        <li><a href="../../docs/getting-started/export-from-outlook.html">Export from Outlook for Windows and Mac</a></li>
+        <li><a href="../../docs/getting-started/export-from-outlook-com.html">Export from Outlook.com</a></li>
+        <li><a href="../../docs/getting-started/export-from-icloud-mail.html">Export from iCloud Mail</a></li>
+        <li><a href="../../docs/getting-started/export-from-proton-mail.html">Export from Proton Mail</a></li>
+        <li><a href="../../docs/getting-started/export-from-fastmail.html">Export from Fastmail</a></li>
+        <li><a href="../../docs/getting-started/export-from-yahoo-mail.html">Export from Yahoo Mail</a></li>
+        <li><a href="../../docs/getting-started/export-from-exchange-or-zimbra.html">Export from Microsoft 365, Exchange or Zimbra</a></li>
+        <li><a href="../../docs/getting-started/open-eml-files-and-folders.html" aria-current="page">Open .eml files, folders and Maildir</a></li>
         <li><a href="../../docs/getting-started/where-your-data-lives.html">Where your data lives</a></li>
       </ul>
     </div>
@@ -307,18 +339,19 @@
     </div>
   </nav>
   <main id="main" class="doc-main">
-    <nav class="breadcrumbs" aria-label="Breadcrumb"><ol><li><a href="../../">Home</a></li><li><a href="../../docs/">Documentation</a></li><li><a href="../../docs/#getting-started">Getting started</a></li><li aria-current="page">Open .eml files and folders</li></ol></nav>
+    <nav class="breadcrumbs" aria-label="Breadcrumb"><ol><li><a href="../../">Home</a></li><li><a href="../../docs/">Documentation</a></li><li><a href="../../docs/#getting-started">Getting started</a></li><li aria-current="page">Open .eml files, folders and Maildir</li></ol></nav>
     <article class="doc-article">
-      <h1>Open .eml files and folders</h1>
+      <h1>Open .eml files, folders and Maildir</h1>
       <nav class="doc-toc" aria-labelledby="toc-title">
         <p class="doc-toc-title" id="toc-title">On this page</p>
-        <ol><li><a href="#which-sources-can-i-open">Which sources can I open?</a></li><li><a href="#how-do-i-open-an-eml-file-or-a-folder">How do I open an .eml file or a folder?</a></li><li><a href="#which-files-does-a-folder-import-include">Which files does a folder import include?</a></li><li><a href="#how-is-the-imported-copy-built">How is the imported copy built?</a></li><li><a href="#how-does-mbox-viewer-notice-that-the-source-changed">How does Mbox Viewer notice that the source changed?</a></li><li><a href="#what-happens-when-i-remove-the-mailbox">What happens when I remove the mailbox?</a></li><li><a href="#what-are-the-limits">What are the limits?</a></li><li><a href="#faq">Frequently asked questions</a></li><li><a href="#related">Related pages</a></li></ol>
+        <ol><li><a href="#which-sources-can-i-open">Which sources can I open?</a></li><li><a href="#how-do-i-open-an-eml-file-or-a-folder">How do I open an .eml file or a folder?</a></li><li><a href="#which-files-does-a-folder-import-include">Which files does a folder import include?</a></li><li><a href="#how-do-i-open-a-maildir-folder">How do I open a Maildir folder?</a></li><li><a href="#which-labels-do-maildir-messages-get">Which labels do Maildir messages get?</a></li><li><a href="#how-is-the-imported-copy-built">How is the imported copy built?</a></li><li><a href="#how-does-mbox-viewer-notice-that-the-source-changed">How does Mbox Viewer notice that the source changed?</a></li><li><a href="#what-happens-when-i-remove-the-mailbox">What happens when I remove the mailbox?</a></li><li><a href="#what-are-the-limits">What are the limits?</a></li><li><a href="#faq">Frequently asked questions</a></li><li><a href="#related">Related pages</a></li></ol>
       </nav>
       <div class="doc-content">
-<p>Mbox Viewer opens single <code>.eml</code> files, Apple Mail <code>.emlx</code> files and whole folders of them, as
-well as <code>.mbox</code> files. It imports the messages into an mbox file of its own, then indexes that copy
+<p>Mbox Viewer opens single <code>.eml</code> files, Apple Mail <code>.emlx</code> files, whole folders of them and Maildir
+folders, as well as <code>.mbox</code> files. It imports the messages into an mbox file of its own, then indexes that copy
 like any mbox file. Search, tags, virtual folders and the MCP server then work on the imported
-mailbox exactly as on an mbox file.</p>
+mailbox exactly as on an mbox file. Maildir folders, <code>.zip</code> archives and <code>.mbox.gz</code> files need Mbox
+Viewer 0.8.0 or later, and this page describes version 0.8.0.</p>
 <h2 id="which-sources-can-i-open">Which sources can I open?</h2>
 <div class="table-scroll doc-table" tabindex="0" role="region" aria-label="Source, What Mbox Viewer reads, Mailbox name">
 <table>
@@ -347,6 +380,11 @@ mailbox exactly as on an mbox file.</p>
 <tr>
 <td>A folder</td>
 <td>Every <code>.eml</code> and <code>.emlx</code> file in the folder and its subfolders</td>
+<td>The folder name</td>
+</tr>
+<tr>
+<td>A Maildir folder</td>
+<td>Every file in its <code>cur</code> and <code>new</code> subfolders, and in those of its Maildir subfolders</td>
 <td>The folder name</td>
 </tr>
 </tbody></table>
@@ -397,6 +435,68 @@ import the messages that Apple Mail keeps there.</li>
 </ul>
 <p>A folder with no <code>.eml</code> or <code>.emlx</code> file is refused with an error, and so is a folder with more than
 500,000 of them. Split a larger folder into several folders and open each one.</p>
+<h2 id="how-do-i-open-a-maildir-folder">How do I open a Maildir folder?</h2>
+<p>Maildir stores each message in its own file. A Maildir folder holds a <code>cur</code> subfolder for the
+messages already seen by a mail client, a <code>new</code> subfolder for new messages and a <code>tmp</code> subfolder
+for deliveries in progress. Mail servers such as Dovecot and Courier, sync tools such as mbsync and
+OfflineIMAP, and Thunderbird with its maildir storage write this layout.</p>
+<p>Open a Maildir folder like any folder. Drop it onto the window or choose <strong>File › Open Folder…</strong>
+(<code>⌘⇧O</code> on macOS, <code>Ctrl+Shift+O</code> on Windows). Mbox Viewer treats a folder as a Maildir when it has a
+<code>cur</code> or a <code>new</code> subfolder at its root:</p>
+<ul>
+<li>It imports every file in <code>cur</code> and <code>new</code> as one message. The name of the file does not matter.</li>
+<li>It ignores <code>tmp</code>, which holds messages that were not fully delivered.</li>
+<li>It ignores hidden files, files whose name starts with a dot and loose files next to <code>cur</code> and
+<code>new</code>. It never follows a symbolic link.</li>
+<li>It includes the Maildir++ subfolders. These are folders whose name starts with a dot, such as
+<code>.Sent</code> or <code>.Archive.2020</code>, and that hold their own <code>cur</code> or <code>new</code>.</li>
+<li>It includes plain nested folders that hold their own <code>cur</code> or <code>new</code>. In <code>Archive/2020/cur</code>, the
+folder <code>Archive/2020</code> is one of them. Dovecot calls this the FS layout.</li>
+</ul>
+<p>A folder with no <code>cur</code> or <code>new</code> at its root is imported as a folder of <code>.eml</code> files, even when some
+of its subfolders are Maildirs. The message files of those subfolders have no <code>.eml</code> extension, so
+the import skips them. To read such a Maildir, open the subfolder that holds <code>cur</code> and <code>new</code>.</p>
+<h2 id="which-labels-do-maildir-messages-get">Which labels do Maildir messages get?</h2>
+<p>Each message gets one label that names the folder it came from. Mbox Viewer lists these labels
+under <strong>Labels</strong> in the sidebar, and <code>label:</code> searches them as it searches the labels of a Gmail
+export.</p>
+<div class="table-scroll doc-table" tabindex="0" role="region" aria-label="Where the message file is, Label">
+<table>
+<thead>
+<tr>
+<th>Where the message file is</th>
+<th>Label</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>cur</code> or <code>new</code> at the root of the Maildir</td>
+<td>Inbox</td>
+</tr>
+<tr>
+<td><code>.Sent/cur</code></td>
+<td>Sent</td>
+</tr>
+<tr>
+<td><code>.Archive.2020/new</code></td>
+<td>Archive/2020</td>
+</tr>
+<tr>
+<td><code>Archive/2020/cur</code></td>
+<td>Archive/2020</td>
+</tr>
+</tbody></table>
+</div>
+<p>The leading dot of a Maildir++ folder is removed, and each dot inside its name becomes a <code>/</code>. A
+folder name encoded the IMAP way, such as <code>&amp;AOk-</code> for é, is decoded. A
+search such as <code>label:Archive/2020</code> then finds the messages of that folder. The import writes the
+label into an <code>X-Mbox-Viewer-Labels</code> header, the first header of each message of the copy, and the
+reading pane does not list that header among the headers of the message. The app reads the label
+only from that first header, as it was written, so a header of the same name inside a message does
+not add labels. A plain mbox file whose messages start with that header gets these labels too, as
+it would with the <code>X-Gmail-Labels</code> header of a Gmail export.</p>
+<p>The file name of a Maildir message can end with flags after <code>:2,</code>, such as <code>S</code> for seen, <code>R</code> for
+replied, <code>F</code> for flagged or <code>T</code> for trashed. Mbox Viewer ignores these flags. A message marked as
+trashed is imported like the others, and <code>is:unread</code> or <code>is:starred</code> find nothing in a Maildir.</p>
 <h2 id="how-is-the-imported-copy-built">How is the imported copy built?</h2>
 <p>The import writes each message into <code>imports/&lt;mailbox id&gt;.mbox</code> in the
 <a href="../../docs/getting-started/where-your-data-lives.html">app data folder</a>. Each message starts with a standard
@@ -446,9 +546,15 @@ most once a minute.</p>
 <td>Folder</td>
 <td>The number of <code>.eml</code> and <code>.emlx</code> files, their total size and the newest modification date among them</td>
 </tr>
+<tr>
+<td>Maildir folder</td>
+<td>The number of message files, their total size, the newest modification date among them and the number of messages in each subfolder</td>
+</tr>
 </tbody></table>
 </div>
-<p>When the signature differs, the mailbox shows <strong>File changed</strong>. Opening the folder again imports it
+<p>A message moved to another Maildir folder therefore changes the signature, and its label is updated
+at the next import. A flag change renames the file inside the same folder and does not count as a
+change. When the signature differs, the mailbox shows <strong>File changed</strong>. Opening the folder again imports it
 again at once. Otherwise, choose <strong>Reindex</strong> in the mailbox menu to import the source again and
 rebuild the index. A folder that no longer holds any mail file shows an error instead. Your tags and virtual folders stay on their
 messages, because they are tied to the Message-ID. When the file or folder is gone, the mailbox
@@ -474,6 +580,14 @@ files and their folder stay on disk. Opening the same source again imports it ag
 <td><code>.eml</code> and <code>.emlx</code></td>
 </tr>
 <tr>
+<td>Files read inside a Maildir</td>
+<td>Every file of <code>cur</code> and <code>new</code>, whatever its extension</td>
+</tr>
+<tr>
+<td>Maildir flags in file names</td>
+<td>Ignored</td>
+</tr>
+<tr>
 <td>Symbolic links leading out of the folder</td>
 <td>Not followed</td>
 </tr>
@@ -495,7 +609,7 @@ files and their folder stay on disk. Opening the same source again imports it ag
       <div class="faq">
       <details open>
         <summary>Which files can Mbox Viewer open?</summary>
-        <div class="faq-answer"><p>Mbox Viewer opens <code>.mbox</code> and <code>.mbx</code> files, single <code>.eml</code> and <code>.emlx</code> files, and folders that contain <code>.eml</code> or <code>.emlx</code> files. An <code>.eml</code> file, an <code>.emlx</code> file or a folder is first imported into an mbox copy, then indexed like any mbox file.</p></div>
+        <div class="faq-answer"><p>Mbox Viewer opens <code>.mbox</code> and <code>.mbx</code> files, <code>.mbox.gz</code> and <code>.mbx.gz</code> files, <code>.zip</code> archives that hold mbox files, single <code>.eml</code> and <code>.emlx</code> files, folders that contain <code>.eml</code> or <code>.emlx</code> files and Maildir folders. Every source other than a plain mbox file is first copied into an mbox file, then indexed like any mbox file.</p></div>
       </details>
       <details>
         <summary>Does Mbox Viewer modify my .eml files?</summary>
@@ -534,6 +648,18 @@ files and their folder stay on disk. Opening the same source again imports it ag
         <div class="faq-answer"><p>Yes. An imported source is a regular mailbox, so you can share it with the MCP server like any other. The agent sees it under the name shown in the sidebar.</p></div>
       </details>
       <details>
+        <summary>How does Mbox Viewer recognise a Maildir folder?</summary>
+        <div class="faq-answer"><p>A folder with a <code>cur</code> or <code>new</code> subfolder at its root is a Maildir. Every file in <code>cur</code> and <code>new</code> is imported as one message, and the <code>tmp</code> subfolder is ignored.</p></div>
+      </details>
+      <details>
+        <summary>Do Maildir subfolders become labels?</summary>
+        <div class="faq-answer"><p>Yes. A message from <code>.Sent</code> gets the label Sent, one from <code>.Archive.2020</code> gets Archive/2020, and the messages at the top of the Maildir get Inbox. Search them with <code>label:</code> or click the label in the sidebar.</p></div>
+      </details>
+      <details>
+        <summary>Are the Maildir flags such as seen or replied kept?</summary>
+        <div class="faq-answer"><p>No. Mbox Viewer ignores the flags written after <code>:2,</code> in the file names. A message marked as trashed in its file name is imported like any other.</p></div>
+      </details>
+      <details>
         <summary>Does Remove from list delete my .eml files?</summary>
         <div class="faq-answer"><p>No. <strong>Remove from list</strong> deletes the index and the imported copy in <code>imports</code>. The <code>.eml</code> and <code>.emlx</code> files and their folder stay where they are.</p></div>
       </details>
@@ -542,15 +668,16 @@ files and their folder stay on disk. Opening the same source again imports it ag
     <section class="doc-related" aria-labelledby="related">
       <h2 id="related">Related pages</h2>
       <ul>
-        <li><a href="../../docs/getting-started/open-your-first-mbox.html">Open your first mbox</a><span>Open an .mbox file in Mbox Viewer, follow the one-time indexing, and learn what the sidebar shows when the mailbox is ready to search.</span></li>
+        <li><a href="../../docs/getting-started/choose-your-export-path.html">Choose your export path</a><span>One table lists, for each mail client and service, the export route to take, the files you get and how Mbox Viewer opens them.</span></li>
+        <li><a href="../../docs/getting-started/open-your-first-mbox.html">Open your first mbox</a><span>Open an .mbox, .mbox.gz or Takeout .zip file in Mbox Viewer, follow the one-time indexing and see what the sidebar shows once it is ready.</span></li>
         <li><a href="../../docs/getting-started/export-from-apple-mail.html">Export from Apple Mail</a><span>Export a mailbox from Apple Mail and open its mbox file in Mbox Viewer, or open the .emlx files that Mail keeps for each message directly.</span></li>
-        <li><a href="../../docs/getting-started/export-from-thunderbird.html">Export from Thunderbird</a><span>Find the mbox file of a Thunderbird folder in your profile, copy it, add the .mbox extension and open the copy in Mbox Viewer.</span></li>
+        <li><a href="../../docs/getting-started/export-from-thunderbird.html">Export from Thunderbird</a><span>Copy a Thunderbird folder file and add .mbox, export it with ImportExportTools NG, or open a maildir folder directly in Mbox Viewer.</span></li>
         <li><a href="../../docs/getting-started/where-your-data-lives.html">Where your data lives</a><span>Mbox Viewer writes its indexes, imports, tags and logs to two folders. This page gives their paths on macOS, Windows and Linux and says what to back up.</span></li>
         <li><a href="../../docs/troubleshooting/indexing.html">Indexing problems</a><span>Fix a mailbox stuck in Queued, marked File changed, File not found or Index needs rebuilding, or indexed with fewer messages than expected.</span></li>
       </ul>
     </section>
     <footer class="doc-meta">
-      <p>Last updated: <time datetime="2026-12-02">2 December 2026</time></p>
+      <p>Last updated: <time datetime="2026-12-03">3 December 2026</time></p>
       <p><a href="https://github.com/baptgb/mbox-viewer/blob/main/site-src/docs/en/getting-started/open-eml-files-and-folders.md">Edit this page on GitHub</a></p>
     </footer>
     </article>
@@ -566,7 +693,7 @@ files and their folder stay on disk. Opening the same source again imports it ag
       <li><a href="https://github.com/baptgb/mbox-viewer/blob/main/LICENSE">MIT license</a></li>
       <li><a href="../../fr/docs/getting-started/open-eml-files-and-folders.html" hreflang="fr" lang="fr">Version française</a></li>
     </ul>
-    <p>Mbox Viewer <span data-version>0.7.0</span> is free and open source.</p>
+    <p>Mbox Viewer <span data-version>0.8.0</span> is free and open source.</p>
   </div>
 </footer>
 <script src="../../docs/docs.js" defer></script>

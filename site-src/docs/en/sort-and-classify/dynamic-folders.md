@@ -10,6 +10,28 @@ related:
   - search/save-a-search-as-a-folder
   - sort-and-classify/export-messages
   - search/operators
+screenshots:
+  - file: edit-query-dialog.png
+    alt: >-
+      The dialog titled Edit the query of “Atlas files” holds a query on the Projects/Atlas label
+      and the sender Olivia. Below the field, a line says that 2 messages match now.
+    caption: >-
+      The count under the query follows each change, so you see the size of the folder before you
+      save it.
+  - file: dynamic-folder-row.png
+    alt: >-
+      The sidebar of Mbox Viewer lists the dynamic folder Atlas files above the static folder Trips.
+      The pointer rests on the Atlas files row, which shows its refresh button and its menu button.
+    caption: >-
+      A dynamic folder has its own icon, and its refresh button appears when the pointer rests on
+      its row.
+  - file: folder-context-menu.png
+    alt: >-
+      The context menu of the dynamic folder Atlas files is open in the sidebar. It offers Refresh,
+      Edit query… and Rename at the top, the two export entries in the middle and Delete… at the
+      bottom.
+    caption: >-
+      A right-click on a dynamic folder opens the menu that the table above describes.
 faq:
   - q: What is a dynamic folder?
     a: >-
@@ -127,6 +149,8 @@ search bar, and the [operators reference](/docs/search/operators) lists them. It
 When the query names the folder itself, the dialog shows the refusal in place of the count, and
 the **Save** or **Create** button stays disabled.
 
+<!-- screenshot: edit-query-dialog.png -->
+
 ## When does a dynamic folder refresh?
 
 A dynamic folder refreshes only when its results may have changed. At each refresh, the app
@@ -177,6 +201,8 @@ Use one of these two methods:
 A manual refresh always runs the query again, even when the folder is not stale. The count of the
 folder changes when the refresh ends.
 
+<!-- screenshot: dynamic-folder-row.png -->
+
 ## What does the warning icon on a folder mean?
 
 A warning icon appears on a dynamic folder in two cases. Hover over it to read the reason.
@@ -204,6 +230,8 @@ The app refuses a drop of messages on a dynamic folder with a hint that says to 
 **Add to folder** and **Save to folder**, a dynamic folder appears greyed out with the same hint.
 Inside a dynamic folder, the context menu of a message does not offer **Remove from “Name”**.
 [Export messages](/docs/sort-and-classify/export-messages) describes the two export formats.
+
+<!-- screenshot: folder-context-menu.png -->
 
 ## Where are dynamic folders stored?
 

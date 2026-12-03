@@ -17,6 +17,7 @@ import { ContextMenu, type MenuEntry } from "./ContextMenu";
 import { FacetChips, FacetsPanel, FacetsToggle } from "./FacetsPanel";
 import { ChevronDownIcon, CloseIcon, DynamicFolderIcon, FolderIcon, FolderPlusIcon, PaperclipIcon, StarIcon } from "./Icons";
 import { LabelChips } from "./LabelChips";
+import { MailboxWarnings } from "./MailboxState";
 import { SearchWarnings } from "./SearchBar";
 import "./MessageList.css";
 
@@ -383,6 +384,7 @@ export function MessageList() {
   const runSearch = useStore((s) => s.runSearch);
   const searchGen = useStore((s) => s.searchGen);
   const mailboxId = useStore((s) => s.activeMailboxId);
+  const activeMailbox = useStore((s) => s.mailboxes.find((m) => m.id === s.activeMailboxId) ?? null);
   const memoryKey = `${mailboxId ?? ""}#${searchGen}`;
 
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -584,6 +586,7 @@ export function MessageList() {
       <ListHeader />
       <FacetsPanel />
       <FacetChips />
+      {activeMailbox && <MailboxWarnings mailbox={activeMailbox} />}
       <SearchWarnings />
       {body}
       {menu && <RowMenu x={menu.x} y={menu.y} rowId={menu.rowId} ids={menu.ids} onClose={() => setMenu(null)} />}

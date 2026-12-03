@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MOCK_BUNDLE_PATH, mockApi, resetMock } from "./mock";
-import { FOLDER_MAILBOX_PATH } from "./mockData";
+import { FOLDER_MAILBOX_PATH, GZIP_MAILBOX_PATH, MAILDIR_MAILBOX_PATH, SPLIT_ZIP_PATHS, TAKEOUT_ZIP_PATH } from "./mockData";
 import type { IndexingProgress, Language, MailboxInfo, McpSettings, Settings } from "./types";
 
 describe("mockApi", () => {
@@ -140,7 +140,7 @@ describe("mockApi mail sources (v0.5)", () => {
       kind: "other",
       code: "unsupported_file",
       params: { extension: "txt" },
-      message: "Cannot open this .txt file: open an mbox file, an .eml or .emlx message, or a folder of messages",
+      message: "Cannot open this .txt file: open an mbox file (.mbox, .mbx, .mbox.gz), an .eml or .emlx message, a .zip archive, or a folder of messages",
     });
     await expect(mockApi.openMailbox("/Users/emma/Empty folder")).rejects.toEqual({
       kind: "other",
@@ -175,6 +175,141 @@ describe("mockApi mail sources (v0.5)", () => {
     await expect(mockApi.openMessages(["/tmp/a.eml", "/Users/emma/b.eml"])).rejects.toMatchObject(refused);
     await expect(mockApi.openMessages(["C:\\a.eml", "D:\\b.eml"])).rejects.toMatchObject(refused);
     expect((await mockApi.openMessages(["/x/a.eml", "/x/b.eml"])).name).toBe("x");
+  });
+});
+
+describe("mockApi archives, compressed files and Maildir (v0.8)", () => {
+  beforeEach(() => resetMock());
+  afterEach(() => vi.useRealTimers());
+
+  const SPLIT_ENTRY = (n: string) => `Takeout/Mail/All mail Including Spam and Trash-${n}.mbox`;
+
+  it("listArchive lists the mbox entries of the demo Takeout zip, matched by file name", async () => {
+    const listing = await mockApi.listArchive(TAKEOUT_ZIP_PATH);
+    expect(listing.entries.map((e) => e.name)).toEqual(["Takeout/Mail/Inbox.mbox", "Takeout/Mail/Sent.mbox"]);
+    expect(listing.entries.every((e) => e.kind === "mbox" && e.size > 0)).toBe(true);
+    // a dropped file only gives its name in the browser
+    expect((await mockApi.listArchive("/Users/emma/Desktop/Takeout.zip")).entries).toHaveLength(2);
+    expect((await mockApi.listArchive(SPLIT_ZIP_PATHS[1] ?? "")).entries.map((e) => e.name)).toEqual([SPLIT_ENTRY("002")]);
+    await expect(mockApi.listArchive("/tmp/notes.txt")).rejects.toMatchObject({ code: "unsupported_file" });
+    await expect(mockApi.listArchive("/Users/emma/Downloads/empty export.zip")).rejects.toEqual({
+      kind: "other",
+      code: "archive_has_no_mailbox",
+      params: {},
+      message: "The archive contains no mbox file",
+    });
+    await expect(mockApi.listArchive("/Users/emma/Downloads/damaged.zip")).rejects.toMatchObject({ code: "archive_unreadable" });
+  });
+
+  it("each entry of a zip with several entries opens as its own mailbox named after the zip and the entry", async () => {
+    await expect(mockApi.openMailbox(TAKEOUT_ZIP_PATH)).rejects.toEqual({
+      kind: "other",
+      code: "archive_entry_required",
+      params: { count: "2" },
+      message: "The archive contains 2 mailboxes: choose the one to open",
+    });
+    const inbox = await mockApi.openMailbox(TAKEOUT_ZIP_PATH, "Takeout/Mail/Inbox.mbox");
+    const sent = await mockApi.openMailbox(TAKEOUT_ZIP_PATH, "Takeout/Mail/Sent.mbox");
+    expect(inbox).toMatchObject({ kind: "archive_zip", name: "Takeout: Inbox", path: TAKEOUT_ZIP_PATH, status: "indexing" });
+    expect(sent).toMatchObject({ kind: "archive_zip", name: "Takeout: Sent", path: TAKEOUT_ZIP_PATH });
+    expect(sent.id).not.toBe(inbox.id);
+    expect((await mockApi.openMailbox(TAKEOUT_ZIP_PATH, "Takeout/Mail/Inbox.mbox")).id).toBe(inbox.id);
+    await expect(mockApi.openMailbox(TAKEOUT_ZIP_PATH, "Takeout/Mail/Spam.mbox")).rejects.toMatchObject({
+      code: "archive_entry_not_found",
+      params: { entry: "Takeout/Mail/Spam.mbox" },
+      message: 'The archive contains no mailbox named "Takeout/Mail/Spam.mbox"',
+    });
+    // `entry` is ignored for any other source
+    expect((await mockApi.openMailbox("/tmp/Archive.mbx", "whatever")).kind).toBe("mbox");
+    vi.useFakeTimers();
+    await mockApi.reindexMailbox(inbox.id);
+    await vi.advanceTimersByTimeAsync(3500);
+    // the name and the kind survive the indexing
+    expect((await mockApi.listMailboxes()).find((m) => m.id === inbox.id)).toMatchObject({ name: "Takeout: Inbox", kind: "archive_zip", status: "ready" });
+  });
+
+  it("one part of a split Takeout export opened alone carries the takeout_split_part warning", async () => {
+    const part = await mockApi.openMailbox(SPLIT_ZIP_PATHS[0] ?? "", SPLIT_ENTRY("001"));
+    expect(part).toMatchObject({ kind: "archive_zip", name: "All mail Including Spam and Trash-001" });
+    expect(part.warnings).toEqual([expect.objectContaining({ code: "takeout_split_part", params: { part: "1" } })]);
+    vi.useFakeTimers();
+    await mockApi.reindexMailbox(part.id);
+    await vi.advanceTimersByTimeAsync(3500);
+    expect((await mockApi.listMailboxes()).find((m) => m.id === part.id)).toMatchObject({
+      status: "ready",
+      name: "All mail Including Spam and Trash-001",
+      warnings: [expect.objectContaining({ code: "takeout_split_part" })],
+    });
+  });
+
+  it("openArchives joins the parts of a split export into one mailbox named after the base, in suffix order", async () => {
+    const before = (await mockApi.listMailboxes()).length;
+    const opened = await mockApi.openArchives([...SPLIT_ZIP_PATHS].reverse());
+    expect(opened).toHaveLength(1);
+    expect(opened[0]).toMatchObject({ kind: "archive_zip", name: "All mail Including Spam and Trash", status: "indexing" });
+    expect(opened[0]?.warnings).toEqual([]);
+    expect((await mockApi.listMailboxes()).length).toBe(before + 1);
+    expect((await mockApi.openArchives([...SPLIT_ZIP_PATHS]))[0]?.id).toBe(opened[0]?.id);
+    // a zip with several entries among them: one mailbox per entry, plus the joined parts
+    const all = await mockApi.openArchives([TAKEOUT_ZIP_PATH, ...SPLIT_ZIP_PATHS]);
+    expect(all.map((m) => m.name)).toEqual(["Takeout: Inbox", "Takeout: Sent", "All mail Including Spam and Trash"]);
+    // a year in a name is not a part number (exactly three digits, Takeout archives only)
+    const years = await mockApi.openArchives(["/a/Archive-2019.zip", "/a/Archive-2020.zip"]);
+    expect(years.map((m) => [m.name, m.warnings.length])).toEqual([
+      ["Archive-2019", 0],
+      ["Archive-2020", 0],
+    ]);
+    // every archive is checked before anything is opened
+    const count = (await mockApi.listMailboxes()).length;
+    await expect(mockApi.openArchives(["/a/x.zip", "/a/y.mbox"])).rejects.toMatchObject({ code: "unsupported_file", params: { extension: "mbox" } });
+    await expect(mockApi.openArchives(["/a/x.zip", "/a/empty.zip"])).rejects.toMatchObject({ code: "archive_has_no_mailbox" });
+    expect((await mockApi.listMailboxes()).length).toBe(count);
+  });
+
+  it("a .mbox.gz file opens as a `gzip` mailbox named without its extensions", async () => {
+    const info = await mockApi.openMailbox(GZIP_MAILBOX_PATH);
+    expect(info).toMatchObject({ kind: "gzip", name: "Old mail", path: GZIP_MAILBOX_PATH, status: "indexing" });
+    expect((await mockApi.openMailbox("/tmp/Inbox.MBX.GZ")).kind).toBe("gzip");
+    // no inner extension: a gzipped Thunderbird folder
+    expect(await mockApi.openMailbox("/tmp/Archives.gz")).toMatchObject({ kind: "gzip", name: "Archives" });
+    await expect(mockApi.openMailbox("/tmp/photos.tar.gz")).rejects.toMatchObject({ code: "unsupported_file", params: { extension: "tar.gz" } });
+    // the compound extension names what was refused (backend rule)
+    await expect(mockApi.openMailbox("/tmp/note.EML.gz")).rejects.toMatchObject({ code: "unsupported_file", params: { extension: "eml.gz" } });
+  });
+
+  it("an extraction larger than the free space is refused with not_enough_disk_space", async () => {
+    const refused = {
+      kind: "other",
+      code: "not_enough_disk_space",
+      params: { needed: "52500000000", available: "12000000000" },
+      message: "Not enough disk space to extract this mailbox: 52.5 GB needed, 12.0 GB available",
+    };
+    const before = (await mockApi.listMailboxes()).length;
+    await expect(mockApi.openMailbox("/Users/emma/Downloads/huge-export.zip")).rejects.toEqual(refused);
+    await expect(mockApi.openMailbox("/Users/emma/Archives/huge mail.mbox.gz")).rejects.toEqual(refused);
+    await expect(mockApi.openArchives([TAKEOUT_ZIP_PATH, "/Users/emma/Downloads/huge-export.zip"])).rejects.toEqual(refused);
+    expect((await mockApi.listMailboxes()).length).toBe(before);
+  });
+
+  it("every other mailbox has an empty warnings list", async () => {
+    expect((await mockApi.listMailboxes()).map((m) => m.warnings)).toEqual([[]]);
+    expect((await mockApi.openMailbox(GZIP_MAILBOX_PATH)).warnings).toEqual([]);
+    expect((await mockApi.openMessages(["/x/a.eml", "/x/b.eml"])).warnings).toEqual([]);
+  });
+
+  it("a Maildir folder opens as a `maildir` mailbox whose subfolders are labels", async () => {
+    vi.useFakeTimers();
+    const info = await mockApi.openMailbox(MAILDIR_MAILBOX_PATH);
+    expect(info).toMatchObject({ kind: "maildir", name: "Maildir", status: "indexing" });
+    await vi.advanceTimersByTimeAsync(3500);
+    const ready = (await mockApi.listMailboxes()).find((m) => m.id === info.id);
+    expect(ready?.kind).toBe("maildir");
+    expect(ready?.labels.map((l) => l.label).sort()).toEqual(["Archive/2020", "Inbox", "Sent"]);
+    const r = await mockApi.search(info.id, "label:archive/2020", 0, 50);
+    expect(r.total).toBeGreaterThan(0);
+    // the label header added by the import is never shown as a user header
+    const detail = await mockApi.getMessage(info.id, r.items[0]?.id ?? -1);
+    expect(detail.headers.some((h) => /^X-(Gmail|Mbox-Viewer)-Labels$/i.test(h.name))).toBe(false);
   });
 });
 

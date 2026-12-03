@@ -14,6 +14,7 @@ import type { Api } from "./index";
 import {
   EVENTS,
   type AnnotationsView,
+  type ArchiveListing,
   type ExportResult,
   type FolderInfo,
   type McpConfigSnippets,
@@ -30,8 +31,10 @@ import {
 } from "./types";
 
 export const tauriApi: Api = {
-  openMailbox: (path) => invoke<MailboxInfo>("open_mailbox", { path }),
+  openMailbox: (path, entry) => invoke<MailboxInfo>("open_mailbox", { path, entry: entry ?? null }),
   openMessages: (paths) => invoke<MailboxInfo>("open_messages", { paths }),
+  listArchive: (path) => invoke<ArchiveListing>("list_archive", { path }),
+  openArchives: (paths) => invoke<MailboxInfo[]>("open_archives", { paths }),
   listMailboxes: () => invoke<MailboxInfo[]>("list_mailboxes"),
   removeMailbox: (mailboxId) => invoke<void>("remove_mailbox", { mailboxId }),
   reindexMailbox: (mailboxId) => invoke<MailboxInfo>("reindex_mailbox", { mailboxId }),

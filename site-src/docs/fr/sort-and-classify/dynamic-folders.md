@@ -10,6 +10,30 @@ related:
   - search/save-a-search-as-a-folder
   - sort-and-classify/export-messages
   - search/operators
+screenshots:
+  - file: edit-query-dialog.png
+    alt: >-
+      La fenêtre de modification de la requête du dossier Atlas files (interface en anglais)
+      contient une requête sur le libellé Projects/Atlas et l'expéditrice Olivia. Sous le champ, une
+      ligne indique que deux messages correspondent.
+    caption: >-
+      Le nombre affiché sous la requête suit chaque modification, si bien que vous connaissez la
+      taille du dossier avant de l'enregistrer.
+  - file: dynamic-folder-row.png
+    alt: >-
+      La barre latérale de Mbox Viewer (interface en anglais) liste le dossier dynamique Atlas files
+      au-dessus du dossier statique Trips. Le pointeur survole la ligne Atlas files, qui montre son
+      bouton d'actualisation et son bouton de menu.
+    caption: >-
+      Un dossier dynamique a sa propre icône, et son bouton d'actualisation apparaît quand le
+      pointeur survole sa ligne.
+  - file: folder-context-menu.png
+    alt: >-
+      Le menu contextuel du dossier dynamique Atlas files est ouvert dans la barre latérale
+      (interface en anglais). Il propose Refresh, Edit query… et Rename en haut, les deux entrées
+      d'export au milieu et Delete… en bas.
+    caption: >-
+      Un clic droit sur un dossier dynamique ouvre le menu que décrit le tableau ci-dessus.
 faq:
   - q: Qu'est-ce qu'un dossier dynamique ?
     a: >-
@@ -140,6 +164,8 @@ décrit. Elle suit trois règles :
 Quand la requête nomme le dossier lui-même, la fenêtre affiche le refus à la place du nombre de
 messages, et le bouton **Enregistrer** ou **Créer** reste désactivé.
 
+<!-- screenshot: edit-query-dialog.png -->
+
 ## Quand un dossier dynamique s'actualise-t-il ?
 
 Un dossier dynamique ne s'actualise que lorsque ses résultats ont pu changer. À chaque
@@ -192,6 +218,8 @@ Deux méthodes existent :
 Une actualisation manuelle relance toujours la requête, même quand le dossier n'est pas périmé. Le
 nombre de messages du dossier change à la fin de l'actualisation.
 
+<!-- screenshot: dynamic-folder-row.png -->
+
 ## Que signifie l'icône d'avertissement sur un dossier ?
 
 Une icône d'avertissement apparaît sur un dossier dynamique dans deux cas. Survolez-la pour lire la
@@ -221,6 +249,8 @@ modifier la requête. Dans **Ajouter au dossier** et **Enregistrer dans un dossi
 dynamique apparaît grisé avec la même explication. Dans un dossier dynamique, le menu contextuel
 d'un message ne propose pas **Retirer du dossier « Nom »**. La page
 [Exporter des messages](/docs/sort-and-classify/export-messages) décrit les deux formats d'export.
+
+<!-- screenshot: folder-context-menu.png -->
 
 ## Où les dossiers dynamiques sont-ils enregistrés ?
 

@@ -3,16 +3,19 @@ import type { IndexingProgress, MailboxInfo, MailboxKind } from "../api";
 import { getLocale, t, tn } from "../i18n";
 import { formatSize } from "../lib/format";
 import { labelHue, sidebarLabels, systemLabel, type SystemLabel } from "../lib/labels";
-import { indexNeedsRebuild, mailboxLabel, statusText } from "../lib/mailbox";
+import { indexNeedsRebuild, mailboxLabel, mailboxWarnings, sourceText, sourceTitle, statusText } from "../lib/mailbox";
 import { labelTerm, queryHasTerm, selectTerm, sidebarSelectHandlers } from "../lib/query";
 import { useStore } from "../store";
 import {
+  ArchiveIcon,
+  CompressedFileIcon,
   DraftIcon,
   FolderIcon,
   HelpIcon,
   ImportantIcon,
   InboxIcon,
   MailboxIcon,
+  MaildirIcon,
   MboxIcon,
   MoreIcon,
   PlusIcon,
@@ -33,22 +36,26 @@ const SYSTEM_ICONS: Partial<Record<SystemLabel, ReactNode>> = {
   drafts: <DraftIcon />,
 };
 
-/** Icon of the mailbox source: an mbox file, a single message (envelope) or a folder of messages. */
+/**
+ * Icon of the mailbox source: an mbox file, a single message (envelope), a folder of messages, a
+ * Maildir folder, a zip archive or a compressed (.gz) mbox file.
+ */
 function KindIcon({ kind }: { kind: MailboxKind }) {
   switch (kind) {
     case "folder":
       return <FolderIcon className="mb-icon" data-icon="folder" />;
+    case "maildir":
+      return <MaildirIcon className="mb-icon" data-icon="maildir" />;
+    case "archive_zip":
+      return <ArchiveIcon className="mb-icon" data-icon="archive" />;
+    case "gzip":
+      return <CompressedFileIcon className="mb-icon" data-icon="compressed" />;
     case "eml":
     case "emlx":
       return <MailboxIcon className="mb-icon" data-icon="envelope" />;
     default:
       return <MboxIcon className="mb-icon" data-icon="mbox" />;
   }
-}
-
-/** Tooltip of a mailbox: its path, or where its messages were imported from. */
-function sourceTitle(m: MailboxInfo): string {
-  return m.kind === "mbox" ? m.path : t("sidebar.importedFrom", { path: m.path });
 }
 
 function percent(m: MailboxInfo): number {
@@ -139,10 +146,21 @@ function MailboxStatusLine({ m }: { m: MailboxInfo }) {
             {tn("sidebar.messages", m.message_count)}
             <span className="mb-size">{formatSize(m.size_bytes, getLocale())}</span>
           </span>
-          {m.kind === "folder" && <span className="mb-meta mb-source">{t("sidebar.source.folder")}</span>}
+          {sourceText(m.kind) !== null && <span className="mb-meta mb-source">{sourceText(m.kind)}</span>}
         </>
       );
   }
+}
+
+/** Warning sign after the name of a mailbox whose source has warnings (split Takeout part, v0.8). */
+function SourceWarningBadge({ m }: { m: MailboxInfo }) {
+  const texts = mailboxWarnings(m);
+  if (texts.length === 0) return null;
+  return (
+    <span className="mb-warning" data-testid="mailbox-warning-badge" title={texts.join("\n")} aria-label={t("sidebar.sourceWarning")} role="img">
+      <WarningIcon size={12} />
+    </span>
+  );
 }
 
 export function Sidebar() {
@@ -205,7 +223,10 @@ export function Sidebar() {
             >
               <KindIcon kind={m.kind} />
               <span className="mb-text">
-                <span className="mb-name">{mailboxLabel(m)}</span>
+                <span className="mb-title">
+                  <span className="mb-name">{mailboxLabel(m)}</span>
+                  <SourceWarningBadge m={m} />
+                </span>
                 <MailboxStatusLine m={m} />
               </span>
             </button>

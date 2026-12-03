@@ -673,7 +673,7 @@ describe("mail sources (v0.5)", () => {
     expect(toggle).toHaveAttribute("aria-label", "More ways to open");
     fireEvent.click(toggle);
     const menu = await screen.findByTestId("open-menu");
-    expect(within(menu).getByRole("menuitem", { name: "Open mbox or eml file(s)" })).toBeInTheDocument();
+    expect(within(menu).getByRole("menuitem", { name: "Open mbox, eml, zip or gz files" })).toBeInTheDocument();
     fireEvent.click(within(menu).getByRole("menuitem", { name: "Open a folder of .eml files" }));
     await waitFor(() => expect(pickFolder).toHaveBeenCalledTimes(1));
     expect(screen.queryByTestId("open-menu")).toBeNull();
@@ -714,5 +714,92 @@ describe("mail sources (v0.5)", () => {
     act(() => setLang("fr"));
     act(() => useStore.setState({ lang: "fr" }));
     await waitFor(() => expect(within(folder).getByText("Importé depuis un dossier")).toBeInTheDocument());
+  });
+});
+
+describe("mail sources (v0.8)", () => {
+  const TAKEOUT = "/Users/emma/Downloads/Takeout.zip";
+
+  it("sidebar: an icon, a tooltip and a source line for Maildir folders, zip archives and .gz files", async () => {
+    render(<App />);
+    await screen.findByTestId("sidebar-mailbox");
+    await act(async () => {
+      await useStore.getState().openPaths(["/Users/emma/Mail/Maildir", "/Users/emma/Archives/Old mail.mbox.gz", TAKEOUT]);
+    });
+    const items = await screen.findAllByTestId("sidebar-mailbox");
+    const byKind = (kind: string) => items.filter((m) => m.getAttribute("data-kind") === kind);
+    const [maildir] = byKind("maildir");
+    const [gzip] = byKind("gzip");
+    const zips = byKind("archive_zip");
+    if (!maildir || !gzip || zips.length !== 2) throw new Error("a Maildir, a .gz and two zip entries expected");
+
+    expect(maildir.querySelector("[data-icon=maildir]")).not.toBeNull();
+    expect(gzip.querySelector("[data-icon=compressed]")).not.toBeNull();
+    expect(zips.every((z) => z.querySelector("[data-icon=archive]") !== null)).toBe(true);
+    expect(maildir).toHaveAttribute("title", "Maildir folder imported from /Users/emma/Mail/Maildir");
+    expect(gzip).toHaveAttribute("title", "Extracted from the compressed file /Users/emma/Archives/Old mail.mbox.gz");
+    expect(zips[0]).toHaveAttribute("title", `Extracted from Takeout/Mail/Inbox.mbox in the zip archive ${TAKEOUT}`);
+    expect(zips.map((z) => z.querySelector(".mb-name")?.textContent)).toEqual(["Takeout: Inbox", "Takeout: Sent"]);
+
+    act(() => {
+      const st = useStore.getState();
+      for (const info of st.mailboxes) if (info.status === "indexing") st.applyMailboxUpdate({ ...info, status: "ready", progress: null });
+    });
+    await waitFor(() => expect(within(maildir).getByText("Imported from a Maildir folder")).toBeInTheDocument());
+    expect(within(gzip).getByText("Extracted from a .gz file")).toBeInTheDocument();
+    expect(within(zips[0] as HTMLElement).getByText("Extracted from a zip archive")).toBeInTheDocument();
+  });
+
+  it("the indexing panel shows the extraction of an archive, which happens in the indexing job", async () => {
+    render(<App />);
+    await screen.findByTestId("sidebar-mailbox");
+    await act(async () => {
+      await useStore.getState().openPaths([TAKEOUT]);
+    });
+    const panel = await screen.findByTestId("indexing-panel");
+    expect(within(panel).getByText("Extracting the compressed file")).toBeInTheDocument();
+    // the mailboxes of one archive are told apart by their tooltip
+    const titles = screen
+      .getAllByTestId("sidebar-mailbox")
+      .filter((m) => m.getAttribute("data-kind") === "archive_zip")
+      .map((m) => m.getAttribute("title"));
+    expect(titles).toEqual([
+      `Extracted from Takeout/Mail/Inbox.mbox in the zip archive ${TAKEOUT}`,
+      `Extracted from Takeout/Mail/Sent.mbox in the zip archive ${TAKEOUT}`,
+    ]);
+  });
+
+  it("one part of a split export: a warning sign in the sidebar and the warning above the list", async () => {
+    render(<App />);
+    await screen.findByTestId("sidebar-mailbox");
+    await act(async () => {
+      await useStore.getState().openPaths(["/Users/emma/Downloads/takeout-20261130T091500Z-001.zip"]);
+    });
+    const text =
+      "This mailbox is part 1 of a Google Takeout export split into several zip files. Open all the zip files together to see every message.";
+    const badge = await screen.findByTestId("mailbox-warning-badge");
+    expect(badge).toHaveAttribute("title", text);
+    // shown in the indexing panel, then above the list
+    expect(within(screen.getByTestId("indexing-panel")).getByTestId("mailbox-warnings")).toHaveTextContent(text);
+    act(() => {
+      const st = useStore.getState();
+      const info = st.mailboxes.find((m) => m.id === st.activeMailboxId);
+      if (info) st.applyMailboxUpdate({ ...info, status: "ready", progress: null });
+    });
+    await waitFor(() => expect(screen.queryByTestId("indexing-panel")).toBeNull());
+    expect(await screen.findByTestId("mailbox-warnings")).toHaveTextContent(text);
+    act(() => setLang("fr"));
+    act(() => useStore.setState({ lang: "fr" }));
+    await waitFor(() => expect(screen.getByTestId("mailbox-warnings")).toHaveTextContent(/^Cette boîte mail est la partie 1/));
+  });
+
+  it("Welcome: a recent zip archive is listed again and every entry reopens", async () => {
+    resetMock({ empty: true });
+    useStore.setState({ recentPaths: [TAKEOUT] });
+    const list = vi.spyOn(mockApi, "listArchive");
+    render(<App />);
+    fireEvent.click(await screen.findByTestId("recent-file"));
+    await waitFor(() => expect(screen.getAllByTestId("sidebar-mailbox")).toHaveLength(2));
+    expect(list).toHaveBeenCalledWith(TAKEOUT);
   });
 });

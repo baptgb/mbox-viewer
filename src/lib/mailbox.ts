@@ -1,5 +1,6 @@
-import type { MailboxInfo, StatusReason } from "../api/types";
+import type { MailboxInfo, MailboxKind, StatusReason } from "../api/types";
 import { t, tn } from "../i18n";
+import { warningMessage } from "./errors";
 
 type WithReason = Pick<MailboxInfo, "status" | "status_reason" | "status_message">;
 
@@ -37,4 +38,47 @@ export function needsAutoRebuild(m: WithReason): boolean {
  */
 export function mailboxLabel(m: Pick<MailboxInfo, "name" | "selected_files">): string {
   return m.selected_files != null ? tn("sidebar.selection", m.selected_files, { name: m.name }) : m.name;
+}
+
+/** Kinds whose messages were imported or extracted from another source, named under the counters. */
+type SourceTextKind = "folder" | "maildir" | "archive_zip" | "gzip";
+const SOURCE_TEXT_KINDS: ReadonlySet<MailboxKind> = new Set<SourceTextKind>(["folder", "maildir", "archive_zip", "gzip"]);
+
+function hasSourceText(kind: MailboxKind): kind is SourceTextKind {
+  return SOURCE_TEXT_KINDS.has(kind);
+}
+
+/**
+ * Tooltip of a mailbox: the path of an mbox file, or where its messages were imported or
+ * extracted from, naming the kind of the source (v0.8: Maildir folder, zip archive, .gz file). An
+ * archive mailbox names its entry, or the number of parts of a joined split export, so that the
+ * mailboxes of one archive are told apart.
+ */
+export function sourceTitle(m: Pick<MailboxInfo, "kind" | "path"> & Partial<Pick<MailboxInfo, "archive_parts">>): string {
+  const parts = m.archive_parts ?? [];
+  const first = parts[0];
+  switch (m.kind) {
+    case "mbox":
+      return m.path;
+    case "archive_zip":
+      if (!first) return t("sidebar.kindTitle.archive_zip", { path: m.path });
+      return parts.length > 1
+        ? t("sidebar.kindTitle.archiveJoined", { count: parts.length, entry: first.entry, path: first.path })
+        : t("sidebar.kindTitle.archiveEntry", { entry: first.entry, path: first.path });
+    case "maildir":
+    case "gzip":
+      return t(`sidebar.kindTitle.${m.kind}`, { path: m.path });
+    default:
+      return t("sidebar.importedFrom", { path: m.path });
+  }
+}
+
+/** Line under the counters of a ready mailbox naming its source kind; null for an mbox file or a message. */
+export function sourceText(kind: MailboxKind): string | null {
+  return hasSourceText(kind) ? t(`sidebar.source.${kind}`) : null;
+}
+
+/** Translated warnings about the source of a mailbox (`MailboxInfo.warnings`, v0.8). */
+export function mailboxWarnings(m: Pick<MailboxInfo, "warnings">): string[] {
+  return m.warnings.map(warningMessage);
 }

@@ -1,10 +1,11 @@
 ---
 title: Export from Thunderbird
-description: Find the mbox file of a Thunderbird folder in your profile, copy it, add the .mbox extension and open the copy in Mbox Viewer.
+description: Copy a Thunderbird folder file and add .mbox, export it with ImportExportTools NG, or open a maildir folder directly in Mbox Viewer.
 section: getting-started
 order: 5
-updated: 2026-12-02
+updated: 2026-12-03
 related:
+  - getting-started/choose-your-export-path
   - getting-started/open-your-first-mbox
   - getting-started/open-eml-files-and-folders
   - getting-started/export-from-apple-mail
@@ -14,7 +15,7 @@ faq:
     a: >-
       Yes, unless you changed the storage format of the account. Each Thunderbird folder is one mbox file without an extension in your
       profile, such as `Inbox` or `Sent`. An account set to the "File per message (maildir)" storage
-      has no such file.
+      has a directory per folder instead, which Mbox Viewer opens as a Maildir folder.
   - q: Why do I have to add the .mbox extension?
     a: >-
       Mbox Viewer opens only files whose name ends in `.mbox` or `.mbx`. Thunderbird names its files
@@ -52,13 +53,19 @@ faq:
       mailbox.
   - q: Do I need an add-on to export from Thunderbird?
     a: >-
-      No. Copying the folder file is enough. The ImportExportTools NG add-on can also export a
-      folder as an mbox file if you prefer a menu command.
+      No. Copying the folder file is enough. The ImportExportTools NG add-on exports a folder as an
+      mbox file from the folder menu if you prefer a menu command.
+  - q: Can Mbox Viewer open a Thunderbird account that uses maildir storage?
+    a: >-
+      Yes. Each folder of such an account is a directory with `cur` and `tmp` subfolders. Copy the
+      directory out of the profile and open it in Mbox Viewer, which reads it as a Maildir folder.
 ---
 
 Thunderbird already stores each mail folder as an mbox file in your profile. Quit Thunderbird,
 find the folder file in the profile, copy it elsewhere, add `.mbox` to the name of the copy, and
-open the copy in Mbox Viewer. The `.msf` file next to it is not needed.
+open the copy in Mbox Viewer. The `.msf` file next to it is not needed. A Thunderbird account that
+stores its folders as Maildir opens as a folder in Mbox Viewer 0.8.0 or later, and this guide
+describes version {{version}}.
 
 ## Where is the Thunderbird profile?
 
@@ -131,17 +138,42 @@ messages are selected, it saves one `.eml` file per message into the folder you 
 3. Drop that folder onto the Mbox Viewer window.
 
 Mbox Viewer imports every `.eml` file of the folder into one mailbox named after the folder. The
-details of the import are in [Open .eml files and folders](/docs/getting-started/open-eml-files-and-folders).
+details of the import are in [Open .eml files, folders and Maildir](/docs/getting-started/open-eml-files-and-folders).
+
+## How do I export a folder with ImportExportTools NG?
+
+The [ImportExportTools NG](https://github.com/thunderbird/import-export-tools-ng) add-on exports a
+folder without a trip through the profile. It also works for IMAP accounts once Thunderbird has
+downloaded the messages.
+
+1. Install the add-on from the Thunderbird add-ons manager.
+2. Right-click the folder in the folder pane and open **ImportExportTools NG**.
+3. Choose **Folder Export (mbox)** and **As mbox File**. **Structured With Subfolders** exports
+   the subfolders too, and **Single Zipped mbox File** writes a zip.
+4. Pick a destination folder.
+5. Open the exported file in Mbox Viewer. If its name has no extension, add `.mbox` first. A zip
+   written by the add-on opens directly when the mbox file inside it ends in `.mbox`.
+
+The same submenu offers **Export All Messages In Folder** and **EML Message Format**, which write
+one `.eml` file per message. Mbox Viewer opens the folder that holds them.
 
 ## What if the account uses maildir?
 
-A Thunderbird account can store each message in its own file ("File per message (maildir)"). Such
-a profile has a directory per folder instead of an mbox file. Mbox Viewer imports a folder only for
-its files whose name ends in `.eml` or `.emlx`, and skips every other file.
+A Thunderbird account can store each message in its own file ("File per message (maildir)"). The
+choice is the **Message Store Type** of the account, described in Mozilla's
+[Configuration Options for Accounts](https://support.mozilla.org/kb/configuration-options-accounts).
+Such an account has a directory per folder
+instead of an mbox file. Each directory holds a `cur` subfolder with one file per message, and a
+`tmp` subfolder. Mbox Viewer opens these directories as Maildir folders:
 
-- If the message files of the maildir folder end in `.eml`, copy the folder out of the profile and
-  drop the copy onto Mbox Viewer.
-- Otherwise, export the folder with the ImportExportTools NG add-on. It writes a regular mbox file,
-  or one `.eml` file per message into a folder that Mbox Viewer can import.
+1. Quit Thunderbird.
+2. Copy the directory of the folder, such as `Inbox`, to a place outside the profile like Documents.
+3. Drop the copy onto the Mbox Viewer window, or choose **File › Open Folder…**.
 
-You can also move the messages into a Local Folders folder that uses the default mbox storage.
+Mbox Viewer imports every file of `cur` and `new` into one mailbox named after the directory. The
+subfolders of a Thunderbird folder sit next to it in a `.sbd` directory, such as `Inbox.sbd`, so
+open each of them on its own. The rules of a Maildir import are in
+[Open .eml files, folders and Maildir](/docs/getting-started/open-eml-files-and-folders).
+
+You can also export a maildir folder with ImportExportTools NG, which writes a regular mbox file as
+for any other folder.

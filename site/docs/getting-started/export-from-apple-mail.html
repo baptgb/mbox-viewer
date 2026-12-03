@@ -38,8 +38,8 @@
   "headline": "Export from Apple Mail",
   "description": "Export a mailbox from Apple Mail and open its mbox file in Mbox Viewer, or open the .emlx files that Mail keeps for each message directly.",
   "inLanguage": "en",
-  "datePublished": "2026-12-02",
-  "dateModified": "2026-12-02",
+  "datePublished": "2026-12-03",
+  "dateModified": "2026-12-03",
   "url": "https://baptgb.github.io/mbox-viewer/docs/getting-started/export-from-apple-mail.html",
   "mainEntityOfPage": "https://baptgb.github.io/mbox-viewer/docs/getting-started/export-from-apple-mail.html",
   "image": "https://baptgb.github.io/mbox-viewer/screenshots/main.png",
@@ -172,6 +172,14 @@
     },
     {
       "@type": "Question",
+      "name": "Can I compress the exported file before I open it?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Yes. A copy compressed with gzip opens directly when its name ends in .mbox.gz. Mbox Viewer decompresses it into its data folder, so the disk still needs room for the full size."
+      }
+    },
+    {
+      "@type": "Question",
       "name": "Why does macOS ask for permission when an AI agent reads the file?",
       "acceptedAnswer": {
         "@type": "Answer",
@@ -218,10 +226,18 @@
         <li><a href="../../docs/getting-started/install-windows.html">Install Mbox Viewer on Windows</a></li>
         <li><a href="../../docs/getting-started/install-linux.html">Install Mbox Viewer on Linux</a></li>
         <li><a href="../../docs/getting-started/open-your-first-mbox.html">Open your first mbox</a></li>
+        <li><a href="../../docs/getting-started/choose-your-export-path.html">Choose your export path</a></li>
         <li><a href="../../docs/getting-started/export-from-gmail.html">Export your mail from Gmail with Takeout</a></li>
         <li><a href="../../docs/getting-started/export-from-thunderbird.html">Export from Thunderbird</a></li>
         <li><a href="../../docs/getting-started/export-from-apple-mail.html" aria-current="page">Export from Apple Mail</a></li>
-        <li><a href="../../docs/getting-started/open-eml-files-and-folders.html">Open .eml files and folders</a></li>
+        <li><a href="../../docs/getting-started/export-from-outlook.html">Export from Outlook for Windows and Mac</a></li>
+        <li><a href="../../docs/getting-started/export-from-outlook-com.html">Export from Outlook.com</a></li>
+        <li><a href="../../docs/getting-started/export-from-icloud-mail.html">Export from iCloud Mail</a></li>
+        <li><a href="../../docs/getting-started/export-from-proton-mail.html">Export from Proton Mail</a></li>
+        <li><a href="../../docs/getting-started/export-from-fastmail.html">Export from Fastmail</a></li>
+        <li><a href="../../docs/getting-started/export-from-yahoo-mail.html">Export from Yahoo Mail</a></li>
+        <li><a href="../../docs/getting-started/export-from-exchange-or-zimbra.html">Export from Microsoft 365, Exchange or Zimbra</a></li>
+        <li><a href="../../docs/getting-started/open-eml-files-and-folders.html">Open .eml files, folders and Maildir</a></li>
         <li><a href="../../docs/getting-started/where-your-data-lives.html">Where your data lives</a></li>
       </ul>
     </div>
@@ -304,7 +320,7 @@
       <h1>Export from Apple Mail</h1>
       <nav class="doc-toc" aria-labelledby="toc-title">
         <p class="doc-toc-title" id="toc-title">On this page</p>
-        <ol><li><a href="#how-do-i-export-the-mailbox-from-mail">How do I export the mailbox from Mail?</a></li><li><a href="#how-do-i-take-the-mbox-file-out">How do I take the mbox file out?</a></li><li><a href="#what-does-mbox-viewer-show-from-an-apple-mail-export">What does Mbox Viewer show from an Apple Mail export?</a></li><li><a href="#where-should-i-keep-the-exported-file">Where should I keep the exported file?</a></li><li><a href="#can-i-open-the-emlx-files-of-mail-directly">Can I open the .emlx files of Mail directly?</a></li><li><a href="#faq">Frequently asked questions</a></li><li><a href="#related">Related pages</a></li></ol>
+        <ol><li><a href="#how-do-i-export-the-mailbox-from-mail">How do I export the mailbox from Mail?</a></li><li><a href="#how-do-i-take-the-mbox-file-out">How do I take the mbox file out?</a></li><li><a href="#what-does-mbox-viewer-show-from-an-apple-mail-export">What does Mbox Viewer show from an Apple Mail export?</a></li><li><a href="#where-should-i-keep-the-exported-file">Where should I keep the exported file?</a></li><li><a href="#can-i-keep-the-export-compressed">Can I keep the export compressed?</a></li><li><a href="#can-i-open-the-emlx-files-of-mail-directly">Can I open the .emlx files of Mail directly?</a></li><li><a href="#faq">Frequently asked questions</a></li><li><a href="#related">Related pages</a></li></ol>
       </nav>
       <div class="doc-content">
 <p>Apple Mail exports a mailbox as a folder named <code>Name.mbox</code> that contains a file named <code>mbox</code>.
@@ -320,7 +336,10 @@ command.</li>
 <li>Choose a destination folder, for example Desktop, and confirm.</li>
 </ol>
 <p>Mail creates a folder named <code>Work.mbox</code> in the destination. The messages are in the file named
-<code>mbox</code> inside it.</p>
+<code>mbox</code> inside it. Apple describes the export in
+<a href="https://support.apple.com/guide/mail/import-or-export-mailboxes-mlhlp1030/mac">Import or export mailboxes in Mail on Mac</a>.
+When you export a mailbox again, Mail does not overwrite the earlier package. It adds a number to
+the name of the new one, which gives a name like <code>Work 3.mbox</code>.</p>
 <h2 id="how-do-i-take-the-mbox-file-out">How do I take the mbox file out?</h2>
 <p>Dropping the exported <code>Work.mbox</code> folder onto the Mbox Viewer window opens the <code>mbox</code> file inside
 it, and the mailbox is named Work. Take the file out when you want to keep a copy of it in another
@@ -382,6 +401,14 @@ tags and folders.</p>
 <p>If you plan to let an AI agent read the mailbox, avoid <code>~/Documents</code>, <code>~/Desktop</code> and
 <code>~/Downloads</code>, or allow the client in <strong>System Settings › Privacy &amp; Security › Files and
 Folders</strong> when macOS asks. The rest of the setup is in <a href="../../docs/mcp/claude-desktop.html">Set up Claude Desktop</a>.</p>
+<h2 id="can-i-keep-the-export-compressed">Can I keep the export compressed?</h2>
+<p>Yes. A copy of the <code>mbox</code> file compressed with gzip opens directly when its name ends in
+<code>.mbox.gz</code> or <code>.mbx.gz</code>. This Terminal command compresses the copy and keeps the original:</p>
+<pre tabindex="0"><code class="language-sh">gzip -k ~/Documents/Work.mbox
+</code></pre>
+<p>Open <code>Work.mbox.gz</code> in Mbox Viewer. The app decompresses it into its <code>imports</code> folder before it
+indexes it, so the disk of the app data folder needs room for the uncompressed size. The mailbox
+shows <strong>File changed</strong> when the compressed file changes, as it does for an mbox file.</p>
 <h2 id="can-i-open-the-emlx-files-of-mail-directly">Can I open the .emlx files of Mail directly?</h2>
 <p>Yes. Apple Mail stores each message as an <code>.emlx</code> file in <code>~/Library/Mail/</code>, inside a folder whose
 name starts with <code>V</code> and a number that depends on the macOS version. Each mailbox is a folder
@@ -394,7 +421,7 @@ inside. Mbox Viewer opens these files without an export:</p>
 </ol>
 <p>Mbox Viewer imports every <code>.emlx</code> file of the copy, subfolders included, into an mbox file of its
 own, then indexes it. A single <code>.emlx</code> file opens the same way. The rules of the import are in
-<a href="../../docs/getting-started/open-eml-files-and-folders.html">Open .eml files and folders</a>.</p>
+<a href="../../docs/getting-started/open-eml-files-and-folders.html">Open .eml files, folders and Maildir</a>.</p>
 <aside class="doc-callout doc-callout-note" role="note">
 <p><strong>Note:</strong> Work on a copy. macOS protects <code>~/Library/Mail</code>, so the app may not be allowed to read it,
 and Mail changes its files all the time, which would mark the mailbox <strong>File changed</strong> again and
@@ -445,6 +472,10 @@ Mail stored apart.</p>
         <div class="faq-answer"><p>Yes. Mbox Viewer opens a single <code>.emlx</code> file, and it imports every <code>.emlx</code> file of a folder you drop onto its window. Copy the mailbox folder out of <code>~/Library/Mail</code> first, because macOS protects that folder and Mail keeps changing it.</p></div>
       </details>
       <details>
+        <summary>Can I compress the exported file before I open it?</summary>
+        <div class="faq-answer"><p>Yes. A copy compressed with gzip opens directly when its name ends in <code>.mbox.gz</code>. Mbox Viewer decompresses it into its data folder, so the disk still needs room for the full size.</p></div>
+      </details>
+      <details>
         <summary>Why does macOS ask for permission when an AI agent reads the file?</summary>
         <div class="faq-answer"><p>macOS protects the Documents, Desktop and Downloads folders. When an MCP client reads a mailbox stored there, macOS asks on behalf of that client, such as Claude, and not on behalf of Mbox Viewer.</p></div>
       </details>
@@ -453,14 +484,16 @@ Mail stored apart.</p>
     <section class="doc-related" aria-labelledby="related">
       <h2 id="related">Related pages</h2>
       <ul>
-        <li><a href="../../docs/getting-started/open-your-first-mbox.html">Open your first mbox</a><span>Open an .mbox file in Mbox Viewer, follow the one-time indexing, and learn what the sidebar shows when the mailbox is ready to search.</span></li>
-        <li><a href="../../docs/getting-started/open-eml-files-and-folders.html">Open .eml files and folders</a><span>Open a single .eml or Apple Mail .emlx file, or a whole folder of them. Mbox Viewer imports the messages into an mbox copy and indexes it.</span></li>
-        <li><a href="../../docs/getting-started/export-from-gmail.html">Export your mail from Gmail with Takeout</a><span>Export your Gmail mail as an mbox file with Google Takeout, then open it in Mbox Viewer with its labels, read status, stars and threads.</span></li>
+        <li><a href="../../docs/getting-started/choose-your-export-path.html">Choose your export path</a><span>One table lists, for each mail client and service, the export route to take, the files you get and how Mbox Viewer opens them.</span></li>
+        <li><a href="../../docs/getting-started/export-from-icloud-mail.html">Export from iCloud Mail</a><span>Export iCloud Mail with Apple Mail on a Mac or with Thunderbird over IMAP, then open the mbox files in Mbox Viewer on macOS, Windows or Linux.</span></li>
+        <li><a href="../../docs/getting-started/open-your-first-mbox.html">Open your first mbox</a><span>Open an .mbox, .mbox.gz or Takeout .zip file in Mbox Viewer, follow the one-time indexing and see what the sidebar shows once it is ready.</span></li>
+        <li><a href="../../docs/getting-started/open-eml-files-and-folders.html">Open .eml files, folders and Maildir</a><span>Open a single .eml or .emlx file, a folder of them or a Maildir folder. Mbox Viewer imports the messages into an mbox copy and indexes it.</span></li>
+        <li><a href="../../docs/getting-started/export-from-gmail.html">Export your mail from Gmail with Takeout</a><span>Export Gmail with Google Takeout and open the .zip directly in Mbox Viewer, split parts included, with labels, read status, stars and threads.</span></li>
         <li><a href="../../docs/getting-started/install-macos.html">Install Mbox Viewer on macOS</a><span>Install Mbox Viewer on macOS 10.15 or later from the .dmg, then clear the Gatekeeper warning on first launch with one Terminal command.</span></li>
       </ul>
     </section>
     <footer class="doc-meta">
-      <p>Last updated: <time datetime="2026-12-02">2 December 2026</time></p>
+      <p>Last updated: <time datetime="2026-12-03">3 December 2026</time></p>
       <p><a href="https://github.com/baptgb/mbox-viewer/blob/main/site-src/docs/en/getting-started/export-from-apple-mail.md">Edit this page on GitHub</a></p>
     </footer>
     </article>
@@ -476,7 +509,7 @@ Mail stored apart.</p>
       <li><a href="https://github.com/baptgb/mbox-viewer/blob/main/LICENSE">MIT license</a></li>
       <li><a href="../../fr/docs/getting-started/export-from-apple-mail.html" hreflang="fr" lang="fr">Version française</a></li>
     </ul>
-    <p>Mbox Viewer <span data-version>0.7.0</span> is free and open source.</p>
+    <p>Mbox Viewer <span data-version>0.8.0</span> is free and open source.</p>
   </div>
 </footer>
 <script src="../../docs/docs.js" defer></script>

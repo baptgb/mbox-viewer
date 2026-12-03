@@ -11,6 +11,22 @@ related:
   - sort-and-classify/multiple-selection
   - getting-started/open-eml-files-and-folders
   - about/command-line
+screenshots:
+  - file: folder-context-menu.png
+    alt: >-
+      Le menu contextuel du dossier dynamique Atlas files est ouvert dans la barre latérale
+      (interface en anglais). Il propose Refresh, Edit query… et Rename en haut, les deux entrées
+      d'export au milieu et Delete… en bas.
+    caption: >-
+      Les deux entrées d'export se trouvent au milieu du menu qu'ouvre un clic droit sur un dossier.
+  - file: export-selection-menu.png
+    alt: >-
+      Deux messages sont sélectionnés dans la liste et leur menu contextuel est ouvert (interface en
+      anglais). Le sous-menu Export selected messages affiche les entrées As .mbox… et As a zip of
+      .eml… à côté du menu.
+    caption: >-
+      L'en-tête de la liste indique le nombre de messages sélectionnés, et le sous-menu les exporte
+      tous dans un seul fichier.
 faq:
   - q: Comment exporter un dossier ?
     a: >-
@@ -84,6 +100,8 @@ exporte les messages de sa dernière actualisation : cliquez d'abord sur **Actua
 voulez les résultats les plus récents. La page
 [Dossiers dynamiques](/docs/sort-and-classify/dynamic-folders) explique les actualisations.
 
+<!-- screenshot: folder-context-menu.png -->
+
 ## Comment exporter des messages sélectionnés ?
 
 1. Sélectionnez les messages dans la liste. La page
@@ -97,6 +115,8 @@ voulez les résultats les plus récents. La page
 La sélection ne contient que les messages chargés dans la liste. Pour exporter tous les résultats
 d'une recherche, enregistrez-la dans un dossier avec **Enregistrer dans un dossier**, puis exportez
 ce dossier.
+
+<!-- screenshot: export-selection-menu.png -->
 
 ## Quel format choisir ?
 
@@ -164,7 +184,7 @@ séparé de l'application. Pour les conserver, sauvegardez le dossier `annotatio
 - Un zip de fichiers `.eml` doit d'abord être décompressé. Cliquez ensuite sur **Ouvrir un dossier
   de fichiers .eml**, ou choisissez **Fichier › Ouvrir un dossier…**, et sélectionnez le dossier
   décompressé. La page
-  [Ouvrir des fichiers .eml et des dossiers](/docs/getting-started/open-eml-files-and-folders)
+  [Ouvrir des fichiers .eml, des dossiers et des Maildir](/docs/getting-started/open-eml-files-and-folders)
   explique l'import.
 
 L'export garde les octets de chaque message, donc un message garde son en-tête Message-ID quand il

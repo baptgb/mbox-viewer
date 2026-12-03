@@ -1,6 +1,6 @@
 # Mbox Viewer documentation (English)
 
-> Mbox Viewer is a free, open source desktop app for macOS, Windows and Linux that opens, searches and sorts mbox files on your computer. It also imports .eml files, Apple Mail .emlx files and folders of them into an mbox copy. Search covers the text of PDF, Office, OpenDocument, RTF, text and HTML attachments, and a facets panel counts the senders, months and labels of a search. Dynamic folders keep a saved search up to date, and a folder or a selection of messages can be exported to one .mbox file or a zip of .eml files. It never modifies your mail files and sends nothing over the Internet. Its local MCP server gives AI agents 18 tools, including attachment text, statistics, similar messages, search across mailboxes and export to .mbox or .eml files.
+> Mbox Viewer is a free, open source desktop app for macOS, Windows and Linux that opens, searches and sorts mbox files on your computer. It also opens Google Takeout .zip archives, split exports included, .mbox.gz files and Maildir folders, and imports .eml files, Apple Mail .emlx files and folders of them into an mbox copy. Search covers the text of PDF, Office, OpenDocument, RTF, text and HTML attachments, and a facets panel counts the senders, months and labels of a search. Dynamic folders keep a saved search up to date, and a folder or a selection of messages can be exported to one .mbox file or a zip of .eml files. It never modifies your mail files and sends nothing over the Internet. Its local MCP server gives AI agents 18 tools, including attachment text, statistics, similar messages, search across mailboxes and export to .mbox or .eml files.
 
 Source: https://baptgb.github.io/mbox-viewer/docs/
 
@@ -510,9 +510,9 @@ Yes. The MCP server works on Linux like on the other systems. Point your client 
 # Open your first mbox
 
 URL: https://baptgb.github.io/mbox-viewer/docs/getting-started/open-your-first-mbox.html
-Last updated: 2026-12-02
+Last updated: 2026-12-03
 
-Open an .mbox file in Mbox Viewer, follow the one-time indexing, and learn what the sidebar shows when the mailbox is ready to search.
+Open an .mbox, .mbox.gz or Takeout .zip file in Mbox Viewer, follow the one-time indexing and see what the sidebar shows once it is ready.
 
 To open an mbox file, click **Open** in the top bar, press `⌘O` on macOS or `Ctrl+O` on Windows,
 or drop the file onto the window. Mbox Viewer reads and indexes the file once. When indexing ends,
@@ -528,13 +528,15 @@ clients can produce one:
 | Gmail | Export with Google Takeout ([guide](https://baptgb.github.io/mbox-viewer/docs/getting-started/export-from-gmail.html)) |
 | Thunderbird | Copy a folder file from the profile ([guide](https://baptgb.github.io/mbox-viewer/docs/getting-started/export-from-thunderbird.html)) |
 | Apple Mail | Use **Mailbox › Export Mailbox…** ([guide](https://baptgb.github.io/mbox-viewer/docs/getting-started/export-from-apple-mail.html)) |
+| Outlook, Outlook.com, iCloud, Proton Mail, Fastmail, Yahoo, Exchange, Zimbra | See [Choose your export path](https://baptgb.github.io/mbox-viewer/docs/getting-started/choose-your-export-path.html) |
 
-The app opens files whose name ends in `.mbox` or `.mbx`. Thunderbird and Apple Mail produce files
-without an extension, so rename the copy before you open it.
+The app opens files whose name ends in `.mbox` or `.mbx`, the same names followed by `.gz`, and
+`.zip` archives. Thunderbird produces files without an extension, so rename the copy before you
+open it.
 
-Single messages saved as `.eml` files, Apple Mail `.emlx` files and whole folders of them open too.
-Mbox Viewer imports them into an mbox copy first, as explained in
-[Open .eml files and folders](https://baptgb.github.io/mbox-viewer/docs/getting-started/open-eml-files-and-folders.html).
+Single messages saved as `.eml` files, Apple Mail `.emlx` files, whole folders of them and Maildir
+folders open too. Mbox Viewer imports them into an mbox copy first, as explained in
+[Open .eml files, folders and Maildir](https://baptgb.github.io/mbox-viewer/docs/getting-started/open-eml-files-and-folders.html).
 
 ## How do I open the file?
 
@@ -542,7 +544,7 @@ Any of these methods works, and the open dialog accepts several files at once:
 
 | Method | What to do |
 |---|---|
-| Welcome screen | Click **Open mbox or eml file(s)**, or drop the file onto the window |
+| Welcome screen | Click **Open mbox, eml, zip or gz files**, or drop the file onto the window |
 | Top bar | Click **Open** |
 | Sidebar | Click **+** next to **Mailboxes** |
 | Menu | Choose **File › Open…** (`⌘O` on macOS, `Ctrl+O` on Windows) |
@@ -555,6 +557,29 @@ files selected or dropped together become one mailbox.
 
 The welcome screen also lists up to 8 files under **Recently opened**. A click on one opens it
 again.
+
+## How do I open a .gz file or a zip archive?
+
+Open it like an mbox file, with **Open**, the menu or a drop onto the window. The open dialog lists
+`.gz` and `.zip` files next to the mbox files.
+
+| What you open | What Mbox Viewer does |
+|---|---|
+| `.mbox.gz` or `.mbx.gz` file, or a `.gz` file with no other extension | Decompresses the file into an mbox copy in its `imports` folder, then indexes the copy |
+| `.zip` archive with one `.mbox`, `.mbx`, `.mbox.gz` or `.mbx.gz` file | Extracts that file into an mbox copy, then indexes it |
+| `.zip` archive with several of them | Opens each of them as its own mailbox, one after the other |
+| Several Takeout zip files selected together | Joins the numbered parts of a split export into one mailbox, as [Export from Gmail](https://baptgb.github.io/mbox-viewer/docs/getting-started/export-from-gmail.html) explains |
+
+Before it writes the copy, Mbox Viewer compares the uncompressed size with the free space of the
+disk that holds its data folder. It refuses to start when the copy and a margin of 5 percent do not
+fit, and the message gives the space needed and the space available. A gzip file records its
+uncompressed size only up to 4 GiB, so the app also checks the free space while it writes. If the
+disk fills, the app stops, deletes the partial copy and shows an error. Damaged data in the middle
+of an entry counts as one error on the mailbox, and the messages read before it stay searchable.
+The same check runs again before a **Reindex**.
+
+The original `.gz` or `.zip` file is only read. The mailbox shows **File changed** when its size or
+modification date changes, and **Reindex** then extracts it again.
 
 ## What happens during indexing?
 
@@ -613,7 +638,10 @@ A mailbox can show one of these statuses in the sidebar:
 | Item | Limit |
 |---|---|
 | Extensions opened directly | `.mbox` and `.mbx` |
+| Compressed files decompressed into an mbox copy | `.mbox.gz`, `.mbx.gz` and `.zip` archives that hold `.mbox` or `.mbox.gz` files |
 | Extensions imported into an mbox copy | `.eml` and `.emlx`, alone or in a folder |
+| Folders imported into an mbox copy | Folders of `.eml` and `.emlx` files, and Maildir folders |
+| Free disk space for a decompressed copy | The uncompressed size plus 5 percent |
 | Mail files in one imported folder | 500,000 |
 | Files associated with the app | `.mbox` |
 | Part of a message that is parsed | First 64 MiB |
@@ -627,7 +655,11 @@ limited by your disk rather than by memory.
 
 ### Which file types can Mbox Viewer open?
 
-Mbox Viewer opens `.mbox` and `.mbx` files directly. It also imports single `.eml` and `.emlx` files and folders of them into an mbox copy. A file with another extension, or none, is refused, so rename an mbox file without an extension before you open it.
+Mbox Viewer opens `.mbox` and `.mbx` files directly. It copies `.mbox.gz` and `.mbx.gz` files, `.zip` archives that hold `.mbox` files, single `.eml` and `.emlx` files, folders of them and Maildir folders into an mbox file of its own. A file with another extension, or none, is refused, so rename an mbox file without an extension before you open it.
+
+### Can I open a compressed mbox file?
+
+Yes. A `.mbox.gz` or `.mbx.gz` file opens directly, and so does a `.zip` archive that holds `.mbox` files. Mbox Viewer checks the free disk space, then decompresses the mail into its data folder.
 
 ### How long does indexing take?
 
@@ -667,17 +699,134 @@ Mbox Viewer parses the first 64 MiB of each message. A larger message shows a no
 
 ---
 
+# Choose your export path
+
+URL: https://baptgb.github.io/mbox-viewer/docs/getting-started/choose-your-export-path.html
+Last updated: 2026-12-03
+
+One table lists, for each mail client and service, the export route to take, the files you get and how Mbox Viewer opens them.
+
+Each mail client exports in its own way, and Mbox Viewer opens the most common results directly.
+Find your client or service in the table below, follow the linked guide, and open the result with
+the **Open** button or by dropping it onto the window. The app never connects to your account, so
+every route ends with a file or a folder on your computer. This page describes Mbox Viewer
+0.8.0. Mbox Viewer 0.8.0 or later opens `.zip` archives, `.mbox.gz` files and Maildir folders
+directly, and an older version refuses them.
+
+## Which route fits my mail client?
+
+| Client or service | Recommended route | What you get | How Mbox Viewer opens it |
+|---|---|---|---|
+| Gmail | Google Takeout with Mail only ([guide](https://baptgb.github.io/mbox-viewer/docs/getting-started/export-from-gmail.html)) | A `.zip` that holds one `.mbox` file, or several parts for a large mailbox | Open the `.zip` directly, and select every part together |
+| Thunderbird | Copy the folder file, or use the ImportExportTools NG add-on ([guide](https://baptgb.github.io/mbox-viewer/docs/getting-started/export-from-thunderbird.html)) | An mbox file without an extension, or a Maildir folder | Add `.mbox` to the copy, or open the Maildir folder |
+| Apple Mail | **Mailbox › Export Mailbox** ([guide](https://baptgb.github.io/mbox-viewer/docs/getting-started/export-from-apple-mail.html)) | A `Name.mbox` package that holds a file named `mbox` | Drop the package onto the window |
+| Outlook for Windows or Mac | The Thunderbird route, or `.eml` files from the new Outlook for Windows ([guide](https://baptgb.github.io/mbox-viewer/docs/getting-started/export-from-outlook.html)) | mbox files from Thunderbird, or `.eml` files | Open the mbox file, or the folder of `.eml` files |
+| Outlook.com | Thunderbird over IMAP, or **Download** in Outlook on the web ([guide](https://baptgb.github.io/mbox-viewer/docs/getting-started/export-from-outlook-com.html)) | mbox files, or `.eml` files | Open the file or the folder |
+| iCloud Mail | Apple Mail on a Mac, or Thunderbird ([guide](https://baptgb.github.io/mbox-viewer/docs/getting-started/export-from-icloud-mail.html)) | A `Name.mbox` package, or mbox files | Drop the package, or open the file |
+| Proton Mail | The Proton Mail Export Tool ([guide](https://baptgb.github.io/mbox-viewer/docs/getting-started/export-from-proton-mail.html)) | A folder of `.eml` and `.json` files | Open the folder |
+| Fastmail | The Fastmail mail export, or Thunderbird ([guide](https://baptgb.github.io/mbox-viewer/docs/getting-started/export-from-fastmail.html)) | A `.zip` per folder, or mbox files | Extract the zip and open the result, or open the mbox file |
+| Yahoo Mail | Thunderbird over IMAP with ImportExportTools NG ([guide](https://baptgb.github.io/mbox-viewer/docs/getting-started/export-from-yahoo-mail.html)) | mbox files | Open the file |
+| Microsoft 365 and Exchange | Outlook `.eml` files, or Thunderbird ([guide](https://baptgb.github.io/mbox-viewer/docs/getting-started/export-from-exchange-or-zimbra.html)) | `.eml` files, or mbox files | Open the folder or the file |
+| Zimbra | **Preferences › Import/Export** in the web client ([guide](https://baptgb.github.io/mbox-viewer/docs/getting-started/export-from-exchange-or-zimbra.html)) | A `.tgz` archive of `.eml` files | Extract the archive and open the folder |
+| A mail server or a sync tool | Copy the Maildir folder ([guide](https://baptgb.github.io/mbox-viewer/docs/getting-started/open-eml-files-and-folders.html)) | A folder with `cur` and `new` subfolders | Open the folder |
+
+## Which file types does Mbox Viewer accept?
+
+| What you open | What Mbox Viewer does |
+|---|---|
+| `.mbox` or `.mbx` file | Indexes the file where it is, read-only |
+| `.mbox.gz` or `.mbx.gz` file | Decompresses it into an mbox copy, then indexes the copy |
+| `.zip` archive | Lists the `.mbox` and `.mbox.gz` files inside, copies each of them into its own mailbox, then indexes the copies |
+| `.eml` or `.emlx` file, or several `.eml` files | Imports the messages into an mbox copy |
+| Folder of `.eml` or `.emlx` files | Imports every mail file of the folder and its subfolders |
+| Maildir folder, with `cur` or `new` inside | Imports every message and turns each subfolder into a label |
+| Apple Mail `Name.mbox` package | Opens the `mbox` file inside |
+
+The details of each import are in [Open your first mbox](https://baptgb.github.io/mbox-viewer/docs/getting-started/open-your-first-mbox.html)
+and [Open .eml files, folders and Maildir](https://baptgb.github.io/mbox-viewer/docs/getting-started/open-eml-files-and-folders.html).
+
+## Why does the Thunderbird route come back so often?
+
+Many services have no export button that writes standard files. Thunderbird fills that gap. It is a
+free mail client for macOS, Windows and Linux that connects to most services over IMAP and stores
+each folder as an mbox file. The route has three steps:
+
+1. Add the account to Thunderbird and let it download the folders you want.
+2. Export each folder with the ImportExportTools NG add-on, or copy the folder file out of the
+   Thunderbird profile.
+3. Open the mbox file in Mbox Viewer.
+
+[Export from Thunderbird](https://baptgb.github.io/mbox-viewer/docs/getting-started/export-from-thunderbird.html) gives each step. Once
+the export is done, you can remove the account from Thunderbird.
+
+## Which formats stay out of reach?
+
+Mbox Viewer reads standard message files only. It does not open these formats:
+
+| Format | Produced by | What to do instead |
+|---|---|---|
+| `.pst` and `.ost` | Outlook for Windows | Use the Thunderbird route, or save the messages as `.eml` files |
+| `.olm` | Outlook for Mac | Use the Thunderbird route |
+| `.msg` | Classic Outlook for Windows | Use the Thunderbird route, or download the message as `.eml` from Outlook on the web |
+| `.tgz` and `.tar.gz` | Takeout, Zimbra | Extract the archive, then open the `.mbox` file or the folder |
+
+> Note: Mail services change their menus from time to time. Each guide links the help page of the
+> vendor, which has the current menu path.
+
+## Frequently asked questions
+
+### Which formats does Mbox Viewer open?
+
+Mbox Viewer opens `.mbox` and `.mbx` files, `.mbox.gz` and `.mbx.gz` files, `.zip` archives that hold `.mbox` files, single `.eml` and `.emlx` files, folders of them and Maildir folders. Every source other than a plain mbox file is first copied into an mbox file that the app owns. Opening a `.zip` archive, a `.mbox.gz` file or a Maildir folder needs Mbox Viewer 0.8.0 or later.
+
+### Which export route keeps the most information?
+
+Google Takeout keeps the most, because it writes the Gmail labels, the read state and the conversations into the messages. The other routes keep the messages and their attachments. Their folders are lost unless the files come from a Maildir, whose subfolders become labels, and their flags are lost in every case.
+
+### Does Mbox Viewer read Outlook .pst, .ost, .olm or .msg files?
+
+No. These are Outlook formats, and the app reads only standard message files. Save the messages as `.eml` files or go through Thunderbird, as the Outlook guides explain.
+
+### Why does almost every guide mention Thunderbird?
+
+Thunderbird is free, runs on macOS, Windows and Linux, and connects to most mail services over IMAP. It stores each folder as an mbox file, so it turns any IMAP account into files that Mbox Viewer opens.
+
+### Can Mbox Viewer connect to my mail account directly?
+
+No. The app never connects to a mail server. It works only on files that you exported to your computer, which is why every route on this page ends with a file or a folder.
+
+### Do I need to extract a Google Takeout zip?
+
+No. Mbox Viewer opens the `.zip` file directly and extracts the mbox file it holds into its own data folder. A `.tgz` archive from Takeout has to be extracted first.
+
+### Can I open exports from several services together?
+
+Yes. Each export becomes its own mailbox in the sidebar. You can search all the shared mailboxes at once through the MCP server, and you search each mailbox on its own in the app.
+
+### Does an export from these services contain my deleted messages?
+
+It depends on the service. Takeout includes the trash and spam when you export all mail. An IMAP copy through Thunderbird contains the folders you download, including the trash folder if you download it.
+
+### Where do the copies that Mbox Viewer makes go?
+
+They go to the `imports` folder of the app data folder, where each mailbox gets one `.mbox` file. Your original files stay where they are. **Remove from list** deletes the copy and the index.
+
+---
+
 # Export your mail from Gmail with Takeout
 
 URL: https://baptgb.github.io/mbox-viewer/docs/getting-started/export-from-gmail.html
-Last updated: 2026-12-02
+Last updated: 2026-12-03
 
-Export your Gmail mail as an mbox file with Google Takeout, then open it in Mbox Viewer with its labels, read status, stars and threads.
+Export Gmail with Google Takeout and open the .zip directly in Mbox Viewer, split parts included, with labels, read status, stars and threads.
 
-Google Takeout exports your Gmail mail as a single `.mbox` file. Go to
+Google Takeout exports your Gmail mail as an `.mbox` file inside a `.zip` archive. Go to
 [takeout.google.com](https://takeout.google.com), select only **Mail**, create the export and
-download the archive when Google emails you the link. Extract the archive and open the `.mbox`
-file in Mbox Viewer. The labels, the read state, the stars and the conversations come with it.
+download the archive when Google emails you the link. Open the `.zip` file in Mbox Viewer as it is.
+You do not need to extract it. The labels, the read state, the stars and the conversations come with it.
+When Google splits a large export into several zip files, open them all together. Opening the
+`.zip` file directly needs Mbox Viewer 0.8.0 or later, and this guide describes version
+0.8.0.
 
 ## How do I create the export?
 
@@ -688,28 +837,68 @@ file in Mbox Viewer. The labels, the read state, the stars and the conversations
 4. Click **Next step**.
 5. Choose the delivery method, for example a download link sent by email, and choose to export
    once.
-6. Pick the file type (`.zip` or `.tgz`) and the largest file size offered, so that the mail fits
-   in one archive.
+6. Pick **Zip files** as the file type, so that Mbox Viewer can open the archive directly. Pick the
+   largest archive size offered, so that the mail is less likely to be split.
 7. Click **Create export**.
 
 Google prepares the archive in the background. A large mailbox can take hours or days. Google
-sends an email when the archive is ready, and the download is available for a limited time.
+sends an email when the archive is ready. Google's help page
+[How to download your Google data](https://support.google.com/accounts/answer/3024190) says that the
+archive expires in about 7 days and can be downloaded 5 times.
 
 > Note: Takeout is a Google service, and Google can rename its buttons. The steps above match the
-> Takeout page at the time of writing.
+> Takeout page at the time of writing, and Google's help page has the current labels.
 
-## Where is the mbox file in the archive?
+## How do I open the Takeout zip?
 
-Extract the archive. The mail is in the `Takeout/Mail/` folder. The file has a name such as `All mail Including Spam and Trash.mbox`. The exact name depends on the language of your Google
-account.
+Open the `.zip` file like an mbox file. Click **Open**, press `⌘O` on macOS or `Ctrl+O` on
+Windows, or drop the file onto the window. Mbox Viewer then works in this order:
 
-Mbox Viewer names the mailbox after the file and drops the extension. Rename the file before you
-open it if you prefer a shorter name such as `Gmail 2026.mbox`. Then open it as described in
-[Open your first mbox](https://baptgb.github.io/mbox-viewer/docs/getting-started/open-your-first-mbox.html).
+1. It lists the `.mbox`, `.mbx`, `.mbox.gz` and `.mbx.gz` files in the archive, wherever they are.
+   Takeout puts them in `Takeout/Mail/`. The other files of the archive are ignored.
+2. When the archive holds several mbox files, it opens them one after the other, each as its own
+   mailbox.
+3. It checks that the disk of its data folder has room for the uncompressed file plus 5 percent.
+4. It extracts the file as a stream into its own `imports` folder, so the archive is never loaded
+   into memory.
+5. It indexes the copy like any mbox file.
 
-> Warning: The export holds your whole mailbox in clear text. Keep the archive and the extracted
-> file in a place that is not synced to a shared folder, and delete the `.zip` or `.tgz` once
-> you have extracted it if you no longer need it.
+The mailbox takes the name of the mbox file without its extension. For an account in English, that
+name is `All mail Including Spam and Trash`. When the archive holds several mbox files, the name of
+the zip comes first and gives a name like
+`takeout-20261203T101500Z-001: All mail Including Spam and Trash`. The exact
+file names depend on the language of your Google account.
+
+If you chose `.tgz` in Takeout, extract the archive first and open the `.mbox` file from the
+`Takeout/Mail/` folder. Mbox Viewer reads `.zip` archives but cannot read `.tgz` ones.
+
+> Warning: The export holds your whole mailbox in clear text. Keep the archive in a place that is
+> not synced to a shared folder. The copy that Mbox Viewer extracts sits in the
+> [app data folder](https://baptgb.github.io/mbox-viewer/docs/getting-started/where-your-data-lives.html).
+
+## What if Google split the export into several zip files?
+
+Google's help page says that archives larger than the size limit you chose are split into multiple
+files. The page does not describe the file names. In the exports seen so far, the zip files are
+named like `takeout-20261203T101500Z-001.zip` and `takeout-20261203T101500Z-002.zip`, and the
+mailbox inside them is split to match into `All mail Including Spam and Trash-001.mbox`,
+`All mail Including Spam and Trash-002.mbox` and so on.
+
+1. Download every part into the same folder.
+2. In Mbox Viewer, click **Open** and select all the zip files at once, or drop them onto the window
+   together.
+
+Mbox Viewer finds the mbox parts that share a base name with a `-001`, `-002` suffix and joins them
+in the order of their number into one mailbox. The mailbox gets the base name, which is
+`All mail Including Spam and Trash` for an account in English, and its tooltip gives the number of
+parts. The disk space check covers all the parts together. The suffix must have exactly three
+digits and the zip file must come from Takeout, so a mailbox named after a year, such as
+`Archive-2019`, is never taken for a part. A single zip file that holds several parts, such as
+parts you zipped again together, is joined the same way.
+
+A part opened alone is imported alone. Its mailbox shows a warning with the number of the part,
+which tells you to open every part together. Remove that mailbox from the list, then open all the
+zip files at once.
 
 ## What does Mbox Viewer read from a Gmail export?
 
@@ -740,15 +929,41 @@ results, save them in one of your [virtual folders](https://baptgb.github.io/mbo
 
 ## What if I export again later?
 
-A new Takeout export is a new file. Open it as a new mailbox, or replace the old file with it at
-the same path and choose **Reindex**. Tags and virtual folders are tied to the Message-ID of each
-message, so they come back on messages that are still in the new export.
+A new Takeout export is a new archive. Open it as a new mailbox, or put it in place of the old
+archive, with the same name and at the same path, and choose **Reindex**. Mbox Viewer then extracts
+the new archive again. Tags and virtual folders are tied to the Message-ID of each message, so they
+come back on the messages that are still in the new export.
+
+## What are the limits of a Takeout zip?
+
+| Item | Limit |
+|---|---|
+| Archive formats opened directly | `.zip`, including zip64 archives over 4 GB |
+| Entries listed in an archive | Files ending in `.mbox`, `.mbx`, `.mbox.gz` or `.mbx.gz` |
+| Free space needed | The uncompressed size of the mbox file, plus 5 percent |
+| Archives that need extracting first | `.tgz` and `.tar.gz` |
+
+An extraction that fails midway, for example when the disk fills, removes the partial copy and
+leaves the archive untouched. Damaged data in the middle of an entry counts as one error on the
+mailbox, and the messages extracted before it stay searchable.
 
 ## Frequently asked questions
 
 ### Does Google Takeout export Gmail as an mbox file?
 
-Yes. Takeout exports the Mail product as one `.mbox` file inside a `.zip` or `.tgz` archive. The file sits in the `Takeout/Mail/` folder of the archive.
+Yes. Takeout exports the Mail product as an `.mbox` file inside a `.zip` or `.tgz` archive. The file sits in the `Takeout/Mail/` folder of the archive.
+
+### Do I have to extract the Takeout zip?
+
+No. Mbox Viewer opens the `.zip` file directly. It finds the `.mbox` files inside, copies each of them into its data folder and indexes the copies. A `.tgz` archive has to be extracted first.
+
+### Google split my export into several zip files. What do I do?
+
+Select every zip file together in the open dialog, or drop them together onto the window. Mbox Viewer joins the mbox parts that share a base name into one mailbox, and it follows the order of their numbers. A part opened alone becomes a mailbox with a warning that asks for the other parts.
+
+### How much disk space does opening the zip need?
+
+It needs about the uncompressed size of the mbox file plus 5 percent on the disk of the app data folder. Mbox Viewer checks the free space before it extracts the file and refuses the import with a message that gives both sizes when it does not fit.
 
 ### Are my Gmail labels kept in the export?
 
@@ -770,10 +985,6 @@ Yes. In Takeout, click **All Mail data included** under Mail and tick only the l
 
 Yes. Takeout exports these states as the labels Unread, Starred and Important. Search `is:unread`, `is:starred` or `is:important` to find them, and `is:read` for messages without the Unread label.
 
-### Can Mbox Viewer open a Gmail export of several gigabytes?
-
-Yes. The app reads the file as a stream and was built for multi-gigabyte Takeout exports. Indexing happens once, and later openings of the same file are instant.
-
 ### Does opening the export change anything in my Gmail account?
 
 No. Mbox Viewer works on the file on your computer and never connects to Gmail. Nothing you do in the app, such as tagging or filing messages, reaches your account.
@@ -791,13 +1002,15 @@ Yes. The `is:` and `in:` operators recognise the English names and the French na
 # Export from Thunderbird
 
 URL: https://baptgb.github.io/mbox-viewer/docs/getting-started/export-from-thunderbird.html
-Last updated: 2026-12-02
+Last updated: 2026-12-03
 
-Find the mbox file of a Thunderbird folder in your profile, copy it, add the .mbox extension and open the copy in Mbox Viewer.
+Copy a Thunderbird folder file and add .mbox, export it with ImportExportTools NG, or open a maildir folder directly in Mbox Viewer.
 
 Thunderbird already stores each mail folder as an mbox file in your profile. Quit Thunderbird,
 find the folder file in the profile, copy it elsewhere, add `.mbox` to the name of the copy, and
-open the copy in Mbox Viewer. The `.msf` file next to it is not needed.
+open the copy in Mbox Viewer. The `.msf` file next to it is not needed. A Thunderbird account that
+stores its folders as Maildir opens as a folder in Mbox Viewer 0.8.0 or later, and this guide
+describes version 0.8.0.
 
 ## Where is the Thunderbird profile?
 
@@ -870,26 +1083,51 @@ messages are selected, it saves one `.eml` file per message into the folder you 
 3. Drop that folder onto the Mbox Viewer window.
 
 Mbox Viewer imports every `.eml` file of the folder into one mailbox named after the folder. The
-details of the import are in [Open .eml files and folders](https://baptgb.github.io/mbox-viewer/docs/getting-started/open-eml-files-and-folders.html).
+details of the import are in [Open .eml files, folders and Maildir](https://baptgb.github.io/mbox-viewer/docs/getting-started/open-eml-files-and-folders.html).
+
+## How do I export a folder with ImportExportTools NG?
+
+The [ImportExportTools NG](https://github.com/thunderbird/import-export-tools-ng) add-on exports a
+folder without a trip through the profile. It also works for IMAP accounts once Thunderbird has
+downloaded the messages.
+
+1. Install the add-on from the Thunderbird add-ons manager.
+2. Right-click the folder in the folder pane and open **ImportExportTools NG**.
+3. Choose **Folder Export (mbox)** and **As mbox File**. **Structured With Subfolders** exports
+   the subfolders too, and **Single Zipped mbox File** writes a zip.
+4. Pick a destination folder.
+5. Open the exported file in Mbox Viewer. If its name has no extension, add `.mbox` first. A zip
+   written by the add-on opens directly when the mbox file inside it ends in `.mbox`.
+
+The same submenu offers **Export All Messages In Folder** and **EML Message Format**, which write
+one `.eml` file per message. Mbox Viewer opens the folder that holds them.
 
 ## What if the account uses maildir?
 
-A Thunderbird account can store each message in its own file ("File per message (maildir)"). Such
-a profile has a directory per folder instead of an mbox file. Mbox Viewer imports a folder only for
-its files whose name ends in `.eml` or `.emlx`, and skips every other file.
+A Thunderbird account can store each message in its own file ("File per message (maildir)"). The
+choice is the **Message Store Type** of the account, described in Mozilla's
+[Configuration Options for Accounts](https://support.mozilla.org/kb/configuration-options-accounts).
+Such an account has a directory per folder
+instead of an mbox file. Each directory holds a `cur` subfolder with one file per message, and a
+`tmp` subfolder. Mbox Viewer opens these directories as Maildir folders:
 
-- If the message files of the maildir folder end in `.eml`, copy the folder out of the profile and
-  drop the copy onto Mbox Viewer.
-- Otherwise, export the folder with the ImportExportTools NG add-on. It writes a regular mbox file,
-  or one `.eml` file per message into a folder that Mbox Viewer can import.
+1. Quit Thunderbird.
+2. Copy the directory of the folder, such as `Inbox`, to a place outside the profile like Documents.
+3. Drop the copy onto the Mbox Viewer window, or choose **File › Open Folder…**.
 
-You can also move the messages into a Local Folders folder that uses the default mbox storage.
+Mbox Viewer imports every file of `cur` and `new` into one mailbox named after the directory. The
+subfolders of a Thunderbird folder sit next to it in a `.sbd` directory, such as `Inbox.sbd`, so
+open each of them on its own. The rules of a Maildir import are in
+[Open .eml files, folders and Maildir](https://baptgb.github.io/mbox-viewer/docs/getting-started/open-eml-files-and-folders.html).
+
+You can also export a maildir folder with ImportExportTools NG, which writes a regular mbox file as
+for any other folder.
 
 ## Frequently asked questions
 
 ### Does Thunderbird store mail in mbox format?
 
-Yes, unless you changed the storage format of the account. Each Thunderbird folder is one mbox file without an extension in your profile, such as `Inbox` or `Sent`. An account set to the "File per message (maildir)" storage has no such file.
+Yes, unless you changed the storage format of the account. Each Thunderbird folder is one mbox file without an extension in your profile, such as `Inbox` or `Sent`. An account set to the "File per message (maildir)" storage has a directory per folder instead, which Mbox Viewer opens as a Maildir folder.
 
 ### Why do I have to add the .mbox extension?
 
@@ -925,14 +1163,18 @@ Yes. Select the messages in Thunderbird, choose **File › Save As › File** an
 
 ### Do I need an add-on to export from Thunderbird?
 
-No. Copying the folder file is enough. The ImportExportTools NG add-on can also export a folder as an mbox file if you prefer a menu command.
+No. Copying the folder file is enough. The ImportExportTools NG add-on exports a folder as an mbox file from the folder menu if you prefer a menu command.
+
+### Can Mbox Viewer open a Thunderbird account that uses maildir storage?
+
+Yes. Each folder of such an account is a directory with `cur` and `tmp` subfolders. Copy the directory out of the profile and open it in Mbox Viewer, which reads it as a Maildir folder.
 
 ---
 
 # Export from Apple Mail
 
 URL: https://baptgb.github.io/mbox-viewer/docs/getting-started/export-from-apple-mail.html
-Last updated: 2026-12-02
+Last updated: 2026-12-03
 
 Export a mailbox from Apple Mail and open its mbox file in Mbox Viewer, or open the .emlx files that Mail keeps for each message directly.
 
@@ -950,7 +1192,10 @@ and open the `.emlx` files that Mail keeps for each message, as shown at the end
 3. Choose a destination folder, for example Desktop, and confirm.
 
 Mail creates a folder named `Work.mbox` in the destination. The messages are in the file named
-`mbox` inside it.
+`mbox` inside it. Apple describes the export in
+[Import or export mailboxes in Mail on Mac](https://support.apple.com/guide/mail/import-or-export-mailboxes-mlhlp1030/mac).
+When you export a mailbox again, Mail does not overwrite the earlier package. It adds a number to
+the name of the new one, which gives a name like `Work 3.mbox`.
 
 ## How do I take the mbox file out?
 
@@ -999,6 +1244,19 @@ If you plan to let an AI agent read the mailbox, avoid `~/Documents`, `~/Desktop
 `~/Downloads`, or allow the client in **System Settings › Privacy & Security › Files and
 Folders** when macOS asks. The rest of the setup is in [Set up Claude Desktop](https://baptgb.github.io/mbox-viewer/docs/mcp/claude-desktop.html).
 
+## Can I keep the export compressed?
+
+Yes. A copy of the `mbox` file compressed with gzip opens directly when its name ends in
+`.mbox.gz` or `.mbx.gz`. This Terminal command compresses the copy and keeps the original:
+
+```sh
+gzip -k ~/Documents/Work.mbox
+```
+
+Open `Work.mbox.gz` in Mbox Viewer. The app decompresses it into its `imports` folder before it
+indexes it, so the disk of the app data folder needs room for the uncompressed size. The mailbox
+shows **File changed** when the compressed file changes, as it does for an mbox file.
+
 ## Can I open the .emlx files of Mail directly?
 
 Yes. Apple Mail stores each message as an `.emlx` file in `~/Library/Mail/`, inside a folder whose
@@ -1012,7 +1270,7 @@ inside. Mbox Viewer opens these files without an export:
 
 Mbox Viewer imports every `.emlx` file of the copy, subfolders included, into an mbox file of its
 own, then indexes it. A single `.emlx` file opens the same way. The rules of the import are in
-[Open .eml files and folders](https://baptgb.github.io/mbox-viewer/docs/getting-started/open-eml-files-and-folders.html).
+[Open .eml files, folders and Maildir](https://baptgb.github.io/mbox-viewer/docs/getting-started/open-eml-files-and-folders.html).
 
 > Note: Work on a copy. macOS protects `~/Library/Mail`, so the app may not be allowed to read it,
 > and Mail changes its files all the time, which would mark the mailbox **File changed** again and
@@ -1061,23 +1319,832 @@ Yes. Export each mailbox, take out each `mbox` file and give each copy its own n
 
 Yes. Mbox Viewer opens a single `.emlx` file, and it imports every `.emlx` file of a folder you drop onto its window. Copy the mailbox folder out of `~/Library/Mail` first, because macOS protects that folder and Mail keeps changing it.
 
+### Can I compress the exported file before I open it?
+
+Yes. A copy compressed with gzip opens directly when its name ends in `.mbox.gz`. Mbox Viewer decompresses it into its data folder, so the disk still needs room for the full size.
+
 ### Why does macOS ask for permission when an AI agent reads the file?
 
 macOS protects the Documents, Desktop and Downloads folders. When an MCP client reads a mailbox stored there, macOS asks on behalf of that client, such as Claude, and not on behalf of Mbox Viewer.
 
 ---
 
-# Open .eml files and folders
+# Export from Outlook for Windows and Mac
+
+URL: https://baptgb.github.io/mbox-viewer/docs/getting-started/export-from-outlook.html
+Last updated: 2026-12-03
+
+Save Outlook messages as .eml files from the new Outlook or Outlook on the web, or export a whole account through Thunderbird, then open them in Mbox Viewer.
+
+Mbox Viewer reads `.eml` files and mbox files, not the `.pst`, `.ost`, `.olm` or `.msg` files of
+Outlook. For a few messages, save them as `.eml` files, put them in one folder and open that
+folder. For a whole account, add it to Thunderbird and export each folder as an mbox file. The
+route depends on the Outlook you use. This guide describes Mbox Viewer 0.8.0.
+
+## Which Outlook do I have?
+
+| Outlook | How it saves a message | Route for Mbox Viewer |
+|---|---|---|
+| New Outlook for Windows | **More actions › Save as** (Microsoft names no format) | Save the messages as `.eml` files if offered, or use the Thunderbird route |
+| Classic Outlook for Windows | **File › Save As** in an open message | Use the Thunderbird route |
+| Outlook for Mac | No `.eml` export documented by Microsoft | Use the Thunderbird route |
+| Outlook on the web | **More actions › Download**, as `.eml` or `.msg` | See [Export from Outlook.com](https://baptgb.github.io/mbox-viewer/docs/getting-started/export-from-outlook-com.html) |
+
+Microsoft explains the new Outlook, classic Outlook and Outlook on the web in
+[Save a message as a file](https://support.microsoft.com/en-us/office/save-a-message-as-a-file-4821bcd4-7687-4d6d-a486-b89a291a56e2).
+That page has the current menu paths. It has no section for Outlook for Mac.
+
+## How do I save messages from the new Outlook for Windows?
+
+1. Select the message in the list.
+2. Click **More actions** (the three dots next to **Reply**, **Reply all** and **Forward**), then
+   **Save as**. A right-click on the message in the list offers **Save as** too.
+3. If Outlook offers a choice of format, choose EML. Microsoft's page does not name the format
+   that **Save as** writes, so check that the saved file ends in `.eml`.
+4. Pick a folder such as `Documents/Outlook export` and save.
+
+Repeat these steps for each message and save every file into the same folder. Then drop the folder onto the Mbox Viewer
+window, or choose **File › Open Folder…**. The app imports every `.eml` file of the folder into one
+mailbox named after the folder. If the files end in `.msg`, use the Thunderbird route below.
+
+## How do I get messages out of Outlook for Mac?
+
+Use the Thunderbird route below. The only export format that Microsoft documents for Outlook for
+Mac is `.olm`, in
+[Export items to an archive file in Outlook for Mac](https://support.microsoft.com/office/281a62bf-cc42-46b1-9ad5-6bda80ca3106),
+and Mbox Viewer does not read `.olm` files.
+
+Third-party guides, such as the
+[CodeTwo guide to saving emails as files](https://www.codetwo.com/kb/export-email-to-file/), say
+that dragging messages from the Outlook for Mac list to a folder in Finder writes one `.eml` file
+per message. Microsoft does not document this, and it may depend on the version of Outlook for Mac.
+If it works on your Mac, drop that folder onto the Mbox Viewer window.
+
+## What do I do with classic Outlook for Windows?
+
+Classic Outlook saves a message as a `.msg` file when you drag it to a folder, and its
+**File › Save As** command offers the Outlook message format, HTML and text. None of these is
+`.eml`. Two routes work:
+
+- Use the Thunderbird route below, which exports whole folders at once.
+- Open the same account in the new Outlook for Windows and save the messages with the steps above,
+  if it saves them as `.eml` files.
+
+## How do I export a whole account through Thunderbird?
+
+Thunderbird is a free mail client that stores each folder as an mbox file. It reads the account
+from the server, so this route works for Outlook.com, Microsoft 365, Exchange with IMAP turned on,
+and any IMAP account.
+
+1. Install Thunderbird and add the account. Thunderbird finds the server settings for most
+   providers. The [Thunderbird support site](https://support.mozilla.org/products/thunderbird) has
+   the current account setup steps.
+2. Let Thunderbird download the folders. Turn on **Keep messages for this account on this
+   computer** in the **Synchronization & Storage** settings of the account, so that each folder
+   holds every message.
+3. Install the [ImportExportTools NG](https://github.com/thunderbird/import-export-tools-ng)
+   add-on. Right-click a folder, open **ImportExportTools NG**, then choose
+   **Folder Export (mbox)** and **As mbox File**.
+4. Open the exported file in Mbox Viewer. If its name has no extension, add `.mbox` first.
+
+[Export from Thunderbird](https://baptgb.github.io/mbox-viewer/docs/getting-started/export-from-thunderbird.html) covers the other ways to
+get the mbox files, such as copying them out of the profile.
+
+## Why doesn't Mbox Viewer read .pst files?
+
+A `.pst` file is a database in a format of its own to Outlook, not a series of standard messages,
+so reading it would mean reimplementing that format inside an app built around mbox files. The
+routes above turn the same mail into `.eml` or mbox files, which keep every message and its
+attachments.
+
+## What does Mbox Viewer show from Outlook messages?
+
+| Element | In Mbox Viewer |
+|---|---|
+| Headers, text and HTML body | Shown in the reading pane, with remote images blocked by default |
+| Attachments | Listed in the reading pane and indexed for search |
+| Conversations | Grouped from the `References` and `In-Reply-To` headers |
+| Outlook folders | Lost in `.eml` files. A Thunderbird export gives one mailbox per folder |
+| Categories and flags | Not kept |
+
+Classify the messages again with [tags](https://baptgb.github.io/mbox-viewer/docs/sort-and-classify/tags.html) and
+[virtual folders](https://baptgb.github.io/mbox-viewer/docs/sort-and-classify/virtual-folders.html).
+
+## Frequently asked questions
+
+### Can Mbox Viewer open a .pst file?
+
+No. A `.pst` file is a database in a format of its own to Outlook, not a series of standard messages, so reading it would mean reimplementing that format. Save the messages as `.eml` files or use the Thunderbird route instead.
+
+### Can Mbox Viewer open .msg files?
+
+No. A `.msg` file is an Outlook format. Download the message as an `.eml` file from Outlook on the web, or use the Thunderbird route for whole folders.
+
+### Which Outlook gives .eml files?
+
+Outlook on the web is the one that Microsoft documents: its **Download** command saves a message as `.eml` or `.msg`. Microsoft's page for the new Outlook for Windows shows a **Save as** command without naming the format, and it has no section for Outlook for Mac. Thunderbird gives mbox files for every account it reads from a server.
+
+### How do I export a whole Outlook account?
+
+Add the account to Thunderbird, let it download the folders and export each folder as an mbox file. This works for any account that Outlook reads from a server, such as Outlook.com, Microsoft 365 or an IMAP account.
+
+### What about an old .pst archive with mail that is no longer on any server?
+
+Open the `.pst` file in classic Outlook, then move its messages to an account that Thunderbird can read over IMAP, or save them as `.eml` files from the new Outlook. Mbox Viewer cannot read the `.pst` file itself.
+
+### Does Outlook for Mac export to mbox?
+
+No. Microsoft documents only the `.olm` format for exports from legacy Outlook for Mac, and Mbox Viewer does not read it. Add the account to Thunderbird and export its folders as mbox files instead.
+
+### Are Outlook categories and flags kept?
+
+No. An `.eml` file holds the message as it was sent, without the categories, the flags or the folder it was in. Use tags and virtual folders in Mbox Viewer to classify the messages again.
+
+### Do attachments come with the saved messages?
+
+Yes. An `.eml` file holds the whole message with its attachments. Mbox Viewer lists them in the reading pane and indexes the text of documents such as PDF and Word files.
+
+### Do I need Outlook installed to read the files afterwards?
+
+No. Once the messages are `.eml` or mbox files, Mbox Viewer reads them without Outlook, on macOS, Windows or Linux.
+
+---
+
+# Export from Outlook.com
+
+URL: https://baptgb.github.io/mbox-viewer/docs/getting-started/export-from-outlook-com.html
+Last updated: 2026-12-03
+
+Export Outlook.com or Hotmail mail through Thunderbird over IMAP, or download single messages as .eml files, then open them in Mbox Viewer.
+
+Outlook.com has no export to a standard file format. For a whole mailbox, turn on IMAP in
+Outlook.com, add the account to Thunderbird and export each folder as an mbox file with the
+ImportExportTools NG add-on. For a few messages, download them from Outlook on the web as `.eml`
+files and open the folder that holds them. The same routes work for Hotmail and Live addresses.
+This guide describes Mbox Viewer 0.8.0.
+
+## Which route should I take?
+
+| Need | Route | Result |
+|---|---|---|
+| The whole mailbox or whole folders | Thunderbird over IMAP | One mbox file per folder |
+| A handful of messages | **Download** in Outlook on the web | One `.eml` file per message |
+| Messages already open in the new Outlook for Windows | **Save as** in the new Outlook | One file per message: Microsoft names no format, so check that it ends in `.eml` |
+
+Microsoft's own route,
+[Export your Outlook.com mailbox](https://support.microsoft.com/en-US/Outlook/export-your-outlook-com-mailbox),
+writes a `.pst` file through desktop Outlook. Mbox Viewer does not read `.pst` files, so this
+guide does not use it.
+
+## How do I export the whole mailbox through Thunderbird?
+
+1. In Outlook.com, open **Settings › Mail › Forwarding and IMAP**. Under **POP and IMAP**, turn on
+   **Let devices and apps use IMAP**, then click **Save**. Microsoft documents these steps and the
+   server settings on its
+   [Outlook.com server settings page](https://support.microsoft.com/en-us/office/pop-imap-and-smtp-settings-for-outlook-com-d088b986-291d-42b8-9564-9c414e2aa040).
+2. Install Thunderbird and add the account with your Outlook.com address. Thunderbird finds the
+   server and opens a Microsoft sign-in window, because Outlook.com requires modern authentication.
+3. Turn on **Keep messages for this account on this computer** in the **Synchronization &
+   Storage** settings of the account, and wait until Thunderbird has downloaded the folders.
+4. Install the [ImportExportTools NG](https://github.com/thunderbird/import-export-tools-ng)
+   add-on. Right-click a folder, open **ImportExportTools NG**, then choose
+   **Folder Export (mbox)** and **As mbox File**.
+5. Open the exported file in Mbox Viewer. If its name has no extension, add `.mbox` first.
+
+If you prefer not to install the add-on, quit Thunderbird and copy the folder files out of the
+profile, as [Export from Thunderbird](https://baptgb.github.io/mbox-viewer/docs/getting-started/export-from-thunderbird.html) explains.
+
+If the sign-in fails, the [Thunderbird support site](https://support.mozilla.org/products/thunderbird)
+has the current account setup steps.
+
+| Server setting | Value given by Microsoft |
+|---|---|
+| IMAP server | `outlook.office365.com` |
+| Port | 993 |
+| Encryption | SSL/TLS |
+| Authentication | OAuth2 (modern authentication) |
+
+## How do I download single messages from Outlook on the web?
+
+1. Open the message in Outlook on the web.
+2. Click **More actions**, then **Download**. A right-click on the message in the list offers
+   **Download** too.
+3. Choose the EML format when Outlook offers the choice. Microsoft notes that the message can be
+   saved as EML or MSG, and Mbox Viewer reads only EML.
+4. Move the downloaded files into one folder and drop that folder onto the Mbox Viewer window.
+
+The steps come from the Outlook on the web tab of Microsoft's
+[Save a message as a file](https://support.microsoft.com/en-us/office/save-a-message-as-a-file-4821bcd4-7687-4d6d-a486-b89a291a56e2)
+page. Mbox Viewer imports every `.eml` file of the folder into one
+mailbox, as described in [Open .eml files, folders and Maildir](https://baptgb.github.io/mbox-viewer/docs/getting-started/open-eml-files-and-folders.html).
+
+## What do I get in Mbox Viewer?
+
+Each mbox file from Thunderbird becomes one mailbox named after the file. A folder of `.eml` files
+becomes one mailbox named after the folder. The messages keep their headers, bodies and
+attachments. Outlook.com categories and flags are not part of the messages, so classify them again
+with [tags](https://baptgb.github.io/mbox-viewer/docs/sort-and-classify/tags.html) if you need them.
+
+## Frequently asked questions
+
+### Does Outlook.com have an export to mbox?
+
+No. Microsoft's own export of an Outlook.com mailbox writes a `.pst` file through desktop Outlook, and Mbox Viewer does not read `.pst` files. Thunderbird over IMAP gives mbox files instead.
+
+### Do I need to turn on IMAP in Outlook.com?
+
+Yes. Microsoft states that POP and IMAP access is off by default. Turn on **Let devices and apps use IMAP** under **Settings › Mail › Forwarding and IMAP**, then save.
+
+### Which password does Thunderbird ask for?
+
+None of its own. Outlook.com requires modern authentication (OAuth2), so Thunderbird opens a Microsoft sign-in window where you sign in as on the web.
+
+### Does this work for Hotmail and Live addresses?
+
+Yes. Hotmail, Live and MSN addresses are Outlook.com accounts, and the same IMAP server serves them.
+
+### Can I download one message from Outlook on the web?
+
+Yes. Select the message, click **More actions**, then **Download**, and choose the EML format. The browser saves the file in its download folder, which is usually Downloads.
+
+### How long does the Thunderbird download take?
+
+It depends on the size of the mailbox and on your connection. Thunderbird shows its progress at the bottom of the window. Wait until every folder you want has finished before you export.
+
+### Are my Outlook.com folders kept?
+
+Yes. Thunderbird keeps one mbox file per folder, and each file you open becomes one mailbox in the Mbox Viewer sidebar.
+
+### Can I remove the account from Thunderbird afterwards?
+
+Yes. Once the mbox files are exported and open in Mbox Viewer, removing the account from Thunderbird does not change them. Removing an account does not delete the mail on the server.
+
+### Does Mbox Viewer connect to Outlook.com?
+
+No. The app never connects to a mail server. Thunderbird does the download, and Mbox Viewer reads the files on your disk.
+
+---
+
+# Export from iCloud Mail
+
+URL: https://baptgb.github.io/mbox-viewer/docs/getting-started/export-from-icloud-mail.html
+Last updated: 2026-12-03
+
+Export iCloud Mail with Apple Mail on a Mac or with Thunderbird over IMAP, then open the mbox files in Mbox Viewer on macOS, Windows or Linux.
+
+Apple's help pages describe no export of a whole mailbox from iCloud.com. On a Mac, Apple Mail exports an iCloud mailbox
+with **Mailbox › Export Mailbox**, and Mbox Viewer opens the exported package directly. On Windows
+or Linux, add the iCloud account to Thunderbird over IMAP with an app-specific password and export
+its folders as mbox files. Both routes keep every message and its attachments. This guide describes Mbox Viewer 0.8.0.
+
+## How do I export with Apple Mail on a Mac?
+
+The iCloud account has to be set up in Mail first. Apple's
+[Set up iCloud Mail on all your devices](https://support.apple.com/guide/icloud/mmdd8d1d47) has
+the current steps. Then follow the steps that Apple gives in
+[Import or export mailboxes in Mail on Mac](https://support.apple.com/guide/mail/import-or-export-mailboxes-mlhlp1030/mac):
+
+1. In Mail, select one or more iCloud mailboxes in the sidebar.
+2. Choose **Mailbox › Export Mailbox**.
+3. Choose a folder or create a new one, then click **Choose**.
+
+Mail writes one `.mbox` package per mailbox. A mailbox named Work gives a package named
+`Work.mbox`. Drop the package onto the
+Mbox Viewer window. The app opens the `mbox` file inside and names the mailbox after the package.
+[Export from Apple Mail](https://baptgb.github.io/mbox-viewer/docs/getting-started/export-from-apple-mail.html) gives more detail on the
+package.
+
+## How do I export with Thunderbird on Windows or Linux?
+
+1. Create an app-specific password for your Apple Account, as Apple explains in
+   [iCloud Mail server settings for other email client apps](https://support.apple.com/en-us/102525).
+2. Add the iCloud account to Thunderbird with your iCloud address and that password. If
+   Thunderbird does not find the settings, enter the values from the table below.
+3. Turn on **Keep messages for this account on this computer** in the **Synchronization &
+   Storage** settings of the account, and wait until the folders are downloaded.
+4. Install the [ImportExportTools NG](https://github.com/thunderbird/import-export-tools-ng)
+   add-on. Right-click a folder, open **ImportExportTools NG**, then choose
+   **Folder Export (mbox)** and **As mbox File**.
+5. Open the exported file in Mbox Viewer. If its name has no extension, add `.mbox` first.
+
+| Server setting | Value given by Apple |
+|---|---|
+| IMAP server | `imap.mail.me.com` |
+| Port | 993 |
+| SSL | Required |
+| User name | The part of your address before the @. Apple suggests the full address if that fails. |
+| Password | An app-specific password |
+
+The same route works on a Mac if you prefer Thunderbird to Apple Mail.
+
+## Can I use Apple's copy of my data?
+
+Apple lets you request a copy of the data tied to your Apple Account from its Data and Privacy
+page. Apple's page
+[Get a copy of the data associated with your Apple Account](https://support.apple.com/en-us/102208)
+lists email among the iCloud data and says that mail comes in formats such as `.eml`. Once the
+download is extracted, open the folder that holds the `.eml` files in Mbox Viewer. The app
+imports every `.eml` file of the folder and its subfolders. Apple prepares the copy after a check
+of your identity, and the download stays available for 14 days.
+
+## What do I get in Mbox Viewer?
+
+| Element | In Mbox Viewer |
+|---|---|
+| Messages and attachments | Every message of the exported mailbox, with its attachments |
+| Mailboxes | One mailbox per exported package or per Thunderbird folder |
+| Flags and colors set in Mail | Not read. Use [tags](https://baptgb.github.io/mbox-viewer/docs/sort-and-classify/tags.html) instead |
+| Labels | None, because iCloud has folders rather than labels |
+
+## Frequently asked questions
+
+### Can I export iCloud Mail from iCloud.com?
+
+No. Apple's help pages describe no export of a whole mailbox from iCloud.com. Use Apple Mail on a Mac, or Thunderbird on macOS, Windows or Linux.
+
+### What is the easiest route on a Mac?
+
+Apple Mail. Select the iCloud mailbox in the Mail sidebar, choose **Mailbox › Export Mailbox** and drop the exported `Name.mbox` package onto the Mbox Viewer window.
+
+### How do I export iCloud Mail on Windows or Linux?
+
+Add the iCloud account to Thunderbird over IMAP with an app-specific password, let it download the folders and export them as mbox files with the ImportExportTools NG add-on.
+
+### Why does Thunderbird refuse my Apple Account password?
+
+iCloud Mail requires an app-specific password for other mail apps. Apple explains how to create one, and Thunderbird takes it in place of your usual password.
+
+### Does Apple's data copy include my mail?
+
+Yes. Apple's page on getting a copy of your data lists email among the iCloud data and says that mail comes in formats such as `.eml`. Mbox Viewer opens a folder of `.eml` files, so that copy works too.
+
+### Can I export several iCloud mailboxes at once from Apple Mail?
+
+Yes. Apple Mail exports every mailbox you select into its own `.mbox` package. Open each package in Mbox Viewer, and each one becomes a mailbox.
+
+### Are my iCloud folders kept?
+
+Yes. Each exported mailbox or each Thunderbird folder becomes one mailbox in the Mbox Viewer sidebar.
+
+### Does exporting delete anything from iCloud?
+
+No. Apple Mail and Thunderbird write a copy and leave the mail on the server. Mbox Viewer reads the copy and never connects to iCloud.
+
+### Can I compress the exported file to save space?
+
+Yes. A copy of the `mbox` file compressed with gzip and named `Name.mbox.gz` opens directly. Mbox Viewer decompresses it into its own data folder before it indexes it.
+
+---
+
+# Export from Proton Mail
+
+URL: https://baptgb.github.io/mbox-viewer/docs/getting-started/export-from-proton-mail.html
+Last updated: 2026-12-03
+
+Export Proton Mail with the official Proton Mail Export Tool, which writes .eml files that Mbox Viewer opens as a folder, or through Bridge and Thunderbird.
+
+Proton Mail offers an official export tool that saves every email as an `.eml` file, and Mbox
+Viewer opens that folder directly. Run the Proton Mail Export Tool, choose the backup, wait for the
+export to finish, then drop the folder it wrote onto the Mbox Viewer window. On a paid plan,
+Proton Mail Bridge with Thunderbird is a second route that gives mbox files. This guide describes Mbox Viewer 0.8.0.
+
+## How do I export with the Proton Mail Export Tool?
+
+Proton describes the tool on its
+[Proton Mail Export Tool support page](https://proton.me/support/proton-mail-export-tool). The tool
+runs in a terminal window:
+
+1. Download the tool for your system from that page and extract the archive.
+2. Launch the `proton-mail-export-cli` file.
+3. Sign in with your user name, your password and your two-factor code or mailbox password if you
+   use one.
+4. Choose the backup, then keep the default location or enter another path.
+5. Wait for the message that the export is finished.
+
+By default, the tool creates a folder named after your Proton Mail user name in the folder where
+you downloaded it. The folder holds the `.eml` files and their `.json` metadata files.
+
+## How do I open the export in Mbox Viewer?
+
+1. Drop the export folder onto the Mbox Viewer window, or choose **File › Open Folder…**
+   (`⌘⇧O` on macOS, `Ctrl+Shift+O` on Windows).
+2. Wait for the import and the indexing to finish.
+
+Mbox Viewer walks through the folder and its subfolders. It imports every `.eml` file and skips the
+`.json` files. The mailbox is named after the folder. The rules of the import, including the limit
+of 500,000 mail files per folder, are in
+[Open .eml files, folders and Maildir](https://baptgb.github.io/mbox-viewer/docs/getting-started/open-eml-files-and-folders.html).
+
+> Warning: The export holds your mail unencrypted. Keep it out of shared or synced folders, and
+> delete it when you no longer need it. The imported copy that Mbox Viewer keeps sits in the
+> [app data folder](https://baptgb.github.io/mbox-viewer/docs/getting-started/where-your-data-lives.html).
+
+## How do I export through Proton Mail Bridge and Thunderbird?
+
+[Proton Mail Bridge](https://proton.me/mail/bridge) runs on your computer and lets a mail client
+such as Thunderbird read your Proton account over IMAP. Proton says it is available only with a
+paid plan that includes Proton Mail.
+
+1. Install Bridge and sign in to your Proton account in it.
+2. Add the account to Thunderbird with the password shown in the **Mailbox details** of Bridge.
+   Do not use your Proton password there. Proton gives the steps in its
+   [Bridge Thunderbird setup guide](https://proton.me/support/protonmail-bridge-clients-windows-thunderbird),
+   including the certificate exception that Thunderbird asks you to confirm.
+3. Turn on **Keep messages for this account on this computer** in the **Synchronization &
+   Storage** settings of the account, and wait until the folders are downloaded.
+4. Export each folder with the [ImportExportTools NG](https://github.com/thunderbird/import-export-tools-ng)
+   add-on. Right-click the folder, open **ImportExportTools NG**, then choose
+   **Folder Export (mbox)** and **As mbox File**.
+5. Open the mbox file in Mbox Viewer. If its name has no extension, add `.mbox` first.
+
+This route gives one mailbox per exported folder.
+
+## What do I get in Mbox Viewer?
+
+| Element | Export Tool | Bridge and Thunderbird |
+|---|---|---|
+| Messages and attachments | Every message, with its attachments | Every downloaded message, with its attachments |
+| Mailboxes | One mailbox for the whole export | One mailbox per exported folder |
+| Proton folders | Not read | Kept as separate mailboxes |
+| Read state and stars | Not read | Not read |
+
+## Frequently asked questions
+
+### Does Proton Mail export to a format Mbox Viewer can read?
+
+Yes. The Proton Mail Export Tool saves every email as an `.eml` file with a `.json` file of metadata next to it. Mbox Viewer opens the folder and imports every `.eml` file.
+
+### Can every Proton user run the Export Tool?
+
+Yes. Proton says the tool is available for everyone, and its page does not mention a plan or a price. It runs on Windows, macOS and Linux.
+
+### What happens to the .json files?
+
+Mbox Viewer skips them. It imports only the files whose name ends in `.eml` or `.emlx`, so the metadata files stay on disk and do not appear as messages.
+
+### Are my Proton labels and folders kept?
+
+No. The `.eml` files hold the messages themselves, and Mbox Viewer does not read the `.json` metadata files next to them. Every message of the export lands in one mailbox, where you can classify the messages again with tags and folders.
+
+### Can I use Proton Mail Bridge instead?
+
+Yes, if you have a paid plan. Bridge lets Thunderbird read the account over IMAP on your computer, and Thunderbird then exports the folders as mbox files. Proton says Bridge is available only with a paid plan that includes Proton Mail.
+
+### Are the exported messages encrypted?
+
+No. The export holds your messages in clear text on your disk. Keep the folder in a place that is not synced to a shared folder, and delete it once you no longer need it.
+
+### Can I pause an export?
+
+No. Proton notes that an export cannot be paused and resumed. Start it when the computer can stay on until the tool shows that the export is finished.
+
+### What happens when I export again later?
+
+A new export writes a new folder. Open it as a new mailbox, or replace the old folder at the same path and choose **Reindex**. Tags stay on the messages that are still there, because they are tied to the Message-ID.
+
+### Does Mbox Viewer connect to Proton?
+
+No. The app never connects to a mail server. The Export Tool or Bridge does the download, and Mbox Viewer reads the files on your disk.
+
+---
+
+# Export from Fastmail
+
+URL: https://baptgb.github.io/mbox-viewer/docs/getting-started/export-from-fastmail.html
+Last updated: 2026-12-03
+
+Export a Fastmail folder with its mail export under Settings › Migration, or a whole account through Thunderbird, then open the result in Mbox Viewer.
+
+Fastmail exports mail folder by folder from **Settings › Migration**, and you download each export
+as a `.zip` file. Extract the zip and open what it holds in Mbox Viewer. For a whole account,
+Thunderbird over IMAP is quicker. It downloads every folder, and the ImportExportTools NG add-on
+exports each one as an mbox file. This guide describes Mbox Viewer 0.8.0.
+
+## How do I use the Fastmail export?
+
+Fastmail describes its export in
+[Download all your data](https://www.fastmail.help/hc/en-us/articles/360060590573-Download-all-your-data):
+
+1. Go to **Settings › Migration** and select the **Export** tab.
+2. Select **New mail export**.
+3. Choose the folder and the date range on the screen.
+4. When the export is ready, download the `.zip` file.
+
+Fastmail sets these rules:
+
+- An export covers one folder. Repeat the steps for each folder you want.
+- A folder that holds only subfolders fails to export. Export its subfolders one by one.
+- An export is limited to 4 GB.
+
+## How do I open the Fastmail zip in Mbox Viewer?
+
+Fastmail's page does not name the format of the messages inside the zip. Open the zip in Finder or
+File Explorer to see what it holds:
+
+| The zip holds | What to do |
+|---|---|
+| `.mbox` files | Open the `.zip` directly in Mbox Viewer, which opens each `.mbox` file inside as a mailbox |
+| `.eml` files | Extract the zip and drop the extracted folder onto the Mbox Viewer window |
+| Another format | Use the Thunderbird route below |
+
+A folder of `.eml` files becomes one mailbox named after the folder, as described in
+[Open .eml files, folders and Maildir](https://baptgb.github.io/mbox-viewer/docs/getting-started/open-eml-files-and-folders.html).
+
+## How do I export the whole account through Thunderbird?
+
+1. Create an app password in the Fastmail settings. Fastmail states in
+   [Server names and ports](https://www.fastmail.help/hc/en-us/articles/1500000278342-Server-names-and-ports)
+   that third-party apps cannot use your regular password.
+2. Add the account to Thunderbird with your Fastmail address and the app password. If Thunderbird
+   does not find the settings, use the values from the table below.
+3. Turn on **Keep messages for this account on this computer** in the **Synchronization &
+   Storage** settings of the account, and wait until the folders are downloaded.
+4. Install the [ImportExportTools NG](https://github.com/thunderbird/import-export-tools-ng)
+   add-on. Right-click a folder, open **ImportExportTools NG**, then choose
+   **Folder Export (mbox)** and **As mbox File**.
+5. Open the exported file in Mbox Viewer. If its name has no extension, add `.mbox` first.
+
+| Server setting | Value given by Fastmail |
+|---|---|
+| IMAP server | `imap.fastmail.com` |
+| Port | 993 |
+| Encryption | SSL/TLS |
+| Password | An app password |
+
+[Export from Thunderbird](https://baptgb.github.io/mbox-viewer/docs/getting-started/export-from-thunderbird.html) explains how to copy the
+folder files out of the profile instead of using the add-on.
+
+## What do I get in Mbox Viewer?
+
+Each exported folder becomes one mailbox with its messages and attachments. Fastmail flags and
+colors are not part of the messages, so classify them again with
+[tags](https://baptgb.github.io/mbox-viewer/docs/sort-and-classify/tags.html) and [virtual folders](https://baptgb.github.io/mbox-viewer/docs/sort-and-classify/virtual-folders.html).
+
+## Frequently asked questions
+
+### Does Fastmail have an export feature?
+
+Yes. Fastmail exports mail with **New mail export** on the **Export** tab of **Settings › Migration**. You download the result as a `.zip` file.
+
+### Can Fastmail export every folder at once?
+
+No. Fastmail exports one folder at a time, so you repeat the export for each folder. A folder that holds only subfolders fails, and its subfolders have to be exported one by one.
+
+### Is there a size limit on a Fastmail export?
+
+Yes. Fastmail limits an export to 4 GB at a time. Pick a shorter date range when a folder is larger, or use the Thunderbird route.
+
+### Can Mbox Viewer open the Fastmail zip directly?
+
+Only when the zip holds `.mbox` files. Mbox Viewer opens a `.zip` that contains `.mbox` or `.mbox.gz` files. For any other content, extract the zip and open the folder or the files it holds.
+
+### Which password does Thunderbird need for Fastmail?
+
+An app password. Fastmail states that third-party apps cannot use your regular Fastmail password, so create an app password in the Fastmail settings first.
+
+### Which route is faster for a large account?
+
+Thunderbird. It downloads every folder of the account in one go, while the Fastmail export works folder by folder and stops at 4 GB per export.
+
+### Are Fastmail folders kept?
+
+Yes. Each exported folder, or each Thunderbird folder, becomes one mailbox in the Mbox Viewer sidebar.
+
+### Does Mbox Viewer connect to Fastmail?
+
+No. The app never connects to a mail server. Fastmail or Thunderbird does the download, and Mbox Viewer reads the files on your disk.
+
+---
+
+# Export from Yahoo Mail
+
+URL: https://baptgb.github.io/mbox-viewer/docs/getting-started/export-from-yahoo-mail.html
+Last updated: 2026-12-03
+
+Export Yahoo Mail through Thunderbird over IMAP with an app password and the ImportExportTools NG add-on, then open the mbox files in Mbox Viewer.
+
+The Yahoo help pages describe no export of a mailbox to a standard mail file, so the dependable
+route goes through Thunderbird.
+Create a Yahoo app password, add the account to Thunderbird over IMAP, let it download the folders
+and export each folder as an mbox file with the ImportExportTools NG add-on. Then open the mbox
+files in Mbox Viewer. This guide describes Mbox Viewer 0.8.0.
+
+## How do I export Yahoo Mail through Thunderbird?
+
+1. Sign in to the Yahoo Account Security page. Under **External connections**, select **Create app
+   password**, enter a name such as Thunderbird and select **Generate password**. Yahoo describes
+   these steps in
+   [Generate and manage 3rd-party app passwords](https://help.yahoo.com/kb/SLN15241.html).
+2. Add the account to Thunderbird with your Yahoo address and the app password. If Thunderbird does
+   not find the settings, enter the values from the table below.
+3. Turn on **Keep messages for this account on this computer** in the **Synchronization &
+   Storage** settings of the account, and wait until the folders are downloaded.
+4. Install the [ImportExportTools NG](https://github.com/thunderbird/import-export-tools-ng)
+   add-on. Right-click a folder, open **ImportExportTools NG**, then choose
+   **Folder Export (mbox)** and **As mbox File**. To keep the subfolders, choose
+   **Structured With Subfolders** instead.
+5. Open the exported file in Mbox Viewer. If its name has no extension, add `.mbox` first.
+
+| Server setting | Value given by Yahoo |
+|---|---|
+| IMAP server | `imap.mail.yahoo.com` |
+| Port | 993 |
+| SSL | Required |
+| Password | An app password |
+
+The values come from Yahoo's
+[IMAP server settings for Yahoo Mail](https://help.yahoo.com/kb/SLN4075.html).
+[Export from Thunderbird](https://baptgb.github.io/mbox-viewer/docs/getting-started/export-from-thunderbird.html) explains how to copy the
+folder files out of the profile instead of using the add-on.
+
+## What about Yahoo's data download?
+
+Yahoo describes it in
+[View and manage data associated with your account](https://help.yahoo.com/kb/SLN28671.html). In
+the **Manage Your Information** section of your privacy controls, **Download and view your data**
+leads to **Download My Data**, where you choose the products and request the download. Yahoo says
+that the information comes formatted in JSON, that the download can take up to 30 days to be ready
+and that it stays available for 30 days. For mail, the page points to a "Get my data" page and
+does not state the format of the messages, so this guide does not rely on it. If you have such a
+download, open it and check its content. An `.mbox` file opens directly, and a folder of `.eml`
+files opens as a folder.
+
+## What do I get in Mbox Viewer?
+
+Each exported folder becomes one mailbox named after its file, with every message and its
+attachments. Yahoo stars and read states are not read from the files, so mark important messages
+again with [tags](https://baptgb.github.io/mbox-viewer/docs/sort-and-classify/tags.html).
+
+## Frequently asked questions
+
+### Can I export Yahoo Mail to mbox?
+
+Yes. Thunderbird does the conversion. Add the Yahoo account to Thunderbird over IMAP, let it download the folders, then export each folder as an mbox file with the ImportExportTools NG add-on.
+
+### Which password does Thunderbird need for Yahoo?
+
+An app password. Yahoo's IMAP settings page asks for one, and you create it on the Yahoo Account Security page with **Create app password**.
+
+### What are the Yahoo IMAP settings?
+
+The server is `imap.mail.yahoo.com` on port 993 with SSL. Thunderbird usually finds these values on its own when you enter a Yahoo address.
+
+### What about Yahoo's own data download?
+
+Yahoo documents it in [View and manage data associated with your account](https://help.yahoo.com/kb/SLN28671.html): **Download My Data** in the privacy controls gives your information in JSON, and mail goes through a "Get my data" page. Yahoo does not state the format of the mail, so this guide relies on Thunderbird, which gives standard mbox files.
+
+### Are my Yahoo folders kept?
+
+Yes. Thunderbird keeps one file per Yahoo folder, and each file you open becomes one mailbox in the Mbox Viewer sidebar.
+
+### Do I need ImportExportTools NG?
+
+No. You can also quit Thunderbird and copy the folder files out of its profile. The add-on adds a menu command and saves you from looking for the profile.
+
+### Can I remove the account from Thunderbird afterwards?
+
+Yes. The exported mbox files do not depend on Thunderbird. Removing the account from Thunderbird does not delete the mail on the Yahoo server.
+
+### Does Mbox Viewer connect to Yahoo?
+
+No. The app never connects to a mail server. Thunderbird does the download, and Mbox Viewer reads the files on your disk.
+
+---
+
+# Export from Microsoft 365, Exchange or Zimbra
+
+URL: https://baptgb.github.io/mbox-viewer/docs/getting-started/export-from-exchange-or-zimbra.html
+Last updated: 2026-12-03
+
+Get work mail out of Microsoft 365, Exchange or Zimbra as .eml or mbox files, through Outlook, Thunderbird or the Zimbra web client, and open it in Mbox Viewer.
+
+Work mail on Microsoft 365, Exchange or Zimbra stays on the server of your organization, and Mbox
+Viewer needs it as files. On Microsoft 365 and Exchange, download messages as `.eml` files from
+Outlook on the web, or export whole folders through Thunderbird when IMAP is allowed. On Zimbra,
+the web client exports the account as a `.tgz` archive of `.eml` files. Extract it and open the
+folder. This guide describes Mbox Viewer 0.8.0.
+
+> Warning: Work mail is often covered by retention and privacy policies. Check what your
+> organization allows before you copy it to your computer.
+
+## How do I export from Microsoft 365 or Exchange?
+
+| Route | When to use it | Result |
+|---|---|---|
+| **More actions › Download** in Outlook on the web | A few messages | One `.eml` file per message |
+| **More actions › Save as** in the new Outlook for Windows | A few messages | One file per message: Microsoft names no format, so check that it ends in `.eml` |
+| Thunderbird over IMAP | Whole folders, when IMAP is allowed | One mbox file per folder |
+
+Microsoft gives the save steps for each Outlook in
+[Save a message as a file](https://support.microsoft.com/en-us/office/save-a-message-as-a-file-4821bcd4-7687-4d6d-a486-b89a291a56e2).
+Choose EML when Outlook offers a choice of format, because Mbox Viewer does not read `.msg` files.
+Put the saved files in one folder and drop it onto the Mbox Viewer window.
+[Export from Outlook for Windows and Mac](https://baptgb.github.io/mbox-viewer/docs/getting-started/export-from-outlook.html) gives the
+details for each Outlook.
+
+## How do I use Thunderbird with Microsoft 365?
+
+1. Ask your administrator whether IMAP is allowed for your mailbox. An organization can turn it
+   off.
+2. Add the account to Thunderbird with your work address. For Microsoft 365, Thunderbird opens the
+   Microsoft sign-in window of your organization. For an Exchange server in your organization, ask
+   the administrator for the IMAP server name.
+3. Turn on **Keep messages for this account on this computer** in the **Synchronization &
+   Storage** settings of the account, and wait until the folders are downloaded.
+4. Install the [ImportExportTools NG](https://github.com/thunderbird/import-export-tools-ng)
+   add-on. Right-click a folder, open **ImportExportTools NG**, then choose
+   **Folder Export (mbox)** and **As mbox File**.
+5. Open the exported file in Mbox Viewer. If its name has no extension, add `.mbox` first.
+
+The [Thunderbird support site](https://support.mozilla.org/products/thunderbird) has the current
+account setup steps.
+
+## How do I export from Zimbra?
+
+The Zextras community guide
+[How to Import/Export Account Data in Zimbra](https://community.zextras.com/how-to-import-export-account-data-in-zimbra/)
+describes the export of the web client:
+
+1. Sign in to the Zimbra web client and open the **Preferences** tab.
+2. Select **Import / Export** in the left pane.
+3. Under **Export**, set the type to **Account**.
+4. Pick the folder to export in the **Source** field.
+5. Optional: open **Advanced settings** to filter by type of data, date range or search query.
+6. Click **Export**.
+
+The browser downloads a `.tgz` file. In it, each email is an `.eml` file, each contact a `.vcf`
+file and each calendar an `.appt.meta` file. The menus can differ with the Zimbra edition that
+your organization runs, and its help pages have the current labels.
+
+## How do I open the Zimbra archive in Mbox Viewer?
+
+1. Extract the `.tgz` file into an empty folder. On macOS, double-click it in Finder. On Windows
+   10 and 11, open Command Prompt in an empty folder and run `tar -xzf` followed by the path of
+   the file.
+2. Drop the extracted folder onto the Mbox Viewer window, or choose **File › Open Folder…**.
+
+Mbox Viewer imports every `.eml` file of the folder and its subfolders into one mailbox named after
+the folder. It skips the contacts, the calendars and every file with another extension. To get one
+mailbox per Zimbra folder, open each subfolder of the extracted archive on its own. The rules of
+the import are in [Open .eml files, folders and Maildir](https://baptgb.github.io/mbox-viewer/docs/getting-started/open-eml-files-and-folders.html).
+
+## What do I get in Mbox Viewer?
+
+| Element | In Mbox Viewer |
+|---|---|
+| Messages and attachments | Every exported message, with its attachments |
+| Folders of the server | One mailbox per mbox file or per folder you open |
+| Categories, flags and Zimbra tags | Not read. Use [tags](https://baptgb.github.io/mbox-viewer/docs/sort-and-classify/tags.html) instead |
+| Contacts and calendars | Skipped |
+
+## Frequently asked questions
+
+### Can I export my Microsoft 365 mailbox to mbox?
+
+Yes, through Thunderbird when your organization allows IMAP. Add the account to Thunderbird, let it download the folders and export each one as an mbox file with ImportExportTools NG.
+
+### What if my organization blocks IMAP?
+
+Download the messages you need as `.eml` files from Outlook on the web. For a full mailbox, ask your administrator, who decides which access is allowed.
+
+### My administrator gave me a .pst file. Can Mbox Viewer open it?
+
+No. Mbox Viewer does not read `.pst` files. Ask for the messages as `.eml` files, or open the `.pst` file in classic Outlook and follow the routes of the Outlook guide.
+
+### What does the Zimbra export contain?
+
+A `.tgz` archive in which each email is an `.eml` file. Contacts are `.vcf` files and calendars are `.appt.meta` files, which Mbox Viewer skips.
+
+### Can Mbox Viewer open the Zimbra .tgz file directly?
+
+No. Mbox Viewer opens `.zip` archives and `.gz` files that hold one mbox file, not a `.tgz` archive of many files. Extract the archive first, then open the folder.
+
+### How do I extract a .tgz file?
+
+On macOS, double-click it in Finder. On Windows 10 and 11, run `tar -xzf` followed by the file name in Command Prompt, which writes the files into the current folder.
+
+### Are the Zimbra folders kept?
+
+Not as labels. A folder of `.eml` files becomes one mailbox. Open a subfolder of the extracted archive on its own when you want one mailbox per Zimbra folder.
+
+### Is it allowed to export my work mail?
+
+Check the rules of your organization first. Work mail often falls under retention and privacy policies, and an export copies it out of the systems your organization controls.
+
+---
+
+# Open .eml files, folders and Maildir
 
 URL: https://baptgb.github.io/mbox-viewer/docs/getting-started/open-eml-files-and-folders.html
-Last updated: 2026-12-02
+Last updated: 2026-12-03
 
-Open a single .eml or Apple Mail .emlx file, or a whole folder of them. Mbox Viewer imports the messages into an mbox copy and indexes it.
+Open a single .eml or .emlx file, a folder of them or a Maildir folder. Mbox Viewer imports the messages into an mbox copy and indexes it.
 
-Mbox Viewer opens single `.eml` files, Apple Mail `.emlx` files and whole folders of them, as
-well as `.mbox` files. It imports the messages into an mbox file of its own, then indexes that copy
+Mbox Viewer opens single `.eml` files, Apple Mail `.emlx` files, whole folders of them and Maildir
+folders, as well as `.mbox` files. It imports the messages into an mbox file of its own, then indexes that copy
 like any mbox file. Search, tags, virtual folders and the MCP server then work on the imported
-mailbox exactly as on an mbox file.
+mailbox exactly as on an mbox file. Maildir folders, `.zip` archives and `.mbox.gz` files need Mbox
+Viewer 0.8.0 or later, and this page describes version 0.8.0.
 
 ## Which sources can I open?
 
@@ -1087,6 +2154,7 @@ mailbox exactly as on an mbox file.
 | One `.emlx` file | One message saved by Apple Mail. The app reads the byte count on the first line and the message that follows. It ignores the property list at the end. | The file name without its extension |
 | Several `.eml` files at once | Every selected file, in one mailbox | The name of the folder that contains them |
 | A folder | Every `.eml` and `.emlx` file in the folder and its subfolders | The folder name |
+| A Maildir folder | Every file in its `cur` and `new` subfolders, and in those of its Maildir subfolders | The folder name |
 
 Most mail clients save a message as an `.eml` file when you drag it to the desktop or choose
 **Save As**. Apple Mail keeps each message of its own storage as an `.emlx` file.
@@ -1124,6 +2192,56 @@ Mbox Viewer walks through the folder and all its subfolders:
 A folder with no `.eml` or `.emlx` file is refused with an error, and so is a folder with more than
 500,000 of them. Split a larger folder into several folders and open each one.
 
+## How do I open a Maildir folder?
+
+Maildir stores each message in its own file. A Maildir folder holds a `cur` subfolder for the
+messages already seen by a mail client, a `new` subfolder for new messages and a `tmp` subfolder
+for deliveries in progress. Mail servers such as Dovecot and Courier, sync tools such as mbsync and
+OfflineIMAP, and Thunderbird with its maildir storage write this layout.
+
+Open a Maildir folder like any folder. Drop it onto the window or choose **File › Open Folder…**
+(`⌘⇧O` on macOS, `Ctrl+Shift+O` on Windows). Mbox Viewer treats a folder as a Maildir when it has a
+`cur` or a `new` subfolder at its root:
+
+- It imports every file in `cur` and `new` as one message. The name of the file does not matter.
+- It ignores `tmp`, which holds messages that were not fully delivered.
+- It ignores hidden files, files whose name starts with a dot and loose files next to `cur` and
+  `new`. It never follows a symbolic link.
+- It includes the Maildir++ subfolders. These are folders whose name starts with a dot, such as
+  `.Sent` or `.Archive.2020`, and that hold their own `cur` or `new`.
+- It includes plain nested folders that hold their own `cur` or `new`. In `Archive/2020/cur`, the
+  folder `Archive/2020` is one of them. Dovecot calls this the FS layout.
+
+A folder with no `cur` or `new` at its root is imported as a folder of `.eml` files, even when some
+of its subfolders are Maildirs. The message files of those subfolders have no `.eml` extension, so
+the import skips them. To read such a Maildir, open the subfolder that holds `cur` and `new`.
+
+## Which labels do Maildir messages get?
+
+Each message gets one label that names the folder it came from. Mbox Viewer lists these labels
+under **Labels** in the sidebar, and `label:` searches them as it searches the labels of a Gmail
+export.
+
+| Where the message file is | Label |
+|---|---|
+| `cur` or `new` at the root of the Maildir | Inbox |
+| `.Sent/cur` | Sent |
+| `.Archive.2020/new` | Archive/2020 |
+| `Archive/2020/cur` | Archive/2020 |
+
+The leading dot of a Maildir++ folder is removed, and each dot inside its name becomes a `/`. A
+folder name encoded the IMAP way, such as `&AOk-` for é, is decoded. A
+search such as `label:Archive/2020` then finds the messages of that folder. The import writes the
+label into an `X-Mbox-Viewer-Labels` header, the first header of each message of the copy, and the
+reading pane does not list that header among the headers of the message. The app reads the label
+only from that first header, as it was written, so a header of the same name inside a message does
+not add labels. A plain mbox file whose messages start with that header gets these labels too, as
+it would with the `X-Gmail-Labels` header of a Gmail export.
+
+The file name of a Maildir message can end with flags after `:2,`, such as `S` for seen, `R` for
+replied, `F` for flagged or `T` for trashed. Mbox Viewer ignores these flags. A message marked as
+trashed is imported like the others, and `is:unread` or `is:starred` find nothing in a Maildir.
+
 ## How is the imported copy built?
 
 The import writes each message into `imports/<mailbox id>.mbox` in the
@@ -1152,8 +2270,11 @@ most once a minute.
 |---|---|
 | `.eml` or `.emlx` file | The size and the modification date of the file |
 | Folder | The number of `.eml` and `.emlx` files, their total size and the newest modification date among them |
+| Maildir folder | The number of message files, their total size, the newest modification date among them and the number of messages in each subfolder |
 
-When the signature differs, the mailbox shows **File changed**. Opening the folder again imports it
+A message moved to another Maildir folder therefore changes the signature, and its label is updated
+at the next import. A flag change renames the file inside the same folder and does not count as a
+change. When the signature differs, the mailbox shows **File changed**. Opening the folder again imports it
 again at once. Otherwise, choose **Reindex** in the mailbox menu to import the source again and
 rebuild the index. A folder that no longer holds any mail file shows an error instead. Your tags and virtual folders stay on their
 messages, because they are tied to the Message-ID. When the file or folder is gone, the mailbox
@@ -1170,6 +2291,8 @@ files and their folder stay on disk. Opening the same source again imports it ag
 |---|---|
 | Mail files in one folder, subfolders included | 500,000 |
 | Extensions read inside a folder | `.eml` and `.emlx` |
+| Files read inside a Maildir | Every file of `cur` and `new`, whatever its extension |
+| Maildir flags in file names | Ignored |
 | Symbolic links leading out of the folder | Not followed |
 | Disk space of the imported copy | About the total size of the mail files |
 | Flags and colors set in Apple Mail | Not read |
@@ -1181,7 +2304,7 @@ The other limits of a mailbox, such as the 64 MiB parsed per message, are listed
 
 ### Which files can Mbox Viewer open?
 
-Mbox Viewer opens `.mbox` and `.mbx` files, single `.eml` and `.emlx` files, and folders that contain `.eml` or `.emlx` files. An `.eml` file, an `.emlx` file or a folder is first imported into an mbox copy, then indexed like any mbox file.
+Mbox Viewer opens `.mbox` and `.mbx` files, `.mbox.gz` and `.mbx.gz` files, `.zip` archives that hold mbox files, single `.eml` and `.emlx` files, folders that contain `.eml` or `.emlx` files and Maildir folders. Every source other than a plain mbox file is first copied into an mbox file, then indexed like any mbox file.
 
 ### Does Mbox Viewer modify my .eml files?
 
@@ -1219,6 +2342,18 @@ It gets the modification date of its file. The import writes that date in the en
 
 Yes. An imported source is a regular mailbox, so you can share it with the MCP server like any other. The agent sees it under the name shown in the sidebar.
 
+### How does Mbox Viewer recognise a Maildir folder?
+
+A folder with a `cur` or `new` subfolder at its root is a Maildir. Every file in `cur` and `new` is imported as one message, and the `tmp` subfolder is ignored.
+
+### Do Maildir subfolders become labels?
+
+Yes. A message from `.Sent` gets the label Sent, one from `.Archive.2020` gets Archive/2020, and the messages at the top of the Maildir get Inbox. Search them with `label:` or click the label in the sidebar.
+
+### Are the Maildir flags such as seen or replied kept?
+
+No. Mbox Viewer ignores the flags written after `:2,` in the file names. A message marked as trashed in its file name is imported like any other.
+
 ### Does Remove from list delete my .eml files?
 
 No. **Remove from list** deletes the index and the imported copy in `imports`. The `.eml` and `.emlx` files and their folder stay where they are.
@@ -1228,7 +2363,7 @@ No. **Remove from list** deletes the index and the imported copy in `imports`. T
 # Where your data lives
 
 URL: https://baptgb.github.io/mbox-viewer/docs/getting-started/where-your-data-lives.html
-Last updated: 2026-12-02
+Last updated: 2026-12-03
 
 Mbox Viewer writes its indexes, imports, tags and logs to two folders. This page gives their paths on macOS, Windows and Linux and says what to back up.
 
@@ -1264,7 +2399,7 @@ draws the interface. The AppImage and the `.deb` package share the same folders.
 |---|---|---|
 | `mailboxes.json` | The list of open mailboxes with their path, size, date and status | Yes, by opening the files again |
 | `indexes/<mailbox id>/` | The search index of one mailbox and its `mailbox-meta.json` | Yes, with **Reindex** |
-| `imports/<mailbox id>.mbox` | The mbox copy of an imported `.eml` file, `.emlx` file or folder, which takes about the size of the source and twice that during a reindex | Yes, with **Reindex**, while the source exists |
+| `imports/<mailbox id>.mbox` | The mbox copy of an imported `.eml` file, `.emlx` file, folder or Maildir folder, or the mbox extracted from a `.zip` or `.gz` file. It takes about the size of the uncompressed mail, and twice that during a reindex | Yes, with **Reindex**, while the source exists |
 | `imports/<mailbox id>.members.json` | The list of the `.eml` files that you opened together as one mailbox | Yes, by opening the files again |
 | `annotations/<mailbox id>.json` | The tags and virtual folders of one mailbox | No |
 | `annotations/removed/` | Tags and folders of removed mailboxes, kept for a later reopening | No |
@@ -2146,7 +3281,7 @@ Yes. A query with `tag:` or `folder:` is saved like any other. `folder:Invoices 
 URL: https://baptgb.github.io/mbox-viewer/docs/search/attachments-content.html
 Last updated: 2026-12-02
 
-Mbox Viewer 0.7.0 indexes the text found in PDF, Office, OpenDocument, RTF, text and HTML attachments, and the attachment operator searches it.
+Mbox Viewer 0.8.0 indexes the text found in PDF, Office, OpenDocument, RTF, text and HTML attachments, and the attachment operator searches it.
 
 Since version 0.6.0, Mbox Viewer searches the text inside attachments as well as the messages
 themselves. When it indexes a mailbox, the app opens each PDF, Office, OpenDocument, RTF, text and
@@ -2202,6 +3337,8 @@ Open the message to see the attachment in the reading pane. A line above the att
 "Your search matches the text of an attachment of this message." The reading pane lists the
 attachments under the headers. **Open** and **Save…** give you the file itself, as
 [Attachments](https://baptgb.github.io/mbox-viewer/docs/reading/attachments.html) describes.
+
+[Screenshot: The search attachment:percentile finds one message, and its row in the list shows an In attachment badge. The reading pane says that the search matches the text of an attachment and lists the file Q3_report_draft.pdf.]
 
 ## Why does my mailbox reindex after the update?
 
@@ -2319,6 +3456,8 @@ olivia@example.com", "Month: March 2024" or "Label: Projects". Click the cross o
 that filter and widen the search again. You can stack several filters, for example one sender and
 one month, and remove them in any order. When you remove a chip with the keyboard, the focus moves
 to the next chip, so you can remove several in a row.
+
+[Screenshot: The Filters panel of Mbox Viewer shows the top senders, a strip of monthly bars and the label counts of a search on the Projects/Atlas label. A chip that names this label sits above the seven results.]
 
 ## Which statistics can an AI agent or a script get?
 
@@ -2811,6 +3950,8 @@ search bar, and the [operators reference](https://baptgb.github.io/mbox-viewer/d
 When the query names the folder itself, the dialog shows the refusal in place of the count, and
 the **Save** or **Create** button stays disabled.
 
+[Screenshot: The dialog titled Edit the query of “Atlas files” holds a query on the Projects/Atlas label and the sender Olivia. Below the field, a line says that 2 messages match now.]
+
 ## When does a dynamic folder refresh?
 
 A dynamic folder refreshes only when its results may have changed. At each refresh, the app
@@ -2861,6 +4002,8 @@ Use one of these two methods:
 A manual refresh always runs the query again, even when the folder is not stale. The count of the
 folder changes when the refresh ends.
 
+[Screenshot: The sidebar of Mbox Viewer lists the dynamic folder Atlas files above the static folder Trips. The pointer rests on the Atlas files row, which shows its refresh button and its menu button.]
+
 ## What does the warning icon on a folder mean?
 
 A warning icon appears on a dynamic folder in two cases. Hover over it to read the reason.
@@ -2888,6 +4031,8 @@ The app refuses a drop of messages on a dynamic folder with a hint that says to 
 **Add to folder** and **Save to folder**, a dynamic folder appears greyed out with the same hint.
 Inside a dynamic folder, the context menu of a message does not offer **Remove from “Name”**.
 [Export messages](https://baptgb.github.io/mbox-viewer/docs/sort-and-classify/export-messages.html) describes the two export formats.
+
+[Screenshot: The context menu of the dynamic folder Atlas files is open in the sidebar. It offers Refresh, Edit query… and Rename at the top, the two export entries in the middle and Delete… at the bottom.]
 
 ## Where are dynamic folders stored?
 
@@ -2971,6 +4116,8 @@ The export works on static and dynamic folders alike. A dynamic folder exports t
 last refresh, so click **Refresh** first if you want the latest results. The
 [Dynamic folders](https://baptgb.github.io/mbox-viewer/docs/sort-and-classify/dynamic-folders.html) page explains refreshes.
 
+[Screenshot: The context menu of the dynamic folder Atlas files is open in the sidebar. It offers Refresh, Edit query… and Rename at the top, the two export entries in the middle and Delete… at the bottom.]
+
 ## How do I export selected messages?
 
 1. Select the messages in the list. See
@@ -2982,6 +4129,8 @@ last refresh, so click **Refresh** first if you want the latest results. The
 
 The selection holds only the messages loaded in the list. To export every result of a search,
 save the search to a folder with **Save to folder**, then export that folder.
+
+[Screenshot: Two messages are selected in the list, and their context menu is open. The submenu Export selected messages shows the entries As .mbox… and As a zip of .eml… next to the menu.]
 
 ## Which format should I choose?
 
@@ -3043,7 +4192,7 @@ the app. To keep them, back up the `annotations` folder described in
   select the file. The app indexes it as a new mailbox, with no tags and no folders.
 - A zip of `.eml` files must be unzipped first. Then click **Open a folder of .eml files**, or choose
   **File › Open Folder…**, and select the unzipped folder.
-  [Open .eml files and folders](https://baptgb.github.io/mbox-viewer/docs/getting-started/open-eml-files-and-folders.html) explains the import.
+  [Open .eml files, folders and Maildir](https://baptgb.github.io/mbox-viewer/docs/getting-started/open-eml-files-and-folders.html) explains the import.
 
 The export keeps the bytes of each message, so a message keeps its Message-ID header when it has
 one. A tag you put on such a message in the new mailbox stays tied to it even after a reindex.
@@ -3912,6 +5061,8 @@ comparison runs in the index on your computer.
 
 The section shows one message per conversation, the closest one, so that a long thread does not fill
 the list. Open that message to see the rest of its conversation.
+
+[Screenshot: The reading pane shows the Q3 report that Michael Chen sent. Below its body, the Conversation section lists three messages and the Similar messages section lists five messages from other conversations.]
 
 The section works like the **Conversation** section described in
 [Conversations and threads](https://baptgb.github.io/mbox-viewer/docs/reading/threads.html). The message you open from it becomes the
@@ -5720,7 +6871,7 @@ start the app again.
 The app opens files with the `.mbox` or `.mbx` extension. A double-click works for `.mbox` files
 on both systems because the installer associates that extension with Mbox Viewer. The app also
 imports `.eml` and `.emlx` files and folders of them, as described in
-[Open .eml files and folders](https://baptgb.github.io/mbox-viewer/docs/getting-started/open-eml-files-and-folders.html). A file with any
+[Open .eml files, folders and Maildir](https://baptgb.github.io/mbox-viewer/docs/getting-started/open-eml-files-and-folders.html). A file with any
 other extension is refused with a message that names the file.
 
 Thunderbird stores each folder as an mbox file without an extension, and an Apple Mail export
@@ -5731,7 +6882,7 @@ and [Open your first mbox](https://baptgb.github.io/mbox-viewer/docs/getting-sta
 ## Where do I find the log file?
 
 The app writes `Mbox Viewer.log` in its logs folder. The first line of each session gives the app
-version and the data folder. It reads like `Mbox Viewer 0.7.0, data: …`.
+version and the data folder. It reads like `Mbox Viewer 0.8.0, data: …`.
 
 | What | macOS | Windows | Linux |
 |---|---|---|---|
@@ -5850,7 +7001,7 @@ want to index the file.
 
 An `.eml` file, an `.emlx` file or a folder of them is first imported into
 `imports/<mailbox id>.mbox` in the data folder, and that copy is then indexed. The import follows
-the rules of [Open .eml files and folders](https://baptgb.github.io/mbox-viewer/docs/getting-started/open-eml-files-and-folders.html).
+the rules of [Open .eml files, folders and Maildir](https://baptgb.github.io/mbox-viewer/docs/getting-started/open-eml-files-and-folders.html).
 
 | Symptom | Cause | What to do |
 |---|---|---|
@@ -6644,18 +7795,20 @@ No. Mbox Viewer adds no encryption of its own. The index and the annotations are
 URL: https://baptgb.github.io/mbox-viewer/docs/about/limits.html
 Last updated: 2026-12-03
 
-Mbox Viewer 0.7.0 parses the first 64 MiB of a message and reads attachments up to 20 MiB. This page lists every limit and the known issues.
+Mbox Viewer 0.8.0 parses the first 64 MiB of a message and reads attachments up to 20 MiB. This page lists every limit and the known issues.
 
-Mbox Viewer 0.7.0 opens mbox files of any size, but it bounds single messages, some bulk actions and
+Mbox Viewer 0.8.0 opens mbox files of any size, but it bounds single messages, some bulk actions and
 the answers it gives to AI agents. These bounds keep the app responsive and the memory use low. The
 tables below list each limit with its value from the source code. The last sections list the known
 issues and their workarounds.
 
 ## What can Mbox Viewer do, and what is out of scope?
 
-The app opens, searches and sorts `.mbox` and `.mbx` files. It also imports `.eml` and `.emlx`
-files and folders of them into an mbox copy, as described in
-[Open .eml files and folders](https://baptgb.github.io/mbox-viewer/docs/getting-started/open-eml-files-and-folders.html). It runs on macOS 10.15 Catalina or later,
+The app opens, searches and sorts `.mbox` and `.mbx` files. It also copies `.mbox.gz` and `.mbx.gz`
+files, `.zip` archives that hold mbox files, `.eml` and `.emlx` files, folders of them and Maildir
+folders into an mbox file of its own, as described in
+[Open your first mbox](https://baptgb.github.io/mbox-viewer/docs/getting-started/open-your-first-mbox.html) and
+[Open .eml files, folders and Maildir](https://baptgb.github.io/mbox-viewer/docs/getting-started/open-eml-files-and-folders.html). It runs on macOS 10.15 Catalina or later,
 on Windows 10 and 11 in their x64 editions and on x86_64 Linux with WebKitGTK 4.1. The interface is available in English and French.
 
 Some features are out of scope on purpose. Mbox Viewer does not:
@@ -6663,7 +7816,9 @@ Some features are out of scope on purpose. Mbox Viewer does not:
 - send, reply to or forward mail;
 - connect to a mail server, an IMAP account or a cloud service;
 - change the `.mbox` file, which it opens read-only;
-- read `.pst` files, or the message files of a Maildir folder that do not end in `.eml`;
+- read the `.pst`, `.ost`, `.olm` or `.msg` files of Outlook;
+- open `.tgz` or `.tar.gz` archives, which have to be extracted first;
+- read the flags of Maildir file names, such as seen or replied;
 - update an index incrementally, so a modified file is indexed again in full.
 
 ## Which limits apply to files and messages?
@@ -6671,8 +7826,13 @@ Some features are out of scope on purpose. Mbox Viewer does not:
 | Item | Limit | What happens beyond it |
 |---|---|---|
 | Size of a `.mbox` file | No fixed limit | The file is read as a stream. |
-| Mail files in one imported folder | 500,000 | The folder is refused and nothing is imported. |
+| Mail files in one imported folder or Maildir | 500,000 | The folder is refused and nothing is imported. |
 | Free disk space for an import | About the size of the source, and twice that during a reindex | The import stops with a disk error, and a reindex keeps the previous copy. |
+| Size of a `.zip` archive | No fixed limit, zip64 included | The entry is extracted as a stream. |
+| Free disk space to extract a `.zip` or `.gz` file | The uncompressed size plus 5 percent | The import is refused before it starts, with the space needed and the space available. |
+| Uncompressed size recorded in a `.gz` file | Exact up to 4 GiB | Beyond that, the app checks the free space while it writes and stops before less than 1 GiB stays free. |
+| Mailbox entries of `.zip` archives | 500 per archive, and 500 mailboxes per opening of several archives | The opening is refused and nothing is extracted. |
+| Parts of a split Takeout export | Opened together, in one selection | A part opened alone becomes its own mailbox with a warning. |
 | Mailboxes indexed at the same time | 2 | The others wait as **Queued**. |
 | Part of a message that is parsed | 64 MiB | Only the beginning is indexed and shown. |
 | Body shown in the reading pane | 8 MiB | The body ends with `[… content truncated …]`. |
@@ -6763,6 +7923,14 @@ limit that blocks your work, describe your case in a discussion.
 
 No fixed maximum applies to the file. The app reads it as a stream, and Gmail Takeout exports of several gigabytes index normally. The limits apply to single messages and to some actions.
 
+### Is there a maximum size for a zip or .gz file?
+
+No fixed maximum applies, and zip64 archives over 4 GB open too. The limit is the free space of the disk that holds the app data folder, which must fit the uncompressed mbox file plus 5 percent.
+
+### What happens when the disk fills during an extraction?
+
+The extraction stops, the partial copy is deleted and the mailbox shows an error in the language of the app. The archive itself is never changed. When the archive understates its size, the extraction stops before less than 1 GiB stays free on the disk.
+
 ### What happens with a message larger than 64 MiB?
 
 Only its first 64 MiB are indexed and parsed, and its body is cut at 8 MiB with the marker `[… content truncated …]`. All its attachments are listed when it is 256 MiB or smaller, and only those in its first 64 MiB when it is larger.
@@ -6812,7 +7980,7 @@ The changelog of Mbox Viewer is the file
 [CHANGELOG.md](https://github.com/baptgb/mbox-viewer/blob/main/CHANGELOG.md) in the GitHub
 repository. The [releases page](https://github.com/baptgb/mbox-viewer/releases) holds the
 installers of each version. This page summarises each release and explains how to follow and
-install new ones. The documentation describes version 0.7.0.
+install new ones. The documentation describes version 0.8.0.
 
 ## Where are the changelog and the downloads?
 
@@ -6825,6 +7993,7 @@ install new ones. The documentation describes version 0.7.0.
 
 | Version | Date | Main changes |
 |---|---|---|
+| 0.8.0 | 3 December 2026 | The app opens [Maildir folders](https://baptgb.github.io/mbox-viewer/docs/getting-started/open-eml-files-and-folders.html) and turns each subfolder into a label. It opens Google Takeout `.zip` archives directly and joins the parts of a split export opened together. It also opens `.mbox.gz` and `.mbx.gz` files. It checks the free disk space before it extracts an archive. New guides explain [how to export from each mail client](https://baptgb.github.io/mbox-viewer/docs/getting-started/choose-your-export-path.html). |
 | 0.7.0 | 3 December 2026 | [Dynamic folders](https://baptgb.github.io/mbox-viewer/docs/sort-and-classify/dynamic-folders.html) follow a saved search and refresh after a reindex or a change of the tags or folders that their query names. They never refresh on a timer. A right-click on a folder or a selection [exports the messages](https://baptgb.github.io/mbox-viewer/docs/sort-and-classify/export-messages.html) to one `.mbox` file or a zip of `.eml` files. `export_messages` and `--export` accept a folder, and the folder lists of the MCP server and the command line give the kind of each folder. |
 | 0.6.0 | 2 December 2026 | Search reads the text of PDF, Office, OpenDocument, RTF, text and HTML attachments, and the new `attachment:` operator searches only that text. A facets panel counts senders, months and labels, and the reading pane lists similar messages. The MCP server adds five tools, three prompts and two resources, and the command line can count, compare and export messages. Existing indexes are rebuilt once. |
 | 0.5.1 | 2 December 2026 | Linux joins macOS and Windows with an AppImage and a `.deb` package. A read-only [command line](https://baptgb.github.io/mbox-viewer/docs/about/command-line.html) lists and searches the indexed mailboxes and prints messages, threads, labels, tags and folders, as text or JSON. |
@@ -6880,7 +8049,7 @@ The changelog is the file `CHANGELOG.md` at the root of the GitHub repository. I
 
 ### What is the latest version of Mbox Viewer?
 
-The latest version is 0.7.0. It was released on 3 December 2026. It adds dynamic folders, which follow a saved search, and exports folders or selected messages to `.mbox` or `.eml` files from the app. This documentation describes that version.
+The latest version is 0.8.0. It was released on 3 December 2026. It opens Maildir folders, Google Takeout `.zip` archives and `.mbox.gz` files directly. This documentation describes that version.
 
 ### Does Mbox Viewer tell me when an update is available?
 
@@ -6901,6 +8070,10 @@ The new version changed the format of the index. The app then shows **Index need
 ### Do I need to export the Claude Desktop extension again after an update?
 
 Yes. The `.mcpb` bundle holds a copy of the app executable, so export it again from **Settings › MCP server (AI agents)** and open the new file. If Claude Desktop asks for the token, click **Copy token** in Mbox Viewer and paste it.
+
+### Which version added Maildir, Takeout zip files and .mbox.gz files?
+
+Version 0.8.0 added all three. A Maildir folder opens with its subfolders as labels, a Takeout `.zip` opens without extraction, split parts included, and a `.mbox.gz` file opens directly.
 
 ### Which version added dynamic folders and export from the app?
 
@@ -7192,7 +8365,7 @@ The first argument chooses the command. Its arguments and options follow in any 
 | `--attachment-text` | `<mailbox> <id> <index>` | The text extracted from one attachment of the message |
 | `--export` | `<mailbox>` | The path of the `.mbox` or `.zip` file written with the chosen messages |
 | `--help` | (none) | The usage of every command and option |
-| `--version` | (none) | The version, as in `mbox-viewer 0.7.0` |
+| `--version` | (none) | The version, as in `mbox-viewer 0.8.0` |
 
 A first argument that does not start with `--` opens the app as usual, so `mbox-viewer Inbox.mbox`
 still opens a file in the window. Any other first argument that starts with `--` is a usage error,

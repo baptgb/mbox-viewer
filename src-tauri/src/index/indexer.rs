@@ -46,6 +46,8 @@ const PROGRESS_INTERVAL: Duration = Duration::from_millis(100);
 pub enum IndexingPhase {
     /// Waiting for a slot in the indexing queue (`state::MAX_CONCURRENT_INDEXING`).
     Queued,
+    /// Extraction of a compressed source (`archive_zip`, `gzip`) before it is read (v0.8).
+    Extracting,
     Scanning,
     Indexing,
     Committing,
@@ -182,8 +184,10 @@ fn run(
         index_format: super::schema::INDEX_FORMAT_VERSION,
         kind: crate::import::MailboxKind::Mbox,
         source_files: 1,
+        source_layout: 0,
         selection: false,
         import: None,
+        archive: None,
     };
     write_json_atomic(&index_dir.join(META_FILE), &meta)?;
     log::info!(

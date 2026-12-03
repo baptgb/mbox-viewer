@@ -722,6 +722,18 @@ function seedsForFolder(count: number): Seed[] {
   return FOLDER_SEEDS.slice(0, Math.max(1, count)).map((s) => ({ ...s, to: [s.from === ME ? LIAM : ME], labels: [] }));
 }
 
+/**
+ * Messages of a Maildir folder: the top-level `cur/` and `new/` give the label Inbox, the Maildir++
+ * subfolders `.Sent` and `.Archive.2020` the labels Sent and Archive/2020 (v0.8).
+ */
+function seedsForMaildir(): Seed[] {
+  return FOLDER_SEEDS.map((s, i) => ({
+    ...s,
+    to: [s.from === ME ? LIAM : ME],
+    labels: [s.from === ME ? "Sent" : i < 3 ? "Inbox" : "Archive/2020"],
+  }));
+}
+
 function rfc2822(d: Date): string {
   return d.toUTCString().replace("GMT", "+0000");
 }
@@ -730,7 +742,11 @@ function formatAddr(addr: Address): string {
   return addr.name ? `"${addr.name}" <${addr.address ?? ""}>` : (addr.address ?? "");
 }
 
-function build(seeds: Seed[], domain: string, now: number): MockMessage[] {
+/**
+ * `labelHeader`: the Gmail label header of a Takeout export. Off for a Maildir import, whose label
+ * header (`X-Mbox-Viewer-Labels`, written by the import) is never shown as a user header.
+ */
+function build(seeds: Seed[], domain: string, now: number, labelHeader = true): MockMessage[] {
   const threadRoots = new Map<string, string>();
   const lastInThread = new Map<string, string>();
   return seeds.map((s, id) => {
@@ -764,7 +780,7 @@ function build(seeds: Seed[], domain: string, now: number): MockMessage[] {
       { name: "Date", value: dateRaw },
       { name: "Message-ID", value: messageId },
       ...(parent ? [{ name: "In-Reply-To", value: parent }] : []),
-      { name: "X-Gmail-Labels", value: s.labels.join(",") },
+      ...(labelHeader ? [{ name: "X-Gmail-Labels", value: s.labels.join(",") }] : []),
       { name: "MIME-Version", value: "1.0" },
       {
         name: "Content-Type",
@@ -825,7 +841,23 @@ export function buildFolderMessages(now: number, count: number = FOLDER_SEEDS.le
   return build(seedsForFolder(count), "home.example", now);
 }
 
+/** Messages imported from a Maildir folder, labelled after their subfolder (v0.8). */
+export function buildMaildirMessages(now: number): MockMessage[] {
+  return build(seedsForMaildir(), "home.example", now, false);
+}
+
 export const MAIN_MAILBOX_PATH = "/Users/emma/Takeout/Mail/All mail.mbox";
 export const ARCHIVE_MAILBOX_PATH = "/Users/emma/Archives/Projects 2019.mbox";
 /** Folder "chosen" by `pickFolder`: .eml files saved from a mail client. */
 export const FOLDER_MAILBOX_PATH = "/Users/emma/Documents/Exported messages";
+/** Gmail Takeout zip holding two mbox entries (v0.8, matched by file name, like a dropped file). */
+export const TAKEOUT_ZIP_PATH = "/Users/emma/Downloads/Takeout.zip";
+/** The two zip files of a split Takeout export, each holding one part of the same mbox (v0.8). */
+export const SPLIT_ZIP_PATHS: readonly string[] = [
+  "/Users/emma/Downloads/takeout-20261130T091500Z-001.zip",
+  "/Users/emma/Downloads/takeout-20261130T091500Z-002.zip",
+];
+/** A gzip-compressed mbox file (v0.8). */
+export const GZIP_MAILBOX_PATH = "/Users/emma/Archives/Old mail.mbox.gz";
+/** A Maildir folder (v0.8): the mock takes any folder whose name contains "maildir" as one. */
+export const MAILDIR_MAILBOX_PATH = "/Users/emma/Mail/Maildir";

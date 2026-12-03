@@ -3,7 +3,7 @@ title: Où sont stockées vos données
 description: Mbox Viewer range ses index, ses imports et ses tags dans un dossier et ses journaux dans un autre. Cette page dit où ils sont sur macOS, Windows et Linux.
 section: getting-started
 order: 8
-updated: 2026-12-02
+updated: 2026-12-03
 related:
   - getting-started/install-macos
   - getting-started/install-windows
@@ -108,7 +108,7 @@ dossiers.
 |---|---|---|
 | `mailboxes.json` | La liste des boîtes mail ouvertes avec leur chemin, leur taille, leur date et leur état | Oui, en rouvrant les fichiers |
 | `indexes/<identifiant de boîte>/` | L'index de recherche d'une boîte mail et son `mailbox-meta.json` | Oui, avec **Réindexer** |
-| `imports/<identifiant de boîte>.mbox` | La copie mbox d'un fichier `.eml`, d'un fichier `.emlx` ou d'un dossier importé, qui occupe environ la taille de la source et le double pendant une réindexation | Oui, avec **Réindexer**, tant que la source existe |
+| `imports/<identifiant de boîte>.mbox` | La copie mbox d'un fichier `.eml`, d'un fichier `.emlx`, d'un dossier ou d'un dossier Maildir importé, ou le mbox extrait d'un fichier `.zip` ou `.gz`. Elle occupe environ la taille du courrier décompressé, et le double pendant une réindexation | Oui, avec **Réindexer**, tant que la source existe |
 | `imports/<identifiant de boîte>.members.json` | La liste des fichiers `.eml` ouverts ensemble comme une seule boîte mail | Oui, en rouvrant les fichiers |
 | `annotations/<identifiant de boîte>.json` | Les tags et les dossiers virtuels d'une boîte mail | Non |
 | `annotations/removed/` | Les tags et les dossiers des boîtes retirées, gardés pour une réouverture | Non |

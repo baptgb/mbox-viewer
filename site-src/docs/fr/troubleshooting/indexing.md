@@ -121,7 +121,7 @@ interrompue parce que vous avez quitté l'application redémarre de la même fa�
 Un fichier `.eml`, un fichier `.emlx` ou un dossier qui en contient est d'abord importé dans
 `imports/<identifiant de boîte>.mbox`, dans le dossier de données, puis cette copie est indexée.
 L'import suit les règles décrites dans
-[Ouvrir des fichiers .eml et des dossiers](/docs/getting-started/open-eml-files-and-folders).
+[Ouvrir des fichiers .eml, des dossiers et des Maildir](/docs/getting-started/open-eml-files-and-folders).
 
 | Symptôme | Cause | Que faire |
 |---|---|---|

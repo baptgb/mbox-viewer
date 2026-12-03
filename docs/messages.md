@@ -32,6 +32,7 @@ English text. The mock (`src/api/mock*.ts`) produces the same codes, params and 
 | `MSG_INTERNAL` | `internal` | `Internal error during indexing` |
 | `MSG_NO_MAIL_FILES` | `no_mail_files` | `No .eml or .emlx file left in the folder` |
 | `MSG_TOO_MANY_FILES` | `too_many_files` | `Too many mail files in the folder` |
+| `MSG_NOT_ENOUGH_DISK_SPACE` | `not_enough_disk_space` | `Not enough disk space to extract or index this mailbox` |
 
 Other constants: `UNREADABLE_SUBJECT` = `(unreadable message)`, `TRUNCATION_MARKER` =
 `[… content truncated …]`, default attachment name `attachment-{n}{ext}`.
@@ -64,17 +65,28 @@ has kind `index` but no `index: ` prefix). The mock builds the same text (`src/a
 ## Opening a source (`src-tauri/src/import/`, `state.rs`, v0.5), `AppError::Coded` of kind `other`
 
 `open_mailbox` and `open_messages` refuse these sources before anything is imported. Numeric
-params are plain digits; the English message groups them like `folder_cap`. A folder is only
+params are plain digits; the English message groups them like `folder_cap`, except the byte
+counts of `not_enough_disk_space`, written as sizes with one decimal in decimal units (`1.5 GB`,
+`512.0 MB`, `900 bytes`; 1 KB = 1,000 bytes). A folder is only
 probed for a first mail file when it is opened: a folder found empty or too large later (by the
 indexing job, a reindex or the background check) gets the `error` status with the reason
-`no_mail_files` or `too_many_files` (table "Mailbox `status_message`").
+`no_mail_files` or `too_many_files` (table "Mailbox `status_message`"). An extraction or an
+indexing job stopped by a full disk (`not_enough_disk_space` while writing, or a write that fails
+with a full disk) gives the `error` status with the reason `not_enough_disk_space` (v0.8; a reindex
+keeps the previous index instead).
 
 | Situation | code | params | Message |
 |---|---|---|---|
 | folder (or selection) without any `.eml` or `.emlx` file | `no_mail_files_in_folder` | | `The folder contains no .eml or .emlx file` |
 | folder with more than 500,000 mail files (`import::MAX_IMPORT_FILES`) | `too_many_files` | `max` (plain digits) | `The folder contains more than {max} mail files` |
-| file extension other than `.mbox`, `.mbx`, `.eml`, `.emlx` (or none), or a `.eml` / `.emlx` file that does not start with a header block | `unsupported_file` | `extension` (lowercase, without the dot) | `Cannot open this .{extension} file: open an mbox file, an .eml or .emlx message, or a folder of messages` |
+| file extension other than `.mbox`, `.mbx`, `.eml`, `.emlx`, `.zip`, `.gz` (or none), a `.gz` file with another inner extension, a `.gz` file that is not gzip data, or a `.eml` / `.emlx` file that does not start with a header block | `unsupported_file` | `extension` (lowercase, without the dot; the compound extension of a refused `.gz` name, such as `tar.gz`) | `Cannot open this .{extension} file: open an mbox file (.mbox, .mbx, .mbox.gz), an .eml or .emlx message, a .zip archive, or a folder of messages` |
 | several message files whose only common folder is the root of a disk, or that are on different Windows drives | `files_in_different_folders` | | `The files are in different places: open files from a single folder` |
+| zip archive (`list_archive`, `open_mailbox`, `open_archives`) that is not a zip file, is truncated or damaged, or whose chosen entry is encrypted or compressed with a method other than stored or deflate (v0.8) | `archive_unreadable` | | `The archive cannot be read: it may be damaged, incomplete or encrypted` |
+| zip archive without any `.mbox`, `.mbx`, `.mbox.gz` or `.mbx.gz` entry (v0.8) | `archive_has_no_mailbox` | | `The archive contains no mbox file` |
+| `open_mailbox(path, entry)` with an `entry` that is not a mailbox entry of the archive (v0.8) | `archive_entry_not_found` | `entry` | `The archive contains no mailbox named "{entry}"` |
+| `open_mailbox(path)` without `entry` on an archive holding several mailbox entries (v0.8) | `archive_entry_required` | `count` (plain digits) | `The archive contains {count} mailboxes: choose the one to open` |
+| extraction of an archive entry or a gzip file that does not fit in the free space of the app data folder with a 5 percent margin, the space reserved by the other extractions in progress counted as used, checked before extracting and while writing (v0.8) | `not_enough_disk_space` | `needed`, `available` (bytes, plain digits) | `Not enough disk space to extract this mailbox: {needed} needed, {available} available` |
+| archive with more than 500 mailbox entries, or `open_archives` call giving more than 500 mailboxes (`import::archive::MAX_ARCHIVE_MAILBOXES`, v0.8) | `too_many_archive_mailboxes` | `max` (plain digits) | `The archives contain more than {max} mailboxes, the most the app opens at once` |
 
 ## Dynamic folders and export (v0.7), `AppError::Coded` of kind `other`
 
@@ -100,6 +112,15 @@ the `export_*` codes. Numeric params are plain digits; the English message group
 | raw messages above 2 GiB (`export::MAX_EXPORT_BYTES`) | `export_too_large` | | `The messages to export exceed 2 GiB` |
 | destination refused (a path not chosen in the export dialog of this session, a place inside the app data folder, a folder, a relative path or a missing folder) | `export_destination_refused` | | `The export cannot be written to this location: choose another one` |
 | destination that is the source file of a mailbox or a member of a selection, or a place inside the source folder of a folder mailbox (a selection protects only its files) | `export_destination_mailbox` | `name` (mailbox name) | `The export would replace or write into the mail of "{name}": choose another location` |
+
+## Mailbox warnings (`MailboxInfo.warnings`, v0.8)
+
+Warnings about the source of a mailbox, derived from it on every update (`warning.<code>` in the
+UI, same `{ code, params, message }` shape as the search warnings).
+
+| Situation | code | params | Message |
+|---|---|---|---|
+| `archive_zip` mailbox made of a single part of a split Google Takeout export (entry of an archive named `takeout-...` or under a `Takeout/` folder, whose name ends in `-001`, `-002`... exactly three digits) | `takeout_split_part` | `part` (plain digits, no leading zeros) | `This is part {part} of a Google Takeout export split into several files: open all the parts together to see every message` |
 
 ## Search warnings (`SearchResponse.warnings`, shown as chips)
 
@@ -141,7 +162,7 @@ it starts with `fr`, English otherwise. `set_settings` rebuilds the menu immedia
 live in `src-tauri/src/lib.rs`. The native dialogs (File > Open, "Save attachment", risky
 attachment confirmation in `src-tauri/src/commands/mod.rs`) follow the same language.
 File menu items "Open…" / "Ouvrir…" (Cmd/Ctrl+O, filter "Mail files" / "Fichiers de messagerie" on
-`mbox`, `mbx`, `eml`, `emlx`) and "Open Folder…" / "Ouvrir un dossier…" (Cmd/Ctrl+Shift+O, folder
+`mbox`, `mbx`, `eml`, `emlx`, and since v0.8 `zip`, `gz`) and "Open Folder…" / "Ouvrir un dossier…" (Cmd/Ctrl+Shift+O, folder
 picker titled "Open a folder of messages" / "Ouvrir un dossier de messages").
 Settings item: "Preferences…" / "Préférences…" (macOS application menu, Cmd+,), "Settings…" /
 "Paramètres…" (File menu on Windows and Linux, Ctrl+,).

@@ -171,6 +171,30 @@ export const FolderIcon = (p: IconProps) => (
     <path d="M2 4.5a1 1 0 0 1 1-1h3.2l1.4 1.5H13a1 1 0 0 1 1 1V12a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1z" />
   </Svg>
 );
+/** Maildir folder: a folder holding stacked messages (cur/, new/). */
+export const MaildirIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M2 4.5a1 1 0 0 1 1-1h3.2l1.4 1.5H13a1 1 0 0 1 1 1V12a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1z" />
+    <path d="M5 8.2h6M5 10.4h4" />
+  </Svg>
+);
+/** Zip archive: a box with a zipper. */
+export const ArchiveIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <rect x="2.5" y="1.5" width="11" height="13" rx="1.3" />
+    <path d="M8 1.5v1.3M8 4.2v1.3M8 6.9v1.3" />
+    <rect x="6.8" y="9.4" width="2.4" height="2.8" rx="0.6" />
+  </Svg>
+);
+/** Compressed file (.gz): a page with a zipper. */
+export const CompressedFileIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M4 1.5h5.5l3 3V14a.5.5 0 0 1-.5.5H4a.5.5 0 0 1-.5-.5V2a.5.5 0 0 1 .5-.5z" />
+    <path d="M9.5 1.5v3h3" />
+    <path d="M7 3.6v1.2M7 6.2v1.2" />
+    <rect x="5.9" y="9" width="2.2" height="2.6" rx="0.6" />
+  </Svg>
+);
 export const FolderPlusIcon = (p: IconProps) => (
   <Svg {...p}>
     <path d="M2 4.5a1 1 0 0 1 1-1h3.2l1.4 1.5H13a1 1 0 0 1 1 1V12a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1z" />

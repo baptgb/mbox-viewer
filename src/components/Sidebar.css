@@ -65,11 +65,23 @@
   gap: 2px;
   flex: 1;
 }
+.mb-title {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
 .mb-name {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   font-weight: 600;
+}
+.mb-warning {
+  flex: none;
+  display: inline-flex;
+  color: var(--warn);
 }
 .mb-meta,
 .mb-progress-text {

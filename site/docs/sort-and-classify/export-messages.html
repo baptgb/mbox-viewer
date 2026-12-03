@@ -14,17 +14,17 @@
 <meta property="og:title" content="Export messages">
 <meta property="og:description" content="Export a folder or selected messages from Mbox Viewer as one .mbox file or as a zip of .eml files. One export holds 10,000 messages and 2 GiB.">
 <meta property="og:url" content="https://baptgb.github.io/mbox-viewer/docs/sort-and-classify/export-messages.html">
-<meta property="og:image" content="https://baptgb.github.io/mbox-viewer/screenshots/main.png">
+<meta property="og:image" content="https://baptgb.github.io/mbox-viewer/docs/img/folder-context-menu.png">
 <meta property="og:image:width" content="2560">
 <meta property="og:image:height" content="1640">
-<meta property="og:image:alt" content="Mbox Viewer showing an inbox with a message open">
+<meta property="og:image:alt" content="The context menu of the dynamic folder Atlas files is open in the sidebar. It offers Refresh, Edit query… and Rename at the top, the two export entries in the middle and Delete… at the bottom.">
 <meta property="og:locale" content="en_US">
 <meta property="og:locale:alternate" content="fr_FR">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Export messages">
 <meta name="twitter:description" content="Export a folder or selected messages from Mbox Viewer as one .mbox file or as a zip of .eml files. One export holds 10,000 messages and 2 GiB.">
-<meta name="twitter:image" content="https://baptgb.github.io/mbox-viewer/screenshots/main.png">
-<meta name="twitter:image:alt" content="Mbox Viewer showing an inbox with a message open">
+<meta name="twitter:image" content="https://baptgb.github.io/mbox-viewer/docs/img/folder-context-menu.png">
+<meta name="twitter:image:alt" content="The context menu of the dynamic folder Atlas files is open in the sidebar. It offers Refresh, Edit query… and Rename at the top, the two export entries in the middle and Delete… at the bottom.">
 <meta name="theme-color" content="#f4f7fb" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0c1322" media="(prefers-color-scheme: dark)">
 <link rel="icon" type="image/png" href="../../favicon.png">
@@ -42,7 +42,7 @@
   "dateModified": "2026-12-03",
   "url": "https://baptgb.github.io/mbox-viewer/docs/sort-and-classify/export-messages.html",
   "mainEntityOfPage": "https://baptgb.github.io/mbox-viewer/docs/sort-and-classify/export-messages.html",
-  "image": "https://baptgb.github.io/mbox-viewer/screenshots/main.png",
+  "image": "https://baptgb.github.io/mbox-viewer/docs/img/folder-context-menu.png",
   "author": {
     "@type": "Organization",
     "name": "Mbox Viewer",
@@ -218,10 +218,18 @@
         <li><a href="../../docs/getting-started/install-windows.html">Install Mbox Viewer on Windows</a></li>
         <li><a href="../../docs/getting-started/install-linux.html">Install Mbox Viewer on Linux</a></li>
         <li><a href="../../docs/getting-started/open-your-first-mbox.html">Open your first mbox</a></li>
+        <li><a href="../../docs/getting-started/choose-your-export-path.html">Choose your export path</a></li>
         <li><a href="../../docs/getting-started/export-from-gmail.html">Export your mail from Gmail with Takeout</a></li>
         <li><a href="../../docs/getting-started/export-from-thunderbird.html">Export from Thunderbird</a></li>
         <li><a href="../../docs/getting-started/export-from-apple-mail.html">Export from Apple Mail</a></li>
-        <li><a href="../../docs/getting-started/open-eml-files-and-folders.html">Open .eml files and folders</a></li>
+        <li><a href="../../docs/getting-started/export-from-outlook.html">Export from Outlook for Windows and Mac</a></li>
+        <li><a href="../../docs/getting-started/export-from-outlook-com.html">Export from Outlook.com</a></li>
+        <li><a href="../../docs/getting-started/export-from-icloud-mail.html">Export from iCloud Mail</a></li>
+        <li><a href="../../docs/getting-started/export-from-proton-mail.html">Export from Proton Mail</a></li>
+        <li><a href="../../docs/getting-started/export-from-fastmail.html">Export from Fastmail</a></li>
+        <li><a href="../../docs/getting-started/export-from-yahoo-mail.html">Export from Yahoo Mail</a></li>
+        <li><a href="../../docs/getting-started/export-from-exchange-or-zimbra.html">Export from Microsoft 365, Exchange or Zimbra</a></li>
+        <li><a href="../../docs/getting-started/open-eml-files-and-folders.html">Open .eml files, folders and Maildir</a></li>
         <li><a href="../../docs/getting-started/where-your-data-lives.html">Where your data lives</a></li>
       </ul>
     </div>
@@ -320,6 +328,10 @@ mailbox, so the export never changes it. Export from the app needs Mbox Viewer 0
 <p>The export works on static and dynamic folders alike. A dynamic folder exports the messages of its
 last refresh, so click <strong>Refresh</strong> first if you want the latest results. The
 <a href="../../docs/sort-and-classify/dynamic-folders.html">Dynamic folders</a> page explains refreshes.</p>
+<figure class="doc-figure">
+  <img src="../../docs/img/folder-context-menu.png" width="2560" height="1640" alt="The context menu of the dynamic folder Atlas files is open in the sidebar. It offers Refresh, Edit query… and Rename at the top, the two export entries in the middle and Delete… at the bottom." loading="lazy" decoding="async">
+  <figcaption>The two export entries sit in the middle of the menu that a right-click on a folder opens.</figcaption>
+</figure>
 <h2 id="how-do-i-export-selected-messages">How do I export selected messages?</h2>
 <ol>
 <li>Select the messages in the list. See
@@ -331,6 +343,10 @@ last refresh, so click <strong>Refresh</strong> first if you want the latest res
 </ol>
 <p>The selection holds only the messages loaded in the list. To export every result of a search,
 save the search to a folder with <strong>Save to folder</strong>, then export that folder.</p>
+<figure class="doc-figure">
+  <img src="../../docs/img/export-selection-menu.png" width="2560" height="1640" alt="Two messages are selected in the list, and their context menu is open. The submenu Export selected messages shows the entries As .mbox… and As a zip of .eml… next to the menu." loading="lazy" decoding="async">
+  <figcaption>The header of the list counts the selected messages, and the submenu exports them all into one file.</figcaption>
+</figure>
 <h2 id="which-format-should-i-choose">Which format should I choose?</h2>
 <div class="table-scroll doc-table" tabindex="0" role="region" aria-label="Format, File, What it holds, Use it to">
 <table>
@@ -416,7 +432,7 @@ the app. To keep them, back up the <code>annotations</code> folder described in
 select the file. The app indexes it as a new mailbox, with no tags and no folders.</li>
 <li>A zip of <code>.eml</code> files must be unzipped first. Then click <strong>Open a folder of .eml files</strong>, or choose
 <strong>File › Open Folder…</strong>, and select the unzipped folder.
-<a href="../../docs/getting-started/open-eml-files-and-folders.html">Open .eml files and folders</a> explains the import.</li>
+<a href="../../docs/getting-started/open-eml-files-and-folders.html">Open .eml files, folders and Maildir</a> explains the import.</li>
 </ul>
 <p>The export keeps the bytes of each message, so a message keeps its Message-ID header when it has
 one. A tag you put on such a message in the new mailbox stays tied to it even after a reindex.</p>
@@ -477,7 +493,7 @@ the MCP server, which writes only into the export directory you chose in Setting
         <li><a href="../../docs/sort-and-classify/virtual-folders.html">Virtual folders</a><span>Save search results to a virtual folder in Mbox Viewer, add or remove messages by hand and find them with folder:&quot;Name&quot;. Folders hold up to 500,000 results.</span></li>
         <li><a href="../../docs/sort-and-classify/dynamic-folders.html">Dynamic folders</a><span>A dynamic folder in Mbox Viewer is a saved search. Its messages follow the query, and the app refreshes it after a reindex or a change of the tags it names.</span></li>
         <li><a href="../../docs/sort-and-classify/multiple-selection.html">Select several messages and drag and drop</a><span>Select several messages in Mbox Viewer with Cmd or Ctrl click, Shift click or Cmd+A, then tag them or drag them onto a folder or a tag in the sidebar.</span></li>
-        <li><a href="../../docs/getting-started/open-eml-files-and-folders.html">Open .eml files and folders</a><span>Open a single .eml or Apple Mail .emlx file, or a whole folder of them. Mbox Viewer imports the messages into an mbox copy and indexes it.</span></li>
+        <li><a href="../../docs/getting-started/open-eml-files-and-folders.html">Open .eml files, folders and Maildir</a><span>Open a single .eml or .emlx file, a folder of them or a Maildir folder. Mbox Viewer imports the messages into an mbox copy and indexes it.</span></li>
         <li><a href="../../docs/about/command-line.html">Command line</a><span>Search, count and export the mailboxes indexed by Mbox Viewer from a terminal, and print JSON. This page documents every flag and exit code.</span></li>
       </ul>
     </section>
@@ -498,7 +514,7 @@ the MCP server, which writes only into the export directory you chose in Setting
       <li><a href="https://github.com/baptgb/mbox-viewer/blob/main/LICENSE">MIT license</a></li>
       <li><a href="../../fr/docs/sort-and-classify/export-messages.html" hreflang="fr" lang="fr">Version française</a></li>
     </ul>
-    <p>Mbox Viewer <span data-version>0.7.0</span> is free and open source.</p>
+    <p>Mbox Viewer <span data-version>0.8.0</span> is free and open source.</p>
   </div>
 </footer>
 <script src="../../docs/docs.js" defer></script>

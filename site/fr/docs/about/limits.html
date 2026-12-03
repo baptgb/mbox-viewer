@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Limites et problèmes connus | Mbox Viewer</title>
-<meta name="description" content="Cette page réunit les limites de taille de Mbox Viewer 0.7.0 et les problèmes connus sur macOS, sur Windows et avec les agents IA.">
+<meta name="description" content="Cette page réunit les limites de taille de Mbox Viewer 0.8.0 et les problèmes connus sur macOS, sur Windows et avec les agents IA.">
 <link rel="canonical" href="https://baptgb.github.io/mbox-viewer/fr/docs/about/limits.html">
 <link rel="alternate" hreflang="en" href="https://baptgb.github.io/mbox-viewer/docs/about/limits.html">
 <link rel="alternate" hreflang="fr" href="https://baptgb.github.io/mbox-viewer/fr/docs/about/limits.html">
@@ -12,7 +12,7 @@
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Mbox Viewer">
 <meta property="og:title" content="Limites et problèmes connus">
-<meta property="og:description" content="Cette page réunit les limites de taille de Mbox Viewer 0.7.0 et les problèmes connus sur macOS, sur Windows et avec les agents IA.">
+<meta property="og:description" content="Cette page réunit les limites de taille de Mbox Viewer 0.8.0 et les problèmes connus sur macOS, sur Windows et avec les agents IA.">
 <meta property="og:url" content="https://baptgb.github.io/mbox-viewer/fr/docs/about/limits.html">
 <meta property="og:image" content="https://baptgb.github.io/mbox-viewer/screenshots/main.png">
 <meta property="og:image:width" content="2560">
@@ -22,7 +22,7 @@
 <meta property="og:locale:alternate" content="en_US">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Limites et problèmes connus">
-<meta name="twitter:description" content="Cette page réunit les limites de taille de Mbox Viewer 0.7.0 et les problèmes connus sur macOS, sur Windows et avec les agents IA.">
+<meta name="twitter:description" content="Cette page réunit les limites de taille de Mbox Viewer 0.8.0 et les problèmes connus sur macOS, sur Windows et avec les agents IA.">
 <meta name="twitter:image" content="https://baptgb.github.io/mbox-viewer/screenshots/main.png">
 <meta name="twitter:image:alt" content="Mbox Viewer affichant une boîte de réception avec un message ouvert">
 <meta name="theme-color" content="#f4f7fb" media="(prefers-color-scheme: light)">
@@ -36,7 +36,7 @@
   "@context": "https://schema.org",
   "@type": "TechArticle",
   "headline": "Limites et problèmes connus",
-  "description": "Cette page réunit les limites de taille de Mbox Viewer 0.7.0 et les problèmes connus sur macOS, sur Windows et avec les agents IA.",
+  "description": "Cette page réunit les limites de taille de Mbox Viewer 0.8.0 et les problèmes connus sur macOS, sur Windows et avec les agents IA.",
   "inLanguage": "fr",
   "datePublished": "2026-12-03",
   "dateModified": "2026-12-03",
@@ -104,6 +104,22 @@
       "acceptedAnswer": {
         "@type": "Answer",
         "text": "Non, le fichier n'a pas de taille maximale. L'application le lit en flux, et des exports Gmail Takeout de plusieurs gigaoctets s'indexent normalement. Les limites portent sur les messages pris un par un et sur certaines actions."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Existe-t-il une taille maximale pour un fichier zip ou .gz ?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Non, aucune taille maximale fixe ne s'applique, et les archives zip64 de plus de 4 Go s'ouvrent aussi. La limite vient de l'espace libre du disque qui contient le dossier de données, qui doit accueillir le fichier mbox décompressé plus 5 %."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Que se passe-t-il quand le disque se remplit pendant une extraction ?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "L'extraction s'arrête, la copie partielle est supprimée et la boîte mail affiche une erreur dans la langue de l'application. L'archive elle-même n'est jamais modifiée. Quand l'archive sous-estime sa taille, l'extraction s'arrête avant qu'il reste moins de 1 Gio libre sur le disque."
       }
     },
     {
@@ -218,10 +234,18 @@
         <li><a href="../../../fr/docs/getting-started/install-windows.html">Installer Mbox Viewer sur Windows</a></li>
         <li><a href="../../../fr/docs/getting-started/install-linux.html">Installer Mbox Viewer sur Linux</a></li>
         <li><a href="../../../fr/docs/getting-started/open-your-first-mbox.html">Ouvrir votre premier fichier mbox</a></li>
+        <li><a href="../../../fr/docs/getting-started/choose-your-export-path.html">Choisir votre méthode d'export</a></li>
         <li><a href="../../../fr/docs/getting-started/export-from-gmail.html">Exporter vos e-mails Gmail avec Google Takeout</a></li>
         <li><a href="../../../fr/docs/getting-started/export-from-thunderbird.html">Exporter depuis Thunderbird</a></li>
         <li><a href="../../../fr/docs/getting-started/export-from-apple-mail.html">Exporter depuis Apple Mail</a></li>
-        <li><a href="../../../fr/docs/getting-started/open-eml-files-and-folders.html">Ouvrir des fichiers .eml et des dossiers</a></li>
+        <li><a href="../../../fr/docs/getting-started/export-from-outlook.html">Exporter depuis Outlook pour Windows et Mac</a></li>
+        <li><a href="../../../fr/docs/getting-started/export-from-outlook-com.html">Exporter depuis Outlook.com</a></li>
+        <li><a href="../../../fr/docs/getting-started/export-from-icloud-mail.html">Exporter depuis Mail iCloud</a></li>
+        <li><a href="../../../fr/docs/getting-started/export-from-proton-mail.html">Exporter depuis Proton Mail</a></li>
+        <li><a href="../../../fr/docs/getting-started/export-from-fastmail.html">Exporter depuis Fastmail</a></li>
+        <li><a href="../../../fr/docs/getting-started/export-from-yahoo-mail.html">Exporter depuis Yahoo Mail</a></li>
+        <li><a href="../../../fr/docs/getting-started/export-from-exchange-or-zimbra.html">Exporter depuis Microsoft 365, Exchange ou Zimbra</a></li>
+        <li><a href="../../../fr/docs/getting-started/open-eml-files-and-folders.html">Ouvrir des fichiers .eml, des dossiers et des Maildir</a></li>
         <li><a href="../../../fr/docs/getting-started/where-your-data-lives.html">Où sont stockées vos données</a></li>
       </ul>
     </div>
@@ -307,15 +331,18 @@
         <ol><li><a href="#que-fait-mbox-viewer-et-qu-est-ce-qui-sort-de-son-perimetre">Que fait Mbox Viewer, et qu'est-ce qui sort de son périmètre ?</a></li><li><a href="#quelles-limites-s-appliquent-aux-fichiers-et-aux-messages">Quelles limites s'appliquent aux fichiers et aux messages ?</a></li><li><a href="#quelles-limites-s-appliquent-a-la-recherche-aux-tags-et-aux-dossiers">Quelles limites s'appliquent à la recherche, aux tags et aux dossiers ?</a></li><li><a href="#quelles-limites-s-appliquent-aux-agents-ia">Quelles limites s'appliquent aux agents IA ?</a></li><li><a href="#quels-sont-les-problemes-connus">Quels sont les problèmes connus ?</a></li><li><a href="#ou-suivre-les-evolutions">Où suivre les évolutions ?</a></li><li><a href="#faq">Questions fréquentes</a></li><li><a href="#related">Pages liées</a></li></ol>
       </nav>
       <div class="doc-content">
-<p>Mbox Viewer 0.7.0 ouvre des fichiers mbox de toute taille, mais il borne les messages pris un par
+<p>Mbox Viewer 0.8.0 ouvre des fichiers mbox de toute taille, mais il borne les messages pris un par
 un, certaines actions groupées et les réponses qu&#39;il donne aux agents IA. Ces bornes gardent
 l&#39;application réactive et limitent la mémoire utilisée. Les tableaux ci-dessous donnent chaque
 limite avec sa valeur tirée du code source. Les dernières sections listent les problèmes connus et
 la façon de les contourner.</p>
 <h2 id="que-fait-mbox-viewer-et-qu-est-ce-qui-sort-de-son-perimetre">Que fait Mbox Viewer, et qu&#39;est-ce qui sort de son périmètre ?</h2>
-<p>L&#39;application ouvre, cherche et classe les fichiers <code>.mbox</code> et <code>.mbx</code>. Elle importe aussi dans une
-copie mbox les fichiers <code>.eml</code> et <code>.emlx</code> et les dossiers qui en contiennent, comme l&#39;explique la
-page <a href="../../../fr/docs/getting-started/open-eml-files-and-folders.html">Ouvrir des fichiers .eml et des dossiers</a>. Elle fonctionne sur
+<p>L&#39;application ouvre, cherche et classe les fichiers <code>.mbox</code> et <code>.mbx</code>. Elle copie aussi dans un
+fichier mbox qui lui appartient les fichiers <code>.mbox.gz</code> et <code>.mbx.gz</code>, les archives <code>.zip</code> qui
+contiennent des fichiers mbox, les fichiers <code>.eml</code> et <code>.emlx</code>, les dossiers qui en contiennent et
+les dossiers Maildir. Les pages <a href="../../../fr/docs/getting-started/open-your-first-mbox.html">Ouvrir votre premier fichier mbox</a>
+et <a href="../../../fr/docs/getting-started/open-eml-files-and-folders.html">Ouvrir des fichiers .eml, des dossiers et des Maildir</a>
+l&#39;expliquent. Elle fonctionne sur
 macOS 10.15 Catalina ou plus récent, sur Windows 10 et 11 en version x64 et sur Linux x86_64 avec
 WebKitGTK 4.1. L&#39;interface existe en
 anglais et en français.</p>
@@ -324,8 +351,9 @@ anglais et en français.</p>
 <li>L&#39;application n&#39;envoie pas de courrier et ne permet ni de répondre ni de transférer.</li>
 <li>L&#39;application ne se connecte à aucun serveur de messagerie, compte IMAP ou service en ligne.</li>
 <li>L&#39;application ne modifie pas le fichier <code>.mbox</code>, qu&#39;elle ouvre en lecture seule.</li>
-<li>L&#39;application ne lit pas les fichiers <code>.pst</code>, ni les fichiers de messages d&#39;un dossier Maildir
-dont le nom ne se termine pas par <code>.eml</code>.</li>
+<li>L&#39;application ne lit pas les fichiers <code>.pst</code>, <code>.ost</code>, <code>.olm</code> ou <code>.msg</code> d&#39;Outlook.</li>
+<li>L&#39;application n&#39;ouvre pas les archives <code>.tgz</code> ou <code>.tar.gz</code>, qu&#39;il faut décompresser avant.</li>
+<li>L&#39;application ne lit pas les indicateurs des noms de fichiers Maildir, comme lu ou répondu.</li>
 <li>L&#39;application ne met pas un index à jour par petites touches. Un fichier modifié est réindexé
 en entier.</li>
 </ul>
@@ -345,7 +373,7 @@ en entier.</li>
 <td>Le fichier est lu en flux.</td>
 </tr>
 <tr>
-<td>Fichiers de messages dans un dossier importé</td>
+<td>Fichiers de messages dans un dossier importé ou un Maildir</td>
 <td>500 000</td>
 <td>Le dossier est refusé et rien n&#39;est importé.</td>
 </tr>
@@ -353,6 +381,31 @@ en entier.</li>
 <td>Espace disque libre pour un import</td>
 <td>Environ la taille de la source, et le double pendant une réindexation</td>
 <td>L&#39;import s&#39;arrête sur une erreur de disque, et une réindexation garde la copie précédente.</td>
+</tr>
+<tr>
+<td>Taille d&#39;une archive <code>.zip</code></td>
+<td>Aucune limite fixe, zip64 compris</td>
+<td>L&#39;entrée est extraite en flux continu.</td>
+</tr>
+<tr>
+<td>Espace disque libre pour extraire un fichier <code>.zip</code> ou <code>.gz</code></td>
+<td>La taille décompressée plus 5 %</td>
+<td>L&#39;import est refusé avant de commencer, avec l&#39;espace nécessaire et l&#39;espace disponible.</td>
+</tr>
+<tr>
+<td>Taille décompressée enregistrée dans un fichier <code>.gz</code></td>
+<td>Exacte jusqu&#39;à 4 Gio</td>
+<td>Au-delà, l&#39;application vérifie l&#39;espace libre pendant l&#39;écriture et s&#39;arrête avant qu&#39;il reste moins de 1 Gio libre.</td>
+</tr>
+<tr>
+<td>Boîtes contenues dans des archives <code>.zip</code></td>
+<td>500 par archive, et 500 boîtes par ouverture de plusieurs archives</td>
+<td>L&#39;ouverture est refusée et rien n&#39;est extrait.</td>
+</tr>
+<tr>
+<td>Parties d&#39;un export Takeout scindé</td>
+<td>À ouvrir ensemble, dans une même sélection</td>
+<td>Une partie ouverte seule devient sa propre boîte mail et affiche un avertissement.</td>
 </tr>
 <tr>
 <td>Boîtes mail indexées en même temps</td>
@@ -611,6 +664,14 @@ une limite bloque votre travail, décrivez votre cas dans une discussion. La pag
         <div class="faq-answer"><p>Non, le fichier n&#39;a pas de taille maximale. L&#39;application le lit en flux, et des exports Gmail Takeout de plusieurs gigaoctets s&#39;indexent normalement. Les limites portent sur les messages pris un par un et sur certaines actions.</p></div>
       </details>
       <details>
+        <summary>Existe-t-il une taille maximale pour un fichier zip ou .gz ?</summary>
+        <div class="faq-answer"><p>Non, aucune taille maximale fixe ne s&#39;applique, et les archives zip64 de plus de 4 Go s&#39;ouvrent aussi. La limite vient de l&#39;espace libre du disque qui contient le dossier de données, qui doit accueillir le fichier mbox décompressé plus 5 %.</p></div>
+      </details>
+      <details>
+        <summary>Que se passe-t-il quand le disque se remplit pendant une extraction ?</summary>
+        <div class="faq-answer"><p>L&#39;extraction s&#39;arrête, la copie partielle est supprimée et la boîte mail affiche une erreur dans la langue de l&#39;application. L&#39;archive elle-même n&#39;est jamais modifiée. Quand l&#39;archive sous-estime sa taille, l&#39;extraction s&#39;arrête avant qu&#39;il reste moins de 1 Gio libre sur le disque.</p></div>
+      </details>
+      <details>
         <summary>Que devient un message de plus de 64 Mio ?</summary>
         <div class="faq-answer"><p>Seuls ses 64 premiers Mio sont analysés et indexés, et son corps est coupé à 8 Mio avec la marque <code>[… content truncated …]</code>. Jusqu&#39;à 256 Mio, toutes les pièces jointes du message sont listées. Au-delà, seules celles des 64 premiers Mio le sont.</p></div>
       </details>
@@ -676,7 +737,7 @@ une limite bloque votre travail, décrivez votre cas dans une discussion. La pag
       <li><a href="https://github.com/baptgb/mbox-viewer/blob/main/LICENSE">Licence MIT</a></li>
       <li><a href="../../../docs/about/limits.html" hreflang="en" lang="en">English version</a></li>
     </ul>
-    <p>Mbox Viewer <span data-version>0.7.0</span> est gratuit et open source.</p>
+    <p>Mbox Viewer <span data-version>0.8.0</span> est gratuit et open source.</p>
   </div>
 </footer>
 <script src="../../../docs/docs.js" defer></script>

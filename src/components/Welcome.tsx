@@ -12,7 +12,7 @@ function fileName(path: string): string {
 export function Welcome() {
   const pickAndOpen = useStore((s) => s.pickAndOpen);
   const pickFolderAndOpen = useStore((s) => s.pickFolderAndOpen);
-  const openMailbox = useStore((s) => s.openMailbox);
+  const openPaths = useStore((s) => s.openPaths);
   const recent = useStore((s) => s.recentPaths);
   const [dragging, setDragging] = useState(false);
 
@@ -67,7 +67,7 @@ export function Welcome() {
           <ul>
             {recent.map((p) => (
               <li key={p}>
-                <button type="button" onClick={() => void openMailbox(p)} title={p} data-testid="recent-file">
+                <button type="button" onClick={() => void openPaths([p])} title={p} data-testid="recent-file">
                   <MailboxIcon />
                   <span className="welcome-recent-name">{fileName(p)}</span>
                   <span className="welcome-recent-path">{p}</span>
