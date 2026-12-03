@@ -11,6 +11,7 @@ related:
   - getting-started/where-your-data-lives
   - getting-started/install-linux
   - search/statistics-and-filters
+  - search/meaning-search
 faq:
   - q: La ligne de commande modifie-t-elle mes boîtes mail ?
     a: >-
@@ -41,6 +42,12 @@ faq:
       Il accepte le même langage que la barre de recherche de l'application. Les opérateurs comme
       `from:`, `has:attachment`, `after:`, `label:` et `tag:` fonctionnent, tout comme `OR`, le signe
       moins et les guillemets.
+  - q: La ligne de commande peut-elle chercher par le sens ?
+    a: >-
+      Oui, si le modèle de recherche par le sens est installé dans l'application. Ajoutez
+      `--mode hybrid` ou `--mode semantic` à `--search` ou `--search-all`. Sans le modèle, la
+      commande s'arrête avec `model_not_installed` et le code de sortie 1, et elle ne télécharge
+      jamais le modèle elle-même.
   - q: Comment exploiter les résultats dans un script ?
     a: >-
       Ajoutez `--json`. La commande écrit alors un seul document JSON sur la sortie standard, avec
@@ -171,6 +178,7 @@ fenêtre.
 | `--limit N` | De 1 à 50 | `--similar` | Elle fixe le nombre de messages affichés. La valeur par défaut est 10. |
 | `--offset N` | De 0 à 10000 | `--search`, `--search-all` | Elle saute ce nombre de résultats pour afficher la page suivante. La valeur par défaut est 0. |
 | `--sort ORDER` | `date_desc`, `date_asc` ou `relevance` | `--search`, `--search-all` | Elle trie les résultats. La valeur par défaut est `date_desc`. Elle place le message le plus récent en tête. |
+| `--mode MODE` | `keyword`, `semantic` ou `hybrid` | `--search`, `--search-all` | Elle choisit la façon de comparer la requête aux messages. La valeur par défaut est `keyword`. Les autres modes demandent le modèle de recherche par le sens. |
 | `--max-chars N` | De 1000 à 20000 | `--message` | Elle coupe le texte du message à N caractères. La valeur par défaut est 20000. |
 | `--max-chars N` | De 1000 à 200000 | `--attachment-text` | Elle coupe le texte de la pièce jointe à N caractères. La valeur par défaut est 20000. |
 | `--group-by DIM` | `sender`, `domain`, `month`, `label` ou `weekday` | `--stats` | Elle choisit le critère de regroupement. Elle est obligatoire. |
@@ -379,6 +387,35 @@ commande affiche le résultat de l'outil MCP `search_all_mailboxes`, où chaque 
 l'identifiant `mailbox` de sa boîte. Contrairement à l'outil MCP, la ligne de commande parcourt
 toutes les boîtes de la barre latérale, qu'elles soient partagées avec un agent ou non.
 
+## Comment chercher par le sens ?
+
+```sh
+mbox-viewer --search "All mail" 'from:olivia renouvellement du contrat' --mode hybrid
+mbox-viewer --search-all 'unpaid invoice' --mode semantic --sort relevance
+```
+
+`--mode` fonctionne avec `--search` et `--search-all`. Il demande le
+[modèle de recherche par le sens](/docs/search/meaning-search) installé dans l'application. La
+ligne de commande ne télécharge jamais le modèle et ne prépare jamais une boîte mail. Elle charge
+le modèle installé, calcule le vecteur de la requête et lit les données préparées par
+l'application.
+
+| Mode | Ce qu'affiche la commande |
+|---|---|
+| `keyword` | La commande affiche les messages qui contiennent les mots de la requête. C'est le mode par défaut. |
+| `semantic` | La commande affiche les messages dont le sujet est le plus proche des mots libres de la requête. `--sort relevance` les classe par proximité. |
+| `hybrid` | La commande fusionne les résultats par mots-clés et les résultats par le sens, comme le bouton **Sens** de l'application. |
+
+Les opérateurs comme `from:` et `after:`, ainsi que les mots précédés d'un signe moins, filtrent
+les résultats dans tous les modes. Avec `--json`, un élément trouvé uniquement par le sens porte
+`semantic_match: true`. Tant qu'une boîte mail est en préparation, la commande écrit
+l'avertissement `semantic_index_incomplete` sur la sortie d'erreur. Sans le modèle, `semantic` et
+`hybrid` s'arrêtent avec cette erreur et le code de sortie 1.
+
+```text
+mbox-viewer: model_not_installed: The meaning search model is not installed: install it in Settings
+```
+
 ## Comment compter les messages ?
 
 ```sh
@@ -401,7 +438,8 @@ mbox-viewer --similar "All mail" 1834217
 
 La commande affiche les messages les plus proches du message 1834217 et place le plus proche en
 tête. Elle écarte le message lui-même, les autres messages de sa conversation et chaque copie qui
-porte le même Message-ID. Avec
+porte le même Message-ID. Quand le modèle de recherche par le sens est installé et que le message
+est préparé, la commande tient aussi compte du sujet du message. Avec
 `--json`, elle affiche le résultat de l'outil MCP `search_similar`. La page
 [Messages similaires](/docs/reading/similar-messages) explique la comparaison.
 
@@ -448,7 +486,7 @@ objet. Tout logiciel de messagerie qui lit les fichiers mbox ou `.eml` peut ouvr
 | Code | Signification | Exemple |
 |---|---|---|
 | 0 | La commande a réussi, même quand une recherche ne trouve rien. | `--search` sans résultat, ou un lecteur comme `head` qui s'arrête tôt |
-| 1 | La boîte mail, le message, le dossier ou la pièce jointe est introuvable, la boîte mail est illisible, ou il n'y a rien à exporter. | Une boîte mail inconnue, une boîte mail qui n'est pas `ready`, un identifiant de message inconnu, un numéro de pièce jointe inconnu, un `--folder` inconnu ou vide, un fichier de tags illisible, une requête d'export qui ne trouve rien, ou un fichier d'export qui remplacerait le courrier d'une boîte mail ou irait dedans |
+| 1 | La boîte mail, le message, le dossier ou la pièce jointe est introuvable, la boîte mail est illisible, ou il n'y a rien à exporter. | Une boîte mail inconnue, une boîte mail qui n'est pas `ready`, un `--mode` autre que `keyword` sans le modèle de recherche par le sens, un identifiant de message inconnu, un numéro de pièce jointe inconnu, un `--folder` inconnu ou vide, un fichier de tags illisible, une requête d'export qui ne trouve rien, ou un fichier d'export qui remplacerait le courrier d'une boîte mail ou irait dedans |
 | 2 | La ligne de commande est fausse, ou l'export est trop gros. | Une option inconnue, un argument manquant, un nombre hors plage, un nom qui correspond à plusieurs boîtes mail, un `--out` ou un `--file-name` invalide, ou plus de 10 000 messages ou 2 Gio à exporter |
 | 3 | Le dossier de données de l'application est illisible. | Un dossier de données inaccessible ou un fichier `mailboxes.json` corrompu |
 | 4 | La sortie ne peut pas être écrite. | Un disque plein alors que la sortie standard va dans un fichier, ou un fichier d'export qui existe déjà sans `--overwrite` |
@@ -473,6 +511,7 @@ Voici les principaux textes d'erreur :
 | `mailbox not found: <argument>` | 1 |
 | `mailbox_not_ready: mailbox "<name>" is not ready (<status>)` | 1 |
 | `message not found: <id>` | 1 |
+| `model_not_installed: The meaning search model is not installed: install it in Settings` | 1 |
 | `the tags and folders of mailbox "<name>" cannot be read.` | 1 |
 | `"<argument>" matches several mailboxes:` suivi des candidates | 2 |
 | `unknown command <flag>` ou `unknown option <flag>` | 2 |
@@ -481,6 +520,8 @@ Voici les principaux textes d'erreur :
 
 - Elle n'indexe ni ne réindexe jamais de fichier. Ouvrez la boîte mail dans l'application pour
   cela.
+- Elle ne télécharge jamais le modèle de recherche par le sens et ne prépare jamais une boîte mail
+  pour cette recherche. Installez le modèle dans l'application.
 - Elle ne modifie jamais les tags, les dossiers virtuels, les réglages ou la liste des boîtes mail.
 - Elle n'écrit aucun fichier, sauf celui que `--export` crée dans le dossier indiqué.
 - Elle lit uniquement le dossier de données de l'application installée, celui que décrit la page

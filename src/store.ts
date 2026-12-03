@@ -4,6 +4,7 @@ import { create } from "zustand";
 import {
   getApi,
   type AnnotationsView,
+  type EmbeddingProgress,
   type ExportFormat,
   type ExportResult,
   type ExportSelection,
@@ -15,7 +16,11 @@ import {
   type McpSettings,
   type MessageDetail,
   type MessageSummary,
+  type ModelPrompt,
+  type ModelStatus,
   type QueryCount,
+  type SearchMode,
+  type SearchResponse,
   type Settings,
   type SortOrder,
   type TagInfo,
@@ -49,6 +54,10 @@ const RECENT_MAX = 8;
 const KEY_PREFS = "mbox-viewer.prefs";
 const KEY_HISTORY = "mbox-viewer.history";
 const KEY_RECENT = "mbox-viewer.recent";
+/** Meaning toggle of the search bar (local model), kept for the session (sessionStorage). */
+const KEY_SEMANTIC = "mbox-viewer.semantic";
+/** "Not now" postpones the startup proposal by 7 days (`snoozed_until`, design section 10.1). */
+export const MODEL_PROMPT_SNOOZE_SECONDS = 7 * 24 * 3600;
 
 export type ToastKind = "info" | "success" | "error";
 
@@ -123,6 +132,8 @@ export interface TagPickerRequest {
 }
 
 export type SearchStatus = "idle" | "loading" | "ready" | "error";
+/** Answer to the startup proposal of the local model (`close`: dismissed for this start only). */
+export type ModelPromptAnswer = "later" | "never" | "close";
 export type DetailStatus = "idle" | "loading" | "ready" | "error";
 
 export interface AppState {
@@ -181,6 +192,22 @@ export interface AppState {
   foldersSyncing: boolean;
   /** An export is being written (busy state). */
   exporting: boolean;
+
+  /** Local model for meaning search (local model); null until loaded, or when the backend cannot tell. */
+  modelStatus: ModelStatus | null;
+  /** Last failure of a model command (install refused...), shown by the dialog and the settings. */
+  modelError: AppError | null;
+  /** Startup proposal of the local model shown. */
+  modelPromptOpen: boolean;
+  /** Meaning toggle of the search bar: searches run in `hybrid` mode while the model is installed. */
+  semantic: boolean;
+  /**
+   * Sort in use before the Meaning toggle switched to relevance: restored when it is turned off and
+   * saved in the prefs instead of the forced relevance; null once the user picks a sort.
+   */
+  sortBeforeSemantic: SortOrder | null;
+  /** Live preparation counts of the mailboxes being embedded (`embedding-progress`), by mailbox id. */
+  embedding: Record<string, EmbeddingProgress>;
 
   init(): Promise<void>;
   applyProgress(p: IndexingProgress): void;
@@ -308,6 +335,29 @@ export interface AppState {
   pushToast(kind: ToastKind, message: string, title?: string | null, action?: ToastAction): number;
   dismissToast(id: number): void;
   reportError(e: unknown): void;
+
+  /** Reads the model status (silent: null when the backend cannot answer). */
+  loadModelStatus(): Promise<void>;
+  /** A new model status (command answer or `model-status` event): toasts on the end of an install. */
+  applyModelStatus(status: ModelStatus): void;
+  /** An `embedding-progress` event: kept while the job runs, dropped when it ends. */
+  applyEmbeddingProgress(p: EmbeddingProgress): void;
+  /**
+   * Starts the download of the model; false when refused (the error is kept in `modelError`).
+   * `fallback`: the user confirmed the larger download of the original model.
+   */
+  installModel(fallback?: boolean): Promise<boolean>;
+  /** "Download again" after `model_unreadable`: the installed files are replaced. */
+  reinstallModel(): Promise<boolean>;
+  cancelModelInstall(): Promise<void>;
+  /** Removes the model (and turns the Meaning toggle off). */
+  uninstallModel(): Promise<void>;
+  /** Stores whether the installation is proposed at startup, and the "Not now" delay (errors reported). */
+  setModelPrompt(prompt: ModelPrompt, snoozedUntil?: number | null): Promise<void>;
+  /** Closes the startup proposal: `later` postpones it by 7 days, `never` stores `never`. */
+  answerModelPrompt(answer: ModelPromptAnswer): Promise<void>;
+  /** Meaning toggle: on, the search runs in `hybrid` mode sorted by relevance. */
+  setSemantic(on: boolean): void;
 }
 
 let searchSeq = 0;
@@ -320,6 +370,9 @@ let syncing: Promise<void> | null = null;
 /** syncDynamicFolders in progress, and whether another call was requested meanwhile. */
 let folderSync: Promise<void> | null = null;
 let folderSyncAgain = false;
+/** The startup proposal of the model was evaluated (it is shown at most once per start). */
+let modelPromptChecked = false;
+let modelSeq = 0;
 
 const LANGUAGES: readonly Language[] = ["system", "en", "fr"];
 const DEFAULT_SETTINGS: Settings = { language: "system", mcp: DEFAULT_MCP };
@@ -342,13 +395,75 @@ function applyLanguage(settings: Settings): Lang {
   setLang(lang, localeFor(lang));
   return lang;
 }
+function loadSemantic(): boolean {
+  try {
+    return window.sessionStorage.getItem(KEY_SEMANTIC) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function saveSemantic(on: boolean): void {
+  try {
+    if (on) window.sessionStorage.setItem(KEY_SEMANTIC, "1");
+    else window.sessionStorage.removeItem(KEY_SEMANTIC);
+  } catch {
+    // storage unavailable: the toggle lasts until the page is reloaded
+  }
+}
+
+const MODEL_STATES: ReadonlySet<string> = new Set(["not_installed", "downloading", "verifying", "installed", "failed"]);
+
+/** A model status from the backend, or null when it does not have the expected shape. */
+function normalizeModelStatus(v: unknown): ModelStatus | null {
+  if (typeof v !== "object" || v === null) return null;
+  const o = v as Partial<Record<keyof ModelStatus, unknown>>;
+  if (typeof o.state !== "string" || !MODEL_STATES.has(o.state)) return null;
+  const num = (x: unknown) => (typeof x === "number" && Number.isFinite(x) && x >= 0 ? x : 0);
+  return {
+    state: o.state as ModelStatus["state"],
+    model_id: typeof o.model_id === "string" ? o.model_id : "",
+    download_bytes: num(o.download_bytes),
+    bytes_done: num(o.bytes_done),
+    installed_at: typeof o.installed_at === "number" ? o.installed_at : null,
+    error: o.error ? toAppError(o.error) : null,
+    fallback_available: o.fallback_available === true,
+    prompt: o.prompt === "never" ? "never" : "ask",
+    snoozed_until: typeof o.snoozed_until === "number" ? o.snoozed_until : null,
+    model_dir: typeof o.model_dir === "string" && o.model_dir ? o.model_dir : null,
+  };
+}
+
+const busyModel = (s: ModelStatus | null) => s?.state === "downloading" || s?.state === "verifying";
+
+/** Search mode of the store: `hybrid` while the Meaning toggle is on and the model is installed. */
+function searchMode(s: Pick<AppState, "semantic" | "modelStatus">): SearchMode | undefined {
+  return s.semantic && s.modelStatus?.state === "installed" ? "hybrid" : undefined;
+}
+
+/** `search` call with the mode only when it is not the default (keyword). */
+function callSearch(
+  api: Awaited<ReturnType<typeof getApi>>,
+  mailboxId: string,
+  query: string,
+  offset: number,
+  limit: number,
+  sort: SortOrder,
+  mode: SearchMode | undefined,
+): Promise<SearchResponse> {
+  return mode ? api.search(mailboxId, query, offset, limit, sort, mode) : api.search(mailboxId, query, offset, limit, sort);
+}
+
 /** Mailboxes whose automatic rebuild was requested and has not answered yet. */
 const autoRebuilding = new Set<string>();
 
-function savePrefs(s: Pick<AppState, "readerVisible" | "sort" | "showRemoteImages" | "activeMailboxId" | "facetsOpen">) {
+function savePrefs(
+  s: Pick<AppState, "readerVisible" | "sort" | "sortBeforeSemantic" | "showRemoteImages" | "activeMailboxId" | "facetsOpen">,
+) {
   const prefs: Prefs = {
     readerVisible: s.readerVisible,
-    sort: s.sort,
+    // the relevance sort forced by the Meaning toggle is not a preference of the user
+    sort: s.sortBeforeSemantic ?? s.sort,
     showRemoteImages: s.showRemoteImages,
     lastMailboxId: s.activeMailboxId,
     facetsOpen: s.facetsOpen,
@@ -410,6 +525,12 @@ function initialData() {
     refreshingFolderIds: [] as string[],
     foldersSyncing: false,
     exporting: false,
+    modelStatus: null as ModelStatus | null,
+    modelError: null as AppError | null,
+    modelPromptOpen: false,
+    semantic: loadSemantic(),
+    sortBeforeSemantic: null as SortOrder | null,
+    embedding: {} as Record<string, EmbeddingProgress>,
   };
 }
 
@@ -432,7 +553,8 @@ export const useStore = create<AppState>()((set, get) => ({
   async init() {
     try {
       const api = await getApi();
-      const mailboxes = await api.listMailboxes();
+      // the model status decides the search mode of the first search; it never fails
+      const [mailboxes] = await Promise.all([api.listMailboxes(), get().loadModelStatus()]);
       const last = loadPrefs().lastMailboxId;
       // A mailbox already being indexed at load time was opened when the app was launched
       // (double-click on an .mbox file, command-line argument): that is the one the user wants to
@@ -448,6 +570,7 @@ export const useStore = create<AppState>()((set, get) => ({
       // meanwhile: do not overwrite the added mailbox or the selection it made.
       const opened = get();
       const merged = opened.mailboxes.reduce(upsert, mailboxes);
+      maybeProposeModel(merged.length > 0);
       if (opened.activeMailboxId !== null) {
         set({ mailboxes: merged, initialized: true });
         return;
@@ -664,7 +787,7 @@ export const useStore = create<AppState>()((set, get) => ({
     if (get().annotations?.mailbox_id !== mailboxId) void get().loadAnnotations();
     try {
       const api = await getApi();
-      const r = await api.search(mailboxId, q, 0, get().pageSize, get().sort);
+      const r = await callSearch(api, mailboxId, q, 0, get().pageSize, get().sort, searchMode(get()));
       if (seq !== searchSeq) return;
       const openId = get().openId;
       const selectedId = openId !== null && r.items.some((m) => m.id === openId) ? openId : null;
@@ -694,7 +817,7 @@ export const useStore = create<AppState>()((set, get) => ({
     set({ loadingMore: true });
     try {
       const api = await getApi();
-      const r = await api.search(mailboxId, s.activeQuery, s.results.length, s.pageSize, s.sort);
+      const r = await callSearch(api, mailboxId, s.activeQuery, s.results.length, s.pageSize, s.sort, searchMode(s));
       if (seq !== searchSeq) return;
       set((cur) => {
         const seen = new Set(cur.results.map((m) => m.id));
@@ -713,7 +836,7 @@ export const useStore = create<AppState>()((set, get) => ({
   },
 
   setSort(sort) {
-    set({ sort });
+    set({ sort, sortBeforeSemantic: null });
     savePrefs(get());
     void get().runSearch();
   },
@@ -1166,7 +1289,7 @@ export const useStore = create<AppState>()((set, get) => ({
 
   setSettingsOpen(open) {
     // a single modal at a time: the panel replaces the help, the tag picker or another dialog
-    if (open) set({ settingsOpen: true, helpOpen: false, tagPicker: null, dialog: null });
+    if (open) set({ settingsOpen: true, helpOpen: false, tagPicker: null, dialog: null, modelPromptOpen: false });
     else set({ settingsOpen: false });
   },
 
@@ -1184,7 +1307,129 @@ export const useStore = create<AppState>()((set, get) => ({
     const err = toAppError(e);
     get().pushToast("error", errorMessage(err), t(`errorKind.${err.kind}`));
   },
+
+  async loadModelStatus() {
+    const seq = ++modelSeq;
+    try {
+      const status = normalizeModelStatus(await (await getApi()).getModelStatus());
+      if (seq === modelSeq) set({ modelStatus: status });
+    } catch {
+      // a backend without the local model: no proposal, no toggle, the app works as before
+      if (seq === modelSeq) set({ modelStatus: null });
+    }
+  },
+
+  applyModelStatus(status) {
+    const next = normalizeModelStatus(status);
+    if (!next) return;
+    modelSeq++;
+    const prev = get().modelStatus;
+    const wasSemantic = searchMode(get()) !== undefined;
+    set({ modelStatus: next, ...(busyModel(next) ? { modelError: null } : {}) });
+    if (busyModel(prev) && next.state === "installed") {
+      set({ modelPromptOpen: false });
+      get().pushToast("success", t("toast.modelInstalled"));
+    } else if (busyModel(prev) && next.state === "failed" && next.error && !get().modelPromptOpen) {
+      // the dialog shows the failure itself; otherwise the user would not hear of it
+      get().reportError(next.error);
+    }
+    // the model went away: the results of a meaning search are no longer reachable
+    if (wasSemantic && next.state !== "installed") void get().runSearch();
+  },
+
+  applyEmbeddingProgress(p) {
+    set((s) => {
+      const { [p.mailbox_id]: _ended, ...rest } = s.embedding;
+      return { embedding: p.phase === "queued" || p.phase === "embedding" ? { ...rest, [p.mailbox_id]: p } : rest };
+    });
+  },
+
+  async installModel(fallback = false) {
+    return runInstall((api) => (fallback ? api.installModel(true) : api.installModel()));
+  },
+
+  async reinstallModel() {
+    return runInstall((api) => api.reinstallModel());
+  },
+
+  async cancelModelInstall() {
+    try {
+      get().applyModelStatus(await (await getApi()).cancelModelInstall());
+      get().pushToast("info", t("toast.modelCancelled"));
+    } catch (e) {
+      get().reportError(e);
+    }
+  },
+
+  async uninstallModel() {
+    try {
+      const status = await (await getApi()).uninstallModel();
+      // applied first: a meaning search on display runs again by keywords
+      get().applyModelStatus(status);
+      set((s) => ({ semantic: false, modelError: null, sort: s.sortBeforeSemantic ?? s.sort, sortBeforeSemantic: null }));
+      saveSemantic(false);
+      get().pushToast("info", t("toast.modelRemoved"));
+    } catch (e) {
+      get().reportError(e);
+    }
+  },
+
+  async setModelPrompt(prompt, snoozedUntil = null) {
+    try {
+      const api = await getApi();
+      get().applyModelStatus(await (snoozedUntil === null ? api.setModelPrompt(prompt) : api.setModelPrompt(prompt, snoozedUntil)));
+    } catch (e) {
+      get().reportError(e);
+    }
+  },
+
+  async answerModelPrompt(answer) {
+    set({ modelPromptOpen: false });
+    if (answer === "later") await get().setModelPrompt("ask", Math.floor(Date.now() / 1000) + MODEL_PROMPT_SNOOZE_SECONDS);
+    else if (answer === "never") await get().setModelPrompt("never");
+  },
+
+  setSemantic(on) {
+    if (get().semantic === on) return;
+    saveSemantic(on);
+    // meaning results are ranked by relevance; the user can still pick a date sort afterwards, and
+    // turning the toggle off brings back the sort that was in use before
+    set((s) =>
+      on
+        ? { semantic: true, sort: "relevance", sortBeforeSemantic: s.sort }
+        : { semantic: false, sort: s.sortBeforeSemantic ?? s.sort, sortBeforeSemantic: null },
+    );
+    void get().runSearch();
+  },
 }));
+
+/**
+ * Startup proposal of the local model (design section 10.1): shown once per start, after the first
+ * `list_mailboxes`, when a mailbox is registered, the model is not installed and no install runs,
+ * the proposal is wanted (`prompt` = `ask`) and "Not now" was not chosen in the last 7 days.
+ */
+function maybeProposeModel(hasMailboxes: boolean) {
+  if (modelPromptChecked) return;
+  modelPromptChecked = true;
+  const status = useStore.getState().modelStatus;
+  if (!hasMailboxes || !status || status.state !== "not_installed" || status.prompt === "never") return;
+  if (status.snoozed_until !== null && status.snoozed_until > Date.now() / 1000) return;
+  useStore.setState({ modelPromptOpen: true });
+}
+
+/** `install_model` or `reinstall_model`: false when refused, the error kept in `modelError`. */
+async function runInstall(call: (api: Awaited<ReturnType<typeof getApi>>) => Promise<ModelStatus>): Promise<boolean> {
+  const store = useStore.getState();
+  useStore.setState({ modelError: null });
+  try {
+    store.applyModelStatus(await call(await getApi()));
+    return true;
+  } catch (e) {
+    useStore.setState({ modelError: toAppError(e) });
+    void store.loadModelStatus();
+    return false;
+  }
+}
 
 /**
  * Applies `next` at once (optimistic), then stores it through `set_settings` and keeps what the
@@ -1233,6 +1478,8 @@ export async function connectBackendEvents(): Promise<() => void> {
     api.onDropFiles((paths) => void useStore.getState().openPaths(paths)),
     api.onMailtoRequested((address) => void useStore.getState().copyAddress(address)),
     api.onOpenSettings(() => useStore.getState().setSettingsOpen(true)),
+    api.onModelStatus((m) => useStore.getState().applyModelStatus(m)),
+    api.onEmbeddingProgress((p) => useStore.getState().applyEmbeddingProgress(p)),
   ]);
   // The MCP server runs in another process and writes the annotations file directly: the user
   // usually comes back from the AI client, so its changes are picked up when the window regains
@@ -1369,17 +1616,18 @@ async function refreshActiveSearch(): Promise<void> {
   const mailboxId = s.activeMailboxId;
   if (!mailboxId || s.searchStatus !== "ready") return;
   const { activeQuery: query, sort } = s;
+  const mode = searchMode(s);
   const want = Math.max(s.pageSize, s.results.length);
   const seq = ++searchSeq;
   // the invalidated loadMore will not reset this flag to false itself
   useStore.setState({ loadingMore: false });
   try {
     const api = await getApi();
-    let r = await api.search(mailboxId, query, 0, Math.min(want, MAX_SEARCH_LIMIT), sort);
+    let r = await callSearch(api, mailboxId, query, 0, Math.min(want, MAX_SEARCH_LIMIT), sort, mode);
     const items = [...r.items];
     while (items.length < want && items.length < r.total && r.items.length > 0) {
       if (seq !== searchSeq) return;
-      r = await api.search(mailboxId, query, items.length, Math.min(want - items.length, MAX_SEARCH_LIMIT), sort);
+      r = await callSearch(api, mailboxId, query, items.length, Math.min(want - items.length, MAX_SEARCH_LIMIT), sort, mode);
       items.push(...r.items);
     }
     if (seq !== searchSeq) return;
@@ -1476,6 +1724,8 @@ async function openArchivesWith(paths: string[]): Promise<boolean> {
 /** Resets the store (tests). */
 export function resetStore() {
   autoRebuilding.clear();
+  modelPromptChecked = false;
+  modelSeq++;
   syncing = null;
   folderSync = null;
   folderSyncAgain = false;

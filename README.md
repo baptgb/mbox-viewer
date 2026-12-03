@@ -262,6 +262,23 @@ messages of the mailbox (from the distinctive words of the subject, body and att
 leaving out the message itself, the other messages of its conversation and its copies with the
 same Message-ID.
 
+### Optional local model
+
+Mbox Viewer can install, once and only when you ask, a small multilingual model that enables
+**meaning search**: it finds messages about a topic even when they do not contain the words you
+type, in French and in English, and it improves the similar messages of the reading pane. The app
+offers it at startup and in **Settings › Local model**. The download is **149 MB**
+(potion-multilingual-128M by The Minish Lab, MIT licence), fetched over HTTPS from Hugging Face,
+checked against SHA-256 checksums built into the app and stored in the app data folder. Apart from
+the images you choose to show, it is the only connection the app opens on its own. The app then
+prepares each mailbox in the background
+(about 28 MB of disk per 100,000 messages). The **Meaning** button of the search bar merges keyword
+matches with messages found by meaning, and operators keep filtering. The MCP tools
+`search_messages` and `search_all_mailboxes` take `mode`, and the command line takes `--mode`.
+Without the model, everything works exactly as before. **Remove the model…** in Settings deletes
+the model and the prepared data. Details are in the
+[meaning search page](https://baptgb.github.io/mbox-viewer/docs/search/meaning-search.html).
+
 ## Sort and classify
 
 Each mailbox has its own **tags** and **virtual folders**, listed in the sidebar under the labels
@@ -642,7 +659,9 @@ the native menus and dialogs, and is remembered in `settings.json`.
 ## Privacy
 
 - **Local only**: everything happens on your computer. The app has no account, no telemetry, no
-  update check and makes no network connection of its own.
+  update check and makes no network connection of its own, except the download of the optional
+  [meaning search model](#optional-local-model) when you start it (149 MB from Hugging Face; your
+  mail never leaves your computer).
 - **Remote images blocked**: images loaded from the Internet in HTML emails (often used as
   tracking pixels) are blocked by default; **Show images** loads them for the message being read,
   **Always show images** turns blocking off.
@@ -679,6 +698,8 @@ the native menus and dialogs, and is remembered in `settings.json`.
 | Tags and virtual folders | same folder, `annotations/` | same folder, `annotations\` | same folder, `annotations/` |
 | Imported `.eml` / `.emlx` files, folders, Maildir folders, `.zip` and `.gz` files | same folder, `imports/<mailbox id>.mbox` | same folder, `imports\<mailbox id>.mbox` | same folder, `imports/<mailbox id>.mbox` |
 | Settings (language, MCP server) | same folder, `settings.json` | same folder, `settings.json` | same folder, `settings.json` |
+| Meaning search model (optional) | same folder, `models/` | same folder, `models\` | same folder, `models/` |
+| Meaning search vectors (optional) | same folder, `indexes/<mailbox id>/vectors.bin` | same folder, `indexes\<mailbox id>\vectors.bin` | same folder, `indexes/<mailbox id>/vectors.bin` |
 | Logs | `~/Library/Logs/com.mboxviewer.viewer/` | `%LOCALAPPDATA%\com.mboxviewer.viewer\logs\` | `~/.local/share/com.mboxviewer.viewer/logs/` |
 | MCP audit log | logs folder, `mcp-audit.jsonl` | logs folder, `mcp-audit.jsonl` | logs folder, `mcp-audit.jsonl` |
 | Window size and position | app data folder, `.window-state.json` | `%APPDATA%\com.mboxviewer.viewer\.window-state.json` | `~/.config/com.mboxviewer.viewer/.window-state.json` (`$XDG_CONFIG_HOME` when set) |

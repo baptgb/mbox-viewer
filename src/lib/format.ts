@@ -60,6 +60,15 @@ export function formatDecimalSize(bytes: number, locale: string): string {
   return `${text} ${units[unit]}`;
 }
 
+/**
+ * Whole decimal megabytes ("149 MB", "149 Mo"; 1 MB = 1,000,000 bytes), the unit of the local model
+ * download size and of its progress.
+ */
+export function formatMegabytes(bytes: number, locale: string): string {
+  const value = Number.isFinite(bytes) && bytes > 0 ? Math.round(bytes / 1_000_000) : 0;
+  return `${formatNumber(value, locale)} ${locale.toLowerCase().startsWith("fr") ? "Mo" : "MB"}`;
+}
+
 /** Human-readable size in base 1024 ("1.5 KB", "25 MB"). */
 export function formatSize(bytes: number, locale: string): string {
   const units = locale.toLowerCase().startsWith("fr") ? UNITS_FR : UNITS_EN;

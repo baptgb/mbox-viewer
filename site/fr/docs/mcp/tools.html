@@ -204,6 +204,14 @@
     },
     {
       "@type": "Question",
+      "name": "L'agent peut-il chercher par le sens plutôt que par mots-clés ?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Oui, si vous avez installé le modèle de recherche par le sens dans l'application. L'agent passe mode à hybrid ou semantic dans search_messages ou search_all_mailboxes. Sans le modèle, ces modes répondent model_not_installed, et le serveur ne télécharge jamais le modèle lui-même."
+      }
+    },
+    {
+      "@type": "Question",
       "name": "Quels prompts le serveur propose-t-il ?",
       "acceptedAnswer": {
         "@type": "Answer",
@@ -275,6 +283,7 @@
         <li><a href="../../../fr/docs/search/save-a-search-as-a-folder.html">Enregistrer une recherche dans un dossier</a></li>
         <li><a href="../../../fr/docs/search/attachments-content.html">Chercher dans les pièces jointes</a></li>
         <li><a href="../../../fr/docs/search/statistics-and-filters.html">Statistiques et filtres</a></li>
+        <li><a href="../../../fr/docs/search/meaning-search.html">Recherche par le sens</a></li>
       </ul>
     </div>
     <div class="doc-nav-section">
@@ -344,7 +353,7 @@
       <h1>Référence des outils</h1>
       <nav class="doc-toc" aria-labelledby="toc-title">
         <p class="doc-toc-title" id="toc-title">Sur cette page</p>
-        <ol><li><a href="#quels-sont-les-outils">Quels sont les outils ?</a></li><li><a href="#quels-parametres-prend-chaque-outil">Quels paramètres prend chaque outil ?</a></li><li><a href="#que-renvoie-chaque-outil">Que renvoie chaque outil ?</a></li><li><a href="#quelles-limites-s-appliquent-aux-reponses">Quelles limites s'appliquent aux réponses ?</a></li><li><a href="#que-signifient-les-indicateurs">Que signifient les indicateurs ?</a></li><li><a href="#que-signifient-les-codes-d-erreur">Que signifient les codes d'erreur ?</a></li><li><a href="#comment-fonctionnent-les-nouveaux-outils">Comment fonctionnent les nouveaux outils ?</a></li><li><a href="#quelles-ressources-le-serveur-expose-t-il">Quelles ressources le serveur expose-t-il ?</a></li><li><a href="#quels-prompts-le-serveur-propose-t-il">Quels prompts le serveur propose-t-il ?</a></li><li><a href="#faq">Questions fréquentes</a></li><li><a href="#related">Pages liées</a></li></ol>
+        <ol><li><a href="#quels-sont-les-outils">Quels sont les outils ?</a></li><li><a href="#quels-parametres-prend-chaque-outil">Quels paramètres prend chaque outil ?</a></li><li><a href="#que-renvoie-chaque-outil">Que renvoie chaque outil ?</a></li><li><a href="#quelles-limites-s-appliquent-aux-reponses">Quelles limites s'appliquent aux réponses ?</a></li><li><a href="#que-signifient-les-indicateurs">Que signifient les indicateurs ?</a></li><li><a href="#que-signifient-les-codes-d-erreur">Que signifient les codes d'erreur ?</a></li><li><a href="#comment-fonctionnent-les-nouveaux-outils">Comment fonctionnent les nouveaux outils ?</a></li><li><a href="#comment-fonctionne-le-parametre-mode">Comment fonctionne le paramètre mode ?</a></li><li><a href="#quelles-ressources-le-serveur-expose-t-il">Quelles ressources le serveur expose-t-il ?</a></li><li><a href="#quels-prompts-le-serveur-propose-t-il">Quels prompts le serveur propose-t-il ?</a></li><li><a href="#faq">Questions fréquentes</a></li><li><a href="#related">Pages liées</a></li></ol>
       </nav>
       <div class="doc-content">
 <p>Le serveur MCP de Mbox Viewer propose 18 outils. Onze lisent les données des boîtes mail
@@ -411,7 +420,7 @@ plusieurs ressources, décrits à la fin de cette page.</p>
 </tr>
 <tr>
 <td><code>search_similar</code></td>
-<td>Trouve les messages les plus proches d&#39;un message, d&#39;après les mots de son objet, de son corps, des noms de ses pièces jointes et de leur texte.</td>
+<td>Trouve les messages les plus proches d&#39;un message, d&#39;après les mots de son objet, de son corps, des noms de ses pièces jointes et de leur texte. Si le modèle de recherche par le sens est installé, il tient aussi compte du sujet du message.</td>
 <td>Lecture</td>
 </tr>
 <tr>
@@ -477,7 +486,7 @@ répond <code>invalid_argument</code>.</p>
 <tr>
 <td><code>search_messages</code></td>
 <td><code>mailbox</code></td>
-<td><code>query</code> (2 000 caractères au plus, vide pour tous les messages), <code>limit</code> (de 1 à 50, 20 par défaut, borné), <code>offset</code> (de 0 à 10 000), <code>sort</code> (<code>date_desc</code> par défaut, <code>date_asc</code> ou <code>relevance</code>)</td>
+<td><code>query</code> (2 000 caractères au plus, vide pour tous les messages), <code>limit</code> (de 1 à 50, 20 par défaut, borné), <code>offset</code> (de 0 à 10 000), <code>sort</code> (<code>date_desc</code> par défaut, <code>date_asc</code> ou <code>relevance</code>), <code>mode</code> (<code>keyword</code> par défaut, <code>semantic</code> ou <code>hybrid</code>)</td>
 </tr>
 <tr>
 <td><code>get_message</code></td>
@@ -522,7 +531,7 @@ répond <code>invalid_argument</code>.</p>
 <tr>
 <td><code>search_all_mailboxes</code></td>
 <td>Aucun</td>
-<td><code>query</code> (2 000 caractères au plus, vide pour tous les messages), <code>limit</code> (de 1 à 50, 20 par défaut, borné), <code>offset</code> (de 0 à 10 000), <code>sort</code> (<code>date_desc</code> par défaut, <code>date_asc</code> ou <code>relevance</code>)</td>
+<td><code>query</code> (2 000 caractères au plus, vide pour tous les messages), <code>limit</code> (de 1 à 50, 20 par défaut, borné), <code>offset</code> (de 0 à 10 000), <code>sort</code> (<code>date_desc</code> par défaut, <code>date_asc</code> ou <code>relevance</code>), <code>mode</code> (<code>keyword</code> par défaut, <code>semantic</code> ou <code>hybrid</code>)</td>
 </tr>
 <tr>
 <td><code>create_tag</code></td>
@@ -585,7 +594,7 @@ ne modifient rien, car c&#39;est la requête de ce dossier qui décide de ses me
 </tr>
 <tr>
 <td><code>search_messages</code></td>
-<td><code>total</code>, <code>offset</code>, <code>limit</code>, <code>next_offset</code> (null à la fin) et <code>items</code> avec <code>id</code>, <code>date</code>, <code>from</code>, <code>to</code>, <code>subject</code>, <code>snippet</code>, <code>has_attachment</code>, <code>labels</code>, <code>tags</code>, <code>folders</code> et <code>flags</code>, plus <code>attachment_match: true</code> quand seul le texte d&#39;une pièce jointe correspond</td>
+<td><code>total</code>, <code>offset</code>, <code>limit</code>, <code>next_offset</code> (null à la fin) et <code>items</code> avec <code>id</code>, <code>date</code>, <code>from</code>, <code>to</code>, <code>subject</code>, <code>snippet</code>, <code>has_attachment</code>, <code>labels</code>, <code>tags</code>, <code>folders</code> et <code>flags</code>, plus <code>attachment_match: true</code> quand seul le texte d&#39;une pièce jointe correspond et <code>semantic_match: true</code> quand seul le sens du message correspond</td>
 </tr>
 <tr>
 <td><code>get_message</code></td>
@@ -831,6 +840,16 @@ ne modifient rien, car c&#39;est la requête de ce dossier qui décide de ses me
 <td>Le message nomme le paramètre et la plage autorisée.</td>
 </tr>
 <tr>
+<td><code>model_not_installed</code></td>
+<td>Une recherche a demandé le <code>mode</code> <code>semantic</code> ou <code>hybrid</code> alors que le modèle de recherche par le sens n&#39;est pas installé.</td>
+<td>Installez le modèle dans <strong>Paramètres › Modèle local</strong>, ou cherchez avec le <code>mode</code> <code>keyword</code>.</td>
+</tr>
+<tr>
+<td><code>model_unreadable</code></td>
+<td>Une recherche a demandé le <code>mode</code> <code>semantic</code> ou <code>hybrid</code> alors que les fichiers du modèle installé échouent à leurs vérifications.</td>
+<td>Cliquez sur <strong>Télécharger de nouveau</strong> dans <strong>Paramètres › Modèle local</strong>, ou cherchez avec le <code>mode</code> <code>keyword</code>.</td>
+</tr>
+<tr>
 <td><code>internal</code></td>
 <td>Le serveur n&#39;a pas pu terminer l&#39;appel.</td>
 <td>Réessayez une fois, puis consultez le journal du serveur.</td>
@@ -839,7 +858,7 @@ ne modifient rien, car c&#39;est la requête de ce dossier qui décide de ses me
 </div>
 <h2 id="comment-fonctionnent-les-nouveaux-outils">Comment fonctionnent les nouveaux outils ?</h2>
 <p>La version 0.6.0 a ajouté cinq outils. Ils travaillent sur le même index que l&#39;application et
-n&#39;utilisent ni modèle ni connexion réseau.</p>
+n&#39;utilisent aucune connexion réseau.</p>
 <ul>
 <li><code>get_attachment_text</code> extrait le texte d&#39;une pièce jointe PDF, Word, PowerPoint, Excel,
 OpenDocument, RTF, texte brut, CSV, Markdown, HTML ou <code>.eml</code> au moment où l&#39;agent l&#39;appelle. Il
@@ -857,8 +876,10 @@ Le domaine est la partie de l&#39;adresse de l&#39;expéditeur après le @. La p
 <a href="../../../fr/docs/search/statistics-and-filters.html">Statistiques et filtres</a> montre les mêmes comptes dans
 l&#39;application.</li>
 <li><code>search_similar</code> choisit les mots marquants d&#39;un message, dans son objet, son corps, les noms de
-ses pièces jointes et leur texte, et renvoie les messages qui en partagent le plus. Il écarte le message lui-même, les autres messages de sa conversation et
-chaque copie qui porte le même Message-ID.</li>
+ses pièces jointes et leur texte, et renvoie les messages qui en partagent le plus. Quand le
+modèle de recherche par le sens est installé et que le message est préparé, il fusionne ces
+messages avec ceux dont le sujet est le plus proche. Il écarte le message lui-même, les autres
+messages de sa conversation et chaque copie qui porte le même Message-ID.</li>
 <li><code>search_all_mailboxes</code> lance une requête sur chaque boîte mail partagée et prête, et fusionne
 les résultats par date (du plus récent au plus ancien par défaut) ou par pertinence. Chaque
 élément porte l&#39;identifiant <code>mailbox</code> à passer à <code>get_message</code>. La pagination s&#39;arrête à 10 000
@@ -879,6 +900,44 @@ n&#39;écrit jamais par-dessus le fichier d&#39;une boîte mail ouverte dans Mbo
 même avec <code>overwrite: true</code>, et il refuse tout export quand le dossier d&#39;export se trouve dans un
 dossier de messages que l&#39;application a ouvert. <code>save_attachment</code> suit la même règle.</li>
 </ul>
+<h2 id="comment-fonctionne-le-parametre-mode">Comment fonctionne le paramètre mode ?</h2>
+<p><code>search_messages</code> et <code>search_all_mailboxes</code> acceptent <code>mode</code>, qui choisit la façon de comparer la
+requête aux messages. Les modes autres que <code>keyword</code> demandent le
+<a href="../../../fr/docs/search/meaning-search.html">modèle de recherche par le sens</a>, que vous installez dans
+l&#39;application.</p>
+<div class="table-scroll doc-table" tabindex="0" role="region" aria-label="Mode, Ce que renvoie l'outil">
+<table>
+<thead>
+<tr>
+<th>Mode</th>
+<th>Ce que renvoie l&#39;outil</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>keyword</code></td>
+<td>L&#39;outil renvoie les messages qui contiennent les mots de la requête. C&#39;est le mode par défaut, et il correspond à la barre de recherche de l&#39;application.</td>
+</tr>
+<tr>
+<td><code>semantic</code></td>
+<td>L&#39;outil renvoie les messages dont le sujet est le plus proche des mots libres de la requête. Le tri <code>relevance</code> les classe par proximité, et les tris par date les classent par date.</td>
+</tr>
+<tr>
+<td><code>hybrid</code></td>
+<td>L&#39;outil fusionne les résultats par mots-clés et les résultats par le sens selon la fusion des rangs réciproques, comme le bouton <strong>Sens</strong> de l&#39;application. Les correspondances exactes restent en haut de la liste.</td>
+</tr>
+</tbody></table>
+</div>
+<p>Les opérateurs comme <code>from:</code>, <code>label:</code> et <code>after:</code>, ainsi que les mots précédés d&#39;un signe moins,
+filtrent les résultats dans tous les modes. Un élément trouvé uniquement par le sens porte
+<code>semantic_match: true</code> et n&#39;a pas d&#39;extrait. La réponse porte l&#39;avertissement
+<code>semantic_index_incomplete</code> tant qu&#39;une boîte est en préparation. Elle porte
+<code>semantic_query_empty</code> quand la requête ne contient que des opérateurs, et l&#39;outil cherche alors
+par mots-clés.</p>
+<p>Le serveur ne télécharge jamais le modèle et ne prépare jamais une boîte. Il charge le modèle que
+l&#39;application a installé, calcule le vecteur de la requête seulement et lit les données préparées
+par l&#39;application. Il décharge le modèle après 5 minutes d&#39;inactivité. Sans le modèle, un mode
+autre que <code>keyword</code> répond <code>model_not_installed</code>, et l&#39;agent peut réessayer avec <code>keyword</code>. Le
+journal d&#39;audit note le mode de chaque recherche.</p>
 <h2 id="quelles-ressources-le-serveur-expose-t-il">Quelles ressources le serveur expose-t-il ?</h2>
 <p>Certains clients lisent les ressources MCP en plus des outils.</p>
 <div class="table-scroll doc-table" tabindex="0" role="region" aria-label="Ressource, Contenu">
@@ -1000,6 +1059,10 @@ autorisations que n&#39;importe quel autre appel, et le journal d&#39;audit cons
         <div class="faq-answer"><p>Oui. <code>get_attachment_text</code> extrait le texte d&#39;une pièce jointe PDF, Office, OpenDocument, RTF, texte ou HTML au moment où l&#39;agent l&#39;appelle. Il ne renvoie jamais les octets du fichier.</p></div>
       </details>
       <details>
+        <summary>L'agent peut-il chercher par le sens plutôt que par mots-clés ?</summary>
+        <div class="faq-answer"><p>Oui, si vous avez installé le modèle de recherche par le sens dans l&#39;application. L&#39;agent passe <code>mode</code> à <code>hybrid</code> ou <code>semantic</code> dans <code>search_messages</code> ou <code>search_all_mailboxes</code>. Sans le modèle, ces modes répondent <code>model_not_installed</code>, et le serveur ne télécharge jamais le modèle lui-même.</p></div>
+      </details>
+      <details>
         <summary>Quels prompts le serveur propose-t-il ?</summary>
         <div class="faq-answer"><p>Il propose <code>summarize_thread</code>, <code>find_messages_about</code> et <code>who_writes_about</code>. Un client qui gère les prompts MCP les liste dans son menu, et Claude Code les propose comme commandes slash.</p></div>
       </details>
@@ -1011,6 +1074,7 @@ autorisations que n&#39;importe quel autre appel, et le journal d&#39;audit cons
         <li><a href="../../../fr/docs/mcp/overview.html">À quoi sert le serveur MCP</a><span>Le serveur MCP local de Mbox Viewer permet à Claude Desktop, Claude Code, Cursor ou un autre agent IA de chercher dans les boîtes mail que vous choisissez.</span></li>
         <li><a href="../../../fr/docs/mcp/permissions.html">Autorisations et modèle de sécurité</a><span>Le serveur MCP ne partage que les boîtes mail cochées, reste en lecture seule sauf autorisation et n'écrit de fichiers que dans un dossier choisi.</span></li>
         <li><a href="../../../fr/docs/mcp/audit-log.html">Journal d'audit</a><span>Mbox Viewer note chaque requête MCP dans mcp-audit.jsonl avec l'outil, la boîte mail, les arguments et le résultat. Le contenu des messages n'y figure jamais.</span></li>
+        <li><a href="../../../fr/docs/search/meaning-search.html">Recherche par le sens</a><span>Un modèle facultatif de 149 Mo permet à Mbox Viewer de retrouver les messages sur un sujet sans les mots exacts, en français et en anglais.</span></li>
       </ul>
     </section>
     <footer class="doc-meta">

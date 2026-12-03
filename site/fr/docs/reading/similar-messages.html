@@ -39,7 +39,7 @@
   "description": "Le volet de lecture liste les messages proches de celui que vous lisez, d'après les mots de son objet, de son corps et de ses pièces jointes.",
   "inLanguage": "fr",
   "datePublished": "2026-12-02",
-  "dateModified": "2026-12-02",
+  "dateModified": "2026-12-03",
   "url": "https://baptgb.github.io/mbox-viewer/fr/docs/reading/similar-messages.html",
   "mainEntityOfPage": "https://baptgb.github.io/mbox-viewer/fr/docs/reading/similar-messages.html",
   "image": "https://baptgb.github.io/mbox-viewer/docs/img/similar-messages.png",
@@ -111,7 +111,7 @@
       "name": "Comment Mbox Viewer décide-t-il que deux messages se ressemblent ?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Il compare les mots marquants de l'objet, du corps, des noms des pièces jointes et de leur texte avec le reste de la boîte mail. Les messages qui partagent le plus de ces mots arrivent en tête. Aucun modèle et aucune connexion réseau n'interviennent."
+        "text": "Il compare les mots marquants de l'objet, du corps, des noms des pièces jointes et de leur texte avec le reste de la boîte mail. Les messages qui partagent le plus de ces mots arrivent en tête. Quand le modèle de recherche par le sens est installé, l'application compare aussi le sujet des messages."
       }
     },
     {
@@ -227,6 +227,7 @@
         <li><a href="../../../fr/docs/search/save-a-search-as-a-folder.html">Enregistrer une recherche dans un dossier</a></li>
         <li><a href="../../../fr/docs/search/attachments-content.html">Chercher dans les pièces jointes</a></li>
         <li><a href="../../../fr/docs/search/statistics-and-filters.html">Statistiques et filtres</a></li>
+        <li><a href="../../../fr/docs/search/meaning-search.html">Recherche par le sens</a></li>
       </ul>
     </div>
     <div class="doc-nav-section">
@@ -296,7 +297,7 @@
       <h1>Messages similaires</h1>
       <nav class="doc-toc" aria-labelledby="toc-title">
         <p class="doc-toc-title" id="toc-title">Sur cette page</p>
-        <ol><li><a href="#comment-voir-les-messages-similaires">Comment voir les messages similaires ?</a></li><li><a href="#comment-l-application-les-trouve-t-elle">Comment l'application les trouve-t-elle ?</a></li><li><a href="#pourquoi-la-section-manque-t-elle">Pourquoi la section manque-t-elle ?</a></li><li><a href="#un-agent-ia-peut-il-trouver-des-messages-similaires">Un agent IA peut-il trouver des messages similaires ?</a></li><li><a href="#faq">Questions fréquentes</a></li><li><a href="#related">Pages liées</a></li></ol>
+        <ol><li><a href="#comment-voir-les-messages-similaires">Comment voir les messages similaires ?</a></li><li><a href="#comment-l-application-les-trouve-t-elle">Comment l'application les trouve-t-elle ?</a></li><li><a href="#qu-est-ce-qui-change-avec-le-modele-de-recherche-par-le-sens">Qu'est-ce qui change avec le modèle de recherche par le sens ?</a></li><li><a href="#pourquoi-la-section-manque-t-elle">Pourquoi la section manque-t-elle ?</a></li><li><a href="#un-agent-ia-peut-il-trouver-des-messages-similaires">Un agent IA peut-il trouver des messages similaires ?</a></li><li><a href="#faq">Questions fréquentes</a></li><li><a href="#related">Pages liées</a></li></ol>
       </nav>
       <div class="doc-content">
 <p>La section <strong>Messages similaires</strong> du volet de lecture liste les messages qui ressemblent à celui
@@ -332,6 +333,13 @@ Un nom de projet ou un numéro de référence pèse lourd.</p>
 <li>les autres messages de la même conversation, que la section <strong>Conversation</strong> liste par date ;</li>
 <li>chaque message qui porte le même Message-ID, comme une copie classée sous un autre libellé Gmail.</li>
 </ul>
+<h2 id="qu-est-ce-qui-change-avec-le-modele-de-recherche-par-le-sens">Qu&#39;est-ce qui change avec le modèle de recherche par le sens ?</h2>
+<p>Quand le <a href="../../../fr/docs/search/meaning-search.html">modèle de recherche par le sens</a> est installé et que le
+message affiché est préparé, l&#39;application construit une seconde liste. Elle y réunit les messages
+dont le sujet est le plus proche du message affiché, même s&#39;ils partagent peu de mots avec lui.
+L&#39;application fusionne les deux listes par fusion des rangs réciproques, si bien qu&#39;un message
+placé haut dans les deux listes arrive en tête. Les mêmes messages sont écartés, et le modèle
+tourne sur votre ordinateur. Quand le modèle est absent, la section ne compare que des mots.</p>
 <h2 id="pourquoi-la-section-manque-t-elle">Pourquoi la section manque-t-elle ?</h2>
 <p>L&#39;application masque la section <strong>Messages similaires</strong> quand aucun autre message n&#39;est assez
 proche, ce qui arrive quand le message offre trop peu de mots marquants. C&#39;est le cas d&#39;un message qui ne contient qu&#39;une image, d&#39;une réponse d&#39;une ligne
@@ -353,7 +361,7 @@ commande donne la même liste avec <code>mbox-viewer --similar &lt;mailbox&gt; &
       </details>
       <details>
         <summary>Comment Mbox Viewer décide-t-il que deux messages se ressemblent ?</summary>
-        <div class="faq-answer"><p>Il compare les mots marquants de l&#39;objet, du corps, des noms des pièces jointes et de leur texte avec le reste de la boîte mail. Les messages qui partagent le plus de ces mots arrivent en tête. Aucun modèle et aucune connexion réseau n&#39;interviennent.</p></div>
+        <div class="faq-answer"><p>Il compare les mots marquants de l&#39;objet, du corps, des noms des pièces jointes et de leur texte avec le reste de la boîte mail. Les messages qui partagent le plus de ces mots arrivent en tête. Quand le modèle de recherche par le sens est installé, l&#39;application compare aussi le sujet des messages.</p></div>
       </details>
       <details>
         <summary>Pourquoi les copies du message manquent-elles dans la liste ?</summary>
@@ -391,7 +399,7 @@ commande donne la même liste avec <code>mbox-viewer --similar &lt;mailbox&gt; &
       </ul>
     </section>
     <footer class="doc-meta">
-      <p>Dernière mise à jour : <time datetime="2026-12-02">2 décembre 2026</time></p>
+      <p>Dernière mise à jour : <time datetime="2026-12-03">3 décembre 2026</time></p>
       <p><a href="https://github.com/baptgb/mbox-viewer/blob/main/site-src/docs/fr/reading/similar-messages.md">Modifier cette page sur GitHub</a></p>
     </footer>
     </article>

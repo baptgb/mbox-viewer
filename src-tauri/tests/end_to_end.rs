@@ -8,7 +8,10 @@ use std::time::Duration;
 
 use mbox_viewer_lib::index::indexer::{IndexingPhase, IndexingProgress};
 use mbox_viewer_lib::index::{MailboxIndex, SortOrder};
-use mbox_viewer_lib::state::{AppState, Emitter, MailboxInfo, MailboxStatus};
+use mbox_viewer_lib::model::{
+    EmbeddingPhase, EmbeddingProgress, ModelState, ModelStatus, SearchMode,
+};
+use mbox_viewer_lib::state::{AppState, Emitter, MailboxInfo, MailboxStatus, SemanticEmitter};
 
 #[derive(Default)]
 struct Events {
@@ -195,4 +198,161 @@ fn index_generation_is_stable_until_a_reindex() {
     let ready = reindexed.wait_settled(&id);
     assert_eq!(ready.status, MailboxStatus::Ready, "{ready:?}");
     assert_ne!(restarted.get_index(&id).expect("index").generation(), first);
+}
+
+/// Events of the local model (feature branch), for the opt-in real-model run below.
+#[derive(Default)]
+struct ModelEvents {
+    statuses: Mutex<Vec<(std::time::Instant, ModelStatus)>>,
+    status_changed: Condvar,
+    embedding: Mutex<Vec<(std::time::Instant, EmbeddingProgress)>>,
+    embedding_changed: Condvar,
+}
+
+impl SemanticEmitter for ModelEvents {
+    fn emit_model_status(&self, status: &ModelStatus) {
+        let now = std::time::Instant::now();
+        self.statuses
+            .lock()
+            .expect("lock")
+            .push((now, status.clone()));
+        self.status_changed.notify_all();
+    }
+
+    fn emit_embedding(&self, progress: &EmbeddingProgress) {
+        let now = std::time::Instant::now();
+        self.embedding
+            .lock()
+            .expect("lock")
+            .push((now, progress.clone()));
+        self.embedding_changed.notify_all();
+    }
+}
+
+/// Real model, run on request only: it downloads the pinned model (149 MB) through
+/// `install_model`, the only network access of the app, unless the data folder already holds it.
+/// `MBOX_VIEWER_REAL_DATA_DIR=<empty or reused folder> [MBOX_VIEWER_REAL_MBOXES=a.mbox:b.mbox]
+/// cargo test --test end_to_end real_model -- --ignored --nocapture`. The folder keeps the
+/// model, the indexes and the registry, so the command line and the MCP server of a debug build
+/// can use it afterwards with `--data-dir`.
+#[test]
+#[ignore = "downloads the real model (149 MB): see the doc comment"]
+fn real_model_install_embed_and_search() {
+    use std::time::Instant;
+    let data_dir = PathBuf::from(
+        std::env::var_os("MBOX_VIEWER_REAL_DATA_DIR").expect("MBOX_VIEWER_REAL_DATA_DIR"),
+    );
+    let mboxes: Vec<PathBuf> = match std::env::var("MBOX_VIEWER_REAL_MBOXES") {
+        Ok(list) => list.split(':').map(PathBuf::from).collect(),
+        Err(_) => vec![fixture("gmail-takeout-sample.mbox")],
+    };
+    let state = AppState::load(data_dir);
+    let events = Arc::new(ModelEvents::default());
+    state.set_semantic_emitter(events.clone());
+
+    if state.model_status().state != ModelState::Installed {
+        let started = Instant::now();
+        state.install_model(false).expect("install_model");
+        let guard = events.statuses.lock().expect("lock");
+        let (guard, timeout) = events
+            .status_changed
+            .wait_timeout_while(guard, Duration::from_secs(1800), |s| {
+                !s.iter()
+                    .any(|(_, st)| matches!(st.state, ModelState::Installed | ModelState::Failed))
+            })
+            .expect("wait");
+        assert!(!timeout.timed_out(), "install not finished");
+        let last = guard.last().map(|(_, s)| s.clone()).expect("status");
+        assert_eq!(last.state, ModelState::Installed, "{last:?}");
+        eprintln!(
+            "install: {:.1} s, {} bytes",
+            started.elapsed().as_secs_f64(),
+            last.download_bytes
+        );
+    }
+
+    for path in mboxes {
+        let collector = Arc::new(Collector::default());
+        let started = Instant::now();
+        let opened = state.open_mailbox(&path, collector.clone()).expect("open");
+        let ready = collector.wait_settled(&opened.id);
+        assert_eq!(ready.status, MailboxStatus::Ready, "{ready:?}");
+        eprintln!(
+            "{}: indexed {} messages in {:.1} s",
+            ready.name,
+            ready.message_count,
+            started.elapsed().as_secs_f64()
+        );
+        let id = ready.id.clone();
+        let guard = events.embedding.lock().expect("lock");
+        let (guard, timeout) = events
+            .embedding_changed
+            .wait_timeout_while(guard, Duration::from_secs(1800), |e| {
+                !e.iter().any(|(_, p)| {
+                    p.mailbox_id == id
+                        && matches!(
+                            p.phase,
+                            EmbeddingPhase::Done
+                                | EmbeddingPhase::Failed
+                                | EmbeddingPhase::Cancelled
+                        )
+                })
+            })
+            .expect("wait");
+        assert!(!timeout.timed_out(), "embedding not finished");
+        let mine: Vec<_> = guard.iter().filter(|(_, p)| p.mailbox_id == id).collect();
+        let first = mine
+            .iter()
+            .find(|(_, p)| p.phase == EmbeddingPhase::Embedding)
+            .map(|(t, _)| *t)
+            .expect("embedding phase");
+        let (end, last) = mine.last().map(|(t, p)| (*t, p.clone())).expect("last");
+        assert_eq!(last.phase, EmbeddingPhase::Done, "{last:?}");
+        let seconds = end.duration_since(first).as_secs_f64();
+        eprintln!(
+            "{}: embedded {} messages in {:.2} s ({:.0} messages/s)",
+            ready.name,
+            last.total,
+            seconds,
+            last.total as f64 / seconds.max(1e-9)
+        );
+        drop(guard);
+
+        let queries = [
+            "facture impayée",
+            "vol annulé",
+            "réunion de lancement du projet",
+            "recette de cuisine",
+            "panne du serveur de production",
+            "parcel delivery delayed",
+            "contract renewal",
+            "le programme plante quand le fichier est vide",
+            "from:alice réunion",
+        ];
+        for mode in [SearchMode::Semantic, SearchMode::Hybrid] {
+            for query in queries {
+                let started = Instant::now();
+                let found = state
+                    .search_mode(&id, query, 0, 50, Some(SortOrder::Relevance), Some(mode))
+                    .expect("search");
+                let ms = started.elapsed().as_secs_f64() * 1000.0;
+                let top: Vec<String> = found
+                    .items
+                    .iter()
+                    .take(3)
+                    .map(|m| {
+                        format!(
+                            "{}{}",
+                            m.subject.chars().take(48).collect::<String>(),
+                            if m.semantic_match { " [meaning]" } else { "" }
+                        )
+                    })
+                    .collect();
+                eprintln!(
+                    "{mode:?} {query:?}: {} results in {ms:.1} ms; top: {top:?}",
+                    found.total
+                );
+            }
+        }
+    }
 }

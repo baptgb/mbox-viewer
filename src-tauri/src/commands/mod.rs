@@ -31,6 +31,10 @@ pub const EVENT_MAILBOX_UPDATED: &str = "mailbox-updated";
 pub const EVENT_OPEN_FILES: &str = "open-files";
 /// `open-settings` event (no payload): "Preferences…" / "Settings…" of the native menu.
 pub const EVENT_OPEN_SETTINGS: &str = "open-settings";
+/// `model-status` event (payload `ModelStatus`, local model, feature branch).
+pub const EVENT_MODEL_STATUS: &str = "model-status";
+/// `embedding-progress` event (payload `EmbeddingProgress`, local model, feature branch).
+pub const EVENT_EMBEDDING_PROGRESS: &str = "embedding-progress";
 
 /// Full message for the reading pane.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -75,6 +79,20 @@ impl<R: Runtime> Emitter for AppHandle<R> {
     fn emit_mailbox(&self, mailbox: &MailboxInfo) {
         if let Err(e) = tauri::Emitter::emit(self, EVENT_MAILBOX_UPDATED, mailbox) {
             log::warn!("cannot emit {EVENT_MAILBOX_UPDATED}: {e}");
+        }
+    }
+}
+
+impl<R: Runtime> crate::state::SemanticEmitter for AppHandle<R> {
+    fn emit_model_status(&self, status: &crate::model::ModelStatus) {
+        if let Err(e) = tauri::Emitter::emit(self, EVENT_MODEL_STATUS, status) {
+            log::warn!("cannot emit {EVENT_MODEL_STATUS}: {e}");
+        }
+    }
+
+    fn emit_embedding(&self, progress: &crate::model::EmbeddingProgress) {
+        if let Err(e) = tauri::Emitter::emit(self, EVENT_EMBEDDING_PROGRESS, progress) {
+            log::warn!("cannot emit {EVENT_EMBEDDING_PROGRESS}: {e}");
         }
     }
 }
@@ -256,9 +274,10 @@ pub async fn search(
     offset: usize,
     limit: usize,
     sort: Option<SortOrder>,
+    mode: Option<crate::index::SearchMode>,
 ) -> Result<SearchResponse> {
     let state = state.inner().clone();
-    blocking(move || state.search(&mailbox_id, &query, offset, limit, sort)).await
+    blocking(move || state.search_mode(&mailbox_id, &query, offset, limit, sort, mode)).await
 }
 
 /// Message counts of the results of `query` grouped by `group_by` (v0.6, facets panel).
@@ -787,6 +806,66 @@ pub async fn reveal_exported_file(
             .map_err(|e| AppError::Other(format!("cannot reveal {}: {e}", path.display())))
     })
     .await
+}
+
+// ---------------------------------------------------------------------------------------------
+// Local model (feature branch): contract in docs/contracts.md, "Local model (feature branch)".
+
+/// Status of the meaning search model (no network access, no hashing).
+#[tauri::command]
+pub async fn get_model_status(state: State<'_, AppState>) -> Result<crate::model::ModelStatus> {
+    let state = state.inner().clone();
+    blocking(move || Ok(state.model_status())).await
+}
+
+/// Starts the one-time download of the model in the background (the only network access of the
+/// app); `fallback`: the official file, after the user confirmed its size.
+#[tauri::command]
+pub async fn install_model(
+    state: State<'_, AppState>,
+    fallback: Option<bool>,
+) -> Result<crate::model::ModelStatus> {
+    let state = state.inner().clone();
+    blocking(move || state.install_model(fallback.unwrap_or(false))).await
+}
+
+/// Stops the running download (idempotent); the partial files are kept.
+#[tauri::command]
+pub async fn cancel_model_install(state: State<'_, AppState>) -> Result<crate::model::ModelStatus> {
+    let state = state.inner().clone();
+    blocking(move || Ok(state.cancel_model_install())).await
+}
+
+/// "Download again": deletes the installed model and installs it again.
+#[tauri::command]
+pub async fn reinstall_model(state: State<'_, AppState>) -> Result<crate::model::ModelStatus> {
+    let state = state.inner().clone();
+    blocking(move || state.reinstall_model()).await
+}
+
+/// Removes the model and the vectors of every mailbox.
+#[tauri::command]
+pub async fn uninstall_model(state: State<'_, AppState>) -> Result<crate::model::ModelStatus> {
+    let state = state.inner().clone();
+    blocking(move || state.uninstall_model()).await
+}
+
+/// Stores whether the installation is proposed at startup, and the "Not now" delay.
+#[tauri::command]
+pub async fn set_model_prompt(
+    state: State<'_, AppState>,
+    prompt: crate::settings::ModelPrompt,
+    snoozed_until: Option<i64>,
+) -> Result<crate::model::ModelStatus> {
+    let state = state.inner().clone();
+    blocking(move || state.set_model_prompt(prompt, snoozed_until)).await
+}
+
+/// Stops the embedding job of a mailbox (idempotent).
+#[tauri::command]
+pub async fn cancel_embedding(state: State<'_, AppState>, mailbox_id: String) -> Result<()> {
+    let state = state.inner().clone();
+    blocking(move || state.cancel_embedding(&mailbox_id)).await
 }
 
 // ---------------------------------------------------------------------------------------------

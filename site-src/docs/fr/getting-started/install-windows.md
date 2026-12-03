@@ -3,7 +3,7 @@ title: Installer Mbox Viewer sur Windows
 description: Installez Mbox Viewer sur Windows 10 ou 11 (x64) sans droits d'administrateur et passez l'alerte SmartScreen que déclenche l'installateur non signé.
 section: getting-started
 order: 2
-updated: 2026-12-02
+updated: 2026-12-03
 related:
   - getting-started/open-your-first-mbox
   - getting-started/where-your-data-lives
@@ -31,9 +31,10 @@ faq:
       télécharge, et seule cette étape demande une connexion Internet.
   - q: Mbox Viewer envoie-t-il mes e-mails quelque part ?
     a: >-
-      Non. Mbox Viewer n'a ni compte, ni télémétrie, ni vérification des mises à jour, et il
-      n'établit aucune connexion réseau de lui-même. Vos boîtes mail et leurs index restent sur
-      votre ordinateur.
+      Non. Mbox Viewer n'a ni compte, ni télémétrie, ni vérification des mises à jour. En dehors
+      des images que vous choisissez d'afficher, la seule connexion qu'il établit de lui-même est
+      le téléchargement du modèle facultatif de recherche par le sens quand vous le lancez. Vos
+      boîtes mail et leurs index restent sur votre ordinateur.
   - q: Comment mettre à jour Mbox Viewer sous Windows ?
     a: >-
       Téléchargez l'installateur de la nouvelle version et lancez-le. Vos boîtes mail, vos tags, vos

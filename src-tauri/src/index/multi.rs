@@ -77,7 +77,7 @@ fn compare(sort: SortOrder, a: &Candidate, b: &Candidate) -> Ordering {
 }
 
 /// Date and id of a hit, from the fast fields (0 when unreadable).
-fn date_and_id(searcher: &Searcher, address: DocAddress) -> (i64, u64) {
+pub(super) fn date_and_id(searcher: &Searcher, address: DocAddress) -> (i64, u64) {
     let fast = searcher.segment_reader(address.segment_ord).fast_fields();
     let date = fast
         .i64(F_DATE)

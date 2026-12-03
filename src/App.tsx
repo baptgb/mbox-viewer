@@ -6,6 +6,7 @@ import { GearIcon, MailboxIcon, PaneIcon } from "./components/Icons";
 import { MailboxState } from "./components/MailboxState";
 import { MessageList } from "./components/MessageList";
 import { MessageView } from "./components/MessageView";
+import { ModelPrompt } from "./components/ModelPrompt";
 import { OpenButton } from "./components/OpenButton";
 import { SearchBar } from "./components/SearchBar";
 import { SettingsDialog } from "./components/SettingsDialog";
@@ -215,6 +216,7 @@ export default function App() {
       <Toasts />
       <HelpDialog />
       <SettingsDialog />
+      <ModelPrompt />
       <AnnotationDialogs />
       <TagPicker />
       <DragGhost />

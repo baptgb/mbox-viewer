@@ -11,6 +11,7 @@ related:
   - troubleshooting/search-finds-nothing
   - troubleshooting/mcp
   - sort-and-classify/virtual-folders
+  - search/meaning-search
 faq:
   - q: Existe-t-il une taille maximale pour un fichier mbox ?
     a: >-
@@ -64,6 +65,11 @@ faq:
       La recherche lit le texte des pièces jointes PDF, Word, PowerPoint, Excel, OpenDocument, texte
       brut, CSV, Markdown, HTML, RTF et `.eml` de 20 Mio au plus. Elle indexe les 2 premiers Mio de texte
       de chacune et ne lit aucun texte dans les images.
+  - q: Quelle place et quelle mémoire demande la recherche par le sens ?
+    a: >-
+      Le modèle facultatif occupe 149 Mo sur le disque et environ 200 Mo de mémoire quand il est
+      chargé. Les données préparées occupent environ 28 Mo pour 100 000 messages, et l'application
+      décharge le modèle après 5 minutes d'inactivité.
   - q: Pourquoi l'application n'est-elle pas signée ?
     a: >-
       Les versions publiées n'ont ni Developer ID d'Apple ni certificat Authenticode de Windows,
@@ -151,6 +157,26 @@ résultats eux-mêmes sont complets. La page
 [La recherche ne trouve rien](/docs/troubleshooting/search-finds-nothing) explique l'effet de ces
 règles sur une requête.
 
+## Quelles limites s'appliquent à la recherche par le sens ?
+
+La [recherche par le sens](/docs/search/meaning-search) demande un modèle facultatif que vous
+téléchargez une seule fois. Ces limites ne s'appliquent que s'il est installé.
+
+| Élément | Limite |
+|---|---|
+| Téléchargement du modèle | Le modèle se télécharge une seule fois et pèse 149 Mo. Si la copie habituelle a disparu, le téléchargement du modèle d'origine pèse 531 Mo et demande votre accord. |
+| Espace disque libre pour l'installation | La taille du téléchargement plus 5 % |
+| Mémoire quand le modèle est chargé | Environ 200 Mo. L'application décharge le modèle après 5 minutes sans recherche par le sens ni préparation. |
+| Données préparées | Environ 28 Mo pour 100 000 messages, rangés avec l'index de chaque boîte |
+| Texte comparé par message | L'objet et les 2 000 premiers caractères du corps. Les lignes citées, la signature et le texte des pièces jointes sont laissés de côté. |
+| Texte comparé par requête ou par message | 512 unités de texte, soit environ 3 500 caractères |
+| Résultats trouvés par le sens | 1 000 par recherche au plus. Les messages trop éloignés de la requête sont écartés. |
+| Boîtes préparées en même temps | 1, après les indexations en cours |
+
+Le modèle ignore l'ordre des mots et la négation. Il peut aussi manquer une reformulation qui ne
+partage aucune notion avec la requête. Les correspondances par mots-clés restent toujours dans les
+résultats du bouton **Sens**.
+
 ## Quelles limites s'appliquent aux agents IA ?
 
 Le serveur MCP borne ses réponses pour garder petit le contexte de l'agent.
@@ -189,6 +215,8 @@ plage de chaque paramètre.
 | Des messages qui partagent un Message-ID partagent aussi leurs tags et leurs dossiers. | Aucun contournement n'existe, car c'est le Message-ID qui identifie le message. |
 | Pendant la première indexation, on peut créer des tags et des dossiers, mais pas encore les appliquer. | Attendez la fin de l'indexation. |
 | Un dossier dynamique dont la requête utilise `newer_than:` ou `older_than:` ne suit pas l'horloge. | Cliquez sur le bouton d'actualisation du dossier dans la barre latérale. |
+| La recherche par le sens confond « le paiement est arrivé » et « le paiement n'est jamais arrivé ». | Cherchez un mot-clé que contient le message, ou désactivez **Sens**. |
+| Le téléchargement du modèle de recherche par le sens échoue derrière un proxy ou un pare-feu qui bloque `huggingface.co` ou `*.hf.co`. | Autorisez ces hôtes pour l'ordinateur, puis cliquez de nouveau sur **Installer**. Le téléchargement reprend là où il s'était arrêté. |
 | Une version antérieure à 0.7.0 ne lit pas les tags et les dossiers d'une boîte mail qui a un dossier dynamique. Son serveur MCP les indique comme indisponibles, tout comme une extension Claude Desktop exportée par cette version. L'application de cette version renomme le fichier en `<id de la boîte>.json.bak-<date>` dans le dossier `annotations` et démarre sans tags ni dossiers. | Exportez de nouveau l'extension Claude Desktop après chaque mise à jour. Si vous revenez à une version antérieure puis refaites la mise à jour, quittez l'application et redonnez au fichier `.bak-` le plus récent le nom `<id de la boîte>.json`. |
 
 ## Où suivre les évolutions ?

@@ -15,7 +15,7 @@ const KINDS: ReadonlySet<string> = new Set([
 ]);
 
 /** Params rendered as numbers (digit grouping of the current locale); the others stay text. */
-const NUMERIC_PARAMS: ReadonlySet<string> = new Set(["count", "max"]);
+const NUMERIC_PARAMS: ReadonlySet<string> = new Set(["count", "max", "done", "total"]);
 /**
  * Byte counts rendered as sizes (`not_enough_disk_space`, v0.8): decimal units with one decimal,
  * like the backend's English message, so both texts of one failure give the same numbers.

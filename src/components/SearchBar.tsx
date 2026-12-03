@@ -7,7 +7,8 @@ import { SEARCH_INPUT_ID } from "../lib/focus";
 import { emptyCriteria, type AdvancedCriteria } from "../lib/query";
 import { useStore } from "../store";
 import { AdvancedSearch } from "./AdvancedSearch";
-import { ChevronDownIcon, CloseIcon, SearchIcon, WarningIcon } from "./Icons";
+import { ChevronDownIcon, CloseIcon, MeaningIcon, SearchIcon, WarningIcon } from "./Icons";
+import "./Model.css";
 import "./SearchBar.css";
 
 export const SEARCH_DEBOUNCE_MS = 250;
@@ -24,6 +25,9 @@ export function SearchBar() {
   const history = useStore((s) => s.history);
   const mailboxId = useStore((s) => s.activeMailboxId);
   const ready = useStore((s) => s.mailboxes.find((m) => m.id === s.activeMailboxId)?.status === "ready");
+  const modelInstalled = useStore((s) => s.modelStatus?.state === "installed");
+  const semantic = useStore((s) => s.semantic);
+  const setSemantic = useStore((s) => s.setSemantic);
 
   const listId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
@@ -178,6 +182,24 @@ export function SearchBar() {
         {query && (
           <button type="button" className="icon-btn" onClick={clear} aria-label={t("search.clear")} title={t("search.clear")}>
             <CloseIcon />
+          </button>
+        )}
+        {modelInstalled && (
+          <button
+            type="button"
+            className="semantic-toggle"
+            aria-pressed={semantic}
+            title={t("search.semanticTitle")}
+            disabled={!ready}
+            onClick={() => {
+              // a query being typed is searched with the new mode at once
+              cancelDebounce();
+              setSemantic(!semantic);
+            }}
+            data-testid="semantic-toggle"
+          >
+            <MeaningIcon size={14} />
+            {t("search.semantic")}
           </button>
         )}
         <button

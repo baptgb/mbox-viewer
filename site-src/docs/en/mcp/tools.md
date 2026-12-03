@@ -8,6 +8,7 @@ related:
   - mcp/overview
   - mcp/permissions
   - mcp/audit-log
+  - search/meaning-search
 faq:
   - q: Which tool should an agent call first?
     a: >-
@@ -65,6 +66,11 @@ faq:
     a: >-
       Yes. `get_attachment_text` extracts the text of a PDF, Office, OpenDocument, RTF, text or
       HTML attachment when the agent calls it. It never returns the bytes of the file.
+  - q: Can the agent search by meaning instead of keywords?
+    a: >-
+      Yes, when you installed the meaning search model in the app. The agent passes `mode` set to
+      `hybrid` or `semantic` to `search_messages` or `search_all_mailboxes`. Without the model, these
+      modes answer `model_not_installed`, and the server never downloads the model itself.
   - q: Which prompts does the server offer?
     a: >-
       It offers `summarize_thread`, `find_messages_about` and `who_writes_about`. A client that
@@ -91,7 +97,7 @@ several resources, described at the end of this page.
 | `suggest_senders` | Suggests up to 10 sender addresses that start with a prefix and puts the most frequent first. | Read |
 | `get_attachment_text` | Gives the text extracted from one attachment of a message. | Read |
 | `get_statistics` | Counts the messages of a query by sender, domain, month, label or weekday. | Read |
-| `search_similar` | Finds the messages closest to one message, from the words of its subject, body, attachment names and attachment text. | Read |
+| `search_similar` | Finds the messages closest to one message, from the words of its subject, body, attachment names and attachment text. With the meaning search model installed, it also uses the topic of the message. | Read |
 | `search_all_mailboxes` | Searches every shared mailbox with one query and merges the results. | Read |
 | `create_tag` | Creates a tag, or returns the existing one with `created: false`. | Write |
 | `set_message_tags` | Adds tags to messages or removes them. | Write |
@@ -110,7 +116,7 @@ brought back into it, and the answer reports the value used. Any other value out
 | Tool | Required | Optional |
 |---|---|---|
 | `list_mailboxes` | None | None |
-| `search_messages` | `mailbox` | `query` (up to 2,000 characters, empty for all messages), `limit` (1 to 50, default 20, clamped), `offset` (0 to 10,000), `sort` (`date_desc` by default, `date_asc` or `relevance`) |
+| `search_messages` | `mailbox` | `query` (up to 2,000 characters, empty for all messages), `limit` (1 to 50, default 20, clamped), `offset` (0 to 10,000), `sort` (`date_desc` by default, `date_asc` or `relevance`), `mode` (`keyword` by default, `semantic` or `hybrid`) |
 | `get_message` | `mailbox`, `id` | `max_chars` (1,000 to 20,000, default 20,000, clamped) |
 | `get_thread` | `mailbox`, `id` | `limit` (1 to 50, default 10, clamped) |
 | `list_labels` | `mailbox` | None |
@@ -119,7 +125,7 @@ brought back into it, and the answer reports the value used. Any other value out
 | `get_attachment_text` | `mailbox`, `id`, `attachment_index` (from `get_message`) | `max_chars` (1,000 to 200,000, default 20,000, clamped) |
 | `get_statistics` | `mailbox`, `group_by` (`sender`, `domain`, `month`, `label` or `weekday`) | `query` (empty for all messages), `limit` (1 to 100, default 20, clamped) |
 | `search_similar` | `mailbox`, `id` | `limit` (1 to 50, default 10, clamped) |
-| `search_all_mailboxes` | None | `query` (up to 2,000 characters, empty for all messages), `limit` (1 to 50, default 20, clamped), `offset` (0 to 10,000), `sort` (`date_desc` by default, `date_asc` or `relevance`) |
+| `search_all_mailboxes` | None | `query` (up to 2,000 characters, empty for all messages), `limit` (1 to 50, default 20, clamped), `offset` (0 to 10,000), `sort` (`date_desc` by default, `date_asc` or `relevance`), `mode` (`keyword` by default, `semantic` or `hybrid`) |
 | `create_tag` | `mailbox`, `name` (up to 60 characters, no quotation marks) | `color` (0 to 15 or a color name, default 0) |
 | `set_message_tags` | `mailbox`, `ids` (1 to 200 message ids) | `add` and `remove` (up to 20 tag names or ids each, at least one of the two) |
 | `create_folder` | `mailbox`, `name` (up to 60 characters, no quotation marks) | `query` (the search the folder came from) |
@@ -145,7 +151,7 @@ Every answer is one block of compact JSON. Empty fields are left out. Addresses 
 | Tool | Main fields of the answer |
 |---|---|
 | `list_mailboxes` | `mailboxes` with `id`, `name`, `path`, `status`, `message_count`, `date_min`, `date_max` and `labels`, plus a `hint` when no mailbox is shared |
-| `search_messages` | `total`, `offset`, `limit`, `next_offset` (null at the end) and `items` with `id`, `date`, `from`, `to`, `subject`, `snippet`, `has_attachment`, `labels`, `tags`, `folders` and `flags`, plus `attachment_match: true` when only the text of an attachment matched |
+| `search_messages` | `total`, `offset`, `limit`, `next_offset` (null at the end) and `items` with `id`, `date`, `from`, `to`, `subject`, `snippet`, `has_attachment`, `labels`, `tags`, `folders` and `flags`, plus `attachment_match: true` when only the text of an attachment matched and `semantic_match: true` when only the meaning of the message matched |
 | `get_message` | The headers, `message_id`, `attachments` (index, file name, type and size), `text`, `text_source` (`plain` or `html`), `truncated`, `max_chars` and `flags` |
 | `get_thread` | `thread_id`, `total`, `limit`, `omitted` and `messages`, each with its summary and text |
 | `list_labels` | `labels` with `name` and `count` |
@@ -211,12 +217,14 @@ An error answer starts with a stable code, followed by one sentence and the next
 | `export_dir_not_set` | No usable export directory is set. | Choose an **Export directory for attachments**. |
 | `not_found` | The message, attachment, tag or folder does not exist. | Check the id or create the tag or folder first. |
 | `invalid_argument` | A parameter is missing, has the wrong type or is out of range. | The message names the parameter and the allowed range. |
+| `model_not_installed` | A search asked for `mode` `semantic` or `hybrid`, and the meaning search model is not installed. | Install the model in **Settings › Local model**, or search with `mode` `keyword`. |
+| `model_unreadable` | A search asked for `mode` `semantic` or `hybrid`, and the files of the installed model fail their checks. | Click **Download again** in **Settings › Local model**, or search with `mode` `keyword`. |
 | `internal` | The server could not complete the call. | Retry once, then check the server log. |
 
 ## How do the newer tools work?
 
-Version 0.6.0 added five tools. They work on the same index as the app and need no model and no
-network connection.
+Version 0.6.0 added five tools. They work on the same index as the app and need no network
+connection.
 
 - `get_attachment_text` extracts the text of a PDF, Word, PowerPoint, Excel, OpenDocument, RTF,
   plain text, CSV, Markdown, HTML or `.eml` attachment when the agent calls it. It uses the same
@@ -233,8 +241,9 @@ network connection.
   [Statistics and filters](/docs/search/statistics-and-filters) shows the same counts in the app.
 - `search_similar` picks the distinctive words of one message, from its subject, its body, the
   names of its attachments and their text, and returns the messages that share the most of them.
-  It leaves out the message itself, the other messages of its conversation and every copy with the
-  same Message-ID.
+  When the meaning search model is installed and the message is prepared, it merges these
+  messages with the messages whose topic is closest. It leaves out the message itself, the other
+  messages of its conversation and every copy with the same Message-ID.
 - `search_all_mailboxes` runs one query over every shared mailbox that is ready and merges the
   results by date (newest first by default) or by relevance. Each item carries the `mailbox` id to
   pass to `get_message`. Paging stops at 10,000 results, so `next_offset` is null beyond.
@@ -253,6 +262,30 @@ network connection.
   file of a mailbox that Mbox Viewer opened, shared or not, even with `overwrite: true`, and it
   refuses every export when the export directory lies inside a folder of messages that the app
   opened. `save_attachment` follows the same rule.
+
+## How does the mode parameter work?
+
+`search_messages` and `search_all_mailboxes` accept `mode`, which chooses how the query is
+matched. The modes other than `keyword` need the [meaning search model](/docs/search/meaning-search),
+which you install in the app.
+
+| Mode | What the tool returns |
+|---|---|
+| `keyword` | The tool returns the messages that contain the words of the query. This is the default, and it matches the search bar of the app. |
+| `semantic` | The tool returns the messages whose topic is closest to the plain words of the query. `sort` `relevance` orders them by closeness, and the date sorts order them by date. |
+| `hybrid` | The tool merges the keyword results and the semantic results by reciprocal rank fusion, like the **Meaning** button of the app. Exact keyword matches stay near the top. |
+
+Operators such as `from:`, `label:` and `after:`, and words with a minus sign, filter the results
+in every mode. An item found only by meaning carries `semantic_match: true` and has no snippet.
+The answer carries the warning `semantic_index_incomplete` while a mailbox is still being
+prepared. It carries `semantic_query_empty` when the query holds only operators, and the tool then
+searches by keywords.
+
+The server never downloads the model and never prepares a mailbox. It loads the model that the app
+installed, computes the vector of the query only and reads the data that the app prepared. It
+unloads the model after 5 idle minutes. Without the model, a mode other than `keyword` answers
+`model_not_installed`, and the agent can retry with `keyword`. The audit log records the mode of
+each search.
 
 ## What resources does the server expose?
 

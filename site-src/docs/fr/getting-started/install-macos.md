@@ -3,7 +3,7 @@ title: Installer Mbox Viewer sur macOS
 description: Installez Mbox Viewer sur macOS 10.15 ou plus récent depuis le .dmg, puis levez l'alerte de Gatekeeper au premier lancement avec une commande.
 section: getting-started
 order: 1
-updated: 2026-12-02
+updated: 2026-12-03
 related:
   - getting-started/open-your-first-mbox
   - getting-started/where-your-data-lives
@@ -28,8 +28,9 @@ faq:
       `Mbox Viewer.app` et des fichiers qu'il contient. Elle ne touche à rien d'autre sur votre Mac.
   - q: Mbox Viewer a-t-il besoin d'une connexion Internet ?
     a: >-
-      Non. Mbox Viewer fonctionne hors ligne et n'établit aucune connexion réseau de lui-même. Il
-      n'a ni compte ni télémétrie, et il ne vérifie pas l'existence de mises à jour.
+      Non. Mbox Viewer fonctionne hors ligne et n'établit aucune connexion réseau de lui-même,
+      hormis le téléchargement du modèle facultatif de recherche par le sens quand vous le lancez.
+      Il n'a ni compte ni télémétrie, et il ne vérifie pas l'existence de mises à jour.
   - q: Comment mettre à jour Mbox Viewer sur un Mac ?
     a: >-
       Téléchargez le nouveau `.dmg` sur la page des versions et faites glisser l'application dans
@@ -117,9 +118,10 @@ ensuite de nouveau sur **Ouvrir** dans la fenêtre qui s'affiche.
 Essayez d'ouvrir l'application une fois et fermez l'avertissement. Ouvrez ensuite
 **Réglages Système › Confidentialité et sécurité** et cliquez sur **Ouvrir quand même**.
 
-> Remarque : Mbox Viewer n'a ni compte, ni télémétrie, ni vérification des mises à jour. Il
-> n'établit aucune connexion réseau de lui-même et votre courrier reste sur votre Mac une fois
-> l'application installée.
+> Remarque : Mbox Viewer n'a ni compte, ni télémétrie, ni vérification des mises à jour. En dehors
+> des images que vous choisissez d'afficher, la seule connexion qu'il établit de lui-même est le
+> téléchargement du [modèle facultatif de recherche par le sens](/docs/search/meaning-search) quand
+> vous le lancez. Votre courrier reste sur votre Mac une fois l'application installée.
 
 ## Comment vérifier le téléchargement ?
 

@@ -12,6 +12,7 @@ pub mod locale;
 pub mod mbox;
 pub mod mcp;
 pub mod messages;
+pub mod model;
 pub mod query;
 pub mod settings;
 pub mod state;
@@ -80,6 +81,7 @@ pub fn run() {
             );
             let state = AppState::load(data_dir);
             state.set_status_emitter(Arc::new(app.handle().clone()));
+            state.set_semantic_emitter(Arc::new(app.handle().clone()));
             state.cleanup_orphan_indexes();
             state.cleanup_temp();
             // Folder sources are restored with their recorded signature and walked here, off
@@ -155,6 +157,13 @@ pub fn run() {
             commands::mcp_config_snippets,
             commands::export_mcp_bundle,
             commands::reveal_mcp_audit_log,
+            commands::get_model_status,
+            commands::install_model,
+            commands::cancel_model_install,
+            commands::reinstall_model,
+            commands::uninstall_model,
+            commands::set_model_prompt,
+            commands::cancel_embedding,
         ]);
 
     match builder.build(tauri::generate_context!()) {

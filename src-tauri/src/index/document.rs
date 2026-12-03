@@ -255,6 +255,7 @@ pub fn summary_of(f: &Fields, doc: &TantivyDocument) -> MessageSummary {
         folder_ids: Vec::new(),
         matched_in: Vec::new(),
         attachment_match: false,
+        semantic_match: false,
         id: first_u64(doc, f.id).unwrap_or(0),
         message_id: first_str(doc, f.message_id),
         thread_id: first_str(doc, f.thread_id).unwrap_or_default(),

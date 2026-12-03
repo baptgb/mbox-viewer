@@ -39,7 +39,9 @@ faq:
   - q: Mbox Viewer stocke-t-il quelque chose en ligne ?
     a: >-
       Non. Tout reste sur votre ordinateur. L'application n'a ni compte, ni télémétrie, ni
-      vérification des mises à jour, et elle n'établit aucune connexion réseau d'elle-même.
+      vérification des mises à jour. En dehors des images que vous choisissez d'afficher, la seule
+      connexion qu'elle établit d'elle-même est le téléchargement du modèle de recherche par le
+      sens quand vous le lancez.
   - q: Où sont rangées les copies importées des fichiers .eml et des dossiers ?
     a: >-
       Elles se trouvent dans le dossier `imports` du dossier de données, à raison d'un fichier
@@ -112,6 +114,8 @@ dossiers.
 | `imports/<identifiant de boîte>.members.json` | La liste des fichiers `.eml` ouverts ensemble comme une seule boîte mail | Oui, en rouvrant les fichiers |
 | `annotations/<identifiant de boîte>.json` | Les tags et les dossiers virtuels d'une boîte mail | Non |
 | `annotations/removed/` | Les tags et les dossiers des boîtes retirées, gardés pour une réouverture | Non |
+| `indexes/<identifiant de boîte>/vectors.bin` | Les données préparées de la [recherche par le sens](/docs/search/meaning-search), environ 28 Mo pour 100 000 messages | Oui, l'application les prépare de nouveau en arrière-plan |
+| `models/` | Le modèle de recherche par le sens (149 Mo), si vous l'avez installé | Oui, en installant de nouveau le modèle dans les Paramètres |
 | `settings.json` | La langue, les préférences de lecture et les réglages du serveur MCP, jeton compris | En partie |
 | `.lock` | Le verrou qui empêche deux exemplaires de l'application d'utiliser le dossier en même temps | Oui |
 

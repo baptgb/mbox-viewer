@@ -265,9 +265,9 @@ pub fn args_summary(args: &Map<String, Value>) -> Value {
                     );
                 }
             }
-            "id" | "limit" | "offset" | "sort" | "max_chars" | "attachment_index" | "name"
-            | "color" | "folder" | "folder_id" | "file_name" | "overwrite" | "group_by"
-            | "format" => {
+            "id" | "limit" | "offset" | "sort" | "mode" | "max_chars" | "attachment_index"
+            | "name" | "color" | "folder" | "folder_id" | "file_name" | "overwrite"
+            | "group_by" | "format" => {
                 out.insert(key.clone(), short(value));
             }
             _ => {}
@@ -419,6 +419,8 @@ pub(crate) fn summary_json(
         serde_json::to_value(&summary.matched_in).unwrap_or(Value::Null),
     );
     put(&mut m, "attachment_match", json!(summary.attachment_match));
+    // Meaning search only: a result found through its meaning, not its words.
+    put(&mut m, "semantic_match", json!(summary.semantic_match));
     let (labels, labels_more) = h.labels(&summary.labels);
     put(&mut m, "labels", json!(labels));
     put_count(&mut m, "labels_more", labels_more);
@@ -657,10 +659,11 @@ fn search_messages(
             ));
         }
     };
+    let mode = super::insight::mode_of(args.opt_str("mode", 20)?)?;
     let mailbox = open_allowed(ctx, settings, registry, args)?;
     let offset = usize::try_from(offset).unwrap_or(0);
     let limit = usize::try_from(limit).unwrap_or(1);
-    search_view(&mailbox, query, offset, limit, sort, true)
+    search_view(&mailbox, query, offset, limit, sort, mode, true)
 }
 
 /// `search_messages` result for a ready mailbox (also the command line `--search`). A `limit`
@@ -673,12 +676,18 @@ pub(crate) fn search_view(
     offset: usize,
     limit: usize,
     sort: SortOrder,
+    mode: crate::index::SearchMode,
     fit: bool,
 ) -> Result<Value, ToolError> {
     let mut parsed = crate::query::parse(query);
     // Only the keys named by the query are resolved, then the page: never the whole file.
     let mut store = mailbox.annotations_for_query(&parsed.root);
-    let annotation_warnings = store.resolve_query(&mut parsed.root);
+    let mut annotation_warnings = store.resolve_query(&mut parsed.root);
+    let meaning = super::insight::meaning_of(mailbox.data_dir(), &parsed, mode)?;
+    if meaning == Some(crate::model::Meaning::Empty) {
+        annotation_warnings.push(crate::index::semantic::query_empty_warning());
+    }
+    let vectors = crate::model::store::store_path(&mailbox.index_dir());
     let search = |skip: usize, wanted: usize| {
         let opts = SearchOptions {
             offset: offset.saturating_add(skip),
@@ -686,10 +695,19 @@ pub(crate) fn search_view(
             sort,
             with_snippets: true,
         };
-        mailbox
-            .index
-            .search(&parsed, &opts)
-            .map_err(|e| internal("search", e))
+        match &meaning {
+            Some(crate::model::Meaning::Vector(vector)) => mailbox.index.search_meaning(
+                &parsed,
+                &opts,
+                mode,
+                &crate::index::SemanticQuery {
+                    vector,
+                    store: &vectors,
+                },
+            ),
+            _ => mailbox.index.search(&parsed, &opts),
+        }
+        .map_err(|e| internal("search", e))
     };
     let mut wanted = limit.min(crate::index::MAX_SEARCH_LIMIT);
     let mut response = search(0, wanted)?;
@@ -2873,6 +2891,82 @@ mod tests {
         assert_eq!(clamped["limit"], 50);
         let unknown = mb.call(SEARCH_SIMILAR, json!({ "id": 42 }));
         assert_eq!(unknown.map_err(|e| e.code), Err(Code::NotFound));
+    }
+
+    #[test]
+    fn meaning_modes_need_the_local_model() {
+        let mb = harness::mailbox(&similar_messages());
+        for tool in ["search_messages", SEARCH_ALL_MAILBOXES] {
+            let err = mb
+                .call(tool, json!({ "query": "invoice", "mode": "hybrid" }))
+                .expect_err("no model");
+            assert_eq!(err.code, Code::ModelNotInstalled, "{tool}");
+            assert!(
+                err.text()
+                    .starts_with("model_not_installed: The meaning search model is not installed."),
+                "{}",
+                err.text()
+            );
+        }
+        let bad = mb.call("search_messages", json!({ "mode": "fuzzy" }));
+        assert_eq!(bad.map_err(|e| e.code), Err(Code::InvalidArgument));
+        let keyword = mb.ok(
+            "search_messages",
+            json!({ "query": "kayak", "mode": "keyword" }),
+        );
+        assert_eq!(keyword["total"], 2, "{keyword}");
+        assert!(keyword["items"][0].get("semantic_match").is_none());
+        let audit = mb.audit_lines();
+        assert!(
+            audit.iter().any(|l| l["args_summary"]["mode"] == "keyword"),
+            "{audit:?}"
+        );
+    }
+
+    #[test]
+    fn meaning_modes_use_the_installed_model_and_the_prepared_vectors() {
+        let mb = harness::mailbox(&similar_messages());
+        let catalog = crate::model::host::tests::install_fake(&mb.data);
+        let host = crate::model::ModelHost::with(&mb.data, catalog, crate::model::host::IDLE_DROP);
+        crate::model::register_shared_host(std::sync::Arc::clone(&host));
+        let dir = mb.data.join("indexes").join(&mb.id);
+        let index = crate::index::MailboxIndex::open(&dir).expect("index");
+        let model = host.get().expect("model");
+        let pool = rayon::ThreadPoolBuilder::new()
+            .num_threads(1)
+            .build()
+            .expect("pool");
+        crate::model::job::embed_mailbox(
+            &index,
+            &crate::model::store::store_path(&dir),
+            &model,
+            &pool,
+            &std::sync::atomic::AtomicBool::new(false),
+            &mut |_, _| {},
+        )
+        .expect("embed");
+        // "facture" is French: no keyword match, the English invoice is found by meaning.
+        let found = mb.ok(
+            "search_messages",
+            json!({ "query": "facture", "mode": "semantic", "sort": "relevance" }),
+        );
+        assert_eq!(found["items"][0]["subject"], "Quarterly invoice", "{found}");
+        assert_eq!(found["items"][0]["semantic_match"], true);
+        let all = mb.ok(
+            SEARCH_ALL_MAILBOXES,
+            json!({ "query": "facture", "mode": "hybrid", "sort": "relevance" }),
+        );
+        assert_eq!(all["items"][0]["subject"], "Quarterly invoice", "{all}");
+        let empty = mb.ok("search_messages", json!({ "query": "", "mode": "hybrid" }));
+        assert_eq!(
+            empty["warnings"][0]["code"], "semantic_query_empty",
+            "{empty}"
+        );
+        let similar = mb.ok(SEARCH_SIMILAR, json!({ "id": 0 }));
+        assert_eq!(
+            similar["items"][0]["subject"], "Kayak trip gear",
+            "{similar}"
+        );
     }
 
     #[test]

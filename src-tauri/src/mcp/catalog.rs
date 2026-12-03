@@ -209,6 +209,16 @@ impl ReadyMailbox {
         })
     }
 
+    /// Index directory of the mailbox (its `vectors.bin` lives there).
+    pub fn index_dir(&self) -> PathBuf {
+        index_dir(&self.data_dir, &self.meta.id)
+    }
+
+    /// App data folder the mailbox was opened from.
+    pub fn data_dir(&self) -> &Path {
+        &self.data_dir
+    }
+
     /// `(offset, length)` of a message; `not_found` if the id is unknown.
     pub fn location(&self, id: u64) -> Result<(u64, u64), ToolError> {
         self.index

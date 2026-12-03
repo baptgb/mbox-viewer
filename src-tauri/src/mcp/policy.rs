@@ -26,10 +26,14 @@ pub enum Code {
     NotFound,
     InvalidArgument,
     Internal,
+    /// Meaning search (`mode` semantic or hybrid) without the local model.
+    ModelNotInstalled,
+    /// Meaning search with an installed local model whose files fail their checks.
+    ModelUnreadable,
 }
 
 impl Code {
-    pub const ALL: [Code; 9] = [
+    pub const ALL: [Code; 11] = [
         Code::McpDisabled,
         Code::InvalidToken,
         Code::MailboxNotAllowed,
@@ -39,6 +43,8 @@ impl Code {
         Code::NotFound,
         Code::InvalidArgument,
         Code::Internal,
+        Code::ModelNotInstalled,
+        Code::ModelUnreadable,
     ];
 
     pub fn as_str(self) -> &'static str {
@@ -52,6 +58,8 @@ impl Code {
             Code::NotFound => "not_found",
             Code::InvalidArgument => "invalid_argument",
             Code::Internal => "internal",
+            Code::ModelNotInstalled => "model_not_installed",
+            Code::ModelUnreadable => "model_unreadable",
         }
     }
 }
@@ -139,6 +147,24 @@ impl ToolError {
 
     pub fn invalid(message: impl Into<String>) -> Self {
         Self::new(Code::InvalidArgument, message)
+    }
+
+    /// `mode` semantic or hybrid without the local model.
+    pub fn model_not_installed() -> Self {
+        Self::new(
+            Code::ModelNotInstalled,
+            "The meaning search model is not installed. Ask the user to install it in Mbox \
+             Viewer Settings, or search with mode keyword.",
+        )
+    }
+
+    /// `mode` semantic or hybrid with an installed model whose files fail their checks.
+    pub fn model_unreadable() -> Self {
+        Self::new(
+            Code::ModelUnreadable,
+            "The meaning search model cannot be read. Ask the user to download it again in Mbox \
+             Viewer Settings, or search with mode keyword.",
+        )
     }
 
     pub fn internal() -> Self {
@@ -280,6 +306,11 @@ mod tests {
                 .starts_with("export_dir_not_set: ")
         );
         assert!(ToolError::internal().text().starts_with("internal: "));
+        assert!(
+            ToolError::model_unreadable()
+                .text()
+                .starts_with("model_unreadable: The meaning search model cannot be read.")
+        );
         assert_eq!(
             ToolError::mailbox_not_ready("inbox", "stale").text(),
             "mailbox_not_ready: Mailbox \"inbox\" is stale (indexing, modified on disk, or missing). Ask the user to open Mbox Viewer so it can reindex, then retry."

@@ -42,6 +42,14 @@ export interface Header {
 
 export type SortOrder = "date_desc" | "date_asc" | "relevance";
 
+/**
+ * Mode of the `search` command (contracts: "Local model (feature branch)"): `keyword` is the
+ * default (v0.8 behaviour), `semantic` ranks by meaning only, `hybrid` fuses both lists (the
+ * Meaning toggle of the search bar). `semantic` and `hybrid` fail with `model_not_installed`
+ * when the local model is not installed.
+ */
+export type SearchMode = "keyword" | "semantic" | "hybrid";
+
 export interface MessageSummary {
   id: number;
   message_id: string | null;
@@ -75,6 +83,12 @@ export interface MessageSummary {
    * missing outside search results and for a query without positive text terms.
    */
   matched_in?: MatchField[];
+  /**
+   * Search results in `semantic` or `hybrid` mode only (local model): true when the message is in the
+   * results only through its meaning (its vector), not through the keyword search. Its `snippet`
+   * is then null. Missing = false.
+   */
+  semantic_match?: boolean;
 }
 
 /**
@@ -196,6 +210,8 @@ export interface McpSettings {
 export interface Settings {
   language: Language;
   mcp: McpSettings;
+  /** Local model state (feature branch), sent by the backend and ignored by `set_settings`; the UI reads `ModelStatus`. */
+  model?: ModelSettings;
 }
 
 /**
@@ -292,6 +308,77 @@ export interface MailboxInfo {
    * Always sent, empty for the other kinds.
    */
   archive_parts: ArchivePart[];
+  /** Preparation for meaning search (local model); null or missing when the model is not installed. */
+  semantic?: SemanticInfo | null;
+}
+
+// --- Local model and meaning search (feature branch) ---------------------------------------------
+// Contracts: docs/contracts.md, "Local model (feature branch)"; spec:
+// docs/superpowers/specs/2026-12-03-local-model-design.md
+
+/** State of the optional local model (`ModelStatus.state`). */
+export type ModelState = "not_installed" | "downloading" | "verifying" | "installed" | "failed";
+
+/** Startup proposal of the model: `ask` shows the dialog at startup, `never` does not (`set_model_prompt`). */
+export type ModelPrompt = "ask" | "never";
+
+/** Size of the usual download (int8 table and tokenizer, "149 MB"), `DOWNLOAD_BYTES` in Rust. */
+export const DOWNLOAD_BYTES = 148_708_079;
+
+/** Size of the fallback download (official f32 table and tokenizer), `FALLBACK_DOWNLOAD_BYTES` in Rust. */
+export const FALLBACK_DOWNLOAD_BYTES = 530_977_691;
+
+/** Answer of `get_model_status` and the model commands, payload of the `model-status` event. */
+export interface ModelStatus {
+  state: ModelState;
+  /** "potion-multilingual-128M@73908c34/int8-row". */
+  model_id: string;
+  /**
+   * Exact size of the download in bytes: `DOWNLOAD_BYTES`, or `FALLBACK_DOWNLOAD_BYTES` during a
+   * fallback download and in the `failed` state that offers it (`fallback_available`).
+   */
+  download_bytes: number;
+  /** Bytes downloaded so far (`downloading`), equal to `download_bytes` once complete. */
+  bytes_done: number;
+  /** Unix seconds, null unless installed. */
+  installed_at: number | null;
+  /** Last failure, translated by code (`model_*` codes of docs/messages.md); null otherwise. */
+  error: AppError | null;
+  /** True after a 404 or 410 on the usual copy of the model (fallback to the original file). */
+  fallback_available: boolean;
+  /** Startup proposal preference (`Settings.model.prompt`, changed by `set_model_prompt`). */
+  prompt: ModelPrompt;
+  /** "Not now" of the startup proposal: Unix seconds until which it is not shown; null = not snoozed. */
+  snoozed_until: number | null;
+  /** Absolute path of the installed model folder, null when it is not installed. */
+  model_dir: string | null;
+}
+
+/** `Settings.model`, owned by the backend: `set_settings` keeps the stored value. */
+export interface ModelSettings {
+  status: "not_installed" | "installing" | "installed" | "failed";
+  prompt: ModelPrompt;
+  installed_at: number | null;
+  snoozed_until: number | null;
+}
+
+/** Payload of the `embedding-progress` event (preparation of a mailbox for meaning search). */
+export interface EmbeddingProgress {
+  mailbox_id: string;
+  phase: "queued" | "embedding" | "done" | "cancelled" | "failed";
+  done: number;
+  total: number;
+}
+
+/** Preparation of a mailbox for meaning search (`MailboxInfo.semantic`, null without the model). */
+export interface SemanticInfo {
+  state: "queued" | "running" | "ready" | "partial" | "cancelled" | "failed";
+  /** Messages with a valid vector record (empty texts included). */
+  done: number;
+  /** `message_count`. */
+  total: number;
+  failed: number;
+  reason: StatusReason | null;
 }
 
 export interface InlineImage {
@@ -331,6 +418,10 @@ export const EVENTS = {
   mailtoRequested: "mailto-requested", // payload: { address: string }
   /** The native menu asked to show the settings panel (Preferences… / Settings…). */
   openSettings: "open-settings", // payload: none
+  /** Local model status: during a download (at most 10 per second), then at each state change. */
+  modelStatus: "model-status", // payload: ModelStatus
+  /** Preparation of a mailbox for meaning search (at most 4 per second per job). */
+  embeddingProgress: "embedding-progress", // payload: EmbeddingProgress
 } as const;
 
 // --- Annotations layer (virtual folders, tags) -------------------------------------------------

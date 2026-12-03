@@ -116,6 +116,9 @@ const MSG_NOT_ENOUGH_DISK_SPACE: &str = "Not enough disk space to extract or ind
 /// Minimum delay between two background checks of a folder source triggered by a search.
 const SOURCE_CHECK_INTERVAL: std::time::Duration = std::time::Duration::from_secs(60);
 
+mod semantic;
+pub use self::semantic::SemanticEmitter;
+
 /// Stable reason of a `stale` / `error` / `missing` status (`MailboxInfo.status_reason`),
 /// translated by the UI; `status_message` keeps the English text ([`StatusReason::message`]).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -229,6 +232,10 @@ pub struct MailboxInfo {
     /// tells the mailboxes of one archive, and a joined split export, apart.
     #[serde(default)]
     pub archive_parts: Vec<ArchivePart>,
+    /// Preparation for meaning search (local model, feature branch); `None` when the model is
+    /// not installed.
+    #[serde(default)]
+    pub semantic: Option<crate::model::SemanticInfo>,
     /// Bookkeeping of an imported source (never sent to the frontend).
     #[serde(skip)]
     pub source: SourceState,
@@ -447,6 +454,20 @@ impl IndexingQueue {
         }
     }
 
+    /// Waits while every slot is taken or jobs are waiting (an embedding job lets the indexing
+    /// go first); returns at once when `cancel` is set. Woken like the indexing jobs.
+    fn wait_for_room(&self, cancel: &AtomicBool) {
+        let mut state = self.lock();
+        while !cancel.load(Ordering::SeqCst)
+            && (!state.has_free_slot() || !state.waiting.is_empty())
+        {
+            state = self
+                .changed
+                .wait(state)
+                .unwrap_or_else(PoisonError::into_inner);
+        }
+    }
+
     /// Wakes up the waiting jobs (call it after setting a cancellation token: the lock taken
     /// here guarantees that no wake-up is lost).
     fn wake(&self) {
@@ -553,6 +574,10 @@ pub struct AppState {
     promotions: Arc<IndexPromotions>,
     /// User settings (`settings.json`), restored by [`AppState::load`].
     settings: Arc<Mutex<Settings>>,
+    /// `settings.json` exists but could not be read at startup: the automatic writes of the local
+    /// model keep their changes in memory instead of saving defaults over the user's file, until
+    /// a user action saves the settings.
+    settings_unparsed: Arc<AtomicBool>,
     /// Background checks of folder sources (see [`AppState::schedule_source_check`]).
     source_checks: Arc<Mutex<HashMap<String, SourceCheck>>>,
     /// Export destinations: chosen in the native "Save as" dialog (accepted once by
@@ -563,6 +588,8 @@ pub struct AppState {
     free_space: Option<FreeSpaceProbe>,
     /// Space promised to the extractions in progress (v0.8): counted as used by every check.
     disk_reservations: crate::import::disk::Reservations,
+    /// Local model: install, embedding jobs, meaning search (feature branch).
+    semantic: Arc<semantic::SemanticRuntime>,
 }
 
 /// See [`AppState::remember_export_destination`].
@@ -584,7 +611,6 @@ impl AppState {
     /// Empty state (no disk read). See [`AppState::load`] to restore the registry.
     pub fn new(data_dir: PathBuf) -> Self {
         AppState {
-            data_dir,
             mailboxes: Arc::new(Mutex::new(HashMap::new())),
             temp_dir: default_attachments_root(),
             job_locks: Arc::new(Mutex::new(HashMap::new())),
@@ -594,10 +620,13 @@ impl AppState {
             indexing_queue: Arc::new(IndexingQueue::default()),
             promotions: Arc::new(IndexPromotions::default()),
             settings: Arc::new(Mutex::new(Settings::default())),
+            settings_unparsed: Arc::new(AtomicBool::new(false)),
             source_checks: Arc::new(Mutex::new(HashMap::new())),
             export_paths: Arc::new(Mutex::new(ExportPaths::default())),
             free_space: None,
             disk_reservations: crate::import::disk::Reservations::default(),
+            semantic: Arc::new(semantic::SemanticRuntime::new(&data_dir)),
+            data_dir,
         }
     }
 
@@ -612,8 +641,11 @@ impl AppState {
     /// `settings.json` (defaults if missing or corrupt).
     pub fn load(data_dir: PathBuf) -> Self {
         let state = Self::new(data_dir);
-        *state.lock_settings() = crate::settings::load(&state.data_dir);
+        let (settings, unparsed) = crate::settings::load_checked(&state.data_dir);
+        *state.lock_settings() = settings;
+        state.settings_unparsed.store(unparsed, Ordering::SeqCst);
         state.restore();
+        state.semantic_startup();
         state
     }
 
@@ -649,6 +681,7 @@ impl AppState {
         let rules = crate::settings::ExportDirRules::for_data_dir(&self.data_dir);
         let next = crate::settings::merge_incoming(&current, settings, &rules)?;
         crate::settings::save(&self.data_dir, &next)?;
+        self.settings_unparsed.store(false, Ordering::SeqCst);
         *current = next.clone();
         Ok(next)
     }
@@ -660,6 +693,7 @@ impl AppState {
         let mut next = current.clone();
         next.mcp.token = Some(crate::settings::generate_mcp_token()?);
         crate::settings::save(&self.data_dir, &next)?;
+        self.settings_unparsed.store(false, Ordering::SeqCst);
         *current = next.clone();
         Ok(next)
     }
@@ -1267,6 +1301,8 @@ impl AppState {
         if let Some(check) = self.lock_source_checks().remove(mailbox_id) {
             check.cancel.store(true, Ordering::SeqCst);
         }
+        // The embedding job (if any) stops at its next batch, before the index is deleted.
+        self.cancel_embedding_job(mailbox_id);
         let signature = (entry.info.size_bytes, entry.info.modified_at);
         drop(entry);
         let lock = self.job_lock(mailbox_id);
@@ -1788,7 +1824,7 @@ impl AppState {
     /// `1..=MAX_SIMILAR_LIMIT`. Unknown `id`: `MessageNotFound`.
     pub fn similar(&self, mailbox_id: &str, id: u64, limit: usize) -> Result<Vec<MessageSummary>> {
         let index = self.get_index(mailbox_id)?;
-        let mut items = index.similar(id, limit)?;
+        let mut items = self.similar_items(&index, mailbox_id, id, limit)?;
         self.decorate(mailbox_id, &index, items.iter_mut());
         Ok(items)
     }
@@ -2921,6 +2957,8 @@ impl AppState {
             emitter,
             keep_previous,
         } = *job;
+        // An embedding job of this mailbox stops at its next batch (it holds the job lock).
+        self.cancel_embedding_job(id);
         let lock = self.job_lock(id);
         let _guard = lock.lock().unwrap_or_else(PoisonError::into_inner);
         let index_dir = self.index_dir(id);
@@ -3002,6 +3040,8 @@ impl AppState {
                 // The index is opened outside the map lock. The import goes first: its offsets
                 // are those of the new index (a failure leaves a signature mismatch, detected
                 // on the next read).
+                // The vectors follow the index: records whose text did not change stay valid.
+                crate::model::store::carry_over(&index_dir, &staging_dir);
                 promote_staged_import(source.kind, &staging_import, &self.data_dir, id)
                     .and_then(|()| promote_staged_index(&index_dir, &staging_dir))
                     .map(|()| {
@@ -3020,6 +3060,9 @@ impl AppState {
         };
         if promoted.is_err() {
             remove_file_if_exists(&staging_import);
+            // The previous index stays: its vectors go back with it before the staging folder
+            // is discarded.
+            crate::model::store::carry_over(&staging_dir, &index_dir);
         }
 
         // The previous index was detached but the swap failed (Windows: another process, such as
@@ -3057,6 +3100,7 @@ impl AppState {
             drop(map);
             drop(promotion);
             emitter.emit_mailbox(&info);
+            self.semantic_after_ready(id);
             return;
         }
         match promoted {
@@ -3098,6 +3142,9 @@ impl AppState {
         drop(map);
         drop(promotion);
         emitter.emit_mailbox(&info);
+        if info.status == MailboxStatus::Ready {
+            self.semantic_after_ready(id);
+        }
     }
 
     /// Indexing of an imported source: the mail files are listed again (signature taken before
@@ -4282,6 +4329,7 @@ fn base_info(id: &str, path: &Path, kind: MailboxKind, size: u64, mtime: i64) ->
         selected_files: None,
         warnings: Vec::new(),
         archive_parts: Vec::new(),
+        semantic: None,
         source: SourceState::default(),
     }
 }
@@ -5451,12 +5499,20 @@ mod tests {
         std::fs::create_dir_all(&old).expect("mkdir");
         std::fs::write(old.join("held"), b"x").expect("write");
         std::fs::set_permissions(&old, std::fs::Permissions::from_mode(0o500)).expect("chmod");
+        // The vectors of the local model move with a reindex: they must come back with the
+        // previous index.
+        let vectors = crate::model::store::store_path(&env.state.index_dir(&ready.id));
+        drop(crate::model::store::StoreWriter::open(&vectors, 8, 1).expect("vectors"));
         let collector = Arc::new(Collector::default());
         env.state
             .reindex(&ready.id, collector.clone())
             .expect("reindex");
         let done = collector.wait_mailbox(|m| m.id == ready.id);
         std::fs::set_permissions(&old, std::fs::Permissions::from_mode(0o700)).expect("chmod");
+        assert!(
+            vectors.is_file(),
+            "the vectors were lost with the staging folder"
+        );
         assert_eq!(done.status, MailboxStatus::Ready, "{done:?}");
         assert_eq!(done.message_count, ready.message_count);
         assert_eq!(

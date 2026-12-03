@@ -126,7 +126,11 @@ pub fn tool_definitions() -> Vec<Tool> {
                  from:alice@example.com after:2024/01/01 ; subject:\"invoice\" has:attachment ; \
                  label:work -is:read. An empty query returns all messages. Results are paged: pass \
                  next_offset as offset to get the next page (null at the end). Read a result with \
-                 get_message.{UNTRUSTED}"
+                 get_message. With the local model installed in Mbox Viewer, mode semantic finds \
+                 messages about the topic of the plain words in any language, even without those \
+                 words, and mode hybrid adds them after the keyword matches; operators still \
+                 filter, and semantic_match: true marks a result found by meaning only. Without \
+                 the model these modes return model_not_installed.{UNTRUSTED}"
             ),
             schema(
                 json!({
@@ -134,7 +138,8 @@ pub fn tool_definitions() -> Vec<Tool> {
                     "query": { "type": "string", "description": "Gmail-style query; empty for all messages", "maxLength": tools::MAX_QUERY_CHARS },
                     "limit": { "type": "integer", "description": "Results per page, 1 to 50 (clamped)", "default": tools::SEARCH_DEFAULT_LIMIT, "minimum": 1, "maximum": tools::SEARCH_MAX_LIMIT },
                     "offset": { "type": "integer", "description": "Index of the first result (next_offset of the previous page)", "default": 0, "minimum": 0, "maximum": tools::SEARCH_MAX_OFFSET },
-                    "sort": { "type": "string", "enum": ["date_desc", "date_asc", "relevance"], "default": "date_desc", "description": "Sort order (default date_desc, newest first)" }
+                    "sort": { "type": "string", "enum": ["date_desc", "date_asc", "relevance"], "default": "date_desc", "description": "Sort order (default date_desc, newest first)" },
+                    "mode": { "type": "string", "enum": ["keyword", "semantic", "hybrid"], "default": "keyword", "description": "keyword (default), semantic (by meaning, any language) or hybrid (keywords then meaning); semantic and hybrid need the local model" }
                 }),
                 &["mailbox"],
             ),
@@ -388,14 +393,16 @@ pub fn tool_definitions() -> Vec<Tool> {
                 "Run one Gmail-style query (same syntax as search_messages) over every shared \
                  mailbox and return one merged page of results, each with its mailbox id, plus \
                  the mailboxes searched and the ones skipped because they are not ready. Results \
-                 are paged with offset and next_offset.{UNTRUSTED}"
+                 are paged with offset and next_offset. mode works as in search_messages.\
+                 {UNTRUSTED}"
             ),
             schema(
                 json!({
                     "query": { "type": "string", "description": "Gmail-style query; empty for all messages", "maxLength": tools::MAX_QUERY_CHARS },
                     "limit": { "type": "integer", "description": "Results per page, 1 to 50 (clamped)", "default": tools::SEARCH_DEFAULT_LIMIT, "minimum": 1, "maximum": tools::SEARCH_MAX_LIMIT },
                     "offset": { "type": "integer", "description": "Index of the first result (next_offset of the previous page)", "default": 0, "minimum": 0, "maximum": tools::SEARCH_MAX_OFFSET },
-                    "sort": { "type": "string", "enum": ["date_desc", "date_asc", "relevance"], "default": "date_desc", "description": "Sort order (default date_desc, newest first)" }
+                    "sort": { "type": "string", "enum": ["date_desc", "date_asc", "relevance"], "default": "date_desc", "description": "Sort order (default date_desc, newest first)" },
+                    "mode": { "type": "string", "enum": ["keyword", "semantic", "hybrid"], "default": "keyword", "description": "keyword (default), semantic (by meaning, any language) or hybrid (keywords then meaning); semantic and hybrid need the local model" }
                 }),
                 &[],
             ),

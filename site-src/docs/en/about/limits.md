@@ -11,6 +11,7 @@ related:
   - troubleshooting/search-finds-nothing
   - troubleshooting/mcp
   - sort-and-classify/virtual-folders
+  - search/meaning-search
 faq:
   - q: Is there a maximum size for an mbox file?
     a: >-
@@ -61,6 +62,11 @@ faq:
       Search reads the text of PDF, Word, PowerPoint, Excel, OpenDocument, plain text, CSV, Markdown,
       HTML, RTF and `.eml` attachments of up to 20 MiB. It indexes the first 2 MiB of text of each one and
       reads no text inside images.
+  - q: How much space and memory does meaning search use?
+    a: >-
+      The optional model takes 149 MB on disk and about 200 MB of memory while it is loaded. The
+      prepared data takes about 28 MB per 100,000 messages, and the app unloads the model after 5
+      idle minutes.
   - q: Why is the app not signed?
     a: >-
       The builds have no Apple Developer ID and no Windows Authenticode certificate, and the Linux
@@ -141,6 +147,25 @@ is cut to its first 64 bytes in the index. Highlighting of a prefix search such 
 is limited to the most frequent matches, while the results themselves are complete. When a query
 returns less than you expect, check it against [Search finds nothing](/docs/troubleshooting/search-finds-nothing).
 
+## Which limits apply to meaning search?
+
+[Meaning search](/docs/search/meaning-search) needs an optional model that you download once. These
+limits apply only when it is installed.
+
+| Item | Limit |
+|---|---|
+| Download of the model | The model is downloaded once and weighs 149 MB. When the usual copy is gone, the download of the original model weighs 531 MB and needs your confirmation. |
+| Free disk space for the installation | The size of the download plus 5 percent |
+| Memory while the model is loaded | About 200 MB. The app unloads the model after 5 minutes without a meaning search or a preparation. |
+| Prepared data | About 28 MB per 100,000 messages, stored with the index of each mailbox |
+| Text compared per message | The subject and the first 2,000 characters of the body. Quoted lines, the signature and the text of attachments are left out. |
+| Text compared per query or message | 512 tokens, which is roughly 3,500 characters |
+| Results found by meaning | 1,000 per search at most. Messages too far from the query are dropped. |
+| Mailboxes prepared at the same time | 1, after the indexing jobs |
+
+The model ignores word order and negation, and it can miss a paraphrase that shares no concept
+with the query. Keyword matches always stay in the results of the **Meaning** button.
+
 ## Which limits apply to AI agents?
 
 The MCP server bounds its answers to keep the context of the agent small.
@@ -179,6 +204,8 @@ parameter range.
 | Messages that share a Message-ID share their tags and folders. | No workaround exists. The Message-ID is what identifies a message. |
 | Tags and folders can be created during the first indexing but applied only once the mailbox is ready. | Wait for the indexing to finish. |
 | A dynamic folder whose query uses `newer_than:` or `older_than:` does not follow the clock. | Click the refresh button of the folder in the sidebar. |
+| Meaning search treats "the payment arrived" and "the payment never arrived" alike. | Search with a keyword that the message contains, or turn **Meaning** off. |
+| The download of the meaning search model fails behind a proxy or a firewall that blocks `huggingface.co` or `*.hf.co`. | Allow these hosts for the computer, then click **Install** again. The download resumes where it stopped. |
 | A version before 0.7.0 does not read the tags and folders of a mailbox that has a dynamic folder. Its MCP server reports them as unavailable, and so does a Claude Desktop extension exported by that version. The app of that version renames the file to `<mailbox id>.json.bak-<date>` in the `annotations` folder and starts with no tags or folders. | Export the Claude Desktop extension again after each update. After going back to an earlier version and then updating again, quit the app and rename the newest `.bak-` file back to `<mailbox id>.json`. |
 
 ## Where do I follow changes?

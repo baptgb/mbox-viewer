@@ -3,7 +3,7 @@ title: Messages similaires
 description: Le volet de lecture liste les messages proches de celui que vous lisez, d'après les mots de son objet, de son corps et de ses pièces jointes.
 section: reading
 order: 5
-updated: 2026-12-02
+updated: 2026-12-03
 published: 2026-12-02
 related:
   - reading/reading-pane
@@ -29,8 +29,9 @@ faq:
   - q: Comment Mbox Viewer décide-t-il que deux messages se ressemblent ?
     a: >-
       Il compare les mots marquants de l'objet, du corps, des noms des pièces jointes et de leur
-      texte avec le reste de la boîte mail. Les messages qui partagent le plus de ces mots arrivent en tête. Aucun
-      modèle et aucune connexion réseau n'interviennent.
+      texte avec le reste de la boîte mail. Les messages qui partagent le plus de ces mots arrivent en tête. Quand le
+      modèle de recherche par le sens est installé, l'application compare aussi le sujet des
+      messages.
   - q: Pourquoi les copies du message manquent-elles dans la liste ?
     a: >-
       La liste écarte le message lui-même, les autres messages de sa conversation et ses copies
@@ -94,6 +95,15 @@ Trois sortes de messages sont écartées des résultats :
 - le message lui-même ;
 - les autres messages de la même conversation, que la section **Conversation** liste par date ;
 - chaque message qui porte le même Message-ID, comme une copie classée sous un autre libellé Gmail.
+
+## Qu'est-ce qui change avec le modèle de recherche par le sens ?
+
+Quand le [modèle de recherche par le sens](/docs/search/meaning-search) est installé et que le
+message affiché est préparé, l'application construit une seconde liste. Elle y réunit les messages
+dont le sujet est le plus proche du message affiché, même s'ils partagent peu de mots avec lui.
+L'application fusionne les deux listes par fusion des rangs réciproques, si bien qu'un message
+placé haut dans les deux listes arrive en tête. Les mêmes messages sont écartés, et le modèle
+tourne sur votre ordinateur. Quand le modèle est absent, la section ne compare que des mots.
 
 ## Pourquoi la section manque-t-elle ?
 

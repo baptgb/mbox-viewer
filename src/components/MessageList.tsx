@@ -15,7 +15,7 @@ import { Highlighted } from "./Highlighted";
 import { TagDots } from "./AnnotationBits";
 import { ContextMenu, type MenuEntry } from "./ContextMenu";
 import { FacetChips, FacetsPanel, FacetsToggle } from "./FacetsPanel";
-import { ChevronDownIcon, CloseIcon, DynamicFolderIcon, FolderIcon, FolderPlusIcon, PaperclipIcon, StarIcon } from "./Icons";
+import { ChevronDownIcon, CloseIcon, DynamicFolderIcon, FolderIcon, FolderPlusIcon, MeaningIcon, PaperclipIcon, StarIcon } from "./Icons";
 import { LabelChips } from "./LabelChips";
 import { MailboxWarnings } from "./MailboxState";
 import { SearchWarnings } from "./SearchBar";
@@ -108,6 +108,12 @@ const Row = memo(function Row({ m, selected, opened, terms, now, locale, start, 
             <span className="row-att-match" title={t("list.attachmentMatchTitle")} data-testid="attachment-match">
               <PaperclipIcon size={11} />
               {t("list.attachmentMatch")}
+            </span>
+          )}
+          {m.semantic_match === true && (
+            <span className="row-att-match row-sem-match" title={t("list.semanticMatchTitle")} data-testid="semantic-match">
+              <MeaningIcon size={11} />
+              {t("list.semanticMatch")}
             </span>
           )}
           <span className="row-subject">

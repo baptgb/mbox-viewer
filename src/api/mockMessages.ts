@@ -66,7 +66,23 @@ export const ERRORS = {
   too_many_archive_mailboxes: "The archives contain more than {max} mailboxes, the most the app opens at once",
 } as const;
 
-export type ErrorCode = keyof typeof ERRORS;
+/**
+ * English templates of the local model errors (local model, meaning search). Kept apart from `ERRORS`,
+ * whose test compares it with fixed sections of docs/messages.md; mockMessages.test.ts checks
+ * these against the rows of docs/messages.md that carry the same codes.
+ */
+export const MODEL_ERRORS = {
+  model_not_installed: "The meaning search model is not installed: install it in Settings",
+  model_install_running: "The meaning search model is already being installed",
+  model_download_failed: "The download of the meaning search model failed: {error}",
+  model_checksum_mismatch: "The downloaded file {file} is not the expected one: nothing was installed",
+  model_not_enough_disk_space: "Not enough disk space to install the meaning search model: {needed} needed, {available} available",
+  model_unreadable: "The meaning search model cannot be read: download it again in Settings",
+} as const;
+
+export type ErrorCode = keyof typeof ERRORS | keyof typeof MODEL_ERRORS;
+
+const ALL_ERRORS: Readonly<Record<ErrorCode, string>> = { ...ERRORS, ...MODEL_ERRORS };
 
 /** English templates per warning code (docs/messages.md, checked by mockMessages.test.ts). */
 export const WARNINGS = {
@@ -89,7 +105,15 @@ export const WARNINGS = {
   prefix_highlight_limited: 'Highlighting of "{term}*" is limited to the most frequent matches',
 } as const;
 
-export type WarningCode = keyof typeof WARNINGS;
+/** English templates of the meaning search warnings (local model), checked like `MODEL_ERRORS`. */
+export const SEMANTIC_WARNINGS = {
+  semantic_index_incomplete: "Meaning search covers {done} of {total} messages for now",
+  semantic_query_empty: "Meaning search needs words to compare: the query was searched by keywords only",
+} as const;
+
+export type WarningCode = keyof typeof WARNINGS | keyof typeof SEMANTIC_WARNINGS;
+
+const ALL_WARNINGS: Readonly<Record<WarningCode, string>> = { ...WARNINGS, ...SEMANTIC_WARNINGS };
 
 /** English templates of the warnings about a mailbox source (`MailboxInfo.warnings`, v0.8). */
 export const SOURCE_WARNINGS = {
@@ -114,11 +138,11 @@ export function plainError(kind: AppError["kind"], detail: string): AppError {
  * bare template, with no kind prefix, like `AppError::Coded` (`mailbox_not_ready` keeps kind `index`).
  */
 export function codedError(kind: AppError["kind"], code: ErrorCode, params: Params = {}, textParams: Params = params): AppError {
-  return { kind, message: fill(ERRORS[code], textParams), code, params: { ...params } };
+  return { kind, message: fill(ALL_ERRORS[code], textParams), code, params: { ...params } };
 }
 
 export function warning(code: WarningCode, params: Params = {}): Warning {
-  return { code, params: { ...params }, message: fill(WARNINGS[code], params) };
+  return { code, params: { ...params }, message: fill(ALL_WARNINGS[code], params) };
 }
 
 export function sourceWarning(code: SourceWarningCode, params: Params = {}): Warning {

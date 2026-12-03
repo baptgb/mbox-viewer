@@ -1,5 +1,5 @@
-// Settings panel: interface language (persisted through the API), the reading preferences and the
-// policy of the local MCP server.
+// Settings panel: interface language (persisted through the API), the reading preferences, the
+// optional local model for meaning search (local model) and the policy of the local MCP server.
 // Opened by the gear button of the top bar or by the native menu (`open-settings` event).
 
 import type { Language } from "../api";
@@ -8,6 +8,7 @@ import { useStore } from "../store";
 import { CloseIcon } from "./Icons";
 import { McpSection } from "./McpSection";
 import { Modal } from "./Modal";
+import { SemanticSection } from "./SemanticSection";
 import "./SettingsDialog.css";
 
 const LANG_NAME: Record<"en" | "fr", MessageKey> = { en: "settings.lang.en", fr: "settings.lang.fr" };
@@ -87,6 +88,8 @@ function SettingsPanel() {
           {t("settings.remoteImagesHint")}
         </p>
       </fieldset>
+
+      <SemanticSection />
 
       <McpSection />
     </Modal>

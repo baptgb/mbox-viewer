@@ -11,6 +11,7 @@ related:
   - getting-started/where-your-data-lives
   - getting-started/install-linux
   - search/statistics-and-filters
+  - search/meaning-search
 faq:
   - q: Does the command line change my mailboxes?
     a: >-
@@ -38,6 +39,11 @@ faq:
     a: >-
       It accepts the same query language as the search bar of the app. Operators such as `from:`,
       `has:attachment`, `after:`, `label:` and `tag:` work, and so do `OR`, the minus sign and quotes.
+  - q: Can the command line search by meaning?
+    a: >-
+      Yes, when the meaning search model is installed in the app. Add `--mode hybrid` or
+      `--mode semantic` to `--search` or `--search-all`. Without the model, the command stops with
+      `model_not_installed` and exit code 1, and it never downloads the model itself.
   - q: How do I use the results in a script?
     a: >-
       Add `--json`. The command then prints one JSON document on standard output, with the same
@@ -156,6 +162,7 @@ so a typo never opens a window.
 | `--limit N` | 1 to 50 | `--similar` | It sets the number of messages printed. The default is 10. |
 | `--offset N` | 0 to 10000 | `--search`, `--search-all` | It skips that many results to show the next page. The default is 0. |
 | `--sort ORDER` | `date_desc`, `date_asc` or `relevance` | `--search`, `--search-all` | It orders the results. The default is `date_desc`. It puts the newest message first. |
+| `--mode MODE` | `keyword`, `semantic` or `hybrid` | `--search`, `--search-all` | It chooses how the query is matched. The default is `keyword`. The other modes need the meaning search model. |
 | `--max-chars N` | 1000 to 20000 | `--message` | It cuts the text of the message at N characters. The default is 20000. |
 | `--max-chars N` | 1000 to 200000 | `--attachment-text` | It cuts the text of the attachment at N characters. The default is 20000. |
 | `--group-by DIM` | `sender`, `domain`, `month`, `label` or `weekday` | `--stats` | It chooses how the messages are counted. It is required. |
@@ -357,6 +364,33 @@ puts the newest first. Each line shows the mailbox the message comes from. Pass 
 `search_all_mailboxes` MCP tool, where each item carries its `mailbox` id. Unlike the MCP tool,
 the command line searches every mailbox of the sidebar, shared with agents or not.
 
+## How do I search by meaning?
+
+```sh
+mbox-viewer --search "All mail" 'from:olivia contract renewal' --mode hybrid
+mbox-viewer --search-all 'facture impayée' --mode semantic --sort relevance
+```
+
+`--mode` works with `--search` and `--search-all`, and it needs the
+[meaning search model](/docs/search/meaning-search) installed in the app. The command line never
+downloads the model and never prepares a mailbox. It loads the installed model, computes the vector
+of the query and reads the data that the app prepared.
+
+| Mode | What the command prints |
+|---|---|
+| `keyword` | The command prints the messages that contain the words of the query. This is the default. |
+| `semantic` | The command prints the messages whose topic is closest to the plain words of the query. `--sort relevance` orders them by closeness. |
+| `hybrid` | The command merges the keyword results and the semantic results, like the **Meaning** button of the app. |
+
+Operators such as `from:` and `after:`, and words with a minus sign, filter the results in every
+mode. With `--json`, an item found only by meaning carries `semantic_match: true`. While a mailbox
+is still being prepared, the command writes the warning `semantic_index_incomplete` to standard
+error. Without the model, `semantic` and `hybrid` stop with this error and exit code 1:
+
+```text
+mbox-viewer: model_not_installed: The meaning search model is not installed: install it in Settings
+```
+
 ## How do I count messages?
 
 ```sh
@@ -379,7 +413,9 @@ mbox-viewer --similar "All mail" 1834217
 
 The command prints the messages closest to message 1834217 and puts the closest first. It leaves
 out the message itself, the other messages of its conversation and every copy with the same
-Message-ID. With `--json`, it prints the result of the `search_similar` MCP tool.
+Message-ID. When the meaning search model is installed and the message is prepared, the command
+also takes the topic of the message into account. With `--json`, it prints the result of the
+`search_similar` MCP tool.
 [Similar messages](/docs/reading/similar-messages) explains how the app compares messages.
 
 ## How do I read the text of an attachment?
@@ -423,7 +459,7 @@ reads mbox or `.eml` files can open the result.
 | Code | Meaning | Example |
 |---|---|---|
 | 0 | The command succeeded, even when a search found nothing. | `--search` with no match, or a reader such as `head` that stops early |
-| 1 | The mailbox, the message, the folder or the attachment was not found, the mailbox cannot be read, or there is nothing to export. | An unknown mailbox, a mailbox that is not `ready`, an unknown message id, an unknown attachment index, an unknown or empty `--folder`, an unreadable tags file, an export query that matches nothing, or an export file that would replace or go into the mail of a mailbox |
+| 1 | The mailbox, the message, the folder or the attachment was not found, the mailbox cannot be read, or there is nothing to export. | An unknown mailbox, a mailbox that is not `ready`, a `--mode` other than `keyword` without the meaning search model, an unknown message id, an unknown attachment index, an unknown or empty `--folder`, an unreadable tags file, an export query that matches nothing, or an export file that would replace or go into the mail of a mailbox |
 | 2 | The command line is wrong, or the export is too large. | An unknown flag, a missing argument, a number out of range, a name that matches several mailboxes, a bad `--out` or `--file-name`, or more than 10,000 messages or 2 GiB to export |
 | 3 | The data folder of the app cannot be read. | An unreadable data folder or a corrupt `mailboxes.json` |
 | 4 | The output cannot be written. | A full disk while standard output goes to a file, or an export file that exists without `--overwrite` |
@@ -448,6 +484,7 @@ These are the main error texts:
 | `mailbox not found: <argument>` | 1 |
 | `mailbox_not_ready: mailbox "<name>" is not ready (<status>)` | 1 |
 | `message not found: <id>` | 1 |
+| `model_not_installed: The meaning search model is not installed: install it in Settings` | 1 |
 | `the tags and folders of mailbox "<name>" cannot be read.` | 1 |
 | `"<argument>" matches several mailboxes:` followed by the candidates | 2 |
 | `unknown command <flag>` or `unknown option <flag>` | 2 |
@@ -455,6 +492,8 @@ These are the main error texts:
 ## What does the command line not do?
 
 - It never indexes or reindexes a file. Open the mailbox in the app for that.
+- It never downloads the meaning search model and never prepares a mailbox for meaning search.
+  Install the model in the app.
 - It never changes tags, virtual folders, settings or the mailbox list.
 - It writes no file, except the one `--export` creates in the folder you name.
 - It reads the data folder of the installed app only, the one described in

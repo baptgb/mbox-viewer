@@ -3,17 +3,19 @@ title: Privacy and offline use
 description: Mbox Viewer works offline and keeps your mail on your computer. See what it stores, what it blocks and what an AI agent can read.
 section: about
 order: 1
-updated: 2026-12-02
+updated: 2026-12-03
 related:
   - mcp/permissions
   - reading/attachments
   - reading/reading-pane
   - about/limits
+  - search/meaning-search
 faq:
   - q: Does Mbox Viewer send my emails anywhere?
     a: >-
-      No. Mbox Viewer makes no network connection of its own. It has no account, no telemetry and
-      no update check, and it reads your `.mbox` files on your computer only.
+      No. Mbox Viewer makes no network connection of its own, except the download of the meaning
+      search model when you start it. It has no account, no telemetry and no update check, and it
+      reads your `.mbox` files on your computer only.
   - q: Does Mbox Viewer modify my mbox file?
     a: >-
       No. The app opens the file read-only. The index, the tags and the virtual folders live in the
@@ -45,6 +47,10 @@ faq:
     a: >-
       Remove the mailbox from the sidebar to delete its index, then delete the data folder and the
       logs folder of the app. Your `.mbox` file stays where it is.
+  - q: What does the download of the meaning search model reveal?
+    a: >-
+      It reveals the IP address of your computer and the names of the two model files to Hugging
+      Face. The request carries no cookie and no account, and nothing about your mail is sent.
   - q: Is my mail encrypted on disk?
     a: >-
       No. Mbox Viewer adds no encryption of its own. The index and the annotations are as protected as
@@ -53,7 +59,8 @@ faq:
 ---
 
 Mbox Viewer keeps your mail on your computer. The app has no account, no telemetry and no update
-check, and it makes no network connection of its own. It reads `.mbox` files read-only and writes
+check. It makes no network connection of its own, except the download of the meaning search model
+when you start it. It reads `.mbox` files read-only and writes
 its index, settings, tags and virtual folders to a data folder in your user account. Remote images
 are blocked and scripts in emails never run. An AI agent can read your mail only after you turn on
 the MCP server and tick a mailbox.
@@ -65,18 +72,25 @@ the MCP server and tick a mailbox.
 | Mailbox list and indexes | `~/Library/Application Support/com.mboxviewer.viewer/` | `%LOCALAPPDATA%\com.mboxviewer.viewer\` |
 | Tags and virtual folders | `annotations/` in the same folder | `annotations\` in the same folder |
 | Settings and the MCP token | `settings.json` in the same folder | `settings.json` in the same folder |
+| Meaning search model, when installed | `models/` in the same folder | `models\` in the same folder |
+| Prepared data for meaning search | `vectors.bin` in the index folder of each mailbox | `vectors.bin` in the index folder of each mailbox |
 | Logs and the MCP audit log | `~/Library/Logs/com.mboxviewer.viewer/` | `%LOCALAPPDATA%\com.mboxviewer.viewer\logs\` |
 | Attachments you open | `mbox-viewer-attachments/` in the system temporary folder | `%TEMP%\mbox-viewer-attachments\` |
 
-The index contains the text of your messages, because search needs it. Treat the data folder with
+The index contains the text of your messages, because search needs it. The `vectors.bin` file
+holds numbers computed from the subject and body of each message, so it gets the same protection
+as the index and is deleted with it. Treat the data folder with
 the same care as the `.mbox` files. On macOS, `settings.json` is readable and writable by your
 account only.
 
 ## Does the app connect to the Internet?
 
-The app makes no connection on its own. Three actions can reach the network, and you start each of
+The app makes no connection on its own. Four actions can reach the network, and you start each of
 them:
 
+- **Install** downloads the [meaning search model](/docs/search/meaning-search). The button sits
+  in the dialog that offers the model at startup and in the **Local model** section of Settings.
+  This is the only connection that the app itself opens.
 - **Show images** loads the remote images of the message you read. **Always show images** in
   Settings loads them for every message.
 - A click on an `http` or `https` link opens it in your default browser.
@@ -84,6 +98,13 @@ them:
 
 A `mailto:` link copies the address instead of opening a mail program. Other kinds of links are
 ignored.
+
+The model download fetches two files with a total of 149 MB from `huggingface.co` over HTTPS. The
+app follows redirects only to the Hugging Face download servers, whose names end in `.hf.co`, and
+it checks each file against a SHA-256 checksum built into it. Hugging Face sees the IP address of
+your computer and the names of the files. The request carries no cookie, no account and nothing
+about your mail. The model then runs on your computer, and neither the MCP server nor the command
+line ever downloads it.
 
 ## How does the app protect me from a malicious email?
 
@@ -133,7 +154,8 @@ you share it, and remove the parts listed in [Report a problem](/docs/troublesho
 1. In the sidebar, right-click each mailbox and choose **Remove from list**. This deletes its index
    and sets its tags and folders aside in `annotations/removed/`.
 2. Quit Mbox Viewer.
-3. Delete the data folder and the logs folder listed above.
+3. Delete the data folder and the logs folder listed above. The data folder also holds the meaning
+   search model, which **Remove the model…** in Settings deletes on its own.
 4. Delete the app itself, or uninstall it on Windows from **Settings › Apps**.
 
 Your `.mbox` files are never touched by these steps. Delete them yourself if you no longer need

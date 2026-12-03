@@ -18,6 +18,9 @@ import {
   type ExportResult,
   type FolderInfo,
   type McpConfigSnippets,
+  type EmbeddingProgress,
+  type ModelStatus,
+  type SearchMode,
   type Settings,
   type IndexingProgress,
   type MailboxInfo,
@@ -39,8 +42,8 @@ export const tauriApi: Api = {
   removeMailbox: (mailboxId) => invoke<void>("remove_mailbox", { mailboxId }),
   reindexMailbox: (mailboxId) => invoke<MailboxInfo>("reindex_mailbox", { mailboxId }),
   cancelIndexing: (mailboxId) => invoke<void>("cancel_indexing", { mailboxId }),
-  search: (mailboxId, query, offset, limit, sort?: SortOrder) =>
-    invoke<SearchResponse>("search", { mailboxId, query, offset, limit, sort: sort ?? null }),
+  search: (mailboxId, query, offset, limit, sort?: SortOrder, mode?: SearchMode) =>
+    invoke<SearchResponse>("search", { mailboxId, query, offset, limit, sort: sort ?? null, mode: mode ?? null }),
   getMessage: (mailboxId, id) => invoke<MessageDetail>("get_message", { mailboxId, id }),
   getRawMessage: (mailboxId, id) => invoke<string>("get_raw_message", { mailboxId, id }),
   saveAttachment: (mailboxId, id, attachmentIndex) =>
@@ -82,6 +85,15 @@ export const tauriApi: Api = {
     listen<{ address: string }>(EVENTS.mailtoRequested, (e) => cb(e.payload.address)),
 
   copyText: (text) => writeText(text),
+
+  getModelStatus: () => invoke<ModelStatus>("get_model_status"),
+  installModel: (fallback) => invoke<ModelStatus>("install_model", { fallback: fallback ?? false }),
+  cancelModelInstall: () => invoke<ModelStatus>("cancel_model_install"),
+  reinstallModel: () => invoke<ModelStatus>("reinstall_model"),
+  uninstallModel: () => invoke<ModelStatus>("uninstall_model"),
+  setModelPrompt: (prompt, snoozedUntil) => invoke<ModelStatus>("set_model_prompt", { prompt, snoozedUntil: snoozedUntil ?? null }),
+  onModelStatus: (cb) => listen<ModelStatus>(EVENTS.modelStatus, (e) => cb(e.payload)),
+  onEmbeddingProgress: (cb) => listen<EmbeddingProgress>(EVENTS.embeddingProgress, (e) => cb(e.payload)),
 
   getAnnotations: (mailboxId) => invoke<AnnotationsView>("get_annotations", { mailboxId }),
   createTag: (mailboxId, name, color) => invoke<AnnotationsView>("create_tag", { mailboxId, name, color }),

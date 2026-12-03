@@ -3,7 +3,7 @@ title: Similar messages
 description: The reading pane of Mbox Viewer lists messages similar to the one you read, found from the words of its subject, body and attachments.
 section: reading
 order: 5
-updated: 2026-12-02
+updated: 2026-12-03
 published: 2026-12-02
 related:
   - reading/reading-pane
@@ -27,8 +27,8 @@ faq:
   - q: How does Mbox Viewer decide that two messages are similar?
     a: >-
       It compares the distinctive words of the subject, the body, the attachment names and the text
-      of the attachments with the rest of the mailbox. Messages that share many of these words come first. No model and no network
-      connection are involved.
+      of the attachments with the rest of the mailbox. Messages that share many of these words come first. When the meaning search
+      model is installed, the app also compares the topic of the messages.
   - q: Why is a copy of the message missing from the list?
     a: >-
       The list leaves out the message itself, the other messages of its conversation and its
@@ -91,6 +91,14 @@ Three kinds of messages are left out of the results:
 - the other messages of the same conversation, which the **Conversation** section lists in date
   order;
 - every message with the same Message-ID, such as a copy filed under another Gmail label.
+
+## What changes with the meaning search model?
+
+When the [meaning search model](/docs/search/meaning-search) is installed and the open message is
+prepared, the app builds a second list. That list holds the messages whose topic is closest to
+the open message, even when they share few words with it. The app merges the two lists by
+reciprocal rank fusion, so a message near the top of both lists comes first. The same messages are
+left out, and the model runs on your computer. Without the model, the section works on words only.
 
 ## Why is the section missing?
 

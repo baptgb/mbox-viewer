@@ -23,7 +23,9 @@ faq:
       version.
   - q: Does Mbox Viewer tell me when an update is available?
     a: >-
-      No. The app has no update check and makes no network connection of its own. Watch the
+      No. The app has no update check. Apart from the images you choose to show, the only
+      connection it opens on its own is the download of the meaning search model when you start
+      it. Watch the
       releases of the GitHub repository if you want GitHub to notify you.
   - q: How do I update Mbox Viewer?
     a: >-
@@ -107,7 +109,9 @@ The changelog gives the details of each line, including the fixes that this tabl
 
 ## How do I know when a new version is out?
 
-Mbox Viewer does not check for updates, because it makes no network connection of its own. To get
+Mbox Viewer does not check for updates. Apart from the images you choose to show, the only
+connection it opens on its own is the download of the meaning search model when you start it. To
+get
 a notification, open the [GitHub repository](https://github.com/baptgb/mbox-viewer), click
 **Watch**, choose **Custom** and tick **Releases**. GitHub then notifies you each time a version is
 published. You can also open the releases page from time to time.

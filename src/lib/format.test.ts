@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatAddress, formatAddressList, formatListDate, formatSize } from "./format";
+import { formatAddress, formatAddressList, formatListDate, formatMegabytes, formatSize } from "./format";
 
 const at = (y: number, m: number, d: number, h = 0, min = 0) => new Date(y, m - 1, d, h, min).getTime() / 1000;
 
@@ -42,5 +42,22 @@ describe("formatAddress", () => {
     expect(formatAddressList([{ name: "A", address: "a@x" }, { name: null, address: "b@x" }], true)).toBe(
       "A <a@x>, b@x",
     );
+  });
+});
+
+describe("formatMegabytes (download size of the local model)", () => {
+  it("rounds to whole decimal megabytes, in the units of the locale", () => {
+    expect(formatMegabytes(148_708_079, "en")).toBe("149 MB");
+    expect(formatMegabytes(148_708_079, "fr")).toBe("149 Mo");
+    expect(formatMegabytes(530_977_691, "en-GB")).toBe("531 MB");
+    expect(formatMegabytes(61_000_000, "en")).toBe("61 MB");
+    expect(formatMegabytes(1_234_000_000, "fr-FR")).toBe("1 234 Mo");
+  });
+
+  it("small, zero and invalid values", () => {
+    expect(formatMegabytes(400_000, "en")).toBe("0 MB");
+    expect(formatMegabytes(0, "en")).toBe("0 MB");
+    expect(formatMegabytes(Number.NaN, "en")).toBe("0 MB");
+    expect(formatMegabytes(-5, "fr")).toBe("0 Mo");
   });
 });

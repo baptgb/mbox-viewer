@@ -7,6 +7,7 @@ afterEach(() => {
   cleanup();
   try {
     window.localStorage.clear();
+    window.sessionStorage.clear();
   } catch {
     // storage unavailable: nothing to clean up
   }

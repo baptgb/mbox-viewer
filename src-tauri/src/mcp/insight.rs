@@ -81,6 +81,42 @@ pub fn sort_of(value: Option<&str>) -> Result<SortOrder, ToolError> {
     }
 }
 
+/// `mode` argument of the search tools (`keyword` when absent).
+pub fn mode_of(value: Option<&str>) -> Result<crate::index::SearchMode, ToolError> {
+    match value {
+        None => Ok(crate::index::SearchMode::Keyword),
+        Some(v) => crate::index::SearchMode::parse(v).ok_or_else(|| {
+            ToolError::invalid(
+                "Parameter 'mode' must be one of keyword, semantic, hybrid. Fix the argument and \
+                 retry.",
+            )
+        }),
+    }
+}
+
+/// Meaning of `query` for a `semantic` or `hybrid` search in the data folder `data_dir` (the
+/// installed model, loaded read-only in this process); `None` for `keyword`.
+pub(crate) fn meaning_of(
+    data_dir: &std::path::Path,
+    query: &crate::query::Query,
+    mode: crate::index::SearchMode,
+) -> Result<Option<crate::model::Meaning>, ToolError> {
+    if mode == crate::index::SearchMode::Keyword {
+        return Ok(None);
+    }
+    let host = crate::model::shared_host(data_dir);
+    match crate::model::query_meaning(&host, query) {
+        Ok(meaning) => Ok(Some(meaning)),
+        Err(e) if e.code() == Some(crate::messages::ErrorCode::ModelNotInstalled) => {
+            Err(ToolError::model_not_installed())
+        }
+        Err(e) if e.code() == Some(crate::messages::ErrorCode::ModelUnreadable) => {
+            Err(ToolError::model_unreadable())
+        }
+        Err(e) => Err(internal("meaning", e)),
+    }
+}
+
 // ------------------------------------------------------------------ get_attachment_text
 
 pub(crate) fn get_attachment_text(
@@ -308,7 +344,17 @@ pub(crate) fn similar_view(
     fit: bool,
 ) -> Result<Value, ToolError> {
     let limit = limit.clamp(1, MAX_SIMILAR_LIMIT);
-    let mut found = match mailbox.index.similar(id, limit) {
+    // With the local model and a vector for the message, the cosine neighbours are fused in.
+    let host = crate::model::shared_host(mailbox.data_dir());
+    let vectors = crate::model::store::store_path(&mailbox.index_dir());
+    let similar = if host.is_installed() && vectors.is_file() {
+        mailbox
+            .index
+            .similar_meaning(id, limit, &vectors, host.catalog().spec.dim)
+    } else {
+        mailbox.index.similar(id, limit)
+    };
+    let mut found = match similar {
         Ok(found) => found,
         Err(AppError::MessageNotFound(_)) => return Err(not_found_message(id)),
         Err(e) => return Err(internal("similar", e)),
@@ -342,6 +388,7 @@ pub(crate) fn search_all_mailboxes(
     let limit = args.clamped("limit", SEARCH_DEFAULT_LIMIT, 1, SEARCH_MAX_LIMIT)?;
     let offset = args.opt_int("offset", 0, SEARCH_MAX_OFFSET)?.unwrap_or(0);
     let sort = sort_of(args.opt_str("sort", 20)?)?;
+    let mode = mode_of(args.opt_str("mode", 20)?)?;
     let metas = shared(settings, registry);
     if metas.is_empty() {
         return Ok(json!({
@@ -355,7 +402,7 @@ pub(crate) fn search_all_mailboxes(
     let (ready, skipped) = open_all(&ctx.dirs.data, &metas);
     let offset = usize::try_from(offset).unwrap_or(0);
     let limit = usize::try_from(limit).unwrap_or(1);
-    search_all_view(&ready, skipped, query, offset, limit, sort, true)
+    search_all_view(&ready, skipped, query, offset, limit, (sort, mode), true)
 }
 
 /// Opens every mailbox of `metas` that is ready; the others are listed as
@@ -397,7 +444,7 @@ pub(crate) fn search_all_view(
     query: &str,
     offset: usize,
     limit: usize,
-    sort: SortOrder,
+    (sort, mode): (SortOrder, crate::index::SearchMode),
     fit: bool,
 ) -> Result<Value, ToolError> {
     let mut queries = Vec::with_capacity(mailboxes.len());
@@ -419,6 +466,16 @@ pub(crate) fn search_all_view(
             query,
         })
         .collect();
+    // The text of meaning is the same in every mailbox (only tag: and folder: differ).
+    let meaning = match (mailboxes.first(), queries.first()) {
+        (Some(first), Some(query)) => meaning_of(first.data_dir(), query, mode)?,
+        _ => None,
+    };
+    let vectors: Vec<std::path::PathBuf> = mailboxes
+        .iter()
+        .map(|m| crate::model::store::store_path(&m.index_dir()))
+        .collect();
+    let vector_stores: Vec<&std::path::Path> = vectors.iter().map(|p| p.as_path()).collect();
     let search = |skip: usize, wanted: usize| {
         let opts = SearchOptions {
             offset: offset.saturating_add(skip),
@@ -426,7 +483,13 @@ pub(crate) fn search_all_view(
             sort,
             with_snippets: true,
         };
-        search_many(&sources, &opts).map_err(|e| internal("search_all", e))
+        match &meaning {
+            Some(crate::model::Meaning::Vector(vector)) => {
+                crate::index::search_many_meaning(&sources, &vector_stores, vector, &opts, mode)
+            }
+            _ => search_many(&sources, &opts),
+        }
+        .map_err(|e| internal("search_all", e))
     };
     let (total, mut found, mut warnings) = if sources.is_empty() {
         (0, Vec::new(), Vec::new())
@@ -445,6 +508,9 @@ pub(crate) fn search_all_view(
     };
     for warning in annotation_warnings {
         crate::query::push_warning(&mut warnings, warning);
+    }
+    if meaning == Some(crate::model::Meaning::Empty) {
+        crate::query::push_warning(&mut warnings, crate::index::semantic::query_empty_warning());
     }
     // Decoration: the page ids of each mailbox, resolved in its own annotations.
     let mut pages: HashMap<String, Vec<u64>> = HashMap::new();

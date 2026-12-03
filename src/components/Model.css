@@ -1,0 +1,84 @@
+/* Local model for meaning search (local model): startup proposal, settings section, search toggle. */
+.model-prompt {
+  width: min(480px, calc(100vw - 32px));
+}
+.model-prompt p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.model-prompt-text {
+  display: grid;
+  gap: 10px;
+  font-size: var(--fs-m);
+  line-height: 1.5;
+  color: var(--text);
+}
+.model-progress {
+  display: grid;
+  gap: 4px;
+}
+.model-bar {
+  width: 100%;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--border);
+  overflow: hidden;
+}
+.model-bar > span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  transition: width 140ms linear;
+}
+.model-progress-text {
+  font-variant-numeric: tabular-nums;
+}
+.model-prompt .dlg-actions,
+.model .dlg-actions {
+  flex-wrap: wrap;
+}
+.model-prompt .btn:focus-visible,
+.model .btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.model-status {
+  margin: 0;
+  font-size: var(--fs-m);
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+/* Meaning toggle of the search bar */
+.semantic-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+  height: 28px;
+  padding: 0 10px 0 8px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--text-2);
+  font-size: var(--fs-s);
+  font-weight: 500;
+  cursor: pointer;
+}
+.semantic-toggle:hover:not(:disabled) {
+  background: var(--hover);
+  color: var(--text);
+}
+.semantic-toggle[aria-pressed="true"] {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.semantic-toggle:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.semantic-toggle:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}

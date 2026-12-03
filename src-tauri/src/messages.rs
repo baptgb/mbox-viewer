@@ -60,10 +60,17 @@ pub enum ErrorCode {
     ArchiveEntryRequired,
     NotEnoughDiskSpace,
     TooManyArchiveMailboxes,
+    /// Local model (feature branch): meaning search without the model.
+    ModelNotInstalled,
+    ModelInstallRunning,
+    ModelDownloadFailed,
+    ModelChecksumMismatch,
+    ModelNotEnoughDiskSpace,
+    ModelUnreadable,
 }
 
 impl ErrorCode {
-    pub const ALL: [ErrorCode; 38] = [
+    pub const ALL: [ErrorCode; 44] = [
         ErrorCode::NameEmpty,
         ErrorCode::NameTooLong,
         ErrorCode::NameControlChars,
@@ -102,6 +109,12 @@ impl ErrorCode {
         ErrorCode::ArchiveEntryRequired,
         ErrorCode::NotEnoughDiskSpace,
         ErrorCode::TooManyArchiveMailboxes,
+        ErrorCode::ModelNotInstalled,
+        ErrorCode::ModelInstallRunning,
+        ErrorCode::ModelDownloadFailed,
+        ErrorCode::ModelChecksumMismatch,
+        ErrorCode::ModelNotEnoughDiskSpace,
+        ErrorCode::ModelUnreadable,
     ];
 
     /// `(code, English template)`: the tables of `docs/messages.md`, sections "Annotations",
@@ -241,6 +254,31 @@ impl ErrorCode {
                 "too_many_archive_mailboxes",
                 "The archives contain more than {max} mailboxes, the most the app opens at once",
             ),
+            ErrorCode::ModelNotInstalled => (
+                "model_not_installed",
+                "The meaning search model is not installed: install it in Settings",
+            ),
+            ErrorCode::ModelInstallRunning => (
+                "model_install_running",
+                "The meaning search model is already being installed",
+            ),
+            ErrorCode::ModelDownloadFailed => (
+                "model_download_failed",
+                "The download of the meaning search model failed: {error}",
+            ),
+            ErrorCode::ModelChecksumMismatch => (
+                "model_checksum_mismatch",
+                "The downloaded file {file} is not the expected one: nothing was installed",
+            ),
+            ErrorCode::ModelNotEnoughDiskSpace => (
+                "model_not_enough_disk_space",
+                "Not enough disk space to install the meaning search model: {needed} needed, \
+                 {available} available",
+            ),
+            ErrorCode::ModelUnreadable => (
+                "model_unreadable",
+                "The meaning search model cannot be read: download it again in Settings",
+            ),
         }
     }
 
@@ -279,7 +317,10 @@ impl ErrorCode {
                 Ok(n) => group_thousands(n),
                 Err(_) => value.to_string(),
             },
-            (ErrorCode::NotEnoughDiskSpace, "needed" | "available") => match value.parse::<u64>() {
+            (
+                ErrorCode::NotEnoughDiskSpace | ErrorCode::ModelNotEnoughDiskSpace,
+                "needed" | "available",
+            ) => match value.parse::<u64>() {
                 Ok(n) => format_bytes(n),
                 Err(_) => value.to_string(),
             },
@@ -311,11 +352,15 @@ pub enum WarningCode {
     PrefixHighlightLimited,
     /// Mailbox warning (`MailboxInfo.warnings`, v0.8): one part of a split Takeout export.
     TakeoutSplitPart,
+    /// Local model (feature branch): vectors missing for part of the mailbox.
+    SemanticIndexIncomplete,
+    /// Local model (feature branch): no free text to compare, searched by keywords only.
+    SemanticQueryEmpty,
     Other,
 }
 
 impl WarningCode {
-    pub const ALL: [WarningCode; 19] = [
+    pub const ALL: [WarningCode; 21] = [
         WarningCode::UnknownTag,
         WarningCode::UnknownFolder,
         WarningCode::UnclosedParen,
@@ -334,6 +379,8 @@ impl WarningCode {
         WarningCode::UnsupportedValue,
         WarningCode::PrefixHighlightLimited,
         WarningCode::TakeoutSplitPart,
+        WarningCode::SemanticIndexIncomplete,
+        WarningCode::SemanticQueryEmpty,
         WarningCode::Other,
     ];
 
@@ -391,6 +438,14 @@ impl WarningCode {
                 "This is part {part} of a Google Takeout export split into several files: open \
                  all the parts together to see every message",
             ),
+            WarningCode::SemanticIndexIncomplete => (
+                "semantic_index_incomplete",
+                "Meaning search covers {done} of {total} messages for now",
+            ),
+            WarningCode::SemanticQueryEmpty => (
+                "semantic_query_empty",
+                "Meaning search needs words to compare: the query was searched by keywords only",
+            ),
             WarningCode::Other => ("other", ""),
         }
     }
@@ -405,9 +460,18 @@ impl WarningCode {
         self.spec().1
     }
 
-    /// English text.
+    /// English text. The counts of `semantic_index_incomplete` are shown with digit grouping
+    /// (params stay plain digits).
     pub fn render(self, params: &Params) -> String {
-        render(self.template(), params, |_, value| value.to_string())
+        render(self.template(), params, |name, value| match (self, name) {
+            (WarningCode::SemanticIndexIncomplete, "done" | "total") => {
+                match value.parse::<u64>() {
+                    Ok(n) => group_thousands(n),
+                    Err(_) => value.to_string(),
+                }
+            }
+            _ => value.to_string(),
+        })
     }
 }
 
@@ -637,6 +701,9 @@ mod tests {
             "needed",
             "available",
             "part",
+            "file",
+            "done",
+            "total",
         ];
         for template in ErrorCode::ALL
             .iter()
@@ -726,6 +793,38 @@ mod tests {
             "This is part 2 of a Google Takeout export split into several files: open all the \
              parts together to see every message"
         );
+    }
+
+    #[test]
+    fn local_model_messages_render_their_params() {
+        assert_eq!(
+            ErrorCode::ModelNotEnoughDiskSpace.render(&params([
+                ("needed", "156143483".to_string()),
+                ("available", "900".to_string())
+            ])),
+            "Not enough disk space to install the meaning search model: 156.1 MB needed, 900 \
+             bytes available"
+        );
+        assert_eq!(
+            ErrorCode::ModelChecksumMismatch
+                .render(&params([("file", "model.safetensors".to_string())])),
+            "The downloaded file model.safetensors is not the expected one: nothing was installed"
+        );
+        assert_eq!(
+            WarningCode::SemanticIndexIncomplete.render(&params([
+                ("done", "12000".to_string()),
+                ("total", "50000".to_string())
+            ])),
+            "Meaning search covers 12 000 of 50 000 messages for now"
+        );
+        for code in [
+            ErrorCode::ModelNotInstalled,
+            ErrorCode::ModelInstallRunning,
+            ErrorCode::ModelDownloadFailed,
+            ErrorCode::ModelUnreadable,
+        ] {
+            assert_eq!(code.kind(), "other");
+        }
     }
 
     #[test]

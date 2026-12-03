@@ -204,6 +204,14 @@
     },
     {
       "@type": "Question",
+      "name": "Can the agent search by meaning instead of keywords?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Yes, when you installed the meaning search model in the app. The agent passes mode set to hybrid or semantic to search_messages or search_all_mailboxes. Without the model, these modes answer model_not_installed, and the server never downloads the model itself."
+      }
+    },
+    {
+      "@type": "Question",
       "name": "Which prompts does the server offer?",
       "acceptedAnswer": {
         "@type": "Answer",
@@ -275,6 +283,7 @@
         <li><a href="../../docs/search/save-a-search-as-a-folder.html">Save a search as a folder</a></li>
         <li><a href="../../docs/search/attachments-content.html">Search inside attachments</a></li>
         <li><a href="../../docs/search/statistics-and-filters.html">Statistics and filters</a></li>
+        <li><a href="../../docs/search/meaning-search.html">Meaning search</a></li>
       </ul>
     </div>
     <div class="doc-nav-section">
@@ -344,7 +353,7 @@
       <h1>Tools reference</h1>
       <nav class="doc-toc" aria-labelledby="toc-title">
         <p class="doc-toc-title" id="toc-title">On this page</p>
-        <ol><li><a href="#which-tools-are-there">Which tools are there?</a></li><li><a href="#which-parameters-does-each-tool-take">Which parameters does each tool take?</a></li><li><a href="#what-does-each-tool-return">What does each tool return?</a></li><li><a href="#what-limits-apply-to-the-answers">What limits apply to the answers?</a></li><li><a href="#what-do-the-flags-mean">What do the flags mean?</a></li><li><a href="#what-do-the-error-codes-mean">What do the error codes mean?</a></li><li><a href="#how-do-the-newer-tools-work">How do the newer tools work?</a></li><li><a href="#what-resources-does-the-server-expose">What resources does the server expose?</a></li><li><a href="#which-prompts-does-the-server-offer">Which prompts does the server offer?</a></li><li><a href="#faq">Frequently asked questions</a></li><li><a href="#related">Related pages</a></li></ol>
+        <ol><li><a href="#which-tools-are-there">Which tools are there?</a></li><li><a href="#which-parameters-does-each-tool-take">Which parameters does each tool take?</a></li><li><a href="#what-does-each-tool-return">What does each tool return?</a></li><li><a href="#what-limits-apply-to-the-answers">What limits apply to the answers?</a></li><li><a href="#what-do-the-flags-mean">What do the flags mean?</a></li><li><a href="#what-do-the-error-codes-mean">What do the error codes mean?</a></li><li><a href="#how-do-the-newer-tools-work">How do the newer tools work?</a></li><li><a href="#how-does-the-mode-parameter-work">How does the mode parameter work?</a></li><li><a href="#what-resources-does-the-server-expose">What resources does the server expose?</a></li><li><a href="#which-prompts-does-the-server-offer">Which prompts does the server offer?</a></li><li><a href="#faq">Frequently asked questions</a></li><li><a href="#related">Related pages</a></li></ol>
       </nav>
       <div class="doc-content">
 <p>The Mbox Viewer MCP server provides 18 tools. Eleven of them read data from the shared mailboxes.
@@ -410,7 +419,7 @@ several resources, described at the end of this page.</p>
 </tr>
 <tr>
 <td><code>search_similar</code></td>
-<td>Finds the messages closest to one message, from the words of its subject, body, attachment names and attachment text.</td>
+<td>Finds the messages closest to one message, from the words of its subject, body, attachment names and attachment text. With the meaning search model installed, it also uses the topic of the message.</td>
 <td>Read</td>
 </tr>
 <tr>
@@ -476,7 +485,7 @@ brought back into it, and the answer reports the value used. Any other value out
 <tr>
 <td><code>search_messages</code></td>
 <td><code>mailbox</code></td>
-<td><code>query</code> (up to 2,000 characters, empty for all messages), <code>limit</code> (1 to 50, default 20, clamped), <code>offset</code> (0 to 10,000), <code>sort</code> (<code>date_desc</code> by default, <code>date_asc</code> or <code>relevance</code>)</td>
+<td><code>query</code> (up to 2,000 characters, empty for all messages), <code>limit</code> (1 to 50, default 20, clamped), <code>offset</code> (0 to 10,000), <code>sort</code> (<code>date_desc</code> by default, <code>date_asc</code> or <code>relevance</code>), <code>mode</code> (<code>keyword</code> by default, <code>semantic</code> or <code>hybrid</code>)</td>
 </tr>
 <tr>
 <td><code>get_message</code></td>
@@ -521,7 +530,7 @@ brought back into it, and the answer reports the value used. Any other value out
 <tr>
 <td><code>search_all_mailboxes</code></td>
 <td>None</td>
-<td><code>query</code> (up to 2,000 characters, empty for all messages), <code>limit</code> (1 to 50, default 20, clamped), <code>offset</code> (0 to 10,000), <code>sort</code> (<code>date_desc</code> by default, <code>date_asc</code> or <code>relevance</code>)</td>
+<td><code>query</code> (up to 2,000 characters, empty for all messages), <code>limit</code> (1 to 50, default 20, clamped), <code>offset</code> (0 to 10,000), <code>sort</code> (<code>date_desc</code> by default, <code>date_asc</code> or <code>relevance</code>), <code>mode</code> (<code>keyword</code> by default, <code>semantic</code> or <code>hybrid</code>)</td>
 </tr>
 <tr>
 <td><code>create_tag</code></td>
@@ -584,7 +593,7 @@ nothing, because the query of that folder decides its messages.</p>
 </tr>
 <tr>
 <td><code>search_messages</code></td>
-<td><code>total</code>, <code>offset</code>, <code>limit</code>, <code>next_offset</code> (null at the end) and <code>items</code> with <code>id</code>, <code>date</code>, <code>from</code>, <code>to</code>, <code>subject</code>, <code>snippet</code>, <code>has_attachment</code>, <code>labels</code>, <code>tags</code>, <code>folders</code> and <code>flags</code>, plus <code>attachment_match: true</code> when only the text of an attachment matched</td>
+<td><code>total</code>, <code>offset</code>, <code>limit</code>, <code>next_offset</code> (null at the end) and <code>items</code> with <code>id</code>, <code>date</code>, <code>from</code>, <code>to</code>, <code>subject</code>, <code>snippet</code>, <code>has_attachment</code>, <code>labels</code>, <code>tags</code>, <code>folders</code> and <code>flags</code>, plus <code>attachment_match: true</code> when only the text of an attachment matched and <code>semantic_match: true</code> when only the meaning of the message matched</td>
 </tr>
 <tr>
 <td><code>get_message</code></td>
@@ -802,6 +811,16 @@ file is gone, and <code>error</code> covers the other cases.</p>
 <td>The message names the parameter and the allowed range.</td>
 </tr>
 <tr>
+<td><code>model_not_installed</code></td>
+<td>A search asked for <code>mode</code> <code>semantic</code> or <code>hybrid</code>, and the meaning search model is not installed.</td>
+<td>Install the model in <strong>Settings › Local model</strong>, or search with <code>mode</code> <code>keyword</code>.</td>
+</tr>
+<tr>
+<td><code>model_unreadable</code></td>
+<td>A search asked for <code>mode</code> <code>semantic</code> or <code>hybrid</code>, and the files of the installed model fail their checks.</td>
+<td>Click <strong>Download again</strong> in <strong>Settings › Local model</strong>, or search with <code>mode</code> <code>keyword</code>.</td>
+</tr>
+<tr>
 <td><code>internal</code></td>
 <td>The server could not complete the call.</td>
 <td>Retry once, then check the server log.</td>
@@ -809,8 +828,8 @@ file is gone, and <code>error</code> covers the other cases.</p>
 </tbody></table>
 </div>
 <h2 id="how-do-the-newer-tools-work">How do the newer tools work?</h2>
-<p>Version 0.6.0 added five tools. They work on the same index as the app and need no model and no
-network connection.</p>
+<p>Version 0.6.0 added five tools. They work on the same index as the app and need no network
+connection.</p>
 <ul>
 <li><code>get_attachment_text</code> extracts the text of a PDF, Word, PowerPoint, Excel, OpenDocument, RTF,
 plain text, CSV, Markdown, HTML or <code>.eml</code> attachment when the agent calls it. It uses the same
@@ -827,8 +846,9 @@ the part of the sender address after the @.
 <a href="../../docs/search/statistics-and-filters.html">Statistics and filters</a> shows the same counts in the app.</li>
 <li><code>search_similar</code> picks the distinctive words of one message, from its subject, its body, the
 names of its attachments and their text, and returns the messages that share the most of them.
-It leaves out the message itself, the other messages of its conversation and every copy with the
-same Message-ID.</li>
+When the meaning search model is installed and the message is prepared, it merges these
+messages with the messages whose topic is closest. It leaves out the message itself, the other
+messages of its conversation and every copy with the same Message-ID.</li>
 <li><code>search_all_mailboxes</code> runs one query over every shared mailbox that is ready and merges the
 results by date (newest first by default) or by relevance. Each item carries the <code>mailbox</code> id to
 pass to <code>get_message</code>. Paging stops at 10,000 results, so <code>next_offset</code> is null beyond.</li>
@@ -848,6 +868,42 @@ file of a mailbox that Mbox Viewer opened, shared or not, even with <code>overwr
 refuses every export when the export directory lies inside a folder of messages that the app
 opened. <code>save_attachment</code> follows the same rule.</li>
 </ul>
+<h2 id="how-does-the-mode-parameter-work">How does the mode parameter work?</h2>
+<p><code>search_messages</code> and <code>search_all_mailboxes</code> accept <code>mode</code>, which chooses how the query is
+matched. The modes other than <code>keyword</code> need the <a href="../../docs/search/meaning-search.html">meaning search model</a>,
+which you install in the app.</p>
+<div class="table-scroll doc-table" tabindex="0" role="region" aria-label="Mode, What the tool returns">
+<table>
+<thead>
+<tr>
+<th>Mode</th>
+<th>What the tool returns</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>keyword</code></td>
+<td>The tool returns the messages that contain the words of the query. This is the default, and it matches the search bar of the app.</td>
+</tr>
+<tr>
+<td><code>semantic</code></td>
+<td>The tool returns the messages whose topic is closest to the plain words of the query. <code>sort</code> <code>relevance</code> orders them by closeness, and the date sorts order them by date.</td>
+</tr>
+<tr>
+<td><code>hybrid</code></td>
+<td>The tool merges the keyword results and the semantic results by reciprocal rank fusion, like the <strong>Meaning</strong> button of the app. Exact keyword matches stay near the top.</td>
+</tr>
+</tbody></table>
+</div>
+<p>Operators such as <code>from:</code>, <code>label:</code> and <code>after:</code>, and words with a minus sign, filter the results
+in every mode. An item found only by meaning carries <code>semantic_match: true</code> and has no snippet.
+The answer carries the warning <code>semantic_index_incomplete</code> while a mailbox is still being
+prepared. It carries <code>semantic_query_empty</code> when the query holds only operators, and the tool then
+searches by keywords.</p>
+<p>The server never downloads the model and never prepares a mailbox. It loads the model that the app
+installed, computes the vector of the query only and reads the data that the app prepared. It
+unloads the model after 5 idle minutes. Without the model, a mode other than <code>keyword</code> answers
+<code>model_not_installed</code>, and the agent can retry with <code>keyword</code>. The audit log records the mode of
+each search.</p>
 <h2 id="what-resources-does-the-server-expose">What resources does the server expose?</h2>
 <p>Some clients read MCP resources in addition to the tools.</p>
 <div class="table-scroll doc-table" tabindex="0" role="region" aria-label="Resource, Content">
@@ -968,6 +1024,10 @@ call, and the audit log records each of them.</p>
         <div class="faq-answer"><p>Yes. <code>get_attachment_text</code> extracts the text of a PDF, Office, OpenDocument, RTF, text or HTML attachment when the agent calls it. It never returns the bytes of the file.</p></div>
       </details>
       <details>
+        <summary>Can the agent search by meaning instead of keywords?</summary>
+        <div class="faq-answer"><p>Yes, when you installed the meaning search model in the app. The agent passes <code>mode</code> set to <code>hybrid</code> or <code>semantic</code> to <code>search_messages</code> or <code>search_all_mailboxes</code>. Without the model, these modes answer <code>model_not_installed</code>, and the server never downloads the model itself.</p></div>
+      </details>
+      <details>
         <summary>Which prompts does the server offer?</summary>
         <div class="faq-answer"><p>It offers <code>summarize_thread</code>, <code>find_messages_about</code> and <code>who_writes_about</code>. A client that supports MCP prompts lists them in its menu, and Claude Code offers them as slash commands.</p></div>
       </details>
@@ -979,6 +1039,7 @@ call, and the audit log records each of them.</p>
         <li><a href="../../docs/mcp/overview.html">What the MCP server does</a><span>Mbox Viewer includes a local MCP server that lets Claude Desktop, Claude Code, Cursor or another AI agent search the mailboxes you choose.</span></li>
         <li><a href="../../docs/mcp/permissions.html">Permissions and the security model</a><span>The MCP server shares only the mailboxes you tick, stays read-only unless you allow changes and writes files only into one folder you choose.</span></li>
         <li><a href="../../docs/mcp/audit-log.html">Audit log</a><span>Mbox Viewer records every MCP request in mcp-audit.jsonl with the tool, mailbox, arguments and result. The log never holds message content.</span></li>
+        <li><a href="../../docs/search/meaning-search.html">Meaning search</a><span>An optional 149 MB model lets Mbox Viewer find messages about a topic without the exact words, in French and English. Learn how to install and remove it.</span></li>
       </ul>
     </section>
     <footer class="doc-meta">

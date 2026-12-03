@@ -1199,3 +1199,94 @@ test.describe("Dynamic folders and export (v0.7)", () => {
     await expect(page.getByTestId("toast").filter({ hasText: "2 messages exported" })).toContainText(`Saved to ${EXPORT_DIR}/2 messages.zip`);
   });
 });
+
+test.describe("Meaning search and local model (feature branch)", () => {
+  const MODEL_DIR = "/Users/emma/Library/Application Support/app.mboxviewer/model";
+
+  async function gotoModel(page: Page, model: "ask" | "installed") {
+    await page.goto(`/?model=${model}`);
+    await expect(page.getByTestId("result-count")).toHaveText(/^45 messages$/);
+  }
+
+  test("startup proposal: size, folder and privacy, then Install shows the progress and the Meaning toggle appears", async ({ page }) => {
+    await gotoModel(page, "ask");
+    const dialog = page.getByTestId("model-prompt");
+    await expect(dialog.getByRole("heading", { name: "Search your mail by meaning?" })).toBeVisible();
+    await expect(dialog).toContainText("To do this, it needs a language model that you download once: 149 MB.");
+    await expect(dialog).toContainText("The model is saved in the app data folder on this computer.");
+    await expect(dialog).toContainText(
+      "Apart from the images you choose to show, this download is the only connection Mbox Viewer makes on its own, and it starts only when you click Install.",
+    );
+    await expect(dialog).toContainText("After the download, Mbox Viewer prepares your mailboxes in the background.");
+    await expect(page.getByTestId("semantic-toggle")).toHaveCount(0);
+
+    await dialog.getByRole("button", { name: "Install" }).click();
+    await expect(dialog.getByRole("progressbar", { name: "Download of the model" })).toBeVisible();
+    await expect(dialog.getByTestId("model-progress-text")).toContainText(/Downloading: \d+ MB of 149 MB\.|Checking the downloaded files\./);
+    await expect(dialog.getByRole("button", { name: "Cancel" })).toBeVisible();
+
+    await expect(dialog).toHaveCount(0);
+    await expect(page.getByTestId("toast").filter({ hasText: "The meaning search model is installed." })).toBeVisible();
+    await expect(page.getByTestId("semantic-toggle")).toBeVisible();
+    await expect(page.getByTestId("semantic-toggle")).toHaveAttribute("aria-pressed", "false");
+  });
+
+  test("Never hides the proposal for good, and Settings shows the choice", async ({ page }) => {
+    await gotoModel(page, "ask");
+    await page.getByTestId("model-prompt").getByRole("button", { name: "Never" }).click();
+    await expect(page.getByTestId("model-prompt")).toHaveCount(0);
+
+    await page.goto("/");
+    await expect(page.getByTestId("result-count")).toHaveText(/^45 messages$/);
+    await expect(page.getByTestId("model-prompt")).toHaveCount(0);
+    await page.getByTestId("settings-button").click();
+    const section = page.getByTestId("model-section");
+    await expect(section.getByTestId("model-status-line")).toHaveText("Not installed. The download is 149 MB.");
+    await expect(section.getByRole("checkbox", { name: "Suggest the installation at startup" })).not.toBeChecked();
+  });
+
+  test("the Meaning toggle runs a meaning search: a French word finds English mail, marked By meaning", async ({ page }) => {
+    await gotoModel(page, "installed");
+    await expect(page.getByTestId("model-prompt")).toHaveCount(0);
+    const toggle = page.getByTestId("semantic-toggle");
+    await expect(toggle).toHaveAttribute("title", "Also find messages about the same topic, in French or English");
+
+    await search(page, "facture");
+    await expect(page.getByTestId("empty-results")).toBeVisible();
+    await toggle.click();
+    await expect(toggle).toHaveAttribute("aria-pressed", "true");
+    await expect(rows(page).first()).toBeVisible();
+    await expect(rows(page).filter({ hasText: "Your invoice #2024-118 is ready" })).toHaveCount(1);
+    await expect(rows(page).first().getByTestId("semantic-match")).toHaveText("By meaning");
+    await expect(page.getByTestId("result-count")).toHaveText(/^\d+ results?$/);
+
+    // kept for the session
+    await page.reload();
+    await expect(page.getByTestId("semantic-toggle")).toHaveAttribute("aria-pressed", "true");
+
+    await page.getByTestId("semantic-toggle").click();
+    await search(page, "facture");
+    await expect(page.getByTestId("empty-results")).toBeVisible();
+  });
+
+  test("removing the model in Settings hides the toggle", async ({ page }) => {
+    await gotoModel(page, "installed");
+    await page.getByTestId("settings-button").click();
+    const section = page.getByTestId("model-section");
+    await expect(section.getByTestId("model-status-line")).toContainText("Installed on");
+    await expect(section.getByTestId("model-folder")).toHaveText(`The model is stored in ${MODEL_DIR}.`);
+    await section.getByRole("button", { name: "Remove the model…" }).click();
+    await section.getByTestId("model-remove-yes").click();
+    await expect(section.getByTestId("model-status-line")).toHaveText("Not installed. The download is 149 MB.");
+    await expect(page.getByTestId("semantic-toggle")).toHaveCount(0);
+  });
+
+  test("French proposal @fr", async ({ page }) => {
+    await page.goto("/?model=ask");
+    const dialog = page.getByTestId("model-prompt");
+    await expect(dialog.getByRole("heading", { name: "Rechercher dans vos messages par le sens ?" })).toBeVisible();
+    await expect(dialog).toContainText("à télécharger une seule fois : 149 Mo.");
+    await dialog.getByRole("button", { name: "Plus tard" }).click();
+    await expect(dialog).toHaveCount(0);
+  });
+});

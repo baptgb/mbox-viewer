@@ -2417,6 +2417,7 @@ mod tests {
             folder_ids: vec!["stale".into()],
             matched_in: Vec::new(),
             attachment_match: false,
+            semantic_match: false,
         }
     }
 

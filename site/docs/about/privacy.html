@@ -38,8 +38,8 @@
   "headline": "Privacy and offline use",
   "description": "Mbox Viewer works offline and keeps your mail on your computer. See what it stores, what it blocks and what an AI agent can read.",
   "inLanguage": "en",
-  "datePublished": "2026-12-02",
-  "dateModified": "2026-12-02",
+  "datePublished": "2026-12-03",
+  "dateModified": "2026-12-03",
   "url": "https://baptgb.github.io/mbox-viewer/docs/about/privacy.html",
   "mainEntityOfPage": "https://baptgb.github.io/mbox-viewer/docs/about/privacy.html",
   "image": "https://baptgb.github.io/mbox-viewer/screenshots/main.png",
@@ -103,7 +103,7 @@
       "name": "Does Mbox Viewer send my emails anywhere?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "No. Mbox Viewer makes no network connection of its own. It has no account, no telemetry and no update check, and it reads your .mbox files on your computer only."
+        "text": "No. Mbox Viewer makes no network connection of its own, except the download of the meaning search model when you start it. It has no account, no telemetry and no update check, and it reads your .mbox files on your computer only."
       }
     },
     {
@@ -160,6 +160,14 @@
       "acceptedAnswer": {
         "@type": "Answer",
         "text": "Remove the mailbox from the sidebar to delete its index, then delete the data folder and the logs folder of the app. Your .mbox file stays where it is."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "What does the download of the meaning search model reveal?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "It reveals the IP address of your computer and the names of the two model files to Hugging Face. The request carries no cookie and no account, and nothing about your mail is sent."
       }
     },
     {
@@ -235,6 +243,7 @@
         <li><a href="../../docs/search/save-a-search-as-a-folder.html">Save a search as a folder</a></li>
         <li><a href="../../docs/search/attachments-content.html">Search inside attachments</a></li>
         <li><a href="../../docs/search/statistics-and-filters.html">Statistics and filters</a></li>
+        <li><a href="../../docs/search/meaning-search.html">Meaning search</a></li>
       </ul>
     </div>
     <div class="doc-nav-section">
@@ -308,7 +317,8 @@
       </nav>
       <div class="doc-content">
 <p>Mbox Viewer keeps your mail on your computer. The app has no account, no telemetry and no update
-check, and it makes no network connection of its own. It reads <code>.mbox</code> files read-only and writes
+check. It makes no network connection of its own, except the download of the meaning search model
+when you start it. It reads <code>.mbox</code> files read-only and writes
 its index, settings, tags and virtual folders to a data folder in your user account. Remote images
 are blocked and scripts in emails never run. An AI agent can read your mail only after you turn on
 the MCP server and tick a mailbox.</p>
@@ -338,6 +348,16 @@ the MCP server and tick a mailbox.</p>
 <td><code>settings.json</code> in the same folder</td>
 </tr>
 <tr>
+<td>Meaning search model, when installed</td>
+<td><code>models/</code> in the same folder</td>
+<td><code>models\</code> in the same folder</td>
+</tr>
+<tr>
+<td>Prepared data for meaning search</td>
+<td><code>vectors.bin</code> in the index folder of each mailbox</td>
+<td><code>vectors.bin</code> in the index folder of each mailbox</td>
+</tr>
+<tr>
 <td>Logs and the MCP audit log</td>
 <td><code>~/Library/Logs/com.mboxviewer.viewer/</code></td>
 <td><code>%LOCALAPPDATA%\com.mboxviewer.viewer\logs\</code></td>
@@ -349,13 +369,18 @@ the MCP server and tick a mailbox.</p>
 </tr>
 </tbody></table>
 </div>
-<p>The index contains the text of your messages, because search needs it. Treat the data folder with
+<p>The index contains the text of your messages, because search needs it. The <code>vectors.bin</code> file
+holds numbers computed from the subject and body of each message, so it gets the same protection
+as the index and is deleted with it. Treat the data folder with
 the same care as the <code>.mbox</code> files. On macOS, <code>settings.json</code> is readable and writable by your
 account only.</p>
 <h2 id="does-the-app-connect-to-the-internet">Does the app connect to the Internet?</h2>
-<p>The app makes no connection on its own. Three actions can reach the network, and you start each of
+<p>The app makes no connection on its own. Four actions can reach the network, and you start each of
 them:</p>
 <ul>
+<li><strong>Install</strong> downloads the <a href="../../docs/search/meaning-search.html">meaning search model</a>. The button sits
+in the dialog that offers the model at startup and in the <strong>Local model</strong> section of Settings.
+This is the only connection that the app itself opens.</li>
 <li><strong>Show images</strong> loads the remote images of the message you read. <strong>Always show images</strong> in
 Settings loads them for every message.</li>
 <li>A click on an <code>http</code> or <code>https</code> link opens it in your default browser.</li>
@@ -363,6 +388,12 @@ Settings loads them for every message.</li>
 </ul>
 <p>A <code>mailto:</code> link copies the address instead of opening a mail program. Other kinds of links are
 ignored.</p>
+<p>The model download fetches two files with a total of 149 MB from <code>huggingface.co</code> over HTTPS. The
+app follows redirects only to the Hugging Face download servers, whose names end in <code>.hf.co</code>, and
+it checks each file against a SHA-256 checksum built into it. Hugging Face sees the IP address of
+your computer and the names of the files. The request carries no cookie, no account and nothing
+about your mail. The model then runs on your computer, and neither the MCP server nor the command
+line ever downloads it.</p>
 <h2 id="how-does-the-app-protect-me-from-a-malicious-email">How does the app protect me from a malicious email?</h2>
 <div class="table-scroll doc-table" tabindex="0" role="region" aria-label="Risk, What Mbox Viewer does">
 <table>
@@ -430,7 +461,8 @@ you share it, and remove the parts listed in <a href="../../docs/troubleshooting
 <li>In the sidebar, right-click each mailbox and choose <strong>Remove from list</strong>. This deletes its index
 and sets its tags and folders aside in <code>annotations/removed/</code>.</li>
 <li>Quit Mbox Viewer.</li>
-<li>Delete the data folder and the logs folder listed above.</li>
+<li>Delete the data folder and the logs folder listed above. The data folder also holds the meaning
+search model, which <strong>Remove the model…</strong> in Settings deletes on its own.</li>
 <li>Delete the app itself, or uninstall it on Windows from <strong>Settings › Apps</strong>.</li>
 </ol>
 <p>Your <code>.mbox</code> files are never touched by these steps. Delete them yourself if you no longer need
@@ -441,7 +473,7 @@ them.</p>
       <div class="faq">
       <details open>
         <summary>Does Mbox Viewer send my emails anywhere?</summary>
-        <div class="faq-answer"><p>No. Mbox Viewer makes no network connection of its own. It has no account, no telemetry and no update check, and it reads your <code>.mbox</code> files on your computer only.</p></div>
+        <div class="faq-answer"><p>No. Mbox Viewer makes no network connection of its own, except the download of the meaning search model when you start it. It has no account, no telemetry and no update check, and it reads your <code>.mbox</code> files on your computer only.</p></div>
       </details>
       <details>
         <summary>Does Mbox Viewer modify my mbox file?</summary>
@@ -472,6 +504,10 @@ them.</p>
         <div class="faq-answer"><p>Remove the mailbox from the sidebar to delete its index, then delete the data folder and the logs folder of the app. Your <code>.mbox</code> file stays where it is.</p></div>
       </details>
       <details>
+        <summary>What does the download of the meaning search model reveal?</summary>
+        <div class="faq-answer"><p>It reveals the IP address of your computer and the names of the two model files to Hugging Face. The request carries no cookie and no account, and nothing about your mail is sent.</p></div>
+      </details>
+      <details>
         <summary>Is my mail encrypted on disk?</summary>
         <div class="faq-answer"><p>No. Mbox Viewer adds no encryption of its own. The index and the annotations are as protected as the rest of your user folder, so use FileVault on macOS or BitLocker on Windows for disk encryption.</p></div>
       </details>
@@ -484,10 +520,11 @@ them.</p>
         <li><a href="../../docs/reading/attachments.html">Open and save attachments</a><span>Open or save the attachments of a message in Mbox Viewer, find messages by file name, and learn which file types the app refuses to open.</span></li>
         <li><a href="../../docs/reading/reading-pane.html">The reading pane</a><span>The reading pane shows the message you select. You can hide it, move between messages with j and k, block remote images and view the original source.</span></li>
         <li><a href="../../docs/about/limits.html">Limits and known issues</a><span>Mbox Viewer 0.8.0 parses the first 64 MiB of a message and reads attachments up to 20 MiB. This page lists every limit and the known issues.</span></li>
+        <li><a href="../../docs/search/meaning-search.html">Meaning search</a><span>An optional 149 MB model lets Mbox Viewer find messages about a topic without the exact words, in French and English. Learn how to install and remove it.</span></li>
       </ul>
     </section>
     <footer class="doc-meta">
-      <p>Last updated: <time datetime="2026-12-02">2 December 2026</time></p>
+      <p>Last updated: <time datetime="2026-12-03">3 December 2026</time></p>
       <p><a href="https://github.com/baptgb/mbox-viewer/blob/main/site-src/docs/en/about/privacy.md">Edit this page on GitHub</a></p>
     </footer>
     </article>

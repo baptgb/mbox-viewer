@@ -5,7 +5,9 @@
 use std::path::PathBuf;
 
 use crate::export::{ExportFormat, MAX_EXPORT_MESSAGES};
-use crate::index::{DEFAULT_STATS_LIMIT, GroupBy, MAX_SIMILAR_LIMIT, MAX_STATS_LIMIT, SortOrder};
+use crate::index::{
+    DEFAULT_STATS_LIMIT, GroupBy, MAX_SIMILAR_LIMIT, MAX_STATS_LIMIT, SearchMode, SortOrder,
+};
 use crate::mcp::export_tool::{Selection, format_of};
 use crate::mcp::insight::{
     ATTACHMENT_DEFAULT_CHARS, ATTACHMENT_MAX_CHARS, ATTACHMENT_MIN_CHARS, SIMILAR_DEFAULT_LIMIT,
@@ -33,6 +35,8 @@ pub enum Command {
         limit: usize,
         offset: usize,
         sort: SortOrder,
+        /// `--mode` (local model, feature branch); `keyword` by default.
+        mode: SearchMode,
     },
     Message {
         mailbox: String,
@@ -84,6 +88,8 @@ pub enum Command {
         limit: usize,
         offset: usize,
         sort: SortOrder,
+        /// `--mode` (local model, feature branch); `keyword` by default.
+        mode: SearchMode,
     },
 }
 
@@ -145,13 +151,14 @@ const COMMANDS: [(&str, Kind); 13] = [
 ];
 
 /// Options taking a value, with the commands they apply to (empty: every data command).
-const VALUE_OPTIONS: [(&str, &[Kind]); 12] = [
+const VALUE_OPTIONS: [(&str, &[Kind]); 13] = [
     (
         "--limit",
         &[Kind::Search, Kind::Stats, Kind::Similar, Kind::SearchAll],
     ),
     ("--offset", &[Kind::Search, Kind::SearchAll]),
     ("--sort", &[Kind::Search, Kind::SearchAll]),
+    ("--mode", &[Kind::Search, Kind::SearchAll]),
     ("--max-chars", &[Kind::Message, Kind::AttachmentText]),
     ("--group-by", &[Kind::Stats]),
     ("--query", &[Kind::Export]),
@@ -557,6 +564,7 @@ fn build_command(
                 limit,
                 offset,
                 sort: sort_option(take("--sort"))?,
+                mode: mode_option(take("--mode"))?,
             }
         }
         Kind::ListMailboxes => {
@@ -574,6 +582,7 @@ fn build_command(
                 limit,
                 offset,
                 sort: sort_option(take("--sort"))?,
+                mode: mode_option(take("--mode"))?,
             }
         }
         Kind::Message | Kind::Thread => {
@@ -621,6 +630,19 @@ fn sort_option(value: Option<&str>) -> Result<SortOrder, UsageError> {
             "--sort accepts date_desc, date_asc or relevance (got {})",
             shown(other)
         ))),
+    }
+}
+
+/// `--mode` value.
+fn mode_option(value: Option<&str>) -> Result<SearchMode, UsageError> {
+    match value {
+        None => Ok(SearchMode::Keyword),
+        Some(v) => SearchMode::parse(v).ok_or_else(|| {
+            usage(format!(
+                "--mode accepts keyword, semantic or hybrid (got {})",
+                shown(v)
+            ))
+        }),
     }
 }
 
@@ -747,6 +769,7 @@ mod tests {
                 limit: SEARCH_DEFAULT_LIMIT,
                 offset: 0,
                 sort: SortOrder::DateDesc,
+                mode: SearchMode::Keyword,
             }
         );
         assert_eq!(
@@ -767,6 +790,7 @@ mod tests {
                 limit: 1000,
                 offset: 20,
                 sort: SortOrder::Relevance,
+                mode: SearchMode::Keyword,
             }
         );
         // No query: every message. A query starting with a single dash is a negation.
@@ -788,6 +812,25 @@ mod tests {
             panic!()
         };
         assert_eq!(sort, SortOrder::DateAsc);
+        for (value, mode) in [
+            ("keyword", SearchMode::Keyword),
+            ("semantic", SearchMode::Semantic),
+            ("hybrid", SearchMode::Hybrid),
+        ] {
+            let Command::Search { mode: got, .. } =
+                command(&["--search", "inbox", "--mode", value, "facture"])
+            else {
+                panic!()
+            };
+            assert_eq!(got, mode);
+        }
+        let Command::SearchAll { mode, .. } = command(&["--search-all", "--mode=hybrid", "x"])
+        else {
+            panic!()
+        };
+        assert_eq!(mode, SearchMode::Hybrid);
+        assert!(err(&["--search", "inbox", "--mode", "fuzzy"]).contains("--mode accepts"));
+        assert!(!err(&["--message", "inbox", "1", "--mode", "hybrid"]).is_empty());
     }
 
     #[test]
@@ -1085,7 +1128,8 @@ mod tests {
                 query: "kayak trip".into(),
                 limit: 5,
                 offset: 0,
-                sort: SortOrder::Relevance
+                sort: SortOrder::Relevance,
+                mode: SearchMode::Keyword,
             }
         );
         let Command::SearchAll { query, limit, .. } = command(&["--search-all"]) else {

@@ -1,0 +1,726 @@
+<!doctype html>
+<html lang="fr" class="no-js">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Recherche par le sens | Mbox Viewer</title>
+<meta name="description" content="Un modèle facultatif de 149 Mo permet à Mbox Viewer de retrouver les messages sur un sujet sans les mots exacts, en français et en anglais.">
+<link rel="canonical" href="https://baptgb.github.io/mbox-viewer/fr/docs/search/meaning-search.html">
+<link rel="alternate" hreflang="en" href="https://baptgb.github.io/mbox-viewer/docs/search/meaning-search.html">
+<link rel="alternate" hreflang="fr" href="https://baptgb.github.io/mbox-viewer/fr/docs/search/meaning-search.html">
+<link rel="alternate" hreflang="x-default" href="https://baptgb.github.io/mbox-viewer/docs/search/meaning-search.html">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Mbox Viewer">
+<meta property="og:title" content="Recherche par le sens">
+<meta property="og:description" content="Un modèle facultatif de 149 Mo permet à Mbox Viewer de retrouver les messages sur un sujet sans les mots exacts, en français et en anglais.">
+<meta property="og:url" content="https://baptgb.github.io/mbox-viewer/fr/docs/search/meaning-search.html">
+<meta property="og:image" content="https://baptgb.github.io/mbox-viewer/screenshots/main.png">
+<meta property="og:image:width" content="2560">
+<meta property="og:image:height" content="1640">
+<meta property="og:image:alt" content="Mbox Viewer affichant une boîte de réception avec un message ouvert">
+<meta property="og:locale" content="fr_FR">
+<meta property="og:locale:alternate" content="en_US">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Recherche par le sens">
+<meta name="twitter:description" content="Un modèle facultatif de 149 Mo permet à Mbox Viewer de retrouver les messages sur un sujet sans les mots exacts, en français et en anglais.">
+<meta name="twitter:image" content="https://baptgb.github.io/mbox-viewer/screenshots/main.png">
+<meta name="twitter:image:alt" content="Mbox Viewer affichant une boîte de réception avec un message ouvert">
+<meta name="theme-color" content="#f4f7fb" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0c1322" media="(prefers-color-scheme: dark)">
+<link rel="icon" type="image/png" href="../../../favicon.png">
+<link rel="apple-touch-icon" href="../../../apple-touch-icon.png">
+<link rel="stylesheet" href="../../../style.css">
+<script>document.documentElement.className = "js";</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "Recherche par le sens",
+  "description": "Un modèle facultatif de 149 Mo permet à Mbox Viewer de retrouver les messages sur un sujet sans les mots exacts, en français et en anglais.",
+  "inLanguage": "fr",
+  "datePublished": "2026-12-03",
+  "dateModified": "2026-12-03",
+  "url": "https://baptgb.github.io/mbox-viewer/fr/docs/search/meaning-search.html",
+  "mainEntityOfPage": "https://baptgb.github.io/mbox-viewer/fr/docs/search/meaning-search.html",
+  "image": "https://baptgb.github.io/mbox-viewer/screenshots/main.png",
+  "author": {
+    "@type": "Organization",
+    "name": "Mbox Viewer",
+    "url": "https://baptgb.github.io/mbox-viewer/"
+  },
+  "publisher": {
+    "@type": "Organization",
+    "name": "Mbox Viewer",
+    "url": "https://baptgb.github.io/mbox-viewer/"
+  },
+  "isPartOf": {
+    "@type": "WebSite",
+    "name": "Mbox Viewer",
+    "url": "https://baptgb.github.io/mbox-viewer/"
+  },
+  "about": {
+    "@type": "SoftwareApplication",
+    "name": "Mbox Viewer",
+    "operatingSystem": "macOS, Windows",
+    "applicationCategory": "UtilitiesApplication"
+  }
+}
+</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  "itemListElement": [
+    {
+      "@type": "ListItem",
+      "position": 1,
+      "name": "Accueil",
+      "item": "https://baptgb.github.io/mbox-viewer/fr/"
+    },
+    {
+      "@type": "ListItem",
+      "position": 2,
+      "name": "Documentation",
+      "item": "https://baptgb.github.io/mbox-viewer/fr/docs/"
+    },
+    {
+      "@type": "ListItem",
+      "position": 3,
+      "name": "Recherche par le sens",
+      "item": "https://baptgb.github.io/mbox-viewer/fr/docs/search/meaning-search.html"
+    }
+  ]
+}
+</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "inLanguage": "fr",
+  "mainEntity": [
+    {
+      "@type": "Question",
+      "name": "Faut-il le modèle pour utiliser Mbox Viewer ?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Non. Toutes les fonctions marchent sans lui, et la recherche par mots-clés reste identique. Le modèle ajoute seulement la recherche par le sens et de meilleurs messages similaires."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Quelle est la taille du téléchargement ?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Le téléchargement fait 149 Mo et comprend deux fichiers. L'application stocke aussi environ 28 Mo de données préparées pour 100 000 messages, dans le dossier d'index de chaque boîte."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "La recherche par le sens envoie-t-elle mon courrier sur Internet ?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Non. Le modèle tourne sur votre ordinateur, et vos messages n'en sortent jamais. En dehors des images que vous choisissez d'afficher, le téléchargement du modèle est la seule connexion que l'application établit d'elle-même, et il n'envoie rien sur votre courrier."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "D'où vient le modèle ?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Il vient de Hugging Face. Le modèle est potion-multilingual-128M de The Minish Lab, publié sous licence MIT, et l'application en télécharge une copie int8 quatre fois plus petite. Elle vérifie chaque fichier avec une somme SHA-256 inscrite dans son code avant d'installer quoi que ce soit."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Puis-je chercher en français et trouver des messages en anglais ?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Oui. Le modèle rapproche les textes français et anglais qui parlent du même sujet, si bien qu'une requête dans une langue trouve des messages dans l'autre. Le modèle couvre une centaine de langues, et l'application est testée en français et en anglais."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Pourquoi un résultat porte-t-il le badge Par le sens ?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Le badge signale un message qui ne contient pas vos mots au sens de la recherche par mots-clés. L'application l'a trouvé parce que son sujet est proche de votre requête."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Les opérateurs comme from ou after marchent-ils encore avec Sens activé ?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Oui. Les opérateurs, les exclusions et les mots placés sous un opérateur filtrent toujours les résultats. Seuls les mots libres de la requête sont comparés par le sens."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Comment supprimer le modèle ?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Ouvrez les Paramètres, allez dans Modèle local et cliquez sur Supprimer le modèle…. L'application efface le modèle et les données préparées de chaque boîte, et le bouton Sens disparaît. La fenêtre du démarrage ne propose plus le modèle."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Pourquoi l'application ne trouve-t-elle pas un message que je sais présent ?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Le modèle compare des sujets et peut manquer une reformulation qui ne partage aucune notion avec votre requête. Désactivez Sens et cherchez un mot que contient le message, ou ajoutez un synonyme."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Comment empêcher la fenêtre du démarrage de revenir ?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Cliquez sur Jamais dans la fenêtre, ou décochez Proposer l'installation au démarrage dans les Paramètres. Plus tard masque la fenêtre pendant 7 jours. Après la suppression du modèle, la fenêtre ne revient plus tant que vous ne recochez pas la case."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Un agent IA peut-il chercher par le sens ?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Oui, dès que le modèle est installé dans l'application. Les outils MCP search_messages et search_all_mailboxes acceptent mode, et le serveur ne télécharge jamais rien lui-même."
+      }
+    }
+  ]
+}
+</script>
+</head>
+<body class="docs">
+<!-- Generated by scripts/build-docs.cjs from site-src/docs/fr/search/meaning-search.md. Edit the source, then run npm run docs:build. -->
+<a class="skip" href="#main">Aller au contenu</a>
+
+<header class="site-header">
+  <div class="wrap">
+    <a class="brand" href="../../../fr/" aria-label="Accueil Mbox Viewer">
+      <img src="../../../favicon.png" width="32" height="32" alt="">
+      <span>Mbox Viewer</span>
+    </a>
+    <nav class="site-nav" aria-label="Navigation principale">
+      <a class="hide-sm" href="../../../fr/#features">Fonctions</a>
+      <a class="hide-sm" href="../../../fr/#agent">Agents IA</a>
+      <a class="hide-sm" href="../../../fr/#install">Installation</a>
+      <a class="hide-sm" href="../../../fr/#faq">FAQ</a>
+      <a class="is-current" href="../../../fr/docs/">Documentation</a>
+      <a href="../../../docs/search/meaning-search.html" hreflang="en" lang="en">English</a>
+      <a href="https://github.com/baptgb/mbox-viewer">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<div class="wrap doc-layout">
+  <button type="button" class="doc-menu-btn" aria-expanded="false" aria-controls="doc-sidebar">
+    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+    <span>Menu de la documentation</span>
+  </button>
+  <nav class="doc-sidebar" id="doc-sidebar" aria-label="Documentation">
+    <p class="doc-nav-home"><a href="../../../fr/docs/">Accueil de la documentation</a></p>
+    <div class="doc-nav-section">
+      <p class="doc-nav-title" id="nav-getting-started">Premiers pas</p>
+      <ul aria-labelledby="nav-getting-started">
+        <li><a href="../../../fr/docs/getting-started/install-macos.html">Installer Mbox Viewer sur macOS</a></li>
+        <li><a href="../../../fr/docs/getting-started/install-windows.html">Installer Mbox Viewer sur Windows</a></li>
+        <li><a href="../../../fr/docs/getting-started/install-linux.html">Installer Mbox Viewer sur Linux</a></li>
+        <li><a href="../../../fr/docs/getting-started/open-your-first-mbox.html">Ouvrir votre premier fichier mbox</a></li>
+        <li><a href="../../../fr/docs/getting-started/choose-your-export-path.html">Choisir votre méthode d'export</a></li>
+        <li><a href="../../../fr/docs/getting-started/export-from-gmail.html">Exporter vos e-mails Gmail avec Google Takeout</a></li>
+        <li><a href="../../../fr/docs/getting-started/export-from-thunderbird.html">Exporter depuis Thunderbird</a></li>
+        <li><a href="../../../fr/docs/getting-started/export-from-apple-mail.html">Exporter depuis Apple Mail</a></li>
+        <li><a href="../../../fr/docs/getting-started/export-from-outlook.html">Exporter depuis Outlook pour Windows et Mac</a></li>
+        <li><a href="../../../fr/docs/getting-started/export-from-outlook-com.html">Exporter depuis Outlook.com</a></li>
+        <li><a href="../../../fr/docs/getting-started/export-from-icloud-mail.html">Exporter depuis Mail iCloud</a></li>
+        <li><a href="../../../fr/docs/getting-started/export-from-proton-mail.html">Exporter depuis Proton Mail</a></li>
+        <li><a href="../../../fr/docs/getting-started/export-from-fastmail.html">Exporter depuis Fastmail</a></li>
+        <li><a href="../../../fr/docs/getting-started/export-from-yahoo-mail.html">Exporter depuis Yahoo Mail</a></li>
+        <li><a href="../../../fr/docs/getting-started/export-from-exchange-or-zimbra.html">Exporter depuis Microsoft 365, Exchange ou Zimbra</a></li>
+        <li><a href="../../../fr/docs/getting-started/open-eml-files-and-folders.html">Ouvrir des fichiers .eml, des dossiers et des Maildir</a></li>
+        <li><a href="../../../fr/docs/getting-started/where-your-data-lives.html">Où sont stockées vos données</a></li>
+      </ul>
+    </div>
+    <div class="doc-nav-section">
+      <p class="doc-nav-title" id="nav-search">Recherche</p>
+      <ul aria-labelledby="nav-search">
+        <li><a href="../../../fr/docs/search/search-basics.html">Les bases de la recherche</a></li>
+        <li><a href="../../../fr/docs/search/operators.html">Référence des opérateurs</a></li>
+        <li><a href="../../../fr/docs/search/dates-sizes-attachments.html">Dates, tailles et pièces jointes</a></li>
+        <li><a href="../../../fr/docs/search/labels.html">Libellés Gmail et libellés système</a></li>
+        <li><a href="../../../fr/docs/search/save-a-search-as-a-folder.html">Enregistrer une recherche dans un dossier</a></li>
+        <li><a href="../../../fr/docs/search/attachments-content.html">Chercher dans les pièces jointes</a></li>
+        <li><a href="../../../fr/docs/search/statistics-and-filters.html">Statistiques et filtres</a></li>
+        <li><a href="../../../fr/docs/search/meaning-search.html" aria-current="page">Recherche par le sens</a></li>
+      </ul>
+    </div>
+    <div class="doc-nav-section">
+      <p class="doc-nav-title" id="nav-sort-and-classify">Trier et classer</p>
+      <ul aria-labelledby="nav-sort-and-classify">
+        <li><a href="../../../fr/docs/sort-and-classify/tags.html">Classer les messages avec des tags</a></li>
+        <li><a href="../../../fr/docs/sort-and-classify/virtual-folders.html">Dossiers virtuels</a></li>
+        <li><a href="../../../fr/docs/sort-and-classify/dynamic-folders.html">Dossiers dynamiques</a></li>
+        <li><a href="../../../fr/docs/sort-and-classify/export-messages.html">Exporter des messages</a></li>
+        <li><a href="../../../fr/docs/sort-and-classify/multiple-selection.html">Sélectionner plusieurs messages et glisser-déposer</a></li>
+        <li><a href="../../../fr/docs/sort-and-classify/keyboard-shortcuts.html">Raccourcis clavier</a></li>
+      </ul>
+    </div>
+    <div class="doc-nav-section">
+      <p class="doc-nav-title" id="nav-reading">Lecture</p>
+      <ul aria-labelledby="nav-reading">
+        <li><a href="../../../fr/docs/reading/reading-pane.html">Le volet de lecture</a></li>
+        <li><a href="../../../fr/docs/reading/attachments.html">Pièces jointes</a></li>
+        <li><a href="../../../fr/docs/reading/threads.html">Conversations et fils de discussion</a></li>
+        <li><a href="../../../fr/docs/reading/addresses-and-links.html">Copier les adresses et ouvrir les liens</a></li>
+        <li><a href="../../../fr/docs/reading/similar-messages.html">Messages similaires</a></li>
+      </ul>
+    </div>
+    <div class="doc-nav-section">
+      <p class="doc-nav-title" id="nav-mcp">Agents IA (MCP)</p>
+      <ul aria-labelledby="nav-mcp">
+        <li><a href="../../../fr/docs/mcp/overview.html">À quoi sert le serveur MCP</a></li>
+        <li><a href="../../../fr/docs/mcp/claude-desktop.html">Configurer Claude Desktop avec Mbox Viewer</a></li>
+        <li><a href="../../../fr/docs/mcp/claude-code.html">Configurer Claude Code</a></li>
+        <li><a href="../../../fr/docs/mcp/other-clients.html">Configurer Cursor et les autres clients</a></li>
+        <li><a href="../../../fr/docs/mcp/permissions.html">Autorisations et modèle de sécurité</a></li>
+        <li><a href="../../../fr/docs/mcp/tools.html">Référence des outils</a></li>
+        <li><a href="../../../fr/docs/mcp/audit-log.html">Journal d'audit</a></li>
+      </ul>
+    </div>
+    <div class="doc-nav-section">
+      <p class="doc-nav-title" id="nav-settings">Paramètres</p>
+      <ul aria-labelledby="nav-settings">
+        <li><a href="../../../fr/docs/settings/language.html">Langue et préférences</a></li>
+        <li><a href="../../../fr/docs/settings/reference.html">Référence des paramètres</a></li>
+      </ul>
+    </div>
+    <div class="doc-nav-section">
+      <p class="doc-nav-title" id="nav-troubleshooting">Dépannage</p>
+      <ul aria-labelledby="nav-troubleshooting">
+        <li><a href="../../../fr/docs/troubleshooting/app-does-not-open.html">L'application ne s'ouvre pas</a></li>
+        <li><a href="../../../fr/docs/troubleshooting/indexing.html">Problèmes d'indexation</a></li>
+        <li><a href="../../../fr/docs/troubleshooting/search-finds-nothing.html">La recherche ne trouve rien</a></li>
+        <li><a href="../../../fr/docs/troubleshooting/mcp.html">Problèmes avec le serveur MCP</a></li>
+        <li><a href="../../../fr/docs/troubleshooting/report-a-problem.html">Signaler un problème</a></li>
+      </ul>
+    </div>
+    <div class="doc-nav-section">
+      <p class="doc-nav-title" id="nav-about">À propos</p>
+      <ul aria-labelledby="nav-about">
+        <li><a href="../../../fr/docs/about/privacy.html">Confidentialité</a></li>
+        <li><a href="../../../fr/docs/about/limits.html">Limites et problèmes connus</a></li>
+        <li><a href="../../../fr/docs/about/changelog.html">Journal des modifications et versions</a></li>
+        <li><a href="../../../fr/docs/about/build-from-source.html">Compiler depuis les sources</a></li>
+        <li><a href="../../../fr/docs/about/command-line.html">Ligne de commande</a></li>
+      </ul>
+    </div>
+  </nav>
+  <main id="main" class="doc-main">
+    <nav class="breadcrumbs" aria-label="Fil d'Ariane"><ol><li><a href="../../../fr/">Accueil</a></li><li><a href="../../../fr/docs/">Documentation</a></li><li><a href="../../../fr/docs/#search">Recherche</a></li><li aria-current="page">Recherche par le sens</li></ol></nav>
+    <article class="doc-article">
+      <h1>Recherche par le sens</h1>
+      <nav class="doc-toc" aria-labelledby="toc-title">
+        <p class="doc-toc-title" id="toc-title">Sur cette page</p>
+        <ol><li><a href="#qu-apporte-la-recherche-par-le-sens">Qu'apporte la recherche par le sens ?</a></li><li><a href="#comment-installer-le-modele">Comment installer le modèle ?</a></li><li><a href="#que-telecharge-l-application-et-depuis-ou">Que télécharge l'application, et depuis où ?</a></li><li><a href="#ou-sont-stockes-le-modele-et-les-donnees-preparees">Où sont stockés le modèle et les données préparées ?</a></li><li><a href="#comment-l-application-prepare-t-elle-une-boite-mail">Comment l'application prépare-t-elle une boîte mail ?</a></li><li><a href="#comment-chercher-par-le-sens">Comment chercher par le sens ?</a></li><li><a href="#comment-le-bouton-sens-classe-t-il-les-resultats">Comment le bouton Sens classe-t-il les résultats ?</a></li><li><a href="#qu-est-ce-qui-change-pour-les-messages-similaires">Qu'est-ce qui change pour les messages similaires ?</a></li><li><a href="#un-agent-ia-ou-la-ligne-de-commande-peuvent-ils-chercher-par-le-sens">Un agent IA ou la ligne de commande peuvent-ils chercher par le sens ?</a></li><li><a href="#comment-supprimer-ou-reinstaller-le-modele">Comment supprimer ou réinstaller le modèle ?</a></li><li><a href="#quelles-sont-les-limites-de-la-recherche-par-le-sens">Quelles sont les limites de la recherche par le sens ?</a></li><li><a href="#que-signifient-les-avertissements-et-les-erreurs">Que signifient les avertissements et les erreurs ?</a></li><li><a href="#faq">Questions fréquentes</a></li><li><a href="#related">Pages liées</a></li></ol>
+      </nav>
+      <div class="doc-content">
+<p>La recherche par le sens retrouve les messages qui parlent d&#39;un sujet, même quand ils ne
+contiennent pas les mots que vous tapez. Une recherche sur <code>vol annulé</code> peut trouver « Votre
+voyage à Lisbonne n&#39;aura pas lieu », et une requête en français comme <code>facture impayée</code> peut
+trouver une relance en anglais au sujet d&#39;une facture non réglée. Elle demande un petit modèle de
+langue, téléchargé une seule fois à votre demande, qui tourne sur votre ordinateur. Dans
+Mbox Viewer 0.8.0, ce modèle est facultatif : l&#39;application fonctionne exactement comme avant
+tant que vous ne l&#39;installez pas.</p>
+<h2 id="qu-apporte-la-recherche-par-le-sens">Qu&#39;apporte la recherche par le sens ?</h2>
+<p>La recherche par mots-clés trouve les messages qui contiennent vos mots. La recherche par le sens
+transforme chaque message et chaque requête en une suite de nombres qui décrit son sujet, puis
+cherche les messages dont le sujet est le plus proche de la requête. Elle ajoute trois choses à
+l&#39;application.</p>
+<ul>
+<li>Le bouton <strong>Sens</strong> de la barre de recherche trouve les messages qui traitent du même sujet que
+votre requête. La requête et les messages peuvent être en français comme en anglais.</li>
+<li>La section <strong>Messages similaires</strong> du volet de lecture trouve les messages qui traitent du même
+sujet que le message affiché, même s&#39;ils emploient d&#39;autres mots.</li>
+<li>Un agent IA et la ligne de commande peuvent demander le même type de recherche avec un réglage
+<code>mode</code>.</li>
+</ul>
+<p>Le modèle est potion-multilingual-128M de The Minish Lab. Il couvre une centaine de langues et est
+publié sous licence MIT. Son vocabulaire vient de BAAI/bge-m3, qui est lui aussi publié sous licence MIT.</p>
+<h2 id="comment-installer-le-modele">Comment installer le modèle ?</h2>
+<p>Mbox Viewer propose le modèle dans une fenêtre au démarrage, dès qu&#39;au moins une boîte mail est
+ouverte. La fenêtre indique la taille du téléchargement et offre trois boutons.</p>
+<div class="table-scroll doc-table" tabindex="0" role="region" aria-label="Bouton, Effet">
+<table>
+<thead>
+<tr>
+<th>Bouton</th>
+<th>Effet</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>Installer</strong></td>
+<td>Le téléchargement démarre, et la fenêtre affiche sa progression. Vous pouvez fermer la fenêtre, et le téléchargement continue en arrière-plan.</td>
+</tr>
+<tr>
+<td><strong>Plus tard</strong></td>
+<td>La fenêtre se ferme et revient dans 7 jours.</td>
+</tr>
+<tr>
+<td><strong>Jamais</strong></td>
+<td>La fenêtre ne revient plus. Vous pouvez toujours installer le modèle depuis les Paramètres.</td>
+</tr>
+</tbody></table>
+</div>
+<p>Vous pouvez aussi l&#39;installer à tout moment depuis les Paramètres.</p>
+<ol>
+<li>Cliquez sur le bouton en forme d&#39;engrenage de la barre du haut pour ouvrir les <strong>Paramètres</strong>.</li>
+<li>Dans la section <strong>Modèle local</strong>, cliquez sur <strong>Installer</strong>.</li>
+<li>Attendez que l&#39;état indique « Installé ». La section affiche la progression du
+téléchargement, et <strong>Annuler</strong> l&#39;arrête.</li>
+</ol>
+<p>Un téléchargement annulé ou interrompu reprend là où il s&#39;était arrêté au prochain clic sur
+<strong>Installer</strong>. Quand le modèle est installé, l&#39;application prépare vos boîtes mail en
+arrière-plan. Les sections suivantes décrivent cette étape.</p>
+<h2 id="que-telecharge-l-application-et-depuis-ou">Que télécharge l&#39;application, et depuis où ?</h2>
+<p>L&#39;application télécharge deux fichiers depuis Hugging Face en HTTPS. Leurs adresses désignent une
+révision fixe, et leurs tailles et leurs sommes SHA-256 sont inscrites dans le code de
+l&#39;application.</p>
+<div class="table-scroll doc-table" tabindex="0" role="region" aria-label="Fichier, Origine, Taille">
+<table>
+<thead>
+<tr>
+<th>Fichier</th>
+<th>Origine</th>
+<th>Taille</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>model.safetensors</code></td>
+<td><code>huggingface.co/soubruno/potion-multilingual-128M-int8</code>, une copie int8 du modèle officiel</td>
+<td>130 Mo</td>
+</tr>
+<tr>
+<td><code>tokenizer.json</code></td>
+<td><code>huggingface.co/minishlab/potion-multilingual-128M</code>, le dépôt officiel</td>
+<td>18,6 Mo</td>
+</tr>
+</tbody></table>
+</div>
+<p>L&#39;application ne suit une redirection que vers <code>huggingface.co</code> et vers les serveurs de
+téléchargement de Hugging Face, dont le nom se termine par <code>.hf.co</code>. Elle s&#39;arrête dès qu&#39;un
+fichier dépasse sa taille prévue. Un fichier dont la taille ou la somme de contrôle diffère de la
+valeur attendue est supprimé, et rien n&#39;est installé. Les fichiers ne contiennent que des données :
+l&#39;application n&#39;exécute jamais rien de ce qu&#39;elle télécharge.</p>
+<p>Si la copie int8 n&#39;est plus disponible, l&#39;application propose de télécharger le modèle d&#39;origine à
+la place. Ce téléchargement pèse 531 Mo. L&#39;application le convertit ensuite sur votre ordinateur en un modèle
+identique de 149 Mo. Elle ne lance ce téléchargement qu&#39;après votre accord sur la nouvelle taille.</p>
+<aside class="doc-callout doc-callout-note" role="note">
+<p><strong>Remarque :</strong> comme pour tout téléchargement, Hugging Face voit l&#39;adresse IP de votre ordinateur et
+le nom des deux fichiers. La requête ne porte ni cookie, ni compte, ni rien qui concerne votre
+courrier.</p>
+</aside>
+<h2 id="ou-sont-stockes-le-modele-et-les-donnees-preparees">Où sont stockés le modèle et les données préparées ?</h2>
+<p>Le modèle va dans le dossier de données de l&#39;application, où se trouvent aussi les index. Les
+données préparées d&#39;une boîte mail vont dans un fichier nommé <code>vectors.bin</code>, que l&#39;application
+range dans le dossier d&#39;index de cette boîte.</p>
+<div class="table-scroll doc-table" tabindex="0" role="region" aria-label="Élément, macOS, Windows, Linux">
+<table>
+<thead>
+<tr>
+<th>Élément</th>
+<th>macOS</th>
+<th>Windows</th>
+<th>Linux</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Modèle (149 Mo)</td>
+<td><code>~/Library/Application Support/com.mboxviewer.viewer/models/</code></td>
+<td><code>%LOCALAPPDATA%\com.mboxviewer.viewer\models\</code></td>
+<td><code>~/.local/share/com.mboxviewer.viewer/models/</code></td>
+</tr>
+<tr>
+<td>Données préparées d&#39;une boîte</td>
+<td><code>indexes/&lt;id de la boîte&gt;/vectors.bin</code> dans le même dossier</td>
+<td><code>indexes\&lt;id de la boîte&gt;\vectors.bin</code> dans le même dossier</td>
+<td><code>indexes/&lt;id de la boîte&gt;/vectors.bin</code> dans le même dossier</td>
+</tr>
+</tbody></table>
+</div>
+<p>Les données préparées occupent environ 28 Mo pour 100 000 messages. Une boîte de 500 000 messages
+demande donc environ 140 Mo. Elles sont supprimées avec l&#39;index quand vous retirez la boîte de la
+liste. Le modèle occupe environ 200 Mo de mémoire pendant que l&#39;application s&#39;en sert, et
+l&#39;application le décharge après 5 minutes sans recherche par le sens ni préparation.</p>
+<p>La page <a href="../../../fr/docs/getting-started/where-your-data-lives.html">Où sont stockées vos données</a> décrit les
+autres fichiers du dossier de données.</p>
+<h2 id="comment-l-application-prepare-t-elle-une-boite-mail">Comment l&#39;application prépare-t-elle une boîte mail ?</h2>
+<p>L&#39;application calcule un vecteur par message. Elle lit l&#39;objet et les 2 000 premiers caractères du
+corps. Elle laisse de côté les lignes citées et tout ce qui suit une ligne de signature. Le texte
+des pièces jointes n&#39;est pas utilisé.</p>
+<ul>
+<li>Une boîte ouverte après l&#39;installation est préparée juste après son indexation.</li>
+<li>Une boîte indexée avant l&#39;installation est préparée en arrière-plan. L&#39;application prépare une
+boîte à la fois, et une recherche par le sens fait passer sa boîte en tête de la file.</li>
+<li>Une préparation interrompue reprend au démarrage suivant.</li>
+<li>Après une réindexation, l&#39;application vérifie chaque message avec son vecteur et ne prépare que
+les messages qui ont changé. Tant que cette vérification n&#39;est pas terminée, la recherche par le
+sens affiche son avertissement de couverture et les résultats viennent des mots-clés.</li>
+</ul>
+<p>La préparation est rapide : dans les tests des développeurs, une boîte de 50 000 messages courts a
+pris environ une seconde sur un Apple M1 Pro. La section <strong>Modèle local</strong> des Paramètres indique
+combien de boîtes sont prêtes et où en est la boîte en cours de préparation. Vous
+pouvez chercher pendant la préparation d&#39;une boîte. Un avertissement sous la barre de recherche
+indique alors combien de messages la recherche par le sens couvre déjà. Il peut par exemple
+afficher « La recherche par le sens couvre 12 000 messages sur 50 000 pour l&#39;instant ».</p>
+<h2 id="comment-chercher-par-le-sens">Comment chercher par le sens ?</h2>
+<ol>
+<li>Sélectionnez une boîte mail et tapez votre requête dans la barre <strong>Rechercher dans les
+messages</strong>.</li>
+<li>Cliquez sur le bouton <strong>Sens</strong> à droite de la barre. Il reste activé jusqu&#39;au clic suivant.</li>
+<li>Parcourez les résultats. Les messages qui contiennent vos mots viennent d&#39;abord, et les messages
+trouvés uniquement par le sens portent le badge <strong>Par le sens</strong>.</li>
+</ol>
+<p>Le bouton <strong>Sens</strong> n&#39;apparaît que si le modèle est installé. Quand vous l&#39;activez, la liste passe
+au tri <strong>Pertinence</strong>, et vous pouvez toujours choisir <strong>Plus récents</strong> ou <strong>Plus anciens</strong>. Le
+bouton garde son état jusqu&#39;à la fermeture de l&#39;application.</p>
+<p>Décrivez le sujet en quelques mots, comme vous le feriez à quelqu&#39;un. La requête marche le mieux
+avec des noms et des verbes qui nomment le sujet, comme <code>renouvellement du contrat</code> ou
+<code>delivery delay</code>. Les opérateurs filtrent toujours les résultats : <code>from:olivia réunion budget</code>
+compare « réunion budget » par le sens et ne garde que les messages d&#39;Olivia.</p>
+<div class="table-scroll doc-table" tabindex="0" role="region" aria-label="Partie de la requête, Avec Sens activé">
+<table>
+<thead>
+<tr>
+<th>Partie de la requête</th>
+<th>Avec <strong>Sens</strong> activé</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Mots libres et expressions entre guillemets</td>
+<td>Ils sont comparés par le sens et correspondent aussi comme mots-clés.</td>
+</tr>
+<tr>
+<td><code>from:</code>, <code>label:</code>, <code>after:</code>, <code>has:attachment</code>, <code>tag:</code> et les autres opérateurs</td>
+<td>Ils filtrent les résultats comme d&#39;habitude.</td>
+</tr>
+<tr>
+<td>Un mot précédé d&#39;un signe moins, comme <code>-newsletter</code></td>
+<td>Il exclut les messages qui le contiennent.</td>
+</tr>
+<tr>
+<td>Une requête faite seulement d&#39;opérateurs</td>
+<td>Elle est lancée comme une recherche par mots-clés, et un avertissement le signale.</td>
+</tr>
+</tbody></table>
+</div>
+<h2 id="comment-le-bouton-sens-classe-t-il-les-resultats">Comment le bouton Sens classe-t-il les résultats ?</h2>
+<p>Avec <strong>Sens</strong> activé, l&#39;application lance deux recherches et fusionne leurs résultats.</p>
+<ol>
+<li>La recherche par mots-clés de la requête complète classe les messages qui contiennent vos mots.</li>
+<li>La recherche par le sens classe les messages qui passent les filtres de la requête selon la
+proximité de leur sujet avec les mots libres de la requête. Elle garde les 1 000 messages les
+plus proches et écarte ceux qui sont trop éloignés de la requête.</li>
+<li>L&#39;application fusionne les deux listes par fusion des rangs réciproques. Chaque message reçoit
+la somme de 1 / (60 + son rang) sur les listes qui le contiennent, et la somme la plus haute
+passe en tête. À égalité, le message le plus récent passe devant.</li>
+</ol>
+<p>Un message bien classé dans les deux listes arrive en tête. Les correspondances exactes par
+mots-clés restent donc en haut de la liste, et les messages trouvés uniquement par le sens les
+suivent. Le total affiché en tête de liste compte les messages des deux listes.</p>
+<p>La fusion utilise les 1 000 meilleures correspondances par mots-clés. Quand une requête en trouve
+davantage, les autres suivent la liste fusionnée par pertinence, et toutes les correspondances
+exactes restent donc dans les résultats. Un tri par date les range toutes par date.</p>
+<h2 id="qu-est-ce-qui-change-pour-les-messages-similaires">Qu&#39;est-ce qui change pour les messages similaires ?</h2>
+<p>Quand le modèle est installé et que le message affiché est préparé, la section <strong>Messages
+similaires</strong> fusionne deux listes de la même façon. Une liste réunit les messages qui partagent le
+plus de mots distinctifs avec le message affiché. L&#39;autre réunit les messages dont le sujet est le
+plus proche du sien. La section écarte toujours le message lui-même, sa conversation et ses copies
+qui portent le même Message-ID. Quand le modèle est absent, la section ne compare que des mots. La page
+<a href="../../../fr/docs/reading/similar-messages.html">Messages similaires</a> décrit cette méthode.</p>
+<h2 id="un-agent-ia-ou-la-ligne-de-commande-peuvent-ils-chercher-par-le-sens">Un agent IA ou la ligne de commande peuvent-ils chercher par le sens ?</h2>
+<p>Oui. Tous deux utilisent le modèle installé dans l&#39;application, et aucun des deux ne télécharge
+quoi que ce soit.</p>
+<div class="table-scroll doc-table" tabindex="0" role="region" aria-label="Outil, Réglage, Valeurs">
+<table>
+<thead>
+<tr>
+<th>Outil</th>
+<th>Réglage</th>
+<th>Valeurs</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Outils MCP <code>search_messages</code> et <code>search_all_mailboxes</code></td>
+<td><code>mode</code></td>
+<td><code>keyword</code> (par défaut), <code>semantic</code> ou <code>hybrid</code></td>
+</tr>
+<tr>
+<td>Ligne de commande <code>--search</code> et <code>--search-all</code></td>
+<td><code>--mode</code></td>
+<td><code>keyword</code> (par défaut), <code>semantic</code> ou <code>hybrid</code></td>
+</tr>
+</tbody></table>
+</div>
+<p>Le mode <code>hybrid</code> fonctionne comme le bouton <strong>Sens</strong>. Le mode <code>semantic</code> ne renvoie que les
+messages trouvés par le sens, et il les classe par proximité ou par date. Sans le modèle, <code>semantic</code> et
+<code>hybrid</code> échouent avec le code <code>model_not_installed</code>. Les pages
+<a href="../../../fr/docs/mcp/tools.html">Référence des outils</a> et <a href="../../../fr/docs/about/command-line.html">Ligne de commande</a> donnent
+les détails.</p>
+<h2 id="comment-supprimer-ou-reinstaller-le-modele">Comment supprimer ou réinstaller le modèle ?</h2>
+<ol>
+<li>Ouvrez les <strong>Paramètres</strong> et allez dans la section <strong>Modèle local</strong>.</li>
+<li>Cliquez sur <strong>Supprimer le modèle…</strong> et confirmez.</li>
+</ol>
+<p>L&#39;application arrête les préparations, supprime le dossier <code>models</code> et supprime le fichier
+<code>vectors.bin</code> de chaque boîte. Le bouton <strong>Sens</strong> disparaît, et la recherche ne porte plus que sur
+les mots-clés. Vos boîtes mail, vos index, vos tags et vos dossiers restent tels quels.</p>
+<p><strong>Télécharger de nouveau</strong> remplace les fichiers du modèle par une copie neuve et garde les données
+préparées. Servez-vous-en quand l&#39;état indique que le modèle est illisible.</p>
+<h2 id="quelles-sont-les-limites-de-la-recherche-par-le-sens">Quelles sont les limites de la recherche par le sens ?</h2>
+<p>Le modèle est petit et rapide, et il compare le sujet général de textes courts. Les limites
+suivantes découlent de ce choix.</p>
+<ul>
+<li>Il ignore l&#39;ordre des mots et la négation : « le paiement est arrivé » et « le paiement n&#39;est
+jamais arrivé » se ressemblent pour lui.</li>
+<li>Il peut manquer une reformulation qui ne partage aucune notion avec votre requête. Dans les
+tests des développeurs, il a classé le message attendu en tête pour 10 requêtes sur 12.</li>
+<li>Il lit l&#39;objet et les 2 000 premiers caractères du corps. Le texte des pièces jointes et la fin
+des longs messages ne sont pas comparés.</li>
+<li>Les noms propres rares, les numéros de référence et les codes portent peu de sens. Cherchez-les
+comme mots-clés.</li>
+<li>Un mot seul donne peu de matière au modèle. Décrivez plutôt le sujet en quelques mots.</li>
+</ul>
+<p>La recherche par mots-clés garde toutes les correspondances exactes dans les résultats, ce qui
+couvre la plupart de ces cas. Le badge <strong>Par le sens</strong> vous indique quels résultats viennent
+uniquement du modèle.</p>
+<h2 id="que-signifient-les-avertissements-et-les-erreurs">Que signifient les avertissements et les erreurs ?</h2>
+<div class="table-scroll doc-table" tabindex="0" role="region" aria-label="Message, Ce qui s'est passé, Que faire">
+<table>
+<thead>
+<tr>
+<th>Message</th>
+<th>Ce qui s&#39;est passé</th>
+<th>Que faire</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>La recherche par le sens couvre 12 000 messages sur 50 000 pour l&#39;instant</td>
+<td>La boîte est encore en préparation.</td>
+<td>Attendez la fin de la préparation. Les correspondances par mots-clés sont complètes.</td>
+</tr>
+<tr>
+<td>La recherche par le sens a besoin de mots à comparer</td>
+<td>La requête ne contient que des opérateurs.</td>
+<td>Ajoutez quelques mots qui décrivent le sujet.</td>
+</tr>
+<tr>
+<td>Le modèle de recherche par le sens n&#39;est pas installé</td>
+<td>Un agent ou la ligne de commande a demandé une recherche par le sens.</td>
+<td>Installez le modèle dans les Paramètres, ou cherchez par mots-clés.</td>
+</tr>
+<tr>
+<td>Le téléchargement du modèle de recherche par le sens a échoué</td>
+<td>Le réseau ou le serveur a interrompu le téléchargement.</td>
+<td>Vérifiez la connexion et cliquez de nouveau sur <strong>Installer</strong>. Le téléchargement reprend.</td>
+</tr>
+<tr>
+<td>Le fichier téléchargé … n&#39;est pas celui attendu, donc rien n&#39;a été installé</td>
+<td>Un fichier ne correspond pas à sa somme de contrôle.</td>
+<td>Cliquez de nouveau sur <strong>Installer</strong>. Si l&#39;erreur revient, signalez-la.</td>
+</tr>
+<tr>
+<td>Il n&#39;y a pas assez d&#39;espace disque pour installer le modèle de recherche par le sens</td>
+<td>Le disque du dossier de données a moins d&#39;espace libre que le téléchargement n&#39;en demande.</td>
+<td>Libérez de l&#39;espace et cliquez de nouveau sur <strong>Installer</strong>.</td>
+</tr>
+<tr>
+<td>Le modèle de recherche par le sens est illisible</td>
+<td>Un fichier du modèle manque ou est abîmé.</td>
+<td>Cliquez sur <strong>Télécharger de nouveau</strong> dans les Paramètres.</td>
+</tr>
+</tbody></table>
+</div>
+      </div>
+    <section class="doc-faq" aria-labelledby="faq">
+      <h2 id="faq">Questions fréquentes</h2>
+      <div class="faq">
+      <details open>
+        <summary>Faut-il le modèle pour utiliser Mbox Viewer ?</summary>
+        <div class="faq-answer"><p>Non. Toutes les fonctions marchent sans lui, et la recherche par mots-clés reste identique. Le modèle ajoute seulement la recherche par le sens et de meilleurs messages similaires.</p></div>
+      </details>
+      <details>
+        <summary>Quelle est la taille du téléchargement ?</summary>
+        <div class="faq-answer"><p>Le téléchargement fait 149 Mo et comprend deux fichiers. L&#39;application stocke aussi environ 28 Mo de données préparées pour 100 000 messages, dans le dossier d&#39;index de chaque boîte.</p></div>
+      </details>
+      <details>
+        <summary>La recherche par le sens envoie-t-elle mon courrier sur Internet ?</summary>
+        <div class="faq-answer"><p>Non. Le modèle tourne sur votre ordinateur, et vos messages n&#39;en sortent jamais. En dehors des images que vous choisissez d&#39;afficher, le téléchargement du modèle est la seule connexion que l&#39;application établit d&#39;elle-même, et il n&#39;envoie rien sur votre courrier.</p></div>
+      </details>
+      <details>
+        <summary>D'où vient le modèle ?</summary>
+        <div class="faq-answer"><p>Il vient de Hugging Face. Le modèle est potion-multilingual-128M de The Minish Lab, publié sous licence MIT, et l&#39;application en télécharge une copie int8 quatre fois plus petite. Elle vérifie chaque fichier avec une somme SHA-256 inscrite dans son code avant d&#39;installer quoi que ce soit.</p></div>
+      </details>
+      <details>
+        <summary>Puis-je chercher en français et trouver des messages en anglais ?</summary>
+        <div class="faq-answer"><p>Oui. Le modèle rapproche les textes français et anglais qui parlent du même sujet, si bien qu&#39;une requête dans une langue trouve des messages dans l&#39;autre. Le modèle couvre une centaine de langues, et l&#39;application est testée en français et en anglais.</p></div>
+      </details>
+      <details>
+        <summary>Pourquoi un résultat porte-t-il le badge Par le sens ?</summary>
+        <div class="faq-answer"><p>Le badge signale un message qui ne contient pas vos mots au sens de la recherche par mots-clés. L&#39;application l&#39;a trouvé parce que son sujet est proche de votre requête.</p></div>
+      </details>
+      <details>
+        <summary>Les opérateurs comme from ou after marchent-ils encore avec Sens activé ?</summary>
+        <div class="faq-answer"><p>Oui. Les opérateurs, les exclusions et les mots placés sous un opérateur filtrent toujours les résultats. Seuls les mots libres de la requête sont comparés par le sens.</p></div>
+      </details>
+      <details>
+        <summary>Comment supprimer le modèle ?</summary>
+        <div class="faq-answer"><p>Ouvrez les <strong>Paramètres</strong>, allez dans <strong>Modèle local</strong> et cliquez sur <strong>Supprimer le modèle…</strong>. L&#39;application efface le modèle et les données préparées de chaque boîte, et le bouton <strong>Sens</strong> disparaît. La fenêtre du démarrage ne propose plus le modèle.</p></div>
+      </details>
+      <details>
+        <summary>Pourquoi l'application ne trouve-t-elle pas un message que je sais présent ?</summary>
+        <div class="faq-answer"><p>Le modèle compare des sujets et peut manquer une reformulation qui ne partage aucune notion avec votre requête. Désactivez <strong>Sens</strong> et cherchez un mot que contient le message, ou ajoutez un synonyme.</p></div>
+      </details>
+      <details>
+        <summary>Comment empêcher la fenêtre du démarrage de revenir ?</summary>
+        <div class="faq-answer"><p>Cliquez sur <strong>Jamais</strong> dans la fenêtre, ou décochez <strong>Proposer l&#39;installation au démarrage</strong> dans les Paramètres. <strong>Plus tard</strong> masque la fenêtre pendant 7 jours. Après la suppression du modèle, la fenêtre ne revient plus tant que vous ne recochez pas la case.</p></div>
+      </details>
+      <details>
+        <summary>Un agent IA peut-il chercher par le sens ?</summary>
+        <div class="faq-answer"><p>Oui, dès que le modèle est installé dans l&#39;application. Les outils MCP <code>search_messages</code> et <code>search_all_mailboxes</code> acceptent <code>mode</code>, et le serveur ne télécharge jamais rien lui-même.</p></div>
+      </details>
+      </div>
+    </section>
+    <section class="doc-related" aria-labelledby="related">
+      <h2 id="related">Pages liées</h2>
+      <ul>
+        <li><a href="../../../fr/docs/search/search-basics.html">Les bases de la recherche</a><span>Tapez des mots dans la barre de recherche pour retrouver un message dans un fichier mbox. Chaque mot doit figurer, et les accents et majuscules sont ignorés.</span></li>
+        <li><a href="../../../fr/docs/reading/similar-messages.html">Messages similaires</a><span>Le volet de lecture liste les messages proches de celui que vous lisez, d'après les mots de son objet, de son corps et de ses pièces jointes.</span></li>
+        <li><a href="../../../fr/docs/about/privacy.html">Confidentialité</a><span>Mbox Viewer fonctionne hors ligne et garde votre courrier sur votre ordinateur. Voyez ce qu'il stocke, ce qu'il bloque et ce qu'un agent IA peut lire.</span></li>
+        <li><a href="../../../fr/docs/settings/reference.html">Référence des paramètres</a><span>Cette page liste toutes les options de la fenêtre Paramètres avec leur valeur par défaut, les champs de settings.json et leur emplacement.</span></li>
+        <li><a href="../../../fr/docs/mcp/tools.html">Référence des outils</a><span>Le serveur MCP de Mbox Viewer propose 18 outils, 3 prompts et des ressources. Cette page donne leurs paramètres, leurs limites et leurs codes d'erreur.</span></li>
+        <li><a href="../../../fr/docs/about/command-line.html">Ligne de commande</a><span>Cherchez, comptez et exportez les messages des boîtes mail indexées par Mbox Viewer depuis un terminal. Cette page décrit chaque option.</span></li>
+      </ul>
+    </section>
+    <footer class="doc-meta">
+      <p>Dernière mise à jour : <time datetime="2026-12-03">3 décembre 2026</time></p>
+      <p><a href="https://github.com/baptgb/mbox-viewer/blob/main/site-src/docs/fr/search/meaning-search.md">Modifier cette page sur GitHub</a></p>
+    </footer>
+    </article>
+  </main>
+</div>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <ul>
+      <li><a href="https://github.com/baptgb/mbox-viewer">GitHub</a></li>
+      <li><a href="https://github.com/baptgb/mbox-viewer/releases">Versions</a></li>
+      <li><a href="https://github.com/baptgb/mbox-viewer/blob/main/CHANGELOG.md">Journal des modifications</a></li>
+      <li><a href="https://github.com/baptgb/mbox-viewer/blob/main/LICENSE">Licence MIT</a></li>
+      <li><a href="../../../docs/search/meaning-search.html" hreflang="en" lang="en">English version</a></li>
+    </ul>
+    <p>Mbox Viewer <span data-version>0.8.0</span> est gratuit et open source.</p>
+  </div>
+</footer>
+<script src="../../../docs/docs.js" defer></script>
+</body>
+</html>

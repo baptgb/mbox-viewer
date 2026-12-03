@@ -75,6 +75,8 @@ pub enum CliError {
     /// The export file cannot be written (it exists, or a write failed).
     Output(String),
     DataDir(String),
+    /// Meaning search without a usable model (local model, feature branch).
+    Model(ErrorCode),
 }
 
 impl CliError {
@@ -87,6 +89,7 @@ impl CliError {
             | CliError::Unreadable(_)
             | CliError::AnnotationsUnreadable(_)
             | CliError::AttachmentNotFound(_)
+            | CliError::Model(_)
             | CliError::Refused(_) => EXIT_NOT_FOUND,
             CliError::Output(_) => EXIT_OUTPUT,
             CliError::DataDir(_) => EXIT_DATA_DIR,
@@ -120,6 +123,11 @@ impl CliError {
                     ErrorCode::MailboxNotReady.render(&params)
                 )
             }
+            CliError::Model(code) => format!(
+                "{}: {}",
+                code.as_str(),
+                code.render(&crate::messages::Params::new())
+            ),
             CliError::MessageNotFound(id) => format!(
                 "{}\nRun \"{PROGRAM} --search\" for the message ids of the mailbox.",
                 AppError::MessageNotFound(*id)
@@ -264,10 +272,11 @@ pub fn execute(invocation: &Invocation) -> Result<render::Rendered, CliError> {
             limit,
             offset,
             sort,
+            mode,
         } => {
             let (ctx, registry) = load(invocation)?;
             let mailbox = open(&ctx, &registry, mailbox)?;
-            let value = tools::search_view(&mailbox, query, *offset, *limit, *sort, false)
+            let value = tools::search_view(&mailbox, query, *offset, *limit, *sort, *mode, false)
                 .map_err(|e| from_tool(&ctx, &mailbox, e, None))?;
             (value, render::search)
         }
@@ -342,18 +351,28 @@ pub fn execute(invocation: &Invocation) -> Result<render::Rendered, CliError> {
             limit,
             offset,
             sort,
+            mode,
         } => {
             let (ctx, registry) = load(invocation)?;
             let metas: Vec<&MailboxMeta> = registry.entries().iter().collect();
             let (ready, skipped) = insight::open_all(&ctx.dirs.data, &metas);
-            let value =
-                insight::search_all_view(&ready, skipped, query, *offset, *limit, *sort, false)
-                    .map_err(|_| {
-                        CliError::Refused(
+            let value = insight::search_all_view(
+                &ready,
+                skipped,
+                query,
+                *offset,
+                *limit,
+                (*sort, *mode),
+                false,
+            )
+            .map_err(|e| {
+                model_error(&e).unwrap_or_else(|| {
+                    CliError::Refused(
                         "the indexes of the mailboxes cannot be read right now. Retry in a moment."
                             .to_string(),
                     )
-                    })?;
+                })
+            })?;
             (value, render::search_all)
         }
         Command::Export {
@@ -485,7 +504,20 @@ fn current_status(ctx: &Ctx, meta: &MailboxMeta) -> &'static str {
     }
 }
 
+/// Error of a meaning search without a usable model (`model_not_installed` or
+/// `model_unreadable`, exit code 1); `None` for any other error.
+fn model_error(error: &ToolError) -> Option<CliError> {
+    match error.code {
+        Code::ModelNotInstalled => Some(CliError::Model(ErrorCode::ModelNotInstalled)),
+        Code::ModelUnreadable => Some(CliError::Model(ErrorCode::ModelUnreadable)),
+        _ => None,
+    }
+}
+
 fn from_tool(ctx: &Ctx, mailbox: &ReadyMailbox, error: ToolError, id: Option<u64>) -> CliError {
+    if let Some(e) = model_error(&error) {
+        return e;
+    }
     match (error.code, id) {
         (Code::NotFound, Some(id)) => CliError::MessageNotFound(id),
         (Code::MailboxNotReady, _) => CliError::MailboxNotReady {
@@ -630,8 +662,10 @@ pub fn help_text() -> String {
 
 Usage:
   {PROGRAM} --list-mailboxes [--json]
-  {PROGRAM} --search <mailbox> [<query>] [--limit N] [--offset N] [--sort ORDER] [--json]
-  {PROGRAM} --search-all [<query>] [--limit N] [--offset N] [--sort ORDER] [--json]
+  {PROGRAM} --search <mailbox> [<query>] [--limit N] [--offset N] [--sort ORDER]
+            [--mode MODE] [--json]
+  {PROGRAM} --search-all [<query>] [--limit N] [--offset N] [--sort ORDER] [--mode MODE]
+            [--json]
   {PROGRAM} --message <mailbox> <id> [--max-chars N] [--json]
   {PROGRAM} --thread <mailbox> <id> [--json]
   {PROGRAM} --attachment-text <mailbox> <id> <index> [--max-chars N] [--json]
@@ -660,6 +694,9 @@ Options:
                    {default_similar}), 1 to {max_stats} for --stats (default {default_stats}).
   --offset N       Skips this many results first (0 to {max_offset}, default 0).
   --sort ORDER     Orders the results by date_desc (the default), date_asc or relevance.
+  --mode MODE      Matches the query by keyword (the default), semantic (by meaning, in any
+                   language) or hybrid (keywords, then meaning). The semantic and hybrid
+                   modes need the meaning search model installed in the app.
   --max-chars N    Limits the text to N characters: {min_chars} to {max_chars} for --message
                    (default {max_chars}), {min_att} to {max_att} for --attachment-text
                    (default {default_att}).
@@ -682,8 +719,8 @@ indexed by the app before it can be searched. An export holds at most {max_expor
 Exit codes:
   0  The command succeeded.
   1  The mailbox, the message or the attachment was not found, the mailbox is not
-     ready, its index or its tags and folders cannot be read, or nothing matches
-     the export.
+     ready, its index or its tags and folders cannot be read, nothing matches
+     the export, or the meaning search model is not installed.
   2  The arguments are wrong, or a name matches several mailboxes.
   3  The data directory of the app cannot be read.
   4  The output or the export file cannot be written, for example because the
@@ -851,6 +888,25 @@ mod tests {
             EXIT_USAGE
         );
         assert_eq!(CliError::DataDir("x".into()).exit_code(), EXIT_DATA_DIR);
+    }
+
+    #[test]
+    fn a_meaning_search_without_the_model_is_a_coded_error_with_exit_code_1() {
+        let missing = model_error(&ToolError::model_not_installed()).expect("model error");
+        assert_eq!(missing.exit_code(), EXIT_NOT_FOUND);
+        assert_eq!(
+            missing.text(),
+            "model_not_installed: The meaning search model is not installed: install it in \
+             Settings"
+        );
+        let broken = model_error(&ToolError::model_unreadable()).expect("model error");
+        assert!(
+            broken.text().starts_with("model_unreadable: "),
+            "{}",
+            broken.text()
+        );
+        assert!(model_error(&ToolError::internal()).is_none());
+        assert!(help_text().contains("--mode MODE"));
     }
 
     #[test]

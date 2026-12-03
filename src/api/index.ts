@@ -9,6 +9,10 @@ import type {
   ExportSelection,
   FolderInfo,
   McpConfigSnippets,
+  EmbeddingProgress,
+  ModelPrompt,
+  ModelStatus,
+  SearchMode,
   Settings,
   IndexingProgress,
   MailboxInfo,
@@ -53,6 +57,8 @@ export interface Api {
     offset: number,
     limit: number,
     sort?: SortOrder,
+    /** `keyword` when omitted; `semantic` / `hybrid` need the local model. */
+    mode?: SearchMode,
   ): Promise<SearchResponse>;
   getMessage(mailboxId: string, id: number): Promise<MessageDetail>;
   getRawMessage(mailboxId: string, id: number): Promise<string>;
@@ -104,6 +110,30 @@ export interface Api {
   revealMcpAuditLog(): Promise<void>;
   /** Copies text to the system clipboard. */
   copyText(text: string): Promise<void>;
+
+  // --- Local model for meaning search (contracts: "Local model (feature branch)") ---
+  /** Current status of the optional local model (no network access). */
+  getModelStatus(): Promise<ModelStatus>;
+  /**
+   * Starts the one-time download of the model in the background (the only network access of the
+   * app, only after the user asked for it); progress comes through `onModelStatus`. `fallback`:
+   * the user confirmed the larger download of the original model.
+   */
+  installModel(fallback?: boolean): Promise<ModelStatus>;
+  /** Stops a running download (idempotent); the partial files are kept for a later resume. */
+  cancelModelInstall(): Promise<ModelStatus>;
+  /** "Download again": deletes the installed model files (an unreadable model), then installs. */
+  reinstallModel(): Promise<ModelStatus>;
+  /** Deletes the model and the prepared data of every mailbox. */
+  uninstallModel(): Promise<ModelStatus>;
+  /**
+   * Stores whether the installation is proposed at startup, and until when "Not now" postpones
+   * it (`snoozedUntil`, Unix seconds; omitted or null clears it).
+   */
+  setModelPrompt(prompt: ModelPrompt, snoozedUntil?: number | null): Promise<ModelStatus>;
+  onModelStatus(cb: (s: ModelStatus) => void): Promise<Unsubscribe>;
+  /** Progress of the preparation of a mailbox for meaning search (`embedding-progress`). */
+  onEmbeddingProgress(cb: (p: EmbeddingProgress) => void): Promise<Unsubscribe>;
 
   // --- Annotations (virtual folders, tags); every mutation returns the updated view ---
   getAnnotations(mailboxId: string): Promise<AnnotationsView>;

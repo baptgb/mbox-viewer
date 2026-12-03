@@ -38,8 +38,8 @@
   "headline": "Confidentialité",
   "description": "Mbox Viewer fonctionne hors ligne et garde votre courrier sur votre ordinateur. Voyez ce qu'il stocke, ce qu'il bloque et ce qu'un agent IA peut lire.",
   "inLanguage": "fr",
-  "datePublished": "2026-12-02",
-  "dateModified": "2026-12-02",
+  "datePublished": "2026-12-03",
+  "dateModified": "2026-12-03",
   "url": "https://baptgb.github.io/mbox-viewer/fr/docs/about/privacy.html",
   "mainEntityOfPage": "https://baptgb.github.io/mbox-viewer/fr/docs/about/privacy.html",
   "image": "https://baptgb.github.io/mbox-viewer/screenshots/main.png",
@@ -103,7 +103,7 @@
       "name": "Mbox Viewer envoie-t-il mes e-mails quelque part ?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Non. Mbox Viewer n'établit aucune connexion réseau de lui-même. Il n'a ni compte, ni télémétrie, ni vérification des mises à jour, et il lit vos fichiers .mbox sur votre ordinateur uniquement."
+        "text": "Non. Mbox Viewer n'établit aucune connexion réseau de lui-même, hormis le téléchargement du modèle de recherche par le sens quand vous le lancez. Il n'a ni compte, ni télémétrie, ni vérification des mises à jour, et il lit vos fichiers .mbox sur votre ordinateur uniquement."
       }
     },
     {
@@ -160,6 +160,14 @@
       "acceptedAnswer": {
         "@type": "Answer",
         "text": "Retirez la boîte mail de la barre latérale pour supprimer son index, puis supprimez le dossier de données et le dossier des journaux de l'application. Votre fichier .mbox reste à sa place."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Que révèle le téléchargement du modèle de recherche par le sens ?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Il révèle à Hugging Face l'adresse IP de votre ordinateur et le nom des deux fichiers du modèle. La requête ne porte ni cookie ni compte, et rien de votre courrier n'est envoyé."
       }
     },
     {
@@ -235,6 +243,7 @@
         <li><a href="../../../fr/docs/search/save-a-search-as-a-folder.html">Enregistrer une recherche dans un dossier</a></li>
         <li><a href="../../../fr/docs/search/attachments-content.html">Chercher dans les pièces jointes</a></li>
         <li><a href="../../../fr/docs/search/statistics-and-filters.html">Statistiques et filtres</a></li>
+        <li><a href="../../../fr/docs/search/meaning-search.html">Recherche par le sens</a></li>
       </ul>
     </div>
     <div class="doc-nav-section">
@@ -308,7 +317,8 @@
       </nav>
       <div class="doc-content">
 <p>Mbox Viewer garde votre courrier sur votre ordinateur. L&#39;application n&#39;a ni compte, ni télémétrie,
-ni vérification des mises à jour, et elle n&#39;établit aucune connexion réseau d&#39;elle-même. Elle lit
+ni vérification des mises à jour. Elle n&#39;établit aucune connexion réseau d&#39;elle-même, hormis le
+téléchargement du modèle de recherche par le sens quand vous le lancez. Elle lit
 les fichiers <code>.mbox</code> en lecture seule et écrit son index, ses réglages, les tags et les dossiers
 virtuels dans un dossier de données de votre compte utilisateur. Les images distantes sont
 bloquées et les scripts contenus dans les e-mails ne s&#39;exécutent jamais. Un agent IA ne peut lire
@@ -339,6 +349,16 @@ votre courrier qu&#39;après que vous avez activé le serveur MCP et coché une 
 <td><code>settings.json</code> dans le même dossier</td>
 </tr>
 <tr>
+<td>Modèle de recherche par le sens, s&#39;il est installé</td>
+<td><code>models/</code> dans le même dossier</td>
+<td><code>models\</code> dans le même dossier</td>
+</tr>
+<tr>
+<td>Données préparées pour la recherche par le sens</td>
+<td><code>vectors.bin</code> dans le dossier d&#39;index de chaque boîte</td>
+<td><code>vectors.bin</code> dans le dossier d&#39;index de chaque boîte</td>
+</tr>
+<tr>
 <td>Journaux et journal d&#39;audit MCP</td>
 <td><code>~/Library/Logs/com.mboxviewer.viewer/</code></td>
 <td><code>%LOCALAPPDATA%\com.mboxviewer.viewer\logs\</code></td>
@@ -350,14 +370,19 @@ votre courrier qu&#39;après que vous avez activé le serveur MCP et coché une 
 </tr>
 </tbody></table>
 </div>
-<p>L&#39;index contient le texte de vos messages, car la recherche en a besoin. Traitez le dossier de
+<p>L&#39;index contient le texte de vos messages, car la recherche en a besoin. Le fichier <code>vectors.bin</code>
+contient des nombres calculés à partir de l&#39;objet et du corps de chaque message. Il reçoit donc la
+même protection que l&#39;index et disparaît avec lui. Traitez le dossier de
 données avec le même soin que les fichiers <code>.mbox</code>. Sur macOS, <code>settings.json</code> n&#39;est lisible et
 modifiable que par votre compte. La page
 <a href="../../../fr/docs/getting-started/where-your-data-lives.html">Où sont stockées vos données</a> décrit chaque fichier.</p>
 <h2 id="l-application-se-connecte-t-elle-a-internet">L&#39;application se connecte-t-elle à Internet ?</h2>
-<p>L&#39;application ne se connecte jamais d&#39;elle-même. Trois actions peuvent atteindre le réseau, et
+<p>L&#39;application ne se connecte jamais d&#39;elle-même. Quatre actions peuvent atteindre le réseau, et
 c&#39;est vous qui lancez chacune d&#39;elles :</p>
 <ul>
+<li><strong>Installer</strong> télécharge le <a href="../../../fr/docs/search/meaning-search.html">modèle de recherche par le sens</a>. Ce
+bouton figure dans la fenêtre qui propose le modèle au démarrage et dans la section <strong>Modèle
+local</strong> des Paramètres. C&#39;est la seule connexion que l&#39;application ouvre elle-même.</li>
 <li><strong>Afficher les images</strong> charge les images distantes du message affiché. Le réglage <strong>Toujours
 afficher les images distantes</strong> les charge pour tous les messages.</li>
 <li>Un clic sur un lien <code>http</code> ou <code>https</code> l&#39;ouvre dans votre navigateur par défaut.</li>
@@ -365,6 +390,13 @@ afficher les images distantes</strong> les charge pour tous les messages.</li>
 </ul>
 <p>Un lien <code>mailto:</code> copie l&#39;adresse au lieu d&#39;ouvrir un logiciel de messagerie. Les autres types de
 liens sont ignorés.</p>
+<p>Le téléchargement du modèle récupère deux fichiers depuis <code>huggingface.co</code> en HTTPS. Ils pèsent
+149 Mo au total. L&#39;application ne suit une redirection que vers les serveurs de téléchargement de Hugging
+Face, dont le nom se termine par <code>.hf.co</code>, et elle vérifie chaque fichier avec une somme SHA-256
+inscrite dans son code. Hugging Face voit l&#39;adresse IP de votre ordinateur et le nom des fichiers.
+La requête ne porte ni cookie, ni compte, ni rien qui concerne votre courrier. Le modèle tourne
+ensuite sur votre ordinateur, et ni le serveur MCP ni la ligne de commande ne le téléchargent
+jamais.</p>
 <h2 id="comment-l-application-vous-protege-t-elle-d-un-e-mail-malveillant">Comment l&#39;application vous protège-t-elle d&#39;un e-mail malveillant ?</h2>
 <div class="table-scroll doc-table" tabindex="0" role="region" aria-label="Risque, Ce que fait Mbox Viewer">
 <table>
@@ -437,7 +469,9 @@ page <a href="../../../fr/docs/troubleshooting/report-a-problem.html">Signaler u
 <strong>Retirer de la liste</strong>. Son index est supprimé, et ses tags et dossiers sont mis de côté dans
 <code>annotations/removed/</code>.</li>
 <li>Quittez Mbox Viewer.</li>
-<li>Supprimez le dossier de données et le dossier des journaux listés plus haut.</li>
+<li>Supprimez le dossier de données et le dossier des journaux listés plus haut. Le dossier de
+données contient aussi le modèle de recherche par le sens, que le bouton <strong>Supprimer le
+modèle…</strong> des Paramètres efface à lui seul.</li>
 <li>Supprimez l&#39;application elle-même, ou désinstallez-la sur Windows depuis
 <strong>Paramètres › Applications</strong>.</li>
 </ol>
@@ -449,7 +483,7 @@ plus besoin.</p>
       <div class="faq">
       <details open>
         <summary>Mbox Viewer envoie-t-il mes e-mails quelque part ?</summary>
-        <div class="faq-answer"><p>Non. Mbox Viewer n&#39;établit aucune connexion réseau de lui-même. Il n&#39;a ni compte, ni télémétrie, ni vérification des mises à jour, et il lit vos fichiers <code>.mbox</code> sur votre ordinateur uniquement.</p></div>
+        <div class="faq-answer"><p>Non. Mbox Viewer n&#39;établit aucune connexion réseau de lui-même, hormis le téléchargement du modèle de recherche par le sens quand vous le lancez. Il n&#39;a ni compte, ni télémétrie, ni vérification des mises à jour, et il lit vos fichiers <code>.mbox</code> sur votre ordinateur uniquement.</p></div>
       </details>
       <details>
         <summary>Mbox Viewer modifie-t-il mon fichier mbox ?</summary>
@@ -480,6 +514,10 @@ plus besoin.</p>
         <div class="faq-answer"><p>Retirez la boîte mail de la barre latérale pour supprimer son index, puis supprimez le dossier de données et le dossier des journaux de l&#39;application. Votre fichier <code>.mbox</code> reste à sa place.</p></div>
       </details>
       <details>
+        <summary>Que révèle le téléchargement du modèle de recherche par le sens ?</summary>
+        <div class="faq-answer"><p>Il révèle à Hugging Face l&#39;adresse IP de votre ordinateur et le nom des deux fichiers du modèle. La requête ne porte ni cookie ni compte, et rien de votre courrier n&#39;est envoyé.</p></div>
+      </details>
+      <details>
         <summary>Mon courrier est-il chiffré sur le disque ?</summary>
         <div class="faq-answer"><p>Non. Mbox Viewer n&#39;ajoute aucun chiffrement. L&#39;index et les annotations sont aussi protégés que le reste de votre dossier utilisateur. Activez FileVault sur macOS ou BitLocker sur Windows pour chiffrer le disque.</p></div>
       </details>
@@ -492,10 +530,11 @@ plus besoin.</p>
         <li><a href="../../../fr/docs/reading/attachments.html">Pièces jointes</a><span>Ouvrez ou enregistrez les pièces jointes dans Mbox Viewer, retrouvez un fichier par son nom et voyez quels types l'application refuse d'ouvrir.</span></li>
         <li><a href="../../../fr/docs/reading/reading-pane.html">Le volet de lecture</a><span>Le volet de lecture affiche le message choisi. Cette page explique comment le masquer, passer au suivant, bloquer les images distantes ou voir la source.</span></li>
         <li><a href="../../../fr/docs/getting-started/where-your-data-lives.html">Où sont stockées vos données</a><span>Mbox Viewer range ses index, ses imports et ses tags dans un dossier et ses journaux dans un autre. Cette page dit où ils sont sur macOS, Windows et Linux.</span></li>
+        <li><a href="../../../fr/docs/search/meaning-search.html">Recherche par le sens</a><span>Un modèle facultatif de 149 Mo permet à Mbox Viewer de retrouver les messages sur un sujet sans les mots exacts, en français et en anglais.</span></li>
       </ul>
     </section>
     <footer class="doc-meta">
-      <p>Dernière mise à jour : <time datetime="2026-12-02">2 décembre 2026</time></p>
+      <p>Dernière mise à jour : <time datetime="2026-12-03">3 décembre 2026</time></p>
       <p><a href="https://github.com/baptgb/mbox-viewer/blob/main/site-src/docs/fr/about/privacy.md">Modifier cette page sur GitHub</a></p>
     </footer>
     </article>

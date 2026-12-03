@@ -188,6 +188,14 @@
     },
     {
       "@type": "Question",
+      "name": "How much space and memory does meaning search use?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "The optional model takes 149 MB on disk and about 200 MB of memory while it is loaded. The prepared data takes about 28 MB per 100,000 messages, and the app unloads the model after 5 idle minutes."
+      }
+    },
+    {
+      "@type": "Question",
       "name": "Why is the app not signed?",
       "acceptedAnswer": {
         "@type": "Answer",
@@ -259,6 +267,7 @@
         <li><a href="../../docs/search/save-a-search-as-a-folder.html">Save a search as a folder</a></li>
         <li><a href="../../docs/search/attachments-content.html">Search inside attachments</a></li>
         <li><a href="../../docs/search/statistics-and-filters.html">Statistics and filters</a></li>
+        <li><a href="../../docs/search/meaning-search.html">Meaning search</a></li>
       </ul>
     </div>
     <div class="doc-nav-section">
@@ -328,7 +337,7 @@
       <h1>Limits and known issues</h1>
       <nav class="doc-toc" aria-labelledby="toc-title">
         <p class="doc-toc-title" id="toc-title">On this page</p>
-        <ol><li><a href="#what-can-mbox-viewer-do-and-what-is-out-of-scope">What can Mbox Viewer do, and what is out of scope?</a></li><li><a href="#which-limits-apply-to-files-and-messages">Which limits apply to files and messages?</a></li><li><a href="#which-limits-apply-to-search-tags-and-folders">Which limits apply to search, tags and folders?</a></li><li><a href="#which-limits-apply-to-ai-agents">Which limits apply to AI agents?</a></li><li><a href="#what-are-the-known-issues">What are the known issues?</a></li><li><a href="#where-do-i-follow-changes">Where do I follow changes?</a></li><li><a href="#faq">Frequently asked questions</a></li><li><a href="#related">Related pages</a></li></ol>
+        <ol><li><a href="#what-can-mbox-viewer-do-and-what-is-out-of-scope">What can Mbox Viewer do, and what is out of scope?</a></li><li><a href="#which-limits-apply-to-files-and-messages">Which limits apply to files and messages?</a></li><li><a href="#which-limits-apply-to-search-tags-and-folders">Which limits apply to search, tags and folders?</a></li><li><a href="#which-limits-apply-to-meaning-search">Which limits apply to meaning search?</a></li><li><a href="#which-limits-apply-to-ai-agents">Which limits apply to AI agents?</a></li><li><a href="#what-are-the-known-issues">What are the known issues?</a></li><li><a href="#where-do-i-follow-changes">Where do I follow changes?</a></li><li><a href="#faq">Frequently asked questions</a></li><li><a href="#related">Related pages</a></li></ol>
       </nav>
       <div class="doc-content">
 <p>Mbox Viewer 0.8.0 opens mbox files of any size, but it bounds single messages, some bulk actions and
@@ -518,6 +527,53 @@ message from the file.</p>
 is cut to its first 64 bytes in the index. Highlighting of a prefix search such as <code>invoic*</code>
 is limited to the most frequent matches, while the results themselves are complete. When a query
 returns less than you expect, check it against <a href="../../docs/troubleshooting/search-finds-nothing.html">Search finds nothing</a>.</p>
+<h2 id="which-limits-apply-to-meaning-search">Which limits apply to meaning search?</h2>
+<p><a href="../../docs/search/meaning-search.html">Meaning search</a> needs an optional model that you download once. These
+limits apply only when it is installed.</p>
+<div class="table-scroll doc-table" tabindex="0" role="region" aria-label="Item, Limit">
+<table>
+<thead>
+<tr>
+<th>Item</th>
+<th>Limit</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Download of the model</td>
+<td>The model is downloaded once and weighs 149 MB. When the usual copy is gone, the download of the original model weighs 531 MB and needs your confirmation.</td>
+</tr>
+<tr>
+<td>Free disk space for the installation</td>
+<td>The size of the download plus 5 percent</td>
+</tr>
+<tr>
+<td>Memory while the model is loaded</td>
+<td>About 200 MB. The app unloads the model after 5 minutes without a meaning search or a preparation.</td>
+</tr>
+<tr>
+<td>Prepared data</td>
+<td>About 28 MB per 100,000 messages, stored with the index of each mailbox</td>
+</tr>
+<tr>
+<td>Text compared per message</td>
+<td>The subject and the first 2,000 characters of the body. Quoted lines, the signature and the text of attachments are left out.</td>
+</tr>
+<tr>
+<td>Text compared per query or message</td>
+<td>512 tokens, which is roughly 3,500 characters</td>
+</tr>
+<tr>
+<td>Results found by meaning</td>
+<td>1,000 per search at most. Messages too far from the query are dropped.</td>
+</tr>
+<tr>
+<td>Mailboxes prepared at the same time</td>
+<td>1, after the indexing jobs</td>
+</tr>
+</tbody></table>
+</div>
+<p>The model ignores word order and negation, and it can miss a paraphrase that shares no concept
+with the query. Keyword matches always stay in the results of the <strong>Meaning</strong> button.</p>
 <h2 id="which-limits-apply-to-ai-agents">Which limits apply to AI agents?</h2>
 <p>The MCP server bounds its answers to keep the context of the agent small.</p>
 <div class="table-scroll doc-table" tabindex="0" role="region" aria-label="Tool, Limit">
@@ -638,6 +694,14 @@ parameter range.</p>
 <td>Click the refresh button of the folder in the sidebar.</td>
 </tr>
 <tr>
+<td>Meaning search treats &quot;the payment arrived&quot; and &quot;the payment never arrived&quot; alike.</td>
+<td>Search with a keyword that the message contains, or turn <strong>Meaning</strong> off.</td>
+</tr>
+<tr>
+<td>The download of the meaning search model fails behind a proxy or a firewall that blocks <code>huggingface.co</code> or <code>*.hf.co</code>.</td>
+<td>Allow these hosts for the computer, then click <strong>Install</strong> again. The download resumes where it stopped.</td>
+</tr>
+<tr>
 <td>A version before 0.7.0 does not read the tags and folders of a mailbox that has a dynamic folder. Its MCP server reports them as unavailable, and so does a Claude Desktop extension exported by that version. The app of that version renames the file to <code>&lt;mailbox id&gt;.json.bak-&lt;date&gt;</code> in the <code>annotations</code> folder and starts with no tags or folders.</td>
 <td>Export the Claude Desktop extension again after each update. After going back to an earlier version and then updating again, quit the app and rename the newest <code>.bak-</code> file back to <code>&lt;mailbox id&gt;.json</code>.</td>
 </tr>
@@ -697,6 +761,10 @@ limit that blocks your work, describe your case in a discussion.
         <div class="faq-answer"><p>Search reads the text of PDF, Word, PowerPoint, Excel, OpenDocument, plain text, CSV, Markdown, HTML, RTF and <code>.eml</code> attachments of up to 20 MiB. It indexes the first 2 MiB of text of each one and reads no text inside images.</p></div>
       </details>
       <details>
+        <summary>How much space and memory does meaning search use?</summary>
+        <div class="faq-answer"><p>The optional model takes 149 MB on disk and about 200 MB of memory while it is loaded. The prepared data takes about 28 MB per 100,000 messages, and the app unloads the model after 5 idle minutes.</p></div>
+      </details>
+      <details>
         <summary>Why is the app not signed?</summary>
         <div class="faq-answer"><p>The builds have no Apple Developer ID and no Windows Authenticode certificate, and the Linux files carry no GPG signature. macOS and Windows therefore warn on the first launch, and the install pages explain how to allow the app once.</p></div>
       </details>
@@ -711,6 +779,7 @@ limit that blocks your work, describe your case in a discussion.
         <li><a href="../../docs/troubleshooting/search-finds-nothing.html">Search finds nothing</a><span>Find out why a search in Mbox Viewer returns no result or too few, and how to fix the query, the dates, the word forms or the selected mailbox.</span></li>
         <li><a href="../../docs/troubleshooting/mcp.html">MCP problems</a><span>Fix an AI agent that cannot reach Mbox Viewer. Each error code of the MCP server is listed with its cause, its fix and the log to read.</span></li>
         <li><a href="../../docs/sort-and-classify/virtual-folders.html">Virtual folders</a><span>Save search results to a virtual folder in Mbox Viewer, add or remove messages by hand and find them with folder:&quot;Name&quot;. Folders hold up to 500,000 results.</span></li>
+        <li><a href="../../docs/search/meaning-search.html">Meaning search</a><span>An optional 149 MB model lets Mbox Viewer find messages about a topic without the exact words, in French and English. Learn how to install and remove it.</span></li>
       </ul>
     </section>
     <footer class="doc-meta">

@@ -8,6 +8,7 @@ related:
   - mcp/overview
   - mcp/permissions
   - mcp/audit-log
+  - search/meaning-search
 faq:
   - q: Quel outil un agent doit-il appeler en premier ?
     a: >-
@@ -72,6 +73,12 @@ faq:
     a: >-
       Oui. `get_attachment_text` extrait le texte d'une pièce jointe PDF, Office, OpenDocument, RTF,
       texte ou HTML au moment où l'agent l'appelle. Il ne renvoie jamais les octets du fichier.
+  - q: L'agent peut-il chercher par le sens plutôt que par mots-clés ?
+    a: >-
+      Oui, si vous avez installé le modèle de recherche par le sens dans l'application. L'agent
+      passe `mode` à `hybrid` ou `semantic` dans `search_messages` ou `search_all_mailboxes`. Sans
+      le modèle, ces modes répondent `model_not_installed`, et le serveur ne télécharge jamais le
+      modèle lui-même.
   - q: Quels prompts le serveur propose-t-il ?
     a: >-
       Il propose `summarize_thread`, `find_messages_about` et `who_writes_about`. Un client qui gère
@@ -99,7 +106,7 @@ plusieurs ressources, décrits à la fin de cette page.
 | `suggest_senders` | Propose jusqu'à 10 adresses d'expéditeurs qui commencent par un préfixe et place les plus fréquentes en tête. | Lecture |
 | `get_attachment_text` | Donne le texte extrait d'une pièce jointe d'un message. | Lecture |
 | `get_statistics` | Donne le nombre de messages d'une requête par expéditeur, domaine, mois, libellé ou jour de la semaine. | Lecture |
-| `search_similar` | Trouve les messages les plus proches d'un message, d'après les mots de son objet, de son corps, des noms de ses pièces jointes et de leur texte. | Lecture |
+| `search_similar` | Trouve les messages les plus proches d'un message, d'après les mots de son objet, de son corps, des noms de ses pièces jointes et de leur texte. Si le modèle de recherche par le sens est installé, il tient aussi compte du sujet du message. | Lecture |
 | `search_all_mailboxes` | Cherche dans toutes les boîtes mail partagées avec une seule requête et fusionne les résultats. | Lecture |
 | `create_tag` | Crée un tag, ou renvoie le tag existant avec `created: false`. | Écriture |
 | `set_message_tags` | Ajoute des tags à des messages ou les leur retire. | Écriture |
@@ -118,7 +125,7 @@ répond `invalid_argument`.
 | Outil | Obligatoires | Facultatifs |
 |---|---|---|
 | `list_mailboxes` | Aucun | Aucun |
-| `search_messages` | `mailbox` | `query` (2 000 caractères au plus, vide pour tous les messages), `limit` (de 1 à 50, 20 par défaut, borné), `offset` (de 0 à 10 000), `sort` (`date_desc` par défaut, `date_asc` ou `relevance`) |
+| `search_messages` | `mailbox` | `query` (2 000 caractères au plus, vide pour tous les messages), `limit` (de 1 à 50, 20 par défaut, borné), `offset` (de 0 à 10 000), `sort` (`date_desc` par défaut, `date_asc` ou `relevance`), `mode` (`keyword` par défaut, `semantic` ou `hybrid`) |
 | `get_message` | `mailbox`, `id` | `max_chars` (de 1 000 à 20 000, 20 000 par défaut, borné) |
 | `get_thread` | `mailbox`, `id` | `limit` (de 1 à 50, 10 par défaut, borné) |
 | `list_labels` | `mailbox` | Aucun |
@@ -127,7 +134,7 @@ répond `invalid_argument`.
 | `get_attachment_text` | `mailbox`, `id`, `attachment_index` (fourni par `get_message`) | `max_chars` (de 1 000 à 200 000, 20 000 par défaut, borné) |
 | `get_statistics` | `mailbox`, `group_by` (`sender`, `domain`, `month`, `label` ou `weekday`) | `query` (vide pour tous les messages), `limit` (de 1 à 100, 20 par défaut, borné) |
 | `search_similar` | `mailbox`, `id` | `limit` (de 1 à 50, 10 par défaut, borné) |
-| `search_all_mailboxes` | Aucun | `query` (2 000 caractères au plus, vide pour tous les messages), `limit` (de 1 à 50, 20 par défaut, borné), `offset` (de 0 à 10 000), `sort` (`date_desc` par défaut, `date_asc` ou `relevance`) |
+| `search_all_mailboxes` | Aucun | `query` (2 000 caractères au plus, vide pour tous les messages), `limit` (de 1 à 50, 20 par défaut, borné), `offset` (de 0 à 10 000), `sort` (`date_desc` par défaut, `date_asc` ou `relevance`), `mode` (`keyword` par défaut, `semantic` ou `hybrid`) |
 | `create_tag` | `mailbox`, `name` (60 caractères au plus, sans guillemets) | `color` (de 0 à 15 ou un nom de couleur, 0 par défaut) |
 | `set_message_tags` | `mailbox`, `ids` (de 1 à 200 identifiants de messages) | `add` et `remove` (20 noms ou identifiants de tags au plus pour chacun, au moins l'un des deux) |
 | `create_folder` | `mailbox`, `name` (60 caractères au plus, sans guillemets) | `query` (la recherche d'origine du dossier) |
@@ -153,7 +160,7 @@ Chaque réponse est un seul bloc de JSON compact. Les champs vides n'y figurent 
 | Outil | Principaux champs de la réponse |
 |---|---|
 | `list_mailboxes` | `mailboxes` avec `id`, `name`, `path`, `status`, `message_count`, `date_min`, `date_max` et `labels`, plus un `hint` quand aucune boîte mail n'est partagée |
-| `search_messages` | `total`, `offset`, `limit`, `next_offset` (null à la fin) et `items` avec `id`, `date`, `from`, `to`, `subject`, `snippet`, `has_attachment`, `labels`, `tags`, `folders` et `flags`, plus `attachment_match: true` quand seul le texte d'une pièce jointe correspond |
+| `search_messages` | `total`, `offset`, `limit`, `next_offset` (null à la fin) et `items` avec `id`, `date`, `from`, `to`, `subject`, `snippet`, `has_attachment`, `labels`, `tags`, `folders` et `flags`, plus `attachment_match: true` quand seul le texte d'une pièce jointe correspond et `semantic_match: true` quand seul le sens du message correspond |
 | `get_message` | Les en-têtes, `message_id`, `attachments` (index, nom de fichier, type et taille), `text`, `text_source` (`plain` ou `html`), `truncated`, `max_chars` et `flags` |
 | `get_thread` | `thread_id`, `total`, `limit`, `omitted` et `messages`, chacun avec son résumé et son texte |
 | `list_labels` | `labels` avec `name` et `count` |
@@ -225,12 +232,14 @@ Une réponse d'erreur commence par un code stable, suivi d'une phrase et de l'é
 | `export_dir_not_set` | Aucun dossier d'export utilisable n'est défini. | Choisissez un **Dossier d'export des pièces jointes**. |
 | `not_found` | Le message, la pièce jointe, le tag ou le dossier n'existe pas. | Vérifiez l'identifiant, ou créez d'abord le tag ou le dossier. |
 | `invalid_argument` | Un paramètre manque, a le mauvais type ou sort de sa plage. | Le message nomme le paramètre et la plage autorisée. |
+| `model_not_installed` | Une recherche a demandé le `mode` `semantic` ou `hybrid` alors que le modèle de recherche par le sens n'est pas installé. | Installez le modèle dans **Paramètres › Modèle local**, ou cherchez avec le `mode` `keyword`. |
+| `model_unreadable` | Une recherche a demandé le `mode` `semantic` ou `hybrid` alors que les fichiers du modèle installé échouent à leurs vérifications. | Cliquez sur **Télécharger de nouveau** dans **Paramètres › Modèle local**, ou cherchez avec le `mode` `keyword`. |
 | `internal` | Le serveur n'a pas pu terminer l'appel. | Réessayez une fois, puis consultez le journal du serveur. |
 
 ## Comment fonctionnent les nouveaux outils ?
 
 La version 0.6.0 a ajouté cinq outils. Ils travaillent sur le même index que l'application et
-n'utilisent ni modèle ni connexion réseau.
+n'utilisent aucune connexion réseau.
 
 - `get_attachment_text` extrait le texte d'une pièce jointe PDF, Word, PowerPoint, Excel,
   OpenDocument, RTF, texte brut, CSV, Markdown, HTML ou `.eml` au moment où l'agent l'appelle. Il
@@ -248,8 +257,10 @@ n'utilisent ni modèle ni connexion réseau.
   [Statistiques et filtres](/docs/search/statistics-and-filters) montre les mêmes comptes dans
   l'application.
 - `search_similar` choisit les mots marquants d'un message, dans son objet, son corps, les noms de
-  ses pièces jointes et leur texte, et renvoie les messages qui en partagent le plus. Il écarte le message lui-même, les autres messages de sa conversation et
-  chaque copie qui porte le même Message-ID.
+  ses pièces jointes et leur texte, et renvoie les messages qui en partagent le plus. Quand le
+  modèle de recherche par le sens est installé et que le message est préparé, il fusionne ces
+  messages avec ceux dont le sujet est le plus proche. Il écarte le message lui-même, les autres
+  messages de sa conversation et chaque copie qui porte le même Message-ID.
 - `search_all_mailboxes` lance une requête sur chaque boîte mail partagée et prête, et fusionne
   les résultats par date (du plus récent au plus ancien par défaut) ou par pertinence. Chaque
   élément porte l'identifiant `mailbox` à passer à `get_message`. La pagination s'arrête à 10 000
@@ -269,6 +280,32 @@ n'utilisent ni modèle ni connexion réseau.
   n'écrit jamais par-dessus le fichier d'une boîte mail ouverte dans Mbox Viewer, partagée ou non,
   même avec `overwrite: true`, et il refuse tout export quand le dossier d'export se trouve dans un
   dossier de messages que l'application a ouvert. `save_attachment` suit la même règle.
+
+## Comment fonctionne le paramètre mode ?
+
+`search_messages` et `search_all_mailboxes` acceptent `mode`, qui choisit la façon de comparer la
+requête aux messages. Les modes autres que `keyword` demandent le
+[modèle de recherche par le sens](/docs/search/meaning-search), que vous installez dans
+l'application.
+
+| Mode | Ce que renvoie l'outil |
+|---|---|
+| `keyword` | L'outil renvoie les messages qui contiennent les mots de la requête. C'est le mode par défaut, et il correspond à la barre de recherche de l'application. |
+| `semantic` | L'outil renvoie les messages dont le sujet est le plus proche des mots libres de la requête. Le tri `relevance` les classe par proximité, et les tris par date les classent par date. |
+| `hybrid` | L'outil fusionne les résultats par mots-clés et les résultats par le sens selon la fusion des rangs réciproques, comme le bouton **Sens** de l'application. Les correspondances exactes restent en haut de la liste. |
+
+Les opérateurs comme `from:`, `label:` et `after:`, ainsi que les mots précédés d'un signe moins,
+filtrent les résultats dans tous les modes. Un élément trouvé uniquement par le sens porte
+`semantic_match: true` et n'a pas d'extrait. La réponse porte l'avertissement
+`semantic_index_incomplete` tant qu'une boîte est en préparation. Elle porte
+`semantic_query_empty` quand la requête ne contient que des opérateurs, et l'outil cherche alors
+par mots-clés.
+
+Le serveur ne télécharge jamais le modèle et ne prépare jamais une boîte. Il charge le modèle que
+l'application a installé, calcule le vecteur de la requête seulement et lit les données préparées
+par l'application. Il décharge le modèle après 5 minutes d'inactivité. Sans le modèle, un mode
+autre que `keyword` répond `model_not_installed`, et l'agent peut réessayer avec `keyword`. Le
+journal d'audit note le mode de chaque recherche.
 
 ## Quelles ressources le serveur expose-t-il ?
 

@@ -4,7 +4,9 @@
 use std::collections::HashSet;
 
 use tantivy::collector::TopDocs;
-use tantivy::query::{BooleanQuery, MoreLikeThisQuery, Occur, Query as TQuery, TermQuery};
+use tantivy::query::{
+    AllQuery, BooleanQuery, MoreLikeThisQuery, Occur, Query as TQuery, TermQuery,
+};
 use tantivy::schema::{IndexRecordOption, OwnedValue, Value};
 use tantivy::{TantivyDocument, Term};
 
@@ -38,6 +40,13 @@ fn stored_strings(doc: &TantivyDocument, field: tantivy::schema::Field) -> Vec<O
         .collect()
 }
 
+/// Queries of the similar messages of one message: the "more like this" query and the query of
+/// every other candidate, both with the exclusions (the message, its thread, its copies).
+pub(super) struct SimilarParts {
+    pub more_like_this: Box<dyn TQuery>,
+    pub others: Box<dyn TQuery>,
+}
+
 impl MailboxIndex {
     /// Messages most similar to the message `id` (best first, at most `limit`, clamped to
     /// `1..=MAX_SIMILAR_LIMIT`). The message itself, the messages of its thread and the
@@ -45,7 +54,39 @@ impl MailboxIndex {
     /// results. `matched_in` and `snippet` are empty. Unknown `id`: `MessageNotFound`.
     pub fn similar(&self, id: u64, limit: usize) -> Result<Vec<MessageSummary>> {
         let limit = limit.clamp(1, MAX_SIMILAR_LIMIT);
-        let doc = self.doc_by_id(id)?.ok_or(AppError::MessageNotFound(id))?;
+        let parts = self
+            .similar_parts(id)?
+            .ok_or(AppError::MessageNotFound(id))?;
+        let f = &self.fields;
+        let searcher = self.reader.searcher();
+        // Extra hits make room for the duplicates (same Message-ID) dropped below.
+        let hits = searcher.search(
+            &*parts.more_like_this,
+            &TopDocs::with_limit(limit * 3).order_by_score(),
+        )?;
+        let mut seen = HashSet::new();
+        let mut out = Vec::with_capacity(limit);
+        for (_, address) in hits {
+            let doc: TantivyDocument = searcher.doc(address)?;
+            let item = summary_of(f, &doc);
+            if let Some(mid) = item.message_id.as_deref()
+                && !seen.insert(mid.to_string())
+            {
+                continue;
+            }
+            out.push(item);
+            if out.len() == limit {
+                break;
+            }
+        }
+        Ok(out)
+    }
+
+    /// [`SimilarParts`] of the message `id`; `None` when it does not exist.
+    pub(super) fn similar_parts(&self, id: u64) -> Result<Option<SimilarParts>> {
+        let Some(doc) = self.doc_by_id(id)? else {
+            return Ok(None);
+        };
         let f = &self.fields;
         let searcher = self.reader.searcher();
 
@@ -78,19 +119,16 @@ impl MailboxIndex {
         }
         let more_like_this = builder.with_document_fields(doc_fields);
 
-        let mut clauses: Vec<(Occur, Box<dyn TQuery>)> = vec![
-            (Occur::Must, Box::new(more_like_this)),
-            (
-                Occur::MustNot,
-                Box::new(TermQuery::new(
-                    Term::from_field_u64(f.id, id),
-                    IndexRecordOption::Basic,
-                )),
-            ),
-        ];
+        let mut exclusions: Vec<(Occur, Box<dyn TQuery>)> = vec![(
+            Occur::MustNot,
+            Box::new(TermQuery::new(
+                Term::from_field_u64(f.id, id),
+                IndexRecordOption::Basic,
+            )),
+        )];
         let summary = summary_of(f, &doc);
         if !summary.thread_id.is_empty() {
-            clauses.push((
+            exclusions.push((
                 Occur::MustNot,
                 Box::new(TermQuery::new(
                     Term::from_field_text(f.thread_id, &normalize_id(&summary.thread_id)),
@@ -99,7 +137,7 @@ impl MailboxIndex {
             ));
         }
         if let Some(message_id) = summary.message_id.as_deref() {
-            clauses.push((
+            exclusions.push((
                 Occur::MustNot,
                 Box::new(TermQuery::new(
                     Term::from_field_text(f.message_id, message_id),
@@ -107,25 +145,15 @@ impl MailboxIndex {
                 )),
             ));
         }
-        let query = BooleanQuery::new(clauses);
-        // Extra hits make room for the duplicates (same Message-ID) dropped below.
-        let hits = searcher.search(&query, &TopDocs::with_limit(limit * 3).order_by_score())?;
-        let mut seen = HashSet::new();
-        let mut out = Vec::with_capacity(limit);
-        for (_, address) in hits {
-            let doc: TantivyDocument = searcher.doc(address)?;
-            let item = summary_of(f, &doc);
-            if let Some(mid) = item.message_id.as_deref()
-                && !seen.insert(mid.to_string())
-            {
-                continue;
-            }
-            out.push(item);
-            if out.len() == limit {
-                break;
-            }
-        }
-        Ok(out)
+        let with = |first: Box<dyn TQuery>| -> Box<dyn TQuery> {
+            let mut clauses = vec![(Occur::Must, first)];
+            clauses.extend(exclusions.iter().map(|(o, q)| (*o, q.box_clone())));
+            Box::new(BooleanQuery::new(clauses))
+        };
+        Ok(Some(SimilarParts {
+            more_like_this: with(Box::new(more_like_this)),
+            others: with(Box::new(AllQuery)),
+        }))
     }
 }
 

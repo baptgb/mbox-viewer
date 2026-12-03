@@ -16,6 +16,8 @@
 // Control from the console / Playwright: `window.__mboxMock.openFiles([...])`,
 // `window.__mboxMock.reset({ empty: true })`, `window.__mboxMock.api` (mock API called without the
 // store, e.g. to play the MCP server). URL parameter `?mock=empty`: start without any mailbox.
+// Local model (feature branch): see mockModel.ts (`?model=ask`, `?model=installed`, `__mboxMock.model`); the
+// `semantic` and `hybrid` search modes go through mockSemantic.ts.
 
 import { safeFileName } from "../lib/attachments";
 import { fold } from "../lib/fold";
@@ -34,7 +36,9 @@ import {
   type MockMessage,
 } from "./mockData";
 import { codedError, plainError, sourceWarning } from "./mockMessages";
+import { MockModel, type MockModelPreset } from "./mockModel";
 import { mockSearch, mockSearchIds, mockSimilar, mockStatistics } from "./mockSearch";
+import { mockSemanticSearch } from "./mockSemantic";
 import type {
   AnnotationsView,
   ArchiveEntry,
@@ -75,6 +79,9 @@ const listeners = {
 };
 
 const mailboxes = new Map<string, MockMailbox>();
+
+/** Optional local model for meaning search (feature branch). */
+export const mockModel = new MockModel();
 
 /** Settings of the mock (`get_settings` / `set_settings`), persisted in localStorage. */
 const SETTINGS_KEY = "mbox-viewer.settings";
@@ -523,10 +530,14 @@ function addMailbox(path: string, messages: MockMessage[], ready: boolean, kind:
   return mb;
 }
 
-/** Resets the mock state (tests, E2E). */
-export function resetMock(options: { empty?: boolean } = {}) {
+/**
+ * Resets the mock state (tests, E2E). `model`: starting state of the local model (default: the
+ * URL parameter, else the stored state, else not installed and not proposed at startup).
+ */
+export function resetMock(options: { empty?: boolean; model?: MockModelPreset } = {}) {
   for (const mb of mailboxes.values()) if (mb.timer) clearTimeout(mb.timer);
   mailboxes.clear();
+  mockModel.reset(options.model);
   if (!options.empty) addMailbox(MAIN_MAILBOX_PATH, buildMainMessages(Date.now()), true);
 }
 
@@ -747,8 +758,13 @@ export const mockApi: Api = {
     emitUpdated(mb);
   },
 
-  async search(mailboxId, query, offset, limit, sort) {
+  async search(mailboxId, query, offset, limit, sort, mode) {
     const mb = getMailbox(mailboxId);
+    if (mode === "semantic" || mode === "hybrid") {
+      if (!mockModel.isInstalled()) throw codedError("other", "model_not_installed");
+      if (mb.info.status !== "ready") return { total: 0, items: [], highlight_terms: [], warnings: [], took_ms: 0 };
+      return mockSemanticSearch(mb.messages, query, offset, limit, sort ?? "date_desc", mode, Date.now(), mb.ann);
+    }
     if (mb.info.status !== "ready") return { total: 0, items: [], highlight_terms: [], warnings: [], took_ms: 0 };
     return mockSearch(mb.messages, query, offset, limit, sort ?? "date_desc", Date.now(), mb.ann);
   },
@@ -1023,6 +1039,40 @@ export const mockApi: Api = {
     return () => {};
   },
 
+  async getModelStatus() {
+    return mockModel.get();
+  },
+
+  async installModel(fallback) {
+    return mockModel.install(fallback === true);
+  },
+
+  async cancelModelInstall() {
+    return mockModel.cancel();
+  },
+
+  async reinstallModel() {
+    return mockModel.reinstall();
+  },
+
+  async uninstallModel() {
+    return mockModel.uninstall();
+  },
+
+  async setModelPrompt(prompt, snoozedUntil) {
+    if (prompt !== "ask" && prompt !== "never") throw plainError("other", `invalid prompt: ${String(prompt)}`);
+    return mockModel.setPrompt(prompt, typeof snoozedUntil === "number" ? snoozedUntil : null);
+  },
+
+  async onModelStatus(cb): Promise<Unsubscribe> {
+    return mockModel.subscribe(cb);
+  },
+
+  // the mock prepares nothing: its mailboxes carry no `semantic` data and no progress is sent
+  async onEmbeddingProgress(): Promise<Unsubscribe> {
+    return () => {};
+  },
+
   async onIndexingProgress(cb): Promise<Unsubscribe> {
     listeners.progress.add(cb);
     return () => listeners.progress.delete(cb);
@@ -1094,6 +1144,8 @@ if (typeof window !== "undefined") {
   (window as unknown as { __mboxMock?: unknown }).__mboxMock = {
     openFiles: emitMockOpenFiles,
     reset: resetMock,
+    // local model: `model.failNext("model_download_failed", { error: "..." }, fallback?)`
+    model: mockModel,
     // calls that bypass the store, like the MCP server writing the annotations file (E2E)
     api: mockApi,
   };

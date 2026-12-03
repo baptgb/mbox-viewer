@@ -385,7 +385,8 @@ file then renames it), refuses messages larger than 256 MiB, and marks the file 
 Errors: `isError` results whose text is `<code>: <sentence>. <next step>`, codes `mcp_disabled`,
 `invalid_token`, `mailbox_not_allowed` (same text for unknown, malformed and not shared ids),
 `mailbox_not_ready`, `writes_not_allowed`, `export_dir_not_set`, `not_found`, `invalid_argument`,
-`internal` (also for a panic of the MIME parser, isolated per call). At most 2 calls run at once.
+`internal` (also for a panic of the MIME parser, isolated per call), and on the branch
+`feature/local-model` `model_not_installed` and `model_unreadable`. At most 2 calls run at once.
 
 ### Resources
 
@@ -1398,3 +1399,176 @@ same `kind` string, with no other change of shape.
 | `open_mailbox` | `path, entry?` | `MailboxInfo` | `entry`: entry name inside a `.zip` archive (see "Zip archives"); ignored otherwise |
 | `list_archive` | `path` | `ArchiveListing` | mailbox entries of a `.zip` archive, without extracting anything |
 | `open_archives` | `paths` | `MailboxInfo[]` | every mailbox entry of several archives, split parts joined |
+
+## Local model (feature branch)
+
+Branch `feature/local-model`, not merged into `main` before the owner has tested it. Spec:
+`docs/superpowers/specs/2026-12-03-local-model-design.md` (this section is authoritative where
+they differ). Backend: `src-tauri/src/model/` (manifest, installer, embedder, vector store,
+embedding jobs), `src-tauri/src/index/semantic.rs` (meaning and hybrid ranking). Without the
+model the app behaves exactly as v0.8. Apart from the remote images the user chooses to show, the
+only network access the app opens on its own is the download started by `install_model` (or
+`reinstall_model`).
+
+### Model
+
+- Model id `potion-multilingual-128M@73908c34/int8-row` (`model::MODEL_ID`), 256 dimensions,
+  installed in `app_local_data_dir/models/potion-multilingual-128M-int8/` (`model.safetensors`,
+  `tokenizer.json`, `manifest.json` written last). Download: two pinned files (URL at a commit
+  hash, size, SHA-256 in `model::manifest`), 148,708,079 bytes in all (`DOWNLOAD_BYTES`). The UI
+  shows sizes in decimal units with no decimal (`149 MB`).
+- Fallback: when the int8 copy answers 404 or 410, the install fails with
+  `model_download_failed` and `ModelStatus.fallback_available` becomes `true`; after the user
+  confirmed the new size, `install_model(true)` downloads the official f32 table (530,977,691
+  bytes with the tokenizer, `FALLBACK_DOWNLOAD_BYTES`) and quantises it locally into the same
+  int8 layout.
+- Credits shown in Settings: "potion-multilingual-128M by The Minish Lab, MIT licence; vocabulary
+  from BAAI/bge-m3".
+
+### Types (Rust `model::*`, `settings::ModelSettings`; TS `src/api/types.ts`)
+
+```ts
+type SearchMode = "keyword" | "semantic" | "hybrid";
+
+interface ModelSettings {               // Settings.model (serde default, read leniently: an unknown
+                                        // value gives the default of that field), owned by the backend:
+  status: "not_installed" | "installing" | "installed" | "failed"; // set_settings keeps the stored value
+  prompt: "ask" | "never";              // default "ask"; changed by set_model_prompt only
+  installed_at: number | null;          // Unix seconds
+  snoozed_until: number | null;         // Unix seconds ("Not now" of the startup prompt)
+}
+
+interface ModelStatus {                 // get_model_status, the model commands, event payload
+  state: "not_installed" | "downloading" | "verifying" | "installed" | "failed";
+  model_id: string;                     // "potion-multilingual-128M@73908c34/int8-row"
+  download_bytes: number;               // 148708079 (530977691 during a fallback install)
+  bytes_done: number;                   // bytes downloaded so far (0 outside a download)
+  installed_at: number | null;          // Unix seconds
+  error: AppError | null;               // last failure (state "failed"), translated by code; also
+                                        // model_unreadable when a search found the files damaged
+  fallback_available: boolean;          // true after a 404 or 410 on the int8 copy
+  prompt: "ask" | "never";              // Settings.model.prompt
+  snoozed_until: number | null;         // Settings.model.snoozed_until
+  model_dir: string | null;             // absolute path of the installed model folder, null otherwise
+}
+
+interface SemanticInfo {                // MailboxInfo.semantic (null when the model is not installed)
+  state: "queued" | "running" | "ready" | "partial" | "cancelled" | "failed";
+  done: number;                         // messages with a valid vector record (empty texts included)
+  total: number;                        // message_count
+  failed: number;                       // stored documents that could not be read or embedded
+  reason: StatusReason | null;          // not_enough_disk_space or internal, with "failed"
+}
+
+interface EmbeddingProgress {           // event "embedding-progress"
+  mailbox_id: string;
+  phase: "queued" | "embedding" | "done" | "cancelled" | "failed";
+  done: number;
+  total: number;
+}
+```
+
+- `MailboxInfo.semantic: SemanticInfo | null` (serde default `null`, optional in TypeScript).
+  `queued`: waiting for its job (one job at a time, after the indexing queue); `running`: being
+  embedded (`done` refreshed with `embedding-progress`, `mailbox-updated` at each state change);
+  `ready`: every message has a vector record; `partial`: the job ended with some documents it
+  could not read (`failed`); `cancelled`: stopped by `cancel_embedding`; `failed`: stopped by an
+  error (`reason` `not_enough_disk_space` or `internal`). A job starts after `install_model`
+  succeeds, when a mailbox becomes `ready`, and at startup for the mailboxes whose vectors are
+  incomplete; a meaning search moves a queued mailbox to the front of the queue.
+- `ModelStatus.download_bytes` is `FALLBACK_DOWNLOAD_BYTES` while `state` is `failed` with
+  `fallback_available: true` (the size to confirm before `install_model(true)`). The UI shows the
+  size of the model itself with `DOWNLOAD_BYTES` (`src/api/types.ts`) whenever
+  `fallback_available` is true, and `download_bytes` in the progress and the fallback note.
+- `settings.json` that exists but cannot be parsed at startup: the automatic writes of the model
+  state (startup reconciliation, install thread, embedding failures) stay in memory until a user
+  action saves the settings, so the defaults never replace the user's file.
+- `SemanticInfo` of a mailbox whose last job walked the whole index of the current generation is
+  `ready` (no failure) or `partial` (`failed` documents); no new job runs for it before the
+  generation changes, even at startup.
+- The tokenizer cuts the added tokens (`[PAD]`, `[UNK]`) out of the raw text before normalising,
+  like the `tokenizers` crate (the spec said otherwise; the fixtures prove this behaviour).
+- `MessageSummary.semantic_match: bool` (serde default `false`, optional in TypeScript): `true`
+  when the message is in the results of a `semantic` or `hybrid` search only through its vector
+  (not a keyword match). Such items have `snippet: null`, `matched_in: []`.
+- `Settings.model: ModelSettings`. `set_settings` ignores the `model` object it receives and
+  keeps the stored one.
+
+### Commands
+
+| Command | JS parameters | Returns | Notes |
+|---|---|---|---|
+| `search` | `mailboxId, query, offset, limit, sort?, mode?` | `SearchResponse` | `mode` (`SearchMode`) defaults to `keyword` (v0.8 behaviour); additive parameter. `semantic` / `hybrid` without the model: `model_not_installed`. |
+| `get_model_status` | (none) | `ModelStatus` | no disk hashing (sizes of the installed files only) |
+| `install_model` | `fallback?` | `ModelStatus` | starts the download in the background and returns at once (`downloading`); `model_install_running` when an install runs; `fallback: true` only after the user confirmed `FALLBACK_DOWNLOAD_BYTES`, refused (uncoded `other` error) unless `fallback_available` is true |
+| `cancel_model_install` | (none) | `ModelStatus` | idempotent; keeps the `.part` files so that the next install resumes (an install deletes the `.part` files of the other kind of install, and only `model.safetensors`, `tokenizer.json` and `manifest.json` reach the model folder); the cancel is checked between redirects and after every read |
+| `reinstall_model` | (none) | `ModelStatus` | "Download again": deletes the installed model folder (vectors kept, same model id), then `install_model()` |
+| `uninstall_model` | (none) | `ModelStatus` | `model_install_running` while an install runs (cancel it first); otherwise cancels the embedding jobs, drops the loaded model, deletes `models/` and every `vectors.bin`, and sets `Settings.model.prompt` to `never` (`snoozed_until` null); state `not_installed` |
+| `set_model_prompt` | `prompt, snoozedUntil?` | `ModelStatus` | persists `Settings.model.prompt` (`"ask"` or `"never"`) and `snoozed_until` (Unix seconds; omitted or `null` clears it) |
+| `cancel_embedding` | `mailboxId` | (none) | idempotent; the mailbox becomes `cancelled` until its next job (the vectors written so far are kept) |
+
+### Events
+
+| Name | Payload | When |
+|---|---|---|
+| `model-status` | `ModelStatus` | download progress (at most 10 times per second) and every state change (`downloading`, `verifying`, `installed`, `failed`, `not_installed`); the task text called it `model-download-progress`, the spec and the frontend use `model-status` |
+| `embedding-progress` | `EmbeddingProgress` | at most 4 times per second per job, and at each phase change; `mailbox-updated` follows each phase change with the new `MailboxInfo.semantic` |
+
+### Search modes (`index::SearchMode`, `index/semantic.rs`)
+
+- The query is parsed as today. The **text of meaning** is the positive free-text words and
+  phrases (`TextField::Any`, prefixes included without `*`, not under a negation), joined with
+  spaces. The **filter** is the query with those terms removed: operators, negations and words
+  under a field operator keep filtering in every mode.
+- `semantic`: candidates are the messages matching the filter that have a non-empty vector; score
+  = cosine with the embedded text of meaning; below `SEMANTIC_MIN_COSINE` (0.20) dropped; at
+  most `SEMANTIC_MAX_RESULTS` (1,000). Every item has `semantic_match: true` unless it also
+  matches the keyword query.
+- `hybrid`: list A = the keyword search of the full query by relevance (first 1,000), list B = the
+  `semantic` list; reciprocal rank fusion `sum 1 / (60 + rank)` (ranks from 1), ties by date
+  descending then id, followed by the other keyword matches by relevance (every keyword match is
+  in the results of a single-mailbox search). `total` = size of that list. Items that match the
+  keyword query keep their snippet.
+- `sort`: `relevance` keeps the fused (or cosine) order; `date_desc` / `date_asc` sort the same
+  results by date.
+- No text of meaning: the search runs as `keyword` and adds the warning `semantic_query_empty`.
+  Vectors missing for part of the mailbox: the warning `semantic_index_incomplete` (`done`,
+  `total`). Only the records of a store whose header names the current index generation count
+  (meaning list, coverage, similar messages, in the app, the MCP server and the command line): a
+  store moved by a reindex and not yet walked by the job gives no meaning results and `done` 0.
+- `search_similar` (app, MCP, command line): when the model is installed and the message has a
+  vector, list A = the v0.8 "more like this" list (first 150), list B = its cosine neighbours
+  (first 150, same exclusions), fused by RRF. Otherwise v0.8 behaviour.
+- MCP `search_messages` and `search_all_mailboxes` gain `mode?` (same values, default
+  `keyword`); items carry `semantic_match: true` only when true; without the model the result is
+  an `isError` text starting with `model_not_installed: `, and `model_unreadable: ` when the
+  installed files fail their checks (MCP code `model_unreadable`, `mcp::policy::Code`); an unknown
+  `mode` is `invalid_argument`; the audit
+  log records `mode` in `args_summary`. Command line: `--search` and `--search-all` gain
+  `--mode keyword|semantic|hybrid` (another value is a usage error, exit code 2); without the
+  model, stderr `mbox-viewer: model_not_installed: <message>` (or `model_unreadable: <message>`),
+  exit code 1. The MCP server and the command line
+  never download and never write `vectors.bin`: they load the installed model read-only and embed
+  the query only.
+
+### Vector store (`model::store`)
+
+`app_local_data_dir/indexes/<mailbox_id>/vectors.bin`, deleted with the index. Header of 4,096
+bytes (magic `MBXVEC01`, `u32` LE length, JSON `{ format, model_id, dim, dtype, recipe,
+index_generation, done, failed, complete }`, zero padded), then fixed records of `24 + dim` bytes
+(`id: u64`, `fingerprint: u64`, `scale: f32`, `flags: u32`, `vector: [i8; dim]`, little endian),
+append-only, the last record of an id wins. A reindex moves the file into the new index
+directory (and back when the swap fails); records whose text fingerprint still matches are kept.
+`index_generation` changes only when a job walked the whole index of the new generation: an
+interrupted job keeps the previous one, and the records it could not check (orphans, unreadable
+documents) are compacted away before the new generation is written. `complete` means that walk
+ended (`done + failed` covers the index). Model files: checked (size, then SHA-256 of the bytes
+parsed) at every load, one load at a time per process; `manifest.json` must list exactly
+`model.safetensors` and `tokenizer.json`.
+
+### Codes
+
+Errors `model_not_installed`, `model_install_running`, `model_download_failed` (`error`),
+`model_checksum_mismatch` (`file`), `model_not_enough_disk_space` (`needed`, `available`),
+`model_unreadable`; search warnings `semantic_index_incomplete` (`done`, `total`) and
+`semantic_query_empty` (`docs/messages.md`, section "Local model (feature branch)").

@@ -132,3 +132,23 @@ describe("warningMessage: search warnings translated by code", () => {
     expect(warningMessage(w("future_code", { a: "b" }, "Future text"))).toBe("Future text");
   });
 });
+
+describe("meaning search codes (local model)", () => {
+  afterEach(() => setLang("en"));
+
+  it("semantic_index_incomplete groups the counts of the current locale", () => {
+    const w: Warning = { code: "semantic_index_incomplete", params: { done: "12000", total: "50000" }, message: "x" };
+    setLang("en", "en-US");
+    expect(warningMessage(w)).toBe("Meaning search covers 12,000 of 50,000 messages for now");
+    setLang("fr", "fr-FR");
+    expect(warningMessage(w)).toBe("La recherche par le sens couvre 12 000 messages sur 50 000 pour l'instant");
+  });
+
+  it("model_not_enough_disk_space writes the byte counts as sizes", () => {
+    setLang("en", "en-US");
+    const e = { kind: "other", code: "model_not_enough_disk_space", params: { needed: "156143483", available: "52000000" }, message: "x" };
+    expect(errorMessage(e)).toBe(
+      "There isn't enough disk space to install the meaning search model: 156.1 MB needed, 52.0 MB available. Free up some space and try again.",
+    );
+  });
+});

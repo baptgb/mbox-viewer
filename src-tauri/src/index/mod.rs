@@ -11,12 +11,14 @@ mod matched;
 mod multi;
 pub mod schema;
 mod search;
+pub mod semantic;
 mod similar;
 mod stats;
 mod tokenizers;
 
 #[cfg(test)]
 mod attachment_tests;
+
 #[cfg(test)]
 mod tests;
 
@@ -47,6 +49,7 @@ pub use self::multi::{
 };
 use self::schema::{F_DATE, F_ID, F_LABEL_FACET, Fields, build_schema};
 use self::search::{Translator, normalize_id};
+pub use self::semantic::{SearchMode, SemanticQuery, search_many_meaning};
 pub use self::similar::MAX_SIMILAR_LIMIT;
 pub use self::stats::{DEFAULT_STATS_LIMIT, GroupBy, MAX_STATS_LIMIT, Stats, StatsBucket};
 
@@ -135,6 +138,11 @@ pub struct MessageSummary {
     /// attachments (it would not match if its attachments had no text). `false` elsewhere.
     #[serde(default)]
     pub attachment_match: bool,
+    /// Meaning search results only (local model, feature branch): the message is in the results
+    /// of a `semantic` or `hybrid` search only through its vector (it does not match the keyword
+    /// query); its `snippet` is then `None` and `matched_in` empty. `false` elsewhere.
+    #[serde(default)]
+    pub semantic_match: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -274,16 +282,7 @@ impl MailboxIndex {
     /// ids of the segments seen by the reader and of their delete opstamps. It changes when the
     /// index is rebuilt or committed again and stays the same across restarts.
     pub fn generation(&self) -> u64 {
-        let searcher = self.reader.searcher();
-        let mut hasher = blake3::Hasher::new();
-        for (segment, deletes) in searcher.generation().segments() {
-            hasher.update(segment.uuid_string().as_bytes());
-            hasher.update(&deletes.unwrap_or(u64::MAX).to_le_bytes());
-        }
-        let hash = hasher.finalize();
-        let mut bytes = [0u8; 8];
-        bytes.copy_from_slice(&hash.as_bytes()[..8]);
-        u64::from_le_bytes(bytes)
+        generation_of(&self.reader.searcher())
     }
 
     /// Reloads the reader after an external commit.
@@ -698,4 +697,17 @@ impl IndexWriterHandle {
         merged?;
         Ok(())
     }
+}
+
+/// [`MailboxIndex::generation`] of the segments seen by `searcher`.
+pub(crate) fn generation_of(searcher: &Searcher) -> u64 {
+    let mut hasher = blake3::Hasher::new();
+    for (segment, deletes) in searcher.generation().segments() {
+        hasher.update(segment.uuid_string().as_bytes());
+        hasher.update(&deletes.unwrap_or(u64::MAX).to_le_bytes());
+    }
+    let hash = hasher.finalize();
+    let mut bytes = [0u8; 8];
+    bytes.copy_from_slice(&hash.as_bytes()[..8]);
+    u64::from_le_bytes(bytes)
 }

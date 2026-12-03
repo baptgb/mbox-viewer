@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import messagesDoc from "../docs/messages.md?raw";
+import { MODEL_ERRORS, SEMANTIC_WARNINGS } from "./api/mockMessages";
 import { MESSAGES, detectLang, getLang, getLocale, localeFor, resolveLanguage, setLang, t, tn, translate } from "./i18n";
 
 /** Codes of a docs/messages.md table whose header contains `heading`. */
@@ -87,6 +88,15 @@ describe("i18n", () => {
     expect(missing).toEqual([]);
     // `other` keeps the free English wording of the backend
     expect(keys.has("warning.other")).toBe(false);
+  });
+
+  it("every meaning search code (local model) has a translation: model_* as error.<code>, semantic_* as warning.<code>", () => {
+    const documented = [...messagesDoc.matchAll(/^\|[^|]*\| `((?:model|semantic)_[a-z_]+)` \|/gm)].map((m) => m[1] ?? "");
+    const codes = new Set([...documented, ...Object.keys(MODEL_ERRORS), ...Object.keys(SEMANTIC_WARNINGS)]);
+    expect(codes.size).toBeGreaterThanOrEqual(8);
+    const keys = new Set(Object.keys(MESSAGES.en));
+    const missing = [...codes].map((c) => (c.startsWith("model_") ? `error.${c}` : `warning.${c}`)).filter((k) => !keys.has(k));
+    expect(missing).toEqual([]);
   });
 
   it("no em dash in any UI string", () => {

@@ -3,7 +3,7 @@ title: Report a problem
 description: Report a bug in Mbox Viewer on GitHub with the version, the system, the steps and the right log lines. Ask questions in GitHub Discussions.
 section: troubleshooting
 order: 5
-updated: 2026-12-02
+updated: 2026-12-03
 related:
   - troubleshooting/app-does-not-open
   - troubleshooting/indexing
@@ -46,7 +46,9 @@ faq:
       accounts.
   - q: Does Mbox Viewer send crash reports by itself?
     a: >-
-      No. The app has no telemetry and makes no network connection of its own. The maintainer
+      No. The app has no telemetry. Apart from the images you choose to show, the only connection
+      it opens on its own is the download of the meaning search model when you start it. The
+      maintainer
       learns about a problem only when someone reports it.
 ---
 

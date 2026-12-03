@@ -34,7 +34,8 @@ faq:
   - q: Does Mbox Viewer store anything online?
     a: >-
       No. Everything stays on your computer. The app has no account, no telemetry and no update
-      check, and it makes no network connection of its own.
+      check. Apart from the images you choose to show, the only connection it opens on its own is
+      the download of the meaning search model when you start it.
   - q: Where are the imported copies of .eml files and folders stored?
     a: >-
       They are in the `imports` folder of the app data folder. Each imported source has its own
@@ -102,6 +103,8 @@ draws the interface. The AppImage and the `.deb` package share the same folders.
 | `imports/<mailbox id>.members.json` | The list of the `.eml` files that you opened together as one mailbox | Yes, by opening the files again |
 | `annotations/<mailbox id>.json` | The tags and virtual folders of one mailbox | No |
 | `annotations/removed/` | Tags and folders of removed mailboxes, kept for a later reopening | No |
+| `indexes/<mailbox id>/vectors.bin` | The prepared data of [meaning search](/docs/search/meaning-search), about 28 MB per 100,000 messages | Yes, the app prepares it again in the background |
+| `models/` | The meaning search model (149 MB), when you installed it | Yes, by installing the model again in Settings |
 | `settings.json` | Language, reading preferences and MCP server settings, token included | Partly |
 | `.lock` | Prevents two copies of the app from using the folder at once | Yes |
 

@@ -45,12 +45,69 @@ pub struct McpSettings {
     pub export_dir: Option<String>,
 }
 
+/// Startup proposal of the local model (feature branch): `ask` shows the dialog at startup.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum ModelPrompt {
+    #[default]
+    Ask,
+    Never,
+}
+
+/// Recorded install state of the local model. The files on disk are the truth (`manifest.json`);
+/// this record tells a model that was installed and is now missing or broken (`failed`) from one
+/// that was never installed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum ModelInstallStatus {
+    #[default]
+    NotInstalled,
+    Installing,
+    Installed,
+    Failed,
+}
+
+/// Local model settings (`Settings.model`), owned by the backend: `set_settings` keeps the stored
+/// value, `set_model_prompt` and the model commands change it. Read leniently: a value this build
+/// does not know (a hand edit, another build of the branch) gives the default of that field and
+/// never makes the rest of `settings.json` unreadable.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
+pub struct ModelSettings {
+    #[serde(default, deserialize_with = "lenient")]
+    pub status: ModelInstallStatus,
+    #[serde(default, deserialize_with = "lenient")]
+    pub prompt: ModelPrompt,
+    /// Unix seconds.
+    #[serde(default, deserialize_with = "lenient")]
+    pub installed_at: Option<i64>,
+    /// "Not now" of the startup prompt: no prompt before this instant (Unix seconds).
+    #[serde(default, deserialize_with = "lenient")]
+    pub snoozed_until: Option<i64>,
+}
+
+/// Deserialises a value, or gives its default (with a warning in the log) when it has another
+/// shape.
+fn lenient<'de, D, T>(deserializer: D) -> std::result::Result<T, D::Error>
+where
+    D: serde::Deserializer<'de>,
+    T: serde::de::DeserializeOwned + Default,
+{
+    let value = serde_json::Value::deserialize(deserializer)?;
+    Ok(serde_json::from_value(value).unwrap_or_else(|e| {
+        log::warn!("unknown value in the model settings ({e}): default kept");
+        T::default()
+    }))
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
 pub struct Settings {
     #[serde(default)]
     pub language: Language,
     #[serde(default)]
     pub mcp: McpSettings,
+    /// Local model (feature branch).
+    #[serde(default, deserialize_with = "lenient")]
+    pub model: ModelSettings,
 }
 
 pub const SETTINGS_FILE: &str = "settings.json";
@@ -59,20 +116,26 @@ pub const SETTINGS_FILE: &str = "settings.json";
 /// JSON, unknown language): defaults and a warning in the log (the file is rewritten on the next
 /// change).
 pub fn load(data_dir: &Path) -> Settings {
+    load_checked(data_dir).0
+}
+
+/// [`load`], and `true` when a `settings.json` exists but could not be read or parsed (the
+/// defaults returned then must not be written over it without a user action).
+pub fn load_checked(data_dir: &Path) -> (Settings, bool) {
     let path = data_dir.join(SETTINGS_FILE);
     let bytes = match std::fs::read(&path) {
         Ok(bytes) => bytes,
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Settings::default(),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return (Settings::default(), false),
         Err(e) => {
             log::warn!("cannot read {}: {e}; default settings", path.display());
-            return Settings::default();
+            return (Settings::default(), true);
         }
     };
     match serde_json::from_slice(&bytes) {
-        Ok(settings) => settings,
+        Ok(settings) => (settings, false),
         Err(e) => {
             log::warn!("corrupt {}: {e}; default settings", path.display());
-            Settings::default()
+            (Settings::default(), true)
         }
     }
 }
@@ -257,6 +320,7 @@ pub fn validate_export_dir(raw: &str, rules: &ExportDirRules) -> Result<PathBuf>
 /// the backend-owned MCP rules: the incoming token is ignored; enabling with no valid stored
 /// token generates one; disabling keeps it; `allowed_mailboxes` keeps well-formed distinct ids;
 /// a changed `export_dir` is validated and stored in canonical form (an unchanged one is kept).
+/// The local model settings are backend-owned: the stored ones are kept.
 pub fn merge_incoming(
     stored: &Settings,
     incoming: Settings,
@@ -290,6 +354,7 @@ pub fn merge_incoming(
             allow_writes: incoming.mcp.allow_writes,
             export_dir,
         },
+        model: stored.model.clone(),
     })
 }
 
@@ -313,6 +378,12 @@ mod tests {
                     "allowed_mailboxes": [],
                     "allow_writes": false,
                     "export_dir": null
+                },
+                "model": {
+                    "status": "not_installed",
+                    "prompt": "ask",
+                    "installed_at": null,
+                    "snoozed_until": null
                 }
             })
         );
@@ -320,6 +391,57 @@ mod tests {
         assert_eq!(parsed.language, Language::System);
         let parsed: Settings = serde_json::from_str("{}").expect("parse");
         assert_eq!(parsed, Settings::default());
+    }
+
+    #[test]
+    fn model_settings_are_backend_owned() {
+        let mut stored = Settings::default();
+        stored.model.prompt = ModelPrompt::Never;
+        stored.model.status = ModelInstallStatus::Installed;
+        stored.model.installed_at = Some(5);
+        let mut incoming = Settings::default();
+        incoming.model.status = ModelInstallStatus::Failed;
+        let merged = merge_incoming(&stored, incoming, &ExportDirRules::default()).expect("merge");
+        assert_eq!(merged.model, stored.model);
+        let parsed: Settings =
+            serde_json::from_str(r#"{"model":{"prompt":"never"}}"#).expect("parse");
+        assert_eq!(parsed.model.prompt, ModelPrompt::Never);
+        assert_eq!(parsed.model.status, ModelInstallStatus::NotInstalled);
+    }
+
+    #[test]
+    fn an_unknown_model_value_keeps_the_other_settings() {
+        let dir = tempfile::tempdir().expect("tmp");
+        let token = "a".repeat(64);
+        std::fs::write(
+            dir.path().join(SETTINGS_FILE),
+            format!(
+                r#"{{"language":"fr","mcp":{{"enabled":true,"token":"{token}","allowed_mailboxes":["0123456789abcdef"]}},"model":{{"status":"verifying","prompt":"never","installed_at":"soon"}}}}"#
+            ),
+        )
+        .expect("write");
+        let (settings, unparsed) = load_checked(dir.path());
+        assert!(!unparsed);
+        assert_eq!(settings.language, Language::Fr);
+        assert!(settings.mcp.enabled);
+        assert_eq!(settings.mcp.token.as_deref(), Some(token.as_str()));
+        assert_eq!(settings.mcp.allowed_mailboxes, vec!["0123456789abcdef"]);
+        assert_eq!(settings.model.status, ModelInstallStatus::NotInstalled);
+        assert_eq!(settings.model.prompt, ModelPrompt::Never);
+        assert_eq!(settings.model.installed_at, None);
+        // A model section of another shape: defaults for the model only.
+        std::fs::write(
+            dir.path().join(SETTINGS_FILE),
+            r#"{"language":"fr","model":"installed"}"#,
+        )
+        .expect("write");
+        let (settings, unparsed) = load_checked(dir.path());
+        assert!(!unparsed);
+        assert_eq!(settings.language, Language::Fr);
+        assert_eq!(settings.model, ModelSettings::default());
+        // A file that is not JSON is reported as unparsed.
+        std::fs::write(dir.path().join(SETTINGS_FILE), b"{ not json").expect("write");
+        assert_eq!(load_checked(dir.path()), (Settings::default(), true));
     }
 
     #[test]

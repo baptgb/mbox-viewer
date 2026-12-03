@@ -39,7 +39,7 @@
   "description": "The reading pane of Mbox Viewer lists messages similar to the one you read, found from the words of its subject, body and attachments.",
   "inLanguage": "en",
   "datePublished": "2026-12-02",
-  "dateModified": "2026-12-02",
+  "dateModified": "2026-12-03",
   "url": "https://baptgb.github.io/mbox-viewer/docs/reading/similar-messages.html",
   "mainEntityOfPage": "https://baptgb.github.io/mbox-viewer/docs/reading/similar-messages.html",
   "image": "https://baptgb.github.io/mbox-viewer/docs/img/similar-messages.png",
@@ -111,7 +111,7 @@
       "name": "How does Mbox Viewer decide that two messages are similar?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "It compares the distinctive words of the subject, the body, the attachment names and the text of the attachments with the rest of the mailbox. Messages that share many of these words come first. No model and no network connection are involved."
+        "text": "It compares the distinctive words of the subject, the body, the attachment names and the text of the attachments with the rest of the mailbox. Messages that share many of these words come first. When the meaning search model is installed, the app also compares the topic of the messages."
       }
     },
     {
@@ -227,6 +227,7 @@
         <li><a href="../../docs/search/save-a-search-as-a-folder.html">Save a search as a folder</a></li>
         <li><a href="../../docs/search/attachments-content.html">Search inside attachments</a></li>
         <li><a href="../../docs/search/statistics-and-filters.html">Statistics and filters</a></li>
+        <li><a href="../../docs/search/meaning-search.html">Meaning search</a></li>
       </ul>
     </div>
     <div class="doc-nav-section">
@@ -296,7 +297,7 @@
       <h1>Similar messages</h1>
       <nav class="doc-toc" aria-labelledby="toc-title">
         <p class="doc-toc-title" id="toc-title">On this page</p>
-        <ol><li><a href="#how-do-i-see-similar-messages">How do I see similar messages?</a></li><li><a href="#how-does-the-app-find-them">How does the app find them?</a></li><li><a href="#why-is-the-section-missing">Why is the section missing?</a></li><li><a href="#can-an-ai-agent-find-similar-messages">Can an AI agent find similar messages?</a></li><li><a href="#faq">Frequently asked questions</a></li><li><a href="#related">Related pages</a></li></ol>
+        <ol><li><a href="#how-do-i-see-similar-messages">How do I see similar messages?</a></li><li><a href="#how-does-the-app-find-them">How does the app find them?</a></li><li><a href="#what-changes-with-the-meaning-search-model">What changes with the meaning search model?</a></li><li><a href="#why-is-the-section-missing">Why is the section missing?</a></li><li><a href="#can-an-ai-agent-find-similar-messages">Can an AI agent find similar messages?</a></li><li><a href="#faq">Frequently asked questions</a></li><li><a href="#related">Related pages</a></li></ol>
       </nav>
       <div class="doc-content">
 <p>The <strong>Similar messages</strong> section of the reading pane lists the messages that resemble the one you
@@ -331,6 +332,12 @@ weighs a lot.</p>
 order;</li>
 <li>every message with the same Message-ID, such as a copy filed under another Gmail label.</li>
 </ul>
+<h2 id="what-changes-with-the-meaning-search-model">What changes with the meaning search model?</h2>
+<p>When the <a href="../../docs/search/meaning-search.html">meaning search model</a> is installed and the open message is
+prepared, the app builds a second list. That list holds the messages whose topic is closest to
+the open message, even when they share few words with it. The app merges the two lists by
+reciprocal rank fusion, so a message near the top of both lists comes first. The same messages are
+left out, and the model runs on your computer. Without the model, the section works on words only.</p>
 <h2 id="why-is-the-section-missing">Why is the section missing?</h2>
 <p>The app hides the <strong>Similar messages</strong> section when no other message is close enough, which happens
 when the message offers too few distinctive words. This happens with a message that holds only an image, a one-line reply, or a text whose words
@@ -351,7 +358,7 @@ parameters.</p>
       </details>
       <details>
         <summary>How does Mbox Viewer decide that two messages are similar?</summary>
-        <div class="faq-answer"><p>It compares the distinctive words of the subject, the body, the attachment names and the text of the attachments with the rest of the mailbox. Messages that share many of these words come first. No model and no network connection are involved.</p></div>
+        <div class="faq-answer"><p>It compares the distinctive words of the subject, the body, the attachment names and the text of the attachments with the rest of the mailbox. Messages that share many of these words come first. When the meaning search model is installed, the app also compares the topic of the messages.</p></div>
       </details>
       <details>
         <summary>Why is a copy of the message missing from the list?</summary>
@@ -389,7 +396,7 @@ parameters.</p>
       </ul>
     </section>
     <footer class="doc-meta">
-      <p>Last updated: <time datetime="2026-12-02">2 December 2026</time></p>
+      <p>Last updated: <time datetime="2026-12-03">3 December 2026</time></p>
       <p><a href="https://github.com/baptgb/mbox-viewer/blob/main/site-src/docs/en/reading/similar-messages.md">Edit this page on GitHub</a></p>
     </footer>
     </article>

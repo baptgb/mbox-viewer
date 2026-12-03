@@ -154,6 +154,28 @@ the sites without a dedicated code (no params, English text only). Codes and tem
 `src-tauri/src/messages.rs` (a test checks them against this file). Deduplication is by
 `(code, params)`; for `other`, the message is part of the key, so distinct texts are all kept.
 
+## Local model (feature branch), `AppError::Coded` of kind `other`
+
+Meaning search (`docs/contracts.md`, section "Local model (feature branch)"). Byte counts are
+plain digits; the English message of `model_not_enough_disk_space` writes them like
+`not_enough_disk_space` (`1.5 GB`).
+
+| Situation | code | params | Message |
+|---|---|---|---|
+| `semantic` or `hybrid` search (app, MCP, command line) without the model | `model_not_installed` | | `The meaning search model is not installed: install it in Settings` |
+| `install_model` while an install runs | `model_install_running` | | `The meaning search model is already being installed` |
+| network or HTTP failure during the download | `model_download_failed` | `error` | `The download of the meaning search model failed: {error}` |
+| a downloaded file whose size or SHA-256 differs from the pinned value | `model_checksum_mismatch` | `file` | `The downloaded file {file} is not the expected one: nothing was installed` |
+| not enough free space for the download, with a 5 percent margin | `model_not_enough_disk_space` | `needed`, `available` (bytes, plain digits) | `Not enough disk space to install the meaning search model: {needed} needed, {available} available` |
+| installed files missing, of the wrong size or checksum, or unparsable | `model_unreadable` | | `The meaning search model cannot be read: download it again in Settings` |
+
+Search warnings of the meaning search (`SearchResponse.warnings`):
+
+| Situation | code | params | Message |
+|---|---|---|---|
+| vectors missing for part of the mailbox | `semantic_index_incomplete` | `done`, `total` (plain digits) | `Meaning search covers {done} of {total} messages for now` |
+| no free text to compare (the query is only operators, or empty) | `semantic_query_empty` | | `Meaning search needs words to compare: the query was searched by keywords only` |
+
 ## Native menus
 
 Localised at runtime through `locale::current` (`src-tauri/src/locale.rs`, single resolution

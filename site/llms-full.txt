@@ -9,7 +9,7 @@ Source: https://baptgb.github.io/mbox-viewer/docs/
 # Install Mbox Viewer on macOS
 
 URL: https://baptgb.github.io/mbox-viewer/docs/getting-started/install-macos.html
-Last updated: 2026-12-02
+Last updated: 2026-12-03
 
 Install Mbox Viewer on macOS 10.15 or later from the .dmg, then clear the Gatekeeper warning on first launch with one Terminal command.
 
@@ -68,8 +68,10 @@ dialog that appears.
 Try to open the app once and close the warning. Then open
 **System Settings › Privacy & Security** and click **Open Anyway**.
 
-> Note: Mbox Viewer has no account, no telemetry and no update check. It makes no network
-> connection of its own, so your mail stays on your Mac after the installation.
+> Note: Mbox Viewer has no account, no telemetry and no update check. Apart from the images you
+> choose to show, the only connection it opens on its own is the download of the optional
+> [meaning search model](https://baptgb.github.io/mbox-viewer/docs/search/meaning-search.html) when you start it. Your mail stays on your
+> Mac after the installation.
 
 ## How do I check the download?
 
@@ -123,7 +125,7 @@ Yes. The command removes the extended attributes, including the quarantine flag,
 
 ### Does Mbox Viewer need an Internet connection?
 
-No. Mbox Viewer works offline and makes no network connection of its own. It has no account and no telemetry, and it does not check for updates.
+No. Mbox Viewer works offline and makes no network connection of its own, except the download of the optional meaning search model when you start it. It has no account and no telemetry, and it does not check for updates.
 
 ### How do I update Mbox Viewer on a Mac?
 
@@ -154,7 +156,7 @@ Yes. Mbox Viewer is free and open source under the MIT license. The source code 
 # Install Mbox Viewer on Windows
 
 URL: https://baptgb.github.io/mbox-viewer/docs/getting-started/install-windows.html
-Last updated: 2026-12-02
+Last updated: 2026-12-03
 
 Install Mbox Viewer on Windows 10 or 11 (x64) without administrator rights, and get past the SmartScreen warning that the unsigned installer triggers.
 
@@ -265,7 +267,7 @@ WebView2 is the Microsoft runtime that draws the interface of Mbox Viewer. Windo
 
 ### Does Mbox Viewer send my mail anywhere?
 
-No. Mbox Viewer has no account, no telemetry and no update check, and it makes no network connection of its own. Your mailboxes and their indexes stay on your computer.
+No. Mbox Viewer has no account, no telemetry and no update check. Apart from the images you choose to show, the only connection it opens on its own is the download of the optional meaning search model when you start it. Your mailboxes and their indexes stay on your computer.
 
 ### How do I update Mbox Viewer on Windows?
 
@@ -2403,6 +2405,8 @@ draws the interface. The AppImage and the `.deb` package share the same folders.
 | `imports/<mailbox id>.members.json` | The list of the `.eml` files that you opened together as one mailbox | Yes, by opening the files again |
 | `annotations/<mailbox id>.json` | The tags and virtual folders of one mailbox | No |
 | `annotations/removed/` | Tags and folders of removed mailboxes, kept for a later reopening | No |
+| `indexes/<mailbox id>/vectors.bin` | The prepared data of [meaning search](https://baptgb.github.io/mbox-viewer/docs/search/meaning-search.html), about 28 MB per 100,000 messages | Yes, the app prepares it again in the background |
+| `models/` | The meaning search model (149 MB), when you installed it | Yes, by installing the model again in Settings |
 | `settings.json` | Language, reading preferences and MCP server settings, token included | Partly |
 | `.lock` | Prevents two copies of the app from using the folder at once | Yes |
 
@@ -2479,7 +2483,7 @@ Yes. Use **Remove from list** in the mailbox menu, which deletes the index of th
 
 ### Does Mbox Viewer store anything online?
 
-No. Everything stays on your computer. The app has no account, no telemetry and no update check, and it makes no network connection of its own.
+No. Everything stays on your computer. The app has no account, no telemetry and no update check. Apart from the images you choose to show, the only connection it opens on its own is the download of the meaning search model when you start it.
 
 ### Where are the imported copies of .eml files and folders stored?
 
@@ -3533,6 +3537,273 @@ The two numbers match, because a sender click finds that exact address and a mon
 ### Can an AI agent read these statistics?
 
 Yes. `get_statistics` returns the same buckets as the panel for any query of a shared mailbox. It needs no extra permission, because it only reads.
+
+---
+
+# Meaning search
+
+URL: https://baptgb.github.io/mbox-viewer/docs/search/meaning-search.html
+Last updated: 2026-12-03
+
+An optional 149 MB model lets Mbox Viewer find messages about a topic without the exact words, in French and English. Learn how to install and remove it.
+
+Meaning search finds the messages that talk about a topic, even when they do not contain the words
+you type. A search for `flight cancelled` can find "Your trip to Lisbon will not take place", and a
+French query such as `facture impayée` can find an English reminder about an unpaid invoice. It
+needs a small language model that you download once, on request, and that runs on your computer.
+In Mbox Viewer 0.8.0 the model is optional, so the app works exactly as before until you
+install it.
+
+## What does meaning search add?
+
+Keyword search finds the messages that contain your words. Meaning search turns each message and
+each query into a list of numbers that describes its topic, then finds the messages whose topic is
+closest to the query. It adds three things to the app.
+
+- The **Meaning** button of the search bar finds messages about the same topic as your query, in
+  French or in English.
+- The **Similar messages** section of the reading pane finds messages with the same topic as the
+  one you read, even when they use other words.
+- An AI agent and the command line can ask for the same kind of search with a `mode` setting.
+
+The model is potion-multilingual-128M by The Minish Lab. It covers about 100 languages and is
+published under the MIT licence. Its vocabulary comes from BAAI/bge-m3, which is also published under the MIT licence.
+
+## How do I install the model?
+
+Mbox Viewer offers the model in a dialog at startup, once at least one mailbox is open. The dialog
+gives the size of the download and has three buttons.
+
+| Button | What it does |
+|---|---|
+| **Install** | The download starts, and the dialog shows its progress. You can close the dialog, and the download goes on in the background. |
+| **Not now** | The dialog closes and comes back in 7 days. |
+| **Never** | The dialog never comes back. You can still install the model from Settings. |
+
+You can also install it at any time from Settings.
+
+1. Click the gear button in the top bar to open **Settings**.
+2. In the **Local model** section, click **Install**.
+3. Wait until the status reads "Installed". The section shows the progress of the download, and
+   **Cancel** stops it.
+
+A cancelled or interrupted download resumes where it stopped at the next **Install**. Once the
+model is installed, the app prepares your mailboxes in the background. The next sections describe
+this step.
+
+## What is downloaded, and from where?
+
+The app downloads two files from Hugging Face over HTTPS. Their addresses name a fixed revision,
+and their sizes and SHA-256 checksums are built into the app.
+
+| File | Source | Size |
+|---|---|---|
+| `model.safetensors` | `huggingface.co/soubruno/potion-multilingual-128M-int8`, an int8 copy of the official model | 130 MB |
+| `tokenizer.json` | `huggingface.co/minishlab/potion-multilingual-128M`, the official repository | 18.6 MB |
+
+The app follows redirects only to `huggingface.co` and to the Hugging Face download servers, whose
+names end in `.hf.co`. It stops as soon as a file grows beyond its expected size. A file whose size
+or checksum differs from the expected value is deleted, and nothing is installed. The files are
+data only, so the app never runs anything that it downloads.
+
+When the int8 copy is no longer available, the app offers to download the original model instead.
+That download weighs 531 MB, and the app converts it on your computer into the same 149 MB model. It
+starts this download only after you confirm the new size.
+
+> Note: As with any download, Hugging Face sees the IP address of your computer and the names of
+> the two files. The request carries no cookie, no account and nothing about your mail.
+
+## Where are the model and the prepared data stored?
+
+The model goes into the app data folder, where the indexes also live. The prepared data of each mailbox
+goes into its index folder, in a file named `vectors.bin`.
+
+| What | macOS | Windows | Linux |
+|---|---|---|---|
+| Model (149 MB) | `~/Library/Application Support/com.mboxviewer.viewer/models/` | `%LOCALAPPDATA%\com.mboxviewer.viewer\models\` | `~/.local/share/com.mboxviewer.viewer/models/` |
+| Prepared data of a mailbox | `indexes/<mailbox id>/vectors.bin` in the same folder | `indexes\<mailbox id>\vectors.bin` in the same folder | `indexes/<mailbox id>/vectors.bin` in the same folder |
+
+The prepared data takes about 28 MB per 100,000 messages, so a mailbox of 500,000 messages needs
+about 140 MB. It is deleted with the index when you remove the mailbox from the list. The model
+takes about 200 MB of memory while the app uses it, and the app unloads it after 5 minutes
+without a meaning search or a preparation.
+
+[Where your data lives](https://baptgb.github.io/mbox-viewer/docs/getting-started/where-your-data-lives.html) lists the other files of the
+app data folder.
+
+## How does the app prepare a mailbox?
+
+The app computes one vector per message. It reads the subject and the first 2,000 characters of
+the body. It leaves out quoted lines and everything after a signature line. The text of attachments
+is not used.
+
+- A mailbox opened after the installation is prepared right after its indexing.
+- A mailbox indexed before the installation is prepared in the background. The app prepares one
+  mailbox at a time, and a meaning search moves its mailbox to the front of the queue.
+- An interrupted preparation continues at the next start.
+- After a reindex, the app checks every message against its vector and prepares only the
+  messages that changed. Until this check ends, meaning search shows its coverage warning and the
+  results come from keywords.
+
+Preparation is fast: in the tests of the developers, a mailbox of 50,000 short messages took
+about one second on an Apple M1 Pro. The **Local model** section of Settings shows how many
+mailboxes are prepared and the progress of the mailbox being prepared. You can search while
+a mailbox is being prepared. A warning under the search bar then tells you how many messages meaning
+search already covers. For instance, it can read "Meaning search covers 12,000 of 50,000
+messages for now".
+
+## How do I search by meaning?
+
+1. Select a mailbox and type your query in the **Search mail** bar.
+2. Click the **Meaning** button at the right of the bar. It stays on until you click it again.
+3. Read the results. Messages that match your words come first, and messages found only by
+   meaning carry the badge **By meaning**.
+
+The **Meaning** button appears only when the model is installed. When you turn it on, the list
+switches to **Relevance** order, and you can still pick **Newest** or **Oldest**. The button
+keeps its state until you close the app.
+
+Write the topic in a few words, the way you would describe it to someone. The query works best with
+nouns and verbs that name the subject, such as `contract renewal` or `retard de livraison`.
+Operators keep filtering the results, so `from:olivia budget meeting` compares "budget meeting" by
+meaning and keeps only the messages from Olivia.
+
+| Part of the query | With **Meaning** on |
+|---|---|
+| Plain words and quoted phrases | They are compared by meaning, and they also match as keywords. |
+| `from:`, `label:`, `after:`, `has:attachment`, `tag:` and the other operators | They filter the results as usual. |
+| A word with a minus sign, such as `-newsletter` | It excludes the messages that contain it. |
+| A query with operators only | It runs as a keyword search, and a warning says so. |
+
+## How does the Meaning toggle rank the results?
+
+With **Meaning** on, the app runs two searches and merges their results.
+
+1. The keyword search of the full query ranks the messages that contain your words.
+2. The meaning search ranks the messages that pass the filters of the query by how close their
+   topic is to the plain words of the query. It keeps the 1,000 closest messages and drops the
+   messages that are too far from the query.
+3. The app merges the two lists by reciprocal rank fusion. Each message gets the sum of
+   1 / (60 + its rank) over the lists that contain it, and the highest sum comes first. A tie puts
+   the newest message first.
+
+A message that ranks well in both lists comes first. Exact keyword matches therefore stay near the
+top, and the messages found only by meaning follow them. The total in the header of the list
+counts the messages of both lists.
+
+The merge uses the 1,000 best keyword matches. When a query has more keyword matches, the others
+follow the merged list by relevance, so every exact match stays in the results. A date sort orders
+all of them by date.
+
+## What changes for similar messages?
+
+When the model is installed and the open message is prepared, the **Similar messages** section
+merges two lists in the same way. One list holds the messages that share the most distinctive
+words with the open message. The other holds the messages whose topic is closest to it. The
+section still leaves out the message itself, its conversation and its copies with the same
+Message-ID. Without the model, the section works on words only. The page
+[Similar messages](https://baptgb.github.io/mbox-viewer/docs/reading/similar-messages.html) describes that method.
+
+## Can an AI agent or the command line search by meaning?
+
+Yes. Both use the model that you installed in the app, and neither downloads anything.
+
+| Tool | Setting | Values |
+|---|---|---|
+| MCP tools `search_messages` and `search_all_mailboxes` | `mode` | `keyword` (the default), `semantic` or `hybrid` |
+| Command line `--search` and `--search-all` | `--mode` | `keyword` (the default), `semantic` or `hybrid` |
+
+The `hybrid` mode works like the **Meaning** button. The `semantic` mode returns only the messages
+found by meaning, ordered by closeness or by date. Without the model, `semantic` and `hybrid` fail
+with the code `model_not_installed`. The [Tools reference](https://baptgb.github.io/mbox-viewer/docs/mcp/tools.html) and the
+[Command line](https://baptgb.github.io/mbox-viewer/docs/about/command-line.html) page give the details.
+
+## How do I remove or reinstall the model?
+
+1. Open **Settings** and go to the **Local model** section.
+2. Click **Remove the model…** and confirm.
+
+The app stops the preparations, deletes the `models` folder and deletes the `vectors.bin` file of
+every mailbox. The **Meaning** button disappears, and search works on keywords only. Your
+mailboxes, indexes, tags and folders stay as they are.
+
+**Download again** replaces the model files with a fresh copy and keeps the prepared data. Use it
+when the status says that the model cannot be read.
+
+## What are the limits of meaning search?
+
+The model is small and fast, and it compares the general topic of short texts. These limits
+follow from that design.
+
+- It ignores word order and negation, so "the payment arrived" and "the payment never arrived"
+  look alike.
+- It can miss a paraphrase that shares no concept with your query. In the tests of the
+  developers, it ranked the expected message first for 10 queries out of 12.
+- It reads the subject and the first 2,000 characters of the body. The text of attachments and
+  the end of long messages are not compared.
+- Rare proper nouns, reference numbers and codes carry little meaning. Search for them as keywords.
+- A single word gives the model little to compare, so describe the topic in a few words.
+
+Keyword search keeps every exact match in the results, which covers most of these cases. The
+badge **By meaning** tells you which results come only from the model.
+
+## What do the warnings and errors mean?
+
+| Message | What happened | What to do |
+|---|---|---|
+| Meaning search covers 12,000 of 50,000 messages for now | The mailbox is still being prepared. | Wait for the preparation to finish. Keyword matches are complete. |
+| Meaning search needs words to compare: the query was searched by keywords only | The query holds only operators. | Add a few words that describe the topic. |
+| The meaning search model is not installed | An agent or the command line asked for a meaning search. | Install the model in Settings, or search by keywords. |
+| The download of the meaning search model failed | The network or the server stopped the download. | Check the connection and click **Install** again. The download resumes. |
+| The downloaded file … is not the expected one, so nothing was installed | A file differs from its checksum. | Click **Install** again. If it fails again, report it. |
+| There isn't enough disk space to install the meaning search model | The disk of the app data folder has less free space than the download needs. | Free some space and click **Install** again. |
+| The meaning search model can't be read. Download it again in Settings. | A model file is missing or damaged. | Click **Download again** in Settings. |
+
+## Frequently asked questions
+
+### Do I need the model to use Mbox Viewer?
+
+No. Every feature works without it, and search by keywords stays exactly the same. The model only adds meaning search and better similar messages.
+
+### How large is the download?
+
+The download is 149 MB, made of two files. The app also stores about 28 MB of prepared data per 100,000 messages, inside the index folder of each mailbox.
+
+### Does meaning search send my mail to the Internet?
+
+No. The model runs on your computer, and your messages never leave it. Apart from the images you choose to show, the download of the model is the only connection the app opens on its own, and it sends nothing about your mail.
+
+### Where does the model come from?
+
+It comes from Hugging Face. The model is potion-multilingual-128M by The Minish Lab, published under the MIT licence, and the app downloads an int8 copy of it that is 4 times smaller. The app checks each file against a SHA-256 checksum built into it before it installs anything.
+
+### Can I search in French and find English messages?
+
+Yes. The model places French and English text about the same topic close together, so a query in one language finds messages in the other. The model covers about 100 languages, and the app is tested with French and English.
+
+### Why does a result carry the badge By meaning?
+
+The badge marks a message that contains none of your words in the way keyword search needs. The app found it because its topic is close to your query.
+
+### Do operators such as from or after still work with Meaning on?
+
+Yes. Operators, negations and words under an operator keep filtering the results. Only the plain words of the query are compared by meaning.
+
+### How do I remove the model?
+
+Open **Settings**, go to **Local model** and click **Remove the model…**. The app deletes the model and the prepared data of every mailbox, and the **Meaning** button disappears. The startup dialog no longer offers the model.
+
+### Why did the app not find a message that I know is there?
+
+The model compares topics and can miss a paraphrase that shares no concept with your query. Turn **Meaning** off and search for a word that the message contains, or add a synonym.
+
+### Can I stop the startup dialog from coming back?
+
+Yes. Click **Never** in the dialog, or untick **Suggest the installation at startup** in Settings. **Not now** hides the dialog for 7 days. After you remove the model, the dialog no longer comes back until you tick the checkbox again.
+
+### Can an AI agent use meaning search?
+
+Yes, once you installed the model in the app. The MCP tools `search_messages` and `search_all_mailboxes` accept `mode`, and the server never downloads anything itself.
 
 ---
 
@@ -5044,7 +5315,7 @@ Mbox Viewer cleans every address before it copies it. It drops the parameters of
 # Similar messages
 
 URL: https://baptgb.github.io/mbox-viewer/docs/reading/similar-messages.html
-Last updated: 2026-12-02
+Last updated: 2026-12-03
 
 The reading pane of Mbox Viewer lists messages similar to the one you read, found from the words of its subject, body and attachments.
 
@@ -5083,6 +5354,14 @@ Three kinds of messages are left out of the results:
   order;
 - every message with the same Message-ID, such as a copy filed under another Gmail label.
 
+## What changes with the meaning search model?
+
+When the [meaning search model](https://baptgb.github.io/mbox-viewer/docs/search/meaning-search.html) is installed and the open message is
+prepared, the app builds a second list. That list holds the messages whose topic is closest to
+the open message, even when they share few words with it. The app merges the two lists by
+reciprocal rank fusion, so a message near the top of both lists comes first. The same messages are
+left out, and the model runs on your computer. Without the model, the section works on words only.
+
 ## Why is the section missing?
 
 The app hides the **Similar messages** section when no other message is close enough, which happens
@@ -5105,7 +5384,7 @@ Open the message and scroll to the **Similar messages** section under its body. 
 
 ### How does Mbox Viewer decide that two messages are similar?
 
-It compares the distinctive words of the subject, the body, the attachment names and the text of the attachments with the rest of the mailbox. Messages that share many of these words come first. No model and no network connection are involved.
+It compares the distinctive words of the subject, the body, the attachment names and the text of the attachments with the rest of the mailbox. Messages that share many of these words come first. When the meaning search model is installed, the app also compares the topic of the messages.
 
 ### Why is a copy of the message missing from the list?
 
@@ -5985,7 +6264,7 @@ several resources, described at the end of this page.
 | `suggest_senders` | Suggests up to 10 sender addresses that start with a prefix and puts the most frequent first. | Read |
 | `get_attachment_text` | Gives the text extracted from one attachment of a message. | Read |
 | `get_statistics` | Counts the messages of a query by sender, domain, month, label or weekday. | Read |
-| `search_similar` | Finds the messages closest to one message, from the words of its subject, body, attachment names and attachment text. | Read |
+| `search_similar` | Finds the messages closest to one message, from the words of its subject, body, attachment names and attachment text. With the meaning search model installed, it also uses the topic of the message. | Read |
 | `search_all_mailboxes` | Searches every shared mailbox with one query and merges the results. | Read |
 | `create_tag` | Creates a tag, or returns the existing one with `created: false`. | Write |
 | `set_message_tags` | Adds tags to messages or removes them. | Write |
@@ -6004,7 +6283,7 @@ brought back into it, and the answer reports the value used. Any other value out
 | Tool | Required | Optional |
 |---|---|---|
 | `list_mailboxes` | None | None |
-| `search_messages` | `mailbox` | `query` (up to 2,000 characters, empty for all messages), `limit` (1 to 50, default 20, clamped), `offset` (0 to 10,000), `sort` (`date_desc` by default, `date_asc` or `relevance`) |
+| `search_messages` | `mailbox` | `query` (up to 2,000 characters, empty for all messages), `limit` (1 to 50, default 20, clamped), `offset` (0 to 10,000), `sort` (`date_desc` by default, `date_asc` or `relevance`), `mode` (`keyword` by default, `semantic` or `hybrid`) |
 | `get_message` | `mailbox`, `id` | `max_chars` (1,000 to 20,000, default 20,000, clamped) |
 | `get_thread` | `mailbox`, `id` | `limit` (1 to 50, default 10, clamped) |
 | `list_labels` | `mailbox` | None |
@@ -6013,7 +6292,7 @@ brought back into it, and the answer reports the value used. Any other value out
 | `get_attachment_text` | `mailbox`, `id`, `attachment_index` (from `get_message`) | `max_chars` (1,000 to 200,000, default 20,000, clamped) |
 | `get_statistics` | `mailbox`, `group_by` (`sender`, `domain`, `month`, `label` or `weekday`) | `query` (empty for all messages), `limit` (1 to 100, default 20, clamped) |
 | `search_similar` | `mailbox`, `id` | `limit` (1 to 50, default 10, clamped) |
-| `search_all_mailboxes` | None | `query` (up to 2,000 characters, empty for all messages), `limit` (1 to 50, default 20, clamped), `offset` (0 to 10,000), `sort` (`date_desc` by default, `date_asc` or `relevance`) |
+| `search_all_mailboxes` | None | `query` (up to 2,000 characters, empty for all messages), `limit` (1 to 50, default 20, clamped), `offset` (0 to 10,000), `sort` (`date_desc` by default, `date_asc` or `relevance`), `mode` (`keyword` by default, `semantic` or `hybrid`) |
 | `create_tag` | `mailbox`, `name` (up to 60 characters, no quotation marks) | `color` (0 to 15 or a color name, default 0) |
 | `set_message_tags` | `mailbox`, `ids` (1 to 200 message ids) | `add` and `remove` (up to 20 tag names or ids each, at least one of the two) |
 | `create_folder` | `mailbox`, `name` (up to 60 characters, no quotation marks) | `query` (the search the folder came from) |
@@ -6039,7 +6318,7 @@ Every answer is one block of compact JSON. Empty fields are left out. Addresses 
 | Tool | Main fields of the answer |
 |---|---|
 | `list_mailboxes` | `mailboxes` with `id`, `name`, `path`, `status`, `message_count`, `date_min`, `date_max` and `labels`, plus a `hint` when no mailbox is shared |
-| `search_messages` | `total`, `offset`, `limit`, `next_offset` (null at the end) and `items` with `id`, `date`, `from`, `to`, `subject`, `snippet`, `has_attachment`, `labels`, `tags`, `folders` and `flags`, plus `attachment_match: true` when only the text of an attachment matched |
+| `search_messages` | `total`, `offset`, `limit`, `next_offset` (null at the end) and `items` with `id`, `date`, `from`, `to`, `subject`, `snippet`, `has_attachment`, `labels`, `tags`, `folders` and `flags`, plus `attachment_match: true` when only the text of an attachment matched and `semantic_match: true` when only the meaning of the message matched |
 | `get_message` | The headers, `message_id`, `attachments` (index, file name, type and size), `text`, `text_source` (`plain` or `html`), `truncated`, `max_chars` and `flags` |
 | `get_thread` | `thread_id`, `total`, `limit`, `omitted` and `messages`, each with its summary and text |
 | `list_labels` | `labels` with `name` and `count` |
@@ -6105,12 +6384,14 @@ An error answer starts with a stable code, followed by one sentence and the next
 | `export_dir_not_set` | No usable export directory is set. | Choose an **Export directory for attachments**. |
 | `not_found` | The message, attachment, tag or folder does not exist. | Check the id or create the tag or folder first. |
 | `invalid_argument` | A parameter is missing, has the wrong type or is out of range. | The message names the parameter and the allowed range. |
+| `model_not_installed` | A search asked for `mode` `semantic` or `hybrid`, and the meaning search model is not installed. | Install the model in **Settings › Local model**, or search with `mode` `keyword`. |
+| `model_unreadable` | A search asked for `mode` `semantic` or `hybrid`, and the files of the installed model fail their checks. | Click **Download again** in **Settings › Local model**, or search with `mode` `keyword`. |
 | `internal` | The server could not complete the call. | Retry once, then check the server log. |
 
 ## How do the newer tools work?
 
-Version 0.6.0 added five tools. They work on the same index as the app and need no model and no
-network connection.
+Version 0.6.0 added five tools. They work on the same index as the app and need no network
+connection.
 
 - `get_attachment_text` extracts the text of a PDF, Word, PowerPoint, Excel, OpenDocument, RTF,
   plain text, CSV, Markdown, HTML or `.eml` attachment when the agent calls it. It uses the same
@@ -6127,8 +6408,9 @@ network connection.
   [Statistics and filters](https://baptgb.github.io/mbox-viewer/docs/search/statistics-and-filters.html) shows the same counts in the app.
 - `search_similar` picks the distinctive words of one message, from its subject, its body, the
   names of its attachments and their text, and returns the messages that share the most of them.
-  It leaves out the message itself, the other messages of its conversation and every copy with the
-  same Message-ID.
+  When the meaning search model is installed and the message is prepared, it merges these
+  messages with the messages whose topic is closest. It leaves out the message itself, the other
+  messages of its conversation and every copy with the same Message-ID.
 - `search_all_mailboxes` runs one query over every shared mailbox that is ready and merges the
   results by date (newest first by default) or by relevance. Each item carries the `mailbox` id to
   pass to `get_message`. Paging stops at 10,000 results, so `next_offset` is null beyond.
@@ -6147,6 +6429,30 @@ network connection.
   file of a mailbox that Mbox Viewer opened, shared or not, even with `overwrite: true`, and it
   refuses every export when the export directory lies inside a folder of messages that the app
   opened. `save_attachment` follows the same rule.
+
+## How does the mode parameter work?
+
+`search_messages` and `search_all_mailboxes` accept `mode`, which chooses how the query is
+matched. The modes other than `keyword` need the [meaning search model](https://baptgb.github.io/mbox-viewer/docs/search/meaning-search.html),
+which you install in the app.
+
+| Mode | What the tool returns |
+|---|---|
+| `keyword` | The tool returns the messages that contain the words of the query. This is the default, and it matches the search bar of the app. |
+| `semantic` | The tool returns the messages whose topic is closest to the plain words of the query. `sort` `relevance` orders them by closeness, and the date sorts order them by date. |
+| `hybrid` | The tool merges the keyword results and the semantic results by reciprocal rank fusion, like the **Meaning** button of the app. Exact keyword matches stay near the top. |
+
+Operators such as `from:`, `label:` and `after:`, and words with a minus sign, filter the results
+in every mode. An item found only by meaning carries `semantic_match: true` and has no snippet.
+The answer carries the warning `semantic_index_incomplete` while a mailbox is still being
+prepared. It carries `semantic_query_empty` when the query holds only operators, and the tool then
+searches by keywords.
+
+The server never downloads the model and never prepares a mailbox. It loads the model that the app
+installed, computes the vector of the query only and reads the data that the app prepared. It
+unloads the model after 5 idle minutes. Without the model, a mode other than `keyword` answers
+`model_not_installed`, and the agent can retry with `keyword`. The audit log records the mode of
+each search.
 
 ## What resources does the server expose?
 
@@ -6231,6 +6537,10 @@ Yes. `search_all_mailboxes` runs one query over every mailbox you share and merg
 ### Can the agent read the text of a PDF attachment?
 
 Yes. `get_attachment_text` extracts the text of a PDF, Office, OpenDocument, RTF, text or HTML attachment when the agent calls it. It never returns the bytes of the file.
+
+### Can the agent search by meaning instead of keywords?
+
+Yes, when you installed the meaning search model in the app. The agent passes `mode` set to `hybrid` or `semantic` to `search_messages` or `search_all_mailboxes`. Without the model, these modes answer `model_not_installed`, and the server never downloads the model itself.
 
 ### Which prompts does the server offer?
 
@@ -6539,15 +6849,15 @@ No. **Show the reading pane** and **Always show remote images** are stored in th
 # Settings reference
 
 URL: https://baptgb.github.io/mbox-viewer/docs/settings/reference.html
-Last updated: 2026-12-02
+Last updated: 2026-12-03
 
-The Settings dialog has three sections. This page gives the label and default value of each option, the fields of settings.json and where they are stored.
+The Settings dialog has four sections. This page gives the label and default value of each option, the fields of settings.json and where they are stored.
 
 This page lists every option of the Mbox Viewer **Settings** dialog with its exact label, its
-default value and its effect. The dialog has three sections, called **Language**, **Reading** and
-**MCP server (AI agents)**. The app saves each change as soon as you make it. The language and the
-MCP server options go into a file named `settings.json`, and the reading options stay in the
-local storage of the app window.
+default value and its effect. The dialog has four sections, called **Language**, **Reading**,
+**Local model** and **MCP server (AI agents)**. The app saves each change as soon as you make
+it. The language, the startup suggestion of the meaning search model and the MCP server options go
+into a file named `settings.json`. The reading options stay in the local storage of the app window.
 
 ## How do I open Settings?
 
@@ -6575,6 +6885,24 @@ explains what the setting translates and what it leaves alone.
 
 The top bar button **Hide reading pane** or **Show reading pane** toggles the first option. The
 **Always show images** button in the reading pane ticks the second one.
+
+## Local model options
+
+The **Local model** section installs and removes the optional model that enables
+[meaning search](https://baptgb.github.io/mbox-viewer/docs/search/meaning-search.html). The download is 149 MB, and the app never starts it
+on its own.
+
+| Item | Default | Effect |
+|---|---|---|
+| Status line | "Not installed. The download is 149 MB." | It shows the state of the model. During a download it reads "Downloading: 61 MB of 149 MB." with a progress bar, and once installed it gives the date of the installation. |
+| **Install** | Not applicable | It downloads and installs the model in the background. **Cancel** stops the download, and the next **Install** resumes it. |
+| **Download again** | Not applicable | It replaces the model files with a fresh copy and keeps the prepared data. It appears in place of **Install** when the model files cannot be read. |
+| **Remove the model…** | Not applicable | It deletes the model and the prepared data of every mailbox after a confirmation. Meaning search stops until you install the model again, and the startup dialog no longer offers the model. |
+| Preparation line | Not applicable | It shows how many mailboxes are prepared and the progress of the mailbox being prepared. For instance, it can read "Prepared: 3 of 4 mailboxes." and "Inbox: 12,000 of 50,000 messages." |
+| **Suggest the installation at startup** | Ticked | It shows the dialog that offers the model at startup while the model is not installed. **Not now** in that dialog hides it for 7 days. |
+
+The section ends with the credits of the model. The model is potion-multilingual-128M by The Minish
+Lab, published under the MIT licence, and its vocabulary comes from BAAI/bge-m3.
 
 ## MCP server options
 
@@ -6630,9 +6958,10 @@ Mbox Viewer keeps its data in two folders per platform. Your `.mbox` files are n
 
 | What | macOS | Windows |
 |---|---|---|
-| `settings.json` (language and MCP server) | `~/Library/Application Support/com.mboxviewer.viewer/` | `%LOCALAPPDATA%\com.mboxviewer.viewer\` |
+| `settings.json` (language, meaning search suggestion and MCP server) | `~/Library/Application Support/com.mboxviewer.viewer/` | `%LOCALAPPDATA%\com.mboxviewer.viewer\` |
 | Mailbox registry and indexes | same folder | same folder |
 | Tags and virtual folders | same folder, `annotations/` | same folder, `annotations\` |
+| Meaning search model, when installed | same folder, `models/` | same folder, `models\` |
 | Logs | `~/Library/Logs/com.mboxviewer.viewer/` | `%LOCALAPPDATA%\com.mboxviewer.viewer\logs\` |
 | MCP audit log | logs folder, `mcp-audit.jsonl` | logs folder, `mcp-audit.jsonl` |
 
@@ -6642,7 +6971,8 @@ never leaves a half-written file.
 
 ## What does settings.json contain?
 
-The file holds the language and the MCP server policy. A missing file means default settings. A
+The file holds the language, the startup suggestion of the meaning search model and the MCP server
+policy. A missing file means default settings. A
 corrupt file also means default settings, and the app writes a warning in its log.
 
 | Field | Values | Default |
@@ -6653,6 +6983,10 @@ corrupt file also means default settings, and the app writes a warning in its lo
 | `mcp.allowed_mailboxes` | List of mailbox identifiers | Empty list |
 | `mcp.allow_writes` | `true` or `false` | `false` |
 | `mcp.export_dir` | Absolute path of a folder, or `null` | `null` |
+| `model.prompt` | `"ask"` or `"never"` | `"ask"` |
+| `model.snoozed_until` | Unix time in seconds until which the startup dialog stays hidden, or `null` | `null` |
+| `model.status` | `"not_installed"`, `"installing"`, `"installed"` or `"failed"` | `"not_installed"` |
+| `model.installed_at` | Unix time in seconds of the installation, or `null` | `null` |
 
 Here is a file with the server enabled and one mailbox shared:
 
@@ -6665,9 +6999,19 @@ Here is a file with the server enabled and one mailbox shared:
     "allowed_mailboxes": ["<mailbox id>"],
     "allow_writes": false,
     "export_dir": null
+  },
+  "model": {
+    "status": "not_installed",
+    "prompt": "ask",
+    "installed_at": null,
+    "snoozed_until": null
   }
 }
 ```
+
+The app manages the `model` object itself. It changes `model.prompt` and `model.snoozed_until`
+through the buttons of the startup dialog and the checkbox of the **Local model** section, and it
+keeps its own `model.status` and `model.installed_at` when a setting changes.
 
 > Warning: A token that is not exactly 64 lowercase hexadecimal characters turns the server off.
 > Edit the file only while Mbox Viewer is closed, and prefer the Settings dialog when you can.
@@ -6700,12 +7044,14 @@ window.
 | Last mailbox | The mailbox that was selected when you closed the app opens again at the next start. |
 | Recent searches | The app keeps the last 10 searches and lists them under **Recent searches** in the search box. |
 | Recently opened | The welcome screen lists the last 8 mbox files you opened under **Recently opened**. |
+| **Meaning** button | The app keeps the state of the **Meaning** button of the search bar. It is off by default. |
 
 ## How do I reset the settings?
 
 1. Quit Mbox Viewer.
 2. Delete `settings.json` from the app data folder listed above.
 3. Open Mbox Viewer again. The language goes back to **System default** and the MCP server is off.
+   The meaning search model stays installed.
 
 Deleting the file also deletes the MCP access token. When you turn the server on again, the app
 creates a new token, and each client you connected needs it. Your mailboxes, indexes, tags and
@@ -6747,7 +7093,11 @@ No. Tags and virtual folders are stored per mailbox in the `annotations` folder 
 
 ### Does Mbox Viewer sync settings between computers?
 
-No. Mbox Viewer has no account and makes no network connection of its own. To reuse your settings on another computer, copy `settings.json` while the app is closed on both.
+No. Mbox Viewer has no account. Apart from the images you choose to show, the only connection it opens on its own is the download of the meaning search model when you start it. To reuse your settings on another computer, copy `settings.json` while the app is closed on both.
+
+### How do I stop the app from offering the meaning search model?
+
+Untick **Suggest the installation at startup** in the **Local model** section, or click **Never** in the startup dialog. Both set `model.prompt` to `"never"` in `settings.json`. Removing the model does the same.
 
 ### Which settings take effect without a restart?
 
@@ -7525,7 +7875,7 @@ Claude Desktop and Claude Code read the list of resources when they connect. Res
 # Report a problem
 
 URL: https://baptgb.github.io/mbox-viewer/docs/troubleshooting/report-a-problem.html
-Last updated: 2026-12-02
+Last updated: 2026-12-03
 
 Report a bug in Mbox Viewer on GitHub with the version, the system, the steps and the right log lines. Ask questions in GitHub Discussions.
 
@@ -7652,19 +8002,20 @@ Yes. Start a discussion in GitHub Discussions and describe the problem the featu
 
 ### Does Mbox Viewer send crash reports by itself?
 
-No. The app has no telemetry and makes no network connection of its own. The maintainer learns about a problem only when someone reports it.
+No. The app has no telemetry. Apart from the images you choose to show, the only connection it opens on its own is the download of the meaning search model when you start it. The maintainer learns about a problem only when someone reports it.
 
 ---
 
 # Privacy and offline use
 
 URL: https://baptgb.github.io/mbox-viewer/docs/about/privacy.html
-Last updated: 2026-12-02
+Last updated: 2026-12-03
 
 Mbox Viewer works offline and keeps your mail on your computer. See what it stores, what it blocks and what an AI agent can read.
 
 Mbox Viewer keeps your mail on your computer. The app has no account, no telemetry and no update
-check, and it makes no network connection of its own. It reads `.mbox` files read-only and writes
+check. It makes no network connection of its own, except the download of the meaning search model
+when you start it. It reads `.mbox` files read-only and writes
 its index, settings, tags and virtual folders to a data folder in your user account. Remote images
 are blocked and scripts in emails never run. An AI agent can read your mail only after you turn on
 the MCP server and tick a mailbox.
@@ -7676,18 +8027,25 @@ the MCP server and tick a mailbox.
 | Mailbox list and indexes | `~/Library/Application Support/com.mboxviewer.viewer/` | `%LOCALAPPDATA%\com.mboxviewer.viewer\` |
 | Tags and virtual folders | `annotations/` in the same folder | `annotations\` in the same folder |
 | Settings and the MCP token | `settings.json` in the same folder | `settings.json` in the same folder |
+| Meaning search model, when installed | `models/` in the same folder | `models\` in the same folder |
+| Prepared data for meaning search | `vectors.bin` in the index folder of each mailbox | `vectors.bin` in the index folder of each mailbox |
 | Logs and the MCP audit log | `~/Library/Logs/com.mboxviewer.viewer/` | `%LOCALAPPDATA%\com.mboxviewer.viewer\logs\` |
 | Attachments you open | `mbox-viewer-attachments/` in the system temporary folder | `%TEMP%\mbox-viewer-attachments\` |
 
-The index contains the text of your messages, because search needs it. Treat the data folder with
+The index contains the text of your messages, because search needs it. The `vectors.bin` file
+holds numbers computed from the subject and body of each message, so it gets the same protection
+as the index and is deleted with it. Treat the data folder with
 the same care as the `.mbox` files. On macOS, `settings.json` is readable and writable by your
 account only.
 
 ## Does the app connect to the Internet?
 
-The app makes no connection on its own. Three actions can reach the network, and you start each of
+The app makes no connection on its own. Four actions can reach the network, and you start each of
 them:
 
+- **Install** downloads the [meaning search model](https://baptgb.github.io/mbox-viewer/docs/search/meaning-search.html). The button sits
+  in the dialog that offers the model at startup and in the **Local model** section of Settings.
+  This is the only connection that the app itself opens.
 - **Show images** loads the remote images of the message you read. **Always show images** in
   Settings loads them for every message.
 - A click on an `http` or `https` link opens it in your default browser.
@@ -7695,6 +8053,13 @@ them:
 
 A `mailto:` link copies the address instead of opening a mail program. Other kinds of links are
 ignored.
+
+The model download fetches two files with a total of 149 MB from `huggingface.co` over HTTPS. The
+app follows redirects only to the Hugging Face download servers, whose names end in `.hf.co`, and
+it checks each file against a SHA-256 checksum built into it. Hugging Face sees the IP address of
+your computer and the names of the files. The request carries no cookie, no account and nothing
+about your mail. The model then runs on your computer, and neither the MCP server nor the command
+line ever downloads it.
 
 ## How does the app protect me from a malicious email?
 
@@ -7744,7 +8109,8 @@ you share it, and remove the parts listed in [Report a problem](https://baptgb.g
 1. In the sidebar, right-click each mailbox and choose **Remove from list**. This deletes its index
    and sets its tags and folders aside in `annotations/removed/`.
 2. Quit Mbox Viewer.
-3. Delete the data folder and the logs folder listed above.
+3. Delete the data folder and the logs folder listed above. The data folder also holds the meaning
+   search model, which **Remove the model…** in Settings deletes on its own.
 4. Delete the app itself, or uninstall it on Windows from **Settings › Apps**.
 
 Your `.mbox` files are never touched by these steps. Delete them yourself if you no longer need
@@ -7754,7 +8120,7 @@ them.
 
 ### Does Mbox Viewer send my emails anywhere?
 
-No. Mbox Viewer makes no network connection of its own. It has no account, no telemetry and no update check, and it reads your `.mbox` files on your computer only.
+No. Mbox Viewer makes no network connection of its own, except the download of the meaning search model when you start it. It has no account, no telemetry and no update check, and it reads your `.mbox` files on your computer only.
 
 ### Does Mbox Viewer modify my mbox file?
 
@@ -7783,6 +8149,10 @@ No. The logs never contain message bodies or attachments. The MCP audit log reco
 ### How do I delete every trace of my mail from the app?
 
 Remove the mailbox from the sidebar to delete its index, then delete the data folder and the logs folder of the app. Your `.mbox` file stays where it is.
+
+### What does the download of the meaning search model reveal?
+
+It reveals the IP address of your computer and the names of the two model files to Hugging Face. The request carries no cookie and no account, and nothing about your mail is sent.
 
 ### Is my mail encrypted on disk?
 
@@ -7870,6 +8240,25 @@ is cut to its first 64 bytes in the index. Highlighting of a prefix search such 
 is limited to the most frequent matches, while the results themselves are complete. When a query
 returns less than you expect, check it against [Search finds nothing](https://baptgb.github.io/mbox-viewer/docs/troubleshooting/search-finds-nothing.html).
 
+## Which limits apply to meaning search?
+
+[Meaning search](https://baptgb.github.io/mbox-viewer/docs/search/meaning-search.html) needs an optional model that you download once. These
+limits apply only when it is installed.
+
+| Item | Limit |
+|---|---|
+| Download of the model | The model is downloaded once and weighs 149 MB. When the usual copy is gone, the download of the original model weighs 531 MB and needs your confirmation. |
+| Free disk space for the installation | The size of the download plus 5 percent |
+| Memory while the model is loaded | About 200 MB. The app unloads the model after 5 minutes without a meaning search or a preparation. |
+| Prepared data | About 28 MB per 100,000 messages, stored with the index of each mailbox |
+| Text compared per message | The subject and the first 2,000 characters of the body. Quoted lines, the signature and the text of attachments are left out. |
+| Text compared per query or message | 512 tokens, which is roughly 3,500 characters |
+| Results found by meaning | 1,000 per search at most. Messages too far from the query are dropped. |
+| Mailboxes prepared at the same time | 1, after the indexing jobs |
+
+The model ignores word order and negation, and it can miss a paraphrase that shares no concept
+with the query. Keyword matches always stay in the results of the **Meaning** button.
+
 ## Which limits apply to AI agents?
 
 The MCP server bounds its answers to keep the context of the agent small.
@@ -7908,6 +8297,8 @@ parameter range.
 | Messages that share a Message-ID share their tags and folders. | No workaround exists. The Message-ID is what identifies a message. |
 | Tags and folders can be created during the first indexing but applied only once the mailbox is ready. | Wait for the indexing to finish. |
 | A dynamic folder whose query uses `newer_than:` or `older_than:` does not follow the clock. | Click the refresh button of the folder in the sidebar. |
+| Meaning search treats "the payment arrived" and "the payment never arrived" alike. | Search with a keyword that the message contains, or turn **Meaning** off. |
+| The download of the meaning search model fails behind a proxy or a firewall that blocks `huggingface.co` or `*.hf.co`. | Allow these hosts for the computer, then click **Install** again. The download resumes where it stopped. |
 | A version before 0.7.0 does not read the tags and folders of a mailbox that has a dynamic folder. Its MCP server reports them as unavailable, and so does a Claude Desktop extension exported by that version. The app of that version renames the file to `<mailbox id>.json.bak-<date>` in the `annotations` folder and starts with no tags or folders. | Export the Claude Desktop extension again after each update. After going back to an earlier version and then updating again, quit the app and rename the newest `.bak-` file back to `<mailbox id>.json`. |
 
 ## Where do I follow changes?
@@ -7963,6 +8354,10 @@ No. Each mailbox has its own tags and virtual folders. An export of messages doe
 
 Search reads the text of PDF, Word, PowerPoint, Excel, OpenDocument, plain text, CSV, Markdown, HTML, RTF and `.eml` attachments of up to 20 MiB. It indexes the first 2 MiB of text of each one and reads no text inside images.
 
+### How much space and memory does meaning search use?
+
+The optional model takes 149 MB on disk and about 200 MB of memory while it is loaded. The prepared data takes about 28 MB per 100,000 messages, and the app unloads the model after 5 idle minutes.
+
 ### Why is the app not signed?
 
 The builds have no Apple Developer ID and no Windows Authenticode certificate, and the Linux files carry no GPG signature. macOS and Windows therefore warn on the first launch, and the install pages explain how to allow the app once.
@@ -8008,7 +8403,9 @@ The changelog gives the details of each line, including the fixes that this tabl
 
 ## How do I know when a new version is out?
 
-Mbox Viewer does not check for updates, because it makes no network connection of its own. To get
+Mbox Viewer does not check for updates. Apart from the images you choose to show, the only
+connection it opens on its own is the download of the meaning search model when you start it. To
+get
 a notification, open the [GitHub repository](https://github.com/baptgb/mbox-viewer), click
 **Watch**, choose **Custom** and tick **Releases**. GitHub then notifies you each time a version is
 published. You can also open the releases page from time to time.
@@ -8053,7 +8450,7 @@ The latest version is 0.8.0. It was released on 3 December 2026. It opens Maildi
 
 ### Does Mbox Viewer tell me when an update is available?
 
-No. The app has no update check and makes no network connection of its own. Watch the releases of the GitHub repository if you want GitHub to notify you.
+No. The app has no update check. Apart from the images you choose to show, the only connection it opens on its own is the download of the meaning search model when you start it. Watch the releases of the GitHub repository if you want GitHub to notify you.
 
 ### How do I update Mbox Viewer?
 
@@ -8380,6 +8777,7 @@ so a typo never opens a window.
 | `--limit N` | 1 to 50 | `--similar` | It sets the number of messages printed. The default is 10. |
 | `--offset N` | 0 to 10000 | `--search`, `--search-all` | It skips that many results to show the next page. The default is 0. |
 | `--sort ORDER` | `date_desc`, `date_asc` or `relevance` | `--search`, `--search-all` | It orders the results. The default is `date_desc`. It puts the newest message first. |
+| `--mode MODE` | `keyword`, `semantic` or `hybrid` | `--search`, `--search-all` | It chooses how the query is matched. The default is `keyword`. The other modes need the meaning search model. |
 | `--max-chars N` | 1000 to 20000 | `--message` | It cuts the text of the message at N characters. The default is 20000. |
 | `--max-chars N` | 1000 to 200000 | `--attachment-text` | It cuts the text of the attachment at N characters. The default is 20000. |
 | `--group-by DIM` | `sender`, `domain`, `month`, `label` or `weekday` | `--stats` | It chooses how the messages are counted. It is required. |
@@ -8581,6 +8979,33 @@ puts the newest first. Each line shows the mailbox the message comes from. Pass 
 `search_all_mailboxes` MCP tool, where each item carries its `mailbox` id. Unlike the MCP tool,
 the command line searches every mailbox of the sidebar, shared with agents or not.
 
+## How do I search by meaning?
+
+```sh
+mbox-viewer --search "All mail" 'from:olivia contract renewal' --mode hybrid
+mbox-viewer --search-all 'facture impayée' --mode semantic --sort relevance
+```
+
+`--mode` works with `--search` and `--search-all`, and it needs the
+[meaning search model](https://baptgb.github.io/mbox-viewer/docs/search/meaning-search.html) installed in the app. The command line never
+downloads the model and never prepares a mailbox. It loads the installed model, computes the vector
+of the query and reads the data that the app prepared.
+
+| Mode | What the command prints |
+|---|---|
+| `keyword` | The command prints the messages that contain the words of the query. This is the default. |
+| `semantic` | The command prints the messages whose topic is closest to the plain words of the query. `--sort relevance` orders them by closeness. |
+| `hybrid` | The command merges the keyword results and the semantic results, like the **Meaning** button of the app. |
+
+Operators such as `from:` and `after:`, and words with a minus sign, filter the results in every
+mode. With `--json`, an item found only by meaning carries `semantic_match: true`. While a mailbox
+is still being prepared, the command writes the warning `semantic_index_incomplete` to standard
+error. Without the model, `semantic` and `hybrid` stop with this error and exit code 1:
+
+```text
+mbox-viewer: model_not_installed: The meaning search model is not installed: install it in Settings
+```
+
 ## How do I count messages?
 
 ```sh
@@ -8603,7 +9028,9 @@ mbox-viewer --similar "All mail" 1834217
 
 The command prints the messages closest to message 1834217 and puts the closest first. It leaves
 out the message itself, the other messages of its conversation and every copy with the same
-Message-ID. With `--json`, it prints the result of the `search_similar` MCP tool.
+Message-ID. When the meaning search model is installed and the message is prepared, the command
+also takes the topic of the message into account. With `--json`, it prints the result of the
+`search_similar` MCP tool.
 [Similar messages](https://baptgb.github.io/mbox-viewer/docs/reading/similar-messages.html) explains how the app compares messages.
 
 ## How do I read the text of an attachment?
@@ -8647,7 +9074,7 @@ reads mbox or `.eml` files can open the result.
 | Code | Meaning | Example |
 |---|---|---|
 | 0 | The command succeeded, even when a search found nothing. | `--search` with no match, or a reader such as `head` that stops early |
-| 1 | The mailbox, the message, the folder or the attachment was not found, the mailbox cannot be read, or there is nothing to export. | An unknown mailbox, a mailbox that is not `ready`, an unknown message id, an unknown attachment index, an unknown or empty `--folder`, an unreadable tags file, an export query that matches nothing, or an export file that would replace or go into the mail of a mailbox |
+| 1 | The mailbox, the message, the folder or the attachment was not found, the mailbox cannot be read, or there is nothing to export. | An unknown mailbox, a mailbox that is not `ready`, a `--mode` other than `keyword` without the meaning search model, an unknown message id, an unknown attachment index, an unknown or empty `--folder`, an unreadable tags file, an export query that matches nothing, or an export file that would replace or go into the mail of a mailbox |
 | 2 | The command line is wrong, or the export is too large. | An unknown flag, a missing argument, a number out of range, a name that matches several mailboxes, a bad `--out` or `--file-name`, or more than 10,000 messages or 2 GiB to export |
 | 3 | The data folder of the app cannot be read. | An unreadable data folder or a corrupt `mailboxes.json` |
 | 4 | The output cannot be written. | A full disk while standard output goes to a file, or an export file that exists without `--overwrite` |
@@ -8672,6 +9099,7 @@ These are the main error texts:
 | `mailbox not found: <argument>` | 1 |
 | `mailbox_not_ready: mailbox "<name>" is not ready (<status>)` | 1 |
 | `message not found: <id>` | 1 |
+| `model_not_installed: The meaning search model is not installed: install it in Settings` | 1 |
 | `the tags and folders of mailbox "<name>" cannot be read.` | 1 |
 | `"<argument>" matches several mailboxes:` followed by the candidates | 2 |
 | `unknown command <flag>` or `unknown option <flag>` | 2 |
@@ -8679,6 +9107,8 @@ These are the main error texts:
 ## What does the command line not do?
 
 - It never indexes or reindexes a file. Open the mailbox in the app for that.
+- It never downloads the meaning search model and never prepares a mailbox for meaning search.
+  Install the model in the app.
 - It never changes tags, virtual folders, settings or the mailbox list.
 - It writes no file, except the one `--export` creates in the folder you name.
 - It reads the data folder of the installed app only, the one described in
@@ -8713,6 +9143,10 @@ Yes. The command line takes no lock on the data folder and opens no window, so i
 ### Which query syntax does --search accept?
 
 It accepts the same query language as the search bar of the app. Operators such as `from:`, `has:attachment`, `after:`, `label:` and `tag:` work, and so do `OR`, the minus sign and quotes.
+
+### Can the command line search by meaning?
+
+Yes, when the meaning search model is installed in the app. Add `--mode hybrid` or `--mode semantic` to `--search` or `--search-all`. Without the model, the command stops with `model_not_installed` and exit code 1, and it never downloads the model itself.
 
 ### How do I use the results in a script?
 

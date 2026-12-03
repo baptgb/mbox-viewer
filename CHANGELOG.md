@@ -1,5 +1,82 @@
 # Changelog
 
+## Unreleased (feature/local-model)
+
+Not released yet. This section describes the work of the branch `feature/local-model`, which is
+merged only after the owner has tested it. Design: `docs/superpowers/specs/2026-12-03-local-model-design.md`.
+
+### New
+
+- **Meaning search with an optional local model**: Mbox Viewer can install, once and only when
+  you ask, a small multilingual embedding model (potion-multilingual-128M by The Minish Lab, MIT
+  licence, vocabulary from BAAI/bge-m3). With it, search finds messages about a topic even when
+  they do not contain the words of the query, in French and in English, and the similar messages
+  of the reading pane get better. Without the model, the app behaves exactly as before.
+- **One download, started by you**: at startup, when at least one mailbox is open and the model
+  is not installed, a dialog offers the installation with its size (149 MB) and three buttons:
+  **Install**, **Not now** (asks again in 7 days) and **Never**. Settings has a new section,
+  **Local model**, with the status, the download progress, **Install** (or **Download again**
+  when the model files cannot be read), **Remove the model…**, the preparation progress of each
+  mailbox, the checkbox **Suggest the installation at startup** and the credits of the model. The
+  dialog also says that the app then prepares the mailboxes in the background (about 28 MB of disk
+  per 100,000 messages) and that the model can be removed at any time. Removing the model stops
+  the startup proposal until the checkbox is ticked again. New commands: `get_model_status`,
+  `install_model`, `cancel_model_install`, `reinstall_model`, `uninstall_model`,
+  `set_model_prompt` and `cancel_embedding`, and `Settings.model` keeps the state of the model and
+  of the startup dialog. New events: `model-status` and `embedding-progress`.
+- **What is downloaded**: two files pinned by commit hash, size and SHA-256 in the app,
+  `model.safetensors` (130,091,948 bytes, the int8 copy `soubruno/potion-multilingual-128M-int8`)
+  and `tokenizer.json` (18,616,131 bytes, from `minishlab/potion-multilingual-128M`), over HTTPS
+  from huggingface.co and its `*.hf.co` download servers only. The download resumes after an
+  interruption, nothing is installed unless both checksums match, and the model is stored in
+  `models/potion-multilingual-128M-int8/` in the app data folder. When the int8 copy is no longer
+  available, the app offers the original model instead (531 MB, converted on your computer to the
+  same 149 MB model) and downloads it only after you confirm that size.
+- **Background preparation**: after the installation, the app computes one vector per message
+  (subject and the first 2,000 characters of the body, quoted lines and signature left out) and
+  stores it in `vectors.bin` inside the index folder of each mailbox, about 28 MB per 100,000
+  messages. A mailbox indexed while the model is installed gets its vectors with its index. The
+  work resumes where it stopped after a restart, and a reindex recomputes only the messages that
+  changed. The vectors moved by a reindex are used again only once every message was checked
+  against its new text, so a message removed from the middle of a mailbox never lends its vector
+  to its neighbour. A document that cannot be read is counted once and does not restart the work
+  at every launch. `MailboxInfo.semantic` reports the progress.
+- **Meaning toggle**: a **Meaning** button in the search bar, shown only when the model is
+  installed, searches in hybrid mode. Keyword matches and messages found by meaning are merged by
+  reciprocal rank fusion, so exact keyword matches stay near the top, every keyword match stays in
+  the results, and the results found only by meaning carry a **By meaning** badge. Turning the
+  button off brings back the sort that was in use before. Operators such as `from:`, `label:`, `after:` and `-word`
+  keep filtering. The `search` command gains an optional `mode` (`keyword` by default, `semantic`
+  or `hybrid`), and `MessageSummary` gains `semantic_match`.
+- **Similar messages**: when a message has a vector, the reading pane, `search_similar` and
+  `--similar` merge the word-based neighbours with the closest vectors.
+- **MCP server and command line**: `search_messages` and `search_all_mailboxes` take `mode`, and
+  `--search` and `--search-all` take `--mode keyword|semantic|hybrid`. They load the installed
+  model read-only, embed only the query and never download anything. Without the model, a mode
+  other than `keyword` answers `model_not_installed`, and a damaged model answers
+  `model_unreadable` (exit code 1 on the command line).
+- **New codes**: errors `model_not_installed`, `model_install_running`, `model_download_failed`,
+  `model_checksum_mismatch`, `model_not_enough_disk_space` and `model_unreadable`, and search
+  warnings `semantic_index_incomplete` and `semantic_query_empty`.
+- **Documentation**: a new page, Meaning search, in English and French. The privacy, settings,
+  MCP tools, command line and limits pages describe the model and its download.
+
+### Good to know
+
+- **Network access**: apart from the images you choose to show, the model download is the only
+  connection the app opens on its own, and only after you click **Install** or **Download
+  again**. Hugging Face sees the IP address of the computer and the names of the files, and
+  nothing about your mail is sent.
+- **Checks**: the model files are checked against their checksums each time the model is loaded,
+  and one load at a time serves every caller. A damaged model found by a search turns the state to
+  failed, so Settings offers **Download again** and the search falls back to keywords.
+- **Memory and disk**: the model takes about 200 MB of memory while it is in use and is unloaded
+  after 5 idle minutes. **Remove the model…** deletes it and every `vectors.bin`.
+- **Limits**: the model compares the topic of short texts. It ignores word order and negation, can
+  miss a paraphrase that shares no concept word, and does not read the text of attachments.
+- **New dependencies**: `spm_precompiled` (Apache-2.0) for the tokenizer, and `ureq` with `rustls`
+  and `ring` for the download only. `ring` brings C and assembly code, the only non-Rust code this branch adds.
+
 ## 0.8.0 (2026-12-03)
 
 ### New

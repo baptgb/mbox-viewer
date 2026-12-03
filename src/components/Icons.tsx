@@ -242,3 +242,10 @@ export const RefreshIcon = (p: IconProps) => (
     <path d="M13 2.5v3h-3" />
   </Svg>
 );
+/** Meaning search (local model): two sparkles. */
+export const MeaningIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M6.5 2.5 7.6 5.9 11 7 7.6 8.1 6.5 11.5 5.4 8.1 2 7l3.4-1.1z" />
+    <path d="M12 10v3.5M10.25 11.75h3.5" />
+  </Svg>
+);
