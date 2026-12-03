@@ -3,7 +3,7 @@ title: Journal des modifications et versions
 description: Trouvez le journal des modifications et les installateurs de Mbox Viewer, puis mettez l'application à jour sans perdre vos tags.
 section: about
 order: 3
-updated: 2026-12-02
+updated: 2026-12-03
 related:
   - getting-started/install-macos
   - getting-started/install-windows
@@ -18,9 +18,15 @@ faq:
       Changes, Fixes et Good to know. Le fichier est rédigé en anglais.
   - q: Quelle est la dernière version de Mbox Viewer ?
     a: >-
-      La dernière version est la 0.6.0. Elle a été publiée le 2 décembre 2026. Elle cherche dans les
-      pièces jointes, ajoute un panneau de facettes et les messages similaires, et donne cinq
-      nouveaux outils aux agents IA. Cette documentation la décrit.
+      La dernière version est la 0.7.0. Elle a été publiée le 3 décembre 2026. Elle ajoute les
+      dossiers dynamiques, qui suivent une recherche enregistrée, et exporte depuis l'application
+      des dossiers ou des messages sélectionnés en fichiers `.mbox` ou `.eml`. Cette documentation
+      la décrit.
+  - q: Quelle version a ajouté les dossiers dynamiques et l'export depuis l'application ?
+    a: >-
+      La version 0.7.0 a ajouté les deux. Un dossier dynamique tire ses messages d'une requête
+      enregistrée, et un clic droit sur un dossier ou une sélection exporte ses messages en un
+      fichier `.mbox` ou en un zip de fichiers `.eml`.
   - q: Mbox Viewer me prévient-il quand une mise à jour sort ?
     a: >-
       Non. L'application ne vérifie pas les mises à jour et n'ouvre aucune connexion réseau
@@ -75,7 +81,7 @@ Le journal des modifications de Mbox Viewer est le fichier
 [CHANGELOG.md](https://github.com/baptgb/mbox-viewer/blob/main/CHANGELOG.md) du dépôt GitHub. Il
 est rédigé en anglais. La [page des versions](https://github.com/baptgb/mbox-viewer/releases) propose
 les installateurs de chaque version. Cette page résume les versions publiées et explique comment
-suivre et installer les suivantes. La documentation décrit la version 0.6.0.
+suivre et installer les suivantes. La documentation décrit la version {{version}}.
 
 ## Où trouver le journal des modifications et les téléchargements ?
 
@@ -88,6 +94,7 @@ suivre et installer les suivantes. La documentation décrit la version 0.6.0.
 
 | Version | Date | Principaux changements |
 |---|---|---|
+| 0.7.0 | 3 décembre 2026 | Les [dossiers dynamiques](/docs/sort-and-classify/dynamic-folders) suivent une recherche enregistrée et s'actualisent après une réindexation ou une modification des tags ou des dossiers que nomme leur requête. Ils ne s'actualisent jamais à intervalles réguliers. Un clic droit sur un dossier ou une sélection [exporte les messages](/docs/sort-and-classify/export-messages) en un fichier `.mbox` ou en un zip de fichiers `.eml`. `export_messages` et `--export` acceptent un dossier, et les listes de dossiers du serveur MCP et de la ligne de commande donnent le type de chaque dossier. |
 | 0.6.0 | 2 décembre 2026 | La recherche lit le texte des pièces jointes PDF, Office, OpenDocument, RTF, texte et HTML, et le nouvel opérateur `attachment:` cherche seulement dans ce texte. Un panneau de facettes compte les expéditeurs, les mois et les libellés, et le volet de lecture liste les messages similaires. Le serveur MCP gagne cinq outils, trois prompts et deux ressources, et la ligne de commande sait compter, comparer et exporter des messages. Les index existants sont reconstruits une fois. |
 | 0.5.1 | 2 décembre 2026 | Linux rejoint macOS et Windows avec une AppImage et un paquet `.deb`. Une [ligne de commande](/docs/about/command-line) en lecture seule liste les boîtes mail indexées, y cherche et affiche messages, fils, libellés, tags et dossiers, en texte ou en JSON. |
 | 0.5.0 | 2 décembre 2026 | L'application ouvre les fichiers `.eml`, les fichiers `.emlx` d'Apple Mail et les dossiers qui en contiennent. Elle les importe dans une copie mbox rangée dans son dossier de données, puis indexe cette copie. |
@@ -129,3 +136,8 @@ l'application gardent les index, les tags, les dossiers virtuels, les réglages 
 Les tags et les dossiers sont rattachés au Message-ID de chaque message, si bien qu'ils survivent à
 la reconstruction de l'index. La page [Où sont stockées vos données](/docs/getting-started/where-your-data-lives)
 donne les chemins sur macOS, sur Windows et sous Linux.
+
+Une extension Claude Desktop embarque sa propre copie du serveur : exportez-la de nouveau après
+chaque mise à jour. Depuis la version 0.7.0, les tags et les dossiers d'une boîte mail qui a un
+dossier dynamique utilisent un format que les versions antérieures ne lisent pas, et une extension
+plus ancienne les indique comme indisponibles.

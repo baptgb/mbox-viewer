@@ -3,7 +3,7 @@ title: Ligne de commande
 description: Cherchez, comptez et exportez les messages des boîtes mail indexées par Mbox Viewer depuis un terminal. Cette page décrit chaque option.
 section: about
 order: 5
-updated: 2026-12-02
+updated: 2026-12-03
 published: 2026-12-02
 related:
   - search/operators
@@ -58,9 +58,14 @@ faq:
       dans une seule boîte.
   - q: Comment exporter des messages dans un fichier ?
     a: >-
-      Lancez `--export <mailbox>` avec `--query` ou `--ids`, un `--format` `mbox` ou `eml_zip` et un
-      dossier `--out`. La commande écrit un fichier `.mbox` ou un zip de fichiers `.eml` dans ce
-      dossier et affiche son chemin.
+      Lancez `--export <mailbox>` avec `--query`, `--ids` ou `--folder`, un `--format` `mbox` ou
+      `eml_zip` et un dossier `--out`. La commande écrit un fichier `.mbox` ou un zip de fichiers
+      `.eml` dans ce dossier et affiche son chemin.
+  - q: Puis-je exporter un dossier virtuel depuis la ligne de commande ?
+    a: >-
+      Oui. Passez à `--export` l'option `--folder` avec le nom ou l'identifiant du dossier. Un
+      dossier dynamique exporte les messages de sa dernière actualisation dans l'application, car la
+      ligne de commande ne relance jamais sa requête.
   - q: Où se trouve l'exécutable sur mon système ?
     a: >-
       Sur macOS, c'est `/Applications/Mbox Viewer.app/Contents/MacOS/mbox-viewer`. Sur Windows,
@@ -74,7 +79,8 @@ avec `--json`, ce qui permet de l'utiliser depuis un script shell ou un autre pr
 s'appuie sur les index construits par l'application : ouvrez et indexez donc chaque boîte mail
 dans l'application avant de l'interroger ici. La version 0.5.1 l'a ajoutée. La version 0.6.0 y a
 ajouté les statistiques, les messages similaires, le texte des pièces jointes, l'export et une
-recherche dans toutes les boîtes. Toutes les commandes se contentent de lire, sauf `--export`, qui
+recherche dans toutes les boîtes. Avec la version 0.7.0 ou ultérieure, `--export` accepte aussi un
+dossier virtuel, et `--tags-and-folders` indique si chaque dossier est statique ou dynamique. Toutes les commandes se contentent de lire, sauf `--export`, qui
 écrit un nouveau fichier dans le dossier que vous indiquez.
 
 ## Où se trouve l'exécutable ?
@@ -142,14 +148,14 @@ ordre. Les textes affichés par la ligne de commande restent en anglais.
 | `--message` | `<mailbox> <id>` | Les en-têtes, la liste des pièces jointes et le texte d'un message |
 | `--thread` | `<mailbox> <id>` | Les messages du fil qui contient ce message, dans l'ordre des dates |
 | `--labels` | `<mailbox>` | Les libellés Gmail de la boîte mail avec leur nombre de messages |
-| `--tags-and-folders` | `<mailbox>` | Les tags et les dossiers virtuels de la boîte mail avec leurs effectifs |
+| `--tags-and-folders` | `<mailbox>` | Les tags et les dossiers virtuels de la boîte mail avec leurs effectifs, et le type de chaque dossier |
 | `--search-all` | Une requête facultative | Une page de messages trouvés dans toutes les boîtes mail, avec la boîte de chacun |
 | `--stats` | `<mailbox>`, puis une requête facultative | Le nombre de messages par groupe, selon le critère de `--group-by` |
 | `--similar` | `<mailbox> <id>` | Les messages les plus proches de ce message |
 | `--attachment-text` | `<mailbox> <id> <index>` | Le texte extrait d'une pièce jointe du message |
 | `--export` | `<mailbox>` | Le chemin du fichier `.mbox` ou `.zip` écrit avec les messages choisis |
 | `--help` | (aucun) | L'usage de chaque commande et de chaque option |
-| `--version` | (aucun) | La version, sous la forme `mbox-viewer 0.6.0` |
+| `--version` | (aucun) | La version, sous la forme `mbox-viewer {{version}}` |
 
 Un premier argument qui ne commence pas par `--` ouvre l'application comme d'habitude :
 `mbox-viewer Inbox.mbox` ouvre toujours un fichier dans la fenêtre. Tout autre premier argument
@@ -169,7 +175,8 @@ fenêtre.
 | `--max-chars N` | De 1000 à 200000 | `--attachment-text` | Elle coupe le texte de la pièce jointe à N caractères. La valeur par défaut est 20000. |
 | `--group-by DIM` | `sender`, `domain`, `month`, `label` ou `weekday` | `--stats` | Elle choisit le critère de regroupement. Elle est obligatoire. |
 | `--query Q` | Une requête | `--export` | Elle exporte tous les messages qui correspondent à la requête. Une requête vide choisit tous les messages. |
-| `--ids LISTE` | Des identifiants de messages séparés par des virgules | `--export` | Elle exporte ces messages. Elle remplace `--query`, car les deux ne se combinent pas. |
+| `--ids LISTE` | Des identifiants de messages séparés par des virgules | `--export` | Elle exporte ces messages. |
+| `--folder D` | Le nom ou l'identifiant d'un dossier virtuel | `--export` | Elle exporte tous les messages de ce dossier. Donnez une seule des options `--query`, `--ids` et `--folder`. |
 | `--format F` | `mbox` ou `eml_zip` | `--export` | Elle écrit un seul fichier `.mbox` ou un zip de fichiers `.eml`. La valeur par défaut est `mbox`. |
 | `--out DOSSIER` | Un dossier existant | `--export` | Elle désigne le dossier qui reçoit le fichier. Elle est obligatoire. |
 | `--file-name NOM` | Un nom de fichier simple | `--export` | Elle nomme le fichier. La valeur par défaut est `<nom de la boîte> export.mbox` ou `<nom de la boîte> export.zip`. |
@@ -343,14 +350,17 @@ mbox-viewer --tags-and-folders "All mail"
 ```
 
 ```text
-KIND    NAME          COUNT  DETAIL
-tag     Client Atlas     12  color blue
-folder  Invoices         48  query subject:invoice
+KIND     NAME          COUNT  DETAIL
+tag      Client Atlas     12  color blue
+folder   Invoices         48  query subject:invoice
+dynamic  Unpaid            9  query folder:Invoices -tag:paid
 ```
 
 `--labels` affiche une ligne par libellé Gmail avec son nombre de messages. Elle liste tous les
-libellés de la boîte mail, alors que l'outil MCP s'arrête à 100 libellés. `--tags-and-folders` liste d'abord les tags, puis les dossiers virtuels, avec la requête
-enregistrée d'un dossier dynamique. Quand le fichier des tags et des dossiers est illisible, la
+libellés de la boîte mail, alors que l'outil MCP s'arrête à 100 libellés. `--tags-and-folders` liste d'abord les tags et ensuite les dossiers virtuels. La colonne `KIND`
+indique `folder` pour un dossier statique et `dynamic` pour un dossier dynamique, et `DETAIL` donne
+la requête enregistrée. L'effectif d'un
+dossier dynamique est celui de sa dernière actualisation dans l'application. Quand le fichier des tags et des dossiers est illisible, la
 commande s'arrête avec le code de sortie 1. Ouvrez alors la boîte mail dans l'application pour
 réparer le fichier. Avec `--json`, ces commandes affichent les résultats des outils MCP `list_labels` et
 `list_tags_and_folders`. La [Référence des outils](/docs/mcp/tools) décrit chaque champ JSON de
@@ -414,6 +424,7 @@ commande le signale. Un fichier texte de plus de 20 Mio est lu sur ses 20 premie
 ```sh
 mbox-viewer --export "All mail" --query 'label:Projects/Atlas' --format mbox --out ~/Exports
 mbox-viewer --export "All mail" --ids 1834217,1790544 --format eml_zip --out ~/Exports
+mbox-viewer --export "All mail" --folder Invoices --out ~/Exports
 ```
 
 `--export` écrit les messages choisis dans le dossier indiqué par `--out` et affiche le chemin du
@@ -422,16 +433,22 @@ message. Une ligne `From ` précède chacun d'eux (la variante mboxrd). Le forma
 fichier zip avec un fichier `.eml` par message, nommé d'après l'identifiant du message et son
 objet. Tout logiciel de messagerie qui lit les fichiers mbox ou `.eml` peut ouvrir le résultat.
 
+- `--folder` accepte le nom ou l'identifiant d'un dossier, et la casse ne compte pas dans le nom.
+  Un dossier dynamique exporte les messages de sa dernière actualisation dans l'application. Quand
+  cette actualisation n'est peut-être plus à jour, la commande affiche un avertissement sur stderr
+  avec sa date.
 - Une commande exporte 10 000 messages et 2 Gio de messages au plus.
 - Le fichier n'apparaît sous son nom final qu'une fois complet.
-- La commande ne modifie jamais la boîte mail source, ses tags ou ses dossiers.
+- La commande ne modifie jamais la boîte mail source, ses tags ou ses dossiers. Même avec
+  `--overwrite`, elle refuse un fichier d'export qui serait le fichier d'une boîte mail. Elle refuse
+  aussi un dossier `--out` situé dans un dossier de messages ouvert comme boîte mail.
 
 ## Quels codes de sortie renvoie-t-elle ?
 
 | Code | Signification | Exemple |
 |---|---|---|
 | 0 | La commande a réussi, même quand une recherche ne trouve rien. | `--search` sans résultat, ou un lecteur comme `head` qui s'arrête tôt |
-| 1 | La boîte mail, le message ou la pièce jointe est introuvable, la boîte mail est illisible, ou il n'y a rien à exporter. | Une boîte mail inconnue, une boîte mail qui n'est pas `ready`, un identifiant de message inconnu, un numéro de pièce jointe inconnu, un fichier de tags illisible, ou une requête d'export qui ne trouve rien |
+| 1 | La boîte mail, le message, le dossier ou la pièce jointe est introuvable, la boîte mail est illisible, ou il n'y a rien à exporter. | Une boîte mail inconnue, une boîte mail qui n'est pas `ready`, un identifiant de message inconnu, un numéro de pièce jointe inconnu, un `--folder` inconnu ou vide, un fichier de tags illisible, une requête d'export qui ne trouve rien, ou un fichier d'export qui remplacerait le courrier d'une boîte mail ou irait dedans |
 | 2 | La ligne de commande est fausse, ou l'export est trop gros. | Une option inconnue, un argument manquant, un nombre hors plage, un nom qui correspond à plusieurs boîtes mail, un `--out` ou un `--file-name` invalide, ou plus de 10 000 messages ou 2 Gio à exporter |
 | 3 | Le dossier de données de l'application est illisible. | Un dossier de données inaccessible ou un fichier `mailboxes.json` corrompu |
 | 4 | La sortie ne peut pas être écrite. | Un disque plein alors que la sortie standard va dans un fichier, ou un fichier d'export qui existe déjà sans `--overwrite` |

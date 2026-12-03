@@ -38,8 +38,8 @@
   "headline": "Set up Claude Desktop",
   "description": "Connect Claude Desktop to Mbox Viewer in three steps. Export the .mcpb extension from Settings, install it with a double-click and paste the token.",
   "inLanguage": "en",
-  "datePublished": "2026-12-02",
-  "dateModified": "2026-12-02",
+  "datePublished": "2026-12-03",
+  "dateModified": "2026-12-03",
   "url": "https://baptgb.github.io/mbox-viewer/docs/mcp/claude-desktop.html",
   "mainEntityOfPage": "https://baptgb.github.io/mbox-viewer/docs/mcp/claude-desktop.html",
   "image": "https://baptgb.github.io/mbox-viewer/docs/img/settings-mcp.png",
@@ -127,7 +127,7 @@
       "name": "Do I need to export the extension again after updating Mbox Viewer?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Yes. Export and install the extension again after each update so that Claude Desktop and the app run the same version. The token stays the same."
+        "text": "Yes. Export and install the extension again after each update so that Claude Desktop and the app run the same version. The token stays the same. An extension exported before version 0.7.0 cannot read the tags and folders of a mailbox that has a dynamic folder."
       }
     },
     {
@@ -250,6 +250,8 @@
       <ul aria-labelledby="nav-sort-and-classify">
         <li><a href="../../docs/sort-and-classify/tags.html">Tag messages</a></li>
         <li><a href="../../docs/sort-and-classify/virtual-folders.html">Virtual folders</a></li>
+        <li><a href="../../docs/sort-and-classify/dynamic-folders.html">Dynamic folders</a></li>
+        <li><a href="../../docs/sort-and-classify/export-messages.html">Export messages</a></li>
         <li><a href="../../docs/sort-and-classify/multiple-selection.html">Select several messages and drag and drop</a></li>
         <li><a href="../../docs/sort-and-classify/keyboard-shortcuts.html">Keyboard shortcuts</a></li>
       </ul>
@@ -488,7 +490,7 @@ export directory off unless you need them.</p>
       </details>
       <details>
         <summary>Do I need to export the extension again after updating Mbox Viewer?</summary>
-        <div class="faq-answer"><p>Yes. Export and install the extension again after each update so that Claude Desktop and the app run the same version. The token stays the same.</p></div>
+        <div class="faq-answer"><p>Yes. Export and install the extension again after each update so that Claude Desktop and the app run the same version. The token stays the same. An extension exported before version 0.7.0 cannot read the tags and folders of a mailbox that has a dynamic folder.</p></div>
       </details>
       <details>
         <summary>Claude Desktop asks for the token again after an update. Is that normal?</summary>
@@ -531,7 +533,7 @@ export directory off unless you need them.</p>
       </ul>
     </section>
     <footer class="doc-meta">
-      <p>Last updated: <time datetime="2026-12-02">2 December 2026</time></p>
+      <p>Last updated: <time datetime="2026-12-03">3 December 2026</time></p>
       <p><a href="https://github.com/baptgb/mbox-viewer/blob/main/site-src/docs/en/mcp/claude-desktop.md">Edit this page on GitHub</a></p>
     </footer>
     </article>
@@ -547,7 +549,7 @@ export directory off unless you need them.</p>
       <li><a href="https://github.com/baptgb/mbox-viewer/blob/main/LICENSE">MIT license</a></li>
       <li><a href="../../fr/docs/mcp/claude-desktop.html" hreflang="fr" lang="fr">Version française</a></li>
     </ul>
-    <p>Mbox Viewer <span data-version>0.6.0</span> is free and open source.</p>
+    <p>Mbox Viewer <span data-version>0.7.0</span> is free and open source.</p>
   </div>
 </footer>
 <script src="../../docs/docs.js" defer></script>

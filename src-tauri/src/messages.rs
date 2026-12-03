@@ -26,6 +26,7 @@ pub enum ErrorCode {
     NameTooLong,
     NameControlChars,
     NameQuotes,
+    NameReserved,
     TagExists,
     FolderExists,
     InvalidColor,
@@ -42,14 +43,26 @@ pub enum ErrorCode {
     TooManyFiles,
     UnsupportedFile,
     FilesInDifferentFolders,
+    DynamicFolderQueryEmpty,
+    DynamicFolderQueryTooLong,
+    DynamicFolderSelfReference,
+    DynamicFolderCycle,
+    DynamicFolderNotEditable,
+    FolderNotDynamic,
+    ExportEmpty,
+    ExportTooMany,
+    ExportTooLarge,
+    ExportDestinationRefused,
+    ExportDestinationMailbox,
 }
 
 impl ErrorCode {
-    pub const ALL: [ErrorCode; 20] = [
+    pub const ALL: [ErrorCode; 32] = [
         ErrorCode::NameEmpty,
         ErrorCode::NameTooLong,
         ErrorCode::NameControlChars,
         ErrorCode::NameQuotes,
+        ErrorCode::NameReserved,
         ErrorCode::TagExists,
         ErrorCode::FolderExists,
         ErrorCode::InvalidColor,
@@ -66,10 +79,21 @@ impl ErrorCode {
         ErrorCode::TooManyFiles,
         ErrorCode::UnsupportedFile,
         ErrorCode::FilesInDifferentFolders,
+        ErrorCode::DynamicFolderQueryEmpty,
+        ErrorCode::DynamicFolderQueryTooLong,
+        ErrorCode::DynamicFolderSelfReference,
+        ErrorCode::DynamicFolderCycle,
+        ErrorCode::DynamicFolderNotEditable,
+        ErrorCode::FolderNotDynamic,
+        ErrorCode::ExportEmpty,
+        ErrorCode::ExportTooMany,
+        ErrorCode::ExportTooLarge,
+        ErrorCode::ExportDestinationRefused,
+        ErrorCode::ExportDestinationMailbox,
     ];
 
-    /// `(code, English template)`: the tables of `docs/messages.md`, sections "Annotations" and
-    /// "Opening a source".
+    /// `(code, English template)`: the tables of `docs/messages.md`, sections "Annotations",
+    /// "Opening a source" and "Dynamic folders and export".
     fn spec(self) -> (&'static str, &'static str) {
         match self {
             ErrorCode::NameEmpty => ("name_empty", "The name cannot be empty"),
@@ -79,6 +103,10 @@ impl ErrorCode {
                 "The name cannot contain control characters",
             ),
             ErrorCode::NameQuotes => ("name_quotes", "The name cannot contain quotation marks"),
+            ErrorCode::NameReserved => (
+                "name_reserved",
+                "\"{name}\" looks like an identifier: choose another name",
+            ),
             ErrorCode::TagExists => ("tag_exists", "A tag named \"{name}\" already exists"),
             ErrorCode::FolderExists => {
                 ("folder_exists", "A folder named \"{name}\" already exists")
@@ -137,6 +165,45 @@ impl ErrorCode {
                 "files_in_different_folders",
                 "The files are in different places: open files from a single folder",
             ),
+            ErrorCode::DynamicFolderQueryEmpty => (
+                "dynamic_folder_query_empty",
+                "The query of a dynamic folder cannot be empty",
+            ),
+            ErrorCode::DynamicFolderQueryTooLong => (
+                "dynamic_folder_query_too_long",
+                "The query of a dynamic folder cannot exceed {max} characters",
+            ),
+            ErrorCode::DynamicFolderSelfReference => (
+                "dynamic_folder_self_reference",
+                "The query of \"{name}\" cannot refer to the folder itself",
+            ),
+            ErrorCode::DynamicFolderCycle => (
+                "dynamic_folder_cycle",
+                "The dynamic folders depend on each other in a loop through \"{name}\"",
+            ),
+            ErrorCode::DynamicFolderNotEditable => (
+                "dynamic_folder_not_editable",
+                "\"{name}\" is a dynamic folder: edit its query to change its messages",
+            ),
+            ErrorCode::FolderNotDynamic => {
+                ("folder_not_dynamic", "\"{name}\" is not a dynamic folder")
+            }
+            ErrorCode::ExportEmpty => ("export_empty", "There are no messages to export"),
+            ErrorCode::ExportTooMany => {
+                ("export_too_many", "Too many messages to export (max {max})")
+            }
+            ErrorCode::ExportTooLarge => {
+                ("export_too_large", "The messages to export exceed 2 GiB")
+            }
+            ErrorCode::ExportDestinationRefused => (
+                "export_destination_refused",
+                "The export cannot be written to this location: choose another one",
+            ),
+            ErrorCode::ExportDestinationMailbox => (
+                "export_destination_mailbox",
+                "The export would replace or write into the mail of \"{name}\": choose another \
+                 location",
+            ),
         }
     }
 
@@ -163,12 +230,16 @@ impl ErrorCode {
     /// grouping (params stay plain digits).
     pub fn render(self, params: &Params) -> String {
         render(self.template(), params, |name, value| match (self, name) {
-            (ErrorCode::FolderCap, "count" | "max") | (ErrorCode::TooManyFiles, "max") => {
-                match value.parse::<u64>() {
-                    Ok(n) => group_thousands(n),
-                    Err(_) => value.to_string(),
-                }
-            }
+            (ErrorCode::FolderCap, "count" | "max")
+            | (
+                ErrorCode::TooManyFiles
+                | ErrorCode::ExportTooMany
+                | ErrorCode::DynamicFolderQueryTooLong,
+                "max",
+            ) => match value.parse::<u64>() {
+                Ok(n) => group_thousands(n),
+                Err(_) => value.to_string(),
+            },
             _ => value.to_string(),
         })
     }
@@ -524,6 +595,26 @@ mod tests {
              of messages"
         );
         assert_eq!(ErrorCode::NoMailFilesInFolder.kind(), "other");
+    }
+
+    #[test]
+    fn dynamic_folder_and_export_errors_render_their_params() {
+        let name = params([("name", "Unread".to_string())]);
+        assert_eq!(
+            ErrorCode::DynamicFolderNotEditable.render(&name),
+            "\"Unread\" is a dynamic folder: edit its query to change its messages"
+        );
+        assert_eq!(
+            ErrorCode::ExportTooMany.render(&params([("max", "10000".to_string())])),
+            "Too many messages to export (max 10 000)"
+        );
+        for code in [
+            ErrorCode::DynamicFolderCycle,
+            ErrorCode::ExportDestinationRefused,
+            ErrorCode::ExportTooLarge,
+        ] {
+            assert_eq!(code.kind(), "other");
+        }
     }
 
     #[test]

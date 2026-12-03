@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Limites et problèmes connus | Mbox Viewer</title>
-<meta name="description" content="Cette page réunit les limites de taille de Mbox Viewer 0.6.0 et les problèmes connus sur macOS, sur Windows et avec les agents IA.">
+<meta name="description" content="Cette page réunit les limites de taille de Mbox Viewer 0.7.0 et les problèmes connus sur macOS, sur Windows et avec les agents IA.">
 <link rel="canonical" href="https://baptgb.github.io/mbox-viewer/fr/docs/about/limits.html">
 <link rel="alternate" hreflang="en" href="https://baptgb.github.io/mbox-viewer/docs/about/limits.html">
 <link rel="alternate" hreflang="fr" href="https://baptgb.github.io/mbox-viewer/fr/docs/about/limits.html">
@@ -12,7 +12,7 @@
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Mbox Viewer">
 <meta property="og:title" content="Limites et problèmes connus">
-<meta property="og:description" content="Cette page réunit les limites de taille de Mbox Viewer 0.6.0 et les problèmes connus sur macOS, sur Windows et avec les agents IA.">
+<meta property="og:description" content="Cette page réunit les limites de taille de Mbox Viewer 0.7.0 et les problèmes connus sur macOS, sur Windows et avec les agents IA.">
 <meta property="og:url" content="https://baptgb.github.io/mbox-viewer/fr/docs/about/limits.html">
 <meta property="og:image" content="https://baptgb.github.io/mbox-viewer/screenshots/main.png">
 <meta property="og:image:width" content="2560">
@@ -22,7 +22,7 @@
 <meta property="og:locale:alternate" content="en_US">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Limites et problèmes connus">
-<meta name="twitter:description" content="Cette page réunit les limites de taille de Mbox Viewer 0.6.0 et les problèmes connus sur macOS, sur Windows et avec les agents IA.">
+<meta name="twitter:description" content="Cette page réunit les limites de taille de Mbox Viewer 0.7.0 et les problèmes connus sur macOS, sur Windows et avec les agents IA.">
 <meta name="twitter:image" content="https://baptgb.github.io/mbox-viewer/screenshots/main.png">
 <meta name="twitter:image:alt" content="Mbox Viewer affichant une boîte de réception avec un message ouvert">
 <meta name="theme-color" content="#f4f7fb" media="(prefers-color-scheme: light)">
@@ -36,10 +36,10 @@
   "@context": "https://schema.org",
   "@type": "TechArticle",
   "headline": "Limites et problèmes connus",
-  "description": "Cette page réunit les limites de taille de Mbox Viewer 0.6.0 et les problèmes connus sur macOS, sur Windows et avec les agents IA.",
+  "description": "Cette page réunit les limites de taille de Mbox Viewer 0.7.0 et les problèmes connus sur macOS, sur Windows et avec les agents IA.",
   "inLanguage": "fr",
-  "datePublished": "2026-12-02",
-  "dateModified": "2026-12-02",
+  "datePublished": "2026-12-03",
+  "dateModified": "2026-12-03",
   "url": "https://baptgb.github.io/mbox-viewer/fr/docs/about/limits.html",
   "mainEntityOfPage": "https://baptgb.github.io/mbox-viewer/fr/docs/about/limits.html",
   "image": "https://baptgb.github.io/mbox-viewer/screenshots/main.png",
@@ -127,7 +127,7 @@
       "name": "Combien de messages un dossier virtuel peut-il recevoir d'un coup ?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Enregistrer dans un dossier ajoute jusqu'à 500 000 messages en une action. Un résultat plus grand est refusé avec le message « Trop de résultats (…) pour un dossier ». Resserrez la recherche, puis enregistrez-la de nouveau."
+        "text": "Enregistrer dans un dossier ajoute jusqu'à 500 000 messages en une action, et un dossier dynamique contient au plus 500 000 messages. Un résultat plus grand est refusé avec le message « Trop de résultats (…) pour un dossier ». Resserrez la recherche, puis enregistrez-la de nouveau."
       }
     },
     {
@@ -159,7 +159,7 @@
       "name": "Les tags sont-ils partagés entre deux boîtes mail ?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Non. Chaque boîte mail a ses propres tags et ses propres dossiers virtuels. Ils ne s'exportent pas, et il faut donc sauvegarder le dossier annotations pour les conserver."
+        "text": "Non. Chaque boîte mail a ses propres tags et ses propres dossiers virtuels. Un export de messages ne les emporte pas : sauvegardez le dossier annotations pour les conserver."
       }
     },
     {
@@ -242,6 +242,8 @@
       <ul aria-labelledby="nav-sort-and-classify">
         <li><a href="../../../fr/docs/sort-and-classify/tags.html">Classer les messages avec des tags</a></li>
         <li><a href="../../../fr/docs/sort-and-classify/virtual-folders.html">Dossiers virtuels</a></li>
+        <li><a href="../../../fr/docs/sort-and-classify/dynamic-folders.html">Dossiers dynamiques</a></li>
+        <li><a href="../../../fr/docs/sort-and-classify/export-messages.html">Exporter des messages</a></li>
         <li><a href="../../../fr/docs/sort-and-classify/multiple-selection.html">Sélectionner plusieurs messages et glisser-déposer</a></li>
         <li><a href="../../../fr/docs/sort-and-classify/keyboard-shortcuts.html">Raccourcis clavier</a></li>
       </ul>
@@ -305,7 +307,7 @@
         <ol><li><a href="#que-fait-mbox-viewer-et-qu-est-ce-qui-sort-de-son-perimetre">Que fait Mbox Viewer, et qu'est-ce qui sort de son périmètre ?</a></li><li><a href="#quelles-limites-s-appliquent-aux-fichiers-et-aux-messages">Quelles limites s'appliquent aux fichiers et aux messages ?</a></li><li><a href="#quelles-limites-s-appliquent-a-la-recherche-aux-tags-et-aux-dossiers">Quelles limites s'appliquent à la recherche, aux tags et aux dossiers ?</a></li><li><a href="#quelles-limites-s-appliquent-aux-agents-ia">Quelles limites s'appliquent aux agents IA ?</a></li><li><a href="#quels-sont-les-problemes-connus">Quels sont les problèmes connus ?</a></li><li><a href="#ou-suivre-les-evolutions">Où suivre les évolutions ?</a></li><li><a href="#faq">Questions fréquentes</a></li><li><a href="#related">Pages liées</a></li></ol>
       </nav>
       <div class="doc-content">
-<p>Mbox Viewer 0.6.0 ouvre des fichiers mbox de toute taille, mais il borne les messages pris un par
+<p>Mbox Viewer 0.7.0 ouvre des fichiers mbox de toute taille, mais il borne les messages pris un par
 un, certaines actions groupées et les réponses qu&#39;il donne aux agents IA. Ces bornes gardent
 l&#39;application réactive et limitent la mémoire utilisée. Les tableaux ci-dessous donnent chaque
 limite avec sa valeur tirée du code source. Les dernières sections listent les problèmes connus et
@@ -429,7 +431,7 @@ toujours le message entier dans le fichier.</p>
 <td>10</td>
 </tr>
 <tr>
-<td>Messages exportés par <code>--export</code> ou <code>export_messages</code></td>
+<td>Messages par export, depuis l&#39;application, <code>--export</code> ou <code>export_messages</code></td>
 <td>10 000, et 2 Gio au total</td>
 </tr>
 <tr>
@@ -441,8 +443,16 @@ toujours le message entier dans le fichier.</p>
 <td>500 000 par action</td>
 </tr>
 <tr>
+<td>Messages d&#39;un dossier dynamique</td>
+<td>500 000. Au-delà, l&#39;actualisation échoue et le dossier garde ses messages précédents.</td>
+</tr>
+<tr>
+<td>Requête d&#39;un dossier dynamique</td>
+<td>2 000 caractères</td>
+</tr>
+<tr>
 <td>Noms de tags et de dossiers</td>
-<td>60 caractères au plus. Un nom est unique dans la boîte mail et ne contient pas de guillemets.</td>
+<td>60 caractères au plus. Un nom est unique dans la boîte mail et ne contient pas de guillemets. Un nom comme <code>f_3a9c01</code>, qui a la forme de l&#39;identifiant d&#39;un tag ou d&#39;un dossier, est refusé.</td>
 </tr>
 <tr>
 <td>Couleurs de tag</td>
@@ -577,6 +587,14 @@ plage de chaque paramètre.</p>
 <td>Pendant la première indexation, on peut créer des tags et des dossiers, mais pas encore les appliquer.</td>
 <td>Attendez la fin de l&#39;indexation.</td>
 </tr>
+<tr>
+<td>Un dossier dynamique dont la requête utilise <code>newer_than:</code> ou <code>older_than:</code> ne suit pas l&#39;horloge.</td>
+<td>Cliquez sur le bouton d&#39;actualisation du dossier dans la barre latérale.</td>
+</tr>
+<tr>
+<td>Une version antérieure à 0.7.0 ne lit pas les tags et les dossiers d&#39;une boîte mail qui a un dossier dynamique. Son serveur MCP les indique comme indisponibles, tout comme une extension Claude Desktop exportée par cette version. L&#39;application de cette version renomme le fichier en <code>&lt;id de la boîte&gt;.json.bak-&lt;date&gt;</code> dans le dossier <code>annotations</code> et démarre sans tags ni dossiers.</td>
+<td>Exportez de nouveau l&#39;extension Claude Desktop après chaque mise à jour. Si vous revenez à une version antérieure puis refaites la mise à jour, quittez l&#39;application et redonnez au fichier <code>.bak-</code> le plus récent le nom <code>&lt;id de la boîte&gt;.json</code>.</td>
+</tr>
 </tbody></table>
 </div>
 <h2 id="ou-suivre-les-evolutions">Où suivre les évolutions ?</h2>
@@ -602,7 +620,7 @@ une limite bloque votre travail, décrivez votre cas dans une discussion. La pag
       </details>
       <details>
         <summary>Combien de messages un dossier virtuel peut-il recevoir d'un coup ?</summary>
-        <div class="faq-answer"><p><strong>Enregistrer dans un dossier</strong> ajoute jusqu&#39;à 500 000 messages en une action. Un résultat plus grand est refusé avec le message « Trop de résultats (…) pour un dossier ». Resserrez la recherche, puis enregistrez-la de nouveau.</p></div>
+        <div class="faq-answer"><p><strong>Enregistrer dans un dossier</strong> ajoute jusqu&#39;à 500 000 messages en une action, et un dossier dynamique contient au plus 500 000 messages. Un résultat plus grand est refusé avec le message « Trop de résultats (…) pour un dossier ». Resserrez la recherche, puis enregistrez-la de nouveau.</p></div>
       </details>
       <details>
         <summary>Quelle longueur peut avoir le nom d'un tag ou d'un dossier ?</summary>
@@ -618,7 +636,7 @@ une limite bloque votre travail, décrivez votre cas dans une discussion. La pag
       </details>
       <details>
         <summary>Les tags sont-ils partagés entre deux boîtes mail ?</summary>
-        <div class="faq-answer"><p>Non. Chaque boîte mail a ses propres tags et ses propres dossiers virtuels. Ils ne s&#39;exportent pas, et il faut donc sauvegarder le dossier <code>annotations</code> pour les conserver.</p></div>
+        <div class="faq-answer"><p>Non. Chaque boîte mail a ses propres tags et ses propres dossiers virtuels. Un export de messages ne les emporte pas : sauvegardez le dossier <code>annotations</code> pour les conserver.</p></div>
       </details>
       <details>
         <summary>Quelles pièces jointes la recherche lit-elle ?</summary>
@@ -633,6 +651,8 @@ une limite bloque votre travail, décrivez votre cas dans une discussion. La pag
     <section class="doc-related" aria-labelledby="related">
       <h2 id="related">Pages liées</h2>
       <ul>
+        <li><a href="../../../fr/docs/sort-and-classify/dynamic-folders.html">Dossiers dynamiques</a><span>Un dossier dynamique de Mbox Viewer est une recherche enregistrée. Il suit sa requête et se met à jour après une réindexation ou un changement de ses tags.</span></li>
+        <li><a href="../../../fr/docs/sort-and-classify/export-messages.html">Exporter des messages</a><span>Exportez un dossier ou des messages sélectionnés de Mbox Viewer en fichier .mbox ou en zip de fichiers .eml. Un export contient 10 000 messages et 2 Gio.</span></li>
         <li><a href="../../../fr/docs/troubleshooting/indexing.html">Problèmes d'indexation</a><span>Débloquez une boîte mail restée En attente, marquée Fichier modifié, Fichier introuvable ou Index à reconstruire, ou indexée avec trop peu de messages.</span></li>
         <li><a href="../../../fr/docs/troubleshooting/search-finds-nothing.html">La recherche ne trouve rien</a><span>Comprenez pourquoi une recherche dans Mbox Viewer ne renvoie rien ou trop peu, et corrigez la requête, les dates, les formes des mots ou la boîte mail choisie.</span></li>
         <li><a href="../../../fr/docs/troubleshooting/mcp.html">Problèmes avec le serveur MCP</a><span>Réparez un agent IA qui n'atteint pas Mbox Viewer. Chaque code d'erreur du serveur MCP est listé avec sa cause, sa correction et le journal à lire.</span></li>
@@ -640,7 +660,7 @@ une limite bloque votre travail, décrivez votre cas dans une discussion. La pag
       </ul>
     </section>
     <footer class="doc-meta">
-      <p>Dernière mise à jour : <time datetime="2026-12-02">2 décembre 2026</time></p>
+      <p>Dernière mise à jour : <time datetime="2026-12-03">3 décembre 2026</time></p>
       <p><a href="https://github.com/baptgb/mbox-viewer/blob/main/site-src/docs/fr/about/limits.md">Modifier cette page sur GitHub</a></p>
     </footer>
     </article>
@@ -656,7 +676,7 @@ une limite bloque votre travail, décrivez votre cas dans une discussion. La pag
       <li><a href="https://github.com/baptgb/mbox-viewer/blob/main/LICENSE">Licence MIT</a></li>
       <li><a href="../../../docs/about/limits.html" hreflang="en" lang="en">English version</a></li>
     </ul>
-    <p>Mbox Viewer <span data-version>0.6.0</span> est gratuit et open source.</p>
+    <p>Mbox Viewer <span data-version>0.7.0</span> est gratuit et open source.</p>
   </div>
 </footer>
 <script src="../../../docs/docs.js" defer></script>

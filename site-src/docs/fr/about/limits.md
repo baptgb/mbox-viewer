@@ -3,8 +3,10 @@ title: Limites et problèmes connus
 description: Cette page réunit les limites de taille de Mbox Viewer {{version}} et les problèmes connus sur macOS, sur Windows et avec les agents IA.
 section: about
 order: 2
-updated: 2026-12-02
+updated: 2026-12-03
 related:
+  - sort-and-classify/dynamic-folders
+  - sort-and-classify/export-messages
   - troubleshooting/indexing
   - troubleshooting/search-finds-nothing
   - troubleshooting/mcp
@@ -26,8 +28,8 @@ faq:
       **En attente** et démarrent dans l'ordre où vous les avez ouvertes.
   - q: Combien de messages un dossier virtuel peut-il recevoir d'un coup ?
     a: >-
-      **Enregistrer dans un dossier** ajoute jusqu'à 500 000 messages en une action. Un résultat
-      plus grand est refusé avec le message « Trop de résultats (…) pour un dossier ». Resserrez
+      **Enregistrer dans un dossier** ajoute jusqu'à 500 000 messages en une action, et un dossier
+      dynamique contient au plus 500 000 messages. Un résultat plus grand est refusé avec le message « Trop de résultats (…) pour un dossier ». Resserrez
       la recherche, puis enregistrez-la de nouveau.
   - q: Quelle longueur peut avoir le nom d'un tag ou d'un dossier ?
     a: >-
@@ -44,8 +46,8 @@ faq:
       se connecte à aucun serveur de messagerie et ne synchronise aucun compte.
   - q: Les tags sont-ils partagés entre deux boîtes mail ?
     a: >-
-      Non. Chaque boîte mail a ses propres tags et ses propres dossiers virtuels. Ils ne
-      s'exportent pas, et il faut donc sauvegarder le dossier `annotations` pour les conserver.
+      Non. Chaque boîte mail a ses propres tags et ses propres dossiers virtuels. Un export de
+      messages ne les emporte pas : sauvegardez le dossier `annotations` pour les conserver.
   - q: Quelles pièces jointes la recherche lit-elle ?
     a: >-
       La recherche lit le texte des pièces jointes PDF, Word, PowerPoint, Excel, OpenDocument, texte
@@ -111,10 +113,12 @@ toujours le message entier dans le fichier.
 |---|---|
 | Résultats chargés dans la liste | 50 par page, et la liste charge la suite pendant le défilement |
 | Suggestions d'expéditeurs | 10 |
-| Messages exportés par `--export` ou `export_messages` | 10 000, et 2 Gio au total |
+| Messages par export, depuis l'application, `--export` ou `export_messages` | 10 000, et 2 Gio au total |
 | Recherches récentes mémorisées | 10 |
 | Messages ajoutés par **Enregistrer dans un dossier** | 500 000 par action |
-| Noms de tags et de dossiers | 60 caractères au plus. Un nom est unique dans la boîte mail et ne contient pas de guillemets. |
+| Messages d'un dossier dynamique | 500 000. Au-delà, l'actualisation échoue et le dossier garde ses messages précédents. |
+| Requête d'un dossier dynamique | 2 000 caractères |
+| Noms de tags et de dossiers | 60 caractères au plus. Un nom est unique dans la boîte mail et ne contient pas de guillemets. Un nom comme `f_3a9c01`, qui a la forme de l'identifiant d'un tag ou d'un dossier, est refusé. |
 | Couleurs de tag | 16 |
 | Fichiers listés sous **Ouverts récemment** sur l'écran d'accueil | 8 |
 
@@ -164,6 +168,8 @@ plage de chaque paramètre.
 | Claude Desktop redemande le jeton après une mise à jour de l'extension. | Cliquez sur **Copier le jeton** et collez le même jeton. |
 | Des messages qui partagent un Message-ID partagent aussi leurs tags et leurs dossiers. | Aucun contournement n'existe, car c'est le Message-ID qui identifie le message. |
 | Pendant la première indexation, on peut créer des tags et des dossiers, mais pas encore les appliquer. | Attendez la fin de l'indexation. |
+| Un dossier dynamique dont la requête utilise `newer_than:` ou `older_than:` ne suit pas l'horloge. | Cliquez sur le bouton d'actualisation du dossier dans la barre latérale. |
+| Une version antérieure à 0.7.0 ne lit pas les tags et les dossiers d'une boîte mail qui a un dossier dynamique. Son serveur MCP les indique comme indisponibles, tout comme une extension Claude Desktop exportée par cette version. L'application de cette version renomme le fichier en `<id de la boîte>.json.bak-<date>` dans le dossier `annotations` et démarre sans tags ni dossiers. | Exportez de nouveau l'extension Claude Desktop après chaque mise à jour. Si vous revenez à une version antérieure puis refaites la mise à jour, quittez l'application et redonnez au fichier `.bak-` le plus récent le nom `<id de la boîte>.json`. |
 
 ## Où suivre les évolutions ?
 

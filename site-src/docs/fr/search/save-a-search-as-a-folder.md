@@ -3,9 +3,10 @@ title: Enregistrer une recherche dans un dossier
 description: Enregistrez les résultats d'une recherche dans un dossier virtuel. Une recherche ajoute jusqu'à 500 000 messages et le dossier garde sa requête.
 section: search
 order: 5
-updated: 2026-12-02
+updated: 2026-12-03
 related:
   - sort-and-classify/virtual-folders
+  - sort-and-classify/dynamic-folders
   - search/operators
   - search/search-basics
   - search/labels
@@ -21,9 +22,10 @@ faq:
       dossier. Ceux que la liste n'a pas encore chargés en font partie.
   - q: Le dossier se met-il à jour quand de nouveaux messages correspondent à la requête ?
     a: >-
-      Non. Le dossier contient les messages qui correspondaient au moment de l'enregistrement. Pour
-      ajouter les nouveaux résultats, relancez la recherche et enregistrez-la dans le même dossier.
-      Les messages déjà présents ne sont pas ajoutés deux fois.
+      Pas un dossier statique. Il contient les messages qui correspondaient au moment de
+      l'enregistrement : relancez la recherche et enregistrez-la dans le même dossier pour ajouter
+      les nouveaux résultats. Choisissez plutôt **Enregistrer la recherche comme dossier dynamique…** si vous
+      voulez que le dossier suive la requête.
   - q: Combien de messages une recherche peut-elle ajouter à un dossier ?
     a: >-
       Une recherche peut ajouter jusqu'à 500 000 messages à la fois. Au-delà, l'application affiche
@@ -65,7 +67,8 @@ cliquez sur **Enregistrer dans un dossier** au-dessus des résultats et choisiss
 **Nouveau dossier…**. L'application ajoute tous les résultats au dossier. Une seule recherche peut
 ajouter jusqu'à 500 000 messages, et le nouveau dossier retient la requête qui l'a créé. Le
 dossier reste une liste fixe de messages : ceux qui correspondront plus tard n'y entrent pas
-d'eux-mêmes.
+d'eux-mêmes. Pour garder la requête elle-même, choisissez **Enregistrer la recherche comme dossier dynamique…**
+dans le même menu.
 
 <!-- screenshot: save-to-folder.png -->
 
@@ -96,7 +99,7 @@ Le dossier garde la requête qui a servi à le créer.
 
 ## Le dossier se met-il à jour tout seul ?
 
-Non. Un dossier virtuel est une liste de messages et ne se comporte pas comme une requête
+Pas un dossier statique. C'est une liste de messages, qui ne se comporte pas comme une requête
 enregistrée. Quand vous ouvrez un export plus récent de la même boîte mail, les nouveaux messages
 qui correspondent à la requête n'y sont pas ajoutés d'eux-mêmes.
 
@@ -104,6 +107,11 @@ Pour mettre à jour un dossier créé à partir d'une recherche, faites un clic 
 barre latérale et choisissez **Relancer la recherche d'origine**. Enregistrez ensuite les
 résultats dans le même dossier. La page [Dossiers virtuels](/docs/sort-and-classify/virtual-folders)
 décrit les autres façons d'ajouter des messages à un dossier ou de les en retirer.
+
+Pour obtenir un dossier qui suit la requête, choisissez **Enregistrer la recherche comme dossier dynamique…**
+dans le menu **Enregistrer dans un dossier**. Un
+[dossier dynamique](/docs/sort-and-classify/dynamic-folders) retient la requête et la relance après
+une réindexation de la boîte mail ou une modification des tags ou des dossiers.
 
 ## Quelles sont les limites ?
 

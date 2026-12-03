@@ -3,8 +3,10 @@ title: Limits and known issues
 description: Mbox Viewer {{version}} parses the first 64 MiB of a message and reads attachments up to 20 MiB. This page lists every limit and the known issues.
 section: about
 order: 2
-updated: 2026-12-02
+updated: 2026-12-03
 related:
+  - sort-and-classify/dynamic-folders
+  - sort-and-classify/export-messages
   - troubleshooting/indexing
   - troubleshooting/search-finds-nothing
   - troubleshooting/mcp
@@ -25,8 +27,9 @@ faq:
       start in the order you opened them.
   - q: How many messages can a virtual folder receive at once?
     a: >-
-      **Save to folder** adds up to 500,000 messages in one action. A larger result is refused with
-      the message "Too many results … for a folder". Narrow the search first, then save it again.
+      **Save to folder** adds up to 500,000 messages in one action, and a dynamic folder holds
+      500,000 messages at most. A larger result is refused with the message "Too many results … for
+      a folder". Narrow the search first, then save it again.
   - q: How long can a tag or folder name be?
     a: >-
       A name can have up to 60 characters. It must be unique in the mailbox, ignoring case, and it
@@ -41,8 +44,8 @@ faq:
       server or sync an account.
   - q: Are tags shared between two mailboxes?
     a: >-
-      No. Each mailbox has its own tags and virtual folders. They cannot be exported, so back up the
-      `annotations` folder to keep them.
+      No. Each mailbox has its own tags and virtual folders. An export of messages does not carry
+      them, so back up the `annotations` folder to keep them.
   - q: Which attachments does search read?
     a: >-
       Search reads the text of PDF, Word, PowerPoint, Excel, OpenDocument, plain text, CSV, Markdown,
@@ -103,10 +106,12 @@ message from the file.
 |---|---|
 | Results loaded per page in the list | 50 per page, and the list loads more as you scroll |
 | Sender suggestions | 10 |
-| Messages exported by `--export` or `export_messages` | 10,000, and 2 GiB in total |
+| Messages per export, from the app, `--export` or `export_messages` | 10,000, and 2 GiB in total |
 | Recent searches remembered | 10 |
 | Messages added by **Save to folder** | 500,000 per action |
-| Tag and folder names | 60 characters at most. A name is unique per mailbox and has no quotation marks. |
+| Messages in a dynamic folder | 500,000. A larger result makes the refresh fail, and the folder keeps its previous messages. |
+| Query of a dynamic folder | 2,000 characters |
+| Tag and folder names | 60 characters at most. A name is unique per mailbox and has no quotation marks. A name such as `f_3a9c01`, shaped like the id of a tag or folder, is refused. |
 | Tag colors | 16 |
 | Recent files on the welcome screen | 8 |
 
@@ -154,6 +159,8 @@ parameter range.
 | Claude Desktop asks for the token again after an update of the extension. | Click **Copy token** and paste the same token. |
 | Messages that share a Message-ID share their tags and folders. | No workaround exists. The Message-ID is what identifies a message. |
 | Tags and folders can be created during the first indexing but applied only once the mailbox is ready. | Wait for the indexing to finish. |
+| A dynamic folder whose query uses `newer_than:` or `older_than:` does not follow the clock. | Click the refresh button of the folder in the sidebar. |
+| A version before 0.7.0 does not read the tags and folders of a mailbox that has a dynamic folder. Its MCP server reports them as unavailable, and so does a Claude Desktop extension exported by that version. The app of that version renames the file to `<mailbox id>.json.bak-<date>` in the `annotations` folder and starts with no tags or folders. | Export the Claude Desktop extension again after each update. After going back to an earlier version and then updating again, quit the app and rename the newest `.bak-` file back to `<mailbox id>.json`. |
 
 ## Where do I follow changes?
 

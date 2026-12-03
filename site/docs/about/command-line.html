@@ -39,7 +39,7 @@
   "description": "Search, count and export the mailboxes indexed by Mbox Viewer from a terminal, and print JSON. This page documents every flag and exit code.",
   "inLanguage": "en",
   "datePublished": "2026-12-02",
-  "dateModified": "2026-12-02",
+  "dateModified": "2026-12-03",
   "url": "https://baptgb.github.io/mbox-viewer/docs/about/command-line.html",
   "mainEntityOfPage": "https://baptgb.github.io/mbox-viewer/docs/about/command-line.html",
   "image": "https://baptgb.github.io/mbox-viewer/screenshots/main.png",
@@ -175,7 +175,15 @@
       "name": "How do I export messages to a file?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Run --export <mailbox> with --query or --ids, a --format of mbox or eml_zip and an --out folder. The command writes one .mbox file or one zip of .eml files into that folder and prints its path."
+        "text": "Run --export <mailbox> with --query, --ids or --folder, a --format of mbox or eml_zip and an --out folder. The command writes one .mbox file or one zip of .eml files into that folder and prints its path."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Can I export a virtual folder from the command line?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Yes. Pass --folder with the name or the id of the folder to --export. A dynamic folder exports the messages of its last refresh in the app, because the command line never runs its query."
       }
     },
     {
@@ -250,6 +258,8 @@
       <ul aria-labelledby="nav-sort-and-classify">
         <li><a href="../../docs/sort-and-classify/tags.html">Tag messages</a></li>
         <li><a href="../../docs/sort-and-classify/virtual-folders.html">Virtual folders</a></li>
+        <li><a href="../../docs/sort-and-classify/dynamic-folders.html">Dynamic folders</a></li>
+        <li><a href="../../docs/sort-and-classify/export-messages.html">Export messages</a></li>
         <li><a href="../../docs/sort-and-classify/multiple-selection.html">Select several messages and drag and drop</a></li>
         <li><a href="../../docs/sort-and-classify/keyboard-shortcuts.html">Keyboard shortcuts</a></li>
       </ul>
@@ -317,8 +327,9 @@
 app. It prints readable text by default and one JSON document with <code>--json</code>, which makes it usable
 from shell scripts and other programs. It reads the indexes that the app built, so open and index
 each mailbox in the app before you query it here. Version 0.5.1 added it. Version 0.6.0 added
-statistics, similar messages, attachment text, export and a search over every mailbox. Every
-command only reads, except <code>--export</code>, which writes one new file into the folder you name.</p>
+statistics, similar messages, attachment text, export and a search over every mailbox. With
+version 0.7.0 or later, <code>--export</code> also takes a virtual folder, and <code>--tags-and-folders</code> shows
+whether each folder is static or dynamic. Every command only reads, except <code>--export</code>, which writes one new file into the folder you name.</p>
 <h2 id="where-is-the-executable">Where is the executable?</h2>
 <p>The command line is the app executable started with a command flag. It opens no window.</p>
 <div class="table-scroll doc-table" tabindex="0" role="region" aria-label="System, Executable">
@@ -413,7 +424,7 @@ with the console code page, which garbles accented letters. Run
 <tr>
 <td><code>--tags-and-folders</code></td>
 <td><code>&lt;mailbox&gt;</code></td>
-<td>The tags and virtual folders of the mailbox with their counts</td>
+<td>The tags and virtual folders of the mailbox with their counts, and the kind of each folder</td>
 </tr>
 <tr>
 <td><code>--search-all</code></td>
@@ -448,7 +459,7 @@ with the console code page, which garbles accented letters. Run
 <tr>
 <td><code>--version</code></td>
 <td>(none)</td>
-<td>The version, as in <code>mbox-viewer 0.6.0</code></td>
+<td>The version, as in <code>mbox-viewer 0.7.0</code></td>
 </tr>
 </tbody></table>
 </div>
@@ -524,7 +535,13 @@ so a typo never opens a window.</p>
 <td><code>--ids LIST</code></td>
 <td>Message ids separated by commas</td>
 <td><code>--export</code></td>
-<td>It exports these messages. Use it instead of <code>--query</code>, since the two cannot be combined.</td>
+<td>It exports these messages.</td>
+</tr>
+<tr>
+<td><code>--folder F</code></td>
+<td>The name or the id of a virtual folder</td>
+<td><code>--export</code></td>
+<td>It exports every message of that folder. Give exactly one of <code>--query</code>, <code>--ids</code> and <code>--folder</code>.</td>
 </tr>
 <tr>
 <td><code>--format F</code></td>
@@ -711,13 +728,16 @@ result of the <code>get_thread</code> MCP tool.</p>
 <pre tabindex="0"><code class="language-sh">mbox-viewer --labels &quot;All mail&quot;
 mbox-viewer --tags-and-folders &quot;All mail&quot;
 </code></pre>
-<pre tabindex="0"><code class="language-text">KIND    NAME          COUNT  DETAIL
-tag     Client Atlas     12  color blue
-folder  Invoices         48  query subject:invoice
+<pre tabindex="0"><code class="language-text">KIND     NAME          COUNT  DETAIL
+tag      Client Atlas     12  color blue
+folder   Invoices         48  query subject:invoice
+dynamic  Unpaid            9  query folder:Invoices -tag:paid
 </code></pre>
 <p><code>--labels</code> prints one line per Gmail label with its message count. It lists every label of the
 mailbox, while the MCP tool stops at 100 labels. <code>--tags-and-folders</code>
-lists the tags first, then the virtual folders, with the saved query of a dynamic folder. When the
+lists the tags first and the virtual folders after them. The <code>KIND</code> column says <code>folder</code> for a static folder
+and <code>dynamic</code> for a dynamic folder, and <code>DETAIL</code> gives the saved query. The count of a dynamic folder is the one of its last refresh
+in the app. When the
 file that holds the tags and folders cannot be read, the command stops with exit code 1. Open the
 mailbox in the app to repair the file. With <code>--json</code>, they
 print the results of the <code>list_labels</code> and <code>list_tags_and_folders</code> MCP tools. The
@@ -759,6 +779,7 @@ up to 20 MiB. With <code>--json</code>, it prints the result of the <code>get_at
 <h2 id="how-do-i-export-messages">How do I export messages?</h2>
 <pre tabindex="0"><code class="language-sh">mbox-viewer --export &quot;All mail&quot; --query &#39;label:Projects/Atlas&#39; --format mbox --out ~/Exports
 mbox-viewer --export &quot;All mail&quot; --ids 1834217,1790544 --format eml_zip --out ~/Exports
+mbox-viewer --export &quot;All mail&quot; --folder Invoices --out ~/Exports
 </code></pre>
 <p><code>--export</code> writes the chosen messages into the folder named by <code>--out</code> and prints the path of the
 file. The <code>mbox</code> format writes one <code>.mbox</code> file that holds the original bytes of each message, with
@@ -766,9 +787,14 @@ a <code>From </code> line before each one (the mboxrd variant). The <code>eml_zi
 one <code>.eml</code> file per message, named after the message id and its subject. Any mail client that
 reads mbox or <code>.eml</code> files can open the result.</p>
 <ul>
+<li><code>--folder</code> accepts the name or the id of a folder, and case does not matter in the name. A
+dynamic folder exports the messages of its last refresh in the app. When that refresh may be out
+of date, the command prints a warning on stderr with its date.</li>
 <li>One command exports 10,000 messages and 2 GiB of messages at most.</li>
 <li>The file appears under its final name only once it is complete.</li>
-<li>The command never changes the source mailbox, its tags or its folders.</li>
+<li>The command never changes the source mailbox, its tags or its folders. Even with <code>--overwrite</code>,
+it refuses an export file that is the file of a mailbox. It also refuses an <code>--out</code> folder that
+lies inside a folder of messages opened as a mailbox.</li>
 </ul>
 <h2 id="which-exit-codes-does-it-return">Which exit codes does it return?</h2>
 <div class="table-scroll doc-table" tabindex="0" role="region" aria-label="Code, Meaning, Example">
@@ -787,8 +813,8 @@ reads mbox or <code>.eml</code> files can open the result.</p>
 </tr>
 <tr>
 <td>1</td>
-<td>The mailbox, the message or the attachment was not found, the mailbox cannot be read, or there is nothing to export.</td>
-<td>An unknown mailbox, a mailbox that is not <code>ready</code>, an unknown message id, an unknown attachment index, an unreadable tags file, or an export query that matches nothing</td>
+<td>The mailbox, the message, the folder or the attachment was not found, the mailbox cannot be read, or there is nothing to export.</td>
+<td>An unknown mailbox, a mailbox that is not <code>ready</code>, an unknown message id, an unknown attachment index, an unknown or empty <code>--folder</code>, an unreadable tags file, an export query that matches nothing, or an export file that would replace or go into the mail of a mailbox</td>
 </tr>
 <tr>
 <td>2</td>
@@ -905,7 +931,11 @@ mailboxes shared with agents, and it writes nothing to the MCP audit log. For an
       </details>
       <details>
         <summary>How do I export messages to a file?</summary>
-        <div class="faq-answer"><p>Run <code>--export &lt;mailbox&gt;</code> with <code>--query</code> or <code>--ids</code>, a <code>--format</code> of <code>mbox</code> or <code>eml_zip</code> and an <code>--out</code> folder. The command writes one <code>.mbox</code> file or one zip of <code>.eml</code> files into that folder and prints its path.</p></div>
+        <div class="faq-answer"><p>Run <code>--export &lt;mailbox&gt;</code> with <code>--query</code>, <code>--ids</code> or <code>--folder</code>, a <code>--format</code> of <code>mbox</code> or <code>eml_zip</code> and an <code>--out</code> folder. The command writes one <code>.mbox</code> file or one zip of <code>.eml</code> files into that folder and prints its path.</p></div>
+      </details>
+      <details>
+        <summary>Can I export a virtual folder from the command line?</summary>
+        <div class="faq-answer"><p>Yes. Pass <code>--folder</code> with the name or the id of the folder to <code>--export</code>. A dynamic folder exports the messages of its last refresh in the app, because the command line never runs its query.</p></div>
       </details>
       <details>
         <summary>Where is the executable on my system?</summary>
@@ -924,7 +954,7 @@ mailboxes shared with agents, and it writes nothing to the MCP audit log. For an
       </ul>
     </section>
     <footer class="doc-meta">
-      <p>Last updated: <time datetime="2026-12-02">2 December 2026</time></p>
+      <p>Last updated: <time datetime="2026-12-03">3 December 2026</time></p>
       <p><a href="https://github.com/baptgb/mbox-viewer/blob/main/site-src/docs/en/about/command-line.md">Edit this page on GitHub</a></p>
     </footer>
     </article>
@@ -940,7 +970,7 @@ mailboxes shared with agents, and it writes nothing to the MCP audit log. For an
       <li><a href="https://github.com/baptgb/mbox-viewer/blob/main/LICENSE">MIT license</a></li>
       <li><a href="../../fr/docs/about/command-line.html" hreflang="fr" lang="fr">Version française</a></li>
     </ul>
-    <p>Mbox Viewer <span data-version>0.6.0</span> is free and open source.</p>
+    <p>Mbox Viewer <span data-version>0.7.0</span> is free and open source.</p>
   </div>
 </footer>
 <script src="../../docs/docs.js" defer></script>

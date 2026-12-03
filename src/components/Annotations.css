@@ -144,6 +144,42 @@
   font-size: var(--fs-s);
   color: var(--danger);
 }
+/* Kind of a new folder (static or dynamic) and query of a dynamic folder. */
+.dlg-kind {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 16px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  font-size: var(--fs-s);
+  color: var(--text-2);
+}
+.dlg-kind legend {
+  float: left;
+  margin-right: 4px;
+  padding: 0;
+}
+.dlg-kind-option {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text);
+}
+.dlg-query {
+  display: grid;
+  gap: 6px;
+}
+.dlg-query input {
+  font-family: var(--mono);
+}
+.dlg-warnings {
+  margin: 0;
+  padding-left: 18px;
+  font-size: var(--fs-s);
+  color: var(--warn);
+}
 .dlg-actions {
   display: flex;
   justify-content: flex-end;

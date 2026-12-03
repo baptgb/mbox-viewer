@@ -501,9 +501,9 @@ describe("Sidebar: folders and tags", () => {
     expect(ann().tags.find((x) => x.name === "Personal")?.color).toBe(5);
     expect(sidebarItem("tag", "Personal")).toBeInTheDocument();
     // Esc cancels a creation
-    fireEvent.click(screen.getByTestId("new-folder"));
-    fireEvent.keyDown(screen.getByTestId("folder-name-input"), { key: "Escape" });
-    expect(screen.queryByTestId("folder-form")).toBeNull();
+    fireEvent.click(screen.getByTestId("new-tag"));
+    fireEvent.keyDown(screen.getByTestId("tag-name-input"), { key: "Escape" });
+    expect(screen.queryByTestId("tag-form")).toBeNull();
   });
 
   it("renaming a folder (right click) updates the current query that mentions it", async () => {

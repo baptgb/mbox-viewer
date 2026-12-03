@@ -3,7 +3,7 @@ title: Set up Claude Desktop
 description: Connect Claude Desktop to Mbox Viewer in three steps. Export the .mcpb extension from Settings, install it with a double-click and paste the token.
 section: mcp
 order: 2
-updated: 2026-12-02
+updated: 2026-12-03
 related:
   - mcp/overview
   - mcp/permissions
@@ -33,7 +33,8 @@ faq:
   - q: Do I need to export the extension again after updating Mbox Viewer?
     a: >-
       Yes. Export and install the extension again after each update so that Claude Desktop and the
-      app run the same version. The token stays the same.
+      app run the same version. The token stays the same. An extension exported before version
+      0.7.0 cannot read the tags and folders of a mailbox that has a dynamic folder.
   - q: Claude Desktop asks for the token again after an update. Is that normal?
     a: >-
       Yes. Installing a new version of the extension can ask for its settings again. Click

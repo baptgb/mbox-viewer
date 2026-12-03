@@ -576,8 +576,9 @@ pub fn labels(value: &Value) -> Rendered {
     Rendered::out(out)
 }
 
-/// `--tags-and-folders`: one table, tags first, then folders (an unreadable annotations file
-/// is an error of [`super::execute`], never rendered).
+/// `--tags-and-folders`: one table, tags first, then folders (`KIND` `folder`, or `dynamic`
+/// for a saved search; an unreadable annotations file is an error of [`super::execute`], never
+/// rendered).
 pub fn tags_and_folders(value: &Value) -> Rendered {
     let mut rows: Vec<Vec<String>> = Vec::new();
     for t in items(value, "tags") {
@@ -595,8 +596,13 @@ pub fn tags_and_folders(value: &Value) -> Rendered {
     }
     for f in items(value, "folders") {
         let query = str_of(f, "query");
+        let kind = if str_of(f, "kind") == "dynamic" {
+            "dynamic"
+        } else {
+            "folder"
+        };
         rows.push(vec![
-            "folder".to_string(),
+            kind.to_string(),
             fit(str_of(f, "name"), MAX_CELL_CHARS),
             u64_of(f, "count").to_string(),
             if query.is_empty() {
@@ -750,12 +756,12 @@ mod tests {
         );
         let out = tags_and_folders(&json!({
             "tags": [{ "id": "t1", "name": "urgent", "color": 0, "count": 2 }],
-            "folders": [{ "id": "f1", "name": "Taxes", "count": 5, "query": "subject:tax" }, { "id": "f2", "name": "Kept", "count": 1 }]
+            "folders": [{ "id": "f1", "name": "Taxes", "count": 5, "kind": "static", "query": "subject:tax" }, { "id": "f2", "name": "Kept", "count": 1, "kind": "static" }, { "id": "f3", "name": "Unread", "count": 7, "kind": "dynamic", "query": "is:unread" }]
         }))
         .stdout;
         assert_eq!(
             out,
-            "KIND    NAME    COUNT  DETAIL\ntag     urgent      2  color red\nfolder  Taxes       5  query subject:tax\nfolder  Kept        1\n"
+            "KIND     NAME    COUNT  DETAIL\ntag      urgent      2  color red\nfolder   Taxes       5  query subject:tax\nfolder   Kept        1\ndynamic  Unread      7  query is:unread\n"
         );
         assert!(
             tags_and_folders(&json!({ "tags": [], "folders": [] }))

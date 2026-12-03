@@ -3,7 +3,7 @@ title: Command line
 description: Search, count and export the mailboxes indexed by Mbox Viewer from a terminal, and print JSON. This page documents every flag and exit code.
 section: about
 order: 5
-updated: 2026-12-02
+updated: 2026-12-03
 published: 2026-12-02
 related:
   - search/operators
@@ -52,9 +52,14 @@ faq:
       results. Each result shows the mailbox it comes from. `--search` still searches one mailbox.
   - q: How do I export messages to a file?
     a: >-
-      Run `--export <mailbox>` with `--query` or `--ids`, a `--format` of `mbox` or `eml_zip` and an
-      `--out` folder. The command writes one `.mbox` file or one zip of `.eml` files into that folder
-      and prints its path.
+      Run `--export <mailbox>` with `--query`, `--ids` or `--folder`, a `--format` of `mbox` or
+      `eml_zip` and an `--out` folder. The command writes one `.mbox` file or one zip of `.eml` files
+      into that folder and prints its path.
+  - q: Can I export a virtual folder from the command line?
+    a: >-
+      Yes. Pass `--folder` with the name or the id of the folder to `--export`. A dynamic folder
+      exports the messages of its last refresh in the app, because the command line never runs its
+      query.
   - q: Where is the executable on my system?
     a: >-
       On macOS it is `/Applications/Mbox Viewer.app/Contents/MacOS/mbox-viewer`. On Windows it is
@@ -66,8 +71,9 @@ Mbox Viewer has a command line that lists, searches and reads the mailboxes you 
 app. It prints readable text by default and one JSON document with `--json`, which makes it usable
 from shell scripts and other programs. It reads the indexes that the app built, so open and index
 each mailbox in the app before you query it here. Version 0.5.1 added it. Version 0.6.0 added
-statistics, similar messages, attachment text, export and a search over every mailbox. Every
-command only reads, except `--export`, which writes one new file into the folder you name.
+statistics, similar messages, attachment text, export and a search over every mailbox. With
+version 0.7.0 or later, `--export` also takes a virtual folder, and `--tags-and-folders` shows
+whether each folder is static or dynamic. Every command only reads, except `--export`, which writes one new file into the folder you name.
 
 ## Where is the executable?
 
@@ -128,14 +134,14 @@ The first argument chooses the command. Its arguments and options follow in any 
 | `--message` | `<mailbox> <id>` | The headers, the attachment list and the text of one message |
 | `--thread` | `<mailbox> <id>` | The messages of the thread that contains that message, in date order |
 | `--labels` | `<mailbox>` | The Gmail labels of the mailbox with their message counts |
-| `--tags-and-folders` | `<mailbox>` | The tags and virtual folders of the mailbox with their counts |
+| `--tags-and-folders` | `<mailbox>` | The tags and virtual folders of the mailbox with their counts, and the kind of each folder |
 | `--search-all` | An optional query | One page of matching messages from every mailbox, with the mailbox of each |
 | `--stats` | `<mailbox>`, then an optional query | Message counts grouped by the dimension that `--group-by` names |
 | `--similar` | `<mailbox> <id>` | The messages closest to that message |
 | `--attachment-text` | `<mailbox> <id> <index>` | The text extracted from one attachment of the message |
 | `--export` | `<mailbox>` | The path of the `.mbox` or `.zip` file written with the chosen messages |
 | `--help` | (none) | The usage of every command and option |
-| `--version` | (none) | The version, as in `mbox-viewer 0.6.0` |
+| `--version` | (none) | The version, as in `mbox-viewer {{version}}` |
 
 A first argument that does not start with `--` opens the app as usual, so `mbox-viewer Inbox.mbox`
 still opens a file in the window. Any other first argument that starts with `--` is a usage error,
@@ -154,7 +160,8 @@ so a typo never opens a window.
 | `--max-chars N` | 1000 to 200000 | `--attachment-text` | It cuts the text of the attachment at N characters. The default is 20000. |
 | `--group-by DIM` | `sender`, `domain`, `month`, `label` or `weekday` | `--stats` | It chooses how the messages are counted. It is required. |
 | `--query Q` | A query | `--export` | It exports every message that matches the query. An empty query selects every message. |
-| `--ids LIST` | Message ids separated by commas | `--export` | It exports these messages. Use it instead of `--query`, since the two cannot be combined. |
+| `--ids LIST` | Message ids separated by commas | `--export` | It exports these messages. |
+| `--folder F` | The name or the id of a virtual folder | `--export` | It exports every message of that folder. Give exactly one of `--query`, `--ids` and `--folder`. |
 | `--format F` | `mbox` or `eml_zip` | `--export` | It writes one `.mbox` file or one zip of `.eml` files. The default is `mbox`. |
 | `--out DIR` | An existing folder | `--export` | It names the folder that receives the file. It is required. |
 | `--file-name NAME` | A plain file name | `--export` | It names the file. The default is `<mailbox name> export.mbox` or `<mailbox name> export.zip`. |
@@ -322,14 +329,17 @@ mbox-viewer --tags-and-folders "All mail"
 ```
 
 ```text
-KIND    NAME          COUNT  DETAIL
-tag     Client Atlas     12  color blue
-folder  Invoices         48  query subject:invoice
+KIND     NAME          COUNT  DETAIL
+tag      Client Atlas     12  color blue
+folder   Invoices         48  query subject:invoice
+dynamic  Unpaid            9  query folder:Invoices -tag:paid
 ```
 
 `--labels` prints one line per Gmail label with its message count. It lists every label of the
 mailbox, while the MCP tool stops at 100 labels. `--tags-and-folders`
-lists the tags first, then the virtual folders, with the saved query of a dynamic folder. When the
+lists the tags first and the virtual folders after them. The `KIND` column says `folder` for a static folder
+and `dynamic` for a dynamic folder, and `DETAIL` gives the saved query. The count of a dynamic folder is the one of its last refresh
+in the app. When the
 file that holds the tags and folders cannot be read, the command stops with exit code 1. Open the
 mailbox in the app to repair the file. With `--json`, they
 print the results of the `list_labels` and `list_tags_and_folders` MCP tools. The
@@ -390,6 +400,7 @@ up to 20 MiB. With `--json`, it prints the result of the `get_attachment_text` M
 ```sh
 mbox-viewer --export "All mail" --query 'label:Projects/Atlas' --format mbox --out ~/Exports
 mbox-viewer --export "All mail" --ids 1834217,1790544 --format eml_zip --out ~/Exports
+mbox-viewer --export "All mail" --folder Invoices --out ~/Exports
 ```
 
 `--export` writes the chosen messages into the folder named by `--out` and prints the path of the
@@ -398,16 +409,21 @@ a `From ` line before each one (the mboxrd variant). The `eml_zip` format writes
 one `.eml` file per message, named after the message id and its subject. Any mail client that
 reads mbox or `.eml` files can open the result.
 
+- `--folder` accepts the name or the id of a folder, and case does not matter in the name. A
+  dynamic folder exports the messages of its last refresh in the app. When that refresh may be out
+  of date, the command prints a warning on stderr with its date.
 - One command exports 10,000 messages and 2 GiB of messages at most.
 - The file appears under its final name only once it is complete.
-- The command never changes the source mailbox, its tags or its folders.
+- The command never changes the source mailbox, its tags or its folders. Even with `--overwrite`,
+  it refuses an export file that is the file of a mailbox. It also refuses an `--out` folder that
+  lies inside a folder of messages opened as a mailbox.
 
 ## Which exit codes does it return?
 
 | Code | Meaning | Example |
 |---|---|---|
 | 0 | The command succeeded, even when a search found nothing. | `--search` with no match, or a reader such as `head` that stops early |
-| 1 | The mailbox, the message or the attachment was not found, the mailbox cannot be read, or there is nothing to export. | An unknown mailbox, a mailbox that is not `ready`, an unknown message id, an unknown attachment index, an unreadable tags file, or an export query that matches nothing |
+| 1 | The mailbox, the message, the folder or the attachment was not found, the mailbox cannot be read, or there is nothing to export. | An unknown mailbox, a mailbox that is not `ready`, an unknown message id, an unknown attachment index, an unknown or empty `--folder`, an unreadable tags file, an export query that matches nothing, or an export file that would replace or go into the mail of a mailbox |
 | 2 | The command line is wrong, or the export is too large. | An unknown flag, a missing argument, a number out of range, a name that matches several mailboxes, a bad `--out` or `--file-name`, or more than 10,000 messages or 2 GiB to export |
 | 3 | The data folder of the app cannot be read. | An unreadable data folder or a corrupt `mailboxes.json` |
 | 4 | The output cannot be written. | A full disk while standard output goes to a file, or an export file that exists without `--overwrite` |

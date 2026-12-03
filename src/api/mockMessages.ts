@@ -18,12 +18,16 @@ const KIND_PREFIX: Readonly<Record<AppError["kind"], string>> = {
   other: "",
 };
 
-/** English templates per error code (docs/messages.md, sections "Annotations" and "Opening a source", checked by mockMessages.test.ts). */
+/**
+ * English templates per error code (docs/messages.md, sections "Annotations", "Opening a source" and
+ * "Dynamic folders and export", checked by mockMessages.test.ts).
+ */
 export const ERRORS = {
   name_empty: "The name cannot be empty",
   name_too_long: "The name cannot exceed {max} characters",
   name_control_chars: "The name cannot contain control characters",
   name_quotes: "The name cannot contain quotation marks",
+  name_reserved: '"{name}" looks like an identifier: choose another name',
   tag_exists: 'A tag named "{name}" already exists',
   folder_exists: 'A folder named "{name}" already exists',
   invalid_color: "Invalid color: {color} (expected 0 to {max})",
@@ -42,6 +46,17 @@ export const ERRORS = {
   too_many_files: "The folder contains more than {max} mail files",
   unsupported_file: "Cannot open this .{extension} file: open an mbox file, an .eml or .emlx message, or a folder of messages",
   files_in_different_folders: "The files are in different places: open files from a single folder",
+  dynamic_folder_query_empty: "The query of a dynamic folder cannot be empty",
+  dynamic_folder_query_too_long: "The query of a dynamic folder cannot exceed {max} characters",
+  dynamic_folder_self_reference: 'The query of "{name}" cannot refer to the folder itself',
+  dynamic_folder_cycle: 'The dynamic folders depend on each other in a loop through "{name}"',
+  dynamic_folder_not_editable: '"{name}" is a dynamic folder: edit its query to change its messages',
+  folder_not_dynamic: '"{name}" is not a dynamic folder',
+  export_empty: "There are no messages to export",
+  export_too_many: "Too many messages to export (max {max})",
+  export_too_large: "The messages to export exceed 2 GiB",
+  export_destination_refused: "The export cannot be written to this location: choose another one",
+  export_destination_mailbox: 'The export would replace or write into the mail of "{name}": choose another location',
 } as const;
 
 export type ErrorCode = keyof typeof ERRORS;

@@ -76,6 +76,10 @@ fn env() -> Env {
     state
         .create_folder(&id, "Invoices", Some("subject:invoice"))
         .expect("folder");
+    // v0.7: a dynamic folder (saved search) refreshed by the app.
+    state
+        .create_dynamic_folder(&id, "Urgent ones", "tag:urgent")
+        .expect("dynamic folder");
     drop(state);
     Env {
         _tmp: tmp,
@@ -338,12 +342,25 @@ fn every_subcommand_in_text_and_json_without_side_effects() {
     assert_eq!(annotations["tags"][0]["count"], 2);
     assert_eq!(annotations["folders"][0]["name"], "Invoices");
     assert_eq!(annotations["folders"][0]["query"], "subject:invoice");
+    assert_eq!(annotations["folders"][0]["kind"], "static");
+    assert_eq!(annotations["folders"][1]["name"], "Urgent ones");
+    assert_eq!(annotations["folders"][1]["kind"], "dynamic");
+    assert_eq!(annotations["folders"][1]["count"], 2);
+    assert!(
+        annotations["folders"][1].get("stale").is_none(),
+        "{annotations}"
+    );
+    assert!(annotations["folders"][1]["refreshed_at"].is_string());
     let text = env.ok(&["--tags-and-folders", &env.id]);
     let lines: Vec<&str> = text.lines().collect();
-    assert_eq!(lines[0], "KIND    NAME      COUNT  DETAIL");
-    assert!(lines[1].starts_with("tag     urgent") && lines[1].ends_with("color red"));
+    assert_eq!(lines[0], "KIND     NAME         COUNT  DETAIL");
+    assert!(lines[1].starts_with("tag      urgent") && lines[1].ends_with("color red"));
     assert!(
-        lines[2].starts_with("folder  Invoices") && lines[2].ends_with("query subject:invoice")
+        lines[2].starts_with("folder   Invoices") && lines[2].ends_with("query subject:invoice")
+    );
+    assert!(
+        lines[3].starts_with("dynamic  Urgent ones") && lines[3].ends_with("query tag:urgent"),
+        "{text}"
     );
     assert_eq!(
         env.ok(&["--tags-and-folders", &env.copy_id]),
@@ -544,6 +561,27 @@ fn v06_commands_in_text_and_json() {
     assert!(out.join("one.zip").is_file());
     let (code, _) = env.fails(&["--export", &env.id, "--ids", "999999", "--out", &out_arg]);
     assert_eq!(code, 1);
+    // v0.7: the messages of a folder, by name or id.
+    let by_folder = env.json(&[
+        "--export",
+        &env.id,
+        "--folder",
+        "urgent ONES",
+        "--out",
+        &out_arg,
+        "--file-name",
+        "urgent",
+    ]);
+    assert_eq!(by_folder["messages"], 2, "{by_folder}");
+    assert!(out.join("urgent.mbox").is_file());
+    let (code, stderr) = env.fails(&["--export", &env.id, "--folder", "Nope", "--out", &out_arg]);
+    assert_eq!(code, 1, "{stderr}");
+    assert!(stderr.contains("no folder named \"Nope\""), "{stderr}");
+    let (code, stderr) = env.fails(&[
+        "--export", &env.id, "--folder", "Invoices", "--out", &out_arg,
+    ]);
+    assert_eq!(code, 1, "{stderr}");
+    assert!(stderr.contains("the folder has no messages"), "{stderr}");
     let (code, _) = env.fails(&[
         "--export",
         &env.id,
@@ -588,6 +626,66 @@ fn v06_commands_in_text_and_json() {
     assert!(leftovers.is_empty(), "{leftovers:?}");
     // The exports never touched the data directory.
     assert_eq!(snapshot(&env.data), before);
+}
+
+#[test]
+fn export_never_replaces_or_writes_into_the_mail_of_a_mailbox() {
+    let env = env();
+    // A folder mailbox registered next to the mbox mailboxes.
+    let mails = env._tmp.path().join("mails");
+    std::fs::create_dir_all(&mails).expect("mkdir");
+    let eml = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/eml/simple.eml");
+    std::fs::copy(&eml, mails.join("simple.eml")).expect("copy eml");
+    let state = AppState::load(env.data.clone());
+    open_indexed(&state, &mails);
+    drop(state);
+    let source_before = std::fs::read(&env.mbox).expect("mbox");
+    let mbox_dir = env
+        .mbox
+        .parent()
+        .expect("parent")
+        .to_string_lossy()
+        .into_owned();
+    let mbox_name = env
+        .mbox
+        .file_name()
+        .expect("name")
+        .to_string_lossy()
+        .into_owned();
+    for selection in [["--ids", "0"], ["--folder", "Urgent ones"]] {
+        let (code, stderr) = env.fails(&[
+            "--export",
+            &env.id,
+            selection[0],
+            selection[1],
+            "--out",
+            &mbox_dir,
+            "--file-name",
+            &mbox_name,
+            "--overwrite",
+        ]);
+        assert_eq!(code, 1, "{stderr}");
+        assert!(stderr.contains("the mail of a mailbox"), "{stderr}");
+    }
+    assert_eq!(std::fs::read(&env.mbox).expect("mbox"), source_before);
+    let mails_arg = mails.to_string_lossy().into_owned();
+    let (code, stderr) = env.fails(&[
+        "--export",
+        &env.id,
+        "--ids",
+        "0",
+        "--out",
+        &mails_arg,
+        "--overwrite",
+    ]);
+    assert_eq!(code, 1, "{stderr}");
+    assert!(stderr.contains("inside a folder of messages"), "{stderr}");
+    let names: Vec<String> = std::fs::read_dir(&mails)
+        .expect("ls")
+        .filter_map(Result::ok)
+        .map(|e| e.file_name().to_string_lossy().into_owned())
+        .collect();
+    assert_eq!(names, vec!["simple.eml".to_string()]);
 }
 
 #[test]

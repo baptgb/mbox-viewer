@@ -1,17 +1,19 @@
-// "Folders" and "Tags" sections of the sidebar: in-place creation and renaming, context
-// menu, drop targets for dragging messages.
+// "Folders" and "Tags" sections of the sidebar: in-place creation of a tag and renaming, folder
+// creation in the name dialog (static or dynamic), context menu, drop targets for dragging
+// messages.
 
 import { useEffect, useRef, useState, type FocusEvent, type FormEvent, type MouseEvent } from "react";
-import type { FolderInfo, TagInfo } from "../api";
+import type { ExportFormat, FolderInfo, TagInfo } from "../api";
 import { dropTargetProps, useDnd } from "../dnd";
 import { getLocale, t } from "../i18n";
 import { folderTerm, nextTagColor, sortByName, tagColor, tagTerm } from "../lib/annotations";
 import { errorMessage } from "../lib/errors";
+import { isDynamic } from "../lib/folders";
 import { queryHasTerm, selectTerm, sidebarSelectHandlers } from "../lib/query";
 import { useStore } from "../store";
 import { ColorGrid, colorName } from "./ColorGrid";
 import { ContextMenu, type MenuEntry } from "./ContextMenu";
-import { FolderIcon, MoreIcon, PlusIcon } from "./Icons";
+import { DynamicFolderIcon, FolderIcon, MoreIcon, PlusIcon, RefreshIcon, WarningIcon } from "./Icons";
 import "./Annotations.css";
 
 type Kind = "folder" | "tag";
@@ -111,33 +113,75 @@ interface MenuState {
   y: number;
 }
 
-function useDropState(kind: Kind, id: string) {
+/** `refused`: a dynamic folder, whose messages cannot be dropped by hand. */
+function useDropState(kind: Kind, id: string, refused = false) {
   return useDnd((s) => {
     if (!s.drag) return "";
-    return s.drag.over?.kind === kind && s.drag.over.id === id ? " is-drop-target" : " is-drop-candidate";
+    const over = s.drag.over?.kind === kind && s.drag.over.id === id;
+    if (refused) return over ? " is-drop-refused" : "";
+    return over ? " is-drop-target" : " is-drop-candidate";
   });
 }
 
+/** Tooltip of the warning icon of a dynamic folder: failed refresh, or stale content not refreshed yet. */
+function folderWarning(folder: FolderInfo, syncing: boolean): string | null {
+  if (!isDynamic(folder)) return null;
+  if (folder.refresh_error) return t("sidebar.folderRefreshFailed", { message: errorMessage({ kind: "other", ...folder.refresh_error }) });
+  if (folder.stale && !syncing) return t("sidebar.folderStale");
+  return null;
+}
+
 function FolderRow({ folder, selected, onMenu, onSelect }: { folder: FolderInfo; selected: boolean; onMenu(e: MouseEvent, anchor?: boolean): void; onSelect(combine: boolean): void }) {
-  const drop = useDropState("folder", folder.id);
+  const dynamic = isDynamic(folder);
+  const drop = useDropState("folder", folder.id, dynamic);
+  const refreshing = useStore((s) => s.refreshingFolderIds.includes(folder.id));
+  const syncing = useStore((s) => s.foldersSyncing);
+  const warning = folderWarning(folder, syncing || refreshing);
+  const filterTitle = t("sidebar.folderFilter", { name: folder.name });
   return (
     <li className={`an-row${drop}`} {...dropTargetProps({ kind: "folder", id: folder.id })}>
       <button
         type="button"
         className={`an-item${selected ? " is-active" : ""}`}
         aria-pressed={selected}
-        title={t("sidebar.folderFilter", { name: folder.name })}
+        title={dynamic ? `${filterTitle}\n${t("sidebar.dynamicFolder", { query: folder.query ?? "" })}` : filterTitle}
         data-testid="sidebar-folder"
         data-name={folder.name}
+        data-kind={dynamic ? "dynamic" : "static"}
         {...sidebarSelectHandlers(onSelect)}
         onContextMenu={(e) => onMenu(e)}
       >
         <span className="an-icon" aria-hidden="true">
-          <FolderIcon />
+          {dynamic ? <DynamicFolderIcon /> : <FolderIcon />}
         </span>
         <span className="an-name">{folder.name}</span>
-        <span className="an-count">{folder.count}</span>
+        {warning && (
+          <span className="an-warn" title={warning} data-testid="folder-warning">
+            <WarningIcon size={13} />
+            <span className="visually-hidden">{warning}</span>
+          </span>
+        )}
+        <span className="an-count" data-testid="folder-count">
+          {folder.count}
+        </span>
       </button>
+      {dynamic && (
+        <button
+          type="button"
+          className={`icon-btn an-refresh${refreshing ? " is-busy" : ""}`}
+          aria-label={t("sidebar.refreshFolder", { name: folder.name })}
+          title={t("sidebar.refreshFolder", { name: folder.name })}
+          aria-busy={refreshing}
+          disabled={refreshing}
+          data-testid="folder-refresh"
+          onClick={() => {
+            const s = useStore.getState();
+            void s.guard(s.refreshFolder(folder.id));
+          }}
+        >
+          <RefreshIcon size={14} />
+        </button>
+      )}
       <button
         type="button"
         className="icon-btn an-more"
@@ -191,7 +235,7 @@ export function SidebarAnnotations() {
   const activeQuery = useStore((s) => s.activeQuery);
   const runSearch = useStore((s) => s.runSearch);
   const addHistory = useStore((s) => s.addHistory);
-  const [creating, setCreating] = useState<Kind | null>(null);
+  const [creating, setCreating] = useState(false);
   const [editing, setEditing] = useState<{ kind: Kind; id: string } | null>(null);
   const [menu, setMenu] = useState<MenuState | null>(null);
 
@@ -221,14 +265,24 @@ export function SidebarAnnotations() {
     if (menu.kind === "folder") {
       const folder = annotations.folders.find((f) => f.id === menu.id);
       if (!folder) return [];
-      const entries: MenuEntry[] = [
-        { type: "item", key: "rename", label: t("menu.rename"), onSelect: () => setEditing({ kind: "folder", id: folder.id }), testId: "menu-rename" },
-      ];
-      if (folder.query !== null) {
+      const entries: MenuEntry[] = [];
+      if (isDynamic(folder)) {
+        entries.push(
+          { type: "item", key: "refresh", label: t("menu.refresh"), onSelect: () => void guard(s.refreshFolder(folder.id)), testId: "menu-refresh" },
+          { type: "item", key: "edit-query", label: t("menu.editQuery"), onSelect: () => s.openDialog({ kind: "edit-query", folderId: folder.id }), testId: "menu-edit-query" },
+        );
+      }
+      entries.push({ type: "item", key: "rename", label: t("menu.rename"), onSelect: () => setEditing({ kind: "folder", id: folder.id }), testId: "menu-rename" });
+      if (folder.query !== null && !isDynamic(folder)) {
         const q = folder.query;
         entries.push({ type: "item", key: "rerun", label: t("menu.rerun"), onSelect: () => open(q), testId: "menu-rerun" });
       }
+      const exportAs = (format: ExportFormat) => () => void s.exportMessages({ folder_id: folder.id }, format, folder.name);
+      const noExport = folder.count === 0 || s.exporting;
       entries.push(
+        { type: "separator", key: "sep-export" },
+        { type: "item", key: "export-mbox", label: t("menu.exportMbox"), disabled: noExport, onSelect: exportAs("mbox"), testId: "menu-folder-export-mbox" },
+        { type: "item", key: "export-eml-zip", label: t("menu.exportEmlZip"), disabled: noExport, onSelect: exportAs("eml_zip"), testId: "menu-folder-export-eml-zip" },
         { type: "separator", key: "sep" },
         {
           type: "item",
@@ -286,7 +340,7 @@ export function SidebarAnnotations() {
           <button
             type="button"
             className="icon-btn"
-            onClick={() => setCreating("folder")}
+            onClick={() => useStore.getState().openDialog({ kind: "new-folder", ids: [], query: null, fromSearch: false, name: "" })}
             aria-label={t("sidebar.newFolder")}
             title={t("sidebar.newFolder")}
             data-testid="new-folder"
@@ -295,19 +349,6 @@ export function SidebarAnnotations() {
           </button>
         </div>
         <ul className="sb-list an-list">
-          {creating === "folder" && (
-            <li className="an-editing">
-              <InlineNameForm
-                kind="folder"
-                withColor={false}
-                onCancel={() => setCreating(null)}
-                onSubmit={async (name) => {
-                  await useStore.getState().createFolder(name, null);
-                  setCreating(null);
-                }}
-              />
-            </li>
-          )}
           {folders.map((folder) =>
             editing?.kind === "folder" && editing.id === folder.id ? (
               <li key={folder.id} className="an-editing">
@@ -332,7 +373,7 @@ export function SidebarAnnotations() {
               />
             ),
           )}
-          {folders.length === 0 && creating !== "folder" && <li className="an-empty">{t("sidebar.noFolders")}</li>}
+          {folders.length === 0 && <li className="an-empty">{t("sidebar.noFolders")}</li>}
         </ul>
       </section>
 
@@ -342,7 +383,7 @@ export function SidebarAnnotations() {
           <button
             type="button"
             className="icon-btn"
-            onClick={() => setCreating("tag")}
+            onClick={() => setCreating(true)}
             aria-label={t("sidebar.newTag")}
             title={t("sidebar.newTag")}
             data-testid="new-tag"
@@ -351,16 +392,16 @@ export function SidebarAnnotations() {
           </button>
         </div>
         <ul className="sb-list an-list">
-          {creating === "tag" && (
+          {creating && (
             <li className="an-editing">
               <InlineNameForm
                 kind="tag"
                 withColor
                 initialColor={nextTagColor(annotations)}
-                onCancel={() => setCreating(null)}
+                onCancel={() => setCreating(false)}
                 onSubmit={async (name, color) => {
                   await useStore.getState().createTag(name, color);
-                  setCreating(null);
+                  setCreating(false);
                 }}
               />
             </li>
@@ -389,7 +430,7 @@ export function SidebarAnnotations() {
               />
             ),
           )}
-          {tags.length === 0 && creating !== "tag" && <li className="an-empty">{t("sidebar.noTags")}</li>}
+          {tags.length === 0 && !creating && <li className="an-empty">{t("sidebar.noTags")}</li>}
         </ul>
       </section>
 

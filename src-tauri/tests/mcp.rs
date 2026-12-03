@@ -677,6 +677,60 @@ async fn v06_tools_prompts_and_resources_over_stdio() {
     );
 }
 
+/// v0.7: a dynamic folder created in the app is listed with its kind, never changed by hand
+/// through MCP, and exported by `export_messages` with `folder_id`.
+#[tokio::test]
+async fn dynamic_folders_over_stdio() {
+    let env = env();
+    let exports = env.exports.clone();
+    let state = AppState::load(env.data.clone());
+    let folder = state
+        .create_dynamic_folder(&env.id, "Newsletters", "from:newsletter@techweekly.example")
+        .expect("dynamic folder");
+    assert_eq!(folder.count, 5);
+    drop(state);
+    env.write_policy(|s| {
+        s.mcp.allow_writes = true;
+        s.mcp.export_dir = Some(exports.to_string_lossy().into_owned());
+    });
+    let client = connect(&env, TOKEN).await;
+    let id = env.id.clone();
+
+    let lists = ok(&client, "list_tags_and_folders", json!({ "mailbox": id })).await;
+    let listed = &lists["folders"][0];
+    assert_eq!(listed["kind"], "dynamic", "{lists}");
+    assert_eq!(listed["query"], "from:newsletter@techweekly.example");
+    assert_eq!(listed["count"], 5);
+    assert!(listed.get("stale").is_none(), "{lists}");
+    let message = err(
+        &client,
+        "add_to_folder",
+        json!({ "mailbox": id, "folder": "Newsletters", "ids": [0] }),
+        "invalid_argument",
+    )
+    .await;
+    assert!(message.contains("dynamic folder"), "{message}");
+    let exported = ok(
+        &client,
+        "export_messages",
+        json!({ "mailbox": id, "folder_id": folder.id, "file_name": "news" }),
+    )
+    .await;
+    assert_eq!(exported["messages"], 5, "{exported}");
+    let bytes = std::fs::read(exports.join("news.mbox")).expect("export");
+    assert_eq!(mbox_viewer_lib::mbox::split_mbox_bytes(&bytes).len(), 5);
+    let resource = client
+        .read_resource(ReadResourceRequestParams::new(format!(
+            "mbox://{id}/folders"
+        )))
+        .await
+        .expect("resources/read");
+    let body = serde_json::to_value(&resource.contents[0]).expect("contents");
+    let folders: Value = serde_json::from_str(body["text"].as_str().expect("text")).expect("json");
+    assert_eq!(folders["folders"][0]["kind"], "dynamic");
+    client.cancel().await.expect("close");
+}
+
 #[tokio::test]
 async fn modified_mbox_is_refused_without_touching_the_app_files() {
     let env = env();

@@ -1,6 +1,6 @@
 # Mbox Viewer documentation (English)
 
-> Mbox Viewer is a free, open source desktop app for macOS, Windows and Linux that opens, searches and sorts mbox files on your computer. It also imports .eml files, Apple Mail .emlx files and folders of them into an mbox copy. Search covers the text of PDF, Office, OpenDocument, RTF, text and HTML attachments, and a facets panel counts the senders, months and labels of a search. It never modifies your mail files and sends nothing over the Internet. Its local MCP server gives AI agents 18 tools, including attachment text, statistics, similar messages, search across mailboxes and export to .mbox or .eml files.
+> Mbox Viewer is a free, open source desktop app for macOS, Windows and Linux that opens, searches and sorts mbox files on your computer. It also imports .eml files, Apple Mail .emlx files and folders of them into an mbox copy. Search covers the text of PDF, Office, OpenDocument, RTF, text and HTML attachments, and a facets panel counts the senders, months and labels of a search. Dynamic folders keep a saved search up to date, and a folder or a selection of messages can be exported to one .mbox file or a zip of .eml files. It never modifies your mail files and sends nothing over the Internet. Its local MCP server gives AI agents 18 tools, including attachment text, statistics, similar messages, search across mailboxes and export to .mbox or .eml files.
 
 Source: https://baptgb.github.io/mbox-viewer/docs/
 
@@ -2006,14 +2006,14 @@ No. Labels come from the mbox file, which Mbox Viewer never modifies. Use a tag 
 # Save a search as a folder
 
 URL: https://baptgb.github.io/mbox-viewer/docs/search/save-a-search-as-a-folder.html
-Last updated: 2026-12-02
+Last updated: 2026-12-03
 
 Save the results of a search to a virtual folder with Save to folder. One search adds up to 500,000 messages, and the folder keeps its query.
 
 A search in Mbox Viewer can become a virtual folder in two clicks. Run the search, click
 **Save to folder** above the results and choose a folder or **New folder…**. The app adds every result to the folder. One search can add up to 500,000 messages, and the new
 folder remembers the query that created it. The folder is a fixed list of messages, and later matches are not added on their
-own.
+own. To keep the query itself, choose **Save search as dynamic folder…** in the same menu.
 
 [Screenshot: The Save to folder menu open above the results of from:olivia, with the existing folder Trips and the New folder item]
 
@@ -2044,12 +2044,16 @@ folder keeps the query it was created with.
 
 ## Does the folder update itself?
 
-No. A virtual folder is a list of messages and does not behave like a saved query. New messages that match the query
+A static folder does not. It is a list of messages and does not behave like a saved query. New messages that match the query
 later, for example after you open a newer export of the same mailbox, are not added on their own.
 
 To bring a folder created from a search up to date, right-click it in the sidebar and choose
 **Run the original search again**. Then save the results to the same folder. You can also add and
 remove messages by hand in any of the [virtual folders](https://baptgb.github.io/mbox-viewer/docs/sort-and-classify/virtual-folders.html).
+
+To get a folder that follows the query, choose **Save search as dynamic folder…** in the **Save to
+folder** menu. A [dynamic folder](https://baptgb.github.io/mbox-viewer/docs/sort-and-classify/dynamic-folders.html) stores the query and runs
+it again after a reindex of the mailbox or a change of tags or folders.
 
 ## What are the limits?
 
@@ -2105,7 +2109,7 @@ Run the search, click **Save to folder** above the list and pick a folder or **N
 
 ### Does the folder update when new messages match the query?
 
-No. The folder holds the messages that matched when you saved it. To add new matches, run the search again and save it to the same folder, and the messages already there are not added twice.
+A static folder does not. It holds the messages that matched when you saved it, so run the search again and save it to the same folder to add new matches. Choose **Save search as dynamic folder…** instead when you want the folder to follow the query.
 
 ### How many messages can a search add to a folder?
 
@@ -2142,7 +2146,7 @@ Yes. A query with `tag:` or `folder:` is saved like any other. `folder:Invoices 
 URL: https://baptgb.github.io/mbox-viewer/docs/search/attachments-content.html
 Last updated: 2026-12-02
 
-Mbox Viewer 0.6.0 indexes the text found in PDF, Office, OpenDocument, RTF, text and HTML attachments, and the attachment operator searches it.
+Mbox Viewer 0.7.0 indexes the text found in PDF, Office, OpenDocument, RTF, text and HTML attachments, and the attachment operator searches it.
 
 Since version 0.6.0, Mbox Viewer searches the text inside attachments as well as the messages
 themselves. When it indexes a mailbox, the app opens each PDF, Office, OpenDocument, RTF, text and
@@ -2396,7 +2400,7 @@ Yes. `get_statistics` returns the same buckets as the panel for any query of a s
 # Tag messages
 
 URL: https://baptgb.github.io/mbox-viewer/docs/sort-and-classify/tags.html
-Last updated: 2026-12-02
+Last updated: 2026-12-03
 
 Tag messages in Mbox Viewer with a name and one of 16 colors, then find them with tag:"Name". The mbox file is never modified.
 
@@ -2549,7 +2553,7 @@ The messages stay in the mailbox. The app removes the tag from every message aft
 
 ### Can I export my tags?
 
-No. The app has no export for tags. They live in `annotations/<mailbox id>.json` inside the app data folder, and you can back up that folder.
+No. The app has no export for tags, and an export of messages does not include them. They live in `annotations/<mailbox id>.json` inside the app data folder, and you can back up that folder.
 
 ### Can an AI agent add tags?
 
@@ -2560,7 +2564,7 @@ Yes, if you allow it. In **Settings**, the **MCP server (AI agents)** section ha
 # Virtual folders
 
 URL: https://baptgb.github.io/mbox-viewer/docs/sort-and-classify/virtual-folders.html
-Last updated: 2026-12-02
+Last updated: 2026-12-03
 
 Save search results to a virtual folder in Mbox Viewer, add or remove messages by hand and find them with folder:"Name". Folders hold up to 500,000 results.
 
@@ -2568,6 +2572,10 @@ A virtual folder is a named set of messages from one mailbox. The messages are n
 You usually fill a folder from a search with **Save to folder**, which adds every result at once.
 You can then add or remove messages by hand. A message can sit in several folders. The folder
 keeps the messages it received, and it remembers the search that created it.
+
+This page describes static folders, the kind you fill yourself. A
+[dynamic folder](https://baptgb.github.io/mbox-viewer/docs/sort-and-classify/dynamic-folders.html) is the other kind. It takes its messages
+from a saved query, and the app refreshes it when the results may have changed.
 
 ## How do I save a search to a folder?
 
@@ -2590,14 +2598,17 @@ when a search is active and has at least one result.
 ## How do I create an empty folder?
 
 Click the **+** button of the **Folders** section in the sidebar (its tooltip reads **New
-folder**). Type the name and press `Enter`, or press `Esc` to cancel. A folder created this way has
-no stored search.
+folder**). The **New folder** dialog opens with the **Static** kind selected. Type the name and
+click **Create**, or press `Esc` to cancel. A folder created this way has no stored search. In the
+same dialog, the **Dynamic** kind creates a [dynamic folder](https://baptgb.github.io/mbox-viewer/docs/sort-and-classify/dynamic-folders.html)
+from a query instead.
 
 Folder names follow the same rules as tag names:
 
 - A name holds at most 60 characters.
 - A name is unique in its mailbox, and case does not count.
 - A name cannot contain quotation marks or control characters.
+- A name cannot look like the id of a tag or folder. For example, the app refuses `f_3a9c01`.
 
 ## How do I add messages by hand?
 
@@ -2606,7 +2617,8 @@ Select the messages first (see
 methods:
 
 - Right-click the selection, open **Add to folder** and choose a folder. **New folder…** at the
-  bottom of that submenu creates a folder that contains the selection.
+  bottom of that submenu creates a folder that contains the selection. Dynamic folders appear
+  greyed out in that submenu, because their query decides their messages.
 - Drag the selection onto a folder in the sidebar.
 
 The app confirms with the folder name and the number of messages. Adding a message that is
@@ -2618,8 +2630,8 @@ already in the folder changes nothing.
 2. Select the messages to take out.
 3. Right-click them and choose **Remove from “Name”**.
 
-This item appears only while the current search contains that folder. The messages stay in the
-mailbox and in their other folders.
+This item appears only while the current search contains that folder, and never for a dynamic
+folder. The messages stay in the mailbox and in their other folders.
 
 ## How do I open a folder?
 
@@ -2645,10 +2657,12 @@ original search again**. The list then shows the current results of the search, 
 itself does not change. To add the new matches, click **Save to folder** and choose the same
 folder. Messages already in it stay there once.
 
-> Note: A folder is never updated on its own. It is a fixed set of messages, which keeps your
-> classification stable when the archive changes.
+> Note: A static folder is never updated on its own. It is a fixed set of messages, which keeps
+> your classification stable when the archive changes. Choose a
+> [dynamic folder](https://baptgb.github.io/mbox-viewer/docs/sort-and-classify/dynamic-folders.html) when you want the folder to follow
+> its query.
 
-## How do I rename or delete a folder?
+## How do I rename, export or delete a folder?
 
 Right-click the folder in the sidebar, or click its **…** button, which appears when the pointer is
 over the row.
@@ -2656,10 +2670,14 @@ over the row.
 | Item | Effect |
 |---|---|
 | **Rename** | Edits the name in place. `Enter` saves and `Esc` cancels. |
-| **Run the original search again** | Runs the stored search. It appears only for a folder created from a search. |
+| **Run the original search again** | Runs the stored search. It appears only for a static folder created from a search. |
+| **Export as .mbox…** | Writes the messages of the folder into one `.mbox` file that you name in the save dialog. |
+| **Export as a zip of .eml…** | Writes one `.eml` file per message into a zip file that you name in the save dialog. |
 | **Delete…** | Asks for confirmation, then deletes the folder. The messages stay in the mailbox. |
 
 Renaming a folder also rewrites the stored searches of the other folders that mention it.
+[Export messages](https://baptgb.github.io/mbox-viewer/docs/sort-and-classify/export-messages.html) describes the two export formats and
+their limits.
 
 ## Where are folders stored?
 
@@ -2680,7 +2698,7 @@ A virtual folder is a named set of messages from one mailbox. The messages stay 
 
 ### Does a folder update itself when new messages match its search?
 
-No. A folder keeps the messages it received and is never re-evaluated. Run the search again and save it to the same folder to add the new matches.
+A static folder does not. It keeps the messages it received, so run the search again and save it to the same folder to add the new matches. A dynamic folder follows its query and refreshes after a reindex or a change of tags or folders.
 
 ### How many messages can I save from one search?
 
@@ -2706,16 +2724,385 @@ Yes. A message can belong to any number of folders. The reading pane lists the f
 
 A tag has a color and shows as a dot on each row of the list. A folder has no color, and it can remember the search that filled it. Both are stored outside the mbox file, and both work in searches.
 
+### Can I export the messages of a folder?
+
+Yes. Right-click the folder and choose **Export as .mbox…** or **Export as a zip of .eml…**. One export holds up to 10,000 messages, and the mailbox itself is not changed.
+
 ### Do folders survive a reindex?
 
 Yes. Folders are tied to the Message-ID header of each message and stored apart from the index. A reindex, a moved file or a renamed file keeps them.
 
 ---
 
+# Dynamic folders
+
+URL: https://baptgb.github.io/mbox-viewer/docs/sort-and-classify/dynamic-folders.html
+Last updated: 2026-12-03
+
+A dynamic folder in Mbox Viewer is a saved search. Its messages follow the query, and the app refreshes it after a reindex or a change of the tags it names.
+
+A dynamic folder is a virtual folder whose content comes from a saved search. You give it a name
+and a query, such as `from:olivia has:attachment`, and the folder holds every message that matches
+that query. The app runs the query again when the results may have changed, that is after a
+reindex of the mailbox or after a change of a tag or folder that the query names. You can also
+refresh it by hand at any time. Dynamic folders need Mbox Viewer 0.7.0 or later.
+
+## How is a dynamic folder different from a static folder?
+
+Every folder of a mailbox has one of two kinds. The folders that existed before version 0.7.0 are
+static folders.
+
+| | Static folder | Dynamic folder |
+|---|---|---|
+| What decides its messages | You, with **Save to folder**, drag and drop or **Add to folder** | Its query |
+| Changes on its own | Never | After a reindex or a change of the tags or folders that its query names |
+| Add or remove messages by hand | Yes | No: edit the query instead |
+| Icon in the sidebar | The folder icon | The dynamic folder icon, with a refresh button on the row |
+| Works in `folder:"Name"` searches | Yes | Yes |
+| Can be renamed, exported and deleted | Yes | Yes |
+
+Both kinds are stored the same way. The app saves the messages of a dynamic folder at each
+refresh, so `folder:"Name"`, the counts in the sidebar, the MCP server and the command line work on
+it exactly as on a static folder. The [Virtual folders](https://baptgb.github.io/mbox-viewer/docs/sort-and-classify/virtual-folders.html)
+page describes static folders.
+
+## How do I create a dynamic folder?
+
+You can start from the sidebar, with or without a search:
+
+1. Click the **+** button next to **Folders** in the sidebar.
+2. Type the name of the folder.
+3. Switch the kind from **Static** to **Dynamic**.
+4. Type the query. `label:Invoices -tag:paid` is an example. The dialog counts the matching
+   messages while you type.
+5. Click **Create**.
+
+You can also start from a search:
+
+1. Type a query in the search bar and wait for the results.
+2. Click **Save to folder** in the header of the message list.
+3. Choose **Save search as dynamic folder…**.
+4. Check the proposed name, then click **Create**.
+
+In both cases, the app creates the folder, runs the query once and fills the folder with its
+results. The mailbox must be ready, which means that its indexing has finished. The folder then
+appears under **Folders** in the sidebar with its count. **Save to folder** › **New folder…** opens
+the same dialog as the **+** button, with the query of the search already filled in.
+
+## How do I edit the query?
+
+1. Right-click the dynamic folder in the sidebar, or click its **…** button.
+2. Choose **Edit query…**.
+3. Change the query. The dialog counts the matching messages while you type.
+4. Click **Save**.
+
+The app refreshes the folder at once with the new query. The query accepts every operator of the
+search bar, and the [operators reference](https://baptgb.github.io/mbox-viewer/docs/search/operators.html) lists them. It follows three rules:
+
+- The query cannot name the folder itself, either as `folder:"Its name"` or by its id. The app
+  refuses it with a message that names the folder.
+- A query can name other folders, static or dynamic. When two dynamic folders would depend on each
+  other, directly or through a chain, the app refuses the query and names a folder of the loop. A
+  rename that would close such a loop is refused in the same way.
+- The query cannot be empty, it holds 2,000 characters at most, and it can return 500,000
+  messages at most. A query with more results is refused, and the folder is not created or not
+  changed.
+
+When the query names the folder itself, the dialog shows the refusal in place of the count, and
+the **Save** or **Create** button stays disabled.
+
+## When does a dynamic folder refresh?
+
+A dynamic folder refreshes only when its results may have changed. At each refresh, the app
+records with the folder the generation of the index, which changes when the mailbox is indexed
+again. It also records which tags and folders the `tag:` and `folder:` terms of the query name, and
+the time of the refresh.
+
+When you select a mailbox, after a reindex and after each change of a tag or a folder, the app
+checks each dynamic folder against what it recorded. A folder whose inputs changed is stale, and
+the app runs its query again. Any other folder keeps its messages, and no search runs. A folder's
+own refresh never makes it stale again.
+
+These events make a dynamic folder stale:
+
+- the mailbox is indexed again, for example after **Index needs rebuilding** or after the file
+  changed;
+- a tag or folder that the query names gains or loses messages, for example when you add the tag
+  to a message;
+- a `tag:` or `folder:` term of the query now names another tag or folder, because one was created,
+  renamed or deleted.
+
+Other changes leave the folder alone. A query such as `tag:Work` stays fresh when you tag a message
+with another tag or create a folder with another name. A query without `tag:` and `folder:` depends
+only on the index. When a dynamic folder names another dynamic folder, the app refreshes that
+folder first, so a chain of dynamic folders is always refreshed in the right order. The app does not
+refresh the folders of a mailbox that is not ready, for example while it is being indexed or when
+its file is missing.
+
+## Why is there no automatic refresh on a timer?
+
+The `.mbox` file is read-only, and the index changes only when you reindex the mailbox. Tags and
+folders change only when you or an AI agent change them. Between two of these events, a query
+returns the same messages, so a timer would repeat the same search for nothing. On a mailbox of
+several gigabytes, each needless search would also cost time and battery.
+
+The one exception is a query that uses the current date, such as `newer_than:30d` or
+`older_than:1y`. The app evaluates the date at each refresh, and the clock alone does not start
+one. Refresh such a folder by hand when you want it to follow the date.
+
+## How do I refresh a dynamic folder by hand?
+
+Use one of these two methods:
+
+- Click the refresh button on the row of the folder in the sidebar. The button appears on dynamic
+  folders only.
+- Right-click the folder and choose **Refresh**.
+
+A manual refresh always runs the query again, even when the folder is not stale. The count of the
+folder changes when the refresh ends.
+
+## What does the warning icon on a folder mean?
+
+A warning icon appears on a dynamic folder in two cases. Hover over it to read the reason.
+
+| Case | Tooltip | What to do |
+|---|---|---|
+| The last refresh failed | The error, such as "Too many results (612,000) for a folder (max 500,000)" | Narrow the query with **Edit query…**, then save it. |
+| The folder is stale and has not been refreshed yet | The content may be out of date | Click the refresh button. |
+
+After a failed refresh, the folder keeps the messages of its last successful refresh. The error
+disappears at the next successful refresh.
+
+## What can I do with a dynamic folder?
+
+| Item of the context menu | Effect |
+|---|---|
+| **Refresh** | Runs the query again and updates the messages of the folder. |
+| **Edit query…** | Opens the query with a live count of the matching messages. |
+| **Rename** | Edits the name in place. Queries of other folders that mention it are rewritten. |
+| **Export as .mbox…** | Writes the messages of the folder into one `.mbox` file. |
+| **Export as a zip of .eml…** | Writes one `.eml` file per message into a zip file. |
+| **Delete…** | Deletes the folder after a confirmation. The messages stay in the mailbox. |
+
+The app refuses a drop of messages on a dynamic folder with a hint that says to edit the query. In
+**Add to folder** and **Save to folder**, a dynamic folder appears greyed out with the same hint.
+Inside a dynamic folder, the context menu of a message does not offer **Remove from “Name”**.
+[Export messages](https://baptgb.github.io/mbox-viewer/docs/sort-and-classify/export-messages.html) describes the two export formats.
+
+## Where are dynamic folders stored?
+
+Dynamic folders live in the same file as static folders and tags. That file is
+`annotations/<mailbox id>.json` in the app data folder. The file holds the query, the kind, the
+messages of the last refresh and what the app recorded at that refresh. Your `.mbox` file is never
+modified.
+
+While a mailbox has a dynamic folder, its file uses format version 2. Versions before 0.7.0 do not
+read that format, so they cannot drop the queries of your dynamic folders by mistake. A Claude
+Desktop extension exported by an earlier version reports the tags and folders of that mailbox as
+unavailable, so export the extension again from Mbox Viewer 0.7.0 or later. The
+[limits page](https://baptgb.github.io/mbox-viewer/docs/about/limits.html) describes what happens if you go back to an earlier version.
+
+> Warning: Back up the `annotations` folder if your folders matter to you. A dynamic folder can be
+> refilled from its query, but the query itself exists only in that file.
+
+## Frequently asked questions
+
+### What is a dynamic folder?
+
+A dynamic folder is a virtual folder defined by a search query. Its messages are the results of that query at its last refresh, and the app refreshes it when the results may have changed.
+
+### How is a dynamic folder different from a static folder?
+
+You fill a static folder by hand and it never changes on its own. A dynamic folder takes its messages from its query, so you edit the query instead of adding or removing messages.
+
+### Does a dynamic folder refresh on a timer?
+
+No. The results of a query change only after a reindex of the mailbox or a change of the tags or folders that the query names, so the app checks for those events instead of searching again every few minutes.
+
+### How do I refresh a dynamic folder by hand?
+
+Click the refresh button on its row in the sidebar, or right-click it and choose **Refresh**. A manual refresh always runs the query again, even when nothing seems to have changed.
+
+### Why can I not drop messages on a dynamic folder?
+
+The query decides which messages a dynamic folder holds, so the app refuses a drop on it. In **Add to folder**, a dynamic folder appears greyed out with a hint. Edit the query with **Edit query…** to change its content.
+
+### How many messages can a dynamic folder hold?
+
+A dynamic folder holds up to 500,000 messages. When its query returns more, the refresh fails with "Too many results", and the folder keeps the messages of its last successful refresh.
+
+### Can a dynamic folder use another folder in its query?
+
+Yes. A query such as `folder:Invoices -tag:paid` works, and the app refreshes the folders it depends on first. A query cannot name its own folder, and two dynamic folders cannot depend on each other.
+
+### Why does a dynamic folder show a warning icon?
+
+Its last refresh failed, or its content may be out of date. The tooltip of the icon gives the reason, such as a query that returns too many results, and **Refresh** tries again.
+
+### Does a query with newer_than update itself every day?
+
+No. The app evaluates `newer_than:` and `older_than:` at each refresh, and the passing of time does not trigger one. Click the refresh button when you want the folder to follow the date.
+
+### Can an AI agent or the command line see dynamic folders?
+
+Yes. The MCP tool `list_tags_and_folders`, the resource `mbox://<mailbox id>/folders` and the command `--tags-and-folders` all give the kind and the query of each folder. They read the messages stored at the last refresh and do not refresh a folder themselves.
+
+---
+
+# Export messages
+
+URL: https://baptgb.github.io/mbox-viewer/docs/sort-and-classify/export-messages.html
+Last updated: 2026-12-03
+
+Export a folder or selected messages from Mbox Viewer as one .mbox file or as a zip of .eml files. One export holds 10,000 messages and 2 GiB.
+
+Mbox Viewer can write the messages of a virtual folder into a new file, and it can do the same
+with the messages you select. The file is either one `.mbox` file or one zip file that holds an `.eml` file per message.
+You choose its name and its place in the save dialog of your system. The app only reads your
+mailbox, so the export never changes it. Export from the app needs Mbox Viewer 0.7.0 or later.
+
+## How do I export a folder?
+
+1. Right-click a folder under **Folders** in the sidebar, or click its **…** button.
+2. Choose **Export as .mbox…** or **Export as a zip of .eml…**.
+3. In the save dialog, check the file name and pick a folder, then click **Save**.
+
+The export works on static and dynamic folders alike. A dynamic folder exports the messages of its
+last refresh, so click **Refresh** first if you want the latest results. The
+[Dynamic folders](https://baptgb.github.io/mbox-viewer/docs/sort-and-classify/dynamic-folders.html) page explains refreshes.
+
+## How do I export selected messages?
+
+1. Select the messages in the list. See
+   [Select several messages](https://baptgb.github.io/mbox-viewer/docs/sort-and-classify/multiple-selection.html) for `⌘`+click,
+   `Shift`+click and `⌘A`.
+2. Right-click the selection.
+3. Open **Export selected messages** and choose **As .mbox…** or **As a zip of .eml…**.
+4. Pick the file in the save dialog.
+
+The selection holds only the messages loaded in the list. To export every result of a search,
+save the search to a folder with **Save to folder**, then export that folder.
+
+## Which format should I choose?
+
+| Format | File | What it holds | Use it to |
+|---|---|---|---|
+| `.mbox` | One `.mbox` file | Every message with its original bytes, each one after a `From ` separator line (the mboxrd variant) | Open the messages in Mbox Viewer, Thunderbird, Apple Mail or another app that reads mbox |
+| Zip of `.eml` | One `.zip` file | One `.eml` file per message, named `<id>-<subject>.eml` and dated with the date of its message | Share single messages, attach them to a ticket or open them one by one |
+
+In both formats the messages keep their headers, their body and their attachments. In the `.mbox`
+format, a line of the body that starts with `From ` gets a `>` in front of it, which every mbox
+reader removes again. Subjects in `.eml` names keep their letters, digits and hyphens, and other
+characters become `_`.
+
+## What are the limits?
+
+| Item | Limit |
+|---|---|
+| Messages per export | 10,000 |
+| Size of the messages per export | 2 GiB |
+| Destination | Any folder you can write to, except the file of a mailbox that the app opened, a folder of messages opened as a mailbox and the data folder of the app |
+
+The app checks the number of messages before it writes, and the size while it writes. Over a
+limit, it shows an error that names the limit, and no file is left behind. An empty folder has
+nothing to export, and the app says so. Split a large folder with a narrower search, for example
+by year with `after:` and `before:`, and export each part.
+
+## Where does the file go, and what happens while it is written?
+
+The save dialog opens in your Downloads folder and suggests a name that ends in `.mbox` or `.zip`.
+The file goes where you save it. While the app writes it, the app shows that an export is running.
+When the file is complete, a confirmation gives the number of messages and the path of the file.
+Its **Show in folder** button opens the folder that holds the file in the Finder or the Explorer.
+
+The app first writes a hidden temporary file in the same folder. It gives the file its final name
+only once every message is written, so a file under that name is always complete. When an export
+fails, the app deletes the temporary file and leaves any older file of the same name untouched.
+
+> Note: The app refuses to write over the file of a mailbox it opened, even when the save dialog
+> asked to replace it. Your mail can never be lost through an export.
+
+The refusal names the mailbox whose mail is at stake. A mailbox opened from a folder of messages
+also protects that whole folder and its subfolders. A mailbox opened from several `.eml` files
+picked at once protects only those files. You can therefore export next to them, for example into
+the Downloads folder that holds one of them.
+
+## Does exporting change the mailbox?
+
+No. The app opens your mailbox read-only and reads each message from it. The export does not move,
+delete or mark any message. Your tags, virtual folders and index stay as they were, and the
+exported messages stay in the mailbox.
+
+Tags and virtual folders are not written into the export, because they live in a separate file of
+the app. To keep them, back up the `annotations` folder described in
+[Where your data lives](https://baptgb.github.io/mbox-viewer/docs/getting-started/where-your-data-lives.html).
+
+## How do I open an exported file again?
+
+- An exported `.mbox` file opens like any mailbox. Click **Open**, or choose **File › Open…**, and
+  select the file. The app indexes it as a new mailbox, with no tags and no folders.
+- A zip of `.eml` files must be unzipped first. Then click **Open a folder of .eml files**, or choose
+  **File › Open Folder…**, and select the unzipped folder.
+  [Open .eml files and folders](https://baptgb.github.io/mbox-viewer/docs/getting-started/open-eml-files-and-folders.html) explains the import.
+
+The export keeps the bytes of each message, so a message keeps its Message-ID header when it has
+one. A tag you put on such a message in the new mailbox stays tied to it even after a reindex.
+
+## Can I export from the command line or an AI agent?
+
+Yes. The command line exports a query, a list of ids or a folder with `--export`, as the
+[Command line](https://baptgb.github.io/mbox-viewer/docs/about/command-line.html) page shows. An AI agent uses the `export_messages` tool of
+the MCP server, which writes only into the export directory you chose in Settings. The
+[Tools reference](https://baptgb.github.io/mbox-viewer/docs/mcp/tools.html) describes it. Both follow the same limits as the app.
+
+## Frequently asked questions
+
+### How do I export a folder?
+
+Right-click the folder in the sidebar and choose **Export as .mbox…** or **Export as a zip of .eml…**. Pick a name and a place in the save dialog, and the app writes every message of the folder into that file.
+
+### How do I export only some messages?
+
+Select the messages in the list, right-click the selection and open **Export selected messages**. Choose one of the two formats, then pick the file in the save dialog.
+
+### Does exporting change my mailbox?
+
+No. The app only reads the mailbox file and writes a new file in the place you choose. Your `.mbox` file, its index, its tags and its folders stay as they were.
+
+### How many messages can one export hold?
+
+One export holds up to 10,000 messages and 2 GiB of messages. A larger export is refused and leaves no file behind, so split the folder or the selection and export each part.
+
+### Which format should I choose?
+
+Choose `.mbox` to open the messages in another mail app or in Mbox Viewer again. Choose the zip of `.eml` files to share single messages or to open them one by one.
+
+### Are my tags and folders exported?
+
+No. The export holds the messages as they are in the mailbox file. Tags and virtual folders live in a separate file of the app and are not written into the export.
+
+### Can I open an exported mbox in Mbox Viewer?
+
+Yes. Open the `.mbox` file like any other mailbox, and the app indexes it as a new mailbox. Unzip a zip of `.eml` files, then open the folder with **Open a folder of .eml files**.
+
+### Why does the app refuse my destination?
+
+The file you picked is the file of a mailbox that the app opened, or it lies in a folder of messages opened as a mailbox or in the data folder of the app. The app never writes there, and the message names the mailbox concerned, so choose another name or another folder.
+
+### Can I export the results of a search without a folder?
+
+Yes. Select the loaded results and use **Export selected messages**, or save the search as a folder and export the folder. The command line also exports a query with `--export --query`.
+
+### Are the messages changed during the export?
+
+No. Each message keeps its original bytes, headers and attachments. The `.mbox` format adds the `From ` line that separates messages, and the `.eml` files hold each message without it.
+
+---
+
 # Select several messages and drag and drop
 
 URL: https://baptgb.github.io/mbox-viewer/docs/sort-and-classify/multiple-selection.html
-Last updated: 2026-12-02
+Last updated: 2026-12-03
 
 Select several messages in Mbox Viewer with Cmd or Ctrl click, Shift click or Cmd+A, then tag them or drag them onto a folder or a tag in the sidebar.
 
@@ -2754,8 +3141,9 @@ selection.
 | Menu item | Effect |
 |---|---|
 | **Tags** | Ticks or unticks a tag on every selected message. **New tag…** creates a tag and applies it. |
-| **Add to folder** | Adds the selection to a folder. **New folder…** creates a folder that holds it. |
-| **Remove from “Name”** | Takes the selection out of the folder you are viewing. It appears only inside a folder. |
+| **Add to folder** | Adds the selection to a static folder. **New folder…** creates a folder that holds it. |
+| **Remove from “Name”** | Takes the selection out of the folder you are viewing. It appears only inside a static folder. |
+| **Export selected messages** | Writes the selection into one `.mbox` file or a zip of `.eml` files. See [Export messages](https://baptgb.github.io/mbox-viewer/docs/sort-and-classify/export-messages.html). |
 | **Copy sender address** | Copies the sender address of the message you right-clicked. |
 
 [Screenshot: The context menu of a message shows the open Tags submenu with two tags and the New tag item.]
@@ -2776,6 +3164,9 @@ the Finder or Explorer. Press `t` to open the
 Dropping on a folder adds the messages to it. Dropping on a tag applies the tag to them. In both
 cases the app shows a confirmation with the name and the number of messages. A drop never removes a tag
 and never takes a message out of a folder.
+
+A [dynamic folder](https://baptgb.github.io/mbox-viewer/docs/sort-and-classify/dynamic-folders.html) refuses a drop, because its query
+decides its messages. The app then shows a hint that says to edit the query.
 
 If you start the drag on a message outside the selection, only that message moves. The drag starts
 after the pointer travels 5 pixels, so a plain click still selects. Press `Esc` during the drag to
@@ -2823,7 +3214,7 @@ No. Dragging messages works with a mouse, a trackpad or a pen. A touch on a row 
 
 ### Can I drag messages from Mbox Viewer to another app?
 
-No. Messages can be dropped only on the folders and tags of the sidebar. To keep a copy of an attachment, open the message and use **Save…** next to the attachment.
+No. Messages can be dropped only on the folders and tags of the sidebar. To copy messages into a file, right-click them and use **Export selected messages**.
 
 ### What does a right-click do when several messages are selected?
 
@@ -3718,7 +4109,7 @@ Yes. Every request is recorded in `mcp-audit.jsonl` in the logs folder of the ap
 # Set up Claude Desktop
 
 URL: https://baptgb.github.io/mbox-viewer/docs/mcp/claude-desktop.html
-Last updated: 2026-12-02
+Last updated: 2026-12-03
 
 Connect Claude Desktop to Mbox Viewer in three steps. Export the .mcpb extension from Settings, install it with a double-click and paste the token.
 
@@ -3874,7 +4265,7 @@ The button stays disabled while the server is off or while the app runs from a t
 
 ### Do I need to export the extension again after updating Mbox Viewer?
 
-Yes. Export and install the extension again after each update so that Claude Desktop and the app run the same version. The token stays the same.
+Yes. Export and install the extension again after each update so that Claude Desktop and the app run the same version. The token stays the same. An extension exported before version 0.7.0 cannot read the tags and folders of a mailbox that has a dynamic folder.
 
 ### Claude Desktop asks for the token again after an update. Is that normal?
 
@@ -4220,7 +4611,7 @@ Yes. Run the command from **Copy for other clients** in a terminal. The server t
 # Permissions and the security model
 
 URL: https://baptgb.github.io/mbox-viewer/docs/mcp/permissions.html
-Last updated: 2026-12-02
+Last updated: 2026-12-03
 
 The MCP server shares only the mailboxes you tick, stays read-only unless you allow changes and writes files only into one folder you choose.
 
@@ -4282,7 +4673,8 @@ from the random generator of the operating system. The interface shows only its 
 ## What can the agent change?
 
 With **Allow changes to tags and folders** on, the agent can create tags and virtual folders, tag
-messages and add messages to folders or remove them. It cannot rename or delete a tag or a folder.
+messages and add messages to static folders or remove them. It cannot rename or delete a tag or a
+folder. It cannot create a dynamic folder, edit its query or change its messages.
 It never deletes a message, and it never writes to an `.mbox` file. The agent cannot create a new
 tag or folder once a mailbox has 500 tags and folders in total.
 
@@ -4324,6 +4716,8 @@ needs no other permission, and **Allow changes to tags and folders** does not af
 - An existing file is replaced only when the agent passes `overwrite: true`.
 - The file is written under a temporary name and renamed once it is complete, so a half-written
   export never appears under the final name.
+- It exports the messages chosen by `ids`, by a `query` or by a `folder_id`. A folder you share
+  through its mailbox needs no other permission.
 - One call exports 10,000 messages and 2 GiB of messages at most.
 - It never changes the `.mbox` file, the tags or the folders.
 
@@ -4416,7 +4810,7 @@ The server runs as a child process of the client, so macOS names the client in i
 # Tools reference
 
 URL: https://baptgb.github.io/mbox-viewer/docs/mcp/tools.html
-Last updated: 2026-12-02
+Last updated: 2026-12-03
 
 The Mbox Viewer MCP server provides 18 tools, 3 prompts and resources. This page gives their parameters, answers, limits and error codes.
 
@@ -4436,7 +4830,7 @@ several resources, described at the end of this page.
 | `get_message` | Gives the headers, the plain text and the list of attachments of one message. | Read |
 | `get_thread` | Gives the messages of a conversation in date order and shortens their text. | Read |
 | `list_labels` | Lists the Gmail labels of a mailbox with their message counts. | Read |
-| `list_tags_and_folders` | Lists the tags and virtual folders of a mailbox with their counts. | Read |
+| `list_tags_and_folders` | Lists the tags and virtual folders of a mailbox with their counts. It also gives the kind and the query of each folder. | Read |
 | `suggest_senders` | Suggests up to 10 sender addresses that start with a prefix and puts the most frequent first. | Read |
 | `get_attachment_text` | Gives the text extracted from one attachment of a message. | Read |
 | `get_statistics` | Counts the messages of a query by sender, domain, month, label or weekday. | Read |
@@ -4444,9 +4838,9 @@ several resources, described at the end of this page.
 | `search_all_mailboxes` | Searches every shared mailbox with one query and merges the results. | Read |
 | `create_tag` | Creates a tag, or returns the existing one with `created: false`. | Write |
 | `set_message_tags` | Adds tags to messages or removes them. | Write |
-| `create_folder` | Creates a virtual folder, or returns the existing one with `created: false`. | Write |
-| `add_to_folder` | Adds messages to a virtual folder. | Write |
-| `remove_from_folder` | Removes messages from a virtual folder. | Write |
+| `create_folder` | Creates a static virtual folder, or returns the existing one with `created: false`. | Write |
+| `add_to_folder` | Adds messages to a static virtual folder. | Write |
+| `remove_from_folder` | Removes messages from a static virtual folder. | Write |
 | `save_attachment` | Saves one attachment into the export directory and returns the path written. | Export |
 | `export_messages` | Writes a set of messages into the export directory as one `.mbox` file or as a zip of `.eml` files. | Export |
 
@@ -4475,7 +4869,7 @@ brought back into it, and the answer reports the value used. Any other value out
 | `add_to_folder` | `mailbox`, `folder` (name or id), `ids` (1 to 200) | None |
 | `remove_from_folder` | `mailbox`, `folder` (name or id), `ids` (1 to 200) | None |
 | `save_attachment` | `mailbox`, `id`, `attachment_index` (from `get_message`) | `file_name` (a plain name, up to 255 characters), `overwrite` (default `false`) |
-| `export_messages` | `mailbox`, and either `ids` (up to 10,000) or `query` | `format` (`mbox` by default, or `eml_zip`), `file_name` (a plain name, up to 255 characters, default `<mailbox name> export.mbox` or `.zip`), `overwrite` (default `false`) |
+| `export_messages` | `mailbox`, and exactly one of `ids` (up to 10,000), `query` or `folder_id` (the id or the name of a virtual folder, case ignored) | `format` (`mbox` by default, or `eml_zip`), `file_name` (a plain name, up to 255 characters, default `<mailbox name> export.mbox` or `.zip`), `overwrite` (default `false`) |
 
 The 16 color names of `create_tag` are red, orange, amber, yellow, lime, green, emerald, teal, cyan,
 sky, blue, indigo, violet, purple, pink and rose, in palette order from 0 to 15.
@@ -4483,6 +4877,8 @@ sky, blue, indigo, violet, purple, pink and rose, in palette order from 0 to 15.
 Tag and folder references match an exact id first. Otherwise they match a name, and case does
 not matter. An unknown tag or
 folder answers `not_found` and changes nothing. Create the tag with `create_tag` first.
+`add_to_folder` and `remove_from_folder` answer `invalid_argument` for a dynamic folder and change
+nothing, because the query of that folder decides its messages.
 
 ## What does each tool return?
 
@@ -4496,7 +4892,7 @@ Every answer is one block of compact JSON. Empty fields are left out. Addresses 
 | `get_message` | The headers, `message_id`, `attachments` (index, file name, type and size), `text`, `text_source` (`plain` or `html`), `truncated`, `max_chars` and `flags` |
 | `get_thread` | `thread_id`, `total`, `limit`, `omitted` and `messages`, each with its summary and text |
 | `list_labels` | `labels` with `name` and `count` |
-| `list_tags_and_folders` | `tags` with `id`, `name`, `color` and `count`, and `folders` with `id`, `name`, `count` and `query` |
+| `list_tags_and_folders` | The answer holds `tags` with `id`, `name`, `color` and `count`, and `folders` with `id`, `name`, `kind` (`static` or `dynamic`), `count` and `query`. A dynamic folder also carries `refreshed_at`, `stale: true` when its content may be out of date and `refresh_error` (a code) after a failed refresh |
 | `suggest_senders` | `senders` with `address` and `count` |
 | `create_tag`, `create_folder` | The tag or folder, and `created` |
 | `set_message_tags`, `add_to_folder`, `remove_from_folder` | `updated` (the number of messages found) and `unknown_ids` |
@@ -4585,8 +4981,12 @@ network connection.
 - `search_all_mailboxes` runs one query over every shared mailbox that is ready and merges the
   results by date (newest first by default) or by relevance. Each item carries the `mailbox` id to
   pass to `get_message`. Paging stops at 10,000 results, so `next_offset` is null beyond.
-- `export_messages` writes a set of messages into the export directory. Pass their `ids`, or a
-  `query` to export every message that matches it. The `mbox` format writes one `.mbox` file with
+- `export_messages` writes a set of messages into the export directory. Pass their `ids`, a
+  `query` to export every message that matches it, or a `folder_id` to export every message of a
+  virtual folder. Give exactly one of the three. A dynamic folder exports the messages of its last
+  refresh in the app, because the server never runs the query of a folder. When that folder is
+  stale or its last refresh failed, the answer carries a warning with the date of the refresh. An
+  unknown or empty folder answers `not_found`. The `mbox` format writes one `.mbox` file with
   the original bytes of each message (mboxrd, with a `From ` line before each message). The
   `eml_zip` format writes one zip file that holds one `.eml` file per message. Each name has the
   form `<id>-<subject>.eml`, where the subject is cleaned of unsafe characters, and each file
@@ -4605,7 +5005,7 @@ Some clients read MCP resources in addition to the tools.
 |---|---|
 | `mbox://<mailbox id>` | One shared mailbox, as JSON with the same fields as an item of `list_mailboxes` |
 | `mbox://<mailbox id>/tags` | The tags of the mailbox with their id, name, color and message count, as JSON |
-| `mbox://<mailbox id>/folders` | The virtual folders of the mailbox with their id, name, message count and query, as JSON |
+| `mbox://<mailbox id>/folders` | The virtual folders of the mailbox with their id, name, kind, message count and query, as JSON |
 | `mbox://<mailbox id>/messages/<id>` | One message as plain text, between untrusted-content markers |
 
 Resources apply the same permission checks and the same cleaning as the tools, and the audit log
@@ -4664,6 +5064,14 @@ Each shared mailbox is a resource named `mbox://<mailbox id>`. Its tags and fold
 ### How many calls can run at the same time?
 
 Two calls run at the same time in one server process. Each client starts its own process.
+
+### Can the agent export a whole virtual folder?
+
+Yes. `export_messages` accepts a `folder_id` instead of `ids` or `query`, and writes every message of that folder. For a dynamic folder, it exports the messages of the last refresh.
+
+### Can the agent tell a dynamic folder from a static one?
+
+Yes. Each folder in the answer of `list_tags_and_folders` carries a `kind`, `static` or `dynamic`, and the `query` of a dynamic folder. The agent cannot create a dynamic folder or change its messages.
 
 ### Can the agent search all my mailboxes in one call?
 
@@ -5323,7 +5731,7 @@ and [Open your first mbox](https://baptgb.github.io/mbox-viewer/docs/getting-sta
 ## Where do I find the log file?
 
 The app writes `Mbox Viewer.log` in its logs folder. The first line of each session gives the app
-version and the data folder. It reads like `Mbox Viewer 0.6.0, data: …`.
+version and the data folder. It reads like `Mbox Viewer 0.7.0, data: …`.
 
 | What | macOS | Windows | Linux |
 |---|---|---|---|
@@ -6234,11 +6642,11 @@ No. Mbox Viewer adds no encryption of its own. The index and the annotations are
 # Limits and known issues
 
 URL: https://baptgb.github.io/mbox-viewer/docs/about/limits.html
-Last updated: 2026-12-02
+Last updated: 2026-12-03
 
-Mbox Viewer 0.6.0 parses the first 64 MiB of a message and reads attachments up to 20 MiB. This page lists every limit and the known issues.
+Mbox Viewer 0.7.0 parses the first 64 MiB of a message and reads attachments up to 20 MiB. This page lists every limit and the known issues.
 
-Mbox Viewer 0.6.0 opens mbox files of any size, but it bounds single messages, some bulk actions and
+Mbox Viewer 0.7.0 opens mbox files of any size, but it bounds single messages, some bulk actions and
 the answers it gives to AI agents. These bounds keep the app responsive and the memory use low. The
 tables below list each limit with its value from the source code. The last sections list the known
 issues and their workarounds.
@@ -6286,10 +6694,12 @@ message from the file.
 |---|---|
 | Results loaded per page in the list | 50 per page, and the list loads more as you scroll |
 | Sender suggestions | 10 |
-| Messages exported by `--export` or `export_messages` | 10,000, and 2 GiB in total |
+| Messages per export, from the app, `--export` or `export_messages` | 10,000, and 2 GiB in total |
 | Recent searches remembered | 10 |
 | Messages added by **Save to folder** | 500,000 per action |
-| Tag and folder names | 60 characters at most. A name is unique per mailbox and has no quotation marks. |
+| Messages in a dynamic folder | 500,000. A larger result makes the refresh fail, and the folder keeps its previous messages. |
+| Query of a dynamic folder | 2,000 characters |
+| Tag and folder names | 60 characters at most. A name is unique per mailbox and has no quotation marks. A name such as `f_3a9c01`, shaped like the id of a tag or folder, is refused. |
 | Tag colors | 16 |
 | Recent files on the welcome screen | 8 |
 
@@ -6337,6 +6747,8 @@ parameter range.
 | Claude Desktop asks for the token again after an update of the extension. | Click **Copy token** and paste the same token. |
 | Messages that share a Message-ID share their tags and folders. | No workaround exists. The Message-ID is what identifies a message. |
 | Tags and folders can be created during the first indexing but applied only once the mailbox is ready. | Wait for the indexing to finish. |
+| A dynamic folder whose query uses `newer_than:` or `older_than:` does not follow the clock. | Click the refresh button of the folder in the sidebar. |
+| A version before 0.7.0 does not read the tags and folders of a mailbox that has a dynamic folder. Its MCP server reports them as unavailable, and so does a Claude Desktop extension exported by that version. The app of that version renames the file to `<mailbox id>.json.bak-<date>` in the `annotations` folder and starts with no tags or folders. | Export the Claude Desktop extension again after each update. After going back to an earlier version and then updating again, quit the app and rename the newest `.bak-` file back to `<mailbox id>.json`. |
 
 ## Where do I follow changes?
 
@@ -6361,7 +6773,7 @@ Two mailboxes are indexed at the same time. The next ones wait with the status *
 
 ### How many messages can a virtual folder receive at once?
 
-**Save to folder** adds up to 500,000 messages in one action. A larger result is refused with the message "Too many results … for a folder". Narrow the search first, then save it again.
+**Save to folder** adds up to 500,000 messages in one action, and a dynamic folder holds 500,000 messages at most. A larger result is refused with the message "Too many results … for a folder". Narrow the search first, then save it again.
 
 ### How long can a tag or folder name be?
 
@@ -6377,7 +6789,7 @@ No. Mbox Viewer opens, searches and sorts mbox files. It does not send mail, con
 
 ### Are tags shared between two mailboxes?
 
-No. Each mailbox has its own tags and virtual folders. They cannot be exported, so back up the `annotations` folder to keep them.
+No. Each mailbox has its own tags and virtual folders. An export of messages does not carry them, so back up the `annotations` folder to keep them.
 
 ### Which attachments does search read?
 
@@ -6392,7 +6804,7 @@ The builds have no Apple Developer ID and no Windows Authenticode certificate, a
 # Changelog and releases
 
 URL: https://baptgb.github.io/mbox-viewer/docs/about/changelog.html
-Last updated: 2026-12-02
+Last updated: 2026-12-03
 
 Find the changelog and the installers of Mbox Viewer, see what each version changed, and install a new version without losing your tags.
 
@@ -6400,7 +6812,7 @@ The changelog of Mbox Viewer is the file
 [CHANGELOG.md](https://github.com/baptgb/mbox-viewer/blob/main/CHANGELOG.md) in the GitHub
 repository. The [releases page](https://github.com/baptgb/mbox-viewer/releases) holds the
 installers of each version. This page summarises each release and explains how to follow and
-install new ones. The documentation describes version 0.6.0.
+install new ones. The documentation describes version 0.7.0.
 
 ## Where are the changelog and the downloads?
 
@@ -6413,6 +6825,7 @@ install new ones. The documentation describes version 0.6.0.
 
 | Version | Date | Main changes |
 |---|---|---|
+| 0.7.0 | 3 December 2026 | [Dynamic folders](https://baptgb.github.io/mbox-viewer/docs/sort-and-classify/dynamic-folders.html) follow a saved search and refresh after a reindex or a change of the tags or folders that their query names. They never refresh on a timer. A right-click on a folder or a selection [exports the messages](https://baptgb.github.io/mbox-viewer/docs/sort-and-classify/export-messages.html) to one `.mbox` file or a zip of `.eml` files. `export_messages` and `--export` accept a folder, and the folder lists of the MCP server and the command line give the kind of each folder. |
 | 0.6.0 | 2 December 2026 | Search reads the text of PDF, Office, OpenDocument, RTF, text and HTML attachments, and the new `attachment:` operator searches only that text. A facets panel counts senders, months and labels, and the reading pane lists similar messages. The MCP server adds five tools, three prompts and two resources, and the command line can count, compare and export messages. Existing indexes are rebuilt once. |
 | 0.5.1 | 2 December 2026 | Linux joins macOS and Windows with an AppImage and a `.deb` package. A read-only [command line](https://baptgb.github.io/mbox-viewer/docs/about/command-line.html) lists and searches the indexed mailboxes and prints messages, threads, labels, tags and folders, as text or JSON. |
 | 0.5.0 | 2 December 2026 | The app opens `.eml` files, Apple Mail `.emlx` files and folders of them. It imports them into an mbox copy in its data folder and indexes that copy. |
@@ -6455,6 +6868,10 @@ each message, so they survive a rebuild of the index.
 [Where your data lives](https://baptgb.github.io/mbox-viewer/docs/getting-started/where-your-data-lives.html) gives the paths on macOS,
 Windows and Linux.
 
+A Claude Desktop extension embeds its own copy of the server, so export it again after each update.
+Since version 0.7.0, the tags and folders of a mailbox that has a dynamic folder use a format that
+earlier versions do not read, and an older extension reports them as unavailable.
+
 ## Frequently asked questions
 
 ### Where is the changelog of Mbox Viewer?
@@ -6463,7 +6880,7 @@ The changelog is the file `CHANGELOG.md` at the root of the GitHub repository. I
 
 ### What is the latest version of Mbox Viewer?
 
-The latest version is 0.6.0. It was released on 2 December 2026. It searches inside attachments, adds a facets panel and similar messages, and gives AI agents five new tools. This documentation describes that version.
+The latest version is 0.7.0. It was released on 3 December 2026. It adds dynamic folders, which follow a saved search, and exports folders or selected messages to `.mbox` or `.eml` files from the app. This documentation describes that version.
 
 ### Does Mbox Viewer tell me when an update is available?
 
@@ -6484,6 +6901,10 @@ The new version changed the format of the index. The app then shows **Index need
 ### Do I need to export the Claude Desktop extension again after an update?
 
 Yes. The `.mcpb` bundle holds a copy of the app executable, so export it again from **Settings › MCP server (AI agents)** and open the new file. If Claude Desktop asks for the token, click **Copy token** in Mbox Viewer and paste it.
+
+### Which version added dynamic folders and export from the app?
+
+Version 0.7.0 added both. A dynamic folder takes its messages from a saved query, and a right-click on a folder or a selection exports its messages to one `.mbox` file or a zip of `.eml` files.
 
 ### Which version added search inside attachments?
 
@@ -6693,7 +7114,7 @@ Run `npm run docs:build` from the repository root. The command checks the Markdo
 # Command line
 
 URL: https://baptgb.github.io/mbox-viewer/docs/about/command-line.html
-Last updated: 2026-12-02
+Last updated: 2026-12-03
 
 Search, count and export the mailboxes indexed by Mbox Viewer from a terminal, and print JSON. This page documents every flag and exit code.
 
@@ -6701,8 +7122,9 @@ Mbox Viewer has a command line that lists, searches and reads the mailboxes you 
 app. It prints readable text by default and one JSON document with `--json`, which makes it usable
 from shell scripts and other programs. It reads the indexes that the app built, so open and index
 each mailbox in the app before you query it here. Version 0.5.1 added it. Version 0.6.0 added
-statistics, similar messages, attachment text, export and a search over every mailbox. Every
-command only reads, except `--export`, which writes one new file into the folder you name.
+statistics, similar messages, attachment text, export and a search over every mailbox. With
+version 0.7.0 or later, `--export` also takes a virtual folder, and `--tags-and-folders` shows
+whether each folder is static or dynamic. Every command only reads, except `--export`, which writes one new file into the folder you name.
 
 ## Where is the executable?
 
@@ -6763,14 +7185,14 @@ The first argument chooses the command. Its arguments and options follow in any 
 | `--message` | `<mailbox> <id>` | The headers, the attachment list and the text of one message |
 | `--thread` | `<mailbox> <id>` | The messages of the thread that contains that message, in date order |
 | `--labels` | `<mailbox>` | The Gmail labels of the mailbox with their message counts |
-| `--tags-and-folders` | `<mailbox>` | The tags and virtual folders of the mailbox with their counts |
+| `--tags-and-folders` | `<mailbox>` | The tags and virtual folders of the mailbox with their counts, and the kind of each folder |
 | `--search-all` | An optional query | One page of matching messages from every mailbox, with the mailbox of each |
 | `--stats` | `<mailbox>`, then an optional query | Message counts grouped by the dimension that `--group-by` names |
 | `--similar` | `<mailbox> <id>` | The messages closest to that message |
 | `--attachment-text` | `<mailbox> <id> <index>` | The text extracted from one attachment of the message |
 | `--export` | `<mailbox>` | The path of the `.mbox` or `.zip` file written with the chosen messages |
 | `--help` | (none) | The usage of every command and option |
-| `--version` | (none) | The version, as in `mbox-viewer 0.6.0` |
+| `--version` | (none) | The version, as in `mbox-viewer 0.7.0` |
 
 A first argument that does not start with `--` opens the app as usual, so `mbox-viewer Inbox.mbox`
 still opens a file in the window. Any other first argument that starts with `--` is a usage error,
@@ -6789,7 +7211,8 @@ so a typo never opens a window.
 | `--max-chars N` | 1000 to 200000 | `--attachment-text` | It cuts the text of the attachment at N characters. The default is 20000. |
 | `--group-by DIM` | `sender`, `domain`, `month`, `label` or `weekday` | `--stats` | It chooses how the messages are counted. It is required. |
 | `--query Q` | A query | `--export` | It exports every message that matches the query. An empty query selects every message. |
-| `--ids LIST` | Message ids separated by commas | `--export` | It exports these messages. Use it instead of `--query`, since the two cannot be combined. |
+| `--ids LIST` | Message ids separated by commas | `--export` | It exports these messages. |
+| `--folder F` | The name or the id of a virtual folder | `--export` | It exports every message of that folder. Give exactly one of `--query`, `--ids` and `--folder`. |
 | `--format F` | `mbox` or `eml_zip` | `--export` | It writes one `.mbox` file or one zip of `.eml` files. The default is `mbox`. |
 | `--out DIR` | An existing folder | `--export` | It names the folder that receives the file. It is required. |
 | `--file-name NAME` | A plain file name | `--export` | It names the file. The default is `<mailbox name> export.mbox` or `<mailbox name> export.zip`. |
@@ -6957,14 +7380,17 @@ mbox-viewer --tags-and-folders "All mail"
 ```
 
 ```text
-KIND    NAME          COUNT  DETAIL
-tag     Client Atlas     12  color blue
-folder  Invoices         48  query subject:invoice
+KIND     NAME          COUNT  DETAIL
+tag      Client Atlas     12  color blue
+folder   Invoices         48  query subject:invoice
+dynamic  Unpaid            9  query folder:Invoices -tag:paid
 ```
 
 `--labels` prints one line per Gmail label with its message count. It lists every label of the
 mailbox, while the MCP tool stops at 100 labels. `--tags-and-folders`
-lists the tags first, then the virtual folders, with the saved query of a dynamic folder. When the
+lists the tags first and the virtual folders after them. The `KIND` column says `folder` for a static folder
+and `dynamic` for a dynamic folder, and `DETAIL` gives the saved query. The count of a dynamic folder is the one of its last refresh
+in the app. When the
 file that holds the tags and folders cannot be read, the command stops with exit code 1. Open the
 mailbox in the app to repair the file. With `--json`, they
 print the results of the `list_labels` and `list_tags_and_folders` MCP tools. The
@@ -7025,6 +7451,7 @@ up to 20 MiB. With `--json`, it prints the result of the `get_attachment_text` M
 ```sh
 mbox-viewer --export "All mail" --query 'label:Projects/Atlas' --format mbox --out ~/Exports
 mbox-viewer --export "All mail" --ids 1834217,1790544 --format eml_zip --out ~/Exports
+mbox-viewer --export "All mail" --folder Invoices --out ~/Exports
 ```
 
 `--export` writes the chosen messages into the folder named by `--out` and prints the path of the
@@ -7033,16 +7460,21 @@ a `From ` line before each one (the mboxrd variant). The `eml_zip` format writes
 one `.eml` file per message, named after the message id and its subject. Any mail client that
 reads mbox or `.eml` files can open the result.
 
+- `--folder` accepts the name or the id of a folder, and case does not matter in the name. A
+  dynamic folder exports the messages of its last refresh in the app. When that refresh may be out
+  of date, the command prints a warning on stderr with its date.
 - One command exports 10,000 messages and 2 GiB of messages at most.
 - The file appears under its final name only once it is complete.
-- The command never changes the source mailbox, its tags or its folders.
+- The command never changes the source mailbox, its tags or its folders. Even with `--overwrite`,
+  it refuses an export file that is the file of a mailbox. It also refuses an `--out` folder that
+  lies inside a folder of messages opened as a mailbox.
 
 ## Which exit codes does it return?
 
 | Code | Meaning | Example |
 |---|---|---|
 | 0 | The command succeeded, even when a search found nothing. | `--search` with no match, or a reader such as `head` that stops early |
-| 1 | The mailbox, the message or the attachment was not found, the mailbox cannot be read, or there is nothing to export. | An unknown mailbox, a mailbox that is not `ready`, an unknown message id, an unknown attachment index, an unreadable tags file, or an export query that matches nothing |
+| 1 | The mailbox, the message, the folder or the attachment was not found, the mailbox cannot be read, or there is nothing to export. | An unknown mailbox, a mailbox that is not `ready`, an unknown message id, an unknown attachment index, an unknown or empty `--folder`, an unreadable tags file, an export query that matches nothing, or an export file that would replace or go into the mail of a mailbox |
 | 2 | The command line is wrong, or the export is too large. | An unknown flag, a missing argument, a number out of range, a name that matches several mailboxes, a bad `--out` or `--file-name`, or more than 10,000 messages or 2 GiB to export |
 | 3 | The data folder of the app cannot be read. | An unreadable data folder or a corrupt `mailboxes.json` |
 | 4 | The output cannot be written. | A full disk while standard output goes to a file, or an export file that exists without `--overwrite` |
@@ -7123,7 +7555,11 @@ Yes. `--search-all "<query>"` searches every mailbox of the app that is ready an
 
 ### How do I export messages to a file?
 
-Run `--export <mailbox>` with `--query` or `--ids`, a `--format` of `mbox` or `eml_zip` and an `--out` folder. The command writes one `.mbox` file or one zip of `.eml` files into that folder and prints its path.
+Run `--export <mailbox>` with `--query`, `--ids` or `--folder`, a `--format` of `mbox` or `eml_zip` and an `--out` folder. The command writes one `.mbox` file or one zip of `.eml` files into that folder and prints its path.
+
+### Can I export a virtual folder from the command line?
+
+Yes. Pass `--folder` with the name or the id of the folder to `--export`. A dynamic folder exports the messages of its last refresh in the app, because the command line never runs its query.
 
 ### Where is the executable on my system?
 

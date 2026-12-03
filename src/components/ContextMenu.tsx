@@ -22,6 +22,8 @@ export type MenuEntry =
       /** Color dot (CSS) shown before the label. */
       swatch?: string;
       icon?: ReactNode;
+      /** Secondary text under the label (why a disabled entry cannot be chosen). */
+      hint?: string;
       testId?: string;
     }
   | { type: "submenu"; key: string; label: string; entries: MenuEntry[]; icon?: ReactNode; disabled?: boolean; testId?: string }
@@ -258,7 +260,14 @@ function MenuPanel({ entries, x, y, label, depth, onClose, onBack, anchor, focus
                 {entry.icon}
               </span>
             )}
-            <span className="ctx-label">{entry.label}</span>
+            {entry.type === "item" && entry.hint ? (
+              <span className="ctx-label ctx-label-hinted">
+                <span>{entry.label}</span>
+                <span className="ctx-hint">{entry.hint}</span>
+              </span>
+            ) : (
+              <span className="ctx-label">{entry.label}</span>
+            )}
             {isSub && <ChevronRightIcon size={14} className="ctx-arrow" />}
           </button>
         );

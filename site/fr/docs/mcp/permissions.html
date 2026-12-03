@@ -38,8 +38,8 @@
   "headline": "Autorisations et modèle de sécurité",
   "description": "Le serveur MCP ne partage que les boîtes mail cochées, reste en lecture seule sauf autorisation et n'écrit de fichiers que dans un dossier choisi.",
   "inLanguage": "fr",
-  "datePublished": "2026-12-02",
-  "dateModified": "2026-12-02",
+  "datePublished": "2026-12-03",
+  "dateModified": "2026-12-03",
   "url": "https://baptgb.github.io/mbox-viewer/fr/docs/mcp/permissions.html",
   "mainEntityOfPage": "https://baptgb.github.io/mbox-viewer/fr/docs/mcp/permissions.html",
   "image": "https://baptgb.github.io/mbox-viewer/docs/img/settings-mcp-fr.png",
@@ -242,6 +242,8 @@
       <ul aria-labelledby="nav-sort-and-classify">
         <li><a href="../../../fr/docs/sort-and-classify/tags.html">Classer les messages avec des tags</a></li>
         <li><a href="../../../fr/docs/sort-and-classify/virtual-folders.html">Dossiers virtuels</a></li>
+        <li><a href="../../../fr/docs/sort-and-classify/dynamic-folders.html">Dossiers dynamiques</a></li>
+        <li><a href="../../../fr/docs/sort-and-classify/export-messages.html">Exporter des messages</a></li>
         <li><a href="../../../fr/docs/sort-and-classify/multiple-selection.html">Sélectionner plusieurs messages et glisser-déposer</a></li>
         <li><a href="../../../fr/docs/sort-and-classify/keyboard-shortcuts.html">Raccourcis clavier</a></li>
       </ul>
@@ -386,8 +388,9 @@ Cliquez sur <strong>Régénérer le jeton…</strong> si vous pensez qu&#39;il a
 </aside>
 <h2 id="que-peut-modifier-l-agent">Que peut modifier l&#39;agent ?</h2>
 <p>Si <strong>Autoriser les modifications des tags et des dossiers</strong> est coché, l&#39;agent peut créer des
-tags et des dossiers virtuels, étiqueter des messages, et ajouter des messages à des dossiers ou
-les en retirer. Il ne peut ni renommer ni supprimer un tag ou un dossier. Il ne supprime jamais un
+tags et des dossiers virtuels, étiqueter des messages, et ajouter des messages à des dossiers
+statiques ou les en retirer. Il ne peut ni renommer ni supprimer un tag ou un dossier. Il ne peut
+pas créer de dossier dynamique, ni modifier sa requête ou ses messages. Il ne supprime jamais un
 message et n&#39;écrit jamais dans un fichier <code>.mbox</code>. Il ne peut plus créer de tag ni de dossier
 quand une boîte mail en compte déjà 500 au total.</p>
 <p>L&#39;application et le serveur se relaient sur le fichier des tags et des dossiers grâce à un verrou.
@@ -425,6 +428,8 @@ d&#39;une pièce jointe.</li>
 <li>Un fichier existant n&#39;est remplacé que si l&#39;agent passe <code>overwrite: true</code>.</li>
 <li>Le fichier est écrit sous un nom temporaire puis renommé une fois complet. Un export à moitié
 écrit n&#39;apparaît donc jamais sous le nom final.</li>
+<li>Il exporte les messages choisis par <code>ids</code>, par une <code>query</code> ou par un <code>folder_id</code>. Un dossier
+d&#39;une boîte mail partagée ne demande aucune autre autorisation.</li>
 <li>Un appel exporte 10 000 messages et 2 Gio de messages au plus.</li>
 <li>Il ne modifie jamais le fichier <code>.mbox</code>, les tags ou les dossiers.</li>
 </ul>
@@ -528,7 +533,7 @@ peut lire et modifier ce fichier.</li>
       </ul>
     </section>
     <footer class="doc-meta">
-      <p>Dernière mise à jour : <time datetime="2026-12-02">2 décembre 2026</time></p>
+      <p>Dernière mise à jour : <time datetime="2026-12-03">3 décembre 2026</time></p>
       <p><a href="https://github.com/baptgb/mbox-viewer/blob/main/site-src/docs/fr/mcp/permissions.md">Modifier cette page sur GitHub</a></p>
     </footer>
     </article>
@@ -544,7 +549,7 @@ peut lire et modifier ce fichier.</li>
       <li><a href="https://github.com/baptgb/mbox-viewer/blob/main/LICENSE">Licence MIT</a></li>
       <li><a href="../../../docs/mcp/permissions.html" hreflang="en" lang="en">English version</a></li>
     </ul>
-    <p>Mbox Viewer <span data-version>0.6.0</span> est gratuit et open source.</p>
+    <p>Mbox Viewer <span data-version>0.7.0</span> est gratuit et open source.</p>
   </div>
 </footer>
 <script src="../../../docs/docs.js" defer></script>

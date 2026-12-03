@@ -962,3 +962,143 @@ test.describe("Facets, attachment text and similar messages (v0.6)", () => {
     await expect(page.getByTestId("message-view").getByRole("heading", { level: 1 })).toHaveText(subject);
   });
 });
+
+test.describe("Dynamic folders and export (v0.7)", () => {
+  const EXPORT_DIR = "/Users/emma/Documents/Mail exports";
+
+  function sidebarFolder(page: Page, name: string) {
+    return page.locator(`[data-testid="sidebar-folder"][data-name="${name}"]`);
+  }
+  function folderRow(page: Page, name: string) {
+    return sidebarFolder(page, name).locator("xpath=..");
+  }
+  const messages = (n: number) => (n === 1 ? "1 message" : `${n} messages`);
+
+  /** Saves the search `query` as the dynamic folder `name`; returns its count. */
+  async function saveDynamic(page: Page, query: string, name: string): Promise<number> {
+    await search(page, query);
+    await expect(page.getByTestId("result-count")).toHaveText(/results?$/);
+    const count = Number((await page.getByTestId("result-count").innerText()).split(" ")[0]);
+    await page.getByTestId("save-to-folder").click();
+    await page.getByRole("menuitem", { name: "Save search as dynamic folder…" }).click();
+    const dialog = page.getByTestId("name-dialog");
+    await expect(dialog.getByTestId("folder-kind-dynamic")).toBeChecked();
+    await expect(dialog.getByTestId("query-input")).toHaveValue(query);
+    await expect(dialog.getByTestId("query-count")).toHaveText(`${messages(count)} ${count === 1 ? "matches" : "match"} now.`);
+    await dialog.getByTestId("name-input").fill(name);
+    await dialog.getByTestId("name-submit").click();
+    await expect(dialog).toHaveCount(0);
+    return count;
+  }
+
+  test("save a search as a dynamic folder; a tag change updates its count; manual refresh", async ({ page }) => {
+    await gotoApp(page);
+    const count = await saveDynamic(page, 'tag:"To review"', "Review queue");
+    await expect(page.getByTestId("toast").filter({ hasText: `Dynamic folder “Review queue” created with ${messages(count)}` })).toBeVisible();
+    await expect(sidebarFolder(page, "Review queue")).toHaveAttribute("data-kind", "dynamic");
+    await expect(sidebarFolder(page, "Review queue").getByTestId("folder-count")).toHaveText(String(count));
+
+    // a tag applied to a message outside the folder: the folder follows after the sync
+    await search(page, '-tag:"To review"');
+    await rows(page).first().click({ button: "right" });
+    const menu = page.getByTestId("context-menu");
+    await menu.getByRole("menuitem", { name: "Tags" }).click();
+    await menu.getByRole("menuitemcheckbox", { name: "To review" }).click();
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Escape");
+    await expect(sidebarFolder(page, "Review queue").getByTestId("folder-count")).toHaveText(String(count + 1));
+    await expect(sidebarFolder(page, "Review queue").getByTestId("folder-warning")).toHaveCount(0);
+
+    await sidebarFolder(page, "Review queue").click();
+    await expect(page.getByTestId("search-input")).toHaveValue('folder:"Review queue"');
+    await expect(page.getByTestId("result-count")).toHaveText(`${count + 1} results`);
+
+    // manual refresh: the row button and the context menu entry
+    await sidebarFolder(page, "Review queue").hover();
+    await folderRow(page, "Review queue").getByTestId("folder-refresh").click();
+    await expect(page.getByTestId("toast").filter({ hasText: `“Review queue” refreshed: ${messages(count + 1)}` })).toBeVisible();
+    await sidebarFolder(page, "Review queue").click({ button: "right" });
+    await page.getByTestId("context-menu").getByRole("menuitem", { name: "Refresh" }).click();
+    await expect(page.getByTestId("toast").filter({ hasText: `“Review queue” refreshed: ${messages(count + 1)}` })).toHaveCount(2);
+  });
+
+  test("edit the query with a live count; a self reference is refused", async ({ page }) => {
+    await gotoApp(page);
+    await saveDynamic(page, "label:Invoices", "Bills");
+    await expect(sidebarFolder(page, "Bills").getByTestId("folder-count")).toHaveText("5");
+
+    await sidebarFolder(page, "Bills").click({ button: "right" });
+    await page.getByTestId("context-menu").getByRole("menuitem", { name: "Edit query…" }).click();
+    const dialog = page.getByTestId("query-dialog");
+    const input = dialog.getByTestId("query-input");
+    await expect(input).toBeFocused();
+    await expect(dialog.getByTestId("query-count")).toHaveText("5 messages match now.");
+    await input.fill('folder:"Bills" OR from:sophie');
+    await expect(dialog.getByTestId("query-count")).toHaveText("The query of “Bills” cannot refer to the folder itself.");
+    await expect(dialog.getByTestId("query-save")).toBeDisabled();
+    await input.fill("label:Invoices has:attachment");
+    await expect(dialog.getByTestId("query-count")).toHaveText(/match(es)? now\.$/);
+    const expected = Number((await dialog.getByTestId("query-count").innerText()).split(" ")[0]);
+    await dialog.getByTestId("query-save").click();
+    await expect(dialog).toHaveCount(0);
+    await expect(sidebarFolder(page, "Bills").getByTestId("folder-count")).toHaveText(String(expected));
+  });
+
+  test("the sidebar New folder button creates a dynamic folder without a search; counts stay aligned", async ({ page }) => {
+    await gotoApp(page);
+    await page.getByTestId("new-folder").click();
+    const dialog = page.getByTestId("name-dialog");
+    await expect(dialog.getByTestId("folder-kind-static")).toBeChecked();
+    await dialog.getByTestId("folder-kind-dynamic").check();
+    await dialog.getByTestId("name-input").fill("Sophie mail");
+    await dialog.getByTestId("query-input").fill("from:sophie");
+    await expect(dialog.getByTestId("query-count")).toHaveText(/match(es)? now\.$/);
+    await dialog.getByTestId("name-submit").click();
+    await expect(dialog).toHaveCount(0);
+    await expect(sidebarFolder(page, "Sophie mail")).toHaveAttribute("data-kind", "dynamic");
+    await page.mouse.move(900, 600);
+    const right = async (name: string) => {
+      const box = await sidebarFolder(page, name).getByTestId("folder-count").boundingBox();
+      if (!box) throw new Error(`count of ${name} expected`);
+      return Math.round(box.x + box.width);
+    };
+    expect(await right("Sophie mail")).toBe(await right("Trips"));
+  });
+
+  test("a message dropped on a dynamic folder is refused with a hint", async ({ page }) => {
+    await gotoApp(page);
+    await saveDynamic(page, "label:Invoices", "Bills");
+    await search(page, "from:sophie cornwall has:attachment");
+    const from = await rows(page).first().boundingBox();
+    const to = await sidebarFolder(page, "Bills").boundingBox();
+    if (!from || !to) throw new Error("positions expected");
+    await page.mouse.move(from.x + 80, from.y + 20);
+    await page.mouse.down();
+    await page.mouse.move(from.x + 60, from.y + 30, { steps: 3 });
+    await page.mouse.move(to.x + 40, to.y + to.height / 2, { steps: 8 });
+    await expect(folderRow(page, "Bills")).toHaveClass(/is-drop-refused/);
+    await page.mouse.up();
+    await expect(page.getByTestId("toast").filter({ hasText: "“Bills” is a dynamic folder: edit its query to change its messages." })).toBeVisible();
+    await expect(sidebarFolder(page, "Bills").getByTestId("folder-count")).toHaveText("5");
+  });
+
+  test("export a folder as .mbox and a selection as a zip of .eml: busy state, then the count and the path", async ({ page }) => {
+    await gotoApp(page);
+    await sidebarFolder(page, "Trips").click({ button: "right" });
+    await page.getByTestId("context-menu").getByRole("menuitem", { name: "Export as .mbox…" }).click();
+    await expect(page.getByTestId("export-busy")).toHaveText("Exporting messages…");
+    const toast = page.getByTestId("toast").filter({ hasText: "4 messages exported" });
+    await expect(toast).toContainText(`Saved to ${EXPORT_DIR}/Trips.mbox`);
+    await expect(page.getByTestId("export-busy")).toHaveCount(0);
+    await toast.getByTestId("toast-action").click();
+    await expect(toast).toHaveCount(0);
+
+    await rows(page).nth(0).click();
+    await rows(page).nth(1).click({ modifiers: ["Shift"] });
+    await rows(page).nth(0).click({ button: "right" });
+    const menu = page.getByTestId("context-menu");
+    await menu.getByRole("menuitem", { name: "Export selected messages" }).click();
+    await menu.getByRole("menuitem", { name: "As a zip of .eml…" }).click();
+    await expect(page.getByTestId("toast").filter({ hasText: "2 messages exported" })).toContainText(`Saved to ${EXPORT_DIR}/2 messages.zip`);
+  });
+});

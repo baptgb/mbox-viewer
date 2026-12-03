@@ -12,15 +12,16 @@ use tauri::{AppHandle, Manager, Runtime, State, WebviewWindow};
 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
 use tauri_plugin_opener::OpenerExt;
 
-use crate::annotations::AnnotationsView;
+use crate::annotations::{AnnotationsView, FolderInfo};
 use crate::error::{AppError, Result};
+use crate::export::{ExportFormat, ExportOutcome};
 use crate::index::indexer::IndexingProgress;
 use crate::index::{GroupBy, MessageSummary, SearchResponse, SortOrder, Stats, Suggestion};
 use crate::locale::Lang;
 use crate::mbox::{Address, Attachment, Header};
 use crate::mcp::McpConfigSnippets;
 use crate::settings::Settings;
-use crate::state::{AppState, Emitter, MailboxInfo};
+use crate::state::{AppState, Emitter, ExportSelection, MailboxInfo, QueryCount};
 
 /// `indexing-progress` event (payload `IndexingProgress`).
 pub const EVENT_INDEXING_PROGRESS: &str = "indexing-progress";
@@ -416,6 +417,26 @@ mod tests {
     use super::*;
 
     #[test]
+    fn export_dialog_names_carry_the_extension_and_no_folder() {
+        assert_eq!(
+            export_file_name("Newsletters", ExportFormat::Mbox),
+            "Newsletters.mbox"
+        );
+        assert_eq!(
+            export_file_name("Q3 report", ExportFormat::EmlZip),
+            "Q3 report.zip"
+        );
+        assert_eq!(
+            export_file_name("../etc/passwd", ExportFormat::Mbox),
+            "Mbox Viewer export.mbox"
+        );
+        assert_eq!(
+            export_file_name("", ExportFormat::EmlZip),
+            "Mbox Viewer export.zip"
+        );
+    }
+
+    #[test]
     fn pending_open_files_are_held_until_frontend_is_ready() {
         let pending = PendingOpenFiles::default();
         assert_eq!(pending.push(vec!["/a.mbox".into()]), None);
@@ -556,6 +577,189 @@ pub async fn add_search_to_folder(
 ) -> Result<AnnotationsView> {
     let state = state.inner().clone();
     blocking(move || state.add_search_to_folder(&mailbox_id, &folder_id, &query)).await
+}
+
+// ---------------------------------------------------------------------------------------------
+// Dynamic folders and export: contract in docs/contracts.md, "Dynamic folders and export (v0.7)".
+
+/// Creates a dynamic folder (saved search) and refreshes it once.
+#[tauri::command]
+pub async fn create_dynamic_folder(
+    state: State<'_, AppState>,
+    mailbox_id: String,
+    name: String,
+    query: String,
+) -> Result<FolderInfo> {
+    let state = state.inner().clone();
+    blocking(move || state.create_dynamic_folder(&mailbox_id, &name, &query)).await
+}
+
+/// Replaces the query of a dynamic folder, then refreshes it.
+#[tauri::command]
+pub async fn set_folder_query(
+    state: State<'_, AppState>,
+    mailbox_id: String,
+    folder_id: String,
+    query: String,
+) -> Result<FolderInfo> {
+    let state = state.inner().clone();
+    blocking(move || state.set_folder_query(&mailbox_id, &folder_id, &query)).await
+}
+
+/// Runs the query of a dynamic folder again (manual refresh).
+#[tauri::command]
+pub async fn refresh_dynamic_folder(
+    state: State<'_, AppState>,
+    mailbox_id: String,
+    folder_id: String,
+) -> Result<FolderInfo> {
+    let state = state.inner().clone();
+    blocking(move || state.refresh_dynamic_folder(&mailbox_id, &folder_id)).await
+}
+
+/// Refreshes the stale dynamic folders and returns every folder of the mailbox.
+#[tauri::command]
+pub async fn sync_dynamic_folders(
+    state: State<'_, AppState>,
+    mailbox_id: String,
+) -> Result<Vec<FolderInfo>> {
+    let state = state.inner().clone();
+    blocking(move || state.sync_dynamic_folders(&mailbox_id)).await
+}
+
+/// Number of messages matching `query` (live count of the query dialog).
+#[tauri::command]
+pub async fn preview_query_count(
+    state: State<'_, AppState>,
+    mailbox_id: String,
+    query: String,
+) -> Result<QueryCount> {
+    let state = state.inner().clone();
+    blocking(move || state.preview_query_count(&mailbox_id, &query)).await
+}
+
+/// Native "Save as" dialog of an export, opened here (Downloads directory, sanitised name with
+/// the extension of `format`), modal for the calling window. The chosen path is remembered and
+/// accepted once by [`export_messages_to_file`]; `None` when the user cancels. The webview needs
+/// no `dialog:allow-save` permission.
+#[tauri::command]
+pub async fn pick_export_path(
+    app: AppHandle,
+    window: WebviewWindow,
+    state: State<'_, AppState>,
+    default_name: String,
+    format: ExportFormat,
+) -> Result<Option<String>> {
+    let state = state.inner().clone();
+    blocking(move || {
+        let name = export_file_name(&default_name, format);
+        let Some(path) = ask_export_path(&app, &window, &name, format) else {
+            return Ok(None);
+        };
+        state.remember_export_destination(&path);
+        Ok(Some(path.to_string_lossy().into_owned()))
+    })
+    .await
+}
+
+/// File name proposed by the export dialog: `default_name` with the extension of `format`,
+/// sanitised like the MCP export names; `Mbox Viewer export.<ext>` when it is unusable.
+fn export_file_name(default_name: &str, format: ExportFormat) -> String {
+    use crate::mcp::export_tool::export_name;
+    export_name(Some(default_name), format, "Mbox Viewer")
+        .or_else(|_| export_name(None, format, "Mbox Viewer"))
+        .unwrap_or_else(|_| format!("export{}", crate::mcp::export_tool::extension(format)))
+}
+
+fn ask_export_path<R: Runtime>(
+    app: &AppHandle<R>,
+    parent: &WebviewWindow<R>,
+    file_name: &str,
+    format: ExportFormat,
+) -> Option<PathBuf> {
+    let (title, filter, extension) = match (crate::locale::current(app), format) {
+        (Lang::Fr, ExportFormat::Mbox) => ("Exporter les messages", "Fichier mbox", "mbox"),
+        (Lang::Fr, ExportFormat::EmlZip) => (
+            "Exporter les messages",
+            "Archive zip de fichiers .eml",
+            "zip",
+        ),
+        (Lang::En, ExportFormat::Mbox) => ("Export messages", "Mbox file", "mbox"),
+        (Lang::En, ExportFormat::EmlZip) => ("Export messages", "Zip of .eml files", "zip"),
+    };
+    let mut dialog = app
+        .dialog()
+        .file()
+        .set_parent(parent)
+        .set_title(title)
+        .set_file_name(file_name)
+        .add_filter(filter, &[extension])
+        .set_can_create_directories(true);
+    match app.path().download_dir() {
+        Ok(dir) => dialog = dialog.set_directory(dir),
+        Err(e) => log::debug!("Downloads directory not found: {e}"),
+    }
+    let picked = dialog.blocking_save_file()?;
+    match picked.into_path() {
+        Ok(path) => Some(path),
+        Err(e) => {
+            log::warn!("unusable save path: {e}");
+            None
+        }
+    }
+}
+
+/// Writes the messages of `selection` to `path`, a path returned by [`pick_export_path`] in
+/// this session (any other path: `export_destination_refused`).
+#[tauri::command]
+pub async fn export_messages_to_file(
+    state: State<'_, AppState>,
+    mailbox_id: String,
+    selection: ExportSelection,
+    format: ExportFormat,
+    path: String,
+) -> Result<ExportOutcome> {
+    let state = state.inner().clone();
+    blocking(move || {
+        let dest = PathBuf::from(&path);
+        if !state.take_export_destination(&dest) {
+            return Err(AppError::coded(
+                crate::messages::ErrorCode::ExportDestinationRefused,
+                [],
+            ));
+        }
+        let result = state.export_to_file(&mailbox_id, &selection, format, &dest);
+        if result.is_err() {
+            // The same destination may be retried (for example with a smaller selection).
+            state.remember_export_destination(&dest);
+        }
+        result
+    })
+    .await
+}
+
+/// Reveals in Finder / Explorer a file written by [`export_messages_to_file`] during this
+/// session; the webview gets no opener reveal permission.
+#[tauri::command]
+pub async fn reveal_exported_file(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    path: String,
+) -> Result<()> {
+    let state = state.inner().clone();
+    blocking(move || {
+        let path = PathBuf::from(path);
+        if !state.was_exported(&path) {
+            return Err(AppError::coded(
+                crate::messages::ErrorCode::ExportDestinationRefused,
+                [],
+            ));
+        }
+        app.opener()
+            .reveal_item_in_dir(&path)
+            .map_err(|e| AppError::Other(format!("cannot reveal {}: {e}", path.display())))
+    })
+    .await
 }
 
 // ---------------------------------------------------------------------------------------------

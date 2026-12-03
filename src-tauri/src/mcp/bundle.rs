@@ -217,7 +217,7 @@ const LONG_DESCRIPTION: &str = "Gives Claude access to the mailboxes you choose 
 search them with Gmail-style queries, read messages, threads and the text of attached documents, \
 count messages by sender, domain, month or label, find similar messages, list labels, tags and \
 folders and, only if you allow it, tag and file messages or save attachments and export messages \
-into one folder.\n\n\
+(chosen by id, by search or by virtual folder) into one folder.\n\n\
 The server runs on your computer, opens no network port and reads the indexes of the app. \
 Mbox Viewer must be installed and opened at least once, with the MCP server turned on and at \
 least one mailbox shared in Settings, section MCP server (AI agents). Every request is \
@@ -858,6 +858,19 @@ mod tests {
             assert_eq!(entry["name"], tool.name.as_ref());
             assert_eq!(entry["description"].as_str(), tool.description.as_deref());
         }
+        // v0.7: an export can select the messages of a virtual folder.
+        let export = tools
+            .iter()
+            .find(|t| t["name"] == "export_messages")
+            .expect("export_messages");
+        assert!(
+            export["description"]
+                .as_str()
+                .is_some_and(|d| d.contains("virtual folder"))
+        );
+        assert!(m["long_description"].as_str().is_some_and(|d| {
+            d.contains("export messages (chosen by id, by search or by virtual folder)")
+        }));
     }
 
     #[test]

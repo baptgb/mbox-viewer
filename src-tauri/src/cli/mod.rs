@@ -378,6 +378,7 @@ pub fn execute(invocation: &Invocation) -> Result<render::Rendered, CliError> {
             }
             let plan = export_tool::plan(&mailbox, selection)
                 .map_err(|p| export_error(&ctx, &mailbox, p, &dest))?;
+            refuse_mailbox_source(&ctx, &registry, &dest)?;
             let outcome = export_tool::write(
                 &mailbox,
                 &plan.ids,
@@ -539,6 +540,35 @@ fn export_dir(ctx: &Ctx, out: &std::path::Path) -> Result<std::path::PathBuf, Cl
     Ok(dir)
 }
 
+/// Refuses an export file that would replace the mail of a registered mailbox, or that lies
+/// inside the source folder of a folder mailbox, whatever `--overwrite` says
+/// ([`crate::export::destination_conflict`]).
+fn refuse_mailbox_source(
+    ctx: &Ctx,
+    registry: &Registry,
+    dest: &std::path::Path,
+) -> Result<(), CliError> {
+    let sources = tools::protected_sources(&ctx.dirs.data, registry);
+    match crate::export::destination_conflict(dest, &sources) {
+        None => Ok(()),
+        Some((crate::export::DestinationConflict::SourceFile, source)) => {
+            Err(CliError::Refused(format!(
+                "{} is the mail of a mailbox that Mbox Viewer opened (\"{}\"), and an export \
+                 never replaces mail, even with --overwrite: choose another --file-name or --out",
+                clean(&dest.to_string_lossy()),
+                clean(&source.name)
+            )))
+        }
+        Some((crate::export::DestinationConflict::InsideSourceFolder, source)) => {
+            Err(CliError::Refused(format!(
+                "--out is inside a folder of messages that Mbox Viewer opened (\"{}\"), and an \
+                 export never writes into the mail: choose another --out folder",
+                clean(&source.name)
+            )))
+        }
+    }
+}
+
 fn export_error(
     ctx: &Ctx,
     mailbox: &ReadyMailbox,
@@ -571,6 +601,15 @@ fn export_error(
         ExportProblem::NoMatch => {
             CliError::Refused("no message matches the query, so nothing was exported".to_string())
         }
+        ExportProblem::UnknownFolder(reference) => CliError::Refused(format!(
+            "mailbox \"{}\" has no folder named \"{}\", so nothing was exported. Run \
+             \"{PROGRAM} --tags-and-folders\" for the folder names.",
+            clean(&mailbox.name),
+            clean(&reference)
+        )),
+        ExportProblem::EmptyFolder => {
+            CliError::Refused("the folder has no messages, so nothing was exported".to_string())
+        }
         ExportProblem::Tool(e) if e.code == Code::Internal => CliError::Output(format!(
             "the export to {} failed. Check the folder and retry.",
             dest.display()
@@ -600,7 +639,8 @@ Usage:
   {PROGRAM} --stats <mailbox> [<query>] --group-by GROUP [--limit N] [--json]
   {PROGRAM} --labels <mailbox> [--json]
   {PROGRAM} --tags-and-folders <mailbox> [--json]
-  {PROGRAM} --export <mailbox> (--query <query> | --ids <id,id,...>) --out <folder>
+  {PROGRAM} --export <mailbox> (--query <query> | --ids <id,id,...> | --folder <folder>)
+            --out <folder>
             [--format FORMAT] [--file-name NAME] [--overwrite] [--json]
   {PROGRAM} --help
   {PROGRAM} --version
@@ -627,6 +667,7 @@ Options:
                    (months and weekdays in local time, weekdays from 1 for Monday to 7 for Sunday).
   --query QUERY    Exports every message matching the query (an empty query selects all).
   --ids LIST       Exports the messages with these ids, separated by commas.
+  --folder FOLDER  Exports the messages of this folder, given by id or name.
   --out FOLDER     Writes the export into this existing folder.
   --format FORMAT  Exports one mbox file (mbox, the default) or a zip of .eml files (eml_zip).
   --file-name NAME Names the export file. The default is '<mailbox name> export'.

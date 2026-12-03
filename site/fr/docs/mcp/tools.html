@@ -38,8 +38,8 @@
   "headline": "Référence des outils",
   "description": "Le serveur MCP de Mbox Viewer propose 18 outils, 3 prompts et des ressources. Cette page donne leurs paramètres, leurs limites et leurs codes d'erreur.",
   "inLanguage": "fr",
-  "datePublished": "2026-12-02",
-  "dateModified": "2026-12-02",
+  "datePublished": "2026-12-03",
+  "dateModified": "2026-12-03",
   "url": "https://baptgb.github.io/mbox-viewer/fr/docs/mcp/tools.html",
   "mainEntityOfPage": "https://baptgb.github.io/mbox-viewer/fr/docs/mcp/tools.html",
   "image": "https://baptgb.github.io/mbox-viewer/screenshots/main.png",
@@ -172,6 +172,22 @@
     },
     {
       "@type": "Question",
+      "name": "L'agent peut-il exporter un dossier virtuel entier ?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Oui. export_messages accepte un folder_id à la place de ids ou de query, et écrit tous les messages de ce dossier. Pour un dossier dynamique, il exporte les messages de la dernière actualisation."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "L'agent distingue-t-il un dossier dynamique d'un dossier statique ?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Oui. Chaque dossier de la réponse de list_tags_and_folders porte un kind, static ou dynamic, ainsi que la query d'un dossier dynamique. L'agent ne peut ni créer un dossier dynamique ni changer ses messages."
+      }
+    },
+    {
+      "@type": "Question",
       "name": "L'agent peut-il chercher dans toutes mes boîtes mail en un appel ?",
       "acceptedAnswer": {
         "@type": "Answer",
@@ -258,6 +274,8 @@
       <ul aria-labelledby="nav-sort-and-classify">
         <li><a href="../../../fr/docs/sort-and-classify/tags.html">Classer les messages avec des tags</a></li>
         <li><a href="../../../fr/docs/sort-and-classify/virtual-folders.html">Dossiers virtuels</a></li>
+        <li><a href="../../../fr/docs/sort-and-classify/dynamic-folders.html">Dossiers dynamiques</a></li>
+        <li><a href="../../../fr/docs/sort-and-classify/export-messages.html">Exporter des messages</a></li>
         <li><a href="../../../fr/docs/sort-and-classify/multiple-selection.html">Sélectionner plusieurs messages et glisser-déposer</a></li>
         <li><a href="../../../fr/docs/sort-and-classify/keyboard-shortcuts.html">Raccourcis clavier</a></li>
       </ul>
@@ -365,7 +383,7 @@ plusieurs ressources, décrits à la fin de cette page.</p>
 </tr>
 <tr>
 <td><code>list_tags_and_folders</code></td>
-<td>Liste les tags et les dossiers virtuels d&#39;une boîte mail avec leurs effectifs.</td>
+<td>Liste les tags et les dossiers virtuels d&#39;une boîte mail avec leurs effectifs. Il donne aussi le type et la requête de chaque dossier.</td>
 <td>Lecture</td>
 </tr>
 <tr>
@@ -405,17 +423,17 @@ plusieurs ressources, décrits à la fin de cette page.</p>
 </tr>
 <tr>
 <td><code>create_folder</code></td>
-<td>Crée un dossier virtuel, ou renvoie le dossier existant avec <code>created: false</code>.</td>
+<td>Crée un dossier virtuel statique, ou renvoie le dossier existant avec <code>created: false</code>.</td>
 <td>Écriture</td>
 </tr>
 <tr>
 <td><code>add_to_folder</code></td>
-<td>Ajoute des messages à un dossier virtuel.</td>
+<td>Ajoute des messages à un dossier virtuel statique.</td>
 <td>Écriture</td>
 </tr>
 <tr>
 <td><code>remove_from_folder</code></td>
-<td>Retire des messages d&#39;un dossier virtuel.</td>
+<td>Retire des messages d&#39;un dossier virtuel statique.</td>
 <td>Écriture</td>
 </tr>
 <tr>
@@ -530,7 +548,7 @@ répond <code>invalid_argument</code>.</p>
 </tr>
 <tr>
 <td><code>export_messages</code></td>
-<td><code>mailbox</code>, et <code>ids</code> (10 000 au plus) ou <code>query</code></td>
+<td><code>mailbox</code>, et un seul des trois paramètres <code>ids</code> (10 000 au plus), <code>query</code> ou <code>folder_id</code> (l&#39;identifiant ou le nom d&#39;un dossier virtuel, sans tenir compte de la casse)</td>
 <td><code>format</code> (<code>mbox</code> par défaut, ou <code>eml_zip</code>), <code>file_name</code> (un nom simple de 255 caractères au plus, <code>&lt;nom de la boîte&gt; export.mbox</code> ou <code>.zip</code> par défaut), <code>overwrite</code> (<code>false</code> par défaut)</td>
 </tr>
 </tbody></table>
@@ -539,7 +557,9 @@ répond <code>invalid_argument</code>.</p>
 cyan, sky, blue, indigo, violet, purple, pink et rose. Ils suivent l&#39;ordre de la palette de 0 à 15.</p>
 <p>Une référence de tag ou de dossier cherche d&#39;abord un identifiant exact. Sinon, elle cherche un
 nom sans tenir compte de la casse. Un tag ou un dossier inconnu répond <code>not_found</code> et rien n&#39;est
-modifié. Créez d&#39;abord le tag avec <code>create_tag</code>.</p>
+modifié. Créez d&#39;abord le tag avec <code>create_tag</code>.
+<code>add_to_folder</code> et <code>remove_from_folder</code> répondent <code>invalid_argument</code> pour un dossier dynamique et
+ne modifient rien, car c&#39;est la requête de ce dossier qui décide de ses messages.</p>
 <h2 id="que-renvoie-chaque-outil">Que renvoie chaque outil ?</h2>
 <p>Chaque réponse est un seul bloc de JSON compact. Les champs vides n&#39;y figurent pas. Les adresses ont la forme
 <code>Nom &lt;adresse&gt;</code> et les dates suivent la RFC 3339 avec le décalage horaire local.</p>
@@ -573,7 +593,7 @@ modifié. Créez d&#39;abord le tag avec <code>create_tag</code>.</p>
 </tr>
 <tr>
 <td><code>list_tags_and_folders</code></td>
-<td><code>tags</code> avec <code>id</code>, <code>name</code>, <code>color</code> et <code>count</code>, puis <code>folders</code> avec <code>id</code>, <code>name</code>, <code>count</code> et <code>query</code></td>
+<td>La réponse contient <code>tags</code> avec <code>id</code>, <code>name</code>, <code>color</code> et <code>count</code>, puis <code>folders</code> avec <code>id</code>, <code>name</code>, <code>kind</code> (<code>static</code> ou <code>dynamic</code>), <code>count</code> et <code>query</code>. Un dossier dynamique porte aussi <code>refreshed_at</code>, <code>stale: true</code> quand son contenu n&#39;est peut-être plus à jour et <code>refresh_error</code> (un code) après un échec d&#39;actualisation</td>
 </tr>
 <tr>
 <td><code>suggest_senders</code></td>
@@ -835,8 +855,13 @@ chaque copie qui porte le même Message-ID.</li>
 les résultats par date (du plus récent au plus ancien par défaut) ou par pertinence. Chaque
 élément porte l&#39;identifiant <code>mailbox</code> à passer à <code>get_message</code>. La pagination s&#39;arrête à 10 000
 résultats et <code>next_offset</code> vaut null au-delà.</li>
-<li><code>export_messages</code> écrit un ensemble de messages dans le dossier d&#39;export. Passez leurs <code>ids</code>, ou
-une <code>query</code> pour exporter tous les messages qui y correspondent. Le format <code>mbox</code> écrit un seul
+<li><code>export_messages</code> écrit un ensemble de messages dans le dossier d&#39;export. Passez leurs <code>ids</code>,
+une <code>query</code> pour exporter tous les messages qui y correspondent, ou un <code>folder_id</code> pour exporter
+tous les messages d&#39;un dossier virtuel. Donnez un seul des trois. Un dossier dynamique exporte
+les messages de sa dernière actualisation dans l&#39;application, car le serveur ne lance jamais la
+requête d&#39;un dossier. Quand ce dossier est périmé ou que sa dernière actualisation a échoué, la
+réponse porte un avertissement avec la date de l&#39;actualisation. Un dossier inconnu ou vide répond
+<code>not_found</code>. Le format <code>mbox</code> écrit un seul
 fichier <code>.mbox</code> avec les octets d&#39;origine de chaque message (mboxrd, avec une ligne <code>From </code>
 avant chaque message). Le format <code>eml_zip</code> écrit un seul fichier zip qui contient un fichier
 <code>.eml</code> par message. Chaque nom a la forme <code>&lt;id&gt;-&lt;subject&gt;.eml</code>, où l&#39;objet est débarrassé des
@@ -866,7 +891,7 @@ dossier de messages que l&#39;application a ouvert. <code>save_attachment</code>
 </tr>
 <tr>
 <td><code>mbox://&lt;mailbox id&gt;/folders</code></td>
-<td>Les dossiers virtuels de la boîte mail avec leur identifiant, leur nom, leur nombre de messages et leur requête, en JSON</td>
+<td>Les dossiers virtuels de la boîte mail avec leur identifiant, leur nom, leur type, leur nombre de messages et leur requête, en JSON</td>
 </tr>
 <tr>
 <td><code>mbox://&lt;mailbox id&gt;/messages/&lt;id&gt;</code></td>
@@ -951,6 +976,14 @@ autorisations que n&#39;importe quel autre appel, et le journal d&#39;audit cons
         <div class="faq-answer"><p>Deux appels tournent en même temps dans un processus serveur. Chaque client démarre son propre processus.</p></div>
       </details>
       <details>
+        <summary>L'agent peut-il exporter un dossier virtuel entier ?</summary>
+        <div class="faq-answer"><p>Oui. <code>export_messages</code> accepte un <code>folder_id</code> à la place de <code>ids</code> ou de <code>query</code>, et écrit tous les messages de ce dossier. Pour un dossier dynamique, il exporte les messages de la dernière actualisation.</p></div>
+      </details>
+      <details>
+        <summary>L'agent distingue-t-il un dossier dynamique d'un dossier statique ?</summary>
+        <div class="faq-answer"><p>Oui. Chaque dossier de la réponse de <code>list_tags_and_folders</code> porte un <code>kind</code>, <code>static</code> ou <code>dynamic</code>, ainsi que la <code>query</code> d&#39;un dossier dynamique. L&#39;agent ne peut ni créer un dossier dynamique ni changer ses messages.</p></div>
+      </details>
+      <details>
         <summary>L'agent peut-il chercher dans toutes mes boîtes mail en un appel ?</summary>
         <div class="faq-answer"><p>Oui. <code>search_all_mailboxes</code> lance une requête sur toutes les boîtes mail partagées et fusionne les résultats. Chaque résultat porte l&#39;identifiant de sa boîte mail, et les boîtes non partagées ne sont jamais parcourues.</p></div>
       </details>
@@ -973,7 +1006,7 @@ autorisations que n&#39;importe quel autre appel, et le journal d&#39;audit cons
       </ul>
     </section>
     <footer class="doc-meta">
-      <p>Dernière mise à jour : <time datetime="2026-12-02">2 décembre 2026</time></p>
+      <p>Dernière mise à jour : <time datetime="2026-12-03">3 décembre 2026</time></p>
       <p><a href="https://github.com/baptgb/mbox-viewer/blob/main/site-src/docs/fr/mcp/tools.md">Modifier cette page sur GitHub</a></p>
     </footer>
     </article>
@@ -989,7 +1022,7 @@ autorisations que n&#39;importe quel autre appel, et le journal d&#39;audit cons
       <li><a href="https://github.com/baptgb/mbox-viewer/blob/main/LICENSE">Licence MIT</a></li>
       <li><a href="../../../docs/mcp/tools.html" hreflang="en" lang="en">English version</a></li>
     </ul>
-    <p>Mbox Viewer <span data-version>0.6.0</span> est gratuit et open source.</p>
+    <p>Mbox Viewer <span data-version>0.7.0</span> est gratuit et open source.</p>
   </div>
 </footer>
 <script src="../../../docs/docs.js" defer></script>

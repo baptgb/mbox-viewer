@@ -86,3 +86,14 @@
   margin: 4px 6px;
   background: var(--border);
 }
+
+/* Entry with a secondary line (for example a dynamic folder that cannot be chosen). */
+.ctx-label-hinted {
+  display: flex;
+  flex-direction: column;
+  white-space: normal;
+}
+.ctx-hint {
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+}

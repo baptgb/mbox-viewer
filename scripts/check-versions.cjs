@@ -31,7 +31,7 @@ const PATTERNS = [
   { kind: "softwareVersion", re: `"softwareVersion":\\s*"(${SEMVER})"` },
 ];
 // A minimum version ("0.4.0 or later") is a legitimate mention of an older version.
-const MINIMUM = /^\s*(?:or (?:later|newer)|and later|ou (?:plus récente?|ultérieure?))\b/;
+const MINIMUM = /^\s*(?:or (?:later|newer)|and later|ou (?:une version )?(?:plus récente?|ultérieure?))\b/;
 
 /** The lines of `text` that name a version other than `current` as the current one. */
 function staleVersionClaims(text, current) {
@@ -133,6 +133,7 @@ function selfTest() {
   assert.strictEqual(staleVersionClaims("Mbox Viewer 0.5.0 opens mbox files of any size.", v).length, 1);
   assert.deepStrictEqual(staleVersionClaims("You need Mbox Viewer 0.4.0 or later.", v), []);
   assert.deepStrictEqual(staleVersionClaims("Il vous faut Mbox Viewer 0.4.0 ou plus récent.", v), []);
+  assert.deepStrictEqual(staleVersionClaims("Il vous faut Mbox Viewer 0.4.0 ou une version ultérieure.", v), []);
   assert.deepStrictEqual(staleVersionClaims("Version 0.4.0 added the MCP server.", v), []);
   assert.deepStrictEqual(staleVersionClaims('sudo apt install "./Mbox Viewer_<version>_amd64.deb"', v), []);
   assert.strictEqual(staleVersionClaims("Open `Mbox Viewer_0.5.0_universal.dmg`.", v).length, 1);

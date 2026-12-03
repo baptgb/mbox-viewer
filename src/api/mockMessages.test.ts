@@ -11,8 +11,8 @@ function rowsOf(heading: string): [string, string][] {
 
 describe("mock message tables follow docs/messages.md", () => {
   it("error codes and English templates", () => {
-    const rows = [...rowsOf("## Annotations"), ...rowsOf("## Opening a source")];
-    expect(rows.length).toBeGreaterThanOrEqual(19);
+    const rows = [...rowsOf("## Annotations"), ...rowsOf("## Opening a source"), ...rowsOf("## Dynamic folders and export")];
+    expect(rows.length).toBeGreaterThanOrEqual(28);
     expect(Object.entries(ERRORS).sort()).toEqual(rows.sort());
   });
 

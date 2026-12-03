@@ -6,8 +6,8 @@ use std::path::PathBuf;
 use std::sync::{Arc, Condvar, Mutex};
 use std::time::Duration;
 
-use mbox_viewer_lib::index::SortOrder;
 use mbox_viewer_lib::index::indexer::{IndexingPhase, IndexingProgress};
+use mbox_viewer_lib::index::{MailboxIndex, SortOrder};
 use mbox_viewer_lib::state::{AppState, Emitter, MailboxInfo, MailboxStatus};
 
 #[derive(Default)]
@@ -166,4 +166,33 @@ fn open_index_search_read_and_download_attachment() {
         restarted.search(id, "", 0, 10, None).expect("search").total,
         30
     );
+}
+
+/// v0.7: the index generation that dates the refresh of the dynamic folders is the same for
+/// every reader of one index (the app, a restart, the MCP server) and changes with a reindex.
+#[test]
+fn index_generation_is_stable_until_a_reindex() {
+    let tmp = tempfile::tempdir().expect("tempdir");
+    let data_dir = tmp.path().join("data");
+    let state = AppState::new(data_dir.clone()).with_temp_dir(tmp.path().join("tmp"));
+    let collector = Arc::new(Collector::default());
+    let opened = state
+        .open_mailbox(&fixture("gmail-takeout-sample.mbox"), collector.clone())
+        .expect("open_mailbox");
+    let ready = collector.wait_settled(&opened.id);
+    assert_eq!(ready.status, MailboxStatus::Ready, "{ready:?}");
+    let id = ready.id.clone();
+    let first = state.get_index(&id).expect("index").generation();
+    let index_dir = state.index_dir(&id);
+    let other_reader = MailboxIndex::open(&index_dir).expect("open index");
+    assert_eq!(other_reader.generation(), first);
+    drop(other_reader);
+    drop(state);
+    let restarted = AppState::load(data_dir);
+    assert_eq!(restarted.get_index(&id).expect("index").generation(), first);
+    let reindexed = Arc::new(Collector::default());
+    restarted.reindex(&id, reindexed.clone()).expect("reindex");
+    let ready = reindexed.wait_settled(&id);
+    assert_eq!(ready.status, MailboxStatus::Ready, "{ready:?}");
+    assert_ne!(restarted.get_index(&id).expect("index").generation(), first);
 }

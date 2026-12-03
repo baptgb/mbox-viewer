@@ -48,7 +48,9 @@ any server and does not store anything outside your computer.
 - Similar messages in the reading pane, found from the words of the open message.
 - Reading: headers, Gmail labels, text or HTML body, attachments (open or save), raw source,
   messages of the same thread.
-- Tags and virtual folders to classify the archive without touching the file.
+- Tags and virtual folders to classify the archive without touching the file, including dynamic
+  folders that keep a saved search up to date.
+- Export of a folder or of selected messages to one `.mbox` file or a zip of `.eml` files.
 - Interface in English or French (follows the system language), automatic light and dark theme.
 
 ## Works on
@@ -232,13 +234,33 @@ with their message counts.
   **Save to folder ▾** adds **all** results (not only the loaded page, up to 500,000 messages) to
   an existing or new folder. The folder remembers its original query, but its content is frozen:
   it is not re-evaluated.
+- **Dynamic folders** (0.7.0 or later): a folder whose content is a saved search. Create one with
+  the **+** button of the **Folders** section (kind switch of the **New folder** dialog) or with
+  **Save search as dynamic folder…** in the **Save to folder** menu; **Edit query…** changes the
+  query with a live count. The app refreshes a dynamic folder only when its results may have
+  changed: it records the index generation and the tags and folders its query names at each
+  refresh, and runs the query again after a reindex or after a change of the messages, names or
+  existence of those tags and folders, never on a timer. While a mailbox has a dynamic folder, its
+  annotations file uses format version 2, which earlier versions do not read: export the Claude
+  Desktop extension again after updating. The refresh button on
+  the row and **Refresh** in its context menu always run the query again. A dynamic folder holds
+  500,000 messages at most, cannot name itself in its query, and dynamic folders that depend on
+  each other are refused. Its messages cannot be added or removed by hand (edit the query), and a
+  failed refresh keeps the previous messages and shows a warning icon with the reason.
+- **Export** (0.7.0 or later): right-click a folder and choose **Export as .mbox…** or **Export as
+  a zip of .eml…**, or right-click selected messages and open **Export selected messages**. The
+  system save dialog picks the file; one export holds 10,000 messages and 2 GiB at most, the file
+  appears only once complete, and the app never writes over the file of a mailbox it opened (nor
+  inside a folder of messages opened as a mailbox or the app data folder). The
+  mailbox is not changed, and an exported `.mbox` opens in the app as a new mailbox.
 - **Multi-select**: `⌘`/`Ctrl`+click to add a message, `Shift`+click for a range, `⌘A` / `Ctrl+A`
   for all loaded messages.
-- **Drag and drop**: drag one or several messages onto a folder or a tag in the sidebar.
+- **Drag and drop**: drag one or several messages onto a static folder or a tag in the sidebar.
 - **Context menus**: right-click a message (or press `Shift+F10` or the Menu key) to apply tags,
-  add to a folder, remove from the folder being viewed, or copy the sender address. Right-click a
-  tag or folder in the sidebar to rename it, change its color, run the original search again or
-  delete it (after confirmation; messages are not touched).
+  add to a folder, remove from the folder being viewed, export the selection, or copy the sender
+  address. Right-click a tag or folder in the sidebar to rename it, change its color, run the
+  original search again, refresh or edit a dynamic folder, export a folder, or delete it (after
+  confirmation; messages are not touched).
 - **Find**: clicking a tag or folder runs `tag:"Name"` / `folder:"Name"`, which combine with every
   other operator. Renaming a tag or folder updates the stored queries that mention it.
 - **Select or combine**: a click on a label, tag or folder shows only that item (click it again to
@@ -252,7 +274,7 @@ by its **Message-ID** header (or, without one, by a fingerprint of its content),
 folders **survive reindexing**, even when the file was modified or messages were added before it.
 Moving or renaming the archive keeps them too. Limits: messages that share a Message-ID (or have
 identical content) share their annotations; tags and folders are neither shared between mailboxes
-nor exportable; they can be created during the first indexing but only applied once the mailbox
+nor written into an export of messages; they can be created during the first indexing but only applied once the mailbox
 is ready.
 
 ## Use it from an AI agent (MCP)
@@ -411,7 +433,7 @@ from `cmd.exe`: the npm `claude.ps1` shim can swallow the `--`.
 | `get_message` | Headers, plain text (HTML converted to text) and the list of attachments of one message | Read |
 | `get_thread` | The messages of a thread in date order, text shortened | Read |
 | `list_labels` | Gmail labels with their message counts | Read |
-| `list_tags_and_folders` | Tags and virtual folders with their message counts | Read |
+| `list_tags_and_folders` | Tags and virtual folders with their message counts, and the kind (`static` or `dynamic`) and query of each folder | Read |
 | `suggest_senders` | Up to 10 sender addresses starting with a prefix | Read |
 | `get_attachment_text` | Text extracted from one attachment (PDF, Office, OpenDocument, RTF, text, HTML, `.eml`) | Read |
 | `get_statistics` | Message counts of a query by `sender`, `domain`, `month`, `label` or `weekday` | Read |
@@ -419,10 +441,10 @@ from `cmd.exe`: the npm `claude.ps1` shim can swallow the `--`.
 | `search_all_mailboxes` | One query over every shared mailbox, results merged with their mailbox id | Read |
 | `create_tag` | Creates a tag (returns the existing one when the name is taken) | Write |
 | `set_message_tags` | Adds or removes tags on messages | Write |
-| `create_folder` | Creates a virtual folder | Write |
-| `add_to_folder`, `remove_from_folder` | Adds messages to a folder or removes them from it | Write |
+| `create_folder` | Creates a static virtual folder | Write |
+| `add_to_folder`, `remove_from_folder` | Adds messages to a static folder or removes them from it (a dynamic folder is refused) | Write |
 | `save_attachment` | Saves one attachment into the export directory and returns the written path | Export |
-| `export_messages` | Writes messages (`ids` or `query`) into the export directory as one `.mbox` or a zip of `.eml` files | Export |
+| `export_messages` | Writes messages (`ids`, `query` or `folder_id`) into the export directory as one `.mbox` or a zip of `.eml` files | Export |
 
 **Read** tools work on every shared mailbox. **Write** tools need **Allow changes to tags and
 folders**, otherwise they
@@ -433,7 +455,8 @@ replaced when the agent asks for it. `export_messages` writes at most 10,000 mes
 per call, atomically.
 
 Each shared mailbox is also exposed as an MCP resource (`mbox://<mailbox id>`), with its tags at
-`mbox://<mailbox id>/tags` and its folders at `mbox://<mailbox id>/folders`, and every message
+`mbox://<mailbox id>/tags` and its folders (with their kind and query) at
+`mbox://<mailbox id>/folders`, and every message
 through the template `mbox://<mailbox id>/messages/<id>` (plain text). Three MCP prompts are
 offered: `summarize_thread` (`mailbox`, `id`), `find_messages_about` (`topic`) and
 `who_writes_about` (`topic`); Claude Code shows them as slash commands. Claude Desktop and Claude
@@ -539,14 +562,17 @@ mbox-viewer --similar "All mail" 1834217
 mbox-viewer --attachment-text "All mail" 1834217 0
 mbox-viewer --export "All mail" --query 'label:Projects/Atlas' --format mbox --out ~/Exports
 mbox-viewer --export "All mail" --ids 1834217,1790544 --format eml_zip --out ~/Exports
+mbox-viewer --export "All mail" --folder Invoices --out ~/Exports
 ```
 
 `<mailbox>` is the id printed by `--list-mailboxes`, the mailbox name or the start of it (case
 does not matter). `--search` takes `--limit` (1 to 1000, default 50), `--offset` and `--sort`
 (`date_desc`, `date_asc` or `relevance`), and `--message` takes `--max-chars`. `--stats` takes
-`--group-by` (`sender`, `domain`, `month`, `label` or `weekday`); `--export` takes `--query` or
-`--ids` (comma-separated), `--format` (`mbox` or `eml_zip`) and `--out` (an existing folder), and
-writes at most 10,000 messages and 2 GiB. `--search-all` searches every ready mailbox of the app. `--json` prints
+`--group-by` (`sender`, `domain`, `month`, `label` or `weekday`); `--export` takes `--query`,
+`--ids` (comma-separated) or `--folder` (a folder name or id; a dynamic folder exports the messages
+of its last refresh), `--format` (`mbox` or `eml_zip`) and `--out` (an existing folder), and
+writes at most 10,000 messages and 2 GiB. `--search-all` searches every ready mailbox of the app, and `--tags-and-folders` shows whether
+each folder is static or dynamic. `--json` prints
 the same JSON as the matching [MCP tool](#tools), without the token budget caps of MCP for
 `--search` pages and `--labels`. Exit codes: 0 success, 1 mailbox or message not found, mailbox
 not ready or unreadable, 2 wrong arguments, 3 unreadable data folder, 4 output that cannot be

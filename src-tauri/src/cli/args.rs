@@ -145,7 +145,7 @@ const COMMANDS: [(&str, Kind); 13] = [
 ];
 
 /// Options taking a value, with the commands they apply to (empty: every data command).
-const VALUE_OPTIONS: [(&str, &[Kind]); 11] = [
+const VALUE_OPTIONS: [(&str, &[Kind]); 12] = [
     (
         "--limit",
         &[Kind::Search, Kind::Stats, Kind::Similar, Kind::SearchAll],
@@ -156,6 +156,7 @@ const VALUE_OPTIONS: [(&str, &[Kind]); 11] = [
     ("--group-by", &[Kind::Stats]),
     ("--query", &[Kind::Export]),
     ("--ids", &[Kind::Export]),
+    ("--folder", &[Kind::Export]),
     ("--format", &[Kind::Export]),
     ("--out", &[Kind::Export]),
     ("--file-name", &[Kind::Export]),
@@ -489,10 +490,10 @@ fn build_command(
             let mailbox = mailbox()?;
             exactly(
                 1,
-                "a mailbox only (pass the messages with --query or --ids)",
+                "a mailbox only (pass the messages with --query, --ids or --folder)",
             )?;
-            let selection = match (take("--query"), take("--ids")) {
-                (Some(query), None) => {
+            let selection = match (take("--query"), take("--ids"), take("--folder")) {
+                (Some(query), None, None) => {
                     if query.chars().count() > MAX_QUERY_CHARS {
                         return Err(usage(format!(
                             "--query must have at most {MAX_QUERY_CHARS} characters"
@@ -500,14 +501,22 @@ fn build_command(
                     }
                     Selection::Query(query.to_string())
                 }
-                (None, Some(ids)) => Selection::Ids(id_list(ids)?),
-                (Some(_), Some(_)) => {
-                    return Err(usage("--export takes --query or --ids, not both"));
+                (None, Some(ids), None) => Selection::Ids(id_list(ids)?),
+                (None, None, Some(folder)) => {
+                    if folder.trim().is_empty() {
+                        return Err(usage("--folder needs a folder id or name"));
+                    }
+                    Selection::Folder(folder.to_string())
                 }
-                (None, None) => {
+                (None, None, None) => {
                     return Err(usage(
-                        "--export needs --query \"<query>\" (an empty query selects every message) \
-                         or --ids <id,id,...>",
+                        "--export needs --query \"<query>\" (an empty query selects every message), \
+                         --ids <id,id,...> or --folder <folder id or name>",
+                    ));
+                }
+                _ => {
+                    return Err(usage(
+                        "--export takes only one of --query, --ids and --folder",
                     ));
                 }
             };
@@ -1008,7 +1017,29 @@ mod tests {
             err(&[
                 "--export", "inbox", "--query", "a", "--ids", "1", "--out", "/tmp/x"
             ])
-            .contains("not both")
+            .contains("only one of --query, --ids and --folder")
+        );
+        assert!(
+            err(&[
+                "--export", "inbox", "--folder", "Later", "--ids", "1", "--out", "/tmp/x"
+            ])
+            .contains("only one of")
+        );
+        assert!(err(&["--export", "inbox", "--folder=", "--out", "/tmp/x"]).contains("--folder"));
+        assert_eq!(
+            command(&["--export", "inbox", "--folder", "Kept news", "--out=/tmp/x"]),
+            Command::Export {
+                mailbox: "inbox".into(),
+                selection: Selection::Folder("Kept news".into()),
+                format: ExportFormat::Mbox,
+                out: PathBuf::from("/tmp/x"),
+                file_name: None,
+                overwrite: false,
+            }
+        );
+        assert!(
+            err(&["--search", "inbox", "--folder", "x"])
+                .contains("--folder only applies to --export")
         );
         assert!(err(&["--export", "inbox", "--ids", "1"]).contains("needs --out"));
         assert!(

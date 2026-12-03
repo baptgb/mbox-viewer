@@ -38,8 +38,8 @@
   "headline": "Tools reference",
   "description": "The Mbox Viewer MCP server provides 18 tools, 3 prompts and resources. This page gives their parameters, answers, limits and error codes.",
   "inLanguage": "en",
-  "datePublished": "2026-12-02",
-  "dateModified": "2026-12-02",
+  "datePublished": "2026-12-03",
+  "dateModified": "2026-12-03",
   "url": "https://baptgb.github.io/mbox-viewer/docs/mcp/tools.html",
   "mainEntityOfPage": "https://baptgb.github.io/mbox-viewer/docs/mcp/tools.html",
   "image": "https://baptgb.github.io/mbox-viewer/screenshots/main.png",
@@ -172,6 +172,22 @@
     },
     {
       "@type": "Question",
+      "name": "Can the agent export a whole virtual folder?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Yes. export_messages accepts a folder_id instead of ids or query, and writes every message of that folder. For a dynamic folder, it exports the messages of the last refresh."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Can the agent tell a dynamic folder from a static one?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Yes. Each folder in the answer of list_tags_and_folders carries a kind, static or dynamic, and the query of a dynamic folder. The agent cannot create a dynamic folder or change its messages."
+      }
+    },
+    {
+      "@type": "Question",
       "name": "Can the agent search all my mailboxes in one call?",
       "acceptedAnswer": {
         "@type": "Answer",
@@ -258,6 +274,8 @@
       <ul aria-labelledby="nav-sort-and-classify">
         <li><a href="../../docs/sort-and-classify/tags.html">Tag messages</a></li>
         <li><a href="../../docs/sort-and-classify/virtual-folders.html">Virtual folders</a></li>
+        <li><a href="../../docs/sort-and-classify/dynamic-folders.html">Dynamic folders</a></li>
+        <li><a href="../../docs/sort-and-classify/export-messages.html">Export messages</a></li>
         <li><a href="../../docs/sort-and-classify/multiple-selection.html">Select several messages and drag and drop</a></li>
         <li><a href="../../docs/sort-and-classify/keyboard-shortcuts.html">Keyboard shortcuts</a></li>
       </ul>
@@ -364,7 +382,7 @@ several resources, described at the end of this page.</p>
 </tr>
 <tr>
 <td><code>list_tags_and_folders</code></td>
-<td>Lists the tags and virtual folders of a mailbox with their counts.</td>
+<td>Lists the tags and virtual folders of a mailbox with their counts. It also gives the kind and the query of each folder.</td>
 <td>Read</td>
 </tr>
 <tr>
@@ -404,17 +422,17 @@ several resources, described at the end of this page.</p>
 </tr>
 <tr>
 <td><code>create_folder</code></td>
-<td>Creates a virtual folder, or returns the existing one with <code>created: false</code>.</td>
+<td>Creates a static virtual folder, or returns the existing one with <code>created: false</code>.</td>
 <td>Write</td>
 </tr>
 <tr>
 <td><code>add_to_folder</code></td>
-<td>Adds messages to a virtual folder.</td>
+<td>Adds messages to a static virtual folder.</td>
 <td>Write</td>
 </tr>
 <tr>
 <td><code>remove_from_folder</code></td>
-<td>Removes messages from a virtual folder.</td>
+<td>Removes messages from a static virtual folder.</td>
 <td>Write</td>
 </tr>
 <tr>
@@ -529,7 +547,7 @@ brought back into it, and the answer reports the value used. Any other value out
 </tr>
 <tr>
 <td><code>export_messages</code></td>
-<td><code>mailbox</code>, and either <code>ids</code> (up to 10,000) or <code>query</code></td>
+<td><code>mailbox</code>, and exactly one of <code>ids</code> (up to 10,000), <code>query</code> or <code>folder_id</code> (the id or the name of a virtual folder, case ignored)</td>
 <td><code>format</code> (<code>mbox</code> by default, or <code>eml_zip</code>), <code>file_name</code> (a plain name, up to 255 characters, default <code>&lt;mailbox name&gt; export.mbox</code> or <code>.zip</code>), <code>overwrite</code> (default <code>false</code>)</td>
 </tr>
 </tbody></table>
@@ -538,7 +556,9 @@ brought back into it, and the answer reports the value used. Any other value out
 sky, blue, indigo, violet, purple, pink and rose, in palette order from 0 to 15.</p>
 <p>Tag and folder references match an exact id first. Otherwise they match a name, and case does
 not matter. An unknown tag or
-folder answers <code>not_found</code> and changes nothing. Create the tag with <code>create_tag</code> first.</p>
+folder answers <code>not_found</code> and changes nothing. Create the tag with <code>create_tag</code> first.
+<code>add_to_folder</code> and <code>remove_from_folder</code> answer <code>invalid_argument</code> for a dynamic folder and change
+nothing, because the query of that folder decides its messages.</p>
 <h2 id="what-does-each-tool-return">What does each tool return?</h2>
 <p>Every answer is one block of compact JSON. Empty fields are left out. Addresses have the form
 <code>Name &lt;address&gt;</code>, and dates use RFC 3339 with the local time offset.</p>
@@ -572,7 +592,7 @@ folder answers <code>not_found</code> and changes nothing. Create the tag with <
 </tr>
 <tr>
 <td><code>list_tags_and_folders</code></td>
-<td><code>tags</code> with <code>id</code>, <code>name</code>, <code>color</code> and <code>count</code>, and <code>folders</code> with <code>id</code>, <code>name</code>, <code>count</code> and <code>query</code></td>
+<td>The answer holds <code>tags</code> with <code>id</code>, <code>name</code>, <code>color</code> and <code>count</code>, and <code>folders</code> with <code>id</code>, <code>name</code>, <code>kind</code> (<code>static</code> or <code>dynamic</code>), <code>count</code> and <code>query</code>. A dynamic folder also carries <code>refreshed_at</code>, <code>stale: true</code> when its content may be out of date and <code>refresh_error</code> (a code) after a failed refresh</td>
 </tr>
 <tr>
 <td><code>suggest_senders</code></td>
@@ -804,8 +824,12 @@ same Message-ID.</li>
 <li><code>search_all_mailboxes</code> runs one query over every shared mailbox that is ready and merges the
 results by date (newest first by default) or by relevance. Each item carries the <code>mailbox</code> id to
 pass to <code>get_message</code>. Paging stops at 10,000 results, so <code>next_offset</code> is null beyond.</li>
-<li><code>export_messages</code> writes a set of messages into the export directory. Pass their <code>ids</code>, or a
-<code>query</code> to export every message that matches it. The <code>mbox</code> format writes one <code>.mbox</code> file with
+<li><code>export_messages</code> writes a set of messages into the export directory. Pass their <code>ids</code>, a
+<code>query</code> to export every message that matches it, or a <code>folder_id</code> to export every message of a
+virtual folder. Give exactly one of the three. A dynamic folder exports the messages of its last
+refresh in the app, because the server never runs the query of a folder. When that folder is
+stale or its last refresh failed, the answer carries a warning with the date of the refresh. An
+unknown or empty folder answers <code>not_found</code>. The <code>mbox</code> format writes one <code>.mbox</code> file with
 the original bytes of each message (mboxrd, with a <code>From </code> line before each message). The
 <code>eml_zip</code> format writes one zip file that holds one <code>.eml</code> file per message. Each name has the
 form <code>&lt;id&gt;-&lt;subject&gt;.eml</code>, where the subject is cleaned of unsafe characters, and each file
@@ -836,7 +860,7 @@ opened. <code>save_attachment</code> follows the same rule.</li>
 </tr>
 <tr>
 <td><code>mbox://&lt;mailbox id&gt;/folders</code></td>
-<td>The virtual folders of the mailbox with their id, name, message count and query, as JSON</td>
+<td>The virtual folders of the mailbox with their id, name, kind, message count and query, as JSON</td>
 </tr>
 <tr>
 <td><code>mbox://&lt;mailbox id&gt;/messages/&lt;id&gt;</code></td>
@@ -920,6 +944,14 @@ call, and the audit log records each of them.</p>
         <div class="faq-answer"><p>Two calls run at the same time in one server process. Each client starts its own process.</p></div>
       </details>
       <details>
+        <summary>Can the agent export a whole virtual folder?</summary>
+        <div class="faq-answer"><p>Yes. <code>export_messages</code> accepts a <code>folder_id</code> instead of <code>ids</code> or <code>query</code>, and writes every message of that folder. For a dynamic folder, it exports the messages of the last refresh.</p></div>
+      </details>
+      <details>
+        <summary>Can the agent tell a dynamic folder from a static one?</summary>
+        <div class="faq-answer"><p>Yes. Each folder in the answer of <code>list_tags_and_folders</code> carries a <code>kind</code>, <code>static</code> or <code>dynamic</code>, and the <code>query</code> of a dynamic folder. The agent cannot create a dynamic folder or change its messages.</p></div>
+      </details>
+      <details>
         <summary>Can the agent search all my mailboxes in one call?</summary>
         <div class="faq-answer"><p>Yes. <code>search_all_mailboxes</code> runs one query over every mailbox you share and merges the results. Each result carries the id of its mailbox, and mailboxes that are not shared are never searched.</p></div>
       </details>
@@ -942,7 +974,7 @@ call, and the audit log records each of them.</p>
       </ul>
     </section>
     <footer class="doc-meta">
-      <p>Last updated: <time datetime="2026-12-02">2 December 2026</time></p>
+      <p>Last updated: <time datetime="2026-12-03">3 December 2026</time></p>
       <p><a href="https://github.com/baptgb/mbox-viewer/blob/main/site-src/docs/en/mcp/tools.md">Edit this page on GitHub</a></p>
     </footer>
     </article>
@@ -958,7 +990,7 @@ call, and the audit log records each of them.</p>
       <li><a href="https://github.com/baptgb/mbox-viewer/blob/main/LICENSE">MIT license</a></li>
       <li><a href="../../fr/docs/mcp/tools.html" hreflang="fr" lang="fr">Version française</a></li>
     </ul>
-    <p>Mbox Viewer <span data-version>0.6.0</span> is free and open source.</p>
+    <p>Mbox Viewer <span data-version>0.7.0</span> is free and open source.</p>
   </div>
 </footer>
 <script src="../../docs/docs.js" defer></script>

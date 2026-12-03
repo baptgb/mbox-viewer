@@ -38,8 +38,8 @@
   "headline": "Select several messages and drag and drop",
   "description": "Select several messages in Mbox Viewer with Cmd or Ctrl click, Shift click or Cmd+A, then tag them or drag them onto a folder or a tag in the sidebar.",
   "inLanguage": "en",
-  "datePublished": "2026-12-02",
-  "dateModified": "2026-12-02",
+  "datePublished": "2026-12-03",
+  "dateModified": "2026-12-03",
   "url": "https://baptgb.github.io/mbox-viewer/docs/sort-and-classify/multiple-selection.html",
   "mainEntityOfPage": "https://baptgb.github.io/mbox-viewer/docs/sort-and-classify/multiple-selection.html",
   "image": "https://baptgb.github.io/mbox-viewer/docs/img/context-menu.png",
@@ -159,7 +159,7 @@
       "name": "Can I drag messages from Mbox Viewer to another app?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "No. Messages can be dropped only on the folders and tags of the sidebar. To keep a copy of an attachment, open the message and use Save… next to the attachment."
+        "text": "No. Messages can be dropped only on the folders and tags of the sidebar. To copy messages into a file, right-click them and use Export selected messages."
       }
     },
     {
@@ -234,6 +234,8 @@
       <ul aria-labelledby="nav-sort-and-classify">
         <li><a href="../../docs/sort-and-classify/tags.html">Tag messages</a></li>
         <li><a href="../../docs/sort-and-classify/virtual-folders.html">Virtual folders</a></li>
+        <li><a href="../../docs/sort-and-classify/dynamic-folders.html">Dynamic folders</a></li>
+        <li><a href="../../docs/sort-and-classify/export-messages.html">Export messages</a></li>
         <li><a href="../../docs/sort-and-classify/multiple-selection.html" aria-current="page">Select several messages and drag and drop</a></li>
         <li><a href="../../docs/sort-and-classify/keyboard-shortcuts.html">Keyboard shortcuts</a></li>
       </ul>
@@ -366,11 +368,15 @@ selection.</p>
 </tr>
 <tr>
 <td><strong>Add to folder</strong></td>
-<td>Adds the selection to a folder. <strong>New folder…</strong> creates a folder that holds it.</td>
+<td>Adds the selection to a static folder. <strong>New folder…</strong> creates a folder that holds it.</td>
 </tr>
 <tr>
 <td><strong>Remove from “Name”</strong></td>
-<td>Takes the selection out of the folder you are viewing. It appears only inside a folder.</td>
+<td>Takes the selection out of the folder you are viewing. It appears only inside a static folder.</td>
+</tr>
+<tr>
+<td><strong>Export selected messages</strong></td>
+<td>Writes the selection into one <code>.mbox</code> file or a zip of <code>.eml</code> files. See <a href="../../docs/sort-and-classify/export-messages.html">Export messages</a>.</td>
 </tr>
 <tr>
 <td><strong>Copy sender address</strong></td>
@@ -397,6 +403,8 @@ pointer is highlighted.</li>
 <p>Dropping on a folder adds the messages to it. Dropping on a tag applies the tag to them. In both
 cases the app shows a confirmation with the name and the number of messages. A drop never removes a tag
 and never takes a message out of a folder.</p>
+<p>A <a href="../../docs/sort-and-classify/dynamic-folders.html">dynamic folder</a> refuses a drop, because its query
+decides its messages. The app then shows a hint that says to edit the query.</p>
 <p>If you start the drag on a message outside the selection, only that message moves. The drag starts
 after the pointer travels 5 pixels, so a plain click still selects. Press <code>Esc</code> during the drag to
 cancel it.</p>
@@ -443,7 +451,7 @@ sets of keys appear among the <a href="../../docs/sort-and-classify/keyboard-sho
       </details>
       <details>
         <summary>Can I drag messages from Mbox Viewer to another app?</summary>
-        <div class="faq-answer"><p>No. Messages can be dropped only on the folders and tags of the sidebar. To keep a copy of an attachment, open the message and use <strong>Save…</strong> next to the attachment.</p></div>
+        <div class="faq-answer"><p>No. Messages can be dropped only on the folders and tags of the sidebar. To copy messages into a file, right-click them and use <strong>Export selected messages</strong>.</p></div>
       </details>
       <details>
         <summary>What does a right-click do when several messages are selected?</summary>
@@ -456,11 +464,12 @@ sets of keys appear among the <a href="../../docs/sort-and-classify/keyboard-sho
       <ul>
         <li><a href="../../docs/sort-and-classify/tags.html">Tag messages</a><span>Tag messages in Mbox Viewer with a name and one of 16 colors, then find them with tag:&quot;Name&quot;. The mbox file is never modified.</span></li>
         <li><a href="../../docs/sort-and-classify/virtual-folders.html">Virtual folders</a><span>Save search results to a virtual folder in Mbox Viewer, add or remove messages by hand and find them with folder:&quot;Name&quot;. Folders hold up to 500,000 results.</span></li>
+        <li><a href="../../docs/sort-and-classify/export-messages.html">Export messages</a><span>Export a folder or selected messages from Mbox Viewer as one .mbox file or as a zip of .eml files. One export holds 10,000 messages and 2 GiB.</span></li>
         <li><a href="../../docs/sort-and-classify/keyboard-shortcuts.html">Keyboard shortcuts</a><span>This page lists every keyboard shortcut of Mbox Viewer on macOS and Windows for search, the list, selection, tags, menus and dialogs.</span></li>
       </ul>
     </section>
     <footer class="doc-meta">
-      <p>Last updated: <time datetime="2026-12-02">2 December 2026</time></p>
+      <p>Last updated: <time datetime="2026-12-03">3 December 2026</time></p>
       <p><a href="https://github.com/baptgb/mbox-viewer/blob/main/site-src/docs/en/sort-and-classify/multiple-selection.md">Edit this page on GitHub</a></p>
     </footer>
     </article>
@@ -476,7 +485,7 @@ sets of keys appear among the <a href="../../docs/sort-and-classify/keyboard-sho
       <li><a href="https://github.com/baptgb/mbox-viewer/blob/main/LICENSE">MIT license</a></li>
       <li><a href="../../fr/docs/sort-and-classify/multiple-selection.html" hreflang="fr" lang="fr">Version française</a></li>
     </ul>
-    <p>Mbox Viewer <span data-version>0.6.0</span> is free and open source.</p>
+    <p>Mbox Viewer <span data-version>0.7.0</span> is free and open source.</p>
   </div>
 </footer>
 <script src="../../docs/docs.js" defer></script>

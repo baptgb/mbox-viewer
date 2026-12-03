@@ -2,11 +2,12 @@
 title: Select several messages and drag and drop
 description: Select several messages in Mbox Viewer with Cmd or Ctrl click, Shift click or Cmd+A, then tag them or drag them onto a folder or a tag in the sidebar.
 section: sort-and-classify
-order: 3
-updated: 2026-12-02
+order: 5
+updated: 2026-12-03
 related:
   - sort-and-classify/tags
   - sort-and-classify/virtual-folders
+  - sort-and-classify/export-messages
   - sort-and-classify/keyboard-shortcuts
 screenshots:
   - file: context-menu.png
@@ -43,8 +44,8 @@ faq:
       and you can then use the context menu.
   - q: Can I drag messages from Mbox Viewer to another app?
     a: >-
-      No. Messages can be dropped only on the folders and tags of the sidebar. To keep a copy of
-      an attachment, open the message and use **Save…** next to the attachment.
+      No. Messages can be dropped only on the folders and tags of the sidebar. To copy messages into
+      a file, right-click them and use **Export selected messages**.
   - q: What does a right-click do when several messages are selected?
     a: >-
       It opens one menu for the whole selection. Its tags, folders and removal items act on every
@@ -86,8 +87,9 @@ selection.
 | Menu item | Effect |
 |---|---|
 | **Tags** | Ticks or unticks a tag on every selected message. **New tag…** creates a tag and applies it. |
-| **Add to folder** | Adds the selection to a folder. **New folder…** creates a folder that holds it. |
-| **Remove from “Name”** | Takes the selection out of the folder you are viewing. It appears only inside a folder. |
+| **Add to folder** | Adds the selection to a static folder. **New folder…** creates a folder that holds it. |
+| **Remove from “Name”** | Takes the selection out of the folder you are viewing. It appears only inside a static folder. |
+| **Export selected messages** | Writes the selection into one `.mbox` file or a zip of `.eml` files. See [Export messages](/docs/sort-and-classify/export-messages). |
 | **Copy sender address** | Copies the sender address of the message you right-clicked. |
 
 <!-- screenshot: context-menu.png -->
@@ -108,6 +110,9 @@ the Finder or Explorer. Press `t` to open the
 Dropping on a folder adds the messages to it. Dropping on a tag applies the tag to them. In both
 cases the app shows a confirmation with the name and the number of messages. A drop never removes a tag
 and never takes a message out of a folder.
+
+A [dynamic folder](/docs/sort-and-classify/dynamic-folders) refuses a drop, because its query
+decides its messages. The app then shows a hint that says to edit the query.
 
 If you start the drag on a message outside the selection, only that message moves. The drag starts
 after the pointer travels 5 pixels, so a plain click still selects. Press `Esc` during the drag to

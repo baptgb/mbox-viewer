@@ -3,8 +3,10 @@ title: Virtual folders
 description: Save search results to a virtual folder in Mbox Viewer, add or remove messages by hand and find them with folder:"Name". Folders hold up to 500,000 results.
 section: sort-and-classify
 order: 2
-updated: 2026-12-02
+updated: 2026-12-03
 related:
+  - sort-and-classify/dynamic-folders
+  - sort-and-classify/export-messages
   - sort-and-classify/tags
   - sort-and-classify/multiple-selection
   - sort-and-classify/keyboard-shortcuts
@@ -22,8 +24,9 @@ faq:
       are in the mbox file, and a message can belong to several folders at once.
   - q: Does a folder update itself when new messages match its search?
     a: >-
-      No. A folder keeps the messages it received and is never re-evaluated. Run the search again
-      and save it to the same folder to add the new matches.
+      A static folder does not. It keeps the messages it received, so run the search again and save
+      it to the same folder to add the new matches. A dynamic folder follows its query and refreshes
+      after a reindex or a change of tags or folders.
   - q: How many messages can I save from one search?
     a: >-
       **Save to folder** accepts up to 500,000 results. Above that limit the app shows "Too many
@@ -49,6 +52,10 @@ faq:
       A tag has a color and shows as a dot on each row of the list. A folder has no color, and it
       can remember the search that filled it. Both are stored outside the mbox file, and both work
       in searches.
+  - q: Can I export the messages of a folder?
+    a: >-
+      Yes. Right-click the folder and choose **Export as .mbox…** or **Export as a zip of .eml…**.
+      One export holds up to 10,000 messages, and the mailbox itself is not changed.
   - q: Do folders survive a reindex?
     a: >-
       Yes. Folders are tied to the Message-ID header of each message and stored apart from the
@@ -59,6 +66,10 @@ A virtual folder is a named set of messages from one mailbox. The messages are n
 You usually fill a folder from a search with **Save to folder**, which adds every result at once.
 You can then add or remove messages by hand. A message can sit in several folders. The folder
 keeps the messages it received, and it remembers the search that created it.
+
+This page describes static folders, the kind you fill yourself. A
+[dynamic folder](/docs/sort-and-classify/dynamic-folders) is the other kind. It takes its messages
+from a saved query, and the app refreshes it when the results may have changed.
 
 ## How do I save a search to a folder?
 
@@ -81,14 +92,17 @@ when a search is active and has at least one result.
 ## How do I create an empty folder?
 
 Click the **+** button of the **Folders** section in the sidebar (its tooltip reads **New
-folder**). Type the name and press `Enter`, or press `Esc` to cancel. A folder created this way has
-no stored search.
+folder**). The **New folder** dialog opens with the **Static** kind selected. Type the name and
+click **Create**, or press `Esc` to cancel. A folder created this way has no stored search. In the
+same dialog, the **Dynamic** kind creates a [dynamic folder](/docs/sort-and-classify/dynamic-folders)
+from a query instead.
 
 Folder names follow the same rules as tag names:
 
 - A name holds at most 60 characters.
 - A name is unique in its mailbox, and case does not count.
 - A name cannot contain quotation marks or control characters.
+- A name cannot look like the id of a tag or folder. For example, the app refuses `f_3a9c01`.
 
 ## How do I add messages by hand?
 
@@ -97,7 +111,8 @@ Select the messages first (see
 methods:
 
 - Right-click the selection, open **Add to folder** and choose a folder. **New folder…** at the
-  bottom of that submenu creates a folder that contains the selection.
+  bottom of that submenu creates a folder that contains the selection. Dynamic folders appear
+  greyed out in that submenu, because their query decides their messages.
 - Drag the selection onto a folder in the sidebar.
 
 The app confirms with the folder name and the number of messages. Adding a message that is
@@ -109,8 +124,8 @@ already in the folder changes nothing.
 2. Select the messages to take out.
 3. Right-click them and choose **Remove from “Name”**.
 
-This item appears only while the current search contains that folder. The messages stay in the
-mailbox and in their other folders.
+This item appears only while the current search contains that folder, and never for a dynamic
+folder. The messages stay in the mailbox and in their other folders.
 
 ## How do I open a folder?
 
@@ -136,10 +151,12 @@ original search again**. The list then shows the current results of the search, 
 itself does not change. To add the new matches, click **Save to folder** and choose the same
 folder. Messages already in it stay there once.
 
-> Note: A folder is never updated on its own. It is a fixed set of messages, which keeps your
-> classification stable when the archive changes.
+> Note: A static folder is never updated on its own. It is a fixed set of messages, which keeps
+> your classification stable when the archive changes. Choose a
+> [dynamic folder](/docs/sort-and-classify/dynamic-folders) when you want the folder to follow
+> its query.
 
-## How do I rename or delete a folder?
+## How do I rename, export or delete a folder?
 
 Right-click the folder in the sidebar, or click its **…** button, which appears when the pointer is
 over the row.
@@ -147,10 +164,14 @@ over the row.
 | Item | Effect |
 |---|---|
 | **Rename** | Edits the name in place. `Enter` saves and `Esc` cancels. |
-| **Run the original search again** | Runs the stored search. It appears only for a folder created from a search. |
+| **Run the original search again** | Runs the stored search. It appears only for a static folder created from a search. |
+| **Export as .mbox…** | Writes the messages of the folder into one `.mbox` file that you name in the save dialog. |
+| **Export as a zip of .eml…** | Writes one `.eml` file per message into a zip file that you name in the save dialog. |
 | **Delete…** | Asks for confirmation, then deletes the folder. The messages stay in the mailbox. |
 
 Renaming a folder also rewrites the stored searches of the other folders that mention it.
+[Export messages](/docs/sort-and-classify/export-messages) describes the two export formats and
+their limits.
 
 ## Where are folders stored?
 

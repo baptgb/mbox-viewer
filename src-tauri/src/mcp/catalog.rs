@@ -231,6 +231,8 @@ impl ReadyMailbox {
     /// per-request paths.
     pub fn annotations(&self) -> AnnotationStore {
         let mut store = self.annotations_unresolved();
+        // Staleness of the dynamic folders (read only: the server never refreshes them).
+        store.set_index_generation(Some(self.index.generation()));
         if !store.is_unavailable() {
             match self.index.ids_for_keys(&store.annotated_keys()) {
                 Ok(pairs) => store.set_resolution(pairs),

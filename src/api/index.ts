@@ -3,6 +3,10 @@
 
 import type {
   AnnotationsView,
+  ExportFormat,
+  ExportResult,
+  ExportSelection,
+  FolderInfo,
   McpConfigSnippets,
   Settings,
   IndexingProgress,
@@ -13,6 +17,7 @@ import type {
   SortOrder,
   Statistics,
   StatisticsGroupBy,
+  QueryCount,
   Suggestion,
 } from "./types";
 
@@ -101,6 +106,28 @@ export interface Api {
   removeFromFolder(mailboxId: string, folderId: string, ids: number[]): Promise<AnnotationsView>;
   /** Adds ALL the results of `query` to the folder (cap 500,000, AppError beyond). */
   addSearchToFolder(mailboxId: string, folderId: string, query: string): Promise<AnnotationsView>;
+
+  // --- Dynamic folders and export (v0.7) ---
+  /** Creates a dynamic folder (saved search): validates the query, then refreshes it once. */
+  createDynamicFolder(mailboxId: string, name: string, query: string): Promise<FolderInfo>;
+  /** Replaces the query of a dynamic folder, then refreshes it. */
+  setFolderQuery(mailboxId: string, folderId: string, query: string): Promise<FolderInfo>;
+  /** Runs the query of a dynamic folder again, stale or not (manual refresh); a failure comes back in `refresh_error`. */
+  refreshDynamicFolder(mailboxId: string, folderId: string): Promise<FolderInfo>;
+  /** Refreshes the stale dynamic folders (dependencies first) and returns every folder. */
+  syncDynamicFolders(mailboxId: string): Promise<FolderInfo[]>;
+  /** Number of messages matching `query` (live count of the query dialog). */
+  previewQueryCount(mailboxId: string, query: string): Promise<QueryCount>;
+  /** Writes the selected messages as an .mbox file or a zip of .eml files at `path` (picked through `pickExportPath`). */
+  exportMessagesToFile(mailboxId: string, selection: ExportSelection, format: ExportFormat, path: string): Promise<ExportResult>;
+  /**
+   * Native "Save as" dialog for an export, opened on the Rust side (`pick_export_path`): proposes
+   * `defaultName` with the extension of `format`; null if cancelled. Only a path it returned is
+   * accepted by `exportMessagesToFile`, once.
+   */
+  pickExportPath(defaultName: string, format: ExportFormat): Promise<string | null>;
+  /** Shows in Finder / Explorer a file written by `exportMessagesToFile` during this session. */
+  revealExportedFile(path: string): Promise<void>;
 }
 
 export function isTauri(): boolean {

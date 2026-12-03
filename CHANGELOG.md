@@ -1,5 +1,106 @@
 # Changelog
 
+## 0.7.0 (2026-12-03)
+
+### New
+
+- **Dynamic folders**: a folder now has a kind, static (the folders of earlier versions, filled by
+  hand) or dynamic (a saved search). A dynamic folder stores its query, and its messages are the
+  results of that query at its last refresh, saved in the annotations file like the messages of a
+  static folder, so `folder:` searches, the sidebar counts, the MCP server and the command line
+  work on it unchanged. Create one with the **+** button of the **Folders** section of the sidebar,
+  which opens the **New folder** dialog with a **Static** or **Dynamic** kind switch, or with
+  **Save search as dynamic folder…** in the **Save to folder** menu of a search. **Edit query…**
+  in the context menu of the folder opens the query with a live count of the matching messages.
+  The sidebar shows dynamic folders with their own icon, their count and a refresh button, and a
+  warning icon whose tooltip gives the reason when the last refresh failed or the folder is stale.
+- **Refresh without a timer**: the app records with each dynamic folder the generation of the
+  index, the tags and folders that its query names and the time of its last refresh. When you
+  select a mailbox, after a reindex and after a change of tags or folders, it refreshes only the
+  dynamic folders that are stale: a reindex, a change of the messages of a tag or folder that the
+  query names, or a `tag:` or `folder:` term that now names another tag or folder. Other changes,
+  such as a message tagged with a tag that the query does not name, leave the folder alone, and a
+  folder's own refresh does not make it stale again. One refresh writes the annotations file once,
+  whatever the number of folders it refreshes. The refresh button and **Refresh** in the context
+  menu always run the query again. Dynamic folders that name other dynamic folders refresh after
+  them.
+- **Export from the app**: a right-click on a folder, static or dynamic, offers **Export as
+  .mbox…** and **Export as a zip of .eml…**, and the context menu of the message list offers
+  **Export selected messages** with the same two formats. The system save dialog (opened in the
+  Downloads folder) picks the file, the app shows a busy state while it writes, and a confirmation
+  gives the number of messages and the path, with a **Show in folder** button that reveals the file
+  in the Finder or the Explorer. The export uses the engine of `export_messages`: 10,000 messages and 2 GiB at
+  most, in file order, and an atomic write. It never writes over the file of a mailbox that the
+  app opened, inside a folder of messages opened as a mailbox or inside the app data folder, and
+  the refusal names the mailbox concerned. A mailbox opened from several `.eml` files picked at
+  once protects only those files, not every folder below their common parent. The mailbox, its
+  tags and its folders are not changed.
+- **MCP server**: `export_messages` accepts a `folder_id` (a folder id or name) as a third
+  selector (exactly one of `ids`, `query` and `folder_id`); an unknown or empty folder is
+  `not_found`. `list_tags_and_folders` and the `mbox://<id>/folders` resource give the `kind`
+  (`static` or `dynamic`) and the `query` of each folder, and for a dynamic folder its
+  `refreshed_at`, `stale` and `refresh_error`.
+- **Command line**: `--export` accepts `--folder <name or id>` in addition to `--query` and
+  `--ids` (an unknown or empty folder exits with code 1), and `--tags-and-folders` prints
+  `dynamic` in the `KIND` column for a dynamic folder.
+
+### Changes
+
+- **Dynamic folders refuse manual changes**: dropping messages on a dynamic folder and the MCP
+  tools `add_to_folder` and `remove_from_folder` (`invalid_argument`) are refused for a dynamic
+  folder with a hint to edit the query. **Add to folder** and **Save to folder** show dynamic
+  folders greyed out with the same hint, and **Remove from “Name”** is not offered inside a dynamic
+  folder. The query dialog shows a query that names its own folder as refused before you save it. The MCP
+  tool `create_folder` still creates static folders. Renaming and deleting work as for a
+  static folder.
+- **New error codes**: `dynamic_folder_query_empty`, `dynamic_folder_query_too_long`,
+  `dynamic_folder_self_reference`, `dynamic_folder_cycle`, `dynamic_folder_not_editable`,
+  `folder_not_dynamic`, `name_reserved`, `export_empty`, `export_too_many`, `export_too_large`,
+  `export_destination_refused` and `export_destination_mailbox`, translated in English and French.
+- **Names shaped like ids are refused**: a tag or folder name such as `f_3a9c01` (`t_` or `f_`
+  followed by hexadecimal digits) is refused with `name_reserved`, so `--folder` and `folder_id`
+  never mistake a name for an id. Names are compared in Unicode NFC, so a name typed with a
+  decomposed accent finds its folder.
+
+### Fixes
+
+- **`--export` never replaces the mail of a mailbox**: since 0.6.0, `--export` with
+  `--overwrite` could replace the file of a registered mailbox, and it could write into a folder of
+  messages opened as a mailbox. It now refuses both, whatever `--overwrite` says, with exit code 1,
+  like the app and `export_messages`.
+- **Exports below a selection of `.eml` files**: a mailbox opened from several `.eml` files is
+  rooted at their common folder, which could be your home folder. Since 0.6.0, `export_messages`
+  refused every export folder below it. The app, the MCP server and the command line now protect
+  only the files of the selection.
+
+### Good to know
+
+- **Rules of a dynamic query**: the query cannot be empty, longer than 2,000 characters or name
+  its own folder (by name or id),
+  two dynamic folders cannot depend on each other (a query or a rename that would close a loop is
+  refused), and a dynamic folder holds 500,000 messages at most, like **Save to folder**. A failed
+  refresh keeps the messages of the last successful one and shows the error on the folder.
+- **What makes a dynamic folder stale**: a reindex of the mailbox, a change of the messages of a
+  tag or folder that its query names, or a tag or folder created, renamed or deleted so that a
+  term of the query names another one. A query without `tag:` and `folder:` depends only on the
+  index. Creating, editing and refreshing a dynamic folder need a ready mailbox.
+- **Dates move only at a refresh**: a query with `newer_than:` or `older_than:` is evaluated at
+  each refresh, and the clock alone does not start one. Use the refresh button.
+- **Older annotation files load unchanged**: a folder without a kind is a static folder. A file
+  without dynamic folders keeps format version 1. A kind written by a later version, or a damaged
+  refresh record, no longer sets the whole file aside: the folder is shown as static, or as stale.
+- **Format version 2 with dynamic folders**: while a mailbox has a dynamic folder, its annotations
+  file is written with format version 2, which 0.6.x does not read, so that 0.6.x can never turn
+  dynamic folders into frozen static folders. A 0.6.x MCP server, such as a Claude Desktop
+  extension exported by 0.6.x, reports the tags and folders of that mailbox as unavailable and
+  changes nothing: export the Claude Desktop extension again after updating. The 0.6.x app sets
+  such a file aside as `<mailbox id>.json.bak-<date>`. After going back to 0.6.x and updating
+  again, quit the app and rename that file back to `<mailbox id>.json`.
+- **The MCP server and the command line read dynamic folders as stored**: they use the messages of
+  the last refresh made by the app and never run the query of a folder themselves. An export of a
+  dynamic folder that is stale or whose last refresh failed carries a warning with the date of its
+  last refresh (on stderr for the command line).
+
 ## 0.6.0 (2026-12-02)
 
 ### New

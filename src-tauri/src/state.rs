@@ -25,10 +25,15 @@ use base64::Engine as _;
 use serde::{Deserialize, Serialize};
 
 use crate::annotations::{
-    ANNOTATIONS_DIR, AnnotationStore, AnnotationsView, FOLDER_ADD_CAP, REMOVED_ANNOTATIONS_DIR,
+    ANNOTATIONS_DIR, AnnotationStore, AnnotationsView, FOLDER_ADD_CAP, FolderInfo,
+    REMOVED_ANNOTATIONS_DIR, RefreshScope,
 };
 use crate::commands::{InlineImage, MessageDetail};
 use crate::error::{AppError, Result};
+use crate::export::{
+    DestinationConflict, ExportError, ExportFormat, ExportItem, ExportOutcome, MAX_EXPORT_BYTES,
+    MAX_EXPORT_MESSAGES, ProtectedSource,
+};
 use crate::import::{DataSignature, MailboxKind, SourceSignature};
 use crate::index::indexer::{IndexingPhase, IndexingProgress, index_mailbox, read_meta};
 use crate::index::schema::INDEX_FORMAT_VERSION;
@@ -516,6 +521,16 @@ pub struct AppState {
     settings: Arc<Mutex<Settings>>,
     /// Background checks of folder sources (see [`AppState::schedule_source_check`]).
     source_checks: Arc<Mutex<HashMap<String, SourceCheck>>>,
+    /// Export destinations: chosen in the native "Save as" dialog (accepted once by
+    /// `export_messages_to_file`), and written (may be revealed) during this session.
+    export_paths: Arc<Mutex<ExportPaths>>,
+}
+
+/// See [`AppState::remember_export_destination`].
+#[derive(Debug, Default)]
+struct ExportPaths {
+    picked: HashSet<PathBuf>,
+    written: HashSet<PathBuf>,
 }
 
 /// Last background check of a folder source.
@@ -541,6 +556,7 @@ impl AppState {
             promotions: Arc::new(IndexPromotions::default()),
             settings: Arc::new(Mutex::new(Settings::default())),
             source_checks: Arc::new(Mutex::new(HashMap::new())),
+            export_paths: Arc::new(Mutex::new(ExportPaths::default())),
         }
     }
 
@@ -2021,8 +2037,14 @@ impl AppState {
     ) -> Result<AnnotationsView> {
         self.with_annotations(mailbox_id, |slot, index| {
             let index = self.ready_index(mailbox_id, index)?;
-            if slot.store.data().folders.iter().all(|f| f.id != folder_id) {
-                return Err(crate::annotations::folder_not_found(folder_id));
+            match slot.store.data().folders.iter().find(|f| f.id == folder_id) {
+                None => return Err(crate::annotations::folder_not_found(folder_id)),
+                Some(folder) if !folder.is_static() => {
+                    return Err(crate::annotations::dynamic_folder_not_editable(
+                        &folder.name,
+                    ));
+                }
+                Some(_) => {}
             }
             let mut parsed = crate::query::parse(query);
             slot.store.resolve_query(&mut parsed.root);
@@ -2040,6 +2062,284 @@ impl AppState {
             resolve_new_keys(slot, &index, &added)?;
             Ok(slot.store.view(mailbox_id))
         })
+    }
+
+    // --------------------------------------------------- dynamic folders (v0.7)
+
+    /// Creates a dynamic folder (saved search) and refreshes it once. More than
+    /// [`FOLDER_ADD_CAP`] results: `folder_cap`, nothing is created. Ready mailbox required.
+    pub fn create_dynamic_folder(
+        &self,
+        mailbox_id: &str,
+        name: &str,
+        query: &str,
+    ) -> Result<FolderInfo> {
+        self.create_dynamic_folder_capped(mailbox_id, name, query, FOLDER_ADD_CAP)
+    }
+
+    fn create_dynamic_folder_capped(
+        &self,
+        mailbox_id: &str,
+        name: &str,
+        query: &str,
+        cap: usize,
+    ) -> Result<FolderInfo> {
+        self.with_annotations(mailbox_id, |slot, index| {
+            let index = self.ready_index(mailbox_id, index)?;
+            let id = slot.store.transact(|s| {
+                // `tag:` / `folder:` of the query counted with every membership resolved.
+                s.ensure_resolution(&*index)?;
+                let id = s.create_dynamic_folder(name, query, |s, q| {
+                    check_folder_cap(s, &index, q, cap)
+                })?;
+                s.refresh_dynamic_folders(&*index, RefreshScope::Folder(&id), cap)?;
+                Ok(id)
+            })?;
+            folder_info(&slot.store, mailbox_id, &id)
+        })
+    }
+
+    /// Replaces the query of a dynamic folder and refreshes it (`folder_not_dynamic` for a
+    /// static folder; `folder_cap` above [`FOLDER_ADD_CAP`] results, nothing is changed).
+    pub fn set_folder_query(
+        &self,
+        mailbox_id: &str,
+        folder_id: &str,
+        query: &str,
+    ) -> Result<FolderInfo> {
+        self.with_annotations(mailbox_id, |slot, index| {
+            let index = self.ready_index(mailbox_id, index)?;
+            slot.store.transact(|s| {
+                s.ensure_resolution(&*index)?;
+                s.set_folder_query(folder_id, query, |s, q| {
+                    check_folder_cap(s, &index, q, FOLDER_ADD_CAP)
+                })?;
+                s.refresh_dynamic_folders(&*index, RefreshScope::Folder(folder_id), FOLDER_ADD_CAP)
+            })?;
+            folder_info(&slot.store, mailbox_id, folder_id)
+        })
+    }
+
+    /// Runs the query of a dynamic folder again (after the stale folders it depends on). A
+    /// failed query is returned in `refresh_error`, not as an error.
+    pub fn refresh_dynamic_folder(&self, mailbox_id: &str, folder_id: &str) -> Result<FolderInfo> {
+        self.with_annotations(mailbox_id, |slot, index| {
+            let index = self.ready_index(mailbox_id, index)?;
+            slot.store.dynamic_folder(folder_id)?;
+            slot.store.refresh_dynamic_folders(
+                &*index,
+                RefreshScope::Folder(folder_id),
+                FOLDER_ADD_CAP,
+            )?;
+            folder_info(&slot.store, mailbox_id, folder_id)
+        })
+    }
+
+    /// Refreshes the stale dynamic folders (none stale: no lock, no write) and returns every
+    /// folder, sorted like [`AnnotationsView::folders`]. A mailbox that is not ready gets its
+    /// folders without any refresh.
+    pub fn sync_dynamic_folders(&self, mailbox_id: &str) -> Result<Vec<FolderInfo>> {
+        self.with_annotations(mailbox_id, |slot, index| {
+            if let Some(index) = index
+                && slot.store.has_stale_dynamic_folders()
+            {
+                slot.store
+                    .refresh_dynamic_folders(&*index, RefreshScope::Stale, FOLDER_ADD_CAP)?;
+            }
+            Ok(slot.store.view(mailbox_id).folders)
+        })
+    }
+
+    /// Number of messages matching `query` (live count of the query dialog), `tag:` and
+    /// `folder:` resolved like [`AppState::search`], with the warnings of the search.
+    pub fn preview_query_count(&self, mailbox_id: &str, query: &str) -> Result<QueryCount> {
+        let index = self.get_index(mailbox_id)?;
+        let mut parsed = crate::query::parse(query);
+        let annotation_warnings =
+            self.resolve_annotation_nodes(mailbox_id, &index, &mut parsed.root)?;
+        let opts = SearchOptions {
+            offset: 0,
+            limit: 0,
+            sort: SortOrder::default(),
+            with_snippets: false,
+        };
+        let mut response = index.search(&parsed, &opts)?;
+        for warning in annotation_warnings {
+            crate::query::push_warning(&mut response.warnings, warning);
+        }
+        Ok(QueryCount {
+            total: response.total,
+            warnings: response.warnings,
+        })
+    }
+
+    // ------------------------------------------------------------- export (v0.7)
+
+    /// Remembers a destination chosen in the native "Save as" dialog: accepted once by
+    /// [`AppState::take_export_destination`].
+    pub fn remember_export_destination(&self, path: &Path) {
+        self.lock_export_paths().picked.insert(path.to_path_buf());
+    }
+
+    /// `true` (and forgotten) if `path` was chosen in the "Save as" dialog of this session.
+    pub fn take_export_destination(&self, path: &Path) -> bool {
+        self.lock_export_paths().picked.remove(path)
+    }
+
+    /// `true` if `path` was written by [`AppState::export_to_file`] during this session.
+    pub fn was_exported(&self, path: &Path) -> bool {
+        self.lock_export_paths().written.contains(path)
+    }
+
+    fn lock_export_paths(&self) -> MutexGuard<'_, ExportPaths> {
+        self.export_paths
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Writes the messages of `selection` to `dest` as one `.mbox` file or a zip of `.eml`
+    /// files (`crate::export`, atomic, replacing an existing file), then marks it as
+    /// downloaded. Errors: `export_empty`, `export_too_many`, `export_too_large`,
+    /// `export_destination_refused` (see `docs/contracts.md`, "Export to a file").
+    pub fn export_to_file(
+        &self,
+        mailbox_id: &str,
+        selection: &ExportSelection,
+        format: ExportFormat,
+        dest: &Path,
+    ) -> Result<ExportOutcome> {
+        self.export_to_file_bounded(mailbox_id, selection, format, dest, MAX_EXPORT_BYTES)
+    }
+
+    fn export_to_file_bounded(
+        &self,
+        mailbox_id: &str,
+        selection: &ExportSelection,
+        format: ExportFormat,
+        dest: &Path,
+        max_bytes: u64,
+    ) -> Result<ExportOutcome> {
+        let ids = self.export_ids(mailbox_id, selection)?;
+        self.check_export_destination(dest)?;
+        let index = self.get_index(mailbox_id)?;
+        let items = ids.iter().map(|&id| -> Result<ExportItem> {
+            let raw = self.raw_bytes(mailbox_id, id)?;
+            let (subject, date) = match format {
+                ExportFormat::EmlZip => index
+                    .summary(id)?
+                    .map(|s| (s.subject, s.date))
+                    .unwrap_or_default(),
+                ExportFormat::Mbox => (String::new(), None),
+            };
+            Ok(ExportItem {
+                id,
+                subject,
+                date,
+                raw,
+            })
+        });
+        let outcome = crate::export::write_export_bounded(format, items, dest, true, max_bytes)
+            .map_err(|e| match e {
+                ExportError::TooManyMessages { max } => export_too_many(max),
+                ExportError::TooLarge { .. } => AppError::coded(ErrorCode::ExportTooLarge, []),
+                ExportError::Exists(_) => AppError::coded(ErrorCode::ExportDestinationRefused, []),
+                ExportError::App(e) => e,
+            })?;
+        if let Err(e) = mark_downloaded_best_effort(&outcome.path) {
+            log::warn!("{} not marked as downloaded: {e}", outcome.path.display());
+        }
+        self.lock_export_paths()
+            .written
+            .insert(outcome.path.clone());
+        log::info!(
+            "exported {} messages of {mailbox_id} ({} bytes)",
+            outcome.messages,
+            outcome.bytes
+        );
+        Ok(outcome)
+    }
+
+    /// Ids of the messages of `selection` that exist, ascending, without duplicates.
+    fn export_ids(&self, mailbox_id: &str, selection: &ExportSelection) -> Result<Vec<u64>> {
+        let index = self.get_index(mailbox_id)?;
+        let mut ids = match selection.resolve()? {
+            SelectionRef::Ids(ids) => {
+                let mut ids = ids.to_vec();
+                ids.sort_unstable();
+                ids.dedup();
+                if ids.len() > MAX_EXPORT_MESSAGES {
+                    return Err(export_too_many(MAX_EXPORT_MESSAGES));
+                }
+                index
+                    .keys_for_ids(&ids)?
+                    .into_iter()
+                    .map(|(id, _)| id)
+                    .collect()
+            }
+            SelectionRef::Folder(folder_id) => self.with_annotations(mailbox_id, |slot, _| {
+                if slot.store.data().folders.iter().all(|f| f.id != folder_id) {
+                    return Err(crate::annotations::folder_not_found(folder_id));
+                }
+                Ok(slot.store.ids_in_folder(folder_id))
+            })?,
+            SelectionRef::Query(query) => {
+                let mut parsed = crate::query::parse(query);
+                self.resolve_annotation_nodes(mailbox_id, &index, &mut parsed.root)?;
+                match index.keys_matching(&parsed, MAX_EXPORT_MESSAGES)? {
+                    MatchingKeys::TooMany(_) => return Err(export_too_many(MAX_EXPORT_MESSAGES)),
+                    MatchingKeys::Found(pairs) => pairs.into_iter().map(|(id, _)| id).collect(),
+                }
+            }
+        };
+        ids.sort_unstable();
+        ids.dedup();
+        if ids.is_empty() {
+            return Err(AppError::coded(ErrorCode::ExportEmpty, []));
+        }
+        if ids.len() > MAX_EXPORT_MESSAGES {
+            return Err(export_too_many(MAX_EXPORT_MESSAGES));
+        }
+        Ok(ids)
+    }
+
+    /// `export_destination_refused` unless `dest` is an absolute path to a file (not a folder)
+    /// of an existing folder outside the app data folder; `export_destination_mailbox` (with the
+    /// mailbox name) for the mail of a registered mailbox
+    /// ([`crate::export::destination_conflict`]).
+    fn check_export_destination(&self, dest: &Path) -> Result<()> {
+        let refused = || AppError::coded(ErrorCode::ExportDestinationRefused, []);
+        if !dest.is_absolute() || dest.file_name().is_none() || dest.is_dir() {
+            return Err(refused());
+        }
+        let parent = dest.parent().ok_or_else(refused)?;
+        let folder = canonical_path(parent).map_err(|_| refused())?;
+        if !folder.is_dir() {
+            return Err(refused());
+        }
+        let data_dir = canonical_path(&self.data_dir).unwrap_or_else(|_| self.data_dir.clone());
+        if folder.starts_with(&data_dir) {
+            return Err(refused());
+        }
+        let sources: Vec<ProtectedSource> = self
+            .lock_map()
+            .values()
+            .map(|entry| ProtectedSource {
+                name: entry.info.name.clone(),
+                path: PathBuf::from(&entry.info.path),
+                is_folder: entry.info.kind == MailboxKind::Folder,
+                members: entry.info.source.members.to_vec(),
+            })
+            .collect();
+        match crate::export::destination_conflict(dest, &sources) {
+            None => Ok(()),
+            Some((
+                DestinationConflict::SourceFile | DestinationConflict::InsideSourceFolder,
+                source,
+            )) => Err(AppError::coded(
+                ErrorCode::ExportDestinationMailbox,
+                [("name", source.name.clone())],
+            )),
+        }
     }
 
     /// Runs `f` on the annotations of the mailbox (loaded if needed), resolved for the current
@@ -2151,6 +2451,7 @@ impl AppState {
         slot: &mut AnnotationSlot,
         index: &Arc<MailboxIndex>,
     ) -> Result<()> {
+        slot.store.set_index_generation(Some(index.generation()));
         let current = slot
             .resolved_for
             .as_ref()
@@ -2795,6 +3096,86 @@ impl AppState {
 }
 
 // ------------------------------------------------------------------ helpers
+
+/// Answer of `preview_query_count` (TS `QueryCount`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct QueryCount {
+    pub total: u64,
+    pub warnings: Vec<crate::query::Warning>,
+}
+
+/// Messages exported by `export_messages_to_file` (TS `ExportSelection`): exactly one of the
+/// three fields.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ExportSelection {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ids: Option<Vec<u64>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub folder_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub query: Option<String>,
+}
+
+/// The one selector of an [`ExportSelection`].
+enum SelectionRef<'a> {
+    Ids(&'a [u64]),
+    Folder(&'a str),
+    Query(&'a str),
+}
+
+impl ExportSelection {
+    fn resolve(&self) -> Result<SelectionRef<'_>> {
+        match (&self.ids, &self.folder_id, &self.query) {
+            (Some(ids), None, None) => Ok(SelectionRef::Ids(ids)),
+            (None, Some(folder), None) => Ok(SelectionRef::Folder(folder)),
+            (None, None, Some(query)) => Ok(SelectionRef::Query(query)),
+            _ => Err(AppError::Other(
+                "export selection: pass exactly one of ids, folder_id and query".to_string(),
+            )),
+        }
+    }
+}
+
+fn export_too_many(max: usize) -> AppError {
+    AppError::coded(ErrorCode::ExportTooMany, [("max", max.to_string())])
+}
+
+/// `folder_cap` if `query` (its `tag:` / `folder:` terms resolved with `store`) matches more
+/// than `cap` messages of `index`.
+fn check_folder_cap(
+    store: &AnnotationStore,
+    index: &MailboxIndex,
+    query: &str,
+    cap: usize,
+) -> Result<()> {
+    let mut parsed = crate::query::parse(query);
+    store.resolve_query(&mut parsed.root);
+    let opts = SearchOptions {
+        offset: 0,
+        limit: 0,
+        sort: SortOrder::default(),
+        with_snippets: false,
+    };
+    let total = index.search(&parsed, &opts)?.total;
+    if total > cap as u64 {
+        return Err(AppError::coded(
+            ErrorCode::FolderCap,
+            [("count", total.to_string()), ("max", cap.to_string())],
+        ));
+    }
+    Ok(())
+}
+
+/// The folder `folder_id` as the view shows it.
+fn folder_info(store: &AnnotationStore, mailbox_id: &str, folder_id: &str) -> Result<FolderInfo> {
+    store
+        .view(mailbox_id)
+        .folders
+        .into_iter()
+        .find(|f| f.id == folder_id)
+        .ok_or_else(|| crate::annotations::folder_not_found(folder_id))
+}
 
 fn lock_slot(slot: &Mutex<AnnotationSlot>) -> MutexGuard<'_, AnnotationSlot> {
     slot.lock().unwrap_or_else(PoisonError::into_inner)
@@ -4767,6 +5148,322 @@ mod tests {
                 .set_message_tags(id, &[2], &["t_nope".into()], &[])
                 .is_err()
         );
+    }
+
+    #[test]
+    fn dynamic_folders_follow_their_query_and_refresh_when_stale() {
+        let env = env();
+        let path = copy_fixture(&env, "gmail-takeout-sample.mbox");
+        let (ready, _) = open_ready(&env, &path);
+        let id = ready.id.as_str();
+        let news_query = "from:newsletter@techweekly.example";
+        // Above the cap: nothing is created.
+        let err = env
+            .state
+            .create_dynamic_folder_capped(id, "News", news_query, 4)
+            .expect_err("cap");
+        assert_eq!(err.code(), Some(ErrorCode::FolderCap));
+        assert!(
+            env.state
+                .get_annotations(id)
+                .expect("view")
+                .folders
+                .is_empty()
+        );
+
+        let news = env
+            .state
+            .create_dynamic_folder(id, "News", news_query)
+            .expect("dynamic");
+        assert_eq!(news.kind, crate::annotations::FolderKind::Dynamic);
+        assert_eq!(news.count, 5);
+        assert_eq!(news.query.as_deref(), Some(news_query));
+        assert!(!news.stale && news.refreshed_at.is_some());
+        let resp = env
+            .state
+            .search(id, "folder:News", 0, 50, None)
+            .expect("search");
+        assert_eq!(result_ids(&resp), vec![12, 13, 14, 15, 16]);
+
+        // Hand edits are refused with a code.
+        for err in [
+            env.state
+                .add_to_folder(id, &news.id, &[0])
+                .expect_err("add"),
+            env.state
+                .remove_from_folder(id, &news.id, &[12])
+                .expect_err("remove"),
+            env.state
+                .add_search_to_folder(id, &news.id, "")
+                .expect_err("add search"),
+        ] {
+            assert_eq!(err.code(), Some(ErrorCode::DynamicFolderNotEditable));
+        }
+
+        // A dynamic folder over a tag and another dynamic folder.
+        let view = env.state.create_tag(id, "Keep", 0).expect("tag");
+        let keep = tag_id(&view, "Keep");
+        let kept = env
+            .state
+            .create_dynamic_folder(id, "Kept news", "tag:Keep folder:News")
+            .expect("kept");
+        assert_eq!(kept.count, 0);
+        env.state
+            .set_message_tags(id, &[0, 13], std::slice::from_ref(&keep), &[])
+            .expect("tag");
+        let folders = env.state.get_annotations(id).expect("view").folders;
+        assert!(folders.iter().any(|f| f.id == kept.id && f.stale));
+        assert!(folders.iter().any(|f| f.id == news.id && !f.stale));
+        let synced = env.state.sync_dynamic_folders(id).expect("sync");
+        let kept_now = synced.iter().find(|f| f.id == kept.id).expect("kept");
+        assert_eq!((kept_now.count, kept_now.stale), (1, false));
+        assert_eq!(synced.len(), 2);
+        // Nothing stale: the file is not rewritten.
+        let file = env.state.annotations_path(id);
+        let before = std::fs::read(&file).expect("read");
+        env.state.sync_dynamic_folders(id).expect("sync");
+        assert_eq!(std::fs::read(&file).expect("read"), before);
+
+        // A new query; a static folder has none to edit.
+        let edited = env
+            .state
+            .set_folder_query(id, &news.id, "from:newsletter@techweekly.example tag:Keep")
+            .expect("edit");
+        assert_eq!(edited.count, 1);
+        let synced = env.state.sync_dynamic_folders(id).expect("sync");
+        assert!(synced.iter().all(|f| !f.stale));
+        let view = env.state.create_folder(id, "Plain", None).expect("plain");
+        let plain = folder_id(&view, "Plain");
+        assert_eq!(
+            env.state
+                .set_folder_query(id, &plain, "x")
+                .expect_err("static")
+                .code(),
+            Some(ErrorCode::FolderNotDynamic)
+        );
+        assert_eq!(
+            env.state
+                .refresh_dynamic_folder(id, &plain)
+                .expect_err("static")
+                .code(),
+            Some(ErrorCode::FolderNotDynamic)
+        );
+        let refreshed = env
+            .state
+            .refresh_dynamic_folder(id, &news.id)
+            .expect("refresh");
+        assert_eq!(refreshed.count, 1);
+
+        // A reindex gives a new index generation: every dynamic folder is stale until synced.
+        reindex_ready(&env, id);
+        let folders = env.state.get_annotations(id).expect("view").folders;
+        assert!(
+            folders
+                .iter()
+                .filter(|f| f.kind == crate::annotations::FolderKind::Dynamic)
+                .all(|f| f.stale)
+        );
+        let synced = env.state.sync_dynamic_folders(id).expect("sync");
+        assert!(synced.iter().all(|f| !f.stale));
+        assert_eq!(
+            synced.iter().find(|f| f.id == kept.id).map(|f| f.count),
+            Some(1)
+        );
+    }
+
+    #[test]
+    fn query_counts_resolve_annotations_and_report_warnings() {
+        let env = env();
+        let path = copy_fixture(&env, "gmail-takeout-sample.mbox");
+        let (ready, _) = open_ready(&env, &path);
+        let id = ready.id.as_str();
+        let count = env
+            .state
+            .preview_query_count(id, "from:newsletter@techweekly.example")
+            .expect("count");
+        assert_eq!(count.total, 5);
+        assert!(count.warnings.is_empty());
+        let unknown = env
+            .state
+            .preview_query_count(id, "tag:Nope")
+            .expect("count");
+        assert_eq!(unknown.total, 0);
+        assert_eq!(unknown.warnings[0].code, "unknown_tag");
+        let json = serde_json::to_value(&unknown).expect("json");
+        assert!(json["total"].is_u64() && json["warnings"].is_array());
+    }
+
+    #[test]
+    fn exports_write_a_file_outside_the_mail() {
+        let env = env();
+        let path = copy_fixture(&env, "gmail-takeout-sample.mbox");
+        let (ready, _) = open_ready(&env, &path);
+        let id = ready.id.as_str();
+        let out = env.work.join("out");
+        std::fs::create_dir_all(&out).expect("out");
+        let news = env
+            .state
+            .create_dynamic_folder(id, "News", "from:newsletter@techweekly.example")
+            .expect("dynamic");
+        let folder = ExportSelection {
+            folder_id: Some(news.id.clone()),
+            ..ExportSelection::default()
+        };
+        let dest = out.join("news.mbox");
+        let outcome = env
+            .state
+            .export_to_file(id, &folder, ExportFormat::Mbox, &dest)
+            .expect("export");
+        assert_eq!((outcome.path.clone(), outcome.messages), (dest.clone(), 5));
+        let bytes = std::fs::read(&dest).expect("read");
+        assert_eq!(bytes.len() as u64, outcome.bytes);
+        assert_eq!(crate::mbox::split_mbox_bytes(&bytes).len(), 5);
+        assert!(env.state.was_exported(&dest));
+        // Replaced on a second export (the dialog asked).
+        let ids = ExportSelection {
+            ids: Some(vec![16, 12, 12, 999_999]),
+            ..ExportSelection::default()
+        };
+        let outcome = env
+            .state
+            .export_to_file(id, &ids, ExportFormat::EmlZip, &dest)
+            .expect("zip");
+        assert_eq!(outcome.messages, 2);
+        assert_eq!(&std::fs::read(&dest).expect("zip")[..2], b"PK");
+        // Selections without messages, or too many.
+        let none = ExportSelection {
+            query: Some("from:nobody@nowhere.example".into()),
+            ..ExportSelection::default()
+        };
+        let code = |sel: &ExportSelection, dest: &Path| {
+            env.state
+                .export_to_file(id, sel, ExportFormat::Mbox, dest)
+                .expect_err("refused")
+                .code()
+        };
+        assert_eq!(
+            code(&none, &out.join("x.mbox")),
+            Some(ErrorCode::ExportEmpty)
+        );
+        let many = ExportSelection {
+            ids: Some((0..10_001).collect()),
+            ..ExportSelection::default()
+        };
+        assert_eq!(
+            code(&many, &out.join("x.mbox")),
+            Some(ErrorCode::ExportTooMany)
+        );
+        let two = ExportSelection {
+            folder_id: Some(news.id.clone()),
+            query: Some(String::new()),
+            ..ExportSelection::default()
+        };
+        assert!(
+            env.state
+                .export_to_file(id, &two, ExportFormat::Mbox, &out.join("x.mbox"))
+                .is_err()
+        );
+        // The mail itself: refused with the name of the mailbox.
+        let err = env
+            .state
+            .export_to_file(id, &folder, ExportFormat::Mbox, &path)
+            .expect_err("source");
+        assert_eq!(err.code(), Some(ErrorCode::ExportDestinationMailbox));
+        match &err {
+            AppError::Coded { params, .. } => assert_eq!(params.get("name"), Some(&ready.name)),
+            other => panic!("{other:?}"),
+        }
+        // Refused destinations: the app data, a folder, a relative path.
+        for refused in [
+            env.data.join("annotations").join("x.mbox"),
+            out.clone(),
+            PathBuf::from("relative.mbox"),
+            out.join("missing").join("x.mbox"),
+        ] {
+            if let Some(parent) = refused.parent()
+                && refused.starts_with(&env.data)
+            {
+                std::fs::create_dir_all(parent).expect("dir");
+            }
+            assert_eq!(
+                code(&folder, &refused),
+                Some(ErrorCode::ExportDestinationRefused),
+                "{}",
+                refused.display()
+            );
+        }
+        assert!(!out.join("x.mbox").exists());
+        // Over the byte bound: nothing is left behind.
+        let err = env
+            .state
+            .export_to_file_bounded(id, &folder, ExportFormat::Mbox, &out.join("big.mbox"), 10)
+            .expect_err("too large");
+        assert_eq!(err.code(), Some(ErrorCode::ExportTooLarge));
+        assert_eq!(
+            std::fs::read_dir(&out).expect("out").count(),
+            1,
+            "only news.mbox"
+        );
+        // Destinations picked in the dialog are accepted once.
+        let picked = out.join("picked.mbox");
+        assert!(!env.state.take_export_destination(&picked));
+        env.state.remember_export_destination(&picked);
+        assert!(env.state.take_export_destination(&picked));
+        assert!(!env.state.take_export_destination(&picked));
+        // The JSON shape of the selection (TS `ExportSelection`).
+        let parsed: ExportSelection =
+            serde_json::from_value(serde_json::json!({ "folder_id": "f_x" })).expect("json");
+        assert_eq!(parsed.folder_id.as_deref(), Some("f_x"));
+        assert!(serde_json::from_value::<ExportSelection>(serde_json::json!({ "id": 1 })).is_err());
+    }
+
+    #[test]
+    fn a_selection_protects_its_files_not_their_common_folder() {
+        let env = env();
+        let home = env.work.join("home");
+        let eml = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/eml/simple.eml");
+        let mut files = Vec::new();
+        for folder in ["Downloads", "Desktop", "Documents"] {
+            std::fs::create_dir_all(home.join(folder)).expect("dir");
+        }
+        for (folder, name) in [("Downloads", "a.eml"), ("Desktop", "b.eml")] {
+            let file = home.join(folder).join(name);
+            std::fs::copy(&eml, &file).expect("copy");
+            files.push(file);
+        }
+        let collector = Arc::new(Collector::default());
+        let info = env
+            .state
+            .open_messages(&files, collector.clone())
+            .expect("open");
+        let ready = if info.status == MailboxStatus::Ready {
+            info
+        } else {
+            collector.wait_mailbox(|m| m.id == info.id && m.status != MailboxStatus::Indexing)
+        };
+        assert_eq!(ready.status, MailboxStatus::Ready, "{ready:?}");
+        assert_eq!(ready.kind, MailboxKind::Folder);
+        let all = ExportSelection {
+            query: Some(String::new()),
+            ..ExportSelection::default()
+        };
+        for dest in [
+            home.join("Documents").join("out.mbox"),
+            home.join("Downloads").join("out.mbox"),
+        ] {
+            let outcome = env
+                .state
+                .export_to_file(&ready.id, &all, ExportFormat::Mbox, &dest)
+                .expect("export below the common folder of a selection");
+            assert_eq!(outcome.messages, 2);
+        }
+        let before = std::fs::read(&files[0]).expect("member");
+        let err = env
+            .state
+            .export_to_file(&ready.id, &all, ExportFormat::Mbox, &files[0])
+            .expect_err("member");
+        assert_eq!(err.code(), Some(ErrorCode::ExportDestinationMailbox));
+        assert_eq!(std::fs::read(&files[0]).expect("member"), before);
     }
 
     #[test]

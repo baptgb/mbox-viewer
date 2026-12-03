@@ -3,7 +3,7 @@ title: Tag messages
 description: Tag messages in Mbox Viewer with a name and one of 16 colors, then find them with tag:"Name". The mbox file is never modified.
 section: sort-and-classify
 order: 1
-updated: 2026-12-02
+updated: 2026-12-03
 related:
   - sort-and-classify/virtual-folders
   - sort-and-classify/multiple-selection
@@ -56,8 +56,8 @@ faq:
       confirm, and the confirmation dialog tells you how many messages carry it.
   - q: Can I export my tags?
     a: >-
-      No. The app has no export for tags. They live in `annotations/<mailbox id>.json` inside the
-      app data folder, and you can back up that folder.
+      No. The app has no export for tags, and an export of messages does not include them. They live
+      in `annotations/<mailbox id>.json` inside the app data folder, and you can back up that folder.
   - q: Can an AI agent add tags?
     a: >-
       Yes, if you allow it. In **Settings**, the **MCP server (AI agents)** section has an option

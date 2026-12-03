@@ -4,6 +4,9 @@ import { create } from "zustand";
 import {
   getApi,
   type AnnotationsView,
+  type ExportFormat,
+  type ExportResult,
+  type ExportSelection,
   type FolderInfo,
   type IndexingProgress,
   type AppError,
@@ -12,12 +15,13 @@ import {
   type McpSettings,
   type MessageDetail,
   type MessageSummary,
+  type QueryCount,
   type Settings,
   type SortOrder,
   type TagInfo,
   type Warning,
 } from "./api";
-import { getLang, localeFor, resolveLanguage, setLang, t, type Lang } from "./i18n";
+import { getLang, localeFor, resolveLanguage, setLang, t, tn, type Lang } from "./i18n";
 import {
   cleanAddress,
   mailtoAddress,
@@ -28,6 +32,7 @@ import {
   type AnnotationKind,
 } from "./lib/annotations";
 import { errorMessage, toAppError } from "./lib/errors";
+import { exportFileName } from "./lib/exportFiles";
 import { removeFacet as removeFacetFromQuery, toggleFacet as toggleFacetInQuery, type Facet } from "./lib/facets";
 import { hasExplicitScheme, httpUrl } from "./lib/linkify";
 import { needsAutoRebuild } from "./lib/mailbox";
@@ -47,11 +52,18 @@ const KEY_RECENT = "mbox-viewer.recent";
 
 export type ToastKind = "info" | "success" | "error";
 
+export interface ToastAction {
+  label: string;
+  run(): void;
+}
+
 export interface Toast {
   id: number;
   kind: ToastKind;
   title: string | null;
   message: string;
+  /** Button shown in the toast (e.g. "Show in folder" after an export). */
+  action?: ToastAction;
 }
 
 /** Change to the MCP policy; the token is owned by the backend and never sent from here. */
@@ -94,8 +106,13 @@ function loadPrefs(): Prefs {
 export type DialogRequest =
   /** Create a tag, then apply it to `ids` (may be empty). */
   | { kind: "new-tag"; ids: number[] }
-  /** Create a folder, then add `ids` to it, or all the results of `query` when `fromSearch`. */
-  | { kind: "new-folder"; ids: number[]; query: string | null; fromSearch: boolean; name: string }
+  /**
+   * Create a folder, then add `ids` to it, or all the results of `query` when `fromSearch`. Without
+   * `ids`, the dialog offers the kind (static or dynamic); `dynamic` is the kind selected at first.
+   */
+  | { kind: "new-folder"; ids: number[]; query: string | null; fromSearch: boolean; name: string; dynamic?: boolean }
+  /** Edit the query of a dynamic folder (live count). */
+  | { kind: "edit-query"; folderId: string }
   | { kind: "confirm-delete"; target: AnnotationKind; id: string };
 
 /** Tag picker (popover) opened on `ids`, at window position (x, y). */
@@ -158,6 +175,12 @@ export interface AppState {
   annotations: AnnotationsView | null;
   dialog: DialogRequest | null;
   tagPicker: TagPickerRequest | null;
+  /** Dynamic folders whose manual refresh is running. */
+  refreshingFolderIds: string[];
+  /** A `sync_dynamic_folders` call is running (a stale folder is about to be refreshed). */
+  foldersSyncing: boolean;
+  /** An export is being written (busy state). */
+  exporting: boolean;
 
   init(): Promise<void>;
   applyProgress(p: IndexingProgress): void;
@@ -217,6 +240,32 @@ export interface AppState {
   addToFolder(folderId: string, ids: readonly number[]): Promise<void>;
   removeFromFolder(folderId: string, ids: readonly number[]): Promise<void>;
   addSearchToFolder(folderId: string, query: string): Promise<void>;
+  /** Creates a dynamic folder (saved search), filled with the results of `query`. */
+  createDynamicFolder(name: string, query: string): Promise<FolderInfo>;
+  /** Replaces the query of a dynamic folder (refreshed at once). */
+  setFolderQuery(folderId: string, query: string): Promise<FolderInfo>;
+  /**
+   * Manual refresh of a dynamic folder: "folder refreshed" toast, or the refresh failure (returned
+   * in `refresh_error`) as an error toast. Rejects with an AppError when the command fails.
+   */
+  refreshFolder(folderId: string): Promise<FolderInfo>;
+  /**
+   * Refreshes the stale dynamic folders of the active mailbox (`sync_dynamic_folders`), then the
+   * rows and the open message when their messages changed. Requested after every annotation
+   * change, every load of the annotations and every index refresh; requests made while a call runs
+   * are coalesced into one more call. Silent (background).
+   */
+  syncDynamicFolders(): Promise<void>;
+  /** Number of messages matching `query` in the active mailbox (live count of the query dialog). */
+  previewQueryCount(query: string): Promise<QueryCount>;
+  /**
+   * Asks for a destination (save dialog proposing `baseName` with the format's extension), writes
+   * the export, then shows a toast with the count, the path and a "Show in folder" action. Errors
+   * are reported as a toast; null when cancelled or failed.
+   */
+  exportMessages(selection: ExportSelection, format: ExportFormat, baseName: string): Promise<ExportResult | null>;
+  /** Shows an exported file in Finder / Explorer (errors reported). */
+  revealExportedFile(path: string): Promise<void>;
   /** Runs `p` and shows its error, if any, as a toast; undefined on failure. */
   guard<T>(p: Promise<T>): Promise<T | undefined>;
 
@@ -251,7 +300,7 @@ export interface AppState {
   /** Asks the backend for a new MCP token; false (error reported) on failure. */
   regenerateMcpToken(): Promise<boolean>;
   setSettingsOpen(open: boolean): void;
-  pushToast(kind: ToastKind, message: string, title?: string | null): number;
+  pushToast(kind: ToastKind, message: string, title?: string | null, action?: ToastAction): number;
   dismissToast(id: number): void;
   reportError(e: unknown): void;
 }
@@ -263,6 +312,9 @@ let annotationsSeq = 0;
 let settingsSeq = 0;
 /** syncAnnotations in progress (focus and visibilitychange fire together). */
 let syncing: Promise<void> | null = null;
+/** syncDynamicFolders in progress, and whether another call was requested meanwhile. */
+let folderSync: Promise<void> | null = null;
+let folderSyncAgain = false;
 
 const LANGUAGES: readonly Language[] = ["system", "en", "fr"];
 const DEFAULT_SETTINGS: Settings = { language: "system", mcp: DEFAULT_MCP };
@@ -350,6 +402,9 @@ function initialData() {
     annotations: null as AnnotationsView | null,
     dialog: null as DialogRequest | null,
     tagPicker: null as TagPickerRequest | null,
+    refreshingFolderIds: [] as string[],
+    foldersSyncing: false,
+    exporting: false,
   };
 }
 
@@ -422,9 +477,12 @@ export const useStore = create<AppState>()((set, get) => ({
     }
     if (m.id === s.activeMailboxId && m.status === "ready" && prev?.status !== "ready") {
       // new index: annotation keys are resolved again (messages added or removed), and so are
-      // the sidebar counters
+      // the sidebar counters (the load then syncs the dynamic folders)
       void s.loadAnnotations();
       void s.runSearch();
+    } else if (m.id === s.activeMailboxId && m.status === "ready" && prev && prev.indexed_at !== m.indexed_at) {
+      // a ready mailbox reindexed in place: new index generation, the dynamic folders are stale
+      void s.syncDynamicFolders();
     }
   },
 
@@ -731,7 +789,9 @@ export const useStore = create<AppState>()((set, get) => ({
     } catch (e) {
       if (seq !== annotationsSeq) return;
       get().reportError(e);
+      return;
     }
+    void get().syncDynamicFolders();
   },
 
   async syncAnnotations() {
@@ -749,6 +809,8 @@ export const useStore = create<AppState>()((set, get) => ({
         return;
       }
       if (seq !== annotationsSeq || get().activeMailboxId !== mailboxId) return;
+      // an outside change (MCP server) may make dynamic folders stale
+      void get().syncDynamicFolders();
       if (sameView(view, get().annotations)) return;
       set({ annotations: view });
       // assignments changed: the tag dots, the reader chips and a `tag:`/`folder:` view follow
@@ -844,6 +906,91 @@ export const useStore = create<AppState>()((set, get) => ({
       set((s) => patchSummaries(s, (m) => ({ ...m, folder_ids: withIds(m.folder_ids, [folderId], []) })));
     }
     if (queryMentions(get().activeQuery, "folder")) await refreshActiveSearch();
+  },
+
+  async createDynamicFolder(name, query) {
+    const folder = await folderCommand((api, id) => api.createDynamicFolder(id, name, query));
+    // a `folder:` term naming it now resolves
+    if (folder && queryMentions(get().activeQuery, "folder")) await refreshActiveSearch();
+    if (!folder) throw toAppError(t("error.annotationsChanged"));
+    return folder;
+  },
+
+  async setFolderQuery(folderId, query) {
+    const folder = await folderCommand((api, id) => api.setFolderQuery(id, folderId, query));
+    if (!folder) throw toAppError(t("error.annotationsChanged"));
+    await followFolderRefresh();
+    return folder;
+  },
+
+  async refreshFolder(folderId) {
+    set((s) => ({ refreshingFolderIds: [...s.refreshingFolderIds.filter((x) => x !== folderId), folderId] }));
+    try {
+      const folder = await folderCommand((api, id) => api.refreshDynamicFolder(id, folderId));
+      if (!folder) throw toAppError(t("error.annotationsChanged"));
+      // a failed refresh is not an error of the command: it comes back in `refresh_error`
+      if (folder.refresh_error) get().reportError({ kind: "other", ...folder.refresh_error });
+      else get().pushToast("success", tn("toast.folderRefreshed", folder.count, { name: folder.name }));
+      await followFolderRefresh();
+      return folder;
+    } finally {
+      set((s) => ({ refreshingFolderIds: s.refreshingFolderIds.filter((x) => x !== folderId) }));
+    }
+  },
+
+  syncDynamicFolders() {
+    if (folderSync) {
+      folderSyncAgain = true;
+      return folderSync;
+    }
+    const loop = async () => {
+      do {
+        folderSyncAgain = false;
+        await runFolderSync();
+      } while (folderSyncAgain);
+    };
+    set({ foldersSyncing: true });
+    folderSync = loop().finally(() => {
+      folderSync = null;
+      set({ foldersSyncing: false });
+    });
+    return folderSync;
+  },
+
+  async previewQueryCount(query) {
+    const mailboxId = get().activeMailboxId;
+    if (!mailboxId) return { total: 0, warnings: [] };
+    return (await getApi()).previewQueryCount(mailboxId, query);
+  },
+
+  async exportMessages(selection, format, baseName) {
+    const mailboxId = get().activeMailboxId;
+    if (!mailboxId || get().exporting) return null;
+    try {
+      const api = await getApi();
+      const path = await api.pickExportPath(exportFileName(baseName, format), format);
+      if (!path) return null;
+      set({ exporting: true });
+      const r = await api.exportMessagesToFile(mailboxId, selection, format, path);
+      get().pushToast("success", t("toast.exportedPath", { path: r.path }), tn("toast.exported", r.messages), {
+        label: t("toast.reveal"),
+        run: () => void get().revealExportedFile(r.path),
+      });
+      return r;
+    } catch (e) {
+      get().reportError(e);
+      return null;
+    } finally {
+      set({ exporting: false });
+    }
+  },
+
+  async revealExportedFile(path) {
+    try {
+      await (await getApi()).revealExportedFile(path);
+    } catch (e) {
+      get().reportError(e);
+    }
   },
 
   async guard(p) {
@@ -977,9 +1124,9 @@ export const useStore = create<AppState>()((set, get) => ({
     else set({ settingsOpen: false });
   },
 
-  pushToast(kind, message, title = null) {
+  pushToast(kind, message, title = null, action) {
     const id = ++toastSeq;
-    set((s) => ({ toasts: [...s.toasts.slice(-4), { id, kind, title, message }] }));
+    set((s) => ({ toasts: [...s.toasts.slice(-4), { id, kind, title, message, ...(action ? { action } : {}) }] }));
     return id;
   },
 
@@ -1092,7 +1239,74 @@ async function mutateAnnotations(
   if (useStore.getState().activeMailboxId !== mailboxId) return null;
   annotationsSeq++;
   useStore.setState({ annotations: view });
+  // the annotations revision changed: dynamic folders may be stale
+  void useStore.getState().syncDynamicFolders();
   return view;
+}
+
+/**
+ * Runs a dynamic folder command on the active mailbox and puts the returned folder into the loaded
+ * view, then syncs the other dynamic folders (the command changed the annotations revision).
+ * Returns null if the active mailbox changed in the meantime. Rejects with an AppError, after a
+ * sync of the folders (a failed refresh is recorded in `refresh_error`).
+ */
+async function folderCommand(
+  fn: (api: Awaited<ReturnType<typeof getApi>>, mailboxId: string) => Promise<FolderInfo>,
+): Promise<FolderInfo | null> {
+  const store = useStore.getState();
+  const mailboxId = store.activeMailboxId;
+  if (!mailboxId) return null;
+  let folder: FolderInfo;
+  try {
+    folder = await fn(await getApi(), mailboxId);
+  } catch (e) {
+    void store.syncAnnotations();
+    throw toAppError(e);
+  }
+  const cur = useStore.getState().annotations;
+  if (useStore.getState().activeMailboxId !== mailboxId || cur?.mailbox_id !== mailboxId) return null;
+  annotationsSeq++;
+  const others = cur.folders.filter((f) => f.id !== folder.id);
+  useStore.setState({ annotations: { ...cur, folders: [...others, folder] } });
+  await useStore.getState().syncDynamicFolders();
+  return folder;
+}
+
+/** Messages of a folder changed: a `folder:` view and the folder chips of the open message follow. */
+async function followFolderRefresh(): Promise<void> {
+  const s = useStore.getState();
+  await Promise.all([queryMentions(s.activeQuery, "folder") ? refreshActiveSearch() : undefined, refreshOpenMessage()]);
+}
+
+/** Dynamic folders whose messages differ between two folder lists (new refresh or new count). */
+function refreshedFolders(next: readonly FolderInfo[], prev: readonly FolderInfo[]): boolean {
+  const before = new Map(prev.map((f) => [f.id, f] as const));
+  return next.some((f) => {
+    const old = before.get(f.id);
+    return f.kind === "dynamic" && (!old || old.count !== f.count || old.refreshed_at !== f.refreshed_at);
+  });
+}
+
+/** One `sync_dynamic_folders` call for the active mailbox (see `syncDynamicFolders`). */
+async function runFolderSync(): Promise<void> {
+  const s = useStore.getState();
+  const mailboxId = s.activeMailboxId;
+  // not loaded yet: the load syncs them; no index: nothing can be refreshed
+  if (!mailboxId || s.annotations?.mailbox_id !== mailboxId) return;
+  if (s.mailboxes.find((m) => m.id === mailboxId)?.status !== "ready") return;
+  let folders: FolderInfo[];
+  try {
+    folders = await (await getApi()).syncDynamicFolders(mailboxId);
+  } catch {
+    // background refresh: the folder keeps its last messages and the next change retries
+    return;
+  }
+  const cur = useStore.getState().annotations;
+  if (useStore.getState().activeMailboxId !== mailboxId || cur?.mailbox_id !== mailboxId) return;
+  if (JSON.stringify(folders) === JSON.stringify(cur.folders)) return;
+  annotationsSeq++;
+  useStore.setState({ annotations: { ...cur, folders } });
+  if (refreshedFolders(folders, cur.folders)) await followFolderRefresh();
 }
 
 /**
@@ -1192,6 +1406,8 @@ function followDelete(kind: AnnotationKind, name: string) {
 export function resetStore() {
   autoRebuilding.clear();
   syncing = null;
+  folderSync = null;
+  folderSyncAgain = false;
   searchSeq++;
   detailSeq++;
   annotationsSeq++;

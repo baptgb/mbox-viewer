@@ -261,3 +261,98 @@ fn tag_folder_search_and_delete_round_trip() {
     restarted.remove(id).expect("remove");
     assert!(!file.exists());
 }
+
+/// v0.7: a dynamic folder (saved search) is created and refreshed by the app, survives a restart
+/// without being refreshed again, follows a tag change and a reindex lazily, and exports its
+/// messages to a file chosen outside the mail.
+#[test]
+fn dynamic_folders_refresh_lazily_and_export() {
+    let tmp = tempfile::tempdir().expect("tempdir");
+    let data_dir = tmp.path().join("data");
+    let state = AppState::new(data_dir.clone()).with_temp_dir(tmp.path().join("tmp"));
+    let collector = Arc::new(Collector::default());
+    let opened = state
+        .open_mailbox(&fixture("gmail-takeout-sample.mbox"), collector.clone())
+        .expect("open_mailbox");
+    let ready = collector.wait_settled(&opened.id);
+    assert_eq!(ready.status, MailboxStatus::Ready, "{ready:?}");
+    let id = ready.id.as_str();
+
+    let view = state.create_tag(id, "Atlas", 3).expect("create_tag");
+    let atlas = tag_id(&view, "Atlas");
+    state
+        .set_message_tags(id, &[0, 1], std::slice::from_ref(&atlas), &[])
+        .expect("tags");
+    let dynamic = state
+        .create_dynamic_folder(id, "Atlas with files", "tag:Atlas OR has:attachment")
+        .expect("create_dynamic_folder");
+    let first_count = dynamic.count;
+    assert!(first_count >= 2);
+    let file = state.annotations_path(id);
+    let written = std::fs::read(&file).expect("annotations file");
+
+    // Restart: nothing is stale, so the sync writes nothing.
+    drop(state);
+    let restarted = AppState::load(data_dir.clone());
+    let folders = restarted.sync_dynamic_folders(id).expect("sync");
+    assert_eq!(folders.len(), 1);
+    assert!(!folders[0].stale && folders[0].count == first_count);
+    assert_eq!(std::fs::read(&file).expect("annotations file"), written);
+
+    // A tag change: stale until the next sync.
+    restarted
+        .set_message_tags(id, &[0, 1], &[], std::slice::from_ref(&atlas))
+        .expect("untag");
+    assert!(restarted.get_annotations(id).expect("view").folders[0].stale);
+    let synced = restarted.sync_dynamic_folders(id).expect("sync");
+    assert!(!synced[0].stale);
+    let with_files = restarted
+        .preview_query_count(id, "has:attachment")
+        .expect("count");
+    assert_eq!(synced[0].count, with_files.total);
+    let members = restarted
+        .search(id, "folder:\"Atlas with files\"", 0, 200, None)
+        .expect("folder search");
+    assert_eq!(members.total, with_files.total);
+
+    // A reindex: a new index generation, refreshed on the next sync.
+    let reindexed = Arc::new(Collector::default());
+    restarted.reindex(id, reindexed.clone()).expect("reindex");
+    let ready = reindexed.wait_settled(id);
+    assert_eq!(ready.status, MailboxStatus::Ready, "{ready:?}");
+    assert!(restarted.get_annotations(id).expect("view").folders[0].stale);
+    assert!(!restarted.sync_dynamic_folders(id).expect("sync")[0].stale);
+
+    // Export of the folder to a file outside the mail.
+    let out = tmp.path().join("out");
+    std::fs::create_dir_all(&out).expect("out");
+    let selection = mbox_viewer_lib::state::ExportSelection {
+        folder_id: Some(synced[0].id.clone()),
+        ..Default::default()
+    };
+    let outcome = restarted
+        .export_to_file(
+            id,
+            &selection,
+            mbox_viewer_lib::export::ExportFormat::Mbox,
+            &out.join("atlas.mbox"),
+        )
+        .expect("export");
+    assert_eq!(outcome.messages, with_files.total);
+    let bytes = std::fs::read(out.join("atlas.mbox")).expect("export file");
+    assert_eq!(
+        mbox_viewer_lib::mbox::split_mbox_bytes(&bytes).len() as u64,
+        with_files.total
+    );
+    let refused = restarted
+        .export_to_file(
+            id,
+            &selection,
+            mbox_viewer_lib::export::ExportFormat::Mbox,
+            &fixture("gmail-takeout-sample.mbox"),
+        )
+        .expect_err("the mail itself");
+    let refused = serde_json::to_value(&refused).expect("json");
+    assert_eq!(refused["code"], "export_destination_mailbox");
+    assert_eq!(refused["params"]["name"], ready.name.as_str());
+}

@@ -20,13 +20,18 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::SystemTime;
 
-use serde::{Deserialize, Serialize};
+use serde::de::DeserializeOwned;
+use serde::ser::SerializeStruct;
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
+use unicode_normalization::UnicodeNormalization;
 
 use crate::error::{AppError, Result};
-use crate::index::MessageSummary;
+use crate::index::{MatchingKeys, MessageSummary};
 use crate::mbox::ParsedMessage;
 use crate::messages::{ErrorCode, WarningCode};
-use crate::query::{AnnotationOperator, Node, Warning, push_warning, rename_annotation_term};
+use crate::query::{
+    AnnotationOperator, Node, Query, Warning, push_warning, rename_annotation_term,
+};
 use crate::state::write_atomic;
 
 /// Number of colours of the palette (index `0..16`), identical to `TAG_COLORS` on the TS side.
@@ -35,8 +40,15 @@ pub const TAG_COLOR_COUNT: u8 = 16;
 pub const MAX_NAME_LEN: usize = 60;
 /// Cap of the ids added by `add_search_to_folder`.
 pub const FOLDER_ADD_CAP: usize = 500_000;
-/// Format version of the annotation file.
+/// Format version of an annotation file without dynamic folders (the 0.4 to 0.6 format).
 pub const ANNOTATIONS_FORMAT_VERSION: u32 = 1;
+/// Format version of an annotation file holding a folder that is not static (v0.7). Version 0.6
+/// refuses it (its MCP server marks the tags and folders unavailable) instead of loading it and
+/// dropping the definitions of the dynamic folders at its next write.
+pub const DYNAMIC_FORMAT_VERSION: u32 = 2;
+/// Maximum length of the query of a dynamic folder (in characters), the query limit of the MCP
+/// tools and the command line.
+pub const MAX_QUERY_CHARS: usize = 2000;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TagInfo {
@@ -48,14 +60,118 @@ pub struct TagInfo {
     pub count: u64,
 }
 
+/// Kind of a virtual folder (v0.7): `static` = membership edited by hand; `dynamic` = saved
+/// search whose membership is the result of its query at its last refresh. A kind written by a
+/// later version reads as [`FolderKind::Unknown`]: shown as a static folder whose membership is
+/// never edited.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum FolderKind {
+    #[default]
+    Static,
+    Dynamic,
+    #[serde(other)]
+    Unknown,
+}
+
+impl FolderKind {
+    /// `true` for [`FolderKind::Static`] (the kind is not written for static folders).
+    pub fn is_static(&self) -> bool {
+        *self == FolderKind::Static
+    }
+}
+
+/// Reads an optional field written by v0.7 or later: a value that does not parse gives `None`
+/// instead of failing the whole file (a damaged bookkeeping field only makes a dynamic folder
+/// stale).
+fn lenient<'de, D, T>(deserializer: D) -> std::result::Result<Option<T>, D::Error>
+where
+    D: Deserializer<'de>,
+    T: DeserializeOwned,
+{
+    let value = Option::<serde_json::Value>::deserialize(deserializer)?;
+    Ok(value.and_then(|v| serde_json::from_value(v).ok()))
+}
+
+/// [`lenient`] for a field with a default value.
+fn lenient_or_default<'de, D, T>(deserializer: D) -> std::result::Result<T, D::Error>
+where
+    D: Deserializer<'de>,
+    T: DeserializeOwned + Default,
+{
+    Ok(lenient(deserializer)?.unwrap_or_default())
+}
+
+/// [`lenient`] for the kind of a folder: anything but a known kind is [`FolderKind::Unknown`].
+fn lenient_kind<'de, D>(deserializer: D) -> std::result::Result<FolderKind, D::Error>
+where
+    D: Deserializer<'de>,
+{
+    Ok(lenient(deserializer)?.unwrap_or(FolderKind::Unknown))
+}
+
+/// Last refresh failure of a dynamic folder, coded like an `AppError` (`docs/messages.md`);
+/// `code` is `other` for an error without a dedicated code.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RefreshError {
+    pub code: String,
+    #[serde(default)]
+    pub params: BTreeMap<String, String>,
+    pub message: String,
+}
+
+impl RefreshError {
+    pub fn from_error(error: &AppError) -> Self {
+        match error {
+            AppError::Coded { code, params } => RefreshError {
+                code: code.as_str().to_string(),
+                params: params.clone(),
+                message: code.render(params),
+            },
+            other => RefreshError {
+                code: "other".to_string(),
+                params: BTreeMap::new(),
+                message: other.to_string(),
+            },
+        }
+    }
+}
+
+/// What a dynamic folder saw at its last refresh (staleness, see [`AnnotationStore::is_stale`]).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RefreshRecord {
+    /// [`crate::index::MailboxIndex::generation`] of the index the query ran on.
+    pub index_generation: u64,
+    /// [`AnnotationsFile::revision`] once the refresh was written.
+    pub annotations_revision: u64,
+    /// Unix milliseconds.
+    pub refreshed_at: i64,
+    /// Ids of the tags and folders that the `tag:` and `folder:` terms of the query designated,
+    /// sorted (a tag or folder created, renamed or deleted since then changes this list).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub inputs: Vec<String>,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FolderInfo {
     pub id: String,
     pub name: String,
-    /// Original query if the folder was created from a search.
+    /// Static folder: original query if it was created from a search. Dynamic folder: its
+    /// query.
     pub query: Option<String>,
     pub count: u64,
     pub created_at: i64,
+    #[serde(default)]
+    pub kind: FolderKind,
+    /// Dynamic folders: Unix milliseconds of the last refresh.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub refreshed_at: Option<i64>,
+    /// Dynamic folders: never refreshed, or what it saw at its last refresh changed.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub stale: bool,
+    /// Dynamic folders: last refresh failure (cleared on success).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub refresh_error: Option<RefreshError>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -174,9 +290,18 @@ pub struct StoredTag {
     pub color: u8,
     #[serde(default)]
     pub created_at: i64,
+    /// Revision of the last write that created the tag or changed which messages carry it
+    /// (v0.7, staleness of the dynamic folders whose query names it).
+    #[serde(
+        default,
+        skip_serializing_if = "is_zero",
+        deserialize_with = "lenient_or_default"
+    )]
+    pub changed: u64,
 }
 
-/// Persisted virtual folder (file order = creation order).
+/// Persisted virtual folder (file order = creation order). The v0.7 fields are written only
+/// when they are set, so a file without dynamic folders keeps the v0.6 shape.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct StoredFolder {
     pub id: String,
@@ -185,6 +310,43 @@ pub struct StoredFolder {
     pub query: Option<String>,
     #[serde(default)]
     pub created_at: i64,
+    #[serde(
+        default,
+        skip_serializing_if = "FolderKind::is_static",
+        deserialize_with = "lenient_kind"
+    )]
+    pub kind: FolderKind,
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "lenient"
+    )]
+    pub refresh: Option<RefreshRecord>,
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "lenient"
+    )]
+    pub refresh_error: Option<RefreshError>,
+    /// Revision of the last write that created the folder or changed its membership (v0.7,
+    /// staleness of the dynamic folders whose query names it).
+    #[serde(
+        default,
+        skip_serializing_if = "is_zero",
+        deserialize_with = "lenient_or_default"
+    )]
+    pub changed: u64,
+}
+
+impl StoredFolder {
+    pub fn is_dynamic(&self) -> bool {
+        self.kind == FolderKind::Dynamic
+    }
+
+    /// `true` if its membership is edited by hand (a static folder).
+    pub fn is_static(&self) -> bool {
+        self.kind.is_static()
+    }
 }
 
 /// Annotations of a message key (ids sorted by creation order of the tags / folders).
@@ -202,10 +364,55 @@ impl MessageRefs {
     }
 }
 
-/// Content of `annotations/<mailbox_id>.json` (spec §3).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+/// Previous annotations of the keys modified in memory (`None` = the key was not annotated),
+/// restored if the write fails.
+#[derive(Debug, Default)]
+struct SavedMessages(HashMap<String, Option<MessageRefs>>);
+
+impl SavedMessages {
+    fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+}
+
+/// What an edit of the message annotations changed.
+#[derive(Debug, Default)]
+struct MessageChanges {
+    /// Keys annotated by the edit (to be resolved).
+    added: Vec<String>,
+    /// Keys left without any annotation.
+    emptied: Vec<String>,
+    /// Tags and folders whose membership changed.
+    tags: HashSet<String>,
+    folders: HashSet<String>,
+}
+
+impl MessageChanges {
+    /// Notes the tags and folders that differ between `old` and `new` (one key).
+    fn note(&mut self, old: &MessageRefs, new: &MessageRefs) {
+        for (before, after, out) in [
+            (&old.tags, &new.tags, &mut self.tags),
+            (&old.folders, &new.folders, &mut self.folders),
+        ] {
+            for id in before.iter().filter(|id| !after.contains(id)) {
+                out.insert(id.clone());
+            }
+            for id in after.iter().filter(|id| !before.contains(id)) {
+                out.insert(id.clone());
+            }
+        }
+    }
+}
+
+/// Content of `annotations/<mailbox_id>.json` (spec §3). The version written is
+/// [`AnnotationsFile::format_version`], whatever `version` holds.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 pub struct AnnotationsFile {
     pub version: u32,
+    /// Incremented by every write that changes tags, folders, queries or memberships (v0.7,
+    /// staleness of the dynamic folders); not by a write of refresh bookkeeping only.
+    #[serde(default, deserialize_with = "lenient_or_default")]
+    pub revision: u64,
     #[serde(default)]
     pub tags: Vec<StoredTag>,
     #[serde(default)]
@@ -219,6 +426,7 @@ impl Default for AnnotationsFile {
     fn default() -> Self {
         AnnotationsFile {
             version: ANNOTATIONS_FORMAT_VERSION,
+            revision: 0,
             tags: Vec::new(),
             folders: Vec::new(),
             messages: BTreeMap::new(),
@@ -226,7 +434,33 @@ impl Default for AnnotationsFile {
     }
 }
 
+impl Serialize for AnnotationsFile {
+    fn serialize<S: Serializer>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error> {
+        let mut out = serializer.serialize_struct("AnnotationsFile", 5)?;
+        out.serialize_field("version", &self.format_version())?;
+        if self.revision == 0 {
+            out.skip_field("revision")?;
+        } else {
+            out.serialize_field("revision", &self.revision)?;
+        }
+        out.serialize_field("tags", &self.tags)?;
+        out.serialize_field("folders", &self.folders)?;
+        out.serialize_field("messages", &self.messages)?;
+        out.end()
+    }
+}
+
 impl AnnotationsFile {
+    /// [`DYNAMIC_FORMAT_VERSION`] if a folder is not static, [`ANNOTATIONS_FORMAT_VERSION`]
+    /// otherwise (a file without dynamic folders keeps the format that 0.6 reads and writes).
+    pub fn format_version(&self) -> u32 {
+        if self.folders.iter().all(StoredFolder::is_static) {
+            ANNOTATIONS_FORMAT_VERSION
+        } else {
+            DYNAMIC_FORMAT_VERSION
+        }
+    }
+
     /// Makes a file read from disk consistent (edited by hand, earlier version…): duplicated or
     /// empty tag/folder ids removed, colour outside the palette brought back to 0, references
     /// to non-existent tags/folders removed, references sorted by creation order.
@@ -242,6 +476,16 @@ impl AnnotationsFile {
         let mut seen = HashSet::new();
         self.folders
             .retain(|f| !f.id.is_empty() && seen.insert(f.id.clone()));
+        for folder in &mut self.folders {
+            // A dynamic folder needs a query; a static one has no refresh bookkeeping.
+            if folder.is_dynamic() && folder.query.as_deref().is_none_or(|q| q.trim().is_empty()) {
+                folder.kind = FolderKind::Static;
+            }
+            if !folder.is_dynamic() {
+                folder.refresh = None;
+                folder.refresh_error = None;
+            }
+        }
         let tag_rank = rank_of(self.tags.iter().map(|t| t.id.as_str()));
         let folder_rank = rank_of(self.folders.iter().map(|f| f.id.as_str()));
         for refs in self.messages.values_mut() {
@@ -250,6 +494,10 @@ impl AnnotationsFile {
         }
         self.messages.retain(|_, refs| !refs.is_empty());
     }
+}
+
+fn is_zero(n: &u64) -> bool {
+    *n == 0
 }
 
 /// Position of each id in the creation order.
@@ -264,8 +512,20 @@ fn normalize_refs(ids: &mut Vec<String>, rank: &HashMap<String, usize>) {
     ids.dedup();
 }
 
+/// `true` for a name shaped like a generated id ([`new_id`]: `t_` or `f_` followed by
+/// hexadecimal digits), which `--folder`, `folder_id` and the `folder:` terms would confuse with
+/// an id.
+fn looks_like_id(name: &str) -> bool {
+    let lower = name.to_ascii_lowercase();
+    lower
+        .strip_prefix("t_")
+        .or_else(|| lower.strip_prefix("f_"))
+        .is_some_and(|rest| !rest.is_empty() && rest.chars().all(|c| c.is_ascii_hexdigit()))
+}
+
 /// Validated (trimmed) name: not empty, ≤ [`MAX_NAME_LEN`] characters, without control
-/// characters or quotation marks (a name must be writable as `tag:"…"` / `folder:"…"` in a query).
+/// characters or quotation marks (a name must be writable as `tag:"…"` / `folder:"…"` in a
+/// query), not shaped like an id.
 pub fn validate_name(raw: &str) -> Result<String> {
     let name = raw.trim();
     if name.is_empty() {
@@ -285,6 +545,12 @@ pub fn validate_name(raw: &str) -> Result<String> {
         .any(|c| matches!(c, '"' | '“' | '”' | '«' | '»' | '„'))
     {
         return Err(AppError::coded(ErrorCode::NameQuotes, []));
+    }
+    if looks_like_id(name) {
+        return Err(AppError::coded(
+            ErrorCode::NameReserved,
+            [("name", name.to_string())],
+        ));
     }
     Ok(name.to_string())
 }
@@ -313,12 +579,19 @@ pub fn folder_not_found(folder_id: &str) -> AppError {
     AppError::coded(ErrorCode::FolderNotFound, [("id", folder_id.to_string())])
 }
 
-/// Comparison form of the names (case-insensitive uniqueness and lookup).
+/// Comparison form of the names (uniqueness and lookup): NFC (a terminal and a file name may
+/// send the same name composed or decomposed), then lowercase.
 fn name_key(name: &str) -> String {
-    name.trim().to_lowercase()
+    name.trim().nfc().collect::<String>().to_lowercase()
 }
 
 static ID_COUNTER: AtomicU64 = AtomicU64::new(0);
+
+#[cfg(test)]
+thread_local! {
+    /// Writes of annotation files by this thread (tests count them).
+    static FILE_WRITES: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
 
 /// Short random identifier `<prefix>_xxxxxx` (6 hex; 16 after repeated collisions) absent
 /// from `taken`.
@@ -432,7 +705,10 @@ fn file_sig(path: &Path) -> Option<(u64, Option<SystemTime>)> {
 /// unknown version.
 fn parse_file(bytes: &[u8]) -> std::result::Result<AnnotationsFile, String> {
     match serde_json::from_slice::<AnnotationsFile>(bytes) {
-        Ok(mut file) if file.version == ANNOTATIONS_FORMAT_VERSION => {
+        Ok(mut file)
+            if file.version == ANNOTATIONS_FORMAT_VERSION
+                || file.version == DYNAMIC_FORMAT_VERSION =>
+        {
             file.sanitize();
             Ok(file)
         }
@@ -473,6 +749,9 @@ pub struct AnnotationStore {
     in_transaction: bool,
     /// Optional check run under the lock before every write.
     write_check: Option<WriteCheck>,
+    /// Generation of the index the store is resolved for (staleness of the dynamic folders);
+    /// `None` without an open index.
+    index_generation: Option<u64>,
 }
 
 impl AnnotationStore {
@@ -506,6 +785,7 @@ impl AnnotationStore {
             disk: DiskState::default(),
             in_transaction: false,
             write_check: None,
+            index_generation: None,
         };
         match std::fs::read(&store.path) {
             Ok(bytes) => match parse_file(&bytes) {
@@ -839,9 +1119,16 @@ impl AnnotationStore {
         }
     }
 
-    /// Forgets the resolution (index removed or replaced).
+    /// Forgets the resolution (index removed or replaced) and the index generation.
     pub fn clear_resolution(&mut self) {
         self.resolution = None;
+        self.index_generation = None;
+    }
+
+    /// Records the generation of the index the store is used with (see
+    /// [`AnnotationStore::is_stale`]).
+    pub fn set_index_generation(&mut self, generation: Option<u64>) {
+        self.index_generation = generation;
     }
 
     pub fn is_resolved(&self) -> bool {
@@ -1002,6 +1289,15 @@ impl AnnotationStore {
                 query: f.query.clone(),
                 count: folder_counts.get(f.id.as_str()).copied().unwrap_or(0),
                 created_at: f.created_at,
+                // A kind of a later version is shown as static (its membership is not edited).
+                kind: if f.is_dynamic() {
+                    FolderKind::Dynamic
+                } else {
+                    FolderKind::Static
+                },
+                refreshed_at: f.refresh.as_ref().map(|r| r.refreshed_at),
+                stale: self.is_stale(f),
+                refresh_error: f.refresh_error.clone(),
             })
             .collect();
         folders.sort_by(|a, b| {
@@ -1018,8 +1314,9 @@ impl AnnotationStore {
 
     // ---------------------------------------------------------- modifications
 
-    /// Writes `next` then adopts it (nothing changes if the write fails).
-    fn commit(&mut self, next: AnnotationsFile) -> Result<()> {
+    /// Writes `next` (one more revision) then adopts it (nothing changes if the write fails).
+    fn commit(&mut self, mut next: AnnotationsFile) -> Result<()> {
+        next.revision = self.data.revision.wrapping_add(1);
         self.disk = self.write_file(&next)?;
         self.data = next;
         Ok(())
@@ -1034,6 +1331,8 @@ impl AnnotationStore {
             std::fs::create_dir_all(parent)?;
         }
         let bytes = serde_json::to_vec(file)?;
+        #[cfg(test)]
+        FILE_WRITES.with(|n| n.set(n.get() + 1));
         write_atomic(&self.path, &bytes)?;
         Ok(DiskState {
             hash: Some(blake3::hash(&bytes)),
@@ -1042,78 +1341,124 @@ impl AnnotationStore {
     }
 
     /// Modifies the tag and folder lists in place (without touching the messages), writes the
-    /// file, and restores the lists if the write fails (no copy of the whole store, R4).
+    /// file with one more revision, and restores the lists if the write fails (no copy of the
+    /// whole store, R4).
     fn edit_lists(
         &mut self,
         edit: impl FnOnce(&mut Vec<StoredTag>, &mut Vec<StoredFolder>),
     ) -> Result<()> {
-        let saved = (self.data.tags.clone(), self.data.folders.clone());
+        let saved = (
+            self.data.tags.clone(),
+            self.data.folders.clone(),
+            self.data.revision,
+        );
         edit(&mut self.data.tags, &mut self.data.folders);
+        self.data.revision = self.data.revision.wrapping_add(1);
         match self.write_file(&self.data) {
             Ok(disk) => {
                 self.disk = disk;
                 Ok(())
             }
             Err(e) => {
-                (self.data.tags, self.data.folders) = saved;
+                (self.data.tags, self.data.folders, self.data.revision) = saved;
                 Err(e)
             }
         }
     }
 
-    /// Modifies in place the annotations of the keys `keys` (`edit` receives empty annotations
-    /// for a key that is not annotated), writes the file, and returns `(newly annotated keys,
-    /// emptied keys)`. Only the modified keys are saved and restored if the write fails: no
-    /// copy of the whole store on every click (R4). Nothing is written if nothing changes.
+    /// Modifies in place the annotations of the keys `keys` (`edit` receives each key and its
+    /// annotations, empty for a key that is not annotated), writes the file with one more
+    /// revision, and returns `(newly annotated keys, emptied keys)`. Only the modified keys are
+    /// saved and restored if the write fails: no copy of the whole store on every click (R4).
+    /// Nothing is written if nothing changes. The tags and folders whose membership changed
+    /// record the new revision ([`StoredTag::changed`], [`StoredFolder::changed`]).
     fn edit_messages(
         &mut self,
         keys: &[String],
-        mut edit: impl FnMut(&mut MessageRefs),
+        edit: impl FnMut(&str, &mut MessageRefs),
     ) -> Result<(Vec<String>, Vec<String>)> {
-        let mut saved: Vec<(String, Option<MessageRefs>)> = Vec::new();
+        let mut saved = SavedMessages::default();
+        let changes = self.apply_to_messages(keys, edit, &mut saved);
+        if saved.is_empty() {
+            return Ok((changes.added, changes.emptied));
+        }
+        let lists = (self.data.tags.clone(), self.data.folders.clone());
+        let revision = self.data.revision;
+        self.data.revision = revision.wrapping_add(1);
+        self.mark_changed(&changes);
+        match self.write_file(&self.data) {
+            Ok(disk) => self.disk = disk,
+            Err(e) => {
+                self.data.revision = revision;
+                (self.data.tags, self.data.folders) = lists;
+                self.restore_messages(saved);
+                return Err(e);
+            }
+        }
+        Ok((changes.added, changes.emptied))
+    }
+
+    /// Applies `edit` in memory to the annotations of the keys `keys` (see
+    /// [`AnnotationStore::edit_messages`]) without writing. The previous annotations of each key
+    /// modified for the first time go into `saved` ([`AnnotationStore::restore_messages`]).
+    fn apply_to_messages(
+        &mut self,
+        keys: &[String],
+        mut edit: impl FnMut(&str, &mut MessageRefs),
+        saved: &mut SavedMessages,
+    ) -> MessageChanges {
         let mut seen: HashSet<&str> = HashSet::new();
-        let (mut added, mut emptied) = (Vec::new(), Vec::new());
+        let mut changes = MessageChanges::default();
         for key in keys {
             if !seen.insert(key.as_str()) {
                 continue;
             }
             let before = self.data.messages.get(key).cloned();
             let mut refs = before.clone().unwrap_or_default();
-            edit(&mut refs);
-            let unchanged = match &before {
-                Some(before) => *before == refs,
-                None => refs.is_empty(),
-            };
-            if unchanged {
+            edit(key, &mut refs);
+            let empty = MessageRefs::default();
+            let old = before.as_ref().unwrap_or(&empty);
+            if *old == refs {
                 continue;
             }
+            changes.note(old, &refs);
             if refs.is_empty() {
                 self.data.messages.remove(key);
-                emptied.push(key.clone());
+                changes.emptied.push(key.clone());
             } else {
                 if before.is_none() {
-                    added.push(key.clone());
+                    changes.added.push(key.clone());
                 }
                 self.data.messages.insert(key.clone(), refs);
             }
-            saved.push((key.clone(), before));
+            saved.0.entry(key.clone()).or_insert(before);
         }
-        if saved.is_empty() {
-            return Ok((added, emptied));
+        changes
+    }
+
+    /// Puts back the annotations saved by [`AnnotationStore::apply_to_messages`].
+    fn restore_messages(&mut self, saved: SavedMessages) {
+        for (key, before) in saved.0 {
+            match before {
+                Some(refs) => self.data.messages.insert(key, refs),
+                None => self.data.messages.remove(&key),
+            };
         }
-        match self.write_file(&self.data) {
-            Ok(disk) => self.disk = disk,
-            Err(e) => {
-                for (key, before) in saved {
-                    match before {
-                        Some(refs) => self.data.messages.insert(key, refs),
-                        None => self.data.messages.remove(&key),
-                    };
-                }
-                return Err(e);
+    }
+
+    /// Records the current revision on the tags and folders of `changes`.
+    fn mark_changed(&mut self, changes: &MessageChanges) {
+        let revision = self.data.revision;
+        for tag in &mut self.data.tags {
+            if changes.tags.contains(&tag.id) {
+                tag.changed = revision;
             }
         }
-        Ok((added, emptied))
+        for folder in &mut self.data.folders {
+            if changes.folders.contains(&folder.id) {
+                folder.changed = revision;
+            }
+        }
     }
 
     fn tag_index(&self, tag_id: &str) -> Result<usize> {
@@ -1179,6 +1524,7 @@ impl AnnotationStore {
             name,
             color,
             created_at: chrono::Utc::now().timestamp(),
+            changed: self.data.revision.wrapping_add(1),
         };
         self.edit_lists(|tags, _| tags.push(tag))?;
         Ok(id)
@@ -1254,6 +1600,10 @@ impl AnnotationStore {
                 .filter(|q| !q.is_empty())
                 .map(str::to_string),
             created_at: chrono::Utc::now().timestamp(),
+            kind: FolderKind::Static,
+            refresh: None,
+            refresh_error: None,
+            changed: self.data.revision.wrapping_add(1),
         };
         self.edit_lists(|_, folders| folders.push(folder))?;
         Ok(id)
@@ -1267,12 +1617,37 @@ impl AnnotationStore {
         let index = self.folder_index(folder_id)?;
         let name = validate_name(name)?;
         self.check_unique_folder(&name, Some(folder_id))?;
-        self.edit_lists(|_, folders| {
-            if let Some(folder) = folders.get_mut(index) {
-                let old = std::mem::replace(&mut folder.name, name.clone());
-                rename_in_folder_queries(folders, AnnotationOperator::Folder, &old, &name);
+        let mut next = self.data.folders.clone();
+        if let Some(folder) = next.get_mut(index) {
+            let old = std::mem::replace(&mut folder.name, name.clone());
+            rename_in_folder_queries(&mut next, AnnotationOperator::Folder, &old, &name);
+        }
+        // The new name may be one that a dynamic query already names: no new self reference and
+        // no new loop (a file may already hold one, written by hand: it does not block renames).
+        let blocked_before: HashSet<String> = dependency_order(&self.data.folders).1;
+        let self_before: HashSet<String> = self_referencing(&self.data.folders);
+        for folder in next.iter().filter(|f| f.is_dynamic()) {
+            let query = folder.query.as_deref().unwrap_or_default();
+            if !self_before.contains(&folder.id)
+                && referenced_folders(&next, query).contains(&folder.id)
+            {
+                return Err(AppError::coded(
+                    ErrorCode::DynamicFolderSelfReference,
+                    [("name", folder.name.clone())],
+                ));
             }
-        })
+        }
+        if dependency_order(&next)
+            .1
+            .iter()
+            .any(|id| !blocked_before.contains(id))
+        {
+            return Err(AppError::coded(
+                ErrorCode::DynamicFolderCycle,
+                [("name", name)],
+            ));
+        }
+        self.edit_lists(|_, folders| *folders = next)
     }
 
     /// Deletes a folder and removes it from every message.
@@ -1314,7 +1689,7 @@ impl AnnotationStore {
             self.tag_index(tag)?;
         }
         let rank = rank_of(self.data.tags.iter().map(|t| t.id.as_str()));
-        let (added, emptied) = self.edit_messages(keys, |refs| {
+        let (added, emptied) = self.edit_messages(keys, |_, refs| {
             refs.tags.extend(add.iter().cloned());
             refs.tags.retain(|t| !remove.contains(t));
             normalize_refs(&mut refs.tags, &rank);
@@ -1329,9 +1704,9 @@ impl AnnotationStore {
     }
 
     fn add_to_folder_locked(&mut self, folder_id: &str, keys: &[String]) -> Result<Vec<String>> {
-        self.folder_index(folder_id)?;
+        self.editable_folder(folder_id)?;
         let rank = rank_of(self.data.folders.iter().map(|f| f.id.as_str()));
-        let (added, _) = self.edit_messages(keys, |refs| {
+        let (added, _) = self.edit_messages(keys, |_, refs| {
             if !refs.folders.iter().any(|f| f == folder_id) {
                 refs.folders.push(folder_id.to_string());
                 normalize_refs(&mut refs.folders, &rank);
@@ -1346,12 +1721,445 @@ impl AnnotationStore {
     }
 
     fn remove_from_folder_locked(&mut self, folder_id: &str, keys: &[String]) -> Result<()> {
-        self.folder_index(folder_id)?;
-        let (_, emptied) = self.edit_messages(keys, |refs| {
+        self.editable_folder(folder_id)?;
+        let (_, emptied) = self.edit_messages(keys, |_, refs| {
             refs.folders.retain(|f| f != folder_id);
         })?;
         self.forget_keys(&emptied);
         Ok(())
+    }
+
+    // ------------------------------------------------------ dynamic folders (v0.7)
+
+    /// `true` for a dynamic folder never refreshed, or whose last refresh saw another index
+    /// generation, or whose `tag:` and `folder:` terms now designate other tags or folders, or
+    /// one whose membership changed since (other writes leave it fresh). Without an index
+    /// generation (mailbox not ready) only "never refreshed" counts.
+    pub fn is_stale(&self, folder: &StoredFolder) -> bool {
+        if !folder.is_dynamic() {
+            return false;
+        }
+        let Some(record) = &folder.refresh else {
+            return true;
+        };
+        let Some(generation) = self.index_generation else {
+            return false;
+        };
+        if record.index_generation != generation {
+            return true;
+        }
+        let inputs = self.query_inputs(folder.query.as_deref().unwrap_or_default());
+        inputs != record.inputs
+            || inputs
+                .iter()
+                .any(|id| self.changed_of(id) > record.annotations_revision)
+    }
+
+    /// Sorted ids of the tags and folders that the `tag:` and `folder:` terms of `query`
+    /// designate, resolved like [`AnnotationStore::resolve_query`].
+    fn query_inputs(&self, query: &str) -> Vec<String> {
+        let (tags, folders) = annotation_terms(query);
+        let mut ids: Vec<String> = tags
+            .iter()
+            .filter_map(|name| self.tag_by_name(name).map(|t| t.id.clone()))
+            .chain(
+                folders
+                    .iter()
+                    .filter_map(|name| self.folder_by_name(name).map(|f| f.id.clone())),
+            )
+            .collect();
+        ids.sort_unstable();
+        ids.dedup();
+        ids
+    }
+
+    /// Revision of the last change of the tag or folder `id` (0 if unknown).
+    fn changed_of(&self, id: &str) -> u64 {
+        self.data
+            .tags
+            .iter()
+            .find(|t| t.id == id)
+            .map(|t| t.changed)
+            .or_else(|| {
+                self.data
+                    .folders
+                    .iter()
+                    .find(|f| f.id == id)
+                    .map(|f| f.changed)
+            })
+            .unwrap_or(0)
+    }
+
+    /// Resolves every annotated key with `runner` if the resolution was forgotten (for example
+    /// by a transaction that reloaded a file changed by another process).
+    pub fn ensure_resolution(&mut self, runner: &impl QueryRunner) -> Result<()> {
+        if self.resolution.is_none() {
+            let pairs = runner.ids_for_keys(&self.annotated_keys())?;
+            self.set_resolution(pairs);
+        }
+        Ok(())
+    }
+
+    /// `true` if a dynamic folder is stale (cheap: no lock, no write).
+    pub fn has_stale_dynamic_folders(&self) -> bool {
+        self.data.folders.iter().any(|f| self.is_stale(f))
+    }
+
+    /// The dynamic folder `folder_id`: `folder_not_found` or `folder_not_dynamic` otherwise.
+    pub fn dynamic_folder(&self, folder_id: &str) -> Result<&StoredFolder> {
+        let index = self.folder_index(folder_id)?;
+        match self.data.folders.get(index) {
+            Some(folder) if folder.is_dynamic() => Ok(folder),
+            Some(folder) => Err(AppError::coded(
+                ErrorCode::FolderNotDynamic,
+                [("name", folder.name.clone())],
+            )),
+            None => Err(folder_not_found(folder_id)),
+        }
+    }
+
+    /// Position of a folder whose membership can be edited by hand: `folder_not_found`, or
+    /// `dynamic_folder_not_editable` for a dynamic folder.
+    fn editable_folder(&self, folder_id: &str) -> Result<usize> {
+        let index = self.folder_index(folder_id)?;
+        match self.data.folders.get(index) {
+            Some(folder) if !folder.is_static() => Err(dynamic_folder_not_editable(&folder.name)),
+            _ => Ok(index),
+        }
+    }
+
+    /// Trimmed query of the dynamic folder `folder_id` (existing, or about to be created with
+    /// `name`): not empty, not naming the folder itself, not creating a loop of dynamic folders.
+    fn checked_dynamic_query(&self, folder_id: &str, name: &str, query: &str) -> Result<String> {
+        let query = query.trim();
+        if query.is_empty() {
+            return Err(AppError::coded(ErrorCode::DynamicFolderQueryEmpty, []));
+        }
+        if query.chars().count() > MAX_QUERY_CHARS {
+            return Err(AppError::coded(
+                ErrorCode::DynamicFolderQueryTooLong,
+                [("max", MAX_QUERY_CHARS.to_string())],
+            ));
+        }
+        let mut next = self.data.folders.clone();
+        match next.iter_mut().find(|f| f.id == folder_id) {
+            Some(folder) => {
+                folder.query = Some(query.to_string());
+                folder.kind = FolderKind::Dynamic;
+            }
+            None => next.push(StoredFolder {
+                id: folder_id.to_string(),
+                name: name.to_string(),
+                query: Some(query.to_string()),
+                created_at: 0,
+                kind: FolderKind::Dynamic,
+                refresh: None,
+                refresh_error: None,
+                changed: 0,
+            }),
+        }
+        if referenced_folders(&next, query)
+            .iter()
+            .any(|id| id == folder_id)
+        {
+            return Err(AppError::coded(
+                ErrorCode::DynamicFolderSelfReference,
+                [("name", name.to_string())],
+            ));
+        }
+        if dependency_order(&next).1.contains(folder_id) {
+            return Err(AppError::coded(
+                ErrorCode::DynamicFolderCycle,
+                [("name", name.to_string())],
+            ));
+        }
+        Ok(query.to_string())
+    }
+
+    /// Creates a dynamic folder (name rules of [`AnnotationStore::create_folder`], query rules of
+    /// the dynamic folders) without refreshing it; returns its id. `preflight` runs on the
+    /// validated query before anything is written (the app checks the result cap there).
+    pub fn create_dynamic_folder(
+        &mut self,
+        name: &str,
+        query: &str,
+        preflight: impl FnOnce(&Self, &str) -> Result<()>,
+    ) -> Result<String> {
+        self.transact(|s| {
+            let name = validate_name(name)?;
+            s.check_unique_folder(&name, None)?;
+            let id = new_id("f", |id| s.data.folders.iter().any(|f| f.id == id));
+            let query = s.checked_dynamic_query(&id, &name, query)?;
+            preflight(s, &query)?;
+            let folder = StoredFolder {
+                id: id.clone(),
+                name,
+                query: Some(query),
+                created_at: chrono::Utc::now().timestamp(),
+                kind: FolderKind::Dynamic,
+                refresh: None,
+                refresh_error: None,
+                changed: s.data.revision.wrapping_add(1),
+            };
+            s.edit_lists(|_, folders| folders.push(folder))?;
+            Ok(id)
+        })
+    }
+
+    /// Replaces the query of a dynamic folder (`folder_not_dynamic` for a static one) without
+    /// refreshing it. `preflight` as in [`AnnotationStore::create_dynamic_folder`].
+    pub fn set_folder_query(
+        &mut self,
+        folder_id: &str,
+        query: &str,
+        preflight: impl FnOnce(&Self, &str) -> Result<()>,
+    ) -> Result<()> {
+        self.transact(|s| {
+            let folder = s.dynamic_folder(folder_id)?;
+            let (name, current) = (folder.name.clone(), folder.query.clone());
+            let query = s.checked_dynamic_query(folder_id, &name, query)?;
+            preflight(s, &query)?;
+            if current.as_deref() == Some(query.as_str()) {
+                return Ok(());
+            }
+            s.edit_lists(|_, folders| {
+                if let Some(folder) = folders.iter_mut().find(|f| f.id == folder_id) {
+                    folder.query = Some(query);
+                }
+            })
+        })
+    }
+
+    /// Refreshes dynamic folders in one transaction (see `docs/contracts.md`, "Dynamic folders
+    /// and export (v0.7)"): the folders of `scope`, in dependency order, plus every folder
+    /// depending on one whose membership changed; each query is resolved with the memberships
+    /// already refreshed and capped at `cap` results. A failed query is recorded in the folder's
+    /// `refresh_error` (its membership is kept). Every change is applied in memory and the file
+    /// is written once at the end (nothing if nothing was refreshed); a failed write is returned
+    /// and leaves the store as it was. Every refreshed folder records the index generation, the
+    /// final revision and the tags and folders its query designates.
+    pub fn refresh_dynamic_folders(
+        &mut self,
+        runner: &impl QueryRunner,
+        scope: RefreshScope<'_>,
+        cap: usize,
+    ) -> Result<()> {
+        self.transact(|s| s.refresh_locked(runner, scope, cap))
+    }
+
+    fn refresh_locked(
+        &mut self,
+        runner: &impl QueryRunner,
+        scope: RefreshScope<'_>,
+        cap: usize,
+    ) -> Result<()> {
+        let generation = runner.generation();
+        self.index_generation = Some(generation);
+        if let RefreshScope::Folder(id) = scope {
+            self.dynamic_folder(id)?;
+        }
+        self.ensure_resolution(runner)?;
+        let graph = dependency_graph(&self.data.folders);
+        let stale: HashSet<String> = self
+            .data
+            .folders
+            .iter()
+            .filter(|f| self.is_stale(f))
+            .map(|f| f.id.clone())
+            .collect();
+        let wanted: HashSet<String> = match scope {
+            RefreshScope::Stale => stale,
+            RefreshScope::Folder(id) => {
+                let mut wanted: HashSet<String> = graph
+                    .dependencies_of(id)
+                    .into_iter()
+                    .filter(|d| stale.contains(d))
+                    .collect();
+                wanted.insert(id.to_string());
+                wanted
+            }
+        };
+        let lists = (
+            self.data.tags.clone(),
+            self.data.folders.clone(),
+            self.data.revision,
+        );
+        let mut saved = SavedMessages::default();
+        let mut outcomes: HashMap<String, Option<RefreshError>> = HashMap::new();
+        let mut changes = MessageChanges::default();
+        for id in &graph.order {
+            let inputs_changed = graph
+                .deps
+                .get(id)
+                .is_some_and(|deps| deps.iter().any(|d| changes.folders.contains(d)));
+            if !wanted.contains(id) && !inputs_changed {
+                continue;
+            }
+            match self.evaluate_folder(id, cap, runner) {
+                Ok(pairs) => {
+                    match self.replace_members(id, pairs, runner, &mut saved) {
+                        Ok(true) => {
+                            changes.folders.insert(id.clone());
+                        }
+                        Ok(false) => {}
+                        Err(e) => {
+                            self.undo_refresh(lists, saved);
+                            return Err(e);
+                        }
+                    }
+                    outcomes.insert(id.clone(), None);
+                }
+                Err(e) => {
+                    outcomes.insert(id.clone(), Some(RefreshError::from_error(&e)));
+                }
+            }
+        }
+        for id in graph.blocked.iter().filter(|id| wanted.contains(*id)) {
+            let name = self
+                .data
+                .folders
+                .iter()
+                .find(|f| &f.id == id)
+                .map(|f| f.name.clone())
+                .unwrap_or_default();
+            let code = if graph.deps.get(id).is_some_and(|deps| deps.contains(id)) {
+                ErrorCode::DynamicFolderSelfReference
+            } else {
+                ErrorCode::DynamicFolderCycle
+            };
+            let error = AppError::coded(code, [("name", name)]);
+            outcomes.insert(id.clone(), Some(RefreshError::from_error(&error)));
+        }
+        if outcomes.is_empty() && saved.is_empty() {
+            return Ok(());
+        }
+        if !changes.folders.is_empty() {
+            self.data.revision = self.data.revision.wrapping_add(1);
+            self.mark_changed(&changes);
+        }
+        let revision = self.data.revision;
+        let refreshed_at = chrono::Utc::now().timestamp_millis();
+        let mut inputs: HashMap<String, Vec<String>> = self
+            .data
+            .folders
+            .iter()
+            .filter(|f| outcomes.contains_key(&f.id))
+            .map(|f| {
+                let query = f.query.as_deref().unwrap_or_default();
+                (f.id.clone(), self.query_inputs(query))
+            })
+            .collect();
+        for folder in &mut self.data.folders {
+            if let Some(error) = outcomes.remove(&folder.id) {
+                folder.refresh = Some(RefreshRecord {
+                    index_generation: generation,
+                    annotations_revision: revision,
+                    refreshed_at,
+                    inputs: inputs.remove(&folder.id).unwrap_or_default(),
+                });
+                folder.refresh_error = error;
+            }
+        }
+        match self.write_file(&self.data) {
+            Ok(disk) => {
+                self.disk = disk;
+                Ok(())
+            }
+            Err(e) => {
+                self.undo_refresh(lists, saved);
+                Err(e)
+            }
+        }
+    }
+
+    /// Puts back what a refresh changed in memory before failing; the resolution is rebuilt on
+    /// the next access.
+    fn undo_refresh(
+        &mut self,
+        (tags, folders, revision): (Vec<StoredTag>, Vec<StoredFolder>, u64),
+        saved: SavedMessages,
+    ) {
+        (self.data.tags, self.data.folders, self.data.revision) = (tags, folders, revision);
+        self.restore_messages(saved);
+        self.resolution = None;
+    }
+
+    /// `(id, key)` of the messages matching the query of the dynamic folder `folder_id`
+    /// (`tag:` / `folder:` resolved with the current memberships); `folder_cap` above `cap`.
+    fn evaluate_folder(
+        &self,
+        folder_id: &str,
+        cap: usize,
+        runner: &impl QueryRunner,
+    ) -> Result<Vec<(u64, String)>> {
+        let query = self
+            .data
+            .folders
+            .iter()
+            .find(|f| f.id == folder_id)
+            .and_then(|f| f.query.clone())
+            .unwrap_or_default();
+        let mut parsed = crate::query::parse(&query);
+        self.resolve_query(&mut parsed.root);
+        match runner.matching_keys(&parsed, cap)? {
+            MatchingKeys::Found(pairs) => Ok(pairs),
+            MatchingKeys::TooMany(total) => Err(AppError::coded(
+                ErrorCode::FolderCap,
+                [("count", total.to_string()), ("max", cap.to_string())],
+            )),
+        }
+    }
+
+    /// Makes the messages `pairs` the whole membership of `folder_id` in memory (no write: the
+    /// previous annotations go into `saved`) and resolves the newly annotated keys. Returns
+    /// `true` if the membership changed.
+    fn replace_members(
+        &mut self,
+        folder_id: &str,
+        pairs: Vec<(u64, String)>,
+        runner: &impl QueryRunner,
+        saved: &mut SavedMessages,
+    ) -> Result<bool> {
+        let target: HashSet<String> = pairs.into_iter().map(|(_, key)| key).collect();
+        let in_folder = |refs: &MessageRefs| refs.folders.iter().any(|f| f == folder_id);
+        let mut keys: Vec<String> = self
+            .data
+            .messages
+            .iter()
+            .filter(|(key, refs)| in_folder(refs) && !target.contains(*key))
+            .map(|(key, _)| key.clone())
+            .collect();
+        keys.extend(
+            target
+                .iter()
+                .filter(|key| !self.data.messages.get(*key).is_some_and(in_folder))
+                .cloned(),
+        );
+        if keys.is_empty() {
+            return Ok(false);
+        }
+        keys.sort_unstable();
+        let rank = rank_of(self.data.folders.iter().map(|f| f.id.as_str()));
+        let changes = self.apply_to_messages(
+            &keys,
+            |key, refs| {
+                if target.contains(key) {
+                    if !refs.folders.iter().any(|f| f == folder_id) {
+                        refs.folders.push(folder_id.to_string());
+                        normalize_refs(&mut refs.folders, &rank);
+                    }
+                } else {
+                    refs.folders.retain(|f| f != folder_id);
+                }
+            },
+            saved,
+        );
+        self.forget_keys(&changes.emptied);
+        if !changes.added.is_empty() {
+            let pairs = runner.ids_for_keys(&changes.added)?;
+            self.extend_resolution(pairs);
+        }
+        Ok(true)
     }
 
     fn forget_keys(&mut self, keys: &[String]) {
@@ -1385,6 +2193,178 @@ fn rename_in_folder_queries(
     }
 }
 
+/// `dynamic_folder_not_editable` error.
+pub fn dynamic_folder_not_editable(name: &str) -> AppError {
+    AppError::coded(
+        ErrorCode::DynamicFolderNotEditable,
+        [("name", name.to_string())],
+    )
+}
+
+/// What the refresh of dynamic folders needs from the index (the app's
+/// [`crate::index::MailboxIndex`]; a fake index in the tests).
+pub trait QueryRunner {
+    /// [`crate::index::MailboxIndex::generation`].
+    fn generation(&self) -> u64;
+    /// `(id, key)` of every message matching `query` (its `tag:` / `folder:` terms already
+    /// resolved), or the number of matches above `cap`.
+    fn matching_keys(&self, query: &Query, cap: usize) -> Result<MatchingKeys>;
+    /// `(id, key)` of the messages carrying one of the keys `keys`.
+    fn ids_for_keys(&self, keys: &[String]) -> Result<Vec<(u64, String)>>;
+}
+
+impl QueryRunner for crate::index::MailboxIndex {
+    fn generation(&self) -> u64 {
+        crate::index::MailboxIndex::generation(self)
+    }
+
+    fn matching_keys(&self, query: &Query, cap: usize) -> Result<MatchingKeys> {
+        self.keys_matching(query, cap)
+    }
+
+    fn ids_for_keys(&self, keys: &[String]) -> Result<Vec<(u64, String)>> {
+        crate::index::MailboxIndex::ids_for_keys(self, keys)
+    }
+}
+
+/// Dynamic folders refreshed by [`AnnotationStore::refresh_dynamic_folders`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RefreshScope<'a> {
+    /// The stale dynamic folders (`sync_dynamic_folders`).
+    Stale,
+    /// This dynamic folder, stale or not, after the stale folders it depends on.
+    Folder(&'a str),
+}
+
+/// Values of the `tag:` and of the `folder:` terms of a query (negated or not).
+fn annotation_terms(query: &str) -> (Vec<String>, Vec<String>) {
+    let parsed = crate::query::parse(query);
+    let (mut tags, mut folders) = (Vec::new(), Vec::new());
+    let mut stack = vec![&parsed.root];
+    while let Some(node) = stack.pop() {
+        match node {
+            Node::And(children) | Node::Or(children) => stack.extend(children),
+            Node::Not(inner) => stack.push(inner),
+            Node::Tag(name) => tags.push(name.clone()),
+            Node::Folder(name) => folders.push(name.clone()),
+            _ => {}
+        }
+    }
+    (tags, folders)
+}
+
+/// Ids of the folders of `folders` named by a `folder:` term of `query`: same name
+/// (case-insensitive) or same id. Sorted, without duplicates.
+fn referenced_folders(folders: &[StoredFolder], query: &str) -> Vec<String> {
+    let (_, values) = annotation_terms(query);
+    let mut ids: Vec<String> = values
+        .iter()
+        .flat_map(|value| {
+            let wanted = name_key(value);
+            folders
+                .iter()
+                .filter(move |f| f.id == *value || name_key(&f.name) == wanted)
+                .map(|f| f.id.clone())
+        })
+        .collect();
+    ids.sort_unstable();
+    ids.dedup();
+    ids
+}
+
+/// Ids of the dynamic folders of `folders` whose query names the folder itself.
+fn self_referencing(folders: &[StoredFolder]) -> HashSet<String> {
+    folders
+        .iter()
+        .filter(|f| f.is_dynamic())
+        .filter(|f| {
+            referenced_folders(folders, f.query.as_deref().unwrap_or_default()).contains(&f.id)
+        })
+        .map(|f| f.id.clone())
+        .collect()
+}
+
+/// Dependencies between dynamic folders.
+#[derive(Debug, Default)]
+struct DependencyGraph {
+    /// Dynamic folders whose dependencies all come before them, in file order otherwise.
+    order: Vec<String>,
+    /// Dynamic folders in a loop (a self reference included) or depending on one.
+    blocked: HashSet<String>,
+    /// Dynamic folder → the dynamic folders its query names.
+    deps: HashMap<String, Vec<String>>,
+}
+
+impl DependencyGraph {
+    /// Every dynamic folder `id` depends on, directly or not.
+    fn dependencies_of(&self, id: &str) -> HashSet<String> {
+        let mut seen: HashSet<String> = HashSet::new();
+        let mut stack: Vec<&str> = vec![id];
+        while let Some(current) = stack.pop() {
+            for dep in self.deps.get(current).into_iter().flatten() {
+                if seen.insert(dep.clone()) {
+                    stack.push(dep);
+                }
+            }
+        }
+        seen.remove(id);
+        seen
+    }
+}
+
+fn dependency_graph(folders: &[StoredFolder]) -> DependencyGraph {
+    let dynamic: Vec<&StoredFolder> = folders.iter().filter(|f| f.is_dynamic()).collect();
+    let dynamic_ids: HashSet<&str> = dynamic.iter().map(|f| f.id.as_str()).collect();
+    let deps: HashMap<String, Vec<String>> = dynamic
+        .iter()
+        .map(|f| {
+            let named = referenced_folders(folders, f.query.as_deref().unwrap_or_default());
+            let named = named
+                .into_iter()
+                .filter(|id| dynamic_ids.contains(id.as_str()))
+                .collect();
+            (f.id.clone(), named)
+        })
+        .collect();
+    let mut order: Vec<String> = Vec::new();
+    let mut done: HashSet<String> = HashSet::new();
+    loop {
+        let mut progress = false;
+        for folder in &dynamic {
+            if done.contains(&folder.id) {
+                continue;
+            }
+            let ready = deps
+                .get(&folder.id)
+                .is_none_or(|named| named.iter().all(|d| done.contains(d)));
+            if ready {
+                done.insert(folder.id.clone());
+                order.push(folder.id.clone());
+                progress = true;
+            }
+        }
+        if !progress {
+            break;
+        }
+    }
+    let blocked = dynamic
+        .iter()
+        .filter(|f| !done.contains(&f.id))
+        .map(|f| f.id.clone())
+        .collect();
+    DependencyGraph {
+        order,
+        blocked,
+        deps,
+    }
+}
+
+/// `(refresh order, blocked folders)` of the dynamic folders of `folders`.
+fn dependency_order(folders: &[StoredFolder]) -> (Vec<String>, HashSet<String>) {
+    let graph = dependency_graph(folders);
+    (graph.order, graph.blocked)
+}
+
 /// Removes the keys without any annotation left; returns those keys.
 fn drop_empty(file: &mut AnnotationsFile) -> Vec<String> {
     let emptied: Vec<String> = file
@@ -1402,6 +2382,7 @@ fn drop_empty(file: &mut AnnotationsFile) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use serde_json::json;
 
     fn store(dir: &tempfile::TempDir) -> AnnotationStore {
         AnnotationStore::load(AnnotationStore::path_for(dir.path(), "0123456789abcdef"))
@@ -2365,5 +3346,746 @@ mod tests {
         })
         .expect("transaction");
         assert_eq!(store(&dir).data().tags.len(), 2);
+    }
+
+    // ------------------------------------------------------ dynamic folders (v0.7)
+
+    /// Index stand-in: message `id` has the key `mid:<id>@x` and the given words.
+    struct FakeIndex {
+        messages: Vec<(u64, Vec<&'static str>)>,
+        generation: std::cell::Cell<u64>,
+        queries: std::cell::Cell<usize>,
+    }
+
+    impl FakeIndex {
+        fn new(messages: &[(u64, &[&'static str])]) -> Self {
+            FakeIndex {
+                messages: messages.iter().map(|(id, w)| (*id, w.to_vec())).collect(),
+                generation: std::cell::Cell::new(1),
+                queries: std::cell::Cell::new(0),
+            }
+        }
+
+        fn key(id: u64) -> String {
+            format!("mid:{id}@x")
+        }
+
+        fn eval(&self, node: &Node) -> HashSet<u64> {
+            let all = || {
+                self.messages
+                    .iter()
+                    .map(|(id, _)| *id)
+                    .collect::<HashSet<u64>>()
+            };
+            match node {
+                Node::And(children) => children.iter().fold(all(), |acc, child| {
+                    acc.intersection(&self.eval(child)).copied().collect()
+                }),
+                Node::Or(children) => children.iter().flat_map(|c| self.eval(c)).collect(),
+                Node::Not(inner) => all().difference(&self.eval(inner)).copied().collect(),
+                Node::IdSet(ids) => ids.iter().copied().collect(),
+                Node::MatchAll => all(),
+                Node::Text {
+                    term: crate::query::Term::Word(word),
+                    ..
+                } => self
+                    .messages
+                    .iter()
+                    .filter(|(_, words)| words.contains(&word.as_str()))
+                    .map(|(id, _)| *id)
+                    .collect(),
+                other => panic!("unsupported in the fake index: {other:?}"),
+            }
+        }
+    }
+
+    impl QueryRunner for FakeIndex {
+        fn generation(&self) -> u64 {
+            self.generation.get()
+        }
+
+        fn matching_keys(&self, query: &Query, cap: usize) -> Result<MatchingKeys> {
+            self.queries.set(self.queries.get() + 1);
+            let mut ids: Vec<u64> = self.eval(&query.root).into_iter().collect();
+            ids.sort_unstable();
+            if ids.len() > cap {
+                return Ok(MatchingKeys::TooMany(ids.len() as u64));
+            }
+            Ok(MatchingKeys::Found(
+                ids.into_iter().map(|id| (id, Self::key(id))).collect(),
+            ))
+        }
+
+        fn ids_for_keys(&self, keys: &[String]) -> Result<Vec<(u64, String)>> {
+            Ok(self
+                .messages
+                .iter()
+                .map(|(id, _)| (*id, Self::key(*id)))
+                .filter(|(_, key)| keys.contains(key))
+                .collect())
+        }
+    }
+
+    fn fake() -> FakeIndex {
+        FakeIndex::new(&[
+            (1, &["alpha"]),
+            (2, &["alpha", "beta"]),
+            (3, &["beta"]),
+            (4, &["gamma"]),
+        ])
+    }
+
+    /// Store resolved for `index`, like the app does before using it.
+    fn resolved(dir: &tempfile::TempDir, index: &FakeIndex) -> AnnotationStore {
+        let mut s = store(dir);
+        s.set_resolution(index.ids_for_keys(&s.annotated_keys()).expect("ids"));
+        s.set_index_generation(Some(index.generation()));
+        s
+    }
+
+    fn no_preflight(_: &AnnotationStore, _: &str) -> Result<()> {
+        Ok(())
+    }
+
+    fn create_dynamic(
+        s: &mut AnnotationStore,
+        index: &FakeIndex,
+        name: &str,
+        query: &str,
+    ) -> String {
+        let id = s
+            .create_dynamic_folder(name, query, no_preflight)
+            .expect("create");
+        s.refresh_dynamic_folders(index, RefreshScope::Folder(&id), FOLDER_ADD_CAP)
+            .expect("refresh");
+        id
+    }
+
+    fn folder_info(s: &AnnotationStore, id: &str) -> FolderInfo {
+        s.view("m")
+            .folders
+            .into_iter()
+            .find(|f| f.id == id)
+            .expect("folder")
+    }
+
+    fn error_code(e: AppError) -> String {
+        e.code().map(|c| c.as_str().to_string()).unwrap_or_default()
+    }
+
+    #[test]
+    fn a_dynamic_folder_holds_the_result_of_its_query() {
+        let dir = tempfile::tempdir().expect("tmp");
+        let index = fake();
+        let mut s = resolved(&dir, &index);
+        let id = create_dynamic(&mut s, &index, "Alpha", "  alpha ");
+        assert_eq!(s.ids_in_folder(&id), vec![1, 2]);
+        let info = folder_info(&s, &id);
+        assert_eq!(info.kind, FolderKind::Dynamic);
+        assert_eq!(info.query.as_deref(), Some("alpha"));
+        assert_eq!(info.count, 2);
+        assert!(!info.stale && info.refresh_error.is_none());
+        assert!(info.refreshed_at.is_some_and(|ms| ms > 1_000_000_000_000));
+        // Stored like a static membership: `folder:` queries and counts read it unchanged.
+        let disk = on_disk(&s);
+        assert_eq!(disk["messages"]["mid:1@x"]["folders"], json!([id]));
+        assert_eq!(disk["folders"][0]["kind"], "dynamic");
+        assert!(disk["folders"][0]["refresh"]["index_generation"].is_u64());
+        let mut root = crate::query::parse(r#"folder:"alpha""#).root;
+        s.resolve_query(&mut root);
+        assert_eq!(root, Node::IdSet(vec![1, 2]));
+        // The JSON shape of the view (TS `FolderInfo`).
+        let json = serde_json::to_value(&info).expect("json");
+        assert_eq!(json["kind"], "dynamic");
+        assert!(json.get("stale").is_none() && json.get("refresh_error").is_none());
+    }
+
+    #[test]
+    fn dynamic_queries_are_validated() {
+        let dir = tempfile::tempdir().expect("tmp");
+        let index = fake();
+        let mut s = resolved(&dir, &index);
+        let err = |r: Result<String>| error_code(r.expect_err("refused"));
+        assert_eq!(
+            err(s.create_dynamic_folder("Empty", "   ", no_preflight)),
+            "dynamic_folder_query_empty"
+        );
+        assert_eq!(
+            err(s.create_dynamic_folder("Self", "alpha OR -folder:SELF", no_preflight)),
+            "dynamic_folder_self_reference"
+        );
+        assert_eq!(
+            err(s.create_dynamic_folder("", "alpha", no_preflight)),
+            "name_empty"
+        );
+        let a = create_dynamic(&mut s, &index, "A", "alpha");
+        // By id too.
+        assert_eq!(
+            error_code(
+                s.set_folder_query(&a, &format!("beta folder:{a}"), no_preflight)
+                    .expect_err("self")
+            ),
+            "dynamic_folder_self_reference"
+        );
+        let b = create_dynamic(&mut s, &index, "B", "folder:A beta");
+        assert_eq!(
+            error_code(
+                s.set_folder_query(&a, "folder:B", no_preflight)
+                    .expect_err("loop")
+            ),
+            "dynamic_folder_cycle"
+        );
+        // A loop through a third folder created later.
+        assert_eq!(
+            err(s
+                .create_dynamic_folder("C", "folder:B", no_preflight)
+                .and_then(|c| {
+                    s.set_folder_query(&a, "folder:C", no_preflight)?;
+                    Ok(c)
+                })),
+            "dynamic_folder_cycle"
+        );
+        // Renaming a dynamic folder to a name that another query (or its own) names.
+        let d = create_dynamic(&mut s, &index, "D", "gamma OR folder:Later");
+        assert_eq!(
+            error_code(s.rename_folder(&d, "later").expect_err("self")),
+            "dynamic_folder_self_reference"
+        );
+        let e = create_dynamic(&mut s, &index, "E", "folder:Soon");
+        s.set_folder_query(&d, "gamma OR folder:E", no_preflight)
+            .expect("d");
+        assert_eq!(
+            error_code(s.rename_folder(&d, "Soon").expect_err("loop")),
+            "dynamic_folder_cycle"
+        );
+        s.rename_folder(&e, "E2")
+            .expect("rename follows the queries");
+        assert_eq!(
+            s.dynamic_folder(&d).expect("d").query.as_deref(),
+            Some(r#"gamma OR folder:"E2""#)
+        );
+        // Static folders: no query edition, no refresh.
+        let st = s.create_folder("Static", Some("alpha")).expect("static");
+        assert_eq!(
+            error_code(
+                s.set_folder_query(&st, "beta", no_preflight)
+                    .expect_err("static")
+            ),
+            "folder_not_dynamic"
+        );
+        assert_eq!(
+            error_code(
+                s.refresh_dynamic_folders(&index, RefreshScope::Folder(&st), 10)
+                    .expect_err("static")
+            ),
+            "folder_not_dynamic"
+        );
+        assert_eq!(
+            error_code(
+                s.set_folder_query("f_nope", "x", no_preflight)
+                    .expect_err("unknown")
+            ),
+            "folder_not_found"
+        );
+        // A preflight error leaves nothing behind.
+        let before = s.data().clone();
+        let refused = s.create_dynamic_folder("Big", "alpha", |_, _| {
+            Err(AppError::coded(
+                ErrorCode::FolderCap,
+                [("count", "9".into()), ("max", "1".into())],
+            ))
+        });
+        assert_eq!(err(refused), "folder_cap");
+        assert_eq!(s.data(), &before);
+        let _ = b;
+    }
+
+    #[test]
+    fn dynamic_memberships_cannot_be_edited_by_hand() {
+        let dir = tempfile::tempdir().expect("tmp");
+        let index = fake();
+        let mut s = resolved(&dir, &index);
+        let id = create_dynamic(&mut s, &index, "Alpha", "alpha");
+        for result in [
+            s.add_to_folder(&id, &keys(&["mid:4@x"])).map(drop),
+            s.remove_from_folder(&id, &keys(&["mid:1@x"])),
+        ] {
+            let (code, params, message) = coded(result.expect_err("refused"));
+            assert_eq!(code, "dynamic_folder_not_editable");
+            assert_eq!(params, json!({ "name": "Alpha" }));
+            assert_eq!(
+                message,
+                "\"Alpha\" is a dynamic folder: edit its query to change its messages"
+            );
+        }
+        assert_eq!(s.ids_in_folder(&id), vec![1, 2]);
+        // Rename and delete work.
+        s.rename_folder(&id, "First").expect("rename");
+        s.delete_folder(&id).expect("delete");
+        assert!(s.data().messages.is_empty());
+    }
+
+    #[test]
+    fn staleness_follows_the_index_generation_and_the_revision() {
+        let dir = tempfile::tempdir().expect("tmp");
+        let index = fake();
+        let mut s = resolved(&dir, &index);
+        let t = s.create_tag("Work", 0).expect("tag");
+        let words = create_dynamic(&mut s, &index, "Words", "beta");
+        let tagged = create_dynamic(&mut s, &index, "Tagged", "tag:Work");
+        assert!(!s.has_stale_dynamic_folders());
+        let revision = s.data().revision;
+        // A tag change makes only the folder whose query names annotations stale.
+        s.set_tags(&keys(&["mid:4@x"]), std::slice::from_ref(&t), &[])
+            .expect("tag");
+        s.extend_resolution(index.ids_for_keys(&keys(&["mid:4@x"])).expect("ids"));
+        assert!(s.data().revision > revision);
+        assert!(!folder_info(&s, &words).stale);
+        assert!(folder_info(&s, &tagged).stale);
+        let queries = index.queries.get();
+        s.refresh_dynamic_folders(&index, RefreshScope::Stale, FOLDER_ADD_CAP)
+            .expect("sync");
+        assert_eq!(
+            index.queries.get(),
+            queries + 1,
+            "only the stale folder ran"
+        );
+        assert_eq!(s.ids_in_folder(&tagged), vec![4]);
+        // Its own refresh changed the revision: neither folder is stale afterwards.
+        assert!(!s.has_stale_dynamic_folders());
+        // Nothing stale: no query, no write.
+        let bytes = std::fs::read(s.path()).expect("read");
+        s.refresh_dynamic_folders(&index, RefreshScope::Stale, FOLDER_ADD_CAP)
+            .expect("sync");
+        assert_eq!(index.queries.get(), queries + 1);
+        assert_eq!(std::fs::read(s.path()).expect("read"), bytes);
+        // A new index generation makes every dynamic folder stale.
+        index.generation.set(2);
+        s.set_index_generation(Some(2));
+        assert!(folder_info(&s, &words).stale && folder_info(&s, &tagged).stale);
+        // Without an index, only a folder never refreshed is stale.
+        s.set_index_generation(None);
+        assert!(!s.has_stale_dynamic_folders());
+        // A manual refresh always runs the query.
+        s.refresh_dynamic_folders(&index, RefreshScope::Folder(&words), FOLDER_ADD_CAP)
+            .expect("manual");
+        assert!(!folder_info(&s, &words).stale && folder_info(&s, &tagged).stale);
+        let queries = index.queries.get();
+        s.refresh_dynamic_folders(&index, RefreshScope::Folder(&words), FOLDER_ADD_CAP)
+            .expect("manual again");
+        assert_eq!(index.queries.get(), queries + 1);
+    }
+
+    #[test]
+    fn dependent_dynamic_folders_refresh_after_their_dependencies() {
+        let dir = tempfile::tempdir().expect("tmp");
+        let index = fake();
+        let mut s = resolved(&dir, &index);
+        let t = s.create_tag("Pick", 0).expect("tag");
+        // Created first, refreshed last: it depends on the two others.
+        let both = create_dynamic(&mut s, &index, "Both", "folder:Picked folder:Betas");
+        let picked = create_dynamic(&mut s, &index, "Picked", "tag:Pick");
+        let betas = create_dynamic(&mut s, &index, "Betas", "beta");
+        s.refresh_dynamic_folders(&index, RefreshScope::Folder(&both), FOLDER_ADD_CAP)
+            .expect("both");
+        assert!(s.ids_in_folder(&both).is_empty());
+        s.set_tags(
+            &keys(&["mid:2@x", "mid:3@x"]),
+            std::slice::from_ref(&t),
+            &[],
+        )
+        .expect("tag");
+        s.refresh_dynamic_folders(&index, RefreshScope::Stale, FOLDER_ADD_CAP)
+            .expect("sync");
+        assert_eq!(s.ids_in_folder(&picked), vec![2, 3]);
+        assert_eq!(s.ids_in_folder(&betas), vec![2, 3]);
+        assert_eq!(s.ids_in_folder(&both), vec![2, 3]);
+        assert!(!s.has_stale_dynamic_folders());
+        // A manual refresh of a dependent folder first refreshes its stale dependencies.
+        s.set_tags(&keys(&["mid:2@x"]), &[], std::slice::from_ref(&t))
+            .expect("untag");
+        s.refresh_dynamic_folders(&index, RefreshScope::Folder(&both), FOLDER_ADD_CAP)
+            .expect("both");
+        assert_eq!(s.ids_in_folder(&picked), vec![3]);
+        assert_eq!(s.ids_in_folder(&both), vec![3]);
+    }
+
+    #[test]
+    fn a_failed_refresh_keeps_the_membership_and_records_the_error() {
+        let dir = tempfile::tempdir().expect("tmp");
+        let index = fake();
+        let mut s = resolved(&dir, &index);
+        let id = create_dynamic(&mut s, &index, "Alpha", "alpha");
+        s.set_folder_query(&id, "alpha OR beta", no_preflight)
+            .expect("query");
+        s.refresh_dynamic_folders(&index, RefreshScope::Folder(&id), 2)
+            .expect("refresh");
+        let info = folder_info(&s, &id);
+        let error = info.refresh_error.expect("error");
+        assert_eq!(error.code, "folder_cap");
+        assert_eq!(error.params["count"], "3");
+        assert_eq!(error.message, "Too many results (3) for a folder (max 2)");
+        assert!(!info.stale, "not retried until something changes");
+        assert_eq!(s.ids_in_folder(&id), vec![1, 2]);
+        s.refresh_dynamic_folders(&index, RefreshScope::Folder(&id), 10)
+            .expect("refresh");
+        assert!(folder_info(&s, &id).refresh_error.is_none());
+        assert_eq!(s.ids_in_folder(&id), vec![1, 2, 3]);
+        assert!(on_disk(&s)["folders"][0].get("refresh_error").is_none());
+    }
+
+    #[test]
+    fn a_loop_written_by_hand_is_reported_not_refreshed() {
+        let dir = tempfile::tempdir().expect("tmp");
+        let path = AnnotationStore::path_for(dir.path(), "0123456789abcdef");
+        std::fs::create_dir_all(path.parent().expect("parent")).expect("dir");
+        std::fs::write(
+            &path,
+            json!({
+                "version": 1,
+                "folders": [
+                    { "id": "f_a", "name": "A", "query": "folder:B", "kind": "dynamic" },
+                    { "id": "f_b", "name": "B", "query": "folder:A", "kind": "dynamic" },
+                    { "id": "f_c", "name": "C", "query": "gamma", "kind": "dynamic" },
+                    { "id": "f_d", "name": "D", "kind": "dynamic" }
+                ]
+            })
+            .to_string(),
+        )
+        .expect("write");
+        let index = fake();
+        let mut s = resolved(&dir, &index);
+        // A dynamic folder without a query is read as static.
+        assert_eq!(folder_info(&s, "f_d").kind, FolderKind::Static);
+        s.refresh_dynamic_folders(&index, RefreshScope::Stale, FOLDER_ADD_CAP)
+            .expect("sync");
+        for id in ["f_a", "f_b"] {
+            let info = folder_info(&s, id);
+            assert_eq!(
+                info.refresh_error.map(|e| e.code).as_deref(),
+                Some("dynamic_folder_cycle")
+            );
+            assert!(!info.stale);
+        }
+        assert_eq!(s.ids_in_folder("f_c"), vec![4]);
+    }
+
+    #[test]
+    fn files_of_earlier_versions_load_and_keep_their_shape() {
+        let dir = tempfile::tempdir().expect("tmp");
+        let path = AnnotationStore::path_for(dir.path(), "0123456789abcdef");
+        std::fs::create_dir_all(path.parent().expect("parent")).expect("dir");
+        // Written by 0.6.0.
+        let old = json!({
+            "version": 1,
+            "tags": [{ "id": "t_a", "name": "A", "color": 2, "created_at": 5 }],
+            "folders": [{ "id": "f_a", "name": "Later", "query": "from:bob", "created_at": 6 }],
+            "messages": { "mid:1@x": { "tags": ["t_a"], "folders": ["f_a"] } }
+        });
+        std::fs::write(&path, old.to_string()).expect("write");
+        let mut s = store(&dir);
+        let info = folder_info(&s, "f_a");
+        assert_eq!(info.kind, FolderKind::Static);
+        assert_eq!(info.query.as_deref(), Some("from:bob"));
+        assert_eq!(s.data().revision, 0);
+        // A 0.7.0 write keeps every field and adds only the revision.
+        s.create_tag("B", 1).expect("tag");
+        let disk = on_disk(&s);
+        assert_eq!(disk["folders"], old["folders"]);
+        assert_eq!(disk["messages"], old["messages"]);
+        assert_eq!(disk["tags"][0], old["tags"][0]);
+        assert_eq!(disk["revision"], 1);
+        // A JSON `FolderInfo` of 0.6.0 (no kind) reads as static.
+        let legacy: FolderInfo = serde_json::from_value(json!({
+            "id": "f", "name": "n", "query": null, "count": 0, "created_at": 0
+        }))
+        .expect("legacy");
+        assert_eq!(legacy.kind, FolderKind::Static);
+    }
+
+    fn file_writes() -> usize {
+        FILE_WRITES.with(std::cell::Cell::get)
+    }
+
+    /// Store on an annotation file written by hand (`content`).
+    fn store_with(dir: &tempfile::TempDir, content: serde_json::Value) -> AnnotationStore {
+        let path = AnnotationStore::path_for(dir.path(), "0123456789abcdef");
+        std::fs::create_dir_all(path.parent().expect("parent")).expect("dir");
+        std::fs::write(&path, content.to_string()).expect("write");
+        store(dir)
+    }
+
+    #[test]
+    fn only_the_inputs_of_a_query_make_a_dynamic_folder_stale() {
+        let dir = tempfile::tempdir().expect("tmp");
+        let index = fake();
+        let mut s = resolved(&dir, &index);
+        let work = s.create_tag("Work", 0).expect("tag");
+        let other = s.create_tag("Other", 1).expect("tag");
+        let tagged = create_dynamic(&mut s, &index, "Tagged", "tag:Work OR tag:Later");
+        let filed = create_dynamic(&mut s, &index, "Filed", "-folder:Inbox alpha");
+        assert!(!s.has_stale_dynamic_folders());
+        let fresh = |s: &AnnotationStore| !s.has_stale_dynamic_folders();
+        // Writes that touch nothing the queries name.
+        s.set_tags(&keys(&["mid:1@x"]), std::slice::from_ref(&other), &[])
+            .expect("other tag");
+        assert!(fresh(&s), "a message tagged with another tag");
+        s.create_folder("Unrelated", None).expect("folder");
+        assert!(fresh(&s), "a new folder with another name");
+        let tagged_rev = s.data().revision;
+        create_dynamic(&mut s, &index, "Third", "gamma");
+        assert!(fresh(&s), "a new dynamic folder");
+        s.update_tag(&work, Some("Job"), None).expect("rename");
+        assert_eq!(
+            s.dynamic_folder(&tagged).expect("tagged").query.as_deref(),
+            Some(r#"tag:"Job" OR tag:Later"#)
+        );
+        assert!(fresh(&s), "a rename that the queries follow");
+        assert!(s.data().revision > tagged_rev);
+        // A tag or folder that a term now designates, or whose membership changed.
+        s.create_tag("Later", 2).expect("tag named by a query");
+        assert!(folder_info(&s, &tagged).stale);
+        assert!(!folder_info(&s, &filed).stale);
+        s.refresh_dynamic_folders(&index, RefreshScope::Stale, FOLDER_ADD_CAP)
+            .expect("sync");
+        assert!(fresh(&s));
+        s.set_tags(&keys(&["mid:4@x"]), std::slice::from_ref(&work), &[])
+            .expect("work tag");
+        assert!(folder_info(&s, &tagged).stale);
+        s.refresh_dynamic_folders(&index, RefreshScope::Stale, FOLDER_ADD_CAP)
+            .expect("sync");
+        assert_eq!(s.ids_in_folder(&tagged), vec![4]);
+        let inbox = s.create_folder("Inbox", None).expect("inbox");
+        assert!(
+            folder_info(&s, &filed).stale,
+            "a folder named by a term exists"
+        );
+        s.refresh_dynamic_folders(&index, RefreshScope::Stale, FOLDER_ADD_CAP)
+            .expect("sync");
+        s.add_to_folder(&inbox, &keys(&["mid:1@x"])).expect("file");
+        assert!(folder_info(&s, &filed).stale);
+        assert!(!folder_info(&s, &tagged).stale);
+        s.refresh_dynamic_folders(&index, RefreshScope::Stale, FOLDER_ADD_CAP)
+            .expect("sync");
+        assert_eq!(s.ids_in_folder(&filed), vec![2]);
+        s.delete_tag(&work).expect("delete");
+        assert!(
+            folder_info(&s, &tagged).stale,
+            "a tag named by a term deleted"
+        );
+    }
+
+    #[test]
+    fn one_refresh_writes_the_file_once() {
+        let dir = tempfile::tempdir().expect("tmp");
+        let index = fake();
+        let mut s = resolved(&dir, &index);
+        let done = s.create_tag("Done", 0).expect("tag");
+        let folders: Vec<String> = ["One", "Two", "Three"]
+            .iter()
+            .map(|name| create_dynamic(&mut s, &index, name, "alpha -tag:Done"))
+            .collect();
+        s.set_tags(&keys(&["mid:2@x"]), std::slice::from_ref(&done), &[])
+            .expect("tag");
+        assert!(folders.iter().all(|id| folder_info(&s, id).stale));
+        let writes = file_writes();
+        s.refresh_dynamic_folders(&index, RefreshScope::Stale, FOLDER_ADD_CAP)
+            .expect("sync");
+        assert_eq!(file_writes(), writes + 1, "three memberships, one write");
+        for id in &folders {
+            assert_eq!(s.ids_in_folder(id), vec![1]);
+            assert!(!folder_info(&s, id).stale);
+        }
+        // The file holds what the store holds.
+        let reloaded = store(&dir).data().clone();
+        let current = s.data();
+        assert_eq!(
+            (&reloaded.tags, &reloaded.folders, &reloaded.messages),
+            (&current.tags, &current.folders, &current.messages)
+        );
+        assert_eq!(reloaded.revision, current.revision);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_failed_refresh_write_leaves_the_store_unchanged() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = tempfile::tempdir().expect("tmp");
+        let index = fake();
+        let mut s = resolved(&dir, &index);
+        let done = s.create_tag("Done", 0).expect("tag");
+        let id = create_dynamic(&mut s, &index, "Open", "alpha -tag:Done");
+        s.set_tags(&keys(&["mid:2@x"]), std::slice::from_ref(&done), &[])
+            .expect("tag");
+        let before = s.data().clone();
+        let folder = s.path().parent().expect("parent").to_path_buf();
+        std::fs::set_permissions(&folder, std::fs::Permissions::from_mode(0o555)).expect("chmod");
+        let result = s.refresh_dynamic_folders(&index, RefreshScope::Stale, FOLDER_ADD_CAP);
+        std::fs::set_permissions(&folder, std::fs::Permissions::from_mode(0o755)).expect("chmod");
+        assert!(result.is_err());
+        assert_eq!(s.data(), &before);
+        s.ensure_resolution(&index).expect("resolution");
+        assert_eq!(s.ids_in_folder(&id), vec![1, 2]);
+        assert!(folder_info(&s, &id).stale);
+    }
+
+    #[test]
+    fn a_self_reference_written_by_hand_does_not_block_other_renames() {
+        let dir = tempfile::tempdir().expect("tmp");
+        let mut s = store_with(
+            &dir,
+            json!({
+                "version": 2,
+                "folders": [
+                    { "id": "f_self", "name": "Loop", "query": "folder:Loop OR x", "kind": "dynamic" },
+                    { "id": "f_plain", "name": "Plain" }
+                ]
+            }),
+        );
+        s.rename_folder("f_plain", "Plain renamed")
+            .expect("unrelated rename");
+        s.rename_folder("f_self", "Loop2")
+            .expect("the query follows the rename");
+        // A new self reference is still refused.
+        let index = fake();
+        let d = create_dynamic(&mut s, &index, "D", "gamma OR folder:Soon");
+        assert_eq!(
+            error_code(s.rename_folder(&d, "Soon").expect_err("self")),
+            "dynamic_folder_self_reference"
+        );
+    }
+
+    #[test]
+    fn a_kind_of_a_later_version_or_a_damaged_record_keeps_the_annotations() {
+        let dir = tempfile::tempdir().expect("tmp");
+        let s = store_with(
+            &dir,
+            json!({
+                "version": 2,
+                "revision": "seven",
+                "tags": [{ "id": "t_a", "name": "A", "color": 1, "changed": -3 }],
+                "folders": [
+                    { "id": "f_smart", "name": "Smart", "query": "x", "kind": "smart" },
+                    { "id": "f_odd", "name": "Odd", "kind": 5 },
+                    {
+                        "id": "f_dyn", "name": "Dyn", "query": "alpha", "kind": "dynamic",
+                        "refresh": { "index_generation": "one", "refreshed_at": 1 },
+                        "refresh_error": { "code": 7 }
+                    }
+                ],
+                "messages": { "mid:1@x": { "tags": ["t_a"], "folders": ["f_smart"] } }
+            }),
+        );
+        assert!(!s.is_unavailable());
+        assert_eq!(s.data().tags.len(), 1);
+        assert_eq!(s.data().folders.len(), 3);
+        assert_eq!(s.data().revision, 0);
+        let smart = &s.data().folders[0];
+        assert_eq!(smart.kind, FolderKind::Unknown);
+        assert_eq!(s.data().folders[1].kind, FolderKind::Unknown);
+        let dynamic = &s.data().folders[2];
+        assert!(dynamic.is_dynamic() && dynamic.refresh.is_none());
+        assert!(dynamic.refresh_error.is_none());
+        assert!(s.is_stale(dynamic), "a damaged record only makes it stale");
+        // Shown as static, never edited by hand.
+        assert_eq!(folder_info(&s, "f_smart").kind, FolderKind::Static);
+        let mut s = s;
+        assert_eq!(
+            error_code(
+                s.add_to_folder("f_smart", &keys(&["mid:2@x"]))
+                    .expect_err("not editable")
+            ),
+            "dynamic_folder_not_editable"
+        );
+        // The file was not set aside.
+        assert!(
+            std::fs::read_dir(s.path().parent().expect("parent"))
+                .expect("ls")
+                .filter_map(std::result::Result::ok)
+                .all(|e| !e.file_name().to_string_lossy().contains(".bak-"))
+        );
+    }
+
+    #[test]
+    fn dynamic_queries_are_capped_in_length() {
+        let dir = tempfile::tempdir().expect("tmp");
+        let index = fake();
+        let mut s = resolved(&dir, &index);
+        let long = format!("alpha OR {}", "z".repeat(MAX_QUERY_CHARS));
+        let (code, params, message) = coded(
+            s.create_dynamic_folder("Long", &long, no_preflight)
+                .expect_err("too long"),
+        );
+        assert_eq!(code, "dynamic_folder_query_too_long");
+        assert_eq!(params, json!({ "max": "2000" }));
+        assert_eq!(
+            message,
+            format!(
+                "The query of a dynamic folder cannot exceed {} characters",
+                crate::messages::group_thousands(2000)
+            )
+        );
+        let id = create_dynamic(&mut s, &index, "Ok", &"é".repeat(MAX_QUERY_CHARS));
+        assert_eq!(
+            error_code(
+                s.set_folder_query(&id, &long, no_preflight)
+                    .expect_err("too long")
+            ),
+            "dynamic_folder_query_too_long"
+        );
+        assert!(s.data().folders.iter().all(|f| f.name != "Long"));
+    }
+
+    #[test]
+    fn names_shaped_like_ids_are_refused_and_lookups_ignore_normalization() {
+        let dir = tempfile::tempdir().expect("tmp");
+        let mut s = store(&dir);
+        for name in ["f_c362dd", "T_0A", " t_abcdef0123456789 "] {
+            let (code, params, _) = coded(s.create_folder(name, None).expect_err(name));
+            assert_eq!(code, "name_reserved");
+            assert_eq!(params["name"], name.trim());
+            assert!(s.create_tag(name, 0).is_err());
+        }
+        for name in ["f_", "f_report", "t_g1", "ft_ab"] {
+            s.create_folder(name, None).expect(name);
+        }
+        let composed = s.create_folder("Caf\u{e9}", None).expect("composed");
+        assert_eq!(
+            s.folder_by_ref("Cafe\u{301}").map(|f| f.id.clone()),
+            Some(composed)
+        );
+        assert_eq!(
+            error_code(s.create_folder("CAFE\u{301}", None).expect_err("same name")),
+            "folder_exists"
+        );
+    }
+
+    #[test]
+    fn the_file_format_is_version_2_only_with_a_dynamic_folder() {
+        let dir = tempfile::tempdir().expect("tmp");
+        let index = fake();
+        let mut s = resolved(&dir, &index);
+        s.create_folder("Static", None).expect("static");
+        assert_eq!(on_disk(&s)["version"], 1);
+        let id = create_dynamic(&mut s, &index, "Dyn", "alpha");
+        let disk = on_disk(&s);
+        assert_eq!(disk["version"], DYNAMIC_FORMAT_VERSION);
+        // 0.6.0 accepts only version 1: it refuses this file instead of dropping the
+        // definition of the dynamic folder.
+        assert_ne!(disk["version"], ANNOTATIONS_FORMAT_VERSION);
+        let reloaded = store(&dir);
+        assert!(
+            reloaded
+                .data()
+                .folders
+                .iter()
+                .any(|f| f.id == id && f.is_dynamic())
+        );
+        s.delete_folder(&id).expect("delete");
+        assert_eq!(on_disk(&s)["version"], 1);
+        // A version written by a later release is set aside, as before.
+        let later = tempfile::tempdir().expect("tmp");
+        let s = store_with(&later, json!({ "version": 3, "tags": [] }));
+        assert!(s.data().tags.is_empty());
     }
 }

@@ -3,8 +3,10 @@ title: Dossiers virtuels
 description: Rangez les résultats d'une recherche dans un dossier virtuel de Mbox Viewer et ajoutez ou retirez des messages. Un dossier reçoit jusqu'à 500 000 résultats.
 section: sort-and-classify
 order: 2
-updated: 2026-12-02
+updated: 2026-12-03
 related:
+  - sort-and-classify/dynamic-folders
+  - sort-and-classify/export-messages
   - sort-and-classify/tags
   - sort-and-classify/multiple-selection
   - sort-and-classify/keyboard-shortcuts
@@ -23,9 +25,10 @@ faq:
       à la fois.
   - q: Un dossier se met-il à jour quand de nouveaux messages correspondent à sa recherche ?
     a: >-
-      Non. Un dossier garde les messages qu'il a reçus et sa recherche n'est jamais réévaluée.
-      Relancez la recherche et enregistrez-la dans le même dossier pour y ajouter les nouveaux
-      résultats.
+      Pas un dossier statique. Il garde les messages qu'il a reçus : relancez la recherche et
+      enregistrez-la dans le même dossier pour y ajouter les nouveaux résultats. Un dossier
+      dynamique suit sa requête et s'actualise après une réindexation ou une modification des tags
+      ou des dossiers.
   - q: Combien de messages une recherche peut-elle enregistrer dans un dossier ?
     a: >-
       **Enregistrer dans un dossier** accepte jusqu'à 500 000 résultats. Au-delà, l'application
@@ -52,6 +55,11 @@ faq:
       Un tag a une couleur et apparaît sous forme de point sur chaque ligne de la liste. Un dossier
       n'a pas de couleur, mais il peut retenir la recherche qui l'a rempli. Les deux sont
       enregistrés hors du fichier mbox et fonctionnent tous deux dans les recherches.
+  - q: Puis-je exporter les messages d'un dossier ?
+    a: >-
+      Oui. Faites un clic droit sur le dossier et choisissez **Exporter en .mbox…** ou **Exporter en
+      zip de .eml…**. Un export contient au plus 10 000 messages, et la boîte mail elle-même n'est
+      pas modifiée.
   - q: Les dossiers résistent-ils à une réindexation ?
     a: >-
       Oui. Les dossiers sont rattachés à l'en-tête Message-ID de chaque message et enregistrés à
@@ -64,6 +72,11 @@ ni déplacés ni copiés. On le remplit en général depuis une recherche avec *
 ajoute tous les résultats d'un coup. Vous pouvez ensuite ajouter ou retirer des messages à la main.
 Un message peut se trouver dans plusieurs dossiers. Le dossier conserve les messages qu'il a reçus
 et retient la recherche qui l'a créé.
+
+Cette page décrit les dossiers statiques, ceux que vous remplissez vous-même. Un
+[dossier dynamique](/docs/sort-and-classify/dynamic-folders) est l'autre type de dossier. Il tire
+ses messages d'une requête enregistrée, et l'application l'actualise quand les résultats ont pu
+changer.
 
 ## Comment enregistrer une recherche dans un dossier ?
 
@@ -86,14 +99,18 @@ Le bouton n'apparaît que lorsqu'une recherche est active et renvoie au moins un
 ## Comment créer un dossier vide ?
 
 Cliquez sur le bouton **+** de la section **Dossiers** de la barre latérale (son info-bulle indique
-**Nouveau dossier**). Tapez le nom et appuyez sur `Entrée`, ou appuyez sur `Échap` pour annuler. Un
-dossier créé ainsi ne retient aucune recherche.
+**Nouveau dossier**). La fenêtre **Nouveau dossier** s'ouvre avec le type **Statique** sélectionné.
+Tapez le nom et cliquez sur **Créer**, ou appuyez sur `Échap` pour annuler. Un dossier créé ainsi ne
+retient aucune recherche. Dans la même fenêtre, le type **Dynamique** crée plutôt un
+[dossier dynamique](/docs/sort-and-classify/dynamic-folders) à partir d'une requête.
 
 Les noms de dossier suivent les mêmes règles que les noms de tag :
 
 - Un nom compte au plus 60 caractères.
 - Un nom est unique dans sa boîte mail et la casse ne compte pas.
 - Un nom ne contient ni guillemets ni caractères de contrôle.
+- Un nom ne peut pas ressembler à l'identifiant d'un tag ou d'un dossier. L'application refuse par
+  exemple `f_3a9c01`.
 
 ## Comment ajouter des messages à la main ?
 
@@ -103,7 +120,8 @@ permettent ensuite de les ranger :
 
 - Faites un clic droit sur la sélection, ouvrez **Ajouter au dossier** et choisissez un dossier.
   L'élément **Nouveau dossier…**, en bas de ce sous-menu, crée un dossier qui contient la
-  sélection.
+  sélection. Les dossiers dynamiques apparaissent grisés dans ce sous-menu, car leur requête décide
+  de leurs messages.
 - Faites glisser la sélection sur un dossier de la barre latérale.
 
 L'application confirme avec le nom du dossier et le nombre de messages ajoutés. Ajouter un message
@@ -115,8 +133,8 @@ qui se trouve déjà dans le dossier ne change rien.
 2. Sélectionnez les messages à retirer.
 3. Faites un clic droit dessus et choisissez **Retirer du dossier « Nom »**.
 
-Cet élément n'apparaît que si la recherche en cours contient ce dossier. Les messages restent dans
-la boîte mail et dans leurs autres dossiers.
+Cet élément n'apparaît que si la recherche en cours contient ce dossier, et jamais pour un dossier
+dynamique. Les messages restent dans la boîte mail et dans leurs autres dossiers.
 
 ## Comment ouvrir un dossier ?
 
@@ -144,10 +162,12 @@ la recherche et le dossier n'est pas modifié. Pour ajouter les nouveaux résult
 **Enregistrer dans un dossier** et choisissez le même dossier. Les messages qui s'y trouvent déjà
 n'y figurent qu'une fois.
 
-> Remarque : Un dossier ne se met jamais à jour tout seul. C'est un ensemble fixe de messages, ce
-> qui garde votre classement stable quand l'archive change.
+> Remarque : Un dossier statique ne se met jamais à jour tout seul. C'est un ensemble fixe de
+> messages, ce qui garde votre classement stable quand l'archive change. Choisissez un
+> [dossier dynamique](/docs/sort-and-classify/dynamic-folders) si vous voulez que le dossier suive
+> sa requête.
 
-## Comment renommer ou supprimer un dossier ?
+## Comment renommer, exporter ou supprimer un dossier ?
 
 Faites un clic droit sur le dossier dans la barre latérale, ou cliquez sur son bouton **…**, qui
 apparaît au survol de la ligne.
@@ -155,11 +175,14 @@ apparaît au survol de la ligne.
 | Élément | Effet |
 |---|---|
 | **Renommer** | Le nom devient modifiable sur place. `Entrée` enregistre et `Échap` annule. |
-| **Relancer la recherche d'origine** | La recherche enregistrée est relancée. L'élément n'apparaît que pour un dossier créé depuis une recherche. |
+| **Relancer la recherche d'origine** | La recherche enregistrée est relancée. L'élément n'apparaît que pour un dossier statique créé depuis une recherche. |
+| **Exporter en .mbox…** | Les messages du dossier sont écrits dans un fichier `.mbox` que vous nommez dans la fenêtre d'enregistrement. |
+| **Exporter en zip de .eml…** | Chaque message est écrit dans un fichier `.eml`, et le tout dans un fichier zip que vous nommez dans la fenêtre d'enregistrement. |
 | **Supprimer…** | L'application demande une confirmation, puis supprime le dossier. Les messages restent dans la boîte mail. |
 
 Renommer un dossier réécrit aussi les recherches enregistrées des autres dossiers qui le
-mentionnent.
+mentionnent. La page [Exporter des messages](/docs/sort-and-classify/export-messages) décrit les
+deux formats d'export et leurs limites.
 
 ## Où les dossiers sont-ils enregistrés ?
 

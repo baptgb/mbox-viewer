@@ -1,4 +1,5 @@
-//! `export_messages` (v0.6): writes a set of messages (ids or a query) as one `.mbox` file or a
+//! `export_messages` (v0.6): writes a set of messages (ids, a query or, since v0.7, the members
+//! of a virtual folder) as one `.mbox` file or a
 //! zip of `.eml` files into the export folder the user chose, with the gates of
 //! `save_attachment`: `export_dir` required and rechecked right before writing, a sanitised
 //! single-component file name, an existing file kept unless `overwrite` is true, an intent line
@@ -27,11 +28,13 @@ use crate::export::{
 use crate::index::MatchingKeys;
 use crate::settings::Settings;
 
-/// Messages to export: explicit ids, or every message matching a query.
+/// Messages to export: explicit ids, every message matching a query, or the members of a
+/// virtual folder (v0.7, static or dynamic, designated by id or case-insensitive name).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Selection {
     Ids(Vec<u64>),
     Query(String),
+    Folder(String),
 }
 
 /// Messages found for a [`Selection`]: the ids to export (given order, or ascending id for a
@@ -57,6 +60,10 @@ pub enum ExportProblem {
     UnknownIds,
     /// The query matches no message.
     NoMatch,
+    /// No folder has this id or name (the reference, as given).
+    UnknownFolder(String),
+    /// The folder holds no message.
+    EmptyFolder,
     Tool(ToolError),
 }
 
@@ -240,6 +247,24 @@ pub fn export_name(
     Ok(name)
 }
 
+/// Warning of an export of a dynamic folder whose stored membership may no longer match its
+/// query (stale, or its last refresh failed): only the app refreshes it.
+fn out_of_date(folder: &crate::annotations::StoredFolder) -> crate::query::Warning {
+    let name = Hygiene::default().line(&folder.name, 60);
+    let when = folder
+        .refresh
+        .as_ref()
+        .and_then(|r| super::tools::date_str(Some(r.refreshed_at.div_euclid(1000))))
+        .map_or_else(
+            || "it was never refreshed".to_string(),
+            |date| format!("it was last refreshed on {date}"),
+        );
+    crate::query::Warning::other(format!(
+        "the dynamic folder \"{name}\" may be out of date ({when}), so the export holds its \
+         messages as of that refresh. Open Mbox Viewer to refresh it."
+    ))
+}
+
 /// Messages of `selection` in `mailbox`. `tag:` and `folder:` are resolved like
 /// `search_messages`.
 pub fn plan(mailbox: &ReadyMailbox, selection: &Selection) -> Result<Plan, ExportProblem> {
@@ -262,6 +287,28 @@ pub fn plan(mailbox: &ReadyMailbox, selection: &Selection) -> Result<Plan, Expor
                 ids: found,
                 unknown_ids: unknown,
                 warnings: Vec::new(),
+            })
+        }
+        Selection::Folder(reference) => {
+            let store = mailbox.annotations();
+            let folder = store
+                .folder_by_ref(reference.trim())
+                .ok_or_else(|| ExportProblem::UnknownFolder(reference.clone()))?;
+            let ids = store.ids_in_folder(&folder.id);
+            if ids.is_empty() {
+                return Err(ExportProblem::EmptyFolder);
+            }
+            if ids.len() > MAX_EXPORT_MESSAGES {
+                return Err(ExportProblem::TooMany(Some(ids.len() as u64)));
+            }
+            let mut warnings = Vec::new();
+            if store.is_stale(folder) || (folder.is_dynamic() && folder.refresh_error.is_some()) {
+                warnings.push(out_of_date(folder));
+            }
+            Ok(Plan {
+                ids,
+                unknown_ids: Vec::new(),
+                warnings,
             })
         }
         Selection::Query(query) => {
@@ -386,6 +433,15 @@ fn tool_error(problem: ExportProblem) -> ToolError {
             "No message matches the query, so nothing was exported. Check the query with \
              search_messages.",
         ),
+        ExportProblem::UnknownFolder(reference) => ToolError::not_found(format!(
+            "Folder \"{}\" does not exist, so nothing was exported. Call \
+             list_tags_and_folders to find folder ids.",
+            Hygiene::default().line(&reference, 60)
+        )),
+        ExportProblem::EmptyFolder => ToolError::not_found(
+            "The folder has no messages, so nothing was exported. Check the counts with \
+             list_tags_and_folders.",
+        ),
         ExportProblem::Tool(e) => e,
     }
 }
@@ -402,18 +458,20 @@ pub(crate) fn export_messages(
         None
     };
     let query = args.opt_str("query", MAX_QUERY_CHARS)?;
-    let selection = match (ids, query) {
-        (Some(ids), None) => Selection::Ids(ids),
-        (None, Some(query)) => Selection::Query(query.to_string()),
-        (Some(_), Some(_)) => {
+    let folder = args.opt_str("folder_id", 200)?;
+    let selection = match (ids, query, folder) {
+        (Some(ids), None, None) => Selection::Ids(ids),
+        (None, Some(query), None) => Selection::Query(query.to_string()),
+        (None, None, Some(folder)) => Selection::Folder(folder.to_string()),
+        (None, None, None) => {
             return Err(ToolError::invalid(
-                "Pass either 'ids' or 'query', not both. Fix the arguments and retry.",
+                "Pass 'ids' (message ids), 'query' (a search query; an empty query selects \
+                 every message) or 'folder_id' (a virtual folder). Fix the arguments and retry.",
             ));
         }
-        (None, None) => {
+        _ => {
             return Err(ToolError::invalid(
-                "Pass 'ids' (message ids) or 'query' (a search query; an empty query selects \
-                 every message). Fix the arguments and retry.",
+                "Pass only one of 'ids', 'query' and 'folder_id'. Fix the arguments and retry.",
             ));
         }
     };

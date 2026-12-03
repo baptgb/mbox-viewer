@@ -47,6 +47,7 @@ has kind `index` but no `index: ` prefix). The mock builds the same text (`src/a
 | name too long | `name_too_long` | `max` | `The name cannot exceed {max} characters` |
 | control character | `name_control_chars` | | `The name cannot contain control characters` |
 | quotation marks | `name_quotes` | | `The name cannot contain quotation marks` |
+| name shaped like a generated id (`t_` or `f_` followed by hexadecimal digits, v0.7) | `name_reserved` | `name` | `"{name}" looks like an identifier: choose another name` |
 | duplicate tag | `tag_exists` | `name` | `A tag named "{name}" already exists` |
 | duplicate folder | `folder_exists` | `name` | `A folder named "{name}" already exists` |
 | invalid color | `invalid_color` | `color`, `max` | `Invalid color: {color} (expected 0 to {max})` |
@@ -74,6 +75,31 @@ indexing job, a reindex or the background check) gets the `error` status with th
 | folder with more than 500,000 mail files (`import::MAX_IMPORT_FILES`) | `too_many_files` | `max` (plain digits) | `The folder contains more than {max} mail files` |
 | file extension other than `.mbox`, `.mbx`, `.eml`, `.emlx` (or none), or a `.eml` / `.emlx` file that does not start with a header block | `unsupported_file` | `extension` (lowercase, without the dot) | `Cannot open this .{extension} file: open an mbox file, an .eml or .emlx message, or a folder of messages` |
 | several message files whose only common folder is the root of a disk, or that are on different Windows drives | `files_in_different_folders` | | `The files are in different places: open files from a single folder` |
+
+## Dynamic folders and export (v0.7), `AppError::Coded` of kind `other`
+
+Dynamic folders (`create_dynamic_folder`, `set_folder_query`, `refresh_dynamic_folder`,
+`sync_dynamic_folders`) also use `folder_cap` (more than 500,000 results), `folder_not_found`,
+`mailbox_not_ready` and the name codes of `create_folder`. A refresh that fails during
+`sync_dynamic_folders` or `refresh_dynamic_folder` is not an error of the command: it is stored in
+`FolderInfo.refresh_error` with the same code, params and message (`other` with an English message
+for a failure without a dedicated code). `export_messages_to_file` uses
+the `export_*` codes. Numeric params are plain digits; the English message groups them like
+`folder_cap`.
+
+| Situation | code | params | Message |
+|---|---|---|---|
+| dynamic folder with an empty query | `dynamic_folder_query_empty` | | `The query of a dynamic folder cannot be empty` |
+| query longer than 2,000 characters (`annotations::MAX_QUERY_CHARS`) | `dynamic_folder_query_too_long` | `max` (plain digits) | `The query of a dynamic folder cannot exceed {max} characters` |
+| query naming its own folder (by name or id) | `dynamic_folder_self_reference` | `name` | `The query of "{name}" cannot refer to the folder itself` |
+| dynamic folders depending on each other | `dynamic_folder_cycle` | `name` | `The dynamic folders depend on each other in a loop through "{name}"` |
+| `add_to_folder`, `remove_from_folder` or `add_search_to_folder` on a dynamic folder | `dynamic_folder_not_editable` | `name` | `"{name}" is a dynamic folder: edit its query to change its messages` |
+| `set_folder_query` or `refresh_dynamic_folder` on a static folder | `folder_not_dynamic` | `name` | `"{name}" is not a dynamic folder` |
+| selection without any message | `export_empty` | | `There are no messages to export` |
+| more than 10,000 messages (`export::MAX_EXPORT_MESSAGES`) | `export_too_many` | `max` (plain digits) | `Too many messages to export (max {max})` |
+| raw messages above 2 GiB (`export::MAX_EXPORT_BYTES`) | `export_too_large` | | `The messages to export exceed 2 GiB` |
+| destination refused (a path not chosen in the export dialog of this session, a place inside the app data folder, a folder, a relative path or a missing folder) | `export_destination_refused` | | `The export cannot be written to this location: choose another one` |
+| destination that is the source file of a mailbox or a member of a selection, or a place inside the source folder of a folder mailbox (a selection protects only its files) | `export_destination_mailbox` | `name` (mailbox name) | `The export would replace or write into the mail of "{name}": choose another location` |
 
 ## Search warnings (`SearchResponse.warnings`, shown as chips)
 

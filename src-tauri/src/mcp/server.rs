@@ -189,9 +189,10 @@ pub fn tool_definitions() -> Vec<Tool> {
         .with_annotations(read_only()),
         Tool::new(
             "list_tags_and_folders",
-            "List the tags (id, name, color, count) and virtual folders (id, name, count, query) \
-             the user created in Mbox Viewer for a mailbox (use them with tag: and folder: in \
-             search_messages).",
+            "List the tags (id, name, color, count) and virtual folders (id, name, count, kind, \
+             query) the user created in Mbox Viewer for a mailbox (use them with tag: and folder: \
+             in search_messages). A dynamic folder holds the result of its query at its last \
+             refresh in the app (stale: true when the mail or the tags changed since).",
             schema(json!({ "mailbox": mailbox_prop() }), &["mailbox"]),
         )
         .with_title("List tags and folders")
@@ -267,7 +268,8 @@ pub fn tool_definitions() -> Vec<Tool> {
             "add_to_folder",
             format!(
                 "Add messages to a virtual folder (name or id). An unknown folder returns \
-                 not_found. Returns updated and unknown_ids.{WRITE_NOTE}"
+                 not_found; a dynamic folder cannot be changed (invalid_argument). Returns updated \
+                 and unknown_ids.{WRITE_NOTE}"
             ),
             schema(
                 json!({
@@ -284,7 +286,8 @@ pub fn tool_definitions() -> Vec<Tool> {
             "remove_from_folder",
             format!(
                 "Remove messages from a virtual folder (name or id). An unknown folder returns \
-                 not_found. Returns updated and unknown_ids.{WRITE_NOTE}"
+                 not_found; a dynamic folder cannot be changed (invalid_argument). Returns updated \
+                 and unknown_ids.{WRITE_NOTE}"
             ),
             schema(
                 json!({
@@ -401,7 +404,8 @@ pub fn tool_definitions() -> Vec<Tool> {
         .with_annotations(read_only()),
         Tool::new(
             tools::EXPORT_MESSAGES,
-            "Write messages (ids, or every message matching a query) into the export folder the \
+            "Write messages (ids, every message matching a query, or the messages of a virtual \
+             folder) into the export folder the \
              user chose in Mbox Viewer settings (returns export_dir_not_set if there is none), \
              as one .mbox file or a .zip of .eml files, and return the path written. At most \
              10000 messages and 2 GiB per file. The file name is sanitised and kept inside that \
@@ -412,12 +416,13 @@ pub fn tool_definitions() -> Vec<Tool> {
                     "mailbox": mailbox_prop(),
                     "ids": {
                         "type": "array",
-                        "description": "Message ids to export (pass ids or query)",
+                        "description": "Message ids to export (pass ids, query or folder_id)",
                         "items": { "type": "integer", "minimum": 0 },
                         "minItems": 1,
                         "maxItems": crate::export::MAX_EXPORT_MESSAGES
                     },
-                    "query": { "type": "string", "description": "Export every message matching this query (pass ids or query; empty for all)", "maxLength": tools::MAX_QUERY_CHARS },
+                    "query": { "type": "string", "description": "Export every message matching this query (pass ids, query or folder_id; empty for all)", "maxLength": tools::MAX_QUERY_CHARS },
+                    "folder_id": { "type": "string", "description": "Export the messages of this virtual folder, by id or name (pass ids, query or folder_id)", "maxLength": 200 },
                     "format": { "type": "string", "enum": ["mbox", "eml_zip"], "default": "mbox", "description": "One .mbox file, or a .zip with one .eml file per message" },
                     "file_name": { "type": "string", "description": "File name (no folders); the extension .mbox or .zip is added when missing. Default: '<mailbox name> export'", "maxLength": 255 },
                     "overwrite": { "type": "boolean", "default": false, "description": "Replace an existing file of the same name" }

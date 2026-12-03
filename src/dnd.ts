@@ -1,7 +1,8 @@
 // State of dragging messages onto a folder or a tag of the sidebar.
 
 import { create } from "zustand";
-import { tn } from "./i18n";
+import { t, tn } from "./i18n";
+import { isDynamic } from "./lib/folders";
 import { trackPointerDrag } from "./lib/pointerDrag";
 import { useStore } from "./store";
 
@@ -104,6 +105,11 @@ async function dropOn(target: DropTarget, ids: number[]) {
   if (target.kind === "folder") {
     const folder = ann.folders.find((f) => f.id === target.id);
     if (!folder) return;
+    if (isDynamic(folder)) {
+      // its messages come from its query: refused here, with the way to change them
+      s.pushToast("info", t("error.dynamic_folder_not_editable", { name: folder.name }));
+      return;
+    }
     const ok = await s.guard(s.addToFolder(folder.id, ids).then(() => true));
     if (ok) s.pushToast("success", tn("toast.addedToFolder", ids.length, { name: folder.name }));
   } else {

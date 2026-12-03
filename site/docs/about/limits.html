@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Limits and known issues | Mbox Viewer</title>
-<meta name="description" content="Mbox Viewer 0.6.0 parses the first 64 MiB of a message and reads attachments up to 20 MiB. This page lists every limit and the known issues.">
+<meta name="description" content="Mbox Viewer 0.7.0 parses the first 64 MiB of a message and reads attachments up to 20 MiB. This page lists every limit and the known issues.">
 <link rel="canonical" href="https://baptgb.github.io/mbox-viewer/docs/about/limits.html">
 <link rel="alternate" hreflang="en" href="https://baptgb.github.io/mbox-viewer/docs/about/limits.html">
 <link rel="alternate" hreflang="fr" href="https://baptgb.github.io/mbox-viewer/fr/docs/about/limits.html">
@@ -12,7 +12,7 @@
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Mbox Viewer">
 <meta property="og:title" content="Limits and known issues">
-<meta property="og:description" content="Mbox Viewer 0.6.0 parses the first 64 MiB of a message and reads attachments up to 20 MiB. This page lists every limit and the known issues.">
+<meta property="og:description" content="Mbox Viewer 0.7.0 parses the first 64 MiB of a message and reads attachments up to 20 MiB. This page lists every limit and the known issues.">
 <meta property="og:url" content="https://baptgb.github.io/mbox-viewer/docs/about/limits.html">
 <meta property="og:image" content="https://baptgb.github.io/mbox-viewer/screenshots/main.png">
 <meta property="og:image:width" content="2560">
@@ -22,7 +22,7 @@
 <meta property="og:locale:alternate" content="fr_FR">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Limits and known issues">
-<meta name="twitter:description" content="Mbox Viewer 0.6.0 parses the first 64 MiB of a message and reads attachments up to 20 MiB. This page lists every limit and the known issues.">
+<meta name="twitter:description" content="Mbox Viewer 0.7.0 parses the first 64 MiB of a message and reads attachments up to 20 MiB. This page lists every limit and the known issues.">
 <meta name="twitter:image" content="https://baptgb.github.io/mbox-viewer/screenshots/main.png">
 <meta name="twitter:image:alt" content="Mbox Viewer showing an inbox with a message open">
 <meta name="theme-color" content="#f4f7fb" media="(prefers-color-scheme: light)">
@@ -36,10 +36,10 @@
   "@context": "https://schema.org",
   "@type": "TechArticle",
   "headline": "Limits and known issues",
-  "description": "Mbox Viewer 0.6.0 parses the first 64 MiB of a message and reads attachments up to 20 MiB. This page lists every limit and the known issues.",
+  "description": "Mbox Viewer 0.7.0 parses the first 64 MiB of a message and reads attachments up to 20 MiB. This page lists every limit and the known issues.",
   "inLanguage": "en",
-  "datePublished": "2026-12-02",
-  "dateModified": "2026-12-02",
+  "datePublished": "2026-12-03",
+  "dateModified": "2026-12-03",
   "url": "https://baptgb.github.io/mbox-viewer/docs/about/limits.html",
   "mainEntityOfPage": "https://baptgb.github.io/mbox-viewer/docs/about/limits.html",
   "image": "https://baptgb.github.io/mbox-viewer/screenshots/main.png",
@@ -127,7 +127,7 @@
       "name": "How many messages can a virtual folder receive at once?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Save to folder adds up to 500,000 messages in one action. A larger result is refused with the message \"Too many results … for a folder\". Narrow the search first, then save it again."
+        "text": "Save to folder adds up to 500,000 messages in one action, and a dynamic folder holds 500,000 messages at most. A larger result is refused with the message \"Too many results … for a folder\". Narrow the search first, then save it again."
       }
     },
     {
@@ -159,7 +159,7 @@
       "name": "Are tags shared between two mailboxes?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "No. Each mailbox has its own tags and virtual folders. They cannot be exported, so back up the annotations folder to keep them."
+        "text": "No. Each mailbox has its own tags and virtual folders. An export of messages does not carry them, so back up the annotations folder to keep them."
       }
     },
     {
@@ -242,6 +242,8 @@
       <ul aria-labelledby="nav-sort-and-classify">
         <li><a href="../../docs/sort-and-classify/tags.html">Tag messages</a></li>
         <li><a href="../../docs/sort-and-classify/virtual-folders.html">Virtual folders</a></li>
+        <li><a href="../../docs/sort-and-classify/dynamic-folders.html">Dynamic folders</a></li>
+        <li><a href="../../docs/sort-and-classify/export-messages.html">Export messages</a></li>
         <li><a href="../../docs/sort-and-classify/multiple-selection.html">Select several messages and drag and drop</a></li>
         <li><a href="../../docs/sort-and-classify/keyboard-shortcuts.html">Keyboard shortcuts</a></li>
       </ul>
@@ -305,7 +307,7 @@
         <ol><li><a href="#what-can-mbox-viewer-do-and-what-is-out-of-scope">What can Mbox Viewer do, and what is out of scope?</a></li><li><a href="#which-limits-apply-to-files-and-messages">Which limits apply to files and messages?</a></li><li><a href="#which-limits-apply-to-search-tags-and-folders">Which limits apply to search, tags and folders?</a></li><li><a href="#which-limits-apply-to-ai-agents">Which limits apply to AI agents?</a></li><li><a href="#what-are-the-known-issues">What are the known issues?</a></li><li><a href="#where-do-i-follow-changes">Where do I follow changes?</a></li><li><a href="#faq">Frequently asked questions</a></li><li><a href="#related">Related pages</a></li></ol>
       </nav>
       <div class="doc-content">
-<p>Mbox Viewer 0.6.0 opens mbox files of any size, but it bounds single messages, some bulk actions and
+<p>Mbox Viewer 0.7.0 opens mbox files of any size, but it bounds single messages, some bulk actions and
 the answers it gives to AI agents. These bounds keep the app responsive and the memory use low. The
 tables below list each limit with its value from the source code. The last sections list the known
 issues and their workarounds.</p>
@@ -424,7 +426,7 @@ message from the file.</p>
 <td>10</td>
 </tr>
 <tr>
-<td>Messages exported by <code>--export</code> or <code>export_messages</code></td>
+<td>Messages per export, from the app, <code>--export</code> or <code>export_messages</code></td>
 <td>10,000, and 2 GiB in total</td>
 </tr>
 <tr>
@@ -436,8 +438,16 @@ message from the file.</p>
 <td>500,000 per action</td>
 </tr>
 <tr>
+<td>Messages in a dynamic folder</td>
+<td>500,000. A larger result makes the refresh fail, and the folder keeps its previous messages.</td>
+</tr>
+<tr>
+<td>Query of a dynamic folder</td>
+<td>2,000 characters</td>
+</tr>
+<tr>
 <td>Tag and folder names</td>
-<td>60 characters at most. A name is unique per mailbox and has no quotation marks.</td>
+<td>60 characters at most. A name is unique per mailbox and has no quotation marks. A name such as <code>f_3a9c01</code>, shaped like the id of a tag or folder, is refused.</td>
 </tr>
 <tr>
 <td>Tag colors</td>
@@ -570,6 +580,14 @@ parameter range.</p>
 <td>Tags and folders can be created during the first indexing but applied only once the mailbox is ready.</td>
 <td>Wait for the indexing to finish.</td>
 </tr>
+<tr>
+<td>A dynamic folder whose query uses <code>newer_than:</code> or <code>older_than:</code> does not follow the clock.</td>
+<td>Click the refresh button of the folder in the sidebar.</td>
+</tr>
+<tr>
+<td>A version before 0.7.0 does not read the tags and folders of a mailbox that has a dynamic folder. Its MCP server reports them as unavailable, and so does a Claude Desktop extension exported by that version. The app of that version renames the file to <code>&lt;mailbox id&gt;.json.bak-&lt;date&gt;</code> in the <code>annotations</code> folder and starts with no tags or folders.</td>
+<td>Export the Claude Desktop extension again after each update. After going back to an earlier version and then updating again, quit the app and rename the newest <code>.bak-</code> file back to <code>&lt;mailbox id&gt;.json</code>.</td>
+</tr>
 </tbody></table>
 </div>
 <h2 id="where-do-i-follow-changes">Where do I follow changes?</h2>
@@ -595,7 +613,7 @@ limit that blocks your work, describe your case in a discussion.
       </details>
       <details>
         <summary>How many messages can a virtual folder receive at once?</summary>
-        <div class="faq-answer"><p><strong>Save to folder</strong> adds up to 500,000 messages in one action. A larger result is refused with the message &quot;Too many results … for a folder&quot;. Narrow the search first, then save it again.</p></div>
+        <div class="faq-answer"><p><strong>Save to folder</strong> adds up to 500,000 messages in one action, and a dynamic folder holds 500,000 messages at most. A larger result is refused with the message &quot;Too many results … for a folder&quot;. Narrow the search first, then save it again.</p></div>
       </details>
       <details>
         <summary>How long can a tag or folder name be?</summary>
@@ -611,7 +629,7 @@ limit that blocks your work, describe your case in a discussion.
       </details>
       <details>
         <summary>Are tags shared between two mailboxes?</summary>
-        <div class="faq-answer"><p>No. Each mailbox has its own tags and virtual folders. They cannot be exported, so back up the <code>annotations</code> folder to keep them.</p></div>
+        <div class="faq-answer"><p>No. Each mailbox has its own tags and virtual folders. An export of messages does not carry them, so back up the <code>annotations</code> folder to keep them.</p></div>
       </details>
       <details>
         <summary>Which attachments does search read?</summary>
@@ -626,6 +644,8 @@ limit that blocks your work, describe your case in a discussion.
     <section class="doc-related" aria-labelledby="related">
       <h2 id="related">Related pages</h2>
       <ul>
+        <li><a href="../../docs/sort-and-classify/dynamic-folders.html">Dynamic folders</a><span>A dynamic folder in Mbox Viewer is a saved search. Its messages follow the query, and the app refreshes it after a reindex or a change of the tags it names.</span></li>
+        <li><a href="../../docs/sort-and-classify/export-messages.html">Export messages</a><span>Export a folder or selected messages from Mbox Viewer as one .mbox file or as a zip of .eml files. One export holds 10,000 messages and 2 GiB.</span></li>
         <li><a href="../../docs/troubleshooting/indexing.html">Indexing problems</a><span>Fix a mailbox stuck in Queued, marked File changed, File not found or Index needs rebuilding, or indexed with fewer messages than expected.</span></li>
         <li><a href="../../docs/troubleshooting/search-finds-nothing.html">Search finds nothing</a><span>Find out why a search in Mbox Viewer returns no result or too few, and how to fix the query, the dates, the word forms or the selected mailbox.</span></li>
         <li><a href="../../docs/troubleshooting/mcp.html">MCP problems</a><span>Fix an AI agent that cannot reach Mbox Viewer. Each error code of the MCP server is listed with its cause, its fix and the log to read.</span></li>
@@ -633,7 +653,7 @@ limit that blocks your work, describe your case in a discussion.
       </ul>
     </section>
     <footer class="doc-meta">
-      <p>Last updated: <time datetime="2026-12-02">2 December 2026</time></p>
+      <p>Last updated: <time datetime="2026-12-03">3 December 2026</time></p>
       <p><a href="https://github.com/baptgb/mbox-viewer/blob/main/site-src/docs/en/about/limits.md">Edit this page on GitHub</a></p>
     </footer>
     </article>
@@ -649,7 +669,7 @@ limit that blocks your work, describe your case in a discussion.
       <li><a href="https://github.com/baptgb/mbox-viewer/blob/main/LICENSE">MIT license</a></li>
       <li><a href="../../fr/docs/about/limits.html" hreflang="fr" lang="fr">Version française</a></li>
     </ul>
-    <p>Mbox Viewer <span data-version>0.6.0</span> is free and open source.</p>
+    <p>Mbox Viewer <span data-version>0.7.0</span> is free and open source.</p>
   </div>
 </footer>
 <script src="../../docs/docs.js" defer></script>

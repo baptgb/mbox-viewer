@@ -3,7 +3,7 @@ title: Référence des outils
 description: Le serveur MCP de Mbox Viewer propose 18 outils, 3 prompts et des ressources. Cette page donne leurs paramètres, leurs limites et leurs codes d'erreur.
 section: mcp
 order: 6
-updated: 2026-12-02
+updated: 2026-12-03
 related:
   - mcp/overview
   - mcp/permissions
@@ -53,6 +53,16 @@ faq:
     a: >-
       Deux appels tournent en même temps dans un processus serveur. Chaque client démarre son
       propre processus.
+  - q: L'agent peut-il exporter un dossier virtuel entier ?
+    a: >-
+      Oui. `export_messages` accepte un `folder_id` à la place de `ids` ou de `query`, et écrit tous
+      les messages de ce dossier. Pour un dossier dynamique, il exporte les messages de la dernière
+      actualisation.
+  - q: L'agent distingue-t-il un dossier dynamique d'un dossier statique ?
+    a: >-
+      Oui. Chaque dossier de la réponse de `list_tags_and_folders` porte un `kind`, `static` ou
+      `dynamic`, ainsi que la `query` d'un dossier dynamique. L'agent ne peut ni créer un dossier
+      dynamique ni changer ses messages.
   - q: L'agent peut-il chercher dans toutes mes boîtes mail en un appel ?
     a: >-
       Oui. `search_all_mailboxes` lance une requête sur toutes les boîtes mail partagées et fusionne
@@ -85,7 +95,7 @@ plusieurs ressources, décrits à la fin de cette page.
 | `get_message` | Donne les en-têtes, le texte brut et la liste des pièces jointes d'un message. | Lecture |
 | `get_thread` | Donne les messages d'une conversation dans l'ordre chronologique et raccourcit leur texte. | Lecture |
 | `list_labels` | Liste les libellés Gmail d'une boîte mail avec leur nombre de messages. | Lecture |
-| `list_tags_and_folders` | Liste les tags et les dossiers virtuels d'une boîte mail avec leurs effectifs. | Lecture |
+| `list_tags_and_folders` | Liste les tags et les dossiers virtuels d'une boîte mail avec leurs effectifs. Il donne aussi le type et la requête de chaque dossier. | Lecture |
 | `suggest_senders` | Propose jusqu'à 10 adresses d'expéditeurs qui commencent par un préfixe et place les plus fréquentes en tête. | Lecture |
 | `get_attachment_text` | Donne le texte extrait d'une pièce jointe d'un message. | Lecture |
 | `get_statistics` | Donne le nombre de messages d'une requête par expéditeur, domaine, mois, libellé ou jour de la semaine. | Lecture |
@@ -93,9 +103,9 @@ plusieurs ressources, décrits à la fin de cette page.
 | `search_all_mailboxes` | Cherche dans toutes les boîtes mail partagées avec une seule requête et fusionne les résultats. | Lecture |
 | `create_tag` | Crée un tag, ou renvoie le tag existant avec `created: false`. | Écriture |
 | `set_message_tags` | Ajoute des tags à des messages ou les leur retire. | Écriture |
-| `create_folder` | Crée un dossier virtuel, ou renvoie le dossier existant avec `created: false`. | Écriture |
-| `add_to_folder` | Ajoute des messages à un dossier virtuel. | Écriture |
-| `remove_from_folder` | Retire des messages d'un dossier virtuel. | Écriture |
+| `create_folder` | Crée un dossier virtuel statique, ou renvoie le dossier existant avec `created: false`. | Écriture |
+| `add_to_folder` | Ajoute des messages à un dossier virtuel statique. | Écriture |
+| `remove_from_folder` | Retire des messages d'un dossier virtuel statique. | Écriture |
 | `save_attachment` | Enregistre une pièce jointe dans le dossier d'export et renvoie le chemin écrit. | Export |
 | `export_messages` | Écrit un ensemble de messages dans le dossier d'export, en un seul fichier `.mbox` ou en un zip de fichiers `.eml`. | Export |
 
@@ -124,7 +134,7 @@ répond `invalid_argument`.
 | `add_to_folder` | `mailbox`, `folder` (nom ou identifiant), `ids` (de 1 à 200) | Aucun |
 | `remove_from_folder` | `mailbox`, `folder` (nom ou identifiant), `ids` (de 1 à 200) | Aucun |
 | `save_attachment` | `mailbox`, `id`, `attachment_index` (fourni par `get_message`) | `file_name` (un nom simple de 255 caractères au plus), `overwrite` (`false` par défaut) |
-| `export_messages` | `mailbox`, et `ids` (10 000 au plus) ou `query` | `format` (`mbox` par défaut, ou `eml_zip`), `file_name` (un nom simple de 255 caractères au plus, `<nom de la boîte> export.mbox` ou `.zip` par défaut), `overwrite` (`false` par défaut) |
+| `export_messages` | `mailbox`, et un seul des trois paramètres `ids` (10 000 au plus), `query` ou `folder_id` (l'identifiant ou le nom d'un dossier virtuel, sans tenir compte de la casse) | `format` (`mbox` par défaut, ou `eml_zip`), `file_name` (un nom simple de 255 caractères au plus, `<nom de la boîte> export.mbox` ou `.zip` par défaut), `overwrite` (`false` par défaut) |
 
 Les 16 noms de couleur de `create_tag` sont red, orange, amber, yellow, lime, green, emerald, teal,
 cyan, sky, blue, indigo, violet, purple, pink et rose. Ils suivent l'ordre de la palette de 0 à 15.
@@ -132,6 +142,8 @@ cyan, sky, blue, indigo, violet, purple, pink et rose. Ils suivent l'ordre de la
 Une référence de tag ou de dossier cherche d'abord un identifiant exact. Sinon, elle cherche un
 nom sans tenir compte de la casse. Un tag ou un dossier inconnu répond `not_found` et rien n'est
 modifié. Créez d'abord le tag avec `create_tag`.
+`add_to_folder` et `remove_from_folder` répondent `invalid_argument` pour un dossier dynamique et
+ne modifient rien, car c'est la requête de ce dossier qui décide de ses messages.
 
 ## Que renvoie chaque outil ?
 
@@ -145,7 +157,7 @@ Chaque réponse est un seul bloc de JSON compact. Les champs vides n'y figurent 
 | `get_message` | Les en-têtes, `message_id`, `attachments` (index, nom de fichier, type et taille), `text`, `text_source` (`plain` ou `html`), `truncated`, `max_chars` et `flags` |
 | `get_thread` | `thread_id`, `total`, `limit`, `omitted` et `messages`, chacun avec son résumé et son texte |
 | `list_labels` | `labels` avec `name` et `count` |
-| `list_tags_and_folders` | `tags` avec `id`, `name`, `color` et `count`, puis `folders` avec `id`, `name`, `count` et `query` |
+| `list_tags_and_folders` | La réponse contient `tags` avec `id`, `name`, `color` et `count`, puis `folders` avec `id`, `name`, `kind` (`static` ou `dynamic`), `count` et `query`. Un dossier dynamique porte aussi `refreshed_at`, `stale: true` quand son contenu n'est peut-être plus à jour et `refresh_error` (un code) après un échec d'actualisation |
 | `suggest_senders` | `senders` avec `address` et `count` |
 | `create_tag`, `create_folder` | Le tag ou le dossier, et `created` |
 | `set_message_tags`, `add_to_folder`, `remove_from_folder` | `updated` (le nombre de messages trouvés) et `unknown_ids` |
@@ -242,8 +254,13 @@ n'utilisent ni modèle ni connexion réseau.
   les résultats par date (du plus récent au plus ancien par défaut) ou par pertinence. Chaque
   élément porte l'identifiant `mailbox` à passer à `get_message`. La pagination s'arrête à 10 000
   résultats et `next_offset` vaut null au-delà.
-- `export_messages` écrit un ensemble de messages dans le dossier d'export. Passez leurs `ids`, ou
-  une `query` pour exporter tous les messages qui y correspondent. Le format `mbox` écrit un seul
+- `export_messages` écrit un ensemble de messages dans le dossier d'export. Passez leurs `ids`,
+  une `query` pour exporter tous les messages qui y correspondent, ou un `folder_id` pour exporter
+  tous les messages d'un dossier virtuel. Donnez un seul des trois. Un dossier dynamique exporte
+  les messages de sa dernière actualisation dans l'application, car le serveur ne lance jamais la
+  requête d'un dossier. Quand ce dossier est périmé ou que sa dernière actualisation a échoué, la
+  réponse porte un avertissement avec la date de l'actualisation. Un dossier inconnu ou vide répond
+  `not_found`. Le format `mbox` écrit un seul
   fichier `.mbox` avec les octets d'origine de chaque message (mboxrd, avec une ligne `From `
   avant chaque message). Le format `eml_zip` écrit un seul fichier zip qui contient un fichier
   `.eml` par message. Chaque nom a la forme `<id>-<subject>.eml`, où l'objet est débarrassé des
@@ -261,7 +278,7 @@ Certains clients lisent les ressources MCP en plus des outils.
 |---|---|
 | `mbox://<mailbox id>` | Une boîte mail partagée, en JSON, avec les mêmes champs qu'un élément de `list_mailboxes` |
 | `mbox://<mailbox id>/tags` | Les tags de la boîte mail avec leur identifiant, leur nom, leur couleur et leur nombre de messages, en JSON |
-| `mbox://<mailbox id>/folders` | Les dossiers virtuels de la boîte mail avec leur identifiant, leur nom, leur nombre de messages et leur requête, en JSON |
+| `mbox://<mailbox id>/folders` | Les dossiers virtuels de la boîte mail avec leur identifiant, leur nom, leur type, leur nombre de messages et leur requête, en JSON |
 | `mbox://<mailbox id>/messages/<id>` | Un message en texte brut, entre des marqueurs de contenu non fiable |
 
 Les ressources appliquent les mêmes contrôles d'autorisation et le même nettoyage que les outils,

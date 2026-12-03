@@ -38,8 +38,8 @@
   "headline": "Journal des modifications et versions",
   "description": "Trouvez le journal des modifications et les installateurs de Mbox Viewer, puis mettez l'application à jour sans perdre vos tags.",
   "inLanguage": "fr",
-  "datePublished": "2026-12-02",
-  "dateModified": "2026-12-02",
+  "datePublished": "2026-12-03",
+  "dateModified": "2026-12-03",
   "url": "https://baptgb.github.io/mbox-viewer/fr/docs/about/changelog.html",
   "mainEntityOfPage": "https://baptgb.github.io/mbox-viewer/fr/docs/about/changelog.html",
   "image": "https://baptgb.github.io/mbox-viewer/screenshots/main.png",
@@ -111,7 +111,15 @@
       "name": "Quelle est la dernière version de Mbox Viewer ?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "La dernière version est la 0.6.0. Elle a été publiée le 2 décembre 2026. Elle cherche dans les pièces jointes, ajoute un panneau de facettes et les messages similaires, et donne cinq nouveaux outils aux agents IA. Cette documentation la décrit."
+        "text": "La dernière version est la 0.7.0. Elle a été publiée le 3 décembre 2026. Elle ajoute les dossiers dynamiques, qui suivent une recherche enregistrée, et exporte depuis l'application des dossiers ou des messages sélectionnés en fichiers .mbox ou .eml. Cette documentation la décrit."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Quelle version a ajouté les dossiers dynamiques et l'export depuis l'application ?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "La version 0.7.0 a ajouté les deux. Un dossier dynamique tire ses messages d'une requête enregistrée, et un clic droit sur un dossier ou une sélection exporte ses messages en un fichier .mbox ou en un zip de fichiers .eml."
       }
     },
     {
@@ -258,6 +266,8 @@
       <ul aria-labelledby="nav-sort-and-classify">
         <li><a href="../../../fr/docs/sort-and-classify/tags.html">Classer les messages avec des tags</a></li>
         <li><a href="../../../fr/docs/sort-and-classify/virtual-folders.html">Dossiers virtuels</a></li>
+        <li><a href="../../../fr/docs/sort-and-classify/dynamic-folders.html">Dossiers dynamiques</a></li>
+        <li><a href="../../../fr/docs/sort-and-classify/export-messages.html">Exporter des messages</a></li>
         <li><a href="../../../fr/docs/sort-and-classify/multiple-selection.html">Sélectionner plusieurs messages et glisser-déposer</a></li>
         <li><a href="../../../fr/docs/sort-and-classify/keyboard-shortcuts.html">Raccourcis clavier</a></li>
       </ul>
@@ -325,7 +335,7 @@
 <a href="https://github.com/baptgb/mbox-viewer/blob/main/CHANGELOG.md">CHANGELOG.md</a> du dépôt GitHub. Il
 est rédigé en anglais. La <a href="https://github.com/baptgb/mbox-viewer/releases">page des versions</a> propose
 les installateurs de chaque version. Cette page résume les versions publiées et explique comment
-suivre et installer les suivantes. La documentation décrit la version 0.6.0.</p>
+suivre et installer les suivantes. La documentation décrit la version 0.7.0.</p>
 <h2 id="ou-trouver-le-journal-des-modifications-et-les-telechargements">Où trouver le journal des modifications et les téléchargements ?</h2>
 <div class="table-scroll doc-table" tabindex="0" role="region" aria-label="Ressource, Adresse, Contenu">
 <table>
@@ -359,6 +369,11 @@ suivre et installer les suivantes. La documentation décrit la version 0.6.0.</p
 </tr>
 </thead>
 <tbody><tr>
+<td>0.7.0</td>
+<td>3 décembre 2026</td>
+<td>Les <a href="../../../fr/docs/sort-and-classify/dynamic-folders.html">dossiers dynamiques</a> suivent une recherche enregistrée et s&#39;actualisent après une réindexation ou une modification des tags ou des dossiers que nomme leur requête. Ils ne s&#39;actualisent jamais à intervalles réguliers. Un clic droit sur un dossier ou une sélection <a href="../../../fr/docs/sort-and-classify/export-messages.html">exporte les messages</a> en un fichier <code>.mbox</code> ou en un zip de fichiers <code>.eml</code>. <code>export_messages</code> et <code>--export</code> acceptent un dossier, et les listes de dossiers du serveur MCP et de la ligne de commande donnent le type de chaque dossier.</td>
+</tr>
+<tr>
 <td>0.6.0</td>
 <td>2 décembre 2026</td>
 <td>La recherche lit le texte des pièces jointes PDF, Office, OpenDocument, RTF, texte et HTML, et le nouvel opérateur <code>attachment:</code> cherche seulement dans ce texte. Un panneau de facettes compte les expéditeurs, les mois et les libellés, et le volet de lecture liste les messages similaires. Le serveur MCP gagne cinq outils, trois prompts et deux ressources, et la ligne de commande sait compter, comparer et exporter des messages. Les index existants sont reconstruits une fois.</td>
@@ -427,6 +442,10 @@ l&#39;application gardent les index, les tags, les dossiers virtuels, les régla
 Les tags et les dossiers sont rattachés au Message-ID de chaque message, si bien qu&#39;ils survivent à
 la reconstruction de l&#39;index. La page <a href="../../../fr/docs/getting-started/where-your-data-lives.html">Où sont stockées vos données</a>
 donne les chemins sur macOS, sur Windows et sous Linux.</p>
+<p>Une extension Claude Desktop embarque sa propre copie du serveur : exportez-la de nouveau après
+chaque mise à jour. Depuis la version 0.7.0, les tags et les dossiers d&#39;une boîte mail qui a un
+dossier dynamique utilisent un format que les versions antérieures ne lisent pas, et une extension
+plus ancienne les indique comme indisponibles.</p>
       </div>
     <section class="doc-faq" aria-labelledby="faq">
       <h2 id="faq">Questions fréquentes</h2>
@@ -437,7 +456,11 @@ donne les chemins sur macOS, sur Windows et sous Linux.</p>
       </details>
       <details>
         <summary>Quelle est la dernière version de Mbox Viewer ?</summary>
-        <div class="faq-answer"><p>La dernière version est la 0.6.0. Elle a été publiée le 2 décembre 2026. Elle cherche dans les pièces jointes, ajoute un panneau de facettes et les messages similaires, et donne cinq nouveaux outils aux agents IA. Cette documentation la décrit.</p></div>
+        <div class="faq-answer"><p>La dernière version est la 0.7.0. Elle a été publiée le 3 décembre 2026. Elle ajoute les dossiers dynamiques, qui suivent une recherche enregistrée, et exporte depuis l&#39;application des dossiers ou des messages sélectionnés en fichiers <code>.mbox</code> ou <code>.eml</code>. Cette documentation la décrit.</p></div>
+      </details>
+      <details>
+        <summary>Quelle version a ajouté les dossiers dynamiques et l'export depuis l'application ?</summary>
+        <div class="faq-answer"><p>La version 0.7.0 a ajouté les deux. Un dossier dynamique tire ses messages d&#39;une requête enregistrée, et un clic droit sur un dossier ou une sélection exporte ses messages en un fichier <code>.mbox</code> ou en un zip de fichiers <code>.eml</code>.</p></div>
       </details>
       <details>
         <summary>Mbox Viewer me prévient-il quand une mise à jour sort ?</summary>
@@ -488,11 +511,11 @@ donne les chemins sur macOS, sur Windows et sous Linux.</p>
         <li><a href="../../../fr/docs/getting-started/install-windows.html">Installer Mbox Viewer sur Windows</a><span>Installez Mbox Viewer sur Windows 10 ou 11 (x64) sans droits d'administrateur et passez l'alerte SmartScreen que déclenche l'installateur non signé.</span></li>
         <li><a href="../../../fr/docs/getting-started/install-linux.html">Installer Mbox Viewer sur Linux</a><span>Installez Mbox Viewer sur Linux (x86_64) avec l'AppImage ou le paquet .deb, rendez l'AppImage exécutable et trouvez où l'application range ses données.</span></li>
         <li><a href="../../../fr/docs/getting-started/where-your-data-lives.html">Où sont stockées vos données</a><span>Mbox Viewer range ses index, ses imports et ses tags dans un dossier et ses journaux dans un autre. Cette page dit où ils sont sur macOS, Windows et Linux.</span></li>
-        <li><a href="../../../fr/docs/about/limits.html">Limites et problèmes connus</a><span>Cette page réunit les limites de taille de Mbox Viewer 0.6.0 et les problèmes connus sur macOS, sur Windows et avec les agents IA.</span></li>
+        <li><a href="../../../fr/docs/about/limits.html">Limites et problèmes connus</a><span>Cette page réunit les limites de taille de Mbox Viewer 0.7.0 et les problèmes connus sur macOS, sur Windows et avec les agents IA.</span></li>
       </ul>
     </section>
     <footer class="doc-meta">
-      <p>Dernière mise à jour : <time datetime="2026-12-02">2 décembre 2026</time></p>
+      <p>Dernière mise à jour : <time datetime="2026-12-03">3 décembre 2026</time></p>
       <p><a href="https://github.com/baptgb/mbox-viewer/blob/main/site-src/docs/fr/about/changelog.md">Modifier cette page sur GitHub</a></p>
     </footer>
     </article>
@@ -508,7 +531,7 @@ donne les chemins sur macOS, sur Windows et sous Linux.</p>
       <li><a href="https://github.com/baptgb/mbox-viewer/blob/main/LICENSE">Licence MIT</a></li>
       <li><a href="../../../docs/about/changelog.html" hreflang="en" lang="en">English version</a></li>
     </ul>
-    <p>Mbox Viewer <span data-version>0.6.0</span> est gratuit et open source.</p>
+    <p>Mbox Viewer <span data-version>0.7.0</span> est gratuit et open source.</p>
   </div>
 </footer>
 <script src="../../../docs/docs.js" defer></script>

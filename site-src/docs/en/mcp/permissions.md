@@ -3,7 +3,7 @@ title: Permissions and the security model
 description: The MCP server shares only the mailboxes you tick, stays read-only unless you allow changes and writes files only into one folder you choose.
 section: mcp
 order: 5
-updated: 2026-12-02
+updated: 2026-12-03
 related:
   - mcp/overview
   - mcp/audit-log
@@ -119,7 +119,8 @@ from the random generator of the operating system. The interface shows only its 
 ## What can the agent change?
 
 With **Allow changes to tags and folders** on, the agent can create tags and virtual folders, tag
-messages and add messages to folders or remove them. It cannot rename or delete a tag or a folder.
+messages and add messages to static folders or remove them. It cannot rename or delete a tag or a
+folder. It cannot create a dynamic folder, edit its query or change its messages.
 It never deletes a message, and it never writes to an `.mbox` file. The agent cannot create a new
 tag or folder once a mailbox has 500 tags and folders in total.
 
@@ -161,6 +162,8 @@ needs no other permission, and **Allow changes to tags and folders** does not af
 - An existing file is replaced only when the agent passes `overwrite: true`.
 - The file is written under a temporary name and renamed once it is complete, so a half-written
   export never appears under the final name.
+- It exports the messages chosen by `ids`, by a `query` or by a `folder_id`. A folder you share
+  through its mailbox needs no other permission.
 - One call exports 10,000 messages and 2 GiB of messages at most.
 - It never changes the `.mbox` file, the tags or the folders.
 

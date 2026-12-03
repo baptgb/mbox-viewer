@@ -3,7 +3,7 @@ title: Tools reference
 description: The Mbox Viewer MCP server provides 18 tools, 3 prompts and resources. This page gives their parameters, answers, limits and error codes.
 section: mcp
 order: 6
-updated: 2026-12-02
+updated: 2026-12-03
 related:
   - mcp/overview
   - mcp/permissions
@@ -48,6 +48,15 @@ faq:
   - q: How many calls can run at the same time?
     a: >-
       Two calls run at the same time in one server process. Each client starts its own process.
+  - q: Can the agent export a whole virtual folder?
+    a: >-
+      Yes. `export_messages` accepts a `folder_id` instead of `ids` or `query`, and writes every
+      message of that folder. For a dynamic folder, it exports the messages of the last refresh.
+  - q: Can the agent tell a dynamic folder from a static one?
+    a: >-
+      Yes. Each folder in the answer of `list_tags_and_folders` carries a `kind`, `static` or
+      `dynamic`, and the `query` of a dynamic folder. The agent cannot create a dynamic folder or
+      change its messages.
   - q: Can the agent search all my mailboxes in one call?
     a: >-
       Yes. `search_all_mailboxes` runs one query over every mailbox you share and merges the results.
@@ -78,7 +87,7 @@ several resources, described at the end of this page.
 | `get_message` | Gives the headers, the plain text and the list of attachments of one message. | Read |
 | `get_thread` | Gives the messages of a conversation in date order and shortens their text. | Read |
 | `list_labels` | Lists the Gmail labels of a mailbox with their message counts. | Read |
-| `list_tags_and_folders` | Lists the tags and virtual folders of a mailbox with their counts. | Read |
+| `list_tags_and_folders` | Lists the tags and virtual folders of a mailbox with their counts. It also gives the kind and the query of each folder. | Read |
 | `suggest_senders` | Suggests up to 10 sender addresses that start with a prefix and puts the most frequent first. | Read |
 | `get_attachment_text` | Gives the text extracted from one attachment of a message. | Read |
 | `get_statistics` | Counts the messages of a query by sender, domain, month, label or weekday. | Read |
@@ -86,9 +95,9 @@ several resources, described at the end of this page.
 | `search_all_mailboxes` | Searches every shared mailbox with one query and merges the results. | Read |
 | `create_tag` | Creates a tag, or returns the existing one with `created: false`. | Write |
 | `set_message_tags` | Adds tags to messages or removes them. | Write |
-| `create_folder` | Creates a virtual folder, or returns the existing one with `created: false`. | Write |
-| `add_to_folder` | Adds messages to a virtual folder. | Write |
-| `remove_from_folder` | Removes messages from a virtual folder. | Write |
+| `create_folder` | Creates a static virtual folder, or returns the existing one with `created: false`. | Write |
+| `add_to_folder` | Adds messages to a static virtual folder. | Write |
+| `remove_from_folder` | Removes messages from a static virtual folder. | Write |
 | `save_attachment` | Saves one attachment into the export directory and returns the path written. | Export |
 | `export_messages` | Writes a set of messages into the export directory as one `.mbox` file or as a zip of `.eml` files. | Export |
 
@@ -117,7 +126,7 @@ brought back into it, and the answer reports the value used. Any other value out
 | `add_to_folder` | `mailbox`, `folder` (name or id), `ids` (1 to 200) | None |
 | `remove_from_folder` | `mailbox`, `folder` (name or id), `ids` (1 to 200) | None |
 | `save_attachment` | `mailbox`, `id`, `attachment_index` (from `get_message`) | `file_name` (a plain name, up to 255 characters), `overwrite` (default `false`) |
-| `export_messages` | `mailbox`, and either `ids` (up to 10,000) or `query` | `format` (`mbox` by default, or `eml_zip`), `file_name` (a plain name, up to 255 characters, default `<mailbox name> export.mbox` or `.zip`), `overwrite` (default `false`) |
+| `export_messages` | `mailbox`, and exactly one of `ids` (up to 10,000), `query` or `folder_id` (the id or the name of a virtual folder, case ignored) | `format` (`mbox` by default, or `eml_zip`), `file_name` (a plain name, up to 255 characters, default `<mailbox name> export.mbox` or `.zip`), `overwrite` (default `false`) |
 
 The 16 color names of `create_tag` are red, orange, amber, yellow, lime, green, emerald, teal, cyan,
 sky, blue, indigo, violet, purple, pink and rose, in palette order from 0 to 15.
@@ -125,6 +134,8 @@ sky, blue, indigo, violet, purple, pink and rose, in palette order from 0 to 15.
 Tag and folder references match an exact id first. Otherwise they match a name, and case does
 not matter. An unknown tag or
 folder answers `not_found` and changes nothing. Create the tag with `create_tag` first.
+`add_to_folder` and `remove_from_folder` answer `invalid_argument` for a dynamic folder and change
+nothing, because the query of that folder decides its messages.
 
 ## What does each tool return?
 
@@ -138,7 +149,7 @@ Every answer is one block of compact JSON. Empty fields are left out. Addresses 
 | `get_message` | The headers, `message_id`, `attachments` (index, file name, type and size), `text`, `text_source` (`plain` or `html`), `truncated`, `max_chars` and `flags` |
 | `get_thread` | `thread_id`, `total`, `limit`, `omitted` and `messages`, each with its summary and text |
 | `list_labels` | `labels` with `name` and `count` |
-| `list_tags_and_folders` | `tags` with `id`, `name`, `color` and `count`, and `folders` with `id`, `name`, `count` and `query` |
+| `list_tags_and_folders` | The answer holds `tags` with `id`, `name`, `color` and `count`, and `folders` with `id`, `name`, `kind` (`static` or `dynamic`), `count` and `query`. A dynamic folder also carries `refreshed_at`, `stale: true` when its content may be out of date and `refresh_error` (a code) after a failed refresh |
 | `suggest_senders` | `senders` with `address` and `count` |
 | `create_tag`, `create_folder` | The tag or folder, and `created` |
 | `set_message_tags`, `add_to_folder`, `remove_from_folder` | `updated` (the number of messages found) and `unknown_ids` |
@@ -227,8 +238,12 @@ network connection.
 - `search_all_mailboxes` runs one query over every shared mailbox that is ready and merges the
   results by date (newest first by default) or by relevance. Each item carries the `mailbox` id to
   pass to `get_message`. Paging stops at 10,000 results, so `next_offset` is null beyond.
-- `export_messages` writes a set of messages into the export directory. Pass their `ids`, or a
-  `query` to export every message that matches it. The `mbox` format writes one `.mbox` file with
+- `export_messages` writes a set of messages into the export directory. Pass their `ids`, a
+  `query` to export every message that matches it, or a `folder_id` to export every message of a
+  virtual folder. Give exactly one of the three. A dynamic folder exports the messages of its last
+  refresh in the app, because the server never runs the query of a folder. When that folder is
+  stale or its last refresh failed, the answer carries a warning with the date of the refresh. An
+  unknown or empty folder answers `not_found`. The `mbox` format writes one `.mbox` file with
   the original bytes of each message (mboxrd, with a `From ` line before each message). The
   `eml_zip` format writes one zip file that holds one `.eml` file per message. Each name has the
   form `<id>-<subject>.eml`, where the subject is cleaned of unsafe characters, and each file
@@ -247,7 +262,7 @@ Some clients read MCP resources in addition to the tools.
 |---|---|
 | `mbox://<mailbox id>` | One shared mailbox, as JSON with the same fields as an item of `list_mailboxes` |
 | `mbox://<mailbox id>/tags` | The tags of the mailbox with their id, name, color and message count, as JSON |
-| `mbox://<mailbox id>/folders` | The virtual folders of the mailbox with their id, name, message count and query, as JSON |
+| `mbox://<mailbox id>/folders` | The virtual folders of the mailbox with their id, name, kind, message count and query, as JSON |
 | `mbox://<mailbox id>/messages/<id>` | One message as plain text, between untrusted-content markers |
 
 Resources apply the same permission checks and the same cleaning as the tools, and the audit log

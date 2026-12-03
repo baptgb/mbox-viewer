@@ -25,6 +25,7 @@ use super::sanitize::{
 };
 use crate::annotations::{AnnotationStore, WriteCheck, validate_name};
 use crate::error::AppError;
+use crate::export::{DestinationConflict, ProtectedSource, destination_conflict};
 use crate::index::{MessageSummary, SearchOptions, SortOrder};
 use crate::mbox::{ParsedMessage, attachment_bytes, parse_message};
 use crate::settings::{ExportDirRules, Settings};
@@ -36,7 +37,7 @@ pub const SEARCH_DEFAULT_LIMIT: u64 = 20;
 /// Maximum `offset` of `search_messages`.
 pub const SEARCH_MAX_OFFSET: i128 = 10_000;
 /// Maximum length of a query and of a sender prefix.
-pub const MAX_QUERY_CHARS: usize = 2000;
+pub const MAX_QUERY_CHARS: usize = crate::annotations::MAX_QUERY_CHARS;
 pub const MAX_PREFIX_CHARS: usize = 200;
 /// Bounds of `get_message.max_chars`.
 pub const MESSAGE_MIN_CHARS: u64 = 1000;
@@ -265,7 +266,8 @@ pub fn args_summary(args: &Map<String, Value>) -> Value {
                 }
             }
             "id" | "limit" | "offset" | "sort" | "max_chars" | "attachment_index" | "name"
-            | "color" | "folder" | "file_name" | "overwrite" | "group_by" | "format" => {
+            | "color" | "folder" | "folder_id" | "file_name" | "overwrite" | "group_by"
+            | "format" => {
                 out.insert(key.clone(), short(value));
             }
             _ => {}
@@ -1094,10 +1096,24 @@ pub(crate) fn tags_and_folders_view(mailbox: &ReadyMailbox) -> Value {
             item.insert("id".into(), json!(h.line(&f.id, 40)));
             item.insert("name".into(), json!(h.line(&f.name, 200)));
             item.insert("count".into(), json!(f.count));
+            item.insert("kind".into(), json!(f.kind));
             put(
                 &mut item,
                 "query",
                 json!(f.query.as_deref().map(|q| h.line(q, MAX_QUERY_CHARS))),
+            );
+            put(
+                &mut item,
+                "refreshed_at",
+                json!(date_str(f.refreshed_at.map(|ms| ms.div_euclid(1000)))),
+            );
+            if f.stale {
+                item.insert("stale".into(), json!(true));
+            }
+            put(
+                &mut item,
+                "refresh_error",
+                json!(f.refresh_error.as_ref().map(|e| h.line(&e.code, 60))),
             );
             Value::Object(item)
         })
@@ -1407,7 +1423,7 @@ fn folder_membership(
     let mut store = writable_store(ctx, &mailbox, &pending)?;
     let mut refused: Option<ToolError> = None;
     let outcome = store.transact(|s| {
-        let Some(folder_id) = s.folder_by_ref(&folder_ref).map(|f| f.id.clone()) else {
+        let Some(folder) = s.folder_by_ref(&folder_ref) else {
             let e = ToolError::not_found(format!(
                 "Folder \"{}\" does not exist. Call create_folder first or list_tags_and_folders.",
                 Hygiene::default().line(&folder_ref, 60)
@@ -1416,6 +1432,18 @@ fn folder_membership(
             refused = Some(e);
             return Err(AppError::Other(text));
         };
+        if !folder.is_static() {
+            let e = ToolError::invalid(format!(
+                "Folder \"{}\" is a dynamic folder: its messages come from its query, so they \
+                 cannot be added or removed. Ask the user to edit the query in Mbox Viewer, or \
+                 use another folder.",
+                Hygiene::default().line(&folder.name, 60)
+            ));
+            let text = e.text();
+            refused = Some(e);
+            return Err(AppError::Other(text));
+        }
+        let folder_id = folder.id.clone();
         if add {
             s.add_to_folder(&folder_id, &keys).map(drop)
         } else {
@@ -1440,54 +1468,42 @@ pub(crate) fn usable_export_dir(ctx: &Ctx, settings: &Settings) -> Result<PathBu
         .map_err(|_| ToolError::export_dir_not_set())
 }
 
-/// `true` if `a` and `b` name the same existing file (canonical paths, and on Unix the same
-/// device and inode, which also covers case-insensitive file systems).
-fn same_file(a: &Path, b: &Path) -> bool {
-    if let (Ok(x), Ok(y)) = (std::fs::canonicalize(a), std::fs::canonicalize(b))
-        && x == y
-    {
-        return true;
-    }
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::MetadataExt;
-        if let (Ok(x), Ok(y)) = (std::fs::metadata(a), std::fs::metadata(b)) {
-            return x.dev() == y.dev() && x.ino() == y.ino();
-        }
-    }
-    false
+/// The mail of every registered mailbox, shared with MCP or not ([`ProtectedSource`]): the
+/// registry entries, with the member files of a selection. Shared by the MCP tools and the
+/// command line.
+pub(crate) fn protected_sources(data_dir: &Path, registry: &Registry) -> Vec<ProtectedSource> {
+    registry
+        .entries()
+        .iter()
+        .map(|meta| ProtectedSource {
+            name: name_of(meta),
+            path: PathBuf::from(&meta.path),
+            is_folder: meta.kind == crate::import::MailboxKind::Folder,
+            members: if meta.selection {
+                crate::import::read_members(data_dir, &meta.id).unwrap_or_default()
+            } else {
+                Vec::new()
+            },
+        })
+        .collect()
 }
 
 /// Refuses an MCP write to `dest` (a file of the export folder `dir`) that would touch the mail
 /// of a registered mailbox, shared with MCP or not, whatever `overwrite` says: `dest` is the
 /// source file of a mailbox (mbox, `.eml`, `.emlx`, or a file of a selection), or the export
-/// folder lies inside the source folder of a folder mailbox.
+/// folder lies inside the source folder of a folder mailbox ([`crate::export::destination_conflict`]).
 pub(crate) fn refuse_mailbox_source(ctx: &Ctx, dir: &Path, dest: &Path) -> Result<(), ToolError> {
-    let registry = Registry::load(&ctx.dirs.data);
-    let canonical_dir = std::fs::canonicalize(dir).unwrap_or_else(|_| dir.to_path_buf());
-    for meta in registry.entries() {
-        let source = Path::new(&meta.path);
-        if meta.kind == crate::import::MailboxKind::Folder {
-            let folder = std::fs::canonicalize(source).unwrap_or_else(|_| source.to_path_buf());
-            if canonical_dir.starts_with(&folder) {
-                return Err(ToolError::invalid(
-                    "The export folder is inside a folder of messages that Mbox Viewer opened,                      and an export never writes into the mail. Ask the user to choose another                      export folder in Mbox Viewer > Settings > MCP server.",
-                ));
-            }
-            if meta.selection
-                && crate::import::read_members(&ctx.dirs.data, &meta.id)
-                    .unwrap_or_default()
-                    .iter()
-                    .any(|member| same_file(member, dest))
-            {
-                return Err(source_refused());
-            }
-        }
-        if same_file(source, dest) {
-            return Err(source_refused());
-        }
+    let sources = protected_sources(&ctx.dirs.data, &Registry::load(&ctx.dirs.data));
+    debug_assert_eq!(dest.parent(), Some(dir));
+    match destination_conflict(dest, &sources) {
+        None => Ok(()),
+        Some((DestinationConflict::InsideSourceFolder, _)) => Err(ToolError::invalid(
+            "The export folder is inside a folder of messages that Mbox Viewer opened, and an \
+             export never writes into the mail. Ask the user to choose another export folder in \
+             Mbox Viewer > Settings > MCP server.",
+        )),
+        Some((DestinationConflict::SourceFile, _)) => Err(source_refused()),
     }
-    Ok(())
 }
 
 fn source_refused() -> ToolError {
@@ -2972,6 +2988,102 @@ mod tests {
     }
 
     #[test]
+    fn dynamic_folders_are_listed_exported_and_never_edited() {
+        let mb = harness::mailbox(&three_messages());
+        // A dynamic folder refreshed by the app on another index generation (so stale here),
+        // holding m0 and m2, next to the static folder `Later`.
+        let file = json!({
+            "version": 1,
+            "revision": 4,
+            "folders": [
+                { "id": "f_later", "name": "Later", "created_at": 1 },
+                {
+                    "id": "f_dyn", "name": "Firsts", "query": "subject:m0 OR subject:m2",
+                    "created_at": 2, "kind": "dynamic",
+                    "refresh": { "index_generation": 1, "annotations_revision": 4, "refreshed_at": 1_704_164_645_000_i64 }
+                }
+            ],
+            "messages": {
+                "mid:m0@x": { "folders": ["f_dyn"] },
+                "mid:m2@x": { "folders": ["f_later", "f_dyn"] }
+            }
+        });
+        let path = AnnotationStore::path_for(&mb.data, &mb.id);
+        std::fs::create_dir_all(path.parent().expect("dir")).expect("mkdir");
+        std::fs::write(&path, file.to_string()).expect("write annotations");
+        let lists = mb.ok("list_tags_and_folders", json!({}));
+        let folders = lists["folders"].as_array().expect("folders");
+        assert_eq!(
+            folders[0],
+            json!({ "id": "f_dyn", "name": "Firsts", "count": 2, "kind": "dynamic",
+                    "query": "subject:m0 OR subject:m2", "refreshed_at": date_str(Some(1_704_164_645)),
+                    "stale": true }),
+            "{lists}"
+        );
+        assert_eq!(folders[1]["kind"], "static");
+        assert!(folders[1].get("stale").is_none());
+        // Never changed by hand through MCP.
+        for tool in ["add_to_folder", "remove_from_folder"] {
+            let refused = mb
+                .call(tool, json!({ "folder": "firsts", "ids": [1] }))
+                .expect_err("dynamic");
+            assert_eq!(refused.code, Code::InvalidArgument, "{tool}");
+            assert!(
+                refused.message.contains("dynamic folder"),
+                "{}",
+                refused.message
+            );
+        }
+        assert_eq!(
+            std::fs::read(&path).expect("kept"),
+            file.to_string().into_bytes()
+        );
+        // Exported by id or by name.
+        let dir = mb.export_dir();
+        let done = mb.ok(
+            EXPORT_MESSAGES,
+            json!({ "folder_id": "f_dyn", "file_name": "dyn" }),
+        );
+        assert_eq!(done["messages"], 2, "{done}");
+        // Stale: the result says the membership may no longer match the query.
+        let warning = done["warnings"][0].to_string();
+        assert!(
+            warning.contains("\\\"Firsts\\\" may be out of date")
+                && warning.contains("Open Mbox Viewer to refresh it"),
+            "{done}"
+        );
+        let bytes = std::fs::read(dir.join("dyn.mbox")).expect("export");
+        assert_eq!(crate::mbox::split_mbox_bytes(&bytes).len(), 2);
+        let by_name = mb.ok(
+            EXPORT_MESSAGES,
+            json!({ "folder_id": "LATER", "format": "eml_zip" }),
+        );
+        assert_eq!(by_name["messages"], 1);
+        assert!(by_name.get("warnings").is_none(), "{by_name}");
+        for (args, code) in [
+            (json!({ "folder_id": "nope" }), Code::NotFound),
+            (
+                json!({ "folder_id": "f_dyn", "ids": [0] }),
+                Code::InvalidArgument,
+            ),
+            (
+                json!({ "folder_id": "f_dyn", "query": "" }),
+                Code::InvalidArgument,
+            ),
+        ] {
+            let refused = mb.call(EXPORT_MESSAGES, args.clone());
+            assert_eq!(refused.map_err(|e| e.code), Err(code), "{args}");
+        }
+        let audit = mb.audit_lines();
+        assert!(
+            audit
+                .iter()
+                .any(|l| l["tool"] == EXPORT_MESSAGES && l["args_summary"]["folder_id"] == "f_dyn"),
+            "{audit:?}"
+        );
+    }
+
+    #[test]
     fn export_messages_writes_into_the_export_folder_only() {
         let mb = harness::mailbox(&three_messages());
         let refused = mb.call(EXPORT_MESSAGES, json!({ "ids": [0] }));
@@ -3161,7 +3273,7 @@ mod tests {
         .expect("json");
         assert_eq!(
             folders,
-            json!({ "folders": [{ "id": "f_later", "name": "Later", "count": 1 }] })
+            json!({ "folders": [{ "id": "f_later", "name": "Later", "count": 1, "kind": "static" }] })
         );
         let listed = list_resources(&mb.ctx).expect("list");
         let uris: Vec<&str> = listed.iter().map(|(_, uri, _)| uri.as_str()).collect();

@@ -38,8 +38,8 @@
   "headline": "Virtual folders",
   "description": "Save search results to a virtual folder in Mbox Viewer, add or remove messages by hand and find them with folder:\"Name\". Folders hold up to 500,000 results.",
   "inLanguage": "en",
-  "datePublished": "2026-12-02",
-  "dateModified": "2026-12-02",
+  "datePublished": "2026-12-03",
+  "dateModified": "2026-12-03",
   "url": "https://baptgb.github.io/mbox-viewer/docs/sort-and-classify/virtual-folders.html",
   "mainEntityOfPage": "https://baptgb.github.io/mbox-viewer/docs/sort-and-classify/virtual-folders.html",
   "image": "https://baptgb.github.io/mbox-viewer/docs/img/save-to-folder.png",
@@ -111,7 +111,7 @@
       "name": "Does a folder update itself when new messages match its search?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "No. A folder keeps the messages it received and is never re-evaluated. Run the search again and save it to the same folder to add the new matches."
+        "text": "A static folder does not. It keeps the messages it received, so run the search again and save it to the same folder to add the new matches. A dynamic folder follows its query and refreshes after a reindex or a change of tags or folders."
       }
     },
     {
@@ -160,6 +160,14 @@
       "acceptedAnswer": {
         "@type": "Answer",
         "text": "A tag has a color and shows as a dot on each row of the list. A folder has no color, and it can remember the search that filled it. Both are stored outside the mbox file, and both work in searches."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Can I export the messages of a folder?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Yes. Right-click the folder and choose Export as .mbox… or Export as a zip of .eml…. One export holds up to 10,000 messages, and the mailbox itself is not changed."
       }
     },
     {
@@ -234,6 +242,8 @@
       <ul aria-labelledby="nav-sort-and-classify">
         <li><a href="../../docs/sort-and-classify/tags.html">Tag messages</a></li>
         <li><a href="../../docs/sort-and-classify/virtual-folders.html" aria-current="page">Virtual folders</a></li>
+        <li><a href="../../docs/sort-and-classify/dynamic-folders.html">Dynamic folders</a></li>
+        <li><a href="../../docs/sort-and-classify/export-messages.html">Export messages</a></li>
         <li><a href="../../docs/sort-and-classify/multiple-selection.html">Select several messages and drag and drop</a></li>
         <li><a href="../../docs/sort-and-classify/keyboard-shortcuts.html">Keyboard shortcuts</a></li>
       </ul>
@@ -294,13 +304,16 @@
       <h1>Virtual folders</h1>
       <nav class="doc-toc" aria-labelledby="toc-title">
         <p class="doc-toc-title" id="toc-title">On this page</p>
-        <ol><li><a href="#how-do-i-save-a-search-to-a-folder">How do I save a search to a folder?</a></li><li><a href="#how-do-i-create-an-empty-folder">How do I create an empty folder?</a></li><li><a href="#how-do-i-add-messages-by-hand">How do I add messages by hand?</a></li><li><a href="#how-do-i-remove-messages-from-a-folder">How do I remove messages from a folder?</a></li><li><a href="#how-do-i-open-a-folder">How do I open a folder?</a></li><li><a href="#how-do-i-refresh-a-folder-with-new-matches">How do I refresh a folder with new matches?</a></li><li><a href="#how-do-i-rename-or-delete-a-folder">How do I rename or delete a folder?</a></li><li><a href="#where-are-folders-stored">Where are folders stored?</a></li><li><a href="#faq">Frequently asked questions</a></li><li><a href="#related">Related pages</a></li></ol>
+        <ol><li><a href="#how-do-i-save-a-search-to-a-folder">How do I save a search to a folder?</a></li><li><a href="#how-do-i-create-an-empty-folder">How do I create an empty folder?</a></li><li><a href="#how-do-i-add-messages-by-hand">How do I add messages by hand?</a></li><li><a href="#how-do-i-remove-messages-from-a-folder">How do I remove messages from a folder?</a></li><li><a href="#how-do-i-open-a-folder">How do I open a folder?</a></li><li><a href="#how-do-i-refresh-a-folder-with-new-matches">How do I refresh a folder with new matches?</a></li><li><a href="#how-do-i-rename-export-or-delete-a-folder">How do I rename, export or delete a folder?</a></li><li><a href="#where-are-folders-stored">Where are folders stored?</a></li><li><a href="#faq">Frequently asked questions</a></li><li><a href="#related">Related pages</a></li></ol>
       </nav>
       <div class="doc-content">
 <p>A virtual folder is a named set of messages from one mailbox. The messages are not moved or copied.
 You usually fill a folder from a search with <strong>Save to folder</strong>, which adds every result at once.
 You can then add or remove messages by hand. A message can sit in several folders. The folder
 keeps the messages it received, and it remembers the search that created it.</p>
+<p>This page describes static folders, the kind you fill yourself. A
+<a href="../../docs/sort-and-classify/dynamic-folders.html">dynamic folder</a> is the other kind. It takes its messages
+from a saved query, and the app refreshes it when the results may have changed.</p>
 <h2 id="how-do-i-save-a-search-to-a-folder">How do I save a search to a folder?</h2>
 <ol>
 <li>Run a search, for example <code>from:olivia</code> or <code>label:Invoices after:2026</code>.</li>
@@ -321,13 +334,16 @@ scrolled to. A search with more results is refused and nothing is added. The but
 when a search is active and has at least one result.</p>
 <h2 id="how-do-i-create-an-empty-folder">How do I create an empty folder?</h2>
 <p>Click the <strong>+</strong> button of the <strong>Folders</strong> section in the sidebar (its tooltip reads <strong>New
-folder</strong>). Type the name and press <code>Enter</code>, or press <code>Esc</code> to cancel. A folder created this way has
-no stored search.</p>
+folder</strong>). The <strong>New folder</strong> dialog opens with the <strong>Static</strong> kind selected. Type the name and
+click <strong>Create</strong>, or press <code>Esc</code> to cancel. A folder created this way has no stored search. In the
+same dialog, the <strong>Dynamic</strong> kind creates a <a href="../../docs/sort-and-classify/dynamic-folders.html">dynamic folder</a>
+from a query instead.</p>
 <p>Folder names follow the same rules as tag names:</p>
 <ul>
 <li>A name holds at most 60 characters.</li>
 <li>A name is unique in its mailbox, and case does not count.</li>
 <li>A name cannot contain quotation marks or control characters.</li>
+<li>A name cannot look like the id of a tag or folder. For example, the app refuses <code>f_3a9c01</code>.</li>
 </ul>
 <h2 id="how-do-i-add-messages-by-hand">How do I add messages by hand?</h2>
 <p>Select the messages first (see
@@ -335,7 +351,8 @@ no stored search.</p>
 methods:</p>
 <ul>
 <li>Right-click the selection, open <strong>Add to folder</strong> and choose a folder. <strong>New folder…</strong> at the
-bottom of that submenu creates a folder that contains the selection.</li>
+bottom of that submenu creates a folder that contains the selection. Dynamic folders appear
+greyed out in that submenu, because their query decides their messages.</li>
 <li>Drag the selection onto a folder in the sidebar.</li>
 </ul>
 <p>The app confirms with the folder name and the number of messages. Adding a message that is
@@ -346,8 +363,8 @@ already in the folder changes nothing.</p>
 <li>Select the messages to take out.</li>
 <li>Right-click them and choose <strong>Remove from “Name”</strong>.</li>
 </ol>
-<p>This item appears only while the current search contains that folder. The messages stay in the
-mailbox and in their other folders.</p>
+<p>This item appears only while the current search contains that folder, and never for a dynamic
+folder. The messages stay in the mailbox and in their other folders.</p>
 <h2 id="how-do-i-open-a-folder">How do I open a folder?</h2>
 <p>Click the folder in the <strong>Folders</strong> section of the sidebar. The search bar then holds
 <code>folder:&quot;Name&quot;</code>. A second click on the same folder shows every message again. The folder chips
@@ -389,10 +406,12 @@ original search again</strong>. The list then shows the current results of the s
 itself does not change. To add the new matches, click <strong>Save to folder</strong> and choose the same
 folder. Messages already in it stay there once.</p>
 <aside class="doc-callout doc-callout-note" role="note">
-<p><strong>Note:</strong> A folder is never updated on its own. It is a fixed set of messages, which keeps your
-classification stable when the archive changes.</p>
+<p><strong>Note:</strong> A static folder is never updated on its own. It is a fixed set of messages, which keeps
+your classification stable when the archive changes. Choose a
+<a href="../../docs/sort-and-classify/dynamic-folders.html">dynamic folder</a> when you want the folder to follow
+its query.</p>
 </aside>
-<h2 id="how-do-i-rename-or-delete-a-folder">How do I rename or delete a folder?</h2>
+<h2 id="how-do-i-rename-export-or-delete-a-folder">How do I rename, export or delete a folder?</h2>
 <p>Right-click the folder in the sidebar, or click its <strong>…</strong> button, which appears when the pointer is
 over the row.</p>
 <div class="table-scroll doc-table" tabindex="0" role="region" aria-label="Item, Effect">
@@ -409,7 +428,15 @@ over the row.</p>
 </tr>
 <tr>
 <td><strong>Run the original search again</strong></td>
-<td>Runs the stored search. It appears only for a folder created from a search.</td>
+<td>Runs the stored search. It appears only for a static folder created from a search.</td>
+</tr>
+<tr>
+<td><strong>Export as .mbox…</strong></td>
+<td>Writes the messages of the folder into one <code>.mbox</code> file that you name in the save dialog.</td>
+</tr>
+<tr>
+<td><strong>Export as a zip of .eml…</strong></td>
+<td>Writes one <code>.eml</code> file per message into a zip file that you name in the save dialog.</td>
 </tr>
 <tr>
 <td><strong>Delete…</strong></td>
@@ -417,7 +444,9 @@ over the row.</p>
 </tr>
 </tbody></table>
 </div>
-<p>Renaming a folder also rewrites the stored searches of the other folders that mention it.</p>
+<p>Renaming a folder also rewrites the stored searches of the other folders that mention it.
+<a href="../../docs/sort-and-classify/export-messages.html">Export messages</a> describes the two export formats and
+their limits.</p>
 <h2 id="where-are-folders-stored">Where are folders stored?</h2>
 <p>Folders are stored in the same file as the tags. That file is <code>annotations/&lt;mailbox id&gt;.json</code> in
 the app data folder. On
@@ -438,7 +467,7 @@ index, but it cannot rebuild your folders.</p>
       </details>
       <details>
         <summary>Does a folder update itself when new messages match its search?</summary>
-        <div class="faq-answer"><p>No. A folder keeps the messages it received and is never re-evaluated. Run the search again and save it to the same folder to add the new matches.</p></div>
+        <div class="faq-answer"><p>A static folder does not. It keeps the messages it received, so run the search again and save it to the same folder to add the new matches. A dynamic folder follows its query and refreshes after a reindex or a change of tags or folders.</p></div>
       </details>
       <details>
         <summary>How many messages can I save from one search?</summary>
@@ -465,6 +494,10 @@ index, but it cannot rebuild your folders.</p>
         <div class="faq-answer"><p>A tag has a color and shows as a dot on each row of the list. A folder has no color, and it can remember the search that filled it. Both are stored outside the mbox file, and both work in searches.</p></div>
       </details>
       <details>
+        <summary>Can I export the messages of a folder?</summary>
+        <div class="faq-answer"><p>Yes. Right-click the folder and choose <strong>Export as .mbox…</strong> or <strong>Export as a zip of .eml…</strong>. One export holds up to 10,000 messages, and the mailbox itself is not changed.</p></div>
+      </details>
+      <details>
         <summary>Do folders survive a reindex?</summary>
         <div class="faq-answer"><p>Yes. Folders are tied to the Message-ID header of each message and stored apart from the index. A reindex, a moved file or a renamed file keeps them.</p></div>
       </details>
@@ -473,13 +506,15 @@ index, but it cannot rebuild your folders.</p>
     <section class="doc-related" aria-labelledby="related">
       <h2 id="related">Related pages</h2>
       <ul>
+        <li><a href="../../docs/sort-and-classify/dynamic-folders.html">Dynamic folders</a><span>A dynamic folder in Mbox Viewer is a saved search. Its messages follow the query, and the app refreshes it after a reindex or a change of the tags it names.</span></li>
+        <li><a href="../../docs/sort-and-classify/export-messages.html">Export messages</a><span>Export a folder or selected messages from Mbox Viewer as one .mbox file or as a zip of .eml files. One export holds 10,000 messages and 2 GiB.</span></li>
         <li><a href="../../docs/sort-and-classify/tags.html">Tag messages</a><span>Tag messages in Mbox Viewer with a name and one of 16 colors, then find them with tag:&quot;Name&quot;. The mbox file is never modified.</span></li>
         <li><a href="../../docs/sort-and-classify/multiple-selection.html">Select several messages and drag and drop</a><span>Select several messages in Mbox Viewer with Cmd or Ctrl click, Shift click or Cmd+A, then tag them or drag them onto a folder or a tag in the sidebar.</span></li>
         <li><a href="../../docs/sort-and-classify/keyboard-shortcuts.html">Keyboard shortcuts</a><span>This page lists every keyboard shortcut of Mbox Viewer on macOS and Windows for search, the list, selection, tags, menus and dialogs.</span></li>
       </ul>
     </section>
     <footer class="doc-meta">
-      <p>Last updated: <time datetime="2026-12-02">2 December 2026</time></p>
+      <p>Last updated: <time datetime="2026-12-03">3 December 2026</time></p>
       <p><a href="https://github.com/baptgb/mbox-viewer/blob/main/site-src/docs/en/sort-and-classify/virtual-folders.md">Edit this page on GitHub</a></p>
     </footer>
     </article>
@@ -495,7 +530,7 @@ index, but it cannot rebuild your folders.</p>
       <li><a href="https://github.com/baptgb/mbox-viewer/blob/main/LICENSE">MIT license</a></li>
       <li><a href="../../fr/docs/sort-and-classify/virtual-folders.html" hreflang="fr" lang="fr">Version française</a></li>
     </ul>
-    <p>Mbox Viewer <span data-version>0.6.0</span> is free and open source.</p>
+    <p>Mbox Viewer <span data-version>0.7.0</span> is free and open source.</p>
   </div>
 </footer>
 <script src="../../docs/docs.js" defer></script>

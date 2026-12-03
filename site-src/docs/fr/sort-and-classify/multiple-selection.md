@@ -2,11 +2,12 @@
 title: Sélectionner plusieurs messages et glisser-déposer
 description: Sélectionnez plusieurs messages dans Mbox Viewer avec Cmd ou Ctrl, Maj ou Cmd+A, puis étiquetez-les ou déposez-les sur un dossier ou un tag.
 section: sort-and-classify
-order: 3
-updated: 2026-12-02
+order: 5
+updated: 2026-12-03
 related:
   - sort-and-classify/tags
   - sort-and-classify/virtual-folders
+  - sort-and-classify/export-messages
   - sort-and-classify/keyboard-shortcuts
 screenshots:
   - file: context-menu.png
@@ -45,8 +46,8 @@ faq:
   - q: Puis-je faire glisser des messages vers une autre application ?
     a: >-
       Non. Les messages ne peuvent être déposés que sur les dossiers et les tags de la barre
-      latérale. Pour garder une copie d'une pièce jointe, ouvrez le message et cliquez sur
-      **Enregistrer…** à côté de la pièce jointe.
+      latérale. Pour copier des messages dans un fichier, faites un clic droit dessus et utilisez
+      **Exporter les messages sélectionnés**.
   - q: Que fait un clic droit quand plusieurs messages sont sélectionnés ?
     a: >-
       Il ouvre un seul menu pour toute la sélection. Ses éléments de tags, de dossiers et de
@@ -92,8 +93,9 @@ Menu. Le menu agit sur toute la sélection.
 | Élément du menu | Effet |
 |---|---|
 | **Tags** | Coche ou décoche un tag sur chaque message sélectionné. **Nouveau tag…** crée un tag et l'applique. |
-| **Ajouter au dossier** | Ajoute la sélection à un dossier. **Nouveau dossier…** crée un dossier qui la contient. |
-| **Retirer du dossier « Nom »** | Retire la sélection du dossier affiché. L'élément n'apparaît qu'à l'intérieur d'un dossier. |
+| **Ajouter au dossier** | Ajoute la sélection à un dossier statique. **Nouveau dossier…** crée un dossier qui la contient. |
+| **Retirer du dossier « Nom »** | Retire la sélection du dossier affiché. L'élément n'apparaît qu'à l'intérieur d'un dossier statique. |
+| **Exporter les messages sélectionnés** | Écrit la sélection dans un fichier `.mbox` ou dans un zip de fichiers `.eml`. La page [Exporter des messages](/docs/sort-and-classify/export-messages) le détaille. |
 | **Copier l'adresse de l'expéditeur** | Copie l'adresse de l'expéditeur du message sur lequel vous avez fait le clic droit. |
 
 <!-- screenshot: context-menu.png -->
@@ -115,6 +117,10 @@ sélecteur.
 Un dépôt sur un dossier y ajoute les messages, et un dépôt sur un tag leur applique ce tag. Dans
 les deux cas, l'application affiche une confirmation avec le nom et le nombre de messages. Un dépôt
 ne retire jamais de tag. Il ne sort pas non plus un message d'un dossier.
+
+Un [dossier dynamique](/docs/sort-and-classify/dynamic-folders) refuse le dépôt, car c'est sa
+requête qui décide de ses messages. L'application affiche alors un message qui invite à modifier la
+requête.
 
 Si vous commencez à faire glisser un message hors de la sélection, seul ce message est déplacé. Le
 glissement ne démarre qu'après un déplacement de 5 pixels, et un simple clic continue donc de

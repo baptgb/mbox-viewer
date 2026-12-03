@@ -38,8 +38,8 @@
   "headline": "Changelog and releases",
   "description": "Find the changelog and the installers of Mbox Viewer, see what each version changed, and install a new version without losing your tags.",
   "inLanguage": "en",
-  "datePublished": "2026-12-02",
-  "dateModified": "2026-12-02",
+  "datePublished": "2026-12-03",
+  "dateModified": "2026-12-03",
   "url": "https://baptgb.github.io/mbox-viewer/docs/about/changelog.html",
   "mainEntityOfPage": "https://baptgb.github.io/mbox-viewer/docs/about/changelog.html",
   "image": "https://baptgb.github.io/mbox-viewer/screenshots/main.png",
@@ -111,7 +111,7 @@
       "name": "What is the latest version of Mbox Viewer?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "The latest version is 0.6.0. It was released on 2 December 2026. It searches inside attachments, adds a facets panel and similar messages, and gives AI agents five new tools. This documentation describes that version."
+        "text": "The latest version is 0.7.0. It was released on 3 December 2026. It adds dynamic folders, which follow a saved search, and exports folders or selected messages to .mbox or .eml files from the app. This documentation describes that version."
       }
     },
     {
@@ -152,6 +152,14 @@
       "acceptedAnswer": {
         "@type": "Answer",
         "text": "Yes. The .mcpb bundle holds a copy of the app executable, so export it again from Settings › MCP server (AI agents) and open the new file. If Claude Desktop asks for the token, click Copy token in Mbox Viewer and paste it."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Which version added dynamic folders and export from the app?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Version 0.7.0 added both. A dynamic folder takes its messages from a saved query, and a right-click on a folder or a selection exports its messages to one .mbox file or a zip of .eml files."
       }
     },
     {
@@ -258,6 +266,8 @@
       <ul aria-labelledby="nav-sort-and-classify">
         <li><a href="../../docs/sort-and-classify/tags.html">Tag messages</a></li>
         <li><a href="../../docs/sort-and-classify/virtual-folders.html">Virtual folders</a></li>
+        <li><a href="../../docs/sort-and-classify/dynamic-folders.html">Dynamic folders</a></li>
+        <li><a href="../../docs/sort-and-classify/export-messages.html">Export messages</a></li>
         <li><a href="../../docs/sort-and-classify/multiple-selection.html">Select several messages and drag and drop</a></li>
         <li><a href="../../docs/sort-and-classify/keyboard-shortcuts.html">Keyboard shortcuts</a></li>
       </ul>
@@ -325,7 +335,7 @@
 <a href="https://github.com/baptgb/mbox-viewer/blob/main/CHANGELOG.md">CHANGELOG.md</a> in the GitHub
 repository. The <a href="https://github.com/baptgb/mbox-viewer/releases">releases page</a> holds the
 installers of each version. This page summarises each release and explains how to follow and
-install new ones. The documentation describes version 0.6.0.</p>
+install new ones. The documentation describes version 0.7.0.</p>
 <h2 id="where-are-the-changelog-and-the-downloads">Where are the changelog and the downloads?</h2>
 <div class="table-scroll doc-table" tabindex="0" role="region" aria-label="Resource, Address, What it contains">
 <table>
@@ -359,6 +369,11 @@ install new ones. The documentation describes version 0.6.0.</p>
 </tr>
 </thead>
 <tbody><tr>
+<td>0.7.0</td>
+<td>3 December 2026</td>
+<td><a href="../../docs/sort-and-classify/dynamic-folders.html">Dynamic folders</a> follow a saved search and refresh after a reindex or a change of the tags or folders that their query names. They never refresh on a timer. A right-click on a folder or a selection <a href="../../docs/sort-and-classify/export-messages.html">exports the messages</a> to one <code>.mbox</code> file or a zip of <code>.eml</code> files. <code>export_messages</code> and <code>--export</code> accept a folder, and the folder lists of the MCP server and the command line give the kind of each folder.</td>
+</tr>
+<tr>
 <td>0.6.0</td>
 <td>2 December 2026</td>
 <td>Search reads the text of PDF, Office, OpenDocument, RTF, text and HTML attachments, and the new <code>attachment:</code> operator searches only that text. A facets panel counts senders, months and labels, and the reading pane lists similar messages. The MCP server adds five tools, three prompts and two resources, and the command line can count, compare and export messages. Existing indexes are rebuilt once.</td>
@@ -427,6 +442,9 @@ indexes, the tags, the virtual folders, the settings and the logs. Tags and fold
 each message, so they survive a rebuild of the index.
 <a href="../../docs/getting-started/where-your-data-lives.html">Where your data lives</a> gives the paths on macOS,
 Windows and Linux.</p>
+<p>A Claude Desktop extension embeds its own copy of the server, so export it again after each update.
+Since version 0.7.0, the tags and folders of a mailbox that has a dynamic folder use a format that
+earlier versions do not read, and an older extension reports them as unavailable.</p>
       </div>
     <section class="doc-faq" aria-labelledby="faq">
       <h2 id="faq">Frequently asked questions</h2>
@@ -437,7 +455,7 @@ Windows and Linux.</p>
       </details>
       <details>
         <summary>What is the latest version of Mbox Viewer?</summary>
-        <div class="faq-answer"><p>The latest version is 0.6.0. It was released on 2 December 2026. It searches inside attachments, adds a facets panel and similar messages, and gives AI agents five new tools. This documentation describes that version.</p></div>
+        <div class="faq-answer"><p>The latest version is 0.7.0. It was released on 3 December 2026. It adds dynamic folders, which follow a saved search, and exports folders or selected messages to <code>.mbox</code> or <code>.eml</code> files from the app. This documentation describes that version.</p></div>
       </details>
       <details>
         <summary>Does Mbox Viewer tell me when an update is available?</summary>
@@ -458,6 +476,10 @@ Windows and Linux.</p>
       <details>
         <summary>Do I need to export the Claude Desktop extension again after an update?</summary>
         <div class="faq-answer"><p>Yes. The <code>.mcpb</code> bundle holds a copy of the app executable, so export it again from <strong>Settings › MCP server (AI agents)</strong> and open the new file. If Claude Desktop asks for the token, click <strong>Copy token</strong> in Mbox Viewer and paste it.</p></div>
+      </details>
+      <details>
+        <summary>Which version added dynamic folders and export from the app?</summary>
+        <div class="faq-answer"><p>Version 0.7.0 added both. A dynamic folder takes its messages from a saved query, and a right-click on a folder or a selection exports its messages to one <code>.mbox</code> file or a zip of <code>.eml</code> files.</p></div>
       </details>
       <details>
         <summary>Which version added search inside attachments?</summary>
@@ -488,11 +510,11 @@ Windows and Linux.</p>
         <li><a href="../../docs/getting-started/install-windows.html">Install Mbox Viewer on Windows</a><span>Install Mbox Viewer on Windows 10 or 11 (x64) without administrator rights, and get past the SmartScreen warning that the unsigned installer triggers.</span></li>
         <li><a href="../../docs/getting-started/install-linux.html">Install Mbox Viewer on Linux</a><span>Install Mbox Viewer on Linux (x86_64) from the AppImage or the .deb package, make the AppImage executable and find where the app keeps its data.</span></li>
         <li><a href="../../docs/getting-started/where-your-data-lives.html">Where your data lives</a><span>Mbox Viewer writes its indexes, imports, tags and logs to two folders. This page gives their paths on macOS, Windows and Linux and says what to back up.</span></li>
-        <li><a href="../../docs/about/limits.html">Limits and known issues</a><span>Mbox Viewer 0.6.0 parses the first 64 MiB of a message and reads attachments up to 20 MiB. This page lists every limit and the known issues.</span></li>
+        <li><a href="../../docs/about/limits.html">Limits and known issues</a><span>Mbox Viewer 0.7.0 parses the first 64 MiB of a message and reads attachments up to 20 MiB. This page lists every limit and the known issues.</span></li>
       </ul>
     </section>
     <footer class="doc-meta">
-      <p>Last updated: <time datetime="2026-12-02">2 December 2026</time></p>
+      <p>Last updated: <time datetime="2026-12-03">3 December 2026</time></p>
       <p><a href="https://github.com/baptgb/mbox-viewer/blob/main/site-src/docs/en/about/changelog.md">Edit this page on GitHub</a></p>
     </footer>
     </article>
@@ -508,7 +530,7 @@ Windows and Linux.</p>
       <li><a href="https://github.com/baptgb/mbox-viewer/blob/main/LICENSE">MIT license</a></li>
       <li><a href="../../fr/docs/about/changelog.html" hreflang="fr" lang="fr">Version française</a></li>
     </ul>
-    <p>Mbox Viewer <span data-version>0.6.0</span> is free and open source.</p>
+    <p>Mbox Viewer <span data-version>0.7.0</span> is free and open source.</p>
   </div>
 </footer>
 <script src="../../docs/docs.js" defer></script>

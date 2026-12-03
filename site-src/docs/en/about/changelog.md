@@ -3,7 +3,7 @@ title: Changelog and releases
 description: Find the changelog and the installers of Mbox Viewer, see what each version changed, and install a new version without losing your tags.
 section: about
 order: 3
-updated: 2026-12-02
+updated: 2026-12-03
 related:
   - getting-started/install-macos
   - getting-started/install-windows
@@ -18,9 +18,9 @@ faq:
       Good to know.
   - q: What is the latest version of Mbox Viewer?
     a: >-
-      The latest version is 0.6.0. It was released on 2 December 2026. It searches inside
-      attachments, adds a facets panel and similar messages, and gives AI agents five new tools.
-      This documentation describes that version.
+      The latest version is 0.7.0. It was released on 3 December 2026. It adds dynamic folders,
+      which follow a saved search, and exports folders or selected messages to `.mbox` or `.eml`
+      files from the app. This documentation describes that version.
   - q: Does Mbox Viewer tell me when an update is available?
     a: >-
       No. The app has no update check and makes no network connection of its own. Watch the
@@ -43,6 +43,11 @@ faq:
       Yes. The `.mcpb` bundle holds a copy of the app executable, so export it again from
       **Settings › MCP server (AI agents)** and open the new file. If Claude Desktop asks for the
       token, click **Copy token** in Mbox Viewer and paste it.
+  - q: Which version added dynamic folders and export from the app?
+    a: >-
+      Version 0.7.0 added both. A dynamic folder takes its messages from a saved query, and a
+      right-click on a folder or a selection exports its messages to one `.mbox` file or a zip of
+      `.eml` files.
   - q: Which version added search inside attachments?
     a: >-
       Version 0.6.0 added it. The app indexes the text of PDF, Office, OpenDocument, RTF, text, HTML and
@@ -70,7 +75,7 @@ The changelog of Mbox Viewer is the file
 [CHANGELOG.md](https://github.com/baptgb/mbox-viewer/blob/main/CHANGELOG.md) in the GitHub
 repository. The [releases page](https://github.com/baptgb/mbox-viewer/releases) holds the
 installers of each version. This page summarises each release and explains how to follow and
-install new ones. The documentation describes version 0.6.0.
+install new ones. The documentation describes version {{version}}.
 
 ## Where are the changelog and the downloads?
 
@@ -83,6 +88,7 @@ install new ones. The documentation describes version 0.6.0.
 
 | Version | Date | Main changes |
 |---|---|---|
+| 0.7.0 | 3 December 2026 | [Dynamic folders](/docs/sort-and-classify/dynamic-folders) follow a saved search and refresh after a reindex or a change of the tags or folders that their query names. They never refresh on a timer. A right-click on a folder or a selection [exports the messages](/docs/sort-and-classify/export-messages) to one `.mbox` file or a zip of `.eml` files. `export_messages` and `--export` accept a folder, and the folder lists of the MCP server and the command line give the kind of each folder. |
 | 0.6.0 | 2 December 2026 | Search reads the text of PDF, Office, OpenDocument, RTF, text and HTML attachments, and the new `attachment:` operator searches only that text. A facets panel counts senders, months and labels, and the reading pane lists similar messages. The MCP server adds five tools, three prompts and two resources, and the command line can count, compare and export messages. Existing indexes are rebuilt once. |
 | 0.5.1 | 2 December 2026 | Linux joins macOS and Windows with an AppImage and a `.deb` package. A read-only [command line](/docs/about/command-line) lists and searches the indexed mailboxes and prints messages, threads, labels, tags and folders, as text or JSON. |
 | 0.5.0 | 2 December 2026 | The app opens `.eml` files, Apple Mail `.emlx` files and folders of them. It imports them into an mbox copy in its data folder and indexes that copy. |
@@ -124,3 +130,7 @@ indexes, the tags, the virtual folders, the settings and the logs. Tags and fold
 each message, so they survive a rebuild of the index.
 [Where your data lives](/docs/getting-started/where-your-data-lives) gives the paths on macOS,
 Windows and Linux.
+
+A Claude Desktop extension embeds its own copy of the server, so export it again after each update.
+Since version 0.7.0, the tags and folders of a mailbox that has a dynamic folder use a format that
+earlier versions do not read, and an older extension reports them as unavailable.

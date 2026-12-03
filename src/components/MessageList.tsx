@@ -1,9 +1,11 @@
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type PointerEvent } from "react";
-import type { MessageSummary, SortOrder, TagInfo } from "../api";
+import type { ExportFormat, FolderInfo, MessageSummary, SortOrder, TagInfo } from "../api";
 import { beginRowDrag, cancelDrag, consumeSuppressedClick } from "../dnd";
 import { getLocale, t, tn } from "../i18n";
 import { activeFolderId, proposedFolderName, sortByName, tagColor, tagState } from "../lib/annotations";
+import { exportSelectionName } from "../lib/exportFiles";
+import { isDynamic } from "../lib/folders";
 import { formatAddress, formatAddressList, formatFullDate, formatListDate, formatSize } from "../lib/format";
 import { decodeEntities, highlightText, parseSnippet } from "../lib/highlight";
 import { isEditableTarget } from "../lib/focus";
@@ -13,7 +15,7 @@ import { Highlighted } from "./Highlighted";
 import { TagDots } from "./AnnotationBits";
 import { ContextMenu, type MenuEntry } from "./ContextMenu";
 import { FacetChips, FacetsPanel, FacetsToggle } from "./FacetsPanel";
-import { ChevronDownIcon, CloseIcon, FolderIcon, FolderPlusIcon, PaperclipIcon, StarIcon } from "./Icons";
+import { ChevronDownIcon, CloseIcon, DynamicFolderIcon, FolderIcon, FolderPlusIcon, PaperclipIcon, StarIcon } from "./Icons";
 import { LabelChips } from "./LabelChips";
 import { SearchWarnings } from "./SearchBar";
 import "./MessageList.css";
@@ -122,6 +124,15 @@ const Row = memo(function Row({ m, selected, opened, terms, now, locale, start, 
   );
 });
 
+/**
+ * Overrides of a folder entry of "Add to folder" and "Save to folder" for a dynamic folder: shown
+ * with its icon, disabled, with the reason under its name.
+ */
+function dynamicFolderEntry(folder: FolderInfo): Partial<Extract<MenuEntry, { type: "item" }>> {
+  if (!isDynamic(folder)) return {};
+  return { icon: <DynamicFolderIcon size={14} />, disabled: true, hint: t("menu.dynamicFolderHint") };
+}
+
 function SaveToFolder() {
   const activeQuery = useStore((s) => s.activeQuery);
   const annotations = useStore((s) => s.annotations);
@@ -131,12 +142,14 @@ function SaveToFolder() {
   const entries = (): MenuEntry[] => {
     const s = useStore.getState();
     const query = activeQuery;
+    // dynamic folders take their messages from their own query: listed, but not selectable
     const folders: MenuEntry[] = sortByName(annotations.folders, getLocale()).map((f) => ({
       type: "item",
       key: f.id,
       label: f.name,
       icon: <FolderIcon size={14} />,
       testId: "save-folder-option",
+      ...dynamicFolderEntry(f),
       onSelect: () =>
         void (async () => {
           const ok = await s.guard(s.addSearchToFolder(f.id, query).then(() => true));
@@ -152,6 +165,15 @@ function SaveToFolder() {
         label: t("menu.newFolder"),
         testId: "save-folder-new",
         onSelect: () => s.openDialog({ kind: "new-folder", ids: [], query, fromSearch: true, name: proposedFolderName(query, annotations.folders) }),
+      },
+      {
+        type: "item",
+        key: "dynamic",
+        label: t("list.saveDynamic"),
+        icon: <DynamicFolderIcon size={14} />,
+        testId: "save-dynamic-folder",
+        onSelect: () =>
+          s.openDialog({ kind: "new-folder", ids: [], query, fromSearch: true, name: proposedFolderName(query, annotations.folders), dynamic: true }),
       },
     ];
   };
@@ -248,12 +270,14 @@ function RowMenu({ x, y, rowId, ids, onClose }: { x: number; y: number; rowId: n
       onSelect: () => void s.guard(state === true ? s.setTags(ids, [], [tag.id]) : s.setTags(ids, [tag.id], [])),
     };
   });
+  // dynamic folders cannot be chosen: their messages come from their query
   const folderEntries: MenuEntry[] = sortByName(annotations.folders, locale).map((f) => ({
     type: "item",
     key: f.id,
     label: f.name,
     icon: <FolderIcon size={14} />,
     testId: "menu-folder-option",
+    ...dynamicFolderEntry(f),
     onSelect: () =>
       void (async () => {
         const ok = await s.guard(s.addToFolder(f.id, ids).then(() => true));
@@ -291,20 +315,34 @@ function RowMenu({ x, y, rowId, ids, onClose }: { x: number; y: number; rowId: n
       ],
     },
   ];
-  if (currentFolder) {
+  // a dynamic folder takes its messages from its query: nothing to remove by hand
+  if (currentFolder && !isDynamic(currentFolder)) {
     entries.push({
       type: "item",
       key: "remove-folder",
       label: t("menu.removeFromFolder", { name: currentFolder.name }),
       testId: "menu-remove-folder",
-      onSelect: () =>
+      onSelect: () => {
         void (async () => {
           const ok = await s.guard(s.removeFromFolder(currentFolder.id, ids).then(() => true));
           if (ok) s.pushToast("success", tn("toast.removedFromFolder", ids.length, { name: currentFolder.name }));
-        })(),
+        })();
+      },
     });
   }
+  const exportAs = (format: ExportFormat) => () => void s.exportMessages({ ids }, format, exportSelectionName(ids.length));
   entries.push(
+    {
+      type: "submenu",
+      key: "export",
+      label: t("menu.exportSelected"),
+      testId: "menu-export",
+      disabled: s.exporting,
+      entries: [
+        { type: "item", key: "export-mbox", label: t("menu.exportAsMbox"), testId: "menu-export-mbox", onSelect: exportAs("mbox") },
+        { type: "item", key: "export-eml-zip", label: t("menu.exportAsEmlZip"), testId: "menu-export-eml-zip", onSelect: exportAs("eml_zip") },
+      ],
+    },
     { type: "separator", key: "sep" },
     {
       type: "item",

@@ -270,6 +270,22 @@ impl MailboxIndex {
         })
     }
 
+    /// Generation of the indexed content (v0.7, staleness of dynamic folders): a hash of the
+    /// ids of the segments seen by the reader and of their delete opstamps. It changes when the
+    /// index is rebuilt or committed again and stays the same across restarts.
+    pub fn generation(&self) -> u64 {
+        let searcher = self.reader.searcher();
+        let mut hasher = blake3::Hasher::new();
+        for (segment, deletes) in searcher.generation().segments() {
+            hasher.update(segment.uuid_string().as_bytes());
+            hasher.update(&deletes.unwrap_or(u64::MAX).to_le_bytes());
+        }
+        let hash = hasher.finalize();
+        let mut bytes = [0u8; 8];
+        bytes.copy_from_slice(&hash.as_bytes()[..8]);
+        u64::from_le_bytes(bytes)
+    }
+
     /// Reloads the reader after an external commit.
     pub fn reload(&self) -> Result<()> {
         self.reader.reload()?;

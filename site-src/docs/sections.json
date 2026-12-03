@@ -22,8 +22,8 @@
     "order": 3,
     "title": { "en": "Sort and classify", "fr": "Trier et classer" },
     "description": {
-      "en": "These pages show how to tag messages and file them in virtual folders.",
-      "fr": "Ces pages montrent comment étiqueter les messages et les ranger dans des dossiers virtuels."
+      "en": "These pages show how to tag messages, file them in static or dynamic virtual folders and export them to .mbox or .eml files.",
+      "fr": "Ces pages montrent comment étiqueter les messages, les ranger dans des dossiers virtuels statiques ou dynamiques et les exporter en fichiers .mbox ou .eml."
     }
   },
   {

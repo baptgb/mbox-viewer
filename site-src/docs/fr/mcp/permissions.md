@@ -3,7 +3,7 @@ title: Autorisations et modèle de sécurité
 description: Le serveur MCP ne partage que les boîtes mail cochées, reste en lecture seule sauf autorisation et n'écrit de fichiers que dans un dossier choisi.
 section: mcp
 order: 5
-updated: 2026-12-02
+updated: 2026-12-03
 related:
   - mcp/overview
   - mcp/audit-log
@@ -128,8 +128,9 @@ les 4 premiers caractères.
 ## Que peut modifier l'agent ?
 
 Si **Autoriser les modifications des tags et des dossiers** est coché, l'agent peut créer des
-tags et des dossiers virtuels, étiqueter des messages, et ajouter des messages à des dossiers ou
-les en retirer. Il ne peut ni renommer ni supprimer un tag ou un dossier. Il ne supprime jamais un
+tags et des dossiers virtuels, étiqueter des messages, et ajouter des messages à des dossiers
+statiques ou les en retirer. Il ne peut ni renommer ni supprimer un tag ou un dossier. Il ne peut
+pas créer de dossier dynamique, ni modifier sa requête ou ses messages. Il ne supprime jamais un
 message et n'écrit jamais dans un fichier `.mbox`. Il ne peut plus créer de tag ni de dossier
 quand une boîte mail en compte déjà 500 au total.
 
@@ -174,6 +175,8 @@ dossiers** ne le concerne pas.
 - Un fichier existant n'est remplacé que si l'agent passe `overwrite: true`.
 - Le fichier est écrit sous un nom temporaire puis renommé une fois complet. Un export à moitié
   écrit n'apparaît donc jamais sous le nom final.
+- Il exporte les messages choisis par `ids`, par une `query` ou par un `folder_id`. Un dossier
+  d'une boîte mail partagée ne demande aucune autre autorisation.
 - Un appel exporte 10 000 messages et 2 Gio de messages au plus.
 - Il ne modifie jamais le fichier `.mbox`, les tags ou les dossiers.
 

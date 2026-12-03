@@ -50,7 +50,7 @@
   "url": "https://baptgb.github.io/mbox-viewer/",
   "operatingSystem": "macOS, Windows, Linux",
   "applicationCategory": "UtilitiesApplication",
-  "softwareVersion": "0.6.0",
+  "softwareVersion": "0.7.0",
   "downloadUrl": "https://github.com/baptgb/mbox-viewer/releases/latest",
   "license": "https://github.com/baptgb/mbox-viewer/blob/main/LICENSE",
   "inLanguage": ["en", "fr"],
@@ -78,6 +78,7 @@
     {"@type": "Question", "name": "Can it handle large files?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. Mbox Viewer indexes a multi-GB Gmail Takeout export once and shows a progress bar that you can cancel. The index is kept, so reopening an already indexed mbox is instant."}},
     {"@type": "Question", "name": "Which languages does it support?", "acceptedAnswer": {"@type": "Answer", "text": "Mbox Viewer is available in English and French. The app follows the system language by default. When you pick English or Français in Settings, the whole interface switches at once, and so do the menus and dialogs."}},
     {"@type": "Question", "name": "Does it search inside attachments?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. Since version 0.6.0, Mbox Viewer indexes the text of PDF, Word, PowerPoint, Excel, OpenDocument, RTF, plain text, CSV, Markdown, HTML and .eml attachments on your computer. A plain search word also matches that text, and attachment: searches it alone. Scanned pages and images carry no text, because the app does no OCR."}},
+    {"@type": "Question", "name": "What is a dynamic folder?", "acceptedAnswer": {"@type": "Answer", "text": "A dynamic folder is a saved search that keeps its results up to date. Since version 0.7.0, you can turn any search into a dynamic folder from the Save to folder menu. The app runs its query again after a reindex or a change of tags or folders. It does not use a timer, and the refresh button of the folder runs the query whenever you want. Like any folder, it works in folder: searches and can be exported to an .mbox file or a zip of .eml files."}},
     {"@type": "Question", "name": "Is there a command line?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. Since version 0.5.1, the app executable lists your indexed mailboxes with --list-mailboxes, searches one with --search and prints a message with --message or a thread with --thread. Version 0.6.0 adds --search-all, --stats, --similar, --attachment-text and --export. Add --json for scripts. The command line reads the indexes the app built, so open and index each mailbox in the app first. Only --export writes a file, and it creates that file in the folder you name."}},
     {"@type": "Question", "name": "Can an AI agent use it?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. Since version 0.4.0, Mbox Viewer includes a local MCP server for Claude Desktop, Claude Code, Cursor or any MCP client. It is off by default. Turn it on in the MCP server (AI agents) section of Settings and tick the mailboxes the agent may see. For Claude Desktop, click Export the Claude Desktop extension (or download the .mcpb bundle for your platform from the release page), double-click the file and paste the access token that Copy token gives you. Other clients use a configuration that you copy from the same section. The agent can search and read those mailboxes, and tag or file messages only if you allow changes. Every call is logged. What the agent reads goes to its model provider, so share only what you are willing to send."}}
   ]
@@ -124,7 +125,7 @@
           <small>.AppImage, x86_64 Linux</small>
         </a>
       </div>
-      <p class="release-note">Version <span id="version" data-version>0.6.0</span> is released under the MIT license. On Debian or Ubuntu you can install the <a id="dl-deb" href="https://github.com/baptgb/mbox-viewer/releases/latest">.deb package</a> instead. <a href="https://github.com/baptgb/mbox-viewer/releases">All releases and checksums</a></p>
+      <p class="release-note">Version <span id="version" data-version>0.7.0</span> is released under the MIT license. On Debian or Ubuntu you can install the <a id="dl-deb" href="https://github.com/baptgb/mbox-viewer/releases/latest">.deb package</a> instead. <a href="https://github.com/baptgb/mbox-viewer/releases">All releases and checksums</a></p>
     </div>
   </section>
 
@@ -213,6 +214,8 @@
             <li>Save every result of a search to a folder in one click.</li>
             <li>Refine it by drag and drop or right-click.</li>
             <li>Tags and folders are stored next to the index, not in the mbox, and survive reindexing.</li>
+            <li>Turn a search into a dynamic folder that refreshes after a reindex or a change of tags.</li>
+            <li>Export a folder or a selection to an .mbox file or a zip of .eml files.</li>
           </ul>
         </article>
         <article class="card">
@@ -496,6 +499,10 @@
           <p>Yes. Since version 0.6.0, Mbox Viewer indexes the text of PDF, Word, PowerPoint, Excel, OpenDocument, RTF, plain text, CSV, Markdown, HTML and <code>.eml</code> attachments on your computer. A plain search word also matches that text, and <code>attachment:</code> searches it alone. Scanned pages and images carry no text, because the app does no OCR. <a href="docs/search/attachments-content.html">Search inside attachments</a></p>
         </details>
         <details>
+          <summary>What is a dynamic folder?</summary>
+          <p>A dynamic folder is a saved search that keeps its results up to date. Since version 0.7.0, you can turn any search into a dynamic folder from the <strong>Save to folder</strong> menu. The app runs its query again after a reindex or a change of tags or folders. It does not use a timer, and the refresh button of the folder runs the query whenever you want. Like any folder, it works in <code>folder:</code> searches and can be exported to an <code>.mbox</code> file or a zip of <code>.eml</code> files. <a href="docs/sort-and-classify/dynamic-folders.html">Dynamic folders</a></p>
+        </details>
+        <details>
           <summary>Is there a command line?</summary>
           <p>Yes. Since version 0.5.1, the app executable lists your indexed mailboxes with <code>--list-mailboxes</code>, searches one with <code>--search</code> and prints a message with <code>--message</code> or a thread with <code>--thread</code>. Version 0.6.0 adds <code>--search-all</code>, <code>--stats</code>, <code>--similar</code>, <code>--attachment-text</code> and <code>--export</code>. Add <code>--json</code> for scripts. The command line reads the indexes the app built, so open and index each mailbox in the app first. Only <code>--export</code> writes a file, and it creates that file in the folder you name. <a href="docs/about/command-line.html">Command line reference</a></p>
         </details>
@@ -533,7 +540,7 @@
       <li><a href="https://github.com/baptgb/mbox-viewer/blob/main/LICENSE">MIT license</a></li>
       <li><a href="fr/" hreflang="fr" lang="fr">Version française</a></li>
     </ul>
-    <p>Mbox Viewer <span data-version>0.6.0</span> is free and open source.</p>
+    <p>Mbox Viewer <span data-version>0.7.0</span> is free and open source.</p>
   </div>
 </footer>
 <script src="main.js" defer></script>

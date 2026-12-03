@@ -39,7 +39,7 @@
   "description": "Cherchez, comptez et exportez les messages des boîtes mail indexées par Mbox Viewer depuis un terminal. Cette page décrit chaque option.",
   "inLanguage": "fr",
   "datePublished": "2026-12-02",
-  "dateModified": "2026-12-02",
+  "dateModified": "2026-12-03",
   "url": "https://baptgb.github.io/mbox-viewer/fr/docs/about/command-line.html",
   "mainEntityOfPage": "https://baptgb.github.io/mbox-viewer/fr/docs/about/command-line.html",
   "image": "https://baptgb.github.io/mbox-viewer/screenshots/main.png",
@@ -175,7 +175,15 @@
       "name": "Comment exporter des messages dans un fichier ?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Lancez --export <mailbox> avec --query ou --ids, un --format mbox ou eml_zip et un dossier --out. La commande écrit un fichier .mbox ou un zip de fichiers .eml dans ce dossier et affiche son chemin."
+        "text": "Lancez --export <mailbox> avec --query, --ids ou --folder, un --format mbox ou eml_zip et un dossier --out. La commande écrit un fichier .mbox ou un zip de fichiers .eml dans ce dossier et affiche son chemin."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Puis-je exporter un dossier virtuel depuis la ligne de commande ?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Oui. Passez à --export l'option --folder avec le nom ou l'identifiant du dossier. Un dossier dynamique exporte les messages de sa dernière actualisation dans l'application, car la ligne de commande ne relance jamais sa requête."
       }
     },
     {
@@ -250,6 +258,8 @@
       <ul aria-labelledby="nav-sort-and-classify">
         <li><a href="../../../fr/docs/sort-and-classify/tags.html">Classer les messages avec des tags</a></li>
         <li><a href="../../../fr/docs/sort-and-classify/virtual-folders.html">Dossiers virtuels</a></li>
+        <li><a href="../../../fr/docs/sort-and-classify/dynamic-folders.html">Dossiers dynamiques</a></li>
+        <li><a href="../../../fr/docs/sort-and-classify/export-messages.html">Exporter des messages</a></li>
         <li><a href="../../../fr/docs/sort-and-classify/multiple-selection.html">Sélectionner plusieurs messages et glisser-déposer</a></li>
         <li><a href="../../../fr/docs/sort-and-classify/keyboard-shortcuts.html">Raccourcis clavier</a></li>
       </ul>
@@ -319,7 +329,8 @@ avec <code>--json</code>, ce qui permet de l&#39;utiliser depuis un script shell
 s&#39;appuie sur les index construits par l&#39;application : ouvrez et indexez donc chaque boîte mail
 dans l&#39;application avant de l&#39;interroger ici. La version 0.5.1 l&#39;a ajoutée. La version 0.6.0 y a
 ajouté les statistiques, les messages similaires, le texte des pièces jointes, l&#39;export et une
-recherche dans toutes les boîtes. Toutes les commandes se contentent de lire, sauf <code>--export</code>, qui
+recherche dans toutes les boîtes. Avec la version 0.7.0 ou ultérieure, <code>--export</code> accepte aussi un
+dossier virtuel, et <code>--tags-and-folders</code> indique si chaque dossier est statique ou dynamique. Toutes les commandes se contentent de lire, sauf <code>--export</code>, qui
 écrit un nouveau fichier dans le dossier que vous indiquez.</p>
 <h2 id="ou-se-trouve-l-executable">Où se trouve l&#39;exécutable ?</h2>
 <p>La ligne de commande, c&#39;est l&#39;exécutable de l&#39;application lancé avec une option de commande. Elle
@@ -421,7 +432,7 @@ ordre. Les textes affichés par la ligne de commande restent en anglais.</p>
 <tr>
 <td><code>--tags-and-folders</code></td>
 <td><code>&lt;mailbox&gt;</code></td>
-<td>Les tags et les dossiers virtuels de la boîte mail avec leurs effectifs</td>
+<td>Les tags et les dossiers virtuels de la boîte mail avec leurs effectifs, et le type de chaque dossier</td>
 </tr>
 <tr>
 <td><code>--search-all</code></td>
@@ -456,7 +467,7 @@ ordre. Les textes affichés par la ligne de commande restent en anglais.</p>
 <tr>
 <td><code>--version</code></td>
 <td>(aucun)</td>
-<td>La version, sous la forme <code>mbox-viewer 0.6.0</code></td>
+<td>La version, sous la forme <code>mbox-viewer 0.7.0</code></td>
 </tr>
 </tbody></table>
 </div>
@@ -533,7 +544,13 @@ fenêtre.</p>
 <td><code>--ids LISTE</code></td>
 <td>Des identifiants de messages séparés par des virgules</td>
 <td><code>--export</code></td>
-<td>Elle exporte ces messages. Elle remplace <code>--query</code>, car les deux ne se combinent pas.</td>
+<td>Elle exporte ces messages.</td>
+</tr>
+<tr>
+<td><code>--folder D</code></td>
+<td>Le nom ou l&#39;identifiant d&#39;un dossier virtuel</td>
+<td><code>--export</code></td>
+<td>Elle exporte tous les messages de ce dossier. Donnez une seule des options <code>--query</code>, <code>--ids</code> et <code>--folder</code>.</td>
 </tr>
 <tr>
 <td><code>--format F</code></td>
@@ -726,13 +743,16 @@ affiche le résultat de l&#39;outil MCP <code>get_thread</code>.</p>
 <pre tabindex="0"><code class="language-sh">mbox-viewer --labels &quot;All mail&quot;
 mbox-viewer --tags-and-folders &quot;All mail&quot;
 </code></pre>
-<pre tabindex="0"><code class="language-text">KIND    NAME          COUNT  DETAIL
-tag     Client Atlas     12  color blue
-folder  Invoices         48  query subject:invoice
+<pre tabindex="0"><code class="language-text">KIND     NAME          COUNT  DETAIL
+tag      Client Atlas     12  color blue
+folder   Invoices         48  query subject:invoice
+dynamic  Unpaid            9  query folder:Invoices -tag:paid
 </code></pre>
 <p><code>--labels</code> affiche une ligne par libellé Gmail avec son nombre de messages. Elle liste tous les
-libellés de la boîte mail, alors que l&#39;outil MCP s&#39;arrête à 100 libellés. <code>--tags-and-folders</code> liste d&#39;abord les tags, puis les dossiers virtuels, avec la requête
-enregistrée d&#39;un dossier dynamique. Quand le fichier des tags et des dossiers est illisible, la
+libellés de la boîte mail, alors que l&#39;outil MCP s&#39;arrête à 100 libellés. <code>--tags-and-folders</code> liste d&#39;abord les tags et ensuite les dossiers virtuels. La colonne <code>KIND</code>
+indique <code>folder</code> pour un dossier statique et <code>dynamic</code> pour un dossier dynamique, et <code>DETAIL</code> donne
+la requête enregistrée. L&#39;effectif d&#39;un
+dossier dynamique est celui de sa dernière actualisation dans l&#39;application. Quand le fichier des tags et des dossiers est illisible, la
 commande s&#39;arrête avec le code de sortie 1. Ouvrez alors la boîte mail dans l&#39;application pour
 réparer le fichier. Avec <code>--json</code>, ces commandes affichent les résultats des outils MCP <code>list_labels</code> et
 <code>list_tags_and_folders</code>. La <a href="../../../fr/docs/mcp/tools.html">Référence des outils</a> décrit chaque champ JSON de
@@ -777,6 +797,7 @@ commande le signale. Un fichier texte de plus de 20 Mio est lu sur ses 20 premie
 <h2 id="comment-exporter-des-messages">Comment exporter des messages ?</h2>
 <pre tabindex="0"><code class="language-sh">mbox-viewer --export &quot;All mail&quot; --query &#39;label:Projects/Atlas&#39; --format mbox --out ~/Exports
 mbox-viewer --export &quot;All mail&quot; --ids 1834217,1790544 --format eml_zip --out ~/Exports
+mbox-viewer --export &quot;All mail&quot; --folder Invoices --out ~/Exports
 </code></pre>
 <p><code>--export</code> écrit les messages choisis dans le dossier indiqué par <code>--out</code> et affiche le chemin du
 fichier. Le format <code>mbox</code> écrit un seul fichier <code>.mbox</code> qui contient les octets d&#39;origine de chaque
@@ -784,9 +805,15 @@ message. Une ligne <code>From </code> précède chacun d&#39;eux (la variante mb
 fichier zip avec un fichier <code>.eml</code> par message, nommé d&#39;après l&#39;identifiant du message et son
 objet. Tout logiciel de messagerie qui lit les fichiers mbox ou <code>.eml</code> peut ouvrir le résultat.</p>
 <ul>
+<li><code>--folder</code> accepte le nom ou l&#39;identifiant d&#39;un dossier, et la casse ne compte pas dans le nom.
+Un dossier dynamique exporte les messages de sa dernière actualisation dans l&#39;application. Quand
+cette actualisation n&#39;est peut-être plus à jour, la commande affiche un avertissement sur stderr
+avec sa date.</li>
 <li>Une commande exporte 10 000 messages et 2 Gio de messages au plus.</li>
 <li>Le fichier n&#39;apparaît sous son nom final qu&#39;une fois complet.</li>
-<li>La commande ne modifie jamais la boîte mail source, ses tags ou ses dossiers.</li>
+<li>La commande ne modifie jamais la boîte mail source, ses tags ou ses dossiers. Même avec
+<code>--overwrite</code>, elle refuse un fichier d&#39;export qui serait le fichier d&#39;une boîte mail. Elle refuse
+aussi un dossier <code>--out</code> situé dans un dossier de messages ouvert comme boîte mail.</li>
 </ul>
 <h2 id="quels-codes-de-sortie-renvoie-t-elle">Quels codes de sortie renvoie-t-elle ?</h2>
 <div class="table-scroll doc-table" tabindex="0" role="region" aria-label="Code, Signification, Exemple">
@@ -805,8 +832,8 @@ objet. Tout logiciel de messagerie qui lit les fichiers mbox ou <code>.eml</code
 </tr>
 <tr>
 <td>1</td>
-<td>La boîte mail, le message ou la pièce jointe est introuvable, la boîte mail est illisible, ou il n&#39;y a rien à exporter.</td>
-<td>Une boîte mail inconnue, une boîte mail qui n&#39;est pas <code>ready</code>, un identifiant de message inconnu, un numéro de pièce jointe inconnu, un fichier de tags illisible, ou une requête d&#39;export qui ne trouve rien</td>
+<td>La boîte mail, le message, le dossier ou la pièce jointe est introuvable, la boîte mail est illisible, ou il n&#39;y a rien à exporter.</td>
+<td>Une boîte mail inconnue, une boîte mail qui n&#39;est pas <code>ready</code>, un identifiant de message inconnu, un numéro de pièce jointe inconnu, un <code>--folder</code> inconnu ou vide, un fichier de tags illisible, une requête d&#39;export qui ne trouve rien, ou un fichier d&#39;export qui remplacerait le courrier d&#39;une boîte mail ou irait dedans</td>
 </tr>
 <tr>
 <td>2</td>
@@ -925,7 +952,11 @@ consigne chaque requête.</p>
       </details>
       <details>
         <summary>Comment exporter des messages dans un fichier ?</summary>
-        <div class="faq-answer"><p>Lancez <code>--export &lt;mailbox&gt;</code> avec <code>--query</code> ou <code>--ids</code>, un <code>--format</code> <code>mbox</code> ou <code>eml_zip</code> et un dossier <code>--out</code>. La commande écrit un fichier <code>.mbox</code> ou un zip de fichiers <code>.eml</code> dans ce dossier et affiche son chemin.</p></div>
+        <div class="faq-answer"><p>Lancez <code>--export &lt;mailbox&gt;</code> avec <code>--query</code>, <code>--ids</code> ou <code>--folder</code>, un <code>--format</code> <code>mbox</code> ou <code>eml_zip</code> et un dossier <code>--out</code>. La commande écrit un fichier <code>.mbox</code> ou un zip de fichiers <code>.eml</code> dans ce dossier et affiche son chemin.</p></div>
+      </details>
+      <details>
+        <summary>Puis-je exporter un dossier virtuel depuis la ligne de commande ?</summary>
+        <div class="faq-answer"><p>Oui. Passez à <code>--export</code> l&#39;option <code>--folder</code> avec le nom ou l&#39;identifiant du dossier. Un dossier dynamique exporte les messages de sa dernière actualisation dans l&#39;application, car la ligne de commande ne relance jamais sa requête.</p></div>
       </details>
       <details>
         <summary>Où se trouve l'exécutable sur mon système ?</summary>
@@ -944,7 +975,7 @@ consigne chaque requête.</p>
       </ul>
     </section>
     <footer class="doc-meta">
-      <p>Dernière mise à jour : <time datetime="2026-12-02">2 décembre 2026</time></p>
+      <p>Dernière mise à jour : <time datetime="2026-12-03">3 décembre 2026</time></p>
       <p><a href="https://github.com/baptgb/mbox-viewer/blob/main/site-src/docs/fr/about/command-line.md">Modifier cette page sur GitHub</a></p>
     </footer>
     </article>
@@ -960,7 +991,7 @@ consigne chaque requête.</p>
       <li><a href="https://github.com/baptgb/mbox-viewer/blob/main/LICENSE">Licence MIT</a></li>
       <li><a href="../../../docs/about/command-line.html" hreflang="en" lang="en">English version</a></li>
     </ul>
-    <p>Mbox Viewer <span data-version>0.6.0</span> est gratuit et open source.</p>
+    <p>Mbox Viewer <span data-version>0.7.0</span> est gratuit et open source.</p>
   </div>
 </footer>
 <script src="../../../docs/docs.js" defer></script>

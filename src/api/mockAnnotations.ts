@@ -2,9 +2,12 @@
 // contract rules (docs/contracts.md, annotations layer): AppError {kind: "other"} errors with the
 // codes and params of docs/messages.md.
 
+import { MAX_QUERY_CHARS, annotationTermValues, renameAnnotationTerm } from "../lib/queryTerms";
 import { codedError } from "./mockMessages";
-import type { AnnotationsView, FolderInfo, TagInfo } from "./types";
+import type { AnnotationsView, FolderInfo, FolderKind, FolderRefreshError, TagInfo } from "./types";
 import { TAG_COLORS } from "./types";
+
+export { annotationTermValues, renameAnnotationTerm };
 
 export const MAX_NAME_LEN = 60;
 export const FOLDER_ADD_CAP = 500_000;
@@ -21,7 +24,16 @@ interface StoredFolder {
   name: string;
   query: string | null;
   created_at: number;
+  kind: FolderKind;
+  /** Dynamic folders: last refresh (successful or not), Unix milliseconds. */
+  refreshedAt: number | null;
+  /** Dynamic folders: (index generation, annotations revision) recorded at the last refresh. */
+  recorded: { generation: number; revision: number } | null;
+  refreshError: FolderRefreshError | null;
 }
+
+/** Ids of ALL the messages matching a query (`mockSearchIds` bound to a mailbox). */
+export type QueryRunner = (query: string) => number[];
 
 /** Resolution of the `tag:` / `folder:` operators and decoration of summaries (mockSearch). */
 export interface AnnotationResolver {
@@ -35,8 +47,11 @@ const CONTROL = /\p{Cc}/u;
 const QUOTES = /["“”«»„]/;
 
 function key(name: string): string {
-  return name.trim().toLowerCase();
+  return name.trim().normalize("NFC").toLowerCase();
 }
+
+/** A name shaped like a generated id (`t_` or `f_` followed by hexadecimal digits). */
+const ID_SHAPED = /^[tf]_[0-9a-f]+$/i;
 
 /** Ordering of `String` in Rust: code points (not the UTF-16 units compared by `<` in JS). */
 function compareCodePoints(x: string, y: string): number {
@@ -54,96 +69,8 @@ function byName<T extends { id: string; name: string }>(a: T, b: T): number {
   return compareCodePoints(key(a.name), key(b.name)) || compareCodePoints(a.id, b.id);
 }
 
-// Query lexer (`query::lexer`, Rust): straight or typographic quotation marks.
-const OPEN_QUOTES = ['"', "“", "«", "„"];
-const CLOSE_QUOTES = ['"', "”", "»", "“"];
-const OPERATORS = new Set([
-  "from", "to", "cc", "bcc", "subject", "body", "filename", "label", "has", "is", "in",
-  "before", "after", "older_than", "newer_than", "larger", "smaller", "thread", "tag", "folder",
-]);
-// `char::is_whitespace` (Rust): Unicode White_Space property.
-const WHITESPACE = /^\p{White_Space}$/u;
-const isWhitespace = (c: string): boolean => WHITESPACE.test(c);
-const isQuote = (c: string): boolean => OPEN_QUOTES.includes(c) || CLOSE_QUOTES.includes(c);
-const isDelimiter = (c: string): boolean => isWhitespace(c) || "(){}|".includes(c) || isQuote(c);
-/** `str::trim` (Rust): leading and trailing Unicode whitespace. */
-const rustTrim = (s: string): string => s.replace(/^\p{White_Space}+|\p{White_Space}+$/gu, "");
-
-/** `phrase_end` (Rust): position after the phrase opened at `open` (end of input if unclosed). */
-function phraseEnd(chars: readonly string[], open: number): number {
-  for (let j = open + 1; j < chars.length; j++) if (CLOSE_QUOTES.includes(chars[j] ?? "")) return j + 1;
-  return chars.length;
-}
-
-/**
- * Port of `query::rename_annotation_term` (Rust): rewrites the `tag:<old>` / `folder:<old>` terms
- * (case and surrounding whitespace ignored) as `tag:"<new>"` / `folder:"<new>"`, following the lexer
- * rules (phrases, values of other operators, negation and parentheses preserved). `null` when no
- * term refers to `old`.
- */
-export function renameAnnotationTerm(input: string, operator: "tag" | "folder", old: string, next: string): string | null {
-  const wanted = rustTrim(old).toLowerCase();
-  const chars = Array.from(input);
-  const len = chars.length;
-  const spans: Array<[number, number]> = [];
-  let i = 0;
-  while (i < len) {
-    const c = chars[i] ?? "";
-    if (isWhitespace(c) || (isDelimiter(c) && !OPEN_QUOTES.includes(c))) {
-      i++;
-      continue;
-    }
-    if (OPEN_QUOTES.includes(c)) {
-      i = phraseEnd(chars, i);
-      continue;
-    }
-    // Word (possibly `field:` immediately followed by its value).
-    const start = i;
-    let field: string | null = null;
-    while (i < len && !isDelimiter(chars[i] ?? "")) {
-      if (chars[i] === ":") {
-        const name = chars.slice(start, i).join("").replace(/^-+/, "").toLowerCase();
-        field = OPERATORS.has(name) ? name : null;
-        i++;
-        break;
-      }
-      i++;
-    }
-    if (field === null) {
-      // Word without a known operator: any colon stays inside the word.
-      while (i < len && !isDelimiter(chars[i] ?? "")) i++;
-      continue;
-    }
-    // Value: a phrase, or a word read as is (colons included) up to the delimiter.
-    const valueStart = i;
-    let value: string;
-    let valueEnd: number;
-    if (i < len && OPEN_QUOTES.includes(chars[i] ?? "")) {
-      const end = phraseEnd(chars, i);
-      const close = end > i + 1 && end <= len && CLOSE_QUOTES.includes(chars[end - 1] ?? "") ? end - 1 : end;
-      value = chars.slice(i + 1, Math.max(close, i + 1)).join("");
-      valueEnd = end;
-    } else {
-      while (i < len && !isDelimiter(chars[i] ?? "")) i++;
-      value = chars.slice(valueStart, i).join("");
-      valueEnd = i;
-    }
-    i = valueEnd;
-    const v = rustTrim(value);
-    if (field === operator && v !== "" && v.toLowerCase() === wanted) spans.push([valueStart, valueEnd]);
-  }
-  if (spans.length === 0) return null;
-  let out = "";
-  let last = 0;
-  for (const [start, end] of spans) {
-    out += chars.slice(last, start).join("") + `"${rustTrim(next)}"`;
-    last = end;
-  }
-  return out + chars.slice(last).join("");
-}
-
 /** `group_thousands` (Rust): 500000 → "500 000". */
-function groupThousands(n: number): string {
+export function groupThousands(n: number): string {
   return String(n).replace(/\B(?=(\d{3})+$)/g, " ");
 }
 
@@ -153,8 +80,18 @@ export class MockAnnotations implements AnnotationResolver {
   private readonly tagMembersById = new Map<string, Set<number>>();
   private readonly folderMembersById = new Map<string, Set<number>>();
   private seq = 0;
+  /** Annotations revision: changes with every write (contract: dynamic folder staleness). */
+  private revision = 0;
 
-  constructor(private readonly messageCount: () => number) {}
+  /** `generation`: index generation of the mailbox (changes with every completed (re)indexing). */
+  constructor(
+    private readonly messageCount: () => number,
+    private readonly generation: () => number = () => 0,
+  ) {}
+
+  private touch(): void {
+    this.revision++;
+  }
 
   private nextId(prefix: "t" | "f"): string {
     this.seq++;
@@ -173,6 +110,7 @@ export class MockAnnotations implements AnnotationResolver {
     if (CONTROL.test(trimmed)) throw codedError("other", "name_control_chars");
     // the name must be writable as `tag:"…"` / `folder:"…"` in a query
     if (QUOTES.test(trimmed)) throw codedError("other", "name_quotes");
+    if (ID_SHAPED.test(trimmed)) throw codedError("other", "name_reserved", { name: trimmed });
     return trimmed;
   }
 
@@ -217,14 +155,30 @@ export class MockAnnotations implements AnnotationResolver {
       color: t.color,
       count: this.tagMembersById.get(t.id)?.size ?? 0,
     }));
-    const folders: FolderInfo[] = [...this.folders.values()].sort(byName).map((f) => ({
-      id: f.id,
-      name: f.name,
-      query: f.query,
-      count: this.folderMembersById.get(f.id)?.size ?? 0,
-      created_at: f.created_at,
-    }));
-    return { mailbox_id: mailboxId, tags, folders };
+    return { mailbox_id: mailboxId, tags, folders: this.folderList() };
+  }
+
+  /** Every folder, in the order of `view` (`sync_dynamic_folders`). */
+  folderList(): FolderInfo[] {
+    return [...this.folders.values()].sort(byName).map((f) => this.folderInfo(f));
+  }
+
+  folderInfo(f: StoredFolder | string): FolderInfo {
+    const folder = typeof f === "string" ? this.folder(f) : f;
+    const info: FolderInfo = {
+      id: folder.id,
+      name: folder.name,
+      query: folder.query,
+      count: this.folderMembersById.get(folder.id)?.size ?? 0,
+      created_at: folder.created_at,
+      kind: folder.kind,
+    };
+    // like the backend: the optional fields are omitted when absent (stale: when false)
+    if (folder.kind !== "dynamic") return info;
+    if (folder.refreshedAt !== null) info.refreshed_at = folder.refreshedAt;
+    if (this.isStale(folder)) info.stale = true;
+    if (folder.refreshError) info.refresh_error = { ...folder.refreshError, params: { ...folder.refreshError.params } };
+    return info;
   }
 
   createTag(name: string, color: number): string {
@@ -234,6 +188,7 @@ export class MockAnnotations implements AnnotationResolver {
     const id = this.nextId("t");
     this.tags.set(id, { id, name: clean, color: valid, created_at: this.now() });
     this.tagMembersById.set(id, new Set());
+    this.touch();
     return id;
   }
 
@@ -244,6 +199,7 @@ export class MockAnnotations implements AnnotationResolver {
     if (patch.name != null) this.checkUnique(name, "tag", this.tags.values(), id);
     this.tags.set(id, { ...tag, name, color });
     if (patch.name != null) this.renameInFolderQueries("tag", tag.name, name);
+    if (name !== tag.name || color !== tag.color) this.touch();
   }
 
   /** `rename_in_folder_queries` (Rust): keeps the saved folder queries accurate. */
@@ -259,6 +215,7 @@ export class MockAnnotations implements AnnotationResolver {
     this.tag(id);
     this.tags.delete(id);
     this.tagMembersById.delete(id);
+    this.touch();
   }
 
   createFolder(name: string, query: string | null): string {
@@ -267,9 +224,14 @@ export class MockAnnotations implements AnnotationResolver {
     const id = this.nextId("f");
     // trimmed query; empty → null (like the Rust code)
     const q = query?.trim() || null;
-    this.folders.set(id, { id, name: clean, query: q, created_at: this.now() });
+    this.folders.set(id, { ...this.staticFolder(id, clean), query: q });
     this.folderMembersById.set(id, new Set());
+    this.touch();
     return id;
+  }
+
+  private staticFolder(id: string, name: string): StoredFolder {
+    return { id, name, query: null, created_at: this.now(), kind: "static", refreshedAt: null, recorded: null, refreshError: null };
   }
 
   renameFolder(id: string, name: string): void {
@@ -278,30 +240,39 @@ export class MockAnnotations implements AnnotationResolver {
     this.checkUnique(clean, "folder", this.folders.values(), id);
     this.folders.set(id, { ...folder, name: clean });
     this.renameInFolderQueries("folder", folder.name, clean);
+    if (clean !== folder.name) this.touch();
   }
 
   deleteFolder(id: string): void {
     this.folder(id);
     this.folders.delete(id);
     this.folderMembersById.delete(id);
+    this.touch();
   }
 
   setMessageTags(ids: readonly number[], add: readonly string[], remove: readonly string[]): void {
     for (const id of [...add, ...remove]) this.tag(id);
     const valid = this.validIds(ids);
+    let changed = false;
     for (const tagId of add) {
       const set = this.tagMembersById.get(tagId);
-      if (set) for (const id of valid) set.add(id);
+      if (!set) continue;
+      for (const id of valid) {
+        if (set.has(id) || remove.includes(tagId)) continue;
+        set.add(id);
+        changed = true;
+      }
     }
     for (const tagId of remove) {
       const set = this.tagMembersById.get(tagId);
-      if (set) for (const id of valid) set.delete(id);
+      if (set) for (const id of valid) if (set.delete(id)) changed = true;
     }
+    if (changed) this.touch();
   }
 
   /** `add_search_to_folder`: more than FOLDER_ADD_CAP results → error, nothing is added. */
   addSearchResults(folderId: string, ids: readonly number[]): void {
-    this.folder(folderId);
+    this.editableFolder(folderId);
     if (ids.length > FOLDER_ADD_CAP) {
       throw codedError(
         "other",
@@ -314,15 +285,235 @@ export class MockAnnotations implements AnnotationResolver {
   }
 
   addToFolder(folderId: string, ids: readonly number[]): void {
-    this.folder(folderId);
+    this.editableFolder(folderId);
     const set = this.folderMembersById.get(folderId);
-    if (set) for (const id of this.validIds(ids)) set.add(id);
+    let changed = false;
+    for (const id of this.validIds(ids)) {
+      if (!set || set.has(id)) continue;
+      set.add(id);
+      changed = true;
+    }
+    if (changed) this.touch();
   }
 
   removeFromFolder(folderId: string, ids: readonly number[]): void {
-    this.folder(folderId);
+    this.editableFolder(folderId);
     const set = this.folderMembersById.get(folderId);
-    if (set) for (const id of ids) set.delete(id);
+    let changed = false;
+    if (set) for (const id of ids) if (set.delete(id)) changed = true;
+    if (changed) this.touch();
+  }
+
+  /** Membership edited by hand: static folders only. */
+  private editableFolder(id: string): StoredFolder {
+    const folder = this.folder(id);
+    if (folder.kind === "dynamic") throw codedError("other", "dynamic_folder_not_editable", { name: folder.name });
+    return folder;
+  }
+
+  /** Members of a folder by id (`export_messages_to_file` with `folder_id`). */
+  membersOf(folderId: string): number[] {
+    this.folder(folderId);
+    return [...(this.folderMembersById.get(folderId) ?? [])].sort((a, b) => a - b);
+  }
+
+  // --- Dynamic folders (v0.7) ---
+
+  private currentPair(): { generation: number; revision: number } {
+    return { generation: this.generation(), revision: this.revision };
+  }
+
+  /**
+   * Never refreshed, new index generation, or (for a query with a `tag:` or `folder:` term, the
+   * only ones that depend on the annotations) a new annotations revision.
+   */
+  private isStale(folder: StoredFolder): boolean {
+    const now = this.currentPair();
+    if (folder.recorded === null || folder.recorded.generation !== now.generation) return true;
+    const q = folder.query ?? "";
+    const usesAnnotations = annotationTermValues(q, "tag").length > 0 || annotationTermValues(q, "folder").length > 0;
+    return usesAnnotations && folder.recorded.revision !== now.revision;
+  }
+
+  private dynamicFolder(id: string): StoredFolder {
+    const folder = this.folder(id);
+    if (folder.kind !== "dynamic") throw codedError("other", "folder_not_dynamic", { name: folder.name });
+    return folder;
+  }
+
+  /** Folders named (or designated by id) in the `folder:` terms of `query`. */
+  private referencedFolders(query: string): StoredFolder[] {
+    const out: StoredFolder[] = [];
+    for (const value of annotationTermValues(query, "folder")) {
+      const f = [...this.folders.values()].find((x) => key(x.name) === key(value) || x.id === value);
+      if (f && !out.includes(f)) out.push(f);
+    }
+    return out;
+  }
+
+  /**
+   * Checks the query of the dynamic folder `name` (id `selfId` when it exists): not empty, not
+   * naming the folder itself, no loop through other dynamic folders. Returns the trimmed query.
+   */
+  private validDynamicQuery(name: string, query: string, selfId: string | null): string {
+    const q = query.trim();
+    if (!q) throw codedError("other", "dynamic_folder_query_empty");
+    if (Array.from(q).length > MAX_QUERY_CHARS) {
+      throw codedError("other", "dynamic_folder_query_too_long", { max: String(MAX_QUERY_CHARS) }, { max: groupThousands(MAX_QUERY_CHARS) });
+    }
+    for (const value of annotationTermValues(q, "folder")) {
+      if (key(value) === key(name) || value === selfId) throw codedError("other", "dynamic_folder_self_reference", { name });
+    }
+    // depth-first walk of the dynamic folders reachable from the query: reaching the folder
+    // itself (by name: a folder not created yet can already be referenced) is a loop
+    const seen = new Set<string>();
+    const walk = (folders: StoredFolder[]): void => {
+      for (const f of folders) {
+        if (f.kind !== "dynamic" || f.query === null || seen.has(f.id)) continue;
+        seen.add(f.id);
+        if (annotationTermValues(f.query, "folder").some((v) => v === selfId || key(v) === key(name))) {
+          throw codedError("other", "dynamic_folder_cycle", { name: f.name });
+        }
+        walk(this.referencedFolders(f.query));
+      }
+    };
+    walk(this.referencedFolders(q));
+    return q;
+  }
+
+  /** Results of the query, refused beyond the cap of a folder (`folder_cap`). */
+  private capped(ids: readonly number[]): number[] {
+    if (ids.length > FOLDER_ADD_CAP) {
+      throw codedError(
+        "other",
+        "folder_cap",
+        { count: String(ids.length), max: String(FOLDER_ADD_CAP) },
+        { count: groupThousands(ids.length), max: groupThousands(FOLDER_ADD_CAP) },
+      );
+    }
+    return this.validIds(ids);
+  }
+
+  /** Stores the new membership; true when it changed (the annotations revision then changes too). */
+  private storeMembers(folder: StoredFolder, ids: readonly number[]): boolean {
+    const prev = this.folderMembersById.get(folder.id) ?? new Set<number>();
+    const next = new Set(ids);
+    const changed = prev.size !== next.size || [...next].some((id) => !prev.has(id));
+    this.folderMembersById.set(folder.id, next);
+    folder.refreshedAt = Date.now();
+    folder.refreshError = null;
+    if (changed) this.touch();
+    return changed;
+  }
+
+  /**
+   * Runs the folder query. A failure is recorded on the folder (`refresh_error`, which keeps its
+   * previous messages), not thrown. True when the membership changed.
+   */
+  private runFolder(folder: StoredFolder, run: QueryRunner): boolean {
+    try {
+      return this.storeMembers(folder, this.capped(run(folder.query ?? "")));
+    } catch (e) {
+      const err = e as { code?: unknown; params?: unknown; message?: unknown };
+      folder.refreshedAt = Date.now();
+      folder.refreshError = {
+        code: typeof err.code === "string" ? err.code : "other",
+        params: typeof err.params === "object" && err.params !== null ? { ...(err.params as Record<string, string>) } : {},
+        message: typeof err.message === "string" ? err.message : String(e),
+      };
+      return false;
+    }
+  }
+
+  /** `create_dynamic_folder`: validates, runs the query once (nothing is created on failure). */
+  createDynamicFolder(name: string, query: string, run: QueryRunner): string {
+    const clean = this.validName(name);
+    this.checkUnique(clean, "folder", this.folders.values());
+    const q = this.validDynamicQuery(clean, query, null);
+    const ids = this.capped(run(q));
+    const id = this.nextId("f");
+    const folder: StoredFolder = { ...this.staticFolder(id, clean), kind: "dynamic", query: q };
+    this.folders.set(id, folder);
+    this.folderMembersById.set(id, new Set());
+    this.touch();
+    this.storeMembers(folder, ids);
+    folder.recorded = this.currentPair();
+    return id;
+  }
+
+  /** `set_folder_query`: new query of a dynamic folder, refreshed at once (unchanged on failure). */
+  setFolderQuery(id: string, query: string, run: QueryRunner): void {
+    const folder = this.dynamicFolder(id);
+    const q = this.validDynamicQuery(folder.name, query, id);
+    const ids = this.capped(run(q));
+    if (q !== folder.query) this.touch();
+    folder.query = q;
+    this.storeMembers(folder, ids);
+    folder.recorded = this.currentPair();
+  }
+
+  /**
+   * `refresh_dynamic_folder`: runs the query again, stale or not, after the stale dynamic folders
+   * it depends on. A failure is returned in `refresh_error`, not thrown.
+   */
+  refreshDynamic(id: string, run: QueryRunner): void {
+    const folder = this.dynamicFolder(id);
+    const scope = new Set<string>();
+    const add = (f: StoredFolder) => {
+      if (scope.has(f.id)) return;
+      scope.add(f.id);
+      for (const dep of this.referencedFolders(f.query ?? "")) if (dep.kind === "dynamic") add(dep);
+    };
+    add(folder);
+    this.refreshPass(run, (f) => scope.has(f.id), folder);
+  }
+
+  /** Dynamic folders, each after the folders its query depends on (cycles were refused on save). */
+  private dynamicOrder(): StoredFolder[] {
+    const out: StoredFolder[] = [];
+    const visiting = new Set<string>();
+    const visit = (f: StoredFolder) => {
+      if (out.includes(f) || visiting.has(f.id)) return;
+      visiting.add(f.id);
+      for (const dep of this.referencedFolders(f.query ?? "")) if (dep.kind === "dynamic") visit(dep);
+      out.push(f);
+    };
+    for (const f of [...this.folders.values()].sort(byName)) if (f.kind === "dynamic") visit(f);
+    return out;
+  }
+
+  /**
+   * `sync_dynamic_folders`: refreshes the stale dynamic folders and those depending on a folder
+   * whose messages changed during this pass, dependencies first. A failure is recorded on its folder.
+   * The pass then records the current pair on every folder it refreshed or found fresh: the changes
+   * made by the pass itself do not make them stale. Returns the ids of the refreshed folders.
+   */
+  syncDynamic(run: QueryRunner): string[] {
+    return this.refreshPass(run, () => true, null);
+  }
+
+  /**
+   * One refresh pass over the dynamic folders accepted by `inScope`, in dependency order: the stale
+   * ones, `force`, and those depending on a folder whose messages changed in the pass. A full pass
+   * (`force` null) also records the final pair on the folders it found fresh; a forced refresh only
+   * on the folders it refreshed (a folder that depends on the forced one must become stale).
+   */
+  private refreshPass(run: QueryRunner, inScope: (f: StoredFolder) => boolean, force: StoredFolder | null): string[] {
+    const order = this.dynamicOrder().filter(inScope);
+    // staleness is read before the pass: its own writes change the revision
+    const stale = new Set(order.filter((f) => this.isStale(f)).map((f) => f.id));
+    if (force) stale.add(force.id);
+    const changed = new Set<string>();
+    const refreshed: StoredFolder[] = [];
+    for (const folder of order) {
+      const depChanged = this.referencedFolders(folder.query ?? "").some((d) => changed.has(d.id));
+      if (!stale.has(folder.id) && !depChanged) continue;
+      refreshed.push(folder);
+      if (this.runFolder(folder, run)) changed.add(folder.id);
+    }
+    const pair = this.currentPair();
+    for (const folder of force ? refreshed : order) folder.recorded = pair;
+    return refreshed.map((f) => f.id);
   }
 
   tagMembers(name: string): ReadonlySet<number> | null {

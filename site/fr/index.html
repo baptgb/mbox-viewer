@@ -50,7 +50,7 @@
   "url": "https://baptgb.github.io/mbox-viewer/fr/",
   "operatingSystem": "macOS, Windows, Linux",
   "applicationCategory": "UtilitiesApplication",
-  "softwareVersion": "0.6.0",
+  "softwareVersion": "0.7.0",
   "downloadUrl": "https://github.com/baptgb/mbox-viewer/releases/latest",
   "license": "https://github.com/baptgb/mbox-viewer/blob/main/LICENSE",
   "inLanguage": ["en", "fr"],
@@ -79,6 +79,7 @@
     {"@type": "Question", "name": "Gère-t-il les gros fichiers ?", "acceptedAnswer": {"@type": "Answer", "text": "Oui. Mbox Viewer indexe une seule fois les exports Gmail Takeout de plusieurs Go et affiche une barre de progression que vous pouvez annuler. L'index est conservé, donc rouvrir un fichier mbox déjà indexé est instantané."}},
     {"@type": "Question", "name": "Quelles langues sont disponibles ?", "acceptedAnswer": {"@type": "Answer", "text": "Mbox Viewer est disponible en anglais et en français. L'application suit la langue du système par défaut. Si vous choisissez English ou Français dans les Paramètres, le changement s'applique aussitôt à toute l'interface et touche aussi les menus et les boîtes de dialogue."}},
     {"@type": "Question", "name": "Cherche-t-il dans les pièces jointes ?", "acceptedAnswer": {"@type": "Answer", "text": "Oui. Depuis la version 0.6.0, Mbox Viewer indexe sur votre ordinateur le texte des pièces jointes PDF, Word, PowerPoint, Excel, OpenDocument, RTF, texte brut, CSV, Markdown, HTML et .eml. Un mot de recherche ordinaire trouve aussi ce texte, et attachment: cherche seulement dans celui-ci. Les pages scannées et les images n'apportent aucun texte, car l'application ne fait pas de reconnaissance de caractères."}},
+    {"@type": "Question", "name": "Qu'est-ce qu'un dossier dynamique ?", "acceptedAnswer": {"@type": "Answer", "text": "Un dossier dynamique est une recherche enregistrée qui garde ses résultats à jour. Depuis la version 0.7.0, vous pouvez transformer n'importe quelle recherche en dossier dynamique depuis le menu Enregistrer dans un dossier. L'application relance sa requête après une réindexation ou une modification des tags ou des dossiers. Elle n'utilise pas de minuterie, et le bouton d'actualisation du dossier relance la requête quand vous le voulez. Comme tout dossier, il fonctionne dans les recherches folder: et s'exporte en fichier .mbox ou en zip de fichiers .eml."}},
     {"@type": "Question", "name": "Existe-t-il une ligne de commande ?", "acceptedAnswer": {"@type": "Answer", "text": "Oui. Depuis la version 0.5.1, l'exécutable de l'application liste vos boîtes mail indexées avec --list-mailboxes, cherche dans l'une d'elles avec --search et affiche un message avec --message ou un fil avec --thread. La version 0.6.0 ajoute --search-all, --stats, --similar, --attachment-text et --export. Ajoutez --json pour les scripts. La ligne de commande lit les index construits par l'application : ouvrez et indexez donc d'abord chaque boîte mail dans l'application. Seule --export écrit un fichier, et elle le crée dans le dossier que vous indiquez."}},
     {"@type": "Question", "name": "Un agent IA peut-il l'utiliser ?", "acceptedAnswer": {"@type": "Answer", "text": "Oui. Depuis la version 0.4.0, Mbox Viewer inclut un serveur MCP local pour Claude Desktop, Claude Code, Cursor ou tout client MCP. Il est désactivé par défaut. Activez-le dans la section Serveur MCP (agents IA) des Paramètres et cochez les boîtes que l'agent peut voir. Pour Claude Desktop, cliquez sur Exporter l'extension Claude Desktop (ou téléchargez le paquet .mcpb de votre plateforme sur la page des versions), double-cliquez sur le fichier et collez le jeton d'accès donné par Copier le jeton. Les autres clients utilisent une configuration copiée depuis la même section. L'agent peut chercher et lire dans ces boîtes, et poser des tags ou classer des messages seulement si vous autorisez les modifications. Chaque appel est journalisé. Ce que l'agent lit part chez son fournisseur de modèle : ne partagez que ce que vous acceptez d'envoyer."}}
   ]
@@ -125,7 +126,7 @@
           <small>.AppImage, Linux x86_64</small>
         </a>
       </div>
-      <p class="release-note">La version <span id="version" data-version>0.6.0</span> est distribuée sous licence MIT. Sous Debian ou Ubuntu, vous pouvez installer le <a id="dl-deb" href="https://github.com/baptgb/mbox-viewer/releases/latest">paquet .deb</a> à la place. <a href="https://github.com/baptgb/mbox-viewer/releases">Toutes les versions et sommes de contrôle</a></p>
+      <p class="release-note">La version <span id="version" data-version>0.7.0</span> est distribuée sous licence MIT. Sous Debian ou Ubuntu, vous pouvez installer le <a id="dl-deb" href="https://github.com/baptgb/mbox-viewer/releases/latest">paquet .deb</a> à la place. <a href="https://github.com/baptgb/mbox-viewer/releases">Toutes les versions et sommes de contrôle</a></p>
     </div>
   </section>
 
@@ -214,6 +215,8 @@
             <li>Enregistrez tous les résultats d'une recherche dans un dossier en un clic.</li>
             <li>Affinez par glisser-déposer ou clic droit.</li>
             <li>Les tags et les dossiers sont stockés à côté de l'index et non dans le fichier mbox. Ils survivent à une réindexation.</li>
+            <li>Transformez une recherche en dossier dynamique, actualisé après une réindexation ou un changement de tags.</li>
+            <li>Exportez un dossier ou une sélection en fichier .mbox ou en zip de fichiers .eml.</li>
           </ul>
         </article>
         <article class="card">
@@ -497,6 +500,10 @@
           <p>Oui. Depuis la version 0.6.0, Mbox Viewer indexe sur votre ordinateur le texte des pièces jointes PDF, Word, PowerPoint, Excel, OpenDocument, RTF, texte brut, CSV, Markdown, HTML et <code>.eml</code>. Un mot de recherche ordinaire trouve aussi ce texte, et <code>attachment:</code> cherche seulement dans celui-ci. Les pages scannées et les images n'apportent aucun texte, car l'application ne fait pas de reconnaissance de caractères. <a href="docs/search/attachments-content.html">Chercher dans les pièces jointes</a></p>
         </details>
         <details>
+          <summary>Qu'est-ce qu'un dossier dynamique&nbsp;?</summary>
+          <p>Un dossier dynamique est une recherche enregistrée qui garde ses résultats à jour. Depuis la version 0.7.0, vous pouvez transformer n'importe quelle recherche en dossier dynamique depuis le menu <strong>Enregistrer dans un dossier</strong>. L'application relance sa requête après une réindexation ou une modification des tags ou des dossiers. Elle n'utilise pas de minuterie, et le bouton d'actualisation du dossier relance la requête quand vous le voulez. Comme tout dossier, il fonctionne dans les recherches <code>folder:</code> et s'exporte en fichier <code>.mbox</code> ou en zip de fichiers <code>.eml</code>. <a href="docs/sort-and-classify/dynamic-folders.html">Dossiers dynamiques</a></p>
+        </details>
+        <details>
           <summary>Existe-t-il une ligne de commande&nbsp;?</summary>
           <p>Oui. Depuis la version 0.5.1, l'exécutable de l'application liste vos boîtes mail indexées avec <code>--list-mailboxes</code>, cherche dans l'une d'elles avec <code>--search</code> et affiche un message avec <code>--message</code> ou un fil avec <code>--thread</code>. La version 0.6.0 ajoute <code>--search-all</code>, <code>--stats</code>, <code>--similar</code>, <code>--attachment-text</code> et <code>--export</code>. Ajoutez <code>--json</code> pour les scripts. La ligne de commande lit les index construits par l'application&nbsp;: ouvrez et indexez donc d'abord chaque boîte mail dans l'application. Seule <code>--export</code> écrit un fichier, et elle le crée dans le dossier que vous indiquez. <a href="docs/about/command-line.html">Référence de la ligne de commande</a></p>
         </details>
@@ -534,7 +541,7 @@
       <li><a href="https://github.com/baptgb/mbox-viewer/blob/main/LICENSE">Licence MIT</a></li>
       <li><a href="../" hreflang="en" lang="en">English version</a></li>
     </ul>
-    <p>Mbox Viewer <span data-version>0.6.0</span> est gratuit et open source.</p>
+    <p>Mbox Viewer <span data-version>0.7.0</span> est gratuit et open source.</p>
   </div>
 </footer>
 <script src="../main.js" defer></script>

@@ -204,3 +204,17 @@ export const ChartIcon = (p: IconProps) => (
     <path d="M4.5 11V8M8 11V4.5M11.5 11V6.5" />
   </Svg>
 );
+/** Dynamic folder (saved search): a folder with a magnifying glass. */
+export const DynamicFolderIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M7 13H3a1 1 0 0 1-1-1V4.5a1 1 0 0 1 1-1h3.2l1.4 1.5H13a1 1 0 0 1 1 1v2" />
+    <circle cx="11" cy="10.5" r="2" />
+    <path d="M12.5 12 14 13.5" />
+  </Svg>
+);
+export const RefreshIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M13 8a5 5 0 1 1-1.5-3.6" />
+    <path d="M13 2.5v3h-3" />
+  </Svg>
+);

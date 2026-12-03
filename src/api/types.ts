@@ -308,19 +308,66 @@ export interface TagInfo {
   count: number;
 }
 
+/**
+ * Kind of a virtual folder (v0.7): `static` = membership edited by hand; `dynamic` = saved search,
+ * its membership is the result of `query` at its last refresh (contracts: "Dynamic folders and
+ * export (v0.7)"). Folders of older annotations files load as `static`.
+ */
+export type FolderKind = "static" | "dynamic";
+
+/** Last refresh failure of a dynamic folder: coded like an `AppError` (docs/messages.md). */
+export interface FolderRefreshError {
+  code: string;
+  params: Record<string, string>;
+  message: string;
+}
+
 export interface FolderInfo {
   id: string;
   name: string;
-  /** Original query if the folder was created from a search. */
+  /**
+   * Static folder: original query if it was created from a search. Dynamic folder: its query
+   * (never null).
+   */
   query: string | null;
   count: number;
   created_at: number;
+  /** v0.7, always sent. */
+  kind: FolderKind;
+  /** Dynamic folders: time of the last refresh, successful or not (Unix milliseconds); omitted before the first one. */
+  refreshed_at?: number;
+  /**
+   * Dynamic folders: never refreshed, or the pair (index generation, annotations revision) recorded
+   * at the last refresh differs from the current one; omitted when false.
+   */
+  stale?: boolean;
+  /** Dynamic folders: last refresh failure (the folder keeps its previous messages); omitted after a success. */
+  refresh_error?: FolderRefreshError;
 }
 
 export interface AnnotationsView {
   mailbox_id: string;
   tags: TagInfo[];
   folders: FolderInfo[];
+}
+
+/** Answer of `preview_query_count` (v0.7): live count of a dynamic folder query. */
+export interface QueryCount {
+  total: number;
+  warnings: Warning[];
+}
+
+/** Format of `export_messages_to_file` (v0.7), Rust `export::ExportFormat`. */
+export type ExportFormat = "mbox" | "eml_zip";
+
+/** Messages exported by `export_messages_to_file`: exactly one selector. */
+export type ExportSelection = { ids: number[] } | { folder_id: string } | { query: string };
+
+/** Answer of `export_messages_to_file` (Rust `export::ExportOutcome`): `bytes` = size of the written file. */
+export interface ExportResult {
+  path: string;
+  messages: number;
+  bytes: number;
 }
 
 /** Fixed palette of 16 colors (index = `TagInfo.color`). `fg` is the text color readable on `bg`. */

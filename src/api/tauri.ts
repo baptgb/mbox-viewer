@@ -14,6 +14,8 @@ import type { Api } from "./index";
 import {
   EVENTS,
   type AnnotationsView,
+  type ExportResult,
+  type FolderInfo,
   type McpConfigSnippets,
   type Settings,
   type IndexingProgress,
@@ -22,6 +24,7 @@ import {
   type MessageSummary,
   type SearchResponse,
   type SortOrder,
+  type QueryCount,
   type Statistics,
   type Suggestion,
 } from "./types";
@@ -104,4 +107,15 @@ export const tauriApi: Api = {
   },
   revealMcpAuditLog: () => invoke<void>("reveal_mcp_audit_log"),
   exportMcpBundle: () => invoke<string | null>("export_mcp_bundle"),
+
+  createDynamicFolder: (mailboxId, name, query) => invoke<FolderInfo>("create_dynamic_folder", { mailboxId, name, query }),
+  setFolderQuery: (mailboxId, folderId, query) => invoke<FolderInfo>("set_folder_query", { mailboxId, folderId, query }),
+  refreshDynamicFolder: (mailboxId, folderId) => invoke<FolderInfo>("refresh_dynamic_folder", { mailboxId, folderId }),
+  syncDynamicFolders: (mailboxId) => invoke<FolderInfo[]>("sync_dynamic_folders", { mailboxId }),
+  previewQueryCount: (mailboxId, query) => invoke<QueryCount>("preview_query_count", { mailboxId, query }),
+  exportMessagesToFile: (mailboxId, selection, format, path) =>
+    invoke<ExportResult>("export_messages_to_file", { mailboxId, selection, format, path }),
+  // dialog and reveal run on the Rust side (no `dialog:allow-save` nor opener reveal permission)
+  pickExportPath: (defaultName, format) => invoke<string | null>("pick_export_path", { defaultName, format }),
+  revealExportedFile: (path) => invoke<void>("reveal_exported_file", { path }),
 };

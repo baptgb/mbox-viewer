@@ -38,8 +38,8 @@
   "headline": "Sélectionner plusieurs messages et glisser-déposer",
   "description": "Sélectionnez plusieurs messages dans Mbox Viewer avec Cmd ou Ctrl, Maj ou Cmd+A, puis étiquetez-les ou déposez-les sur un dossier ou un tag.",
   "inLanguage": "fr",
-  "datePublished": "2026-12-02",
-  "dateModified": "2026-12-02",
+  "datePublished": "2026-12-03",
+  "dateModified": "2026-12-03",
   "url": "https://baptgb.github.io/mbox-viewer/fr/docs/sort-and-classify/multiple-selection.html",
   "mainEntityOfPage": "https://baptgb.github.io/mbox-viewer/fr/docs/sort-and-classify/multiple-selection.html",
   "image": "https://baptgb.github.io/mbox-viewer/docs/img/context-menu.png",
@@ -159,7 +159,7 @@
       "name": "Puis-je faire glisser des messages vers une autre application ?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Non. Les messages ne peuvent être déposés que sur les dossiers et les tags de la barre latérale. Pour garder une copie d'une pièce jointe, ouvrez le message et cliquez sur Enregistrer… à côté de la pièce jointe."
+        "text": "Non. Les messages ne peuvent être déposés que sur les dossiers et les tags de la barre latérale. Pour copier des messages dans un fichier, faites un clic droit dessus et utilisez Exporter les messages sélectionnés."
       }
     },
     {
@@ -234,6 +234,8 @@
       <ul aria-labelledby="nav-sort-and-classify">
         <li><a href="../../../fr/docs/sort-and-classify/tags.html">Classer les messages avec des tags</a></li>
         <li><a href="../../../fr/docs/sort-and-classify/virtual-folders.html">Dossiers virtuels</a></li>
+        <li><a href="../../../fr/docs/sort-and-classify/dynamic-folders.html">Dossiers dynamiques</a></li>
+        <li><a href="../../../fr/docs/sort-and-classify/export-messages.html">Exporter des messages</a></li>
         <li><a href="../../../fr/docs/sort-and-classify/multiple-selection.html" aria-current="page">Sélectionner plusieurs messages et glisser-déposer</a></li>
         <li><a href="../../../fr/docs/sort-and-classify/keyboard-shortcuts.html">Raccourcis clavier</a></li>
       </ul>
@@ -369,11 +371,15 @@ Menu. Le menu agit sur toute la sélection.</p>
 </tr>
 <tr>
 <td><strong>Ajouter au dossier</strong></td>
-<td>Ajoute la sélection à un dossier. <strong>Nouveau dossier…</strong> crée un dossier qui la contient.</td>
+<td>Ajoute la sélection à un dossier statique. <strong>Nouveau dossier…</strong> crée un dossier qui la contient.</td>
 </tr>
 <tr>
 <td><strong>Retirer du dossier « Nom »</strong></td>
-<td>Retire la sélection du dossier affiché. L&#39;élément n&#39;apparaît qu&#39;à l&#39;intérieur d&#39;un dossier.</td>
+<td>Retire la sélection du dossier affiché. L&#39;élément n&#39;apparaît qu&#39;à l&#39;intérieur d&#39;un dossier statique.</td>
+</tr>
+<tr>
+<td><strong>Exporter les messages sélectionnés</strong></td>
+<td>Écrit la sélection dans un fichier <code>.mbox</code> ou dans un zip de fichiers <code>.eml</code>. La page <a href="../../../fr/docs/sort-and-classify/export-messages.html">Exporter des messages</a> le détaille.</td>
 </tr>
 <tr>
 <td><strong>Copier l&#39;adresse de l&#39;expéditeur</strong></td>
@@ -401,6 +407,9 @@ tag sous le pointeur passe en surbrillance.</li>
 <p>Un dépôt sur un dossier y ajoute les messages, et un dépôt sur un tag leur applique ce tag. Dans
 les deux cas, l&#39;application affiche une confirmation avec le nom et le nombre de messages. Un dépôt
 ne retire jamais de tag. Il ne sort pas non plus un message d&#39;un dossier.</p>
+<p>Un <a href="../../../fr/docs/sort-and-classify/dynamic-folders.html">dossier dynamique</a> refuse le dépôt, car c&#39;est sa
+requête qui décide de ses messages. L&#39;application affiche alors un message qui invite à modifier la
+requête.</p>
 <p>Si vous commencez à faire glisser un message hors de la sélection, seul ce message est déplacé. Le
 glissement ne démarre qu&#39;après un déplacement de 5 pixels, et un simple clic continue donc de
 sélectionner. Appuyez sur <code>Échap</code> pendant le glissement pour l&#39;annuler.</p>
@@ -449,7 +458,7 @@ gestes.</p>
       </details>
       <details>
         <summary>Puis-je faire glisser des messages vers une autre application ?</summary>
-        <div class="faq-answer"><p>Non. Les messages ne peuvent être déposés que sur les dossiers et les tags de la barre latérale. Pour garder une copie d&#39;une pièce jointe, ouvrez le message et cliquez sur <strong>Enregistrer…</strong> à côté de la pièce jointe.</p></div>
+        <div class="faq-answer"><p>Non. Les messages ne peuvent être déposés que sur les dossiers et les tags de la barre latérale. Pour copier des messages dans un fichier, faites un clic droit dessus et utilisez <strong>Exporter les messages sélectionnés</strong>.</p></div>
       </details>
       <details>
         <summary>Que fait un clic droit quand plusieurs messages sont sélectionnés ?</summary>
@@ -462,11 +471,12 @@ gestes.</p>
       <ul>
         <li><a href="../../../fr/docs/sort-and-classify/tags.html">Classer les messages avec des tags</a><span>Classez vos messages dans Mbox Viewer avec des tags de 16 couleurs, puis retrouvez-les d'un clic ou avec l'opérateur tag. Le fichier mbox reste intact.</span></li>
         <li><a href="../../../fr/docs/sort-and-classify/virtual-folders.html">Dossiers virtuels</a><span>Rangez les résultats d'une recherche dans un dossier virtuel de Mbox Viewer et ajoutez ou retirez des messages. Un dossier reçoit jusqu'à 500 000 résultats.</span></li>
+        <li><a href="../../../fr/docs/sort-and-classify/export-messages.html">Exporter des messages</a><span>Exportez un dossier ou des messages sélectionnés de Mbox Viewer en fichier .mbox ou en zip de fichiers .eml. Un export contient 10 000 messages et 2 Gio.</span></li>
         <li><a href="../../../fr/docs/sort-and-classify/keyboard-shortcuts.html">Raccourcis clavier</a><span>Cette page présente les raccourcis clavier de Mbox Viewer sur macOS et Windows pour la recherche, la liste, la sélection, les tags, les menus et les fenêtres.</span></li>
       </ul>
     </section>
     <footer class="doc-meta">
-      <p>Dernière mise à jour : <time datetime="2026-12-02">2 décembre 2026</time></p>
+      <p>Dernière mise à jour : <time datetime="2026-12-03">3 décembre 2026</time></p>
       <p><a href="https://github.com/baptgb/mbox-viewer/blob/main/site-src/docs/fr/sort-and-classify/multiple-selection.md">Modifier cette page sur GitHub</a></p>
     </footer>
     </article>
@@ -482,7 +492,7 @@ gestes.</p>
       <li><a href="https://github.com/baptgb/mbox-viewer/blob/main/LICENSE">Licence MIT</a></li>
       <li><a href="../../../docs/sort-and-classify/multiple-selection.html" hreflang="en" lang="en">English version</a></li>
     </ul>
-    <p>Mbox Viewer <span data-version>0.6.0</span> est gratuit et open source.</p>
+    <p>Mbox Viewer <span data-version>0.7.0</span> est gratuit et open source.</p>
   </div>
 </footer>
 <script src="../../../docs/docs.js" defer></script>

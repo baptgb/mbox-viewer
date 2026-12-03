@@ -3,7 +3,7 @@ title: Configurer Claude Desktop avec Mbox Viewer
 description: Branchez Claude Desktop sur Mbox Viewer en trois étapes. Exportez l'extension .mcpb, installez-la d'un double-clic et collez le jeton d'accès.
 section: mcp
 order: 2
-updated: 2026-12-02
+updated: 2026-12-03
 related:
   - mcp/overview
   - mcp/permissions
@@ -33,7 +33,9 @@ faq:
   - q: Faut-il réexporter l'extension après une mise à jour de Mbox Viewer ?
     a: >-
       Oui. Exportez et installez de nouveau l'extension après chaque mise à jour, pour que Claude
-      Desktop et l'application tournent dans la même version. Le jeton reste le même.
+      Desktop et l'application tournent dans la même version. Le jeton reste le même. Une extension
+      exportée avant la version 0.7.0 ne lit pas les tags et les dossiers d'une boîte mail qui a un
+      dossier dynamique.
   - q: Claude Desktop redemande le jeton après une mise à jour. Est-ce normal ?
     a: >-
       Oui. L'installation d'une nouvelle version de l'extension peut redemander ses réglages.

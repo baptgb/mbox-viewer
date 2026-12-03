@@ -2,7 +2,7 @@
 title: Keyboard shortcuts
 description: This page lists every keyboard shortcut of Mbox Viewer on macOS and Windows for search, the list, selection, tags, menus and dialogs.
 section: sort-and-classify
-order: 4
+order: 6
 updated: 2026-12-02
 related:
   - sort-and-classify/multiple-selection

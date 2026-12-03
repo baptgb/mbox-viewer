@@ -112,8 +112,8 @@ The error messages below (English, exact wording in `docs/messages.md`) carry a 
 | `rename_folder` | `mailboxId, folderId, name` | unknown id → `other` `Folder not found: <id>`. The `folder:<old name>` terms of the folders' stored queries are rewritten (like `update_tag`) |
 | `delete_folder` | `mailboxId, folderId` | removes the folder from every message |
 | `set_message_tags` | `mailboxId, ids: number[], add: string[], remove: string[]` | `add` then `remove`; unknown ids ignored; unknown tag → `other` error `Tag not found: <id>`, nothing is changed |
-| `add_to_folder` / `remove_from_folder` | `mailboxId, folderId, ids: number[]` | idempotent |
-| `add_search_to_folder` | `mailboxId, folderId, query` | runs the query (`tag:`/`folder:` included) for all ids; > 500,000 (`annotations::FOLDER_ADD_CAP`) → `other` error `Too many results ({n}) for a folder (max {cap})` (numbers with digit grouping) without adding anything. `add_to_folder` has no cap |
+| `add_to_folder` / `remove_from_folder` | `mailboxId, folderId, ids: number[]` | idempotent; a dynamic folder (v0.7) is refused with `dynamic_folder_not_editable` |
+| `add_search_to_folder` | `mailboxId, folderId, query` | a dynamic folder (v0.7) is refused with `dynamic_folder_not_editable`; runs the query (`tag:`/`folder:` included) for all ids; > 500,000 (`annotations::FOLDER_ADD_CAP`) → `other` error `Too many results ({n}) for a folder (max {cap})` (numbers with digit grouping) without adding anything. `add_to_folder` has no cap |
 | `save_attachment` (**changed**) | `mailboxId, id, attachmentIndex` → `string \| null` | the native "Save As" dialog is opened on the Rust side (`tauri_plugin_dialog`, Downloads folder, sanitized name); `null` if cancelled; the written path otherwise. `destPath` is removed from the contract (defence in depth, SEC-10). |
 
 ### Search
@@ -356,7 +356,7 @@ id of `list_mailboxes`.
 | `get_message` | `mailbox`, `id`, `max_chars?` (1000..20000, default 20000) | `{ id, date, from[], to[], cc[], subject, message_id, labels[], tags[], folders[], attachments: [{ index, filename, mime, size }] (≤ 100, inline images excluded), text, text_source ("plain" or "html"), truncated, max_chars, flags[] }` (`hidden_html_suspected` when the HTML hides text: the `hidden` attribute, or in a `style` attribute or `<style>` rule, CSS comments removed, `display:none`, `visibility:hidden\|collapse`, a font size below 4px / 3pt / 0.3em / 30%, an opacity below 0.1, `max-height:0`, a zero height or width with `overflow:hidden`, an offset or `text-indent` of -500px or more, a transparent text colour or one equal to the background colour); `alternative_mismatch` when the plain alternative diverges from the HTML part the user reads (at least 5 distinct words and 30% of its words absent from the HTML text): `text` is then converted from the HTML and `text_source` is `"html"`; never HTML, raw headers, images or attachment bytes | read-only |
 | `get_thread` | `mailbox`, `id`, `limit?` (1..50, default 10) | `{ thread_id, total, limit, omitted, messages: [summary + text (≤ 2000 each, 40000 in total), truncated] }`, a window of the thread around `id`, date order, each message read on at most 2 MiB | read-only |
 | `list_labels` | `mailbox` | `{ labels: [{ name, count }], labels_more? }` | read-only |
-| `list_tags_and_folders` | `mailbox` | `{ tags: [{ id, name, color, count }], folders: [{ id, name, count, query? }] }`; `{ tags: [], folders: [], unavailable: true, hint }` if the annotations file is unreadable | read-only |
+| `list_tags_and_folders` | `mailbox` | `{ tags: [{ id, name, color, count }], folders: [{ id, name, count, kind, query?, refreshed_at?, stale?, refresh_error? }] }` (v0.7 fields: "Dynamic folders and export (v0.7)"); `{ tags: [], folders: [], unavailable: true, hint }` if the annotations file is unreadable | read-only |
 | `suggest_senders` | `mailbox`, `prefix?` (≤ 200) | `{ senders: [{ address, count }] }` (≤ 10) | read-only |
 | `create_tag` | `mailbox`, `name` (annotation name rules), `color?` (0..15 or palette key, default 0) | `{ tag: { id, name, color }, created }` (`created: false` when the name exists, case-insensitive); names with invisible, bidirectional or smuggling characters (the sanitising set above) are `invalid_argument`, as for `create_folder` | additive, idempotent |
 | `set_message_tags` | `mailbox`, `ids[]` (1..200 after dedup), `add?[]`, `remove?[]` (≤ 20 tag ids or names each, at least one) | `{ updated, unknown_ids[] }` | additive, idempotent |
@@ -367,7 +367,7 @@ id of `list_mailboxes`.
 | `get_statistics` (v0.6) | `mailbox`, `query?`, `group_by` (`sender`, `domain`, `month`, `label`, `weekday`), `limit?` (1..100, default 20) | `{ group_by, total, limit, distinct, missing, buckets: [{ key, count }], warnings?, flags? }` | read-only |
 | `search_similar` (v0.6) | `mailbox`, `id`, `limit?` (1..50, default 10) | `{ id, limit, items: [search_messages item], truncated? }` | read-only |
 | `search_all_mailboxes` (v0.6) | `query?`, `limit?` (1..50, default 20), `offset?` (0..10000), `sort?` | `{ total, offset, limit, next_offset, items: [search_messages item + mailbox], mailboxes: [{ id, name }], skipped?: [{ id, name, status }], warnings?, truncated? }`; no shared mailbox: `{ total: 0, items: [], mailboxes: [], hint }` | read-only |
-| `export_messages` (v0.6) | `mailbox`, `ids?[]` (1..10000) or `query?` (exactly one), `format?` (`mbox` default, `eml_zip`), `file_name?`, `overwrite?` (default false) | `{ path, file_name, format, messages, size, unknown_ids?, warnings? }` | destructive |
+| `export_messages` (v0.6) | `mailbox`, `ids?[]` (1..10000), `query?` or `folder_id?` (v0.7, folder id or name; exactly one of the three), `format?` (`mbox` default, `eml_zip`), `file_name?`, `overwrite?` (default false) | `{ path, file_name, format, messages, size, unknown_ids?, warnings? }` | destructive |
 
 All tools have `openWorldHint: false`. The v0.6 tools are described in "Surfaces (v0.6)". Write tools require `allow_writes` and a ready mailbox;
 references resolve by exact id, then case-insensitive name; an unknown tag or folder is
@@ -631,12 +631,12 @@ CLI commands give a usage error), never a panic.
 | `--message` | `<mailbox> <id>` | `--max-chars` (1000..20000, default 20000), `--json` | the `get_message` result |
 | `--thread` | `<mailbox> <id>` | `--json` | the `get_thread` result with `limit` 50 (a window around the message; the text output tells how to move it) |
 | `--labels` | `<mailbox>` | `--json` | the `list_labels` result with every label (no 100-label cap and no response cap, so no `labels_more`) |
-| `--tags-and-folders` | `<mailbox>` | `--json` | the `list_tags_and_folders` result; an unreadable annotations file is an error (exit 1, both modes), so `unavailable` and its `hint` never appear |
+| `--tags-and-folders` | `<mailbox>` | `--json` | the `list_tags_and_folders` result (v0.7: `kind` of each folder); an unreadable annotations file is an error (exit 1, both modes), so `unavailable` and its `hint` never appear |
 | `--search-all` (v0.6) | the query words (none = every message) | `--limit` (1..1000, default 50), `--offset`, `--sort`, `--json` | the `search_all_mailboxes` result over every registered ready mailbox (no MCP sharing filter, no response cap) |
 | `--attachment-text` (v0.6) | `<mailbox> <id> <index>` | `--max-chars` (1000..200000, default 20000), `--json` | the `get_attachment_text` result |
 | `--similar` (v0.6) | `<mailbox> <id>` | `--limit` (1..50, default 10), `--json` | the `search_similar` result (no response cap) |
 | `--stats` (v0.6) | `<mailbox>`, then the query words | `--group-by` (required: `sender`, `domain`, `month`, `label`, `weekday`), `--limit` (1..100, default 20), `--json` | the `get_statistics` result |
-| `--export` (v0.6) | `<mailbox>` | `--query <q>` or `--ids <id,id,...>` (exactly one), `--out <folder>` (required), `--format` (`mbox` default, `eml_zip`), `--file-name`, `--overwrite`, `--json` | the `export_messages` result |
+| `--export` (v0.6) | `<mailbox>` | `--query <q>`, `--ids <id,id,...>` or `--folder <id or name>` (v0.7; exactly one), `--out <folder>` (required), `--format` (`mbox` default, `eml_zip`), `--file-name`, `--overwrite`, `--json` | the `export_messages` result |
 | `--help`, `--version` | | | (text only: the usage, or `mbox-viewer <version>`) |
 
 - Debug builds also accept `--data-dir <path>` on every data command (integration tests). An
@@ -661,7 +661,8 @@ CLI commands give a usage error), never a panic.
   separated by two spaces and a fixed column order. `--list-mailboxes` prints `ID NAME KIND STATUS
   MESSAGES FIRST LAST PATH`. `--search` prints `ID DATE FROM SUBJECT`, then the line
   `Messages <first> to <last> of <total>.` with the next offset when there is one. `--labels`
-  prints `LABEL COUNT`. `--tags-and-folders` prints `KIND NAME COUNT DETAIL`, tags first. A message
+  prints `LABEL COUNT`. `--tags-and-folders` prints `KIND NAME COUNT DETAIL`, tags first (`KIND` `tag`,
+  `folder`, or `dynamic` since v0.7). A message
   prints header lines (`Id`, `Date`, `From`, `To`, `Cc`, `Subject`, `Message-ID`, `Labels`, `Tags`,
   `Folders`, `Flags`), its attachments, a blank line and the text. A thread prints one block per
   message in date order. When the thread view omits messages, its first line adds `Run --thread
@@ -956,7 +957,7 @@ limits.
   that is the source file of any registry entry, shared or not (same canonical path, or on Unix
   the same device and inode, which covers case-insensitive volumes), or a member of a selection,
   and every write when the export directory lies inside the source folder of a `folder`
-  mailbox. Each server process keeps a write quota (`export_tool::WriteQuota`, 4 GiB,
+  mailbox (not of a selection, which protects its files only). Each server process keeps a write quota (`export_tool::WriteQuota`, 4 GiB,
   `SESSION_WRITE_QUOTA`) shared by both tools; a write may use at most what is left of it and
   half of the free space of the export volume (`statvfs`, `GetDiskFreeSpaceExW`): beyond,
   `invalid_argument`, and an export is cut by `write_export_bounded` (nothing left behind).
@@ -1002,3 +1003,174 @@ the MCP tools (`insight::statistics_view`, `similar_view`, `attachment_text_view
   2 GiB, 4 when the file exists without `--overwrite` (`<path> already exists: pass --overwrite
   to replace it, or choose another --file-name`) or cannot be written. Text output: `Exported
   <n> messages to <path> (<size>).`
+
+## Dynamic folders and export (v0.7)
+
+Backend: `src-tauri/src/annotations.rs` (kinds, refresh bookkeeping, revision counter),
+`src-tauri/src/state.rs` (refresh, export to a file), `src-tauri/src/commands/mod.rs`. Codes:
+`docs/messages.md`, "Dynamic folders and export (v0.7)". TS mirror: `src/api/types.ts`
+(`FolderKind`, `FolderRefreshError`, `QueryCount`, `ExportFormat`, `ExportSelection`,
+`ExportResult`) and `src/api/index.ts`.
+
+### Folder kinds
+
+- A folder has a kind: `static` (membership edited by hand, every folder before v0.7) or
+  `dynamic` (a saved search). A dynamic folder stores its query; its membership is the result of
+  that query at its last refresh, stored in the annotations file exactly like the membership of a
+  static folder. `folder:` queries, counts, the MCP tools and resources and the command line read
+  it unchanged.
+- `FolderInfo` (Rust `annotations::FolderInfo`, TS `FolderInfo`) gains:
+  - `kind: "static" | "dynamic"` (always sent by the backend; serde default `static`).
+  - `query: string | null`: for a static folder, the original query of a folder created from a
+    search (unchanged); for a dynamic folder, its query (never null).
+  - `refreshed_at?: number`: dynamic folders, Unix milliseconds of the last refresh (successful or
+    not); omitted before the first one and for static folders.
+  - `stale?: boolean`: dynamic folders, `true` when the folder was never refreshed, or when what
+    it recorded at its last refresh no longer holds (see "Staleness"); omitted when false.
+    Without an open index (mailbox not ready) only "never refreshed" counts.
+  - `refresh_error?: { code, params, message }` (TS `FolderRefreshError`): the last refresh
+    failure, coded like an `AppError` (`folder_cap`, `dynamic_folder_cycle`; `other` with an
+    English message for an unexpected failure); omitted after a successful refresh. The folder
+    keeps the membership of its last successful refresh.
+- Annotations file: a 0.6.0 file loads unchanged and every existing field is kept. A file is
+  written with `version: 2` (`annotations::DYNAMIC_FORMAT_VERSION`) while it holds a folder that
+  is not static, and with `version: 1` otherwise; 0.7.0 reads both. Version 0.6.0 accepts only
+  version 1, so it refuses a file with dynamic folders instead of dropping their definitions at
+  its next write: its MCP server (a Claude Desktop extension exported by 0.6.0 included) reports
+  the tags and folders unavailable and refuses every change, and the 0.6.0 app sets the file
+  aside as `<file>.bak-<timestamp>` (rename it back after upgrading again).
+  `StoredFolder` gains `kind` (written only when not `static`), `refresh` (`{ index_generation,
+  annotations_revision, refreshed_at, inputs? }`, written once refreshed), `refresh_error`
+  (written when set) and `changed` (integer, missing = 0). `StoredTag` gains `changed`.
+  `AnnotationsFile` gains `revision` (integer, missing = 0). A file without dynamic folders and
+  never changed by 0.7.0 keeps its bytes.
+- These bookkeeping fields are read leniently: a `kind` written by a later version (or not a
+  string) reads as an unknown kind, shown as `static` in `FolderInfo` and never edited by hand
+  (`dynamic_folder_not_editable`); a `refresh`, `refresh_error`, `revision` or `changed` value that
+  does not parse is ignored (the folder is then stale), so a damaged field never sets the whole
+  file aside.
+
+### Rules
+
+- Name rules of `create_folder` (`name_empty`, `name_too_long`, `name_control_chars`,
+  `name_quotes`, `name_reserved`, `folder_exists`). The query is trimmed, cannot be empty
+  (`dynamic_folder_query_empty`) and holds at most 2,000 characters
+  (`annotations::MAX_QUERY_CHARS`, the query limit of the MCP tools: `dynamic_folder_query_too_long`,
+  param `max`).
+- v0.7, every tag and folder: a name shaped like a generated id (`t_` or `f_` followed by
+  hexadecimal digits, any case) is refused with `name_reserved` (param `name`), so `--folder`,
+  `folder_id` and `folder:` never confuse a name with an id. Names are compared in Unicode NFC,
+  then lowercase (uniqueness, `tag:` and `folder:` terms, `--folder`, `folder_id`).
+- A dynamic query cannot reference its own folder: a `folder:` term (negated or not) whose value
+  is the folder's name (case-insensitive) or its id gives `dynamic_folder_self_reference`.
+- Dynamic folders whose queries reference other dynamic folders (`folder:` terms, by name or id)
+  refresh after them. A loop is refused when it would be created (`create_dynamic_folder`,
+  `set_folder_query`, `rename_folder` of a folder whose new name a dynamic query references):
+  `dynamic_folder_cycle`, nothing is changed. A loop found in a file edited by hand is not
+  refreshed: each folder of the loop gets `refresh_error` `dynamic_folder_cycle`. A self
+  reference or a loop already in the file never blocks a rename that does not create a new one.
+- Membership is capped like `add_search_to_folder` (`annotations::FOLDER_ADD_CAP`, 500,000):
+  `create_dynamic_folder` and `set_folder_query` refuse a larger result with `folder_cap`
+  (nothing is created or changed); a refresh records it in `refresh_error`.
+- `add_to_folder`, `remove_from_folder` and `add_search_to_folder` on a dynamic folder are refused
+  with `dynamic_folder_not_editable` (param `name`), in the app and through MCP. `rename_folder`
+  and `delete_folder` work on both kinds; `update_tag` and `rename_folder` keep rewriting the
+  `tag:` / `folder:` terms of every stored query, so a dynamic query follows a renamed tag or
+  folder.
+- `set_folder_query` and `refresh_dynamic_folder` on a static folder: `folder_not_dynamic`.
+- Creating, editing and refreshing a dynamic folder requires a ready mailbox
+  (`mailbox_not_ready`); an unknown folder id gives `folder_not_found`.
+
+### Staleness and refresh (never on a timer)
+
+- The annotations store keeps a revision counter (`AnnotationsFile.revision`), incremented by
+  every write that changes tags, folders, queries or memberships (static or dynamic), in the app
+  and in the MCP server. A write that only records refresh bookkeeping does not increment it.
+  Each tag and folder records in `changed` the revision of the write that created it or last
+  changed which messages it holds.
+- The index exposes its generation (`MailboxIndex::generation() -> u64`, a hash of the ids of
+  its segments and of their deletes): it changes when the index is rebuilt or changed and stays
+  the same across restarts.
+- Each dynamic folder records `(index_generation, annotations_revision, refreshed_at, inputs)` at
+  its last refresh, `inputs` being the sorted ids of the tags and folders that the `tag:` and
+  `folder:` terms of its query designated (resolved like a search). It is stale when it was never
+  refreshed, when the index generation differs, when its terms now designate other tags or
+  folders (one created, renamed or deleted), or when one of its inputs has a `changed` revision
+  above the recorded one. Any other write (a tag on a message with a tag that the query does not
+  name, a new folder with another name) leaves it fresh.
+- A refresh runs in one annotations transaction: the folders to refresh are taken in dependency
+  order, each query is parsed, its `tag:` / `folder:` terms resolved (with the memberships just
+  refreshed), and the membership is replaced by the result in memory. The file is written once
+  at the end, with one more revision when a membership changed (nothing when nothing was
+  refreshed); a failed write leaves the store as it was. Every refreshed folder records the
+  current index generation, the final revision and its inputs; a folder's own membership is not
+  one of its inputs.
+- `sync_dynamic_folders` refreshes the stale folders only; with none stale it takes no lock and
+  writes nothing. The frontend calls it at the same moments as `get_annotations` (mailbox
+  selected, after a reindex, after a tag or folder change). The app checks staleness against the
+  generation of the index it holds; the MCP server and the command line compute it from the index
+  they open (same segments, same generation). `refresh_dynamic_folder` always runs
+  the query again (with the stale folders it depends on first).
+
+### Commands
+
+| Command | JS parameters | Returns | Notes |
+|---|---|---|---|
+| `create_dynamic_folder` | `mailboxId, name, query` | `FolderInfo` | validates, creates and refreshes once, in one transaction (a validation error or a result above the cap creates nothing) |
+| `set_folder_query` | `mailboxId, folderId, query` | `FolderInfo` | dynamic folders only; validates, stores the query, refreshes |
+| `refresh_dynamic_folder` | `mailboxId, folderId` | `FolderInfo` | manual refresh; a failure (for example `folder_cap`) is returned in `refresh_error`, not as an error |
+| `sync_dynamic_folders` | `mailboxId` | `FolderInfo[]` | every folder of the mailbox (both kinds, sorted like `AnnotationsView.folders`), after refreshing the stale dynamic ones; a mailbox that is not ready gets its folders without any refresh |
+| `preview_query_count` | `mailboxId, query` | `QueryCount { total, warnings }` | live count of the query dialog: `tag:` and `folder:` resolved like `search`, `warnings` like `SearchResponse.warnings` |
+| `pick_export_path` | `defaultName, format` | `string \| null` | native "Save as" dialog opened on the Rust side (Downloads folder, the name sanitised with the `.mbox` or `.zip` extension, a filter for the format, title in the app language); `null` when cancelled. The returned path is remembered until an `export_messages_to_file` call to it succeeds |
+| `export_messages_to_file` | `mailboxId, selection, format, path` | `ExportResult { path, messages, bytes }` | see "Export to a file" |
+| `reveal_exported_file` | `path` | (none) | reveals in Finder / Explorer a file written by `export_messages_to_file` during this session (any other path: `export_destination_refused`) |
+
+`get_annotations` and the v0.2 commands keep their shapes; their `FolderInfo` items carry the new
+fields. Webview permissions are unchanged (no `dialog:allow-save`, no opener reveal): the dialog
+and the reveal run on the Rust side, like `save_attachment` and `reveal_mcp_audit_log`.
+
+### Export to a file
+
+- `selection` (TS `ExportSelection`, Rust `state::ExportSelection`, one object with optional
+  `ids`, `folder_id` and `query`, unknown fields refused): `{ ids: number[] }`, `{ folder_id: string }` or `{ query: string }`, exactly
+  one. `format`: `"mbox" | "eml_zip"` (`export::ExportFormat`).
+- Messages: the existing ids among `ids` (unknown ids ignored), the members of the folder (static
+  or dynamic, as stored), or every message matching the query (`tag:` and `folder:` resolved);
+  always in ascending id order (file order), without duplicates. None: `export_empty`. More than
+  10,000 (`export::MAX_EXPORT_MESSAGES`): `export_too_many` (param `max`), checked before anything
+  is read. More than 2 GiB of raw messages: `export_too_large` (nothing is left behind).
+- `path` must be a path returned by `pick_export_path` in this session (it stays accepted until
+  an export to it succeeds); it must be absolute, name a file (not a folder) in an existing folder,
+  and it is refused with `export_destination_refused` when it is inside the app data folder, and
+  with `export_destination_mailbox` (param `name`, the mailbox) when it is the source file of a
+  registered mailbox (same canonical path, or on Unix the same device and inode), a member of a
+  selection, or inside the source folder of a `folder` mailbox. A selection (several message
+  files opened at once) protects its files only, not the rest of their common parent folder. The
+  guard is shared with the MCP `export_messages` and `save_attachment` tools and the command line
+  `--export` (`export::destination_conflict`, `mcp::tools::protected_sources`).
+- The file is written by `export::write_export_bounded` (atomic, 2 GiB cap), replacing an existing
+  file (the dialog asked), then marked as downloaded. `ExportResult.bytes` is the size of the
+  written file. The UI shows a busy state during the call (no progress event).
+
+### MCP and command line
+
+- `list_tags_and_folders` and the `mbox://<id>/folders` resource: each folder is `{ id, name,
+  count, kind, query?, refreshed_at? (RFC 3339), stale? (only when true), refresh_error? (code) }`.
+  The MCP server never refreshes a dynamic folder: it reads the membership of the last refresh
+  made by the app.
+- `add_to_folder` / `remove_from_folder` on a dynamic folder: `invalid_argument` ("dynamic
+  folder, its messages come from its query"), nothing changes. `create_folder` keeps creating
+  static folders.
+- `export_messages` gains `folder_id` (a folder id, or a folder name, case-insensitive): exactly
+  one of `ids`, `query` and `folder_id`. An unknown folder is `not_found`; an empty folder is
+  `not_found` ("the folder has no messages"). The audit `args_summary` records `folder_id`. A
+  dynamic folder that is stale or whose last refresh failed is exported as stored, with a
+  warning `{ code: "other", message }` saying when it was last refreshed (the command line
+  prints it on stderr).
+- `--export <mailbox>` accepts `--folder <id or name>` in addition to `--query` and `--ids`
+  (exactly one). An unknown folder or an empty folder exits with code 1. Right before writing,
+  `--export` refuses (exit code 1, whatever `--overwrite` says) a file that is the source of a
+  registered mailbox or a member of a selection, and a `--out` folder inside the source folder of
+  a `folder` mailbox (`export::destination_conflict` on `tools::protected_sources`).
+- `--tags-and-folders` prints `KIND NAME COUNT DETAIL` with `KIND` `tag`, `folder` or `dynamic`
+  (`DETAIL`: the color of a tag, the query of a folder); the JSON result is the MCP one.

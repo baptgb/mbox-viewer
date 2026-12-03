@@ -17,8 +17,8 @@ const view: AnnotationsView = {
   mailbox_id: "m",
   tags: [{ id: "t1", name: "To review", color: 1, count: 2 }],
   folders: [
-    { id: "f1", name: "Trips", query: "cornwall", count: 4, created_at: 0 },
-    { id: "f2", name: "Invoices 2026", query: null, count: 0, created_at: 0 },
+    { id: "f1", name: "Trips", query: "cornwall", count: 4, created_at: 0, kind: "static" },
+    { id: "f2", name: "Invoices 2026", query: null, count: 0, created_at: 0, kind: "static" },
   ],
 };
 

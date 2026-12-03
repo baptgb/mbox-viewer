@@ -38,8 +38,8 @@
   "headline": "Permissions and the security model",
   "description": "The MCP server shares only the mailboxes you tick, stays read-only unless you allow changes and writes files only into one folder you choose.",
   "inLanguage": "en",
-  "datePublished": "2026-12-02",
-  "dateModified": "2026-12-02",
+  "datePublished": "2026-12-03",
+  "dateModified": "2026-12-03",
   "url": "https://baptgb.github.io/mbox-viewer/docs/mcp/permissions.html",
   "mainEntityOfPage": "https://baptgb.github.io/mbox-viewer/docs/mcp/permissions.html",
   "image": "https://baptgb.github.io/mbox-viewer/docs/img/settings-mcp.png",
@@ -242,6 +242,8 @@
       <ul aria-labelledby="nav-sort-and-classify">
         <li><a href="../../docs/sort-and-classify/tags.html">Tag messages</a></li>
         <li><a href="../../docs/sort-and-classify/virtual-folders.html">Virtual folders</a></li>
+        <li><a href="../../docs/sort-and-classify/dynamic-folders.html">Dynamic folders</a></li>
+        <li><a href="../../docs/sort-and-classify/export-messages.html">Export messages</a></li>
         <li><a href="../../docs/sort-and-classify/multiple-selection.html">Select several messages and drag and drop</a></li>
         <li><a href="../../docs/sort-and-classify/keyboard-shortcuts.html">Keyboard shortcuts</a></li>
       </ul>
@@ -382,7 +384,8 @@ storage of Claude Desktop instead, and the <code>.mcpb</code> file never contain
 </aside>
 <h2 id="what-can-the-agent-change">What can the agent change?</h2>
 <p>With <strong>Allow changes to tags and folders</strong> on, the agent can create tags and virtual folders, tag
-messages and add messages to folders or remove them. It cannot rename or delete a tag or a folder.
+messages and add messages to static folders or remove them. It cannot rename or delete a tag or a
+folder. It cannot create a dynamic folder, edit its query or change its messages.
 It never deletes a message, and it never writes to an <code>.mbox</code> file. The agent cannot create a new
 tag or folder once a mailbox has 500 tags and folders in total.</p>
 <p>The app and the server take turns on the file of tags and folders with a lock, so the changes of
@@ -417,6 +420,8 @@ an attachment name.</li>
 <li>An existing file is replaced only when the agent passes <code>overwrite: true</code>.</li>
 <li>The file is written under a temporary name and renamed once it is complete, so a half-written
 export never appears under the final name.</li>
+<li>It exports the messages chosen by <code>ids</code>, by a <code>query</code> or by a <code>folder_id</code>. A folder you share
+through its mailbox needs no other permission.</li>
 <li>One call exports 10,000 messages and 2 GiB of messages at most.</li>
 <li>It never changes the <code>.mbox</code> file, the tags or the folders.</li>
 </ul>
@@ -515,7 +520,7 @@ Files and Folders</strong>, then restart it.</p>
       </ul>
     </section>
     <footer class="doc-meta">
-      <p>Last updated: <time datetime="2026-12-02">2 December 2026</time></p>
+      <p>Last updated: <time datetime="2026-12-03">3 December 2026</time></p>
       <p><a href="https://github.com/baptgb/mbox-viewer/blob/main/site-src/docs/en/mcp/permissions.md">Edit this page on GitHub</a></p>
     </footer>
     </article>
@@ -531,7 +536,7 @@ Files and Folders</strong>, then restart it.</p>
       <li><a href="https://github.com/baptgb/mbox-viewer/blob/main/LICENSE">MIT license</a></li>
       <li><a href="../../fr/docs/mcp/permissions.html" hreflang="fr" lang="fr">Version française</a></li>
     </ul>
-    <p>Mbox Viewer <span data-version>0.6.0</span> is free and open source.</p>
+    <p>Mbox Viewer <span data-version>0.7.0</span> is free and open source.</p>
   </div>
 </footer>
 <script src="../../docs/docs.js" defer></script>

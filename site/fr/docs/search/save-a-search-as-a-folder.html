@@ -38,8 +38,8 @@
   "headline": "Enregistrer une recherche dans un dossier",
   "description": "Enregistrez les résultats d'une recherche dans un dossier virtuel. Une recherche ajoute jusqu'à 500 000 messages et le dossier garde sa requête.",
   "inLanguage": "fr",
-  "datePublished": "2026-12-02",
-  "dateModified": "2026-12-02",
+  "datePublished": "2026-12-03",
+  "dateModified": "2026-12-03",
   "url": "https://baptgb.github.io/mbox-viewer/fr/docs/search/save-a-search-as-a-folder.html",
   "mainEntityOfPage": "https://baptgb.github.io/mbox-viewer/fr/docs/search/save-a-search-as-a-folder.html",
   "image": "https://baptgb.github.io/mbox-viewer/docs/img/save-to-folder.png",
@@ -111,7 +111,7 @@
       "name": "Le dossier se met-il à jour quand de nouveaux messages correspondent à la requête ?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Non. Le dossier contient les messages qui correspondaient au moment de l'enregistrement. Pour ajouter les nouveaux résultats, relancez la recherche et enregistrez-la dans le même dossier. Les messages déjà présents ne sont pas ajoutés deux fois."
+        "text": "Pas un dossier statique. Il contient les messages qui correspondaient au moment de l'enregistrement : relancez la recherche et enregistrez-la dans le même dossier pour ajouter les nouveaux résultats. Choisissez plutôt Enregistrer la recherche comme dossier dynamique… si vous voulez que le dossier suive la requête."
       }
     },
     {
@@ -234,6 +234,8 @@
       <ul aria-labelledby="nav-sort-and-classify">
         <li><a href="../../../fr/docs/sort-and-classify/tags.html">Classer les messages avec des tags</a></li>
         <li><a href="../../../fr/docs/sort-and-classify/virtual-folders.html">Dossiers virtuels</a></li>
+        <li><a href="../../../fr/docs/sort-and-classify/dynamic-folders.html">Dossiers dynamiques</a></li>
+        <li><a href="../../../fr/docs/sort-and-classify/export-messages.html">Exporter des messages</a></li>
         <li><a href="../../../fr/docs/sort-and-classify/multiple-selection.html">Sélectionner plusieurs messages et glisser-déposer</a></li>
         <li><a href="../../../fr/docs/sort-and-classify/keyboard-shortcuts.html">Raccourcis clavier</a></li>
       </ul>
@@ -302,7 +304,8 @@ cliquez sur <strong>Enregistrer dans un dossier</strong> au-dessus des résultat
 <strong>Nouveau dossier…</strong>. L&#39;application ajoute tous les résultats au dossier. Une seule recherche peut
 ajouter jusqu&#39;à 500 000 messages, et le nouveau dossier retient la requête qui l&#39;a créé. Le
 dossier reste une liste fixe de messages : ceux qui correspondront plus tard n&#39;y entrent pas
-d&#39;eux-mêmes.</p>
+d&#39;eux-mêmes. Pour garder la requête elle-même, choisissez <strong>Enregistrer la recherche comme dossier dynamique…</strong>
+dans le même menu.</p>
 <figure class="doc-figure">
   <img src="../../../docs/img/save-to-folder.png" width="2560" height="1640" alt="Menu Save to folder de l'interface anglaise, ouvert au-dessus des résultats de from:olivia, avec le dossier existant Trips et l'entrée New folder" loading="lazy" decoding="async">
   <figcaption>Après une recherche sur from:olivia, le menu propose le dossier Trips et la création d'un nouveau dossier.</figcaption>
@@ -328,13 +331,17 @@ messages déjà présents dans le dossier ne sont pas ajoutés une seconde fois.
 <p>Ajouter une recherche à un dossier existant ne modifie pas la requête enregistrée avec ce dossier.
 Le dossier garde la requête qui a servi à le créer.</p>
 <h2 id="le-dossier-se-met-il-a-jour-tout-seul">Le dossier se met-il à jour tout seul ?</h2>
-<p>Non. Un dossier virtuel est une liste de messages et ne se comporte pas comme une requête
+<p>Pas un dossier statique. C&#39;est une liste de messages, qui ne se comporte pas comme une requête
 enregistrée. Quand vous ouvrez un export plus récent de la même boîte mail, les nouveaux messages
 qui correspondent à la requête n&#39;y sont pas ajoutés d&#39;eux-mêmes.</p>
 <p>Pour mettre à jour un dossier créé à partir d&#39;une recherche, faites un clic droit dessus dans la
 barre latérale et choisissez <strong>Relancer la recherche d&#39;origine</strong>. Enregistrez ensuite les
 résultats dans le même dossier. La page <a href="../../../fr/docs/sort-and-classify/virtual-folders.html">Dossiers virtuels</a>
 décrit les autres façons d&#39;ajouter des messages à un dossier ou de les en retirer.</p>
+<p>Pour obtenir un dossier qui suit la requête, choisissez <strong>Enregistrer la recherche comme dossier dynamique…</strong>
+dans le menu <strong>Enregistrer dans un dossier</strong>. Un
+<a href="../../../fr/docs/sort-and-classify/dynamic-folders.html">dossier dynamique</a> retient la requête et la relance après
+une réindexation de la boîte mail ou une modification des tags ou des dossiers.</p>
 <h2 id="quelles-sont-les-limites">Quelles sont les limites ?</h2>
 <div class="table-scroll doc-table" tabindex="0" role="region" aria-label="Élément, Limite">
 <table>
@@ -434,7 +441,7 @@ reconstruire à partir du fichier mbox.</p>
       </details>
       <details>
         <summary>Le dossier se met-il à jour quand de nouveaux messages correspondent à la requête ?</summary>
-        <div class="faq-answer"><p>Non. Le dossier contient les messages qui correspondaient au moment de l&#39;enregistrement. Pour ajouter les nouveaux résultats, relancez la recherche et enregistrez-la dans le même dossier. Les messages déjà présents ne sont pas ajoutés deux fois.</p></div>
+        <div class="faq-answer"><p>Pas un dossier statique. Il contient les messages qui correspondaient au moment de l&#39;enregistrement : relancez la recherche et enregistrez-la dans le même dossier pour ajouter les nouveaux résultats. Choisissez plutôt <strong>Enregistrer la recherche comme dossier dynamique…</strong> si vous voulez que le dossier suive la requête.</p></div>
       </details>
       <details>
         <summary>Combien de messages une recherche peut-elle ajouter à un dossier ?</summary>
@@ -470,13 +477,14 @@ reconstruire à partir du fichier mbox.</p>
       <h2 id="related">Pages liées</h2>
       <ul>
         <li><a href="../../../fr/docs/sort-and-classify/virtual-folders.html">Dossiers virtuels</a><span>Rangez les résultats d'une recherche dans un dossier virtuel de Mbox Viewer et ajoutez ou retirez des messages. Un dossier reçoit jusqu'à 500 000 résultats.</span></li>
+        <li><a href="../../../fr/docs/sort-and-classify/dynamic-folders.html">Dossiers dynamiques</a><span>Un dossier dynamique de Mbox Viewer est une recherche enregistrée. Il suit sa requête et se met à jour après une réindexation ou un changement de ses tags.</span></li>
         <li><a href="../../../fr/docs/search/operators.html">Référence des opérateurs</a><span>Cette page liste chaque opérateur de recherche de Mbox Viewer avec un exemple et explique comment OR, le signe moins et les parenthèses les associent.</span></li>
         <li><a href="../../../fr/docs/search/search-basics.html">Les bases de la recherche</a><span>Tapez des mots dans la barre de recherche pour retrouver un message dans un fichier mbox. Chaque mot doit figurer, et les accents et majuscules sont ignorés.</span></li>
         <li><a href="../../../fr/docs/search/labels.html">Libellés Gmail et libellés système</a><span>Cherchez les libellés Gmail d'un export Google Takeout avec les opérateurs label, is et in, ou filtrez-les depuis la section Libellés de la barre latérale.</span></li>
       </ul>
     </section>
     <footer class="doc-meta">
-      <p>Dernière mise à jour : <time datetime="2026-12-02">2 décembre 2026</time></p>
+      <p>Dernière mise à jour : <time datetime="2026-12-03">3 décembre 2026</time></p>
       <p><a href="https://github.com/baptgb/mbox-viewer/blob/main/site-src/docs/fr/search/save-a-search-as-a-folder.md">Modifier cette page sur GitHub</a></p>
     </footer>
     </article>
@@ -492,7 +500,7 @@ reconstruire à partir du fichier mbox.</p>
       <li><a href="https://github.com/baptgb/mbox-viewer/blob/main/LICENSE">Licence MIT</a></li>
       <li><a href="../../../docs/search/save-a-search-as-a-folder.html" hreflang="en" lang="en">English version</a></li>
     </ul>
-    <p>Mbox Viewer <span data-version>0.6.0</span> est gratuit et open source.</p>
+    <p>Mbox Viewer <span data-version>0.7.0</span> est gratuit et open source.</p>
   </div>
 </footer>
 <script src="../../../docs/docs.js" defer></script>

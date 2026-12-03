@@ -461,6 +461,82 @@ where
     result
 }
 
+// ---------------------------------------------------------------------------------------------
+// Destination guard (v0.7, shared by the app, the MCP tools and the command line)
+
+/// The mail of a registered mailbox, which an export never replaces or writes into.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ProtectedSource {
+    /// Name of the mailbox (shown in a refusal).
+    pub name: String,
+    /// Source as registered: mbox or message file, or folder of messages.
+    pub path: PathBuf,
+    /// `true` for a `folder` mailbox (nothing may be written inside it).
+    pub is_folder: bool,
+    /// Files of a selection (several message files opened at once), empty otherwise.
+    pub members: Vec<PathBuf>,
+}
+
+/// Why a destination is refused by [`destination_conflict`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DestinationConflict {
+    /// The destination is the source file of a mailbox (or a member of a selection).
+    SourceFile,
+    /// The destination folder lies inside the source folder of a `folder` mailbox.
+    InsideSourceFolder,
+}
+
+/// `true` if `a` and `b` name the same existing file (canonical paths, and on Unix the same
+/// device and inode, which also covers case-insensitive file systems).
+pub fn same_file(a: &Path, b: &Path) -> bool {
+    if let (Ok(x), Ok(y)) = (std::fs::canonicalize(a), std::fs::canonicalize(b))
+        && x == y
+    {
+        return true;
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        if let (Ok(x), Ok(y)) = (std::fs::metadata(a), std::fs::metadata(b)) {
+            return x.dev() == y.dev() && x.ino() == y.ino();
+        }
+    }
+    false
+}
+
+/// Checks the file `dest` against the mail of the registered mailboxes, whatever `overwrite`
+/// says: `dest` must not be a source file (mbox, `.eml`, `.emlx`, or a member of a selection),
+/// and its folder must not lie inside the source folder of a `folder` mailbox. A selection
+/// (several message files opened at once) protects only its files: its import never reads
+/// anything else below their common parent folder. Returns the conflict and the mailbox that
+/// causes it.
+pub fn destination_conflict<'a>(
+    dest: &Path,
+    sources: impl IntoIterator<Item = &'a ProtectedSource>,
+) -> Option<(DestinationConflict, &'a ProtectedSource)> {
+    let dir = dest.parent().unwrap_or(Path::new(""));
+    let canonical_dir = std::fs::canonicalize(dir).unwrap_or_else(|_| dir.to_path_buf());
+    for source in sources {
+        if !source.members.is_empty() {
+            if source.members.iter().any(|member| same_file(member, dest)) {
+                return Some((DestinationConflict::SourceFile, source));
+            }
+            continue;
+        }
+        if source.is_folder {
+            let folder =
+                std::fs::canonicalize(&source.path).unwrap_or_else(|_| source.path.clone());
+            if canonical_dir.starts_with(&folder) {
+                return Some((DestinationConflict::InsideSourceFolder, source));
+            }
+        }
+        if same_file(&source.path, dest) {
+            return Some((DestinationConflict::SourceFile, source));
+        }
+    }
+    None
+}
+
 #[cfg(test)]
 mod tests {
     use std::io::Read;
@@ -741,5 +817,57 @@ mod tests {
             serde_json::from_str::<ExportFormat>("\"mbox\"").expect("json"),
             ExportFormat::Mbox
         );
+    }
+
+    #[test]
+    fn destinations_never_touch_the_mail_of_a_mailbox() {
+        let dir = tempfile::tempdir().expect("tmp");
+        let mbox = dir.path().join("inbox.mbox");
+        std::fs::write(&mbox, "From a@x\n").expect("mbox");
+        let mails = dir.path().join("mails");
+        std::fs::create_dir_all(mails.join("sub")).expect("folder");
+        let picked = dir.path().join("picked");
+        std::fs::create_dir_all(picked.join("other")).expect("selection folder");
+        let member = picked.join("picked.eml");
+        std::fs::write(&member, "Subject: x\n\nx\n").expect("member");
+        let source =
+            |name: &str, path: &Path, is_folder: bool, members: Vec<PathBuf>| ProtectedSource {
+                name: name.to_string(),
+                path: path.to_path_buf(),
+                is_folder,
+                members,
+            };
+        let sources = [
+            source("Inbox", &mbox, false, Vec::new()),
+            source("Mails", &mails, true, Vec::new()),
+            source("Picked", &picked, true, vec![member.clone()]),
+        ];
+        let check = |dest: &Path| {
+            destination_conflict(dest, &sources).map(|(conflict, s)| (conflict, s.name.clone()))
+        };
+        let refused = |conflict, name: &str| Some((conflict, name.to_string()));
+        assert_eq!(
+            check(&mbox),
+            refused(DestinationConflict::SourceFile, "Inbox")
+        );
+        // Another spelling of the same file.
+        assert_eq!(
+            check(&dir.path().join("mails").join("..").join("inbox.mbox")),
+            refused(DestinationConflict::SourceFile, "Inbox")
+        );
+        assert_eq!(
+            check(&member),
+            refused(DestinationConflict::SourceFile, "Picked")
+        );
+        assert_eq!(
+            check(&mails.join("sub").join("export.mbox")),
+            refused(DestinationConflict::InsideSourceFolder, "Mails")
+        );
+        // A selection protects its files only, not the rest of their common folder.
+        assert_eq!(check(&picked.join("export.mbox")), None);
+        assert_eq!(check(&picked.join("other").join("export.mbox")), None);
+        assert_eq!(check(&dir.path().join("export.mbox")), None);
+        assert!(same_file(&mbox, &dir.path().join(".").join("inbox.mbox")));
+        assert!(!same_file(&mbox, &dir.path().join("missing")));
     }
 }

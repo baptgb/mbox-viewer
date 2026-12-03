@@ -3,9 +3,10 @@ title: Save a search as a folder
 description: Save the results of a search to a virtual folder with Save to folder. One search adds up to 500,000 messages, and the folder keeps its query.
 section: search
 order: 5
-updated: 2026-12-02
+updated: 2026-12-03
 related:
   - sort-and-classify/virtual-folders
+  - sort-and-classify/dynamic-folders
   - search/operators
   - search/search-basics
   - search/labels
@@ -21,8 +22,9 @@ faq:
       scrolled to yet.
   - q: Does the folder update when new messages match the query?
     a: >-
-      No. The folder holds the messages that matched when you saved it. To add new matches, run
-      the search again and save it to the same folder, and the messages already there are not added twice.
+      A static folder does not. It holds the messages that matched when you saved it, so run the
+      search again and save it to the same folder to add new matches. Choose **Save search as
+      dynamic folder…** instead when you want the folder to follow the query.
   - q: How many messages can a search add to a folder?
     a: >-
       A search can add up to 500,000 messages at a time. Above that, the app shows "Too many
@@ -58,7 +60,7 @@ faq:
 A search in Mbox Viewer can become a virtual folder in two clicks. Run the search, click
 **Save to folder** above the results and choose a folder or **New folder…**. The app adds every result to the folder. One search can add up to 500,000 messages, and the new
 folder remembers the query that created it. The folder is a fixed list of messages, and later matches are not added on their
-own.
+own. To keep the query itself, choose **Save search as dynamic folder…** in the same menu.
 
 <!-- screenshot: save-to-folder.png -->
 
@@ -89,12 +91,16 @@ folder keeps the query it was created with.
 
 ## Does the folder update itself?
 
-No. A virtual folder is a list of messages and does not behave like a saved query. New messages that match the query
+A static folder does not. It is a list of messages and does not behave like a saved query. New messages that match the query
 later, for example after you open a newer export of the same mailbox, are not added on their own.
 
 To bring a folder created from a search up to date, right-click it in the sidebar and choose
 **Run the original search again**. Then save the results to the same folder. You can also add and
 remove messages by hand in any of the [virtual folders](/docs/sort-and-classify/virtual-folders).
+
+To get a folder that follows the query, choose **Save search as dynamic folder…** in the **Save to
+folder** menu. A [dynamic folder](/docs/sort-and-classify/dynamic-folders) stores the query and runs
+it again after a reindex of the mailbox or a change of tags or folders.
 
 ## What are the limits?
 

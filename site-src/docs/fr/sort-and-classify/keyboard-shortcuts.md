@@ -2,7 +2,7 @@
 title: Raccourcis clavier
 description: Cette page présente les raccourcis clavier de Mbox Viewer sur macOS et Windows pour la recherche, la liste, la sélection, les tags, les menus et les fenêtres.
 section: sort-and-classify
-order: 4
+order: 6
 updated: 2026-12-02
 related:
   - sort-and-classify/multiple-selection

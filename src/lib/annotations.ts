@@ -6,9 +6,9 @@ import { splitTerms } from "./query";
 
 export type AnnotationKind = "tag" | "folder";
 
-/** Comparison key of a name (case ignored, like the backend). */
+/** Comparison key of a name (case and Unicode normalization ignored, like the backend). */
 export function nameKey(name: string): string {
-  return name.trim().toLowerCase();
+  return name.trim().normalize("NFC").toLowerCase();
 }
 
 function cleanName(name: string): string {

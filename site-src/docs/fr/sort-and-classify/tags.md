@@ -3,7 +3,7 @@ title: Classer les messages avec des tags
 description: Classez vos messages dans Mbox Viewer avec des tags de 16 couleurs, puis retrouvez-les d'un clic ou avec l'opérateur tag. Le fichier mbox reste intact.
 section: sort-and-classify
 order: 1
-updated: 2026-12-02
+updated: 2026-12-03
 related:
   - sort-and-classify/virtual-folders
   - sort-and-classify/multiple-selection
@@ -59,7 +59,8 @@ faq:
       portent.
   - q: Puis-je exporter mes tags ?
     a: >-
-      Non, l'application ne propose pas d'export des tags. Ils sont enregistrés dans
+      Non, l'application ne propose pas d'export des tags, et un export de messages ne les contient
+      pas. Ils sont enregistrés dans
       `annotations/<identifiant de la boîte mail>.json`, dans le dossier de données de
       l'application, et vous pouvez sauvegarder ce dossier.
   - q: Un agent IA peut-il ajouter des tags ?

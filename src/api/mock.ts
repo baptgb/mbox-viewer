@@ -13,7 +13,7 @@ import { safeFileName } from "../lib/attachments";
 import { fold } from "../lib/fold";
 import { DEFAULT_MCP, normalizeMcp } from "../lib/mcp";
 import type { Api, Unsubscribe } from "./index";
-import { MockAnnotations } from "./mockAnnotations";
+import { MockAnnotations, groupThousands } from "./mockAnnotations";
 import {
   ARCHIVE_MAILBOX_PATH,
   FOLDER_MAILBOX_PATH,
@@ -27,6 +27,7 @@ import { codedError, plainError } from "./mockMessages";
 import { mockSearch, mockSearchIds, mockSimilar, mockStatistics } from "./mockSearch";
 import type {
   AnnotationsView,
+  ExportSelection,
   IndexingProgress,
   Language,
   LabelCount,
@@ -50,6 +51,8 @@ interface MockMailbox {
   timer: ReturnType<typeof setTimeout> | null;
   /** Tags and virtual folders (in memory, specific to the mailbox). */
   ann: MockAnnotations;
+  /** Index generation: changes with every completed (re)indexing (dynamic folder staleness). */
+  generation: number;
 }
 
 type Listener<T> = (payload: T) => void;
@@ -74,6 +77,12 @@ export const MOCK_EXPORT_DIR = "/Users/emma/Documents/Mail exports";
 export const MOCK_BUNDLE_PATH = "/Users/demo/Downloads/Mbox Viewer.mcpb";
 /** Time taken by `exportMcpBundle` (the backend copies the whole executable into the zip). */
 const BUNDLE_EXPORT_MS = 150;
+/** Simulated duration of `export_messages_to_file` (the busy state is visible). */
+const MESSAGES_EXPORT_MS = 300;
+/** `export::MAX_EXPORT_MESSAGES` (Rust). */
+const MAX_EXPORT_MESSAGES = 10_000;
+/** Files "written" by `exportMessagesToFile` (`reveal_exported_file` accepts only those). */
+const exportedPaths = new Set<string>();
 
 function isLanguage(v: unknown): v is Language {
   return typeof v === "string" && (LANGUAGES as readonly string[]).includes(v);
@@ -295,6 +304,7 @@ function startIndexing(mb: MockMailbox) {
     emitProgress({ ...progress, phase: "done", elapsed_ms: Date.now() - started });
     // same identity and source kind: only the counters and dates are rebuilt
     mb.info = { ...readyInfo(mb.info.path, mb.messages, Date.now(), mb.info.kind), id: mb.info.id, indexed_at: Math.floor(Date.now() / 1000) };
+    mb.generation++;
     emitUpdated(mb);
   };
   mb.timer = setTimeout(tick, INDEXING_DURATION_MS / INDEXING_STEPS);
@@ -334,6 +344,7 @@ function startReindex(mb: MockMailbox) {
     mb.timer = null;
     emitProgress({ ...progress, phase: "done" });
     mb.info = { ...mb.info, progress: null, indexed_at: Math.floor(Date.now() / 1000) };
+    mb.generation++;
     emitUpdated(mb);
   };
   mb.timer = setTimeout(tick, INDEXING_DURATION_MS / INDEXING_STEPS);
@@ -392,9 +403,24 @@ function decorate(mb: MockMailbox, summary: MessageSummary): MessageSummary {
 }
 
 function addMailbox(path: string, messages: MockMessage[], ready: boolean, kind: MailboxKind = "mbox", key: string = path): MockMailbox {
-  const ann = new MockAnnotations(() => messages.length);
+  let generation = 1;
+  const ann = new MockAnnotations(
+    () => messages.length,
+    () => generation,
+  );
   if (path === MAIN_MAILBOX_PATH) seedAnnotations(ann, messages);
-  const mb: MockMailbox = { info: readyInfo(path, messages, Date.now(), kind, key), messages, timer: null, ann };
+  const mb: MockMailbox = {
+    info: readyInfo(path, messages, Date.now(), kind, key),
+    messages,
+    timer: null,
+    ann,
+    get generation() {
+      return generation;
+    },
+    set generation(v: number) {
+      generation = v;
+    },
+  };
   mailboxes.set(mb.info.id, mb);
   if (!ready) startIndexing(mb);
   return mb;
@@ -432,6 +458,36 @@ function mutate(mailboxId: string, fn: (ann: MockAnnotations) => void, needsInde
   }
   fn(mb.ann);
   return annotationsView(mb);
+}
+
+/** Ids of ALL the messages matching a query in the mailbox (dynamic folders, export). */
+function queryIds(mb: MockMailbox): (query: string) => number[] {
+  return (query) => mockSearchIds(mb.messages, query, Date.now(), mb.ann);
+}
+
+/** Dynamic folder commands and exports read the index: the mailbox must be ready. */
+function readyMailbox(mailboxId: string): MockMailbox {
+  const mb = getMailbox(mailboxId);
+  if (mb.info.status !== "ready") {
+    throw codedError("index", "mailbox_not_ready", { name: mb.info.name, status: mb.info.status });
+  }
+  return mb;
+}
+
+/** Absolute POSIX or Windows path to a file (not a folder). */
+function isFilePath(path: string): boolean {
+  return (path.startsWith("/") || /^[A-Za-z]:[\\/]/.test(path)) && !/[\\/]$/.test(path);
+}
+
+/** Message ids of an export selection (exactly one selector), sorted, without duplicates. */
+function selectionIds(mb: MockMailbox, selection: ExportSelection): number[] {
+  const selectors = ["ids", "folder_id", "query"].filter((k) => k in selection);
+  if (selectors.length !== 1) throw plainError("other", "exactly one of ids, folder_id or query is expected");
+  let ids: number[];
+  if ("ids" in selection) ids = selection.ids.filter((id) => Number.isInteger(id) && id >= 0 && id < mb.messages.length);
+  else if ("folder_id" in selection) ids = mb.ann.membersOf(selection.folder_id);
+  else ids = queryIds(mb)(selection.query);
+  return [...new Set(ids)].sort((a, b) => a - b);
 }
 
 export const mockApi: Api = {
@@ -714,6 +770,61 @@ export const mockApi: Api = {
   async addSearchToFolder(mailboxId, folderId, query) {
     const mb = getMailbox(mailboxId);
     return mutate(mailboxId, (ann) => ann.addSearchResults(folderId, mockSearchIds(mb.messages, query, Date.now(), ann)), true);
+  },
+
+  async createDynamicFolder(mailboxId, name, query) {
+    const mb = readyMailbox(mailboxId);
+    return mb.ann.folderInfo(mb.ann.createDynamicFolder(name, query, queryIds(mb)));
+  },
+
+  async setFolderQuery(mailboxId, folderId, query) {
+    const mb = readyMailbox(mailboxId);
+    mb.ann.setFolderQuery(folderId, query, queryIds(mb));
+    return mb.ann.folderInfo(folderId);
+  },
+
+  async refreshDynamicFolder(mailboxId, folderId) {
+    const mb = readyMailbox(mailboxId);
+    mb.ann.refreshDynamic(folderId, queryIds(mb));
+    return mb.ann.folderInfo(folderId);
+  },
+
+  async syncDynamicFolders(mailboxId) {
+    const mb = getMailbox(mailboxId);
+    // without an index, the stored messages stay as they are (refreshed once it is ready)
+    if (mb.info.status === "ready") mb.ann.syncDynamic(queryIds(mb));
+    return mb.ann.folderList();
+  },
+
+  async previewQueryCount(mailboxId, query) {
+    const mb = readyMailbox(mailboxId);
+    const r = mockSearch(mb.messages, query, 0, 0, "date_desc", Date.now(), mb.ann);
+    return { total: r.total, warnings: r.warnings };
+  },
+
+  async exportMessagesToFile(mailboxId, selection, format, path) {
+    const mb = readyMailbox(mailboxId);
+    if (!isFilePath(path)) throw codedError("other", "export_destination_refused");
+    if (path === mb.info.path) throw codedError("other", "export_destination_mailbox", { name: mb.info.name });
+    const ids = selectionIds(mb, selection);
+    if (ids.length === 0) throw codedError("other", "export_empty");
+    if (ids.length > MAX_EXPORT_MESSAGES) {
+      throw codedError("other", "export_too_many", { max: String(MAX_EXPORT_MESSAGES) }, { max: groupThousands(MAX_EXPORT_MESSAGES) });
+    }
+    // nothing is written: a plausible size (mbox: the raw messages; zip: deflated)
+    const raw = ids.reduce((sum, id) => sum + (mb.messages[id]?.summary.size ?? 0), 0);
+    await new Promise((resolve) => setTimeout(resolve, MESSAGES_EXPORT_MS));
+    exportedPaths.add(path);
+    return { path, messages: ids.length, bytes: format === "mbox" ? raw : Math.ceil(raw * 0.6) + 22 * ids.length };
+  },
+
+  async pickExportPath(defaultName) {
+    return `${MOCK_EXPORT_DIR}/${defaultName}`;
+  },
+
+  async revealExportedFile(path) {
+    // the backend shows the file in Finder / Explorer; it only accepts a file it exported
+    if (!exportedPaths.has(path)) throw codedError("other", "export_destination_refused");
   },
 
   async onMailtoRequested(): Promise<Unsubscribe> {
