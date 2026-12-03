@@ -942,7 +942,7 @@ pub(crate) mod tests {
         assert_eq!(resp.warnings, vec![incomplete_warning(0, 6)]);
         assert_eq!(
             resp.warnings[0].message,
-            "Meaning search covers 0 of 6 messages for now"
+            "AI search covers 0 of 6 messages for now"
         );
     }
 

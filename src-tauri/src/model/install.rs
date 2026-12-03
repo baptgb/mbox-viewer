@@ -881,7 +881,7 @@ mod tests {
         assert_eq!(code(&err), Some(ErrorCode::ModelDownloadFailed));
         assert_eq!(
             err.error.to_string(),
-            "The download of the meaning search model failed: HTTP 404"
+            "The download of the AI search model failed: HTTP 404"
         );
 
         let (result, _) = run(dir.path(), &catalog, &fetcher, true, None, &cancel);
@@ -978,7 +978,7 @@ mod tests {
         assert!(!err.fallback_available);
         assert_eq!(
             err.error.to_string(),
-            "The download of the meaning search model failed: HTTP 503"
+            "The download of the AI search model failed: HTTP 503"
         );
     }
 

@@ -256,15 +256,15 @@ impl ErrorCode {
             ),
             ErrorCode::ModelNotInstalled => (
                 "model_not_installed",
-                "The meaning search model is not installed: install it in Settings",
+                "The AI search model is not installed: install it in Settings",
             ),
             ErrorCode::ModelInstallRunning => (
                 "model_install_running",
-                "The meaning search model is already being installed",
+                "The AI search model is already being installed",
             ),
             ErrorCode::ModelDownloadFailed => (
                 "model_download_failed",
-                "The download of the meaning search model failed: {error}",
+                "The download of the AI search model failed: {error}",
             ),
             ErrorCode::ModelChecksumMismatch => (
                 "model_checksum_mismatch",
@@ -272,12 +272,12 @@ impl ErrorCode {
             ),
             ErrorCode::ModelNotEnoughDiskSpace => (
                 "model_not_enough_disk_space",
-                "Not enough disk space to install the meaning search model: {needed} needed, \
+                "Not enough disk space to install the AI search model: {needed} needed, \
                  {available} available",
             ),
             ErrorCode::ModelUnreadable => (
                 "model_unreadable",
-                "The meaning search model cannot be read: download it again in Settings",
+                "The AI search model cannot be read: download it again in Settings",
             ),
         }
     }
@@ -440,11 +440,11 @@ impl WarningCode {
             ),
             WarningCode::SemanticIndexIncomplete => (
                 "semantic_index_incomplete",
-                "Meaning search covers {done} of {total} messages for now",
+                "AI search covers {done} of {total} messages for now",
             ),
             WarningCode::SemanticQueryEmpty => (
                 "semantic_query_empty",
-                "Meaning search needs words to compare: the query was searched by keywords only",
+                "AI search needs words to compare: the query was searched by keywords only",
             ),
             WarningCode::Other => ("other", ""),
         }
@@ -802,7 +802,7 @@ mod tests {
                 ("needed", "156143483".to_string()),
                 ("available", "900".to_string())
             ])),
-            "Not enough disk space to install the meaning search model: 156.1 MB needed, 900 \
+            "Not enough disk space to install the AI search model: 156.1 MB needed, 900 \
              bytes available"
         );
         assert_eq!(
@@ -815,7 +815,7 @@ mod tests {
                 ("done", "12000".to_string()),
                 ("total", "50000".to_string())
             ])),
-            "Meaning search covers 12 000 of 50 000 messages for now"
+            "AI search covers 12 000 of 50 000 messages for now"
         );
         for code in [
             ErrorCode::ModelNotInstalled,

@@ -112,7 +112,7 @@ describe("mock local model (local model)", () => {
     expect(s.error).toMatchObject({
       code: "model_download_failed",
       params: { error: "connection reset" },
-      message: "The download of the meaning search model failed: connection reset",
+      message: "The download of the AI search model failed: connection reset",
     });
   });
 
@@ -165,7 +165,7 @@ describe("mock meaning search (local model)", () => {
     const id = await mainId();
     await expect(mockApi.search(id, "facture", 0, 50, "relevance", "hybrid")).rejects.toMatchObject({
       code: "model_not_installed",
-      message: "The meaning search model is not installed: install it in Settings",
+      message: "The AI search model is not installed: install it in Settings",
     });
     await expect(mockApi.search(id, "facture", 0, 50, "relevance", "semantic")).rejects.toMatchObject({ code: "model_not_installed" });
     const r = await mockApi.search(id, "invoice", 0, 50, "relevance", "keyword");
@@ -212,7 +212,7 @@ describe("mock meaning search (local model)", () => {
     expect(r.total).toBe(plain.total);
     expect(r.warnings.map((w) => w.code)).toContain("semantic_query_empty");
     expect(r.warnings.find((w) => w.code === "semantic_query_empty")?.message).toBe(
-      "Meaning search needs words to compare: the query was searched by keywords only",
+      "AI search needs words to compare: the query was searched by keywords only",
     );
   });
 

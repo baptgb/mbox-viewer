@@ -35,7 +35,7 @@ The documentation below covers installation, export guides for Gmail, Thunderbir
 - [Save a search as a folder](https://baptgb.github.io/mbox-viewer/docs/search/save-a-search-as-a-folder.html): Save the results of a search to a virtual folder with Save to folder. One search adds up to 500,000 messages, and the folder keeps its query.
 - [Search inside attachments](https://baptgb.github.io/mbox-viewer/docs/search/attachments-content.html): Mbox Viewer 0.8.0 indexes the text found in PDF, Office, OpenDocument, RTF, text and HTML attachments, and the attachment operator searches it.
 - [Statistics and filters](https://baptgb.github.io/mbox-viewer/docs/search/statistics-and-filters.html): The Filters panel counts the senders, months and labels of a search, and a click narrows it. AI agents get the same counts with get_statistics.
-- [Meaning search](https://baptgb.github.io/mbox-viewer/docs/search/meaning-search.html): An optional 149 MB model lets Mbox Viewer find messages about a topic without the exact words, in French and English. Learn how to install and remove it.
+- [AI search](https://baptgb.github.io/mbox-viewer/docs/search/ai-search.html): AI search uses an optional 149 MB local model to find messages about a topic without the exact words, in French and English. See examples and limits.
 
 ## Sort and classify
 
@@ -112,7 +112,7 @@ The documentation below covers installation, export guides for Gmail, Thunderbir
 - [Enregistrer une recherche dans un dossier](https://baptgb.github.io/mbox-viewer/fr/docs/search/save-a-search-as-a-folder.html): Enregistrez les résultats d'une recherche dans un dossier virtuel. Une recherche ajoute jusqu'à 500 000 messages et le dossier garde sa requête.
 - [Chercher dans les pièces jointes](https://baptgb.github.io/mbox-viewer/fr/docs/search/attachments-content.html): Mbox Viewer 0.8.0 indexe le texte des pièces jointes PDF, Office, OpenDocument, RTF, texte et HTML, et l'opérateur attachment cherche dans ce texte.
 - [Statistiques et filtres](https://baptgb.github.io/mbox-viewer/fr/docs/search/statistics-and-filters.html): Le panneau Filtres compte les expéditeurs, les mois et les libellés d'une recherche. Les agents IA obtiennent les mêmes comptes avec get_statistics.
-- [Recherche par le sens](https://baptgb.github.io/mbox-viewer/fr/docs/search/meaning-search.html): Un modèle facultatif de 149 Mo permet à Mbox Viewer de retrouver les messages sur un sujet sans les mots exacts, en français et en anglais.
+- [Recherche IA](https://baptgb.github.io/mbox-viewer/fr/docs/search/ai-search.html): La recherche IA retrouve les messages sur un sujet sans les mots exacts, en français et en anglais, avec un modèle local facultatif de 149 Mo.
 - [Classer les messages avec des tags](https://baptgb.github.io/mbox-viewer/fr/docs/sort-and-classify/tags.html): Classez vos messages dans Mbox Viewer avec des tags de 16 couleurs, puis retrouvez-les d'un clic ou avec l'opérateur tag. Le fichier mbox reste intact.
 - [Dossiers virtuels](https://baptgb.github.io/mbox-viewer/fr/docs/sort-and-classify/virtual-folders.html): Rangez les résultats d'une recherche dans un dossier virtuel de Mbox Viewer et ajoutez ou retirez des messages. Un dossier reçoit jusqu'à 500 000 résultats.
 - [Dossiers dynamiques](https://baptgb.github.io/mbox-viewer/fr/docs/sort-and-classify/dynamic-folders.html): Un dossier dynamique de Mbox Viewer est une recherche enregistrée. Il suit sa requête et se met à jour après une réindexation ou un changement de ses tags.

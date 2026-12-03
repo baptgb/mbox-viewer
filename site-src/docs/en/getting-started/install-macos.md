@@ -27,7 +27,7 @@ faq:
   - q: Does Mbox Viewer need an Internet connection?
     a: >-
       No. Mbox Viewer works offline and makes no network connection of its own, except the
-      download of the optional meaning search model when you start it. It has no account and no
+      download of the optional AI search model when you start it. It has no account and no
       telemetry, and it does not check for updates.
   - q: How do I update Mbox Viewer on a Mac?
     a: >-
@@ -117,7 +117,7 @@ Try to open the app once and close the warning. Then open
 
 > Note: Mbox Viewer has no account, no telemetry and no update check. Apart from the images you
 > choose to show, the only connection it opens on its own is the download of the optional
-> [meaning search model](/docs/search/meaning-search) when you start it. Your mail stays on your
+> [AI search model](/docs/search/ai-search) when you start it. Your mail stays on your
 > Mac after the installation.
 
 ## How do I check the download?

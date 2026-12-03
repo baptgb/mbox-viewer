@@ -213,7 +213,7 @@ describe("store: installing and removing the local model (local model)", () => {
     expect(s().modelStatus?.state).toBe("installed");
     expect(s().modelPromptOpen).toBe(false);
     expect(s().toasts.map((x) => x.message)).toContain(
-      "The meaning search model is installed. Turn on Meaning in the search bar to use it.",
+      "The AI search model is installed. Turn on AI search in the search bar to use it.",
     );
   });
 
@@ -223,7 +223,7 @@ describe("store: installing and removing the local model (local model)", () => {
       kind: "other",
       code: "model_not_enough_disk_space",
       params: { needed: "156143483", available: "1000" },
-      message: "Not enough disk space to install the meaning search model: 156143483 needed, 1000 available",
+      message: "Not enough disk space to install the AI search model: 156143483 needed, 1000 available",
     });
     expect(await s().installModel()).toBe(false);
     expect(s().modelError?.code).toBe("model_not_enough_disk_space");
@@ -244,7 +244,7 @@ describe("store: installing and removing the local model (local model)", () => {
     mockModel.failNext("model_download_failed", { error: "timed out" });
     await s().installModel();
     await vi.runAllTimersAsync();
-    expect(s().toasts.map((x) => x.message)).toEqual(["The download of the meaning search model failed: timed out"]);
+    expect(s().toasts.map((x) => x.message)).toEqual(["The download of the AI search model failed: timed out"]);
   });
 
   it("fallback: after a 404 on the usual copy, install(true) downloads the original model (531 MB)", async () => {
@@ -330,6 +330,6 @@ describe("store: Meaning toggle (local model)", () => {
     expect(s().semantic).toBe(false);
     expect(s().modelStatus?.state).toBe("not_installed");
     await vi.waitFor(() => expect(s().total).toBe(0));
-    expect(s().toasts.map((x) => x.message)).toContain("The meaning search model was removed.");
+    expect(s().toasts.map((x) => x.message)).toContain("The AI search model was removed.");
   });
 });

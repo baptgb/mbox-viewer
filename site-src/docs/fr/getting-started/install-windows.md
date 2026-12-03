@@ -33,7 +33,7 @@ faq:
     a: >-
       Non. Mbox Viewer n'a ni compte, ni télémétrie, ni vérification des mises à jour. En dehors
       des images que vous choisissez d'afficher, la seule connexion qu'il établit de lui-même est
-      le téléchargement du modèle facultatif de recherche par le sens quand vous le lancez. Vos
+      le téléchargement du modèle facultatif de recherche IA quand vous le lancez. Vos
       boîtes mail et leurs index restent sur votre ordinateur.
   - q: Comment mettre à jour Mbox Viewer sous Windows ?
     a: >-

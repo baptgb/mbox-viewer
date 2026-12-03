@@ -1,6 +1,6 @@
 ---
-title: Recherche par le sens
-description: Un modèle facultatif de 149 Mo permet à Mbox Viewer de retrouver les messages sur un sujet sans les mots exacts, en français et en anglais.
+title: Recherche IA
+description: La recherche IA retrouve les messages sur un sujet sans les mots exacts, en français et en anglais, avec un modèle local facultatif de 149 Mo.
 section: search
 order: 8
 updated: 2026-12-03
@@ -16,12 +16,12 @@ faq:
   - q: Faut-il le modèle pour utiliser Mbox Viewer ?
     a: >-
       Non. Toutes les fonctions marchent sans lui, et la recherche par mots-clés reste identique.
-      Le modèle ajoute seulement la recherche par le sens et de meilleurs messages similaires.
+      Le modèle ajoute seulement la recherche IA et de meilleurs messages similaires.
   - q: Quelle est la taille du téléchargement ?
     a: >-
       Le téléchargement fait 149 Mo et comprend deux fichiers. L'application stocke aussi environ
       28 Mo de données préparées pour 100 000 messages, dans le dossier d'index de chaque boîte.
-  - q: La recherche par le sens envoie-t-elle mon courrier sur Internet ?
+  - q: La recherche IA envoie-t-elle mon courrier sur Internet ?
     a: >-
       Non. Le modèle tourne sur votre ordinateur, et vos messages n'en sortent jamais. En dehors
       des images que vous choisissez d'afficher, le téléchargement du modèle est la seule
@@ -41,7 +41,7 @@ faq:
     a: >-
       Le badge signale un message qui ne contient pas vos mots au sens de la recherche par
       mots-clés. L'application l'a trouvé parce que son sujet est proche de votre requête.
-  - q: Les opérateurs comme from ou after marchent-ils encore avec Sens activé ?
+  - q: Les opérateurs comme from ou after marchent-ils encore avec la recherche IA activée ?
     a: >-
       Oui. Les opérateurs, les exclusions et les mots placés sous un opérateur filtrent toujours
       les résultats. Seuls les mots libres de la requête sont comparés par le sens.
@@ -49,12 +49,12 @@ faq:
     a: >-
       Ouvrez les **Paramètres**, allez dans **Modèle local** et cliquez sur **Supprimer le
       modèle…**. L'application efface le modèle et les données préparées de chaque boîte, et le
-      bouton **Sens** propose de nouveau l'installation. La fenêtre du démarrage ne propose plus le
+      bouton **Recherche IA** propose de nouveau l'installation. La fenêtre du démarrage ne propose plus le
       modèle.
   - q: Pourquoi l'application ne trouve-t-elle pas un message que je sais présent ?
     a: >-
       Le modèle compare des sujets et peut manquer une reformulation qui ne partage aucune notion
-      avec votre requête. Désactivez **Sens** et cherchez un mot que contient le message, ou
+      avec votre requête. Désactivez **Recherche IA** et cherchez un mot que contient le message, ou
       ajoutez un synonyme.
   - q: Comment empêcher la fenêtre du démarrage de revenir ?
     a: >-
@@ -65,24 +65,30 @@ faq:
     a: >-
       Oui, dès que le modèle est installé dans l'application. Les outils MCP `search_messages` et
       `search_all_mailboxes` acceptent `mode`, et le serveur ne télécharge jamais rien lui-même.
+  - q: Pouvez-vous donner un exemple ?
+    a: >-
+      Oui. Avec **Recherche IA** activé, la requête `facture de mars` trouve aussi un message
+      intitulé « March invoice » et un autre intitulé « Votre règlement du 03/2026 », alors
+      qu'aucun des deux ne contient les mots tapés. La section [Exemples](#exemples) en donne
+      quatre autres.
 ---
 
-La recherche par le sens retrouve les messages qui parlent d'un sujet, même quand ils ne
-contiennent pas les mots que vous tapez. Une recherche sur `vol annulé` peut trouver « Votre
-voyage à Lisbonne n'aura pas lieu », et une requête en français comme `facture impayée` peut
-trouver une relance en anglais au sujet d'une facture non réglée. Elle demande un petit modèle de
-langue, téléchargé une seule fois à votre demande, qui tourne sur votre ordinateur. Dans
-Mbox Viewer {{version}}, ce modèle est facultatif : l'application fonctionne exactement comme avant
-tant que vous ne l'installez pas.
+La recherche IA retrouve les messages qui parlent d'un sujet, même quand ils ne contiennent pas
+les mots que vous tapez. Elle cherche par le sens et fonctionne en français comme en anglais. Une
+recherche sur `vol annulé` peut trouver « Votre voyage à Lisbonne n'aura pas lieu », et une
+requête en français comme `facture impayée` peut trouver une relance en anglais au sujet d'une
+facture non réglée. Elle demande un petit modèle de langue, téléchargé une seule fois à votre
+demande, qui tourne sur votre ordinateur. Dans Mbox Viewer {{version}}, ce modèle est facultatif :
+l'application fonctionne exactement comme avant tant que vous ne l'installez pas.
 
-## Qu'apporte la recherche par le sens ?
+## Qu'apporte la recherche IA ?
 
-La recherche par mots-clés trouve les messages qui contiennent vos mots. La recherche par le sens
+La recherche par mots-clés trouve les messages qui contiennent vos mots. La recherche IA
 transforme chaque message et chaque requête en une suite de nombres qui décrit son sujet, puis
 cherche les messages dont le sujet est le plus proche de la requête. Elle ajoute trois choses à
 l'application.
 
-- Le bouton **Sens** de la barre de recherche trouve les messages qui traitent du même sujet que
+- Le bouton **Recherche IA** de la barre de recherche trouve les messages qui traitent du même sujet que
   votre requête. La requête et les messages peuvent être en français comme en anglais.
 - La section **Messages similaires** du volet de lecture trouve les messages qui traitent du même
   sujet que le message affiché, même s'ils emploient d'autres mots.
@@ -92,17 +98,89 @@ l'application.
 Le modèle est potion-multilingual-128M de The Minish Lab. Il couvre une centaine de langues et est
 publié sous licence MIT. Son vocabulaire vient de BAAI/bge-m3, qui est lui aussi publié sous licence MIT.
 
+## Exemples
+
+Chaque ligne ci-dessous montre une requête tapée avec **Recherche IA** activé, puis l'objet de
+messages qu'elle trouve aussi. Aucun de ces objets ne contient les mots de la requête, et certains
+sont dans l'autre langue.
+
+- `facture de mars` trouve « March invoice », « Invoice for March services » et « Votre règlement
+  du 03/2026 ».
+- `problème de connexion wifi` trouve « Can't connect to the network », « Le routeur ne répond
+  plus » et « Box en panne depuis hier ».
+- `rendez-vous chez le dentiste` trouve « Dental appointment confirmation » et « Rappel :
+  consultation du 12 mai ».
+- `réservation d'hôtel à Lisbonne` trouve « Your booking confirmation, Lisbon » et « Confirmation
+  de séjour ».
+- `remboursement en retard` trouve « Refund status » et « Votre avoir sera crédité sous 10 jours ».
+
+Les mots exacts restent en tête : un numéro de commande ou une adresse se retrouvent comme avant.
+La fenêtre du démarrage montre les trois premiers exemples sous le titre « Vous tapez / il trouve
+aussi ».
+
+## Ce qu'elle ne fait pas
+
+La recherche IA compare le sujet de votre requête avec le sujet de chaque message. Elle ne lit pas
+la requête comme le ferait une personne, si bien que certaines requêtes marchent mieux en
+mots-clés.
+
+- Elle ne comprend pas la négation. Une requête comme `messages sans facture` trouve des messages
+  qui parlent de factures, car le mot « sans » change à peine le sujet. Utilisez plutôt un
+  opérateur précédé d'un signe moins : `-facture` écarte les messages qui contiennent ce mot.
+- Elle ne cherche pas les identifiants exacts. Un numéro de commande comme `A-48213` ou une adresse
+  e-mail porte peu de sens, et la recherche par mots-clés est le bon outil pour les retrouver. Avec
+  **Recherche IA** activé, le classement hybride garde les correspondances exactes en tête.
+- Elle ignore l'ordre des mots. « Olivia a payé Noah » et « Noah a payé Olivia » se ressemblent
+  pour le modèle.
+- Une requête courte faite d'un seul mot courant, comme `réunion` ou `information`, lui donne peu
+  de matière. Décrivez plutôt le sujet en quelques mots. Par exemple, tapez `réunion budget
+  déplacée à vendredi`.
+
+## Deux façons d'utiliser l'IA
+
+Mbox Viewer propose deux façons distinctes d'utiliser l'IA avec votre courrier. Elles diffèrent par
+l'endroit où va votre courrier.
+
+| | Recherche IA | Serveur MCP |
+|---|---|---|
+| Ce qu'elle fait | Elle retrouve les messages sur un sujet quand vous cherchez dans l'application. | Il permet à un agent IA externe de rechercher et de lire les boîtes mail que vous choisissez. |
+| Où elle tourne | Un modèle local tourne sur cet ordinateur et fonctionne hors connexion après son téléchargement. | L'agent tourne dans Claude Desktop, Claude Code ou un autre client MCP. |
+| Où va votre courrier | Votre courrier reste sur cet ordinateur. | Ce que l'agent lit est transmis à son fournisseur de modèle (Anthropic pour Claude, ou un autre). |
+| Comment l'activer | Installez le modèle, puis cliquez sur **Recherche IA** dans la barre de recherche. | Activez le serveur MCP dans les **Paramètres**. |
+
+La fenêtre qui propose le modèle présente la seconde option en ces termes.
+
+> Pour laisser un agent IA externe lire votre courrier (Claude Desktop, Claude Code ou un autre
+> client MCP), activez le serveur MCP dans les Paramètres. Ce que cet agent lit est transmis à son
+> fournisseur de modèle (Anthropic pour Claude, ou un autre), contrairement à la recherche IA, qui
+> reste sur cet ordinateur.
+
+Dans la fenêtre, **Paramètres** est un bouton. Il ferme la fenêtre et ouvre les Paramètres sur la
+section du serveur MCP. La [présentation du serveur MCP](/docs/mcp/overview) explique comment
+connecter un agent et quelles boîtes mail il peut lire.
+
 ## Comment installer le modèle ?
 
 Mbox Viewer propose le modèle dans une fenêtre une fois par démarrage, quand au moins une boîte
 mail est ouverte. Lors de votre première utilisation, la fenêtre apparaît dès que votre première
 boîte mail est prête. Voici son texte.
 
-> **Activer la recherche par le sens avec un modèle local ?**
+> **Activer la recherche IA avec un modèle local ?**
 >
 > Mbox Viewer pourra alors retrouver les messages qui parlent d'un sujet même s'ils ne contiennent
 > pas les mots que vous tapez, en français comme en anglais, et proposer des messages similaires
 > plus pertinents.
+>
+> **Vous tapez / il trouve aussi**
+>
+> - `facture de mars` trouve « March invoice », « Invoice for March services » et « Votre
+>   règlement du 03/2026 ».
+> - `problème de connexion wifi` trouve « Can't connect to the network », « Le routeur ne répond
+>   plus » et « Box en panne depuis hier ».
+> - `rendez-vous chez le dentiste` trouve « Dental appointment confirmation » et « Rappel :
+>   consultation du 12 mai ».
+>
+> Les mots exacts restent en tête : un numéro de commande ou une adresse se retrouvent comme avant.
 >
 > Il faut pour cela un téléchargement unique de 149 Mo. Le modèle est enregistré dans le dossier de
 > données de l'application sur cet ordinateur, et vous pouvez le supprimer à tout moment dans les
@@ -110,6 +188,15 @@ boîte mail est prête. Voici son texte.
 >
 > Après ce téléchargement, le modèle fonctionne hors connexion. En dehors des images que vous
 > choisissez d'afficher, Mbox Viewer n'établit aucune autre connexion de lui-même.
+>
+> Pour laisser un agent IA externe lire votre courrier (Claude Desktop, Claude Code ou un autre
+> client MCP), activez le serveur MCP dans les Paramètres. Ce que cet agent lit est transmis à son
+> fournisseur de modèle (Anthropic pour Claude, ou un autre), contrairement à la recherche IA, qui
+> reste sur cet ordinateur.
+
+Au-dessus des exemples, un petit dessin relie la requête `facture de mars` aux trois messages
+qu'elle trouve. Les exemples et le paragraphe sur le serveur MCP restent dans la fenêtre pendant le
+téléchargement.
 
 La fenêtre offre trois boutons.
 
@@ -119,9 +206,9 @@ La fenêtre offre trois boutons.
 | **Plus tard** | La fenêtre se ferme et revient dans 7 jours. |
 | **Jamais** | La fenêtre ne revient plus. Vous pouvez toujours installer le modèle depuis les Paramètres. |
 
-Le bouton **Sens** de la barre de recherche ouvre la même fenêtre à tout moment tant que le modèle
-n'est pas installé. Sans le modèle, le bouton a un contour en pointillés, et son info-bulle indique
-« Recherche par le sens : installer le modèle local (149 Mo, une fois) ». Pendant le
+Le bouton **Recherche IA** de la barre de recherche ouvre la même fenêtre à tout moment tant que le
+modèle n'est pas installé. Sans le modèle, le bouton a un contour en pointillés, et son info-bulle
+indique « Recherche IA : installer le modèle local (149 Mo, une fois) ». Pendant le
 téléchargement, un trait fin sous son libellé montre la progression, et un clic ouvre la fenêtre
 avec la progression et **Annuler**.
 
@@ -175,7 +262,7 @@ range dans le dossier d'index de cette boîte.
 Les données préparées occupent environ 28 Mo pour 100 000 messages. Une boîte de 500 000 messages
 demande donc environ 140 Mo. Elles sont supprimées avec l'index quand vous retirez la boîte de la
 liste. Le modèle occupe environ 200 Mo de mémoire pendant que l'application s'en sert, et
-l'application le décharge après 5 minutes sans recherche par le sens ni préparation.
+l'application le décharge après 5 minutes sans recherche IA ni préparation.
 
 La page [Où sont stockées vos données](/docs/getting-started/where-your-data-lives) décrit les
 autres fichiers du dossier de données.
@@ -188,29 +275,29 @@ des pièces jointes n'est pas utilisé.
 
 - Une boîte ouverte après l'installation est préparée juste après son indexation.
 - Une boîte indexée avant l'installation est préparée en arrière-plan. L'application prépare une
-  boîte à la fois, et une recherche par le sens fait passer sa boîte en tête de la file.
+  boîte à la fois, et une recherche IA fait passer sa boîte en tête de la file.
 - Une préparation interrompue reprend au démarrage suivant.
 - Après une réindexation, l'application vérifie chaque message avec son vecteur et ne prépare que
-  les messages qui ont changé. Tant que cette vérification n'est pas terminée, la recherche par le
-  sens affiche son avertissement de couverture et les résultats viennent des mots-clés.
+  les messages qui ont changé. Tant que cette vérification n'est pas terminée, la recherche IA
+  affiche son avertissement de couverture et les résultats viennent des mots-clés.
 
 La préparation est rapide : dans les tests des développeurs, une boîte de 50 000 messages courts a
 pris environ une seconde sur un Apple M1 Pro. La section **Modèle local** des Paramètres indique
 combien de boîtes sont prêtes et où en est la boîte en cours de préparation. Vous
 pouvez chercher pendant la préparation d'une boîte. Un avertissement sous la barre de recherche
-indique alors combien de messages la recherche par le sens couvre déjà. Il peut par exemple
-afficher « La recherche par le sens couvre 12 000 messages sur 50 000 pour l'instant ».
+indique alors combien de messages la recherche IA couvre déjà. Il peut par exemple afficher
+« La recherche IA couvre 12 000 messages sur 50 000 pour l'instant ».
 
-## Comment chercher par le sens ?
+## Comment utiliser la recherche IA ?
 
 1. Sélectionnez une boîte mail et tapez votre requête dans la barre **Rechercher dans les
    messages**.
-2. Cliquez sur le bouton **Sens** à droite de la barre. Il reste activé jusqu'au clic suivant.
+2. Cliquez sur le bouton **Recherche IA** à droite de la barre. Il reste activé jusqu'au clic suivant.
 3. Parcourez les résultats. Les messages qui contiennent vos mots viennent d'abord, et les messages
    trouvés uniquement par le sens portent le badge **Par le sens**.
 
-Sans le modèle, un clic sur **Sens** ouvre la fenêtre qui installe le modèle. Une fois le modèle
-installé, le bouton active et désactive la recherche par le sens. Quand vous l'activez, la liste passe
+Sans le modèle, un clic sur **Recherche IA** ouvre la fenêtre qui installe le modèle. Une fois le
+modèle installé, le bouton active et désactive la recherche IA. Quand vous l'activez, la liste passe
 au tri **Pertinence**, et vous pouvez toujours choisir **Plus récents** ou **Plus anciens**. Le
 bouton garde son état jusqu'à la fermeture de l'application.
 
@@ -219,16 +306,16 @@ avec des noms et des verbes qui nomment le sujet, comme `renouvellement du contr
 `delivery delay`. Les opérateurs filtrent toujours les résultats : `from:olivia réunion budget`
 compare « réunion budget » par le sens et ne garde que les messages d'Olivia.
 
-| Partie de la requête | Avec **Sens** activé |
+| Partie de la requête | Avec **Recherche IA** activé |
 |---|---|
 | Mots libres et expressions entre guillemets | Ils sont comparés par le sens et correspondent aussi comme mots-clés. |
 | `from:`, `label:`, `after:`, `has:attachment`, `tag:` et les autres opérateurs | Ils filtrent les résultats comme d'habitude. |
 | Un mot précédé d'un signe moins, comme `-newsletter` | Il exclut les messages qui le contiennent. |
 | Une requête faite seulement d'opérateurs | Elle est lancée comme une recherche par mots-clés, et un avertissement le signale. |
 
-## Comment le bouton Sens classe-t-il les résultats ?
+## Comment la recherche IA classe-t-elle les résultats ?
 
-Avec **Sens** activé, l'application lance deux recherches et fusionne leurs résultats.
+Avec **Recherche IA** activé, l'application lance deux recherches et fusionne leurs résultats.
 
 1. La recherche par mots-clés de la requête complète classe les messages qui contiennent vos mots.
 2. La recherche par le sens classe les messages qui passent les filtres de la requête selon la
@@ -265,7 +352,7 @@ quoi que ce soit.
 | Outils MCP `search_messages` et `search_all_mailboxes` | `mode` | `keyword` (par défaut), `semantic` ou `hybrid` |
 | Ligne de commande `--search` et `--search-all` | `--mode` | `keyword` (par défaut), `semantic` ou `hybrid` |
 
-Le mode `hybrid` fonctionne comme le bouton **Sens**. Le mode `semantic` ne renvoie que les
+Le mode `hybrid` fonctionne comme le bouton **Recherche IA**. Le mode `semantic` ne renvoie que les
 messages trouvés par le sens, et il les classe par proximité ou par date. Sans le modèle, `semantic` et
 `hybrid` échouent avec le code `model_not_installed`. Les pages
 [Référence des outils](/docs/mcp/tools) et [Ligne de commande](/docs/about/command-line) donnent
@@ -277,27 +364,24 @@ les détails.
 2. Cliquez sur **Supprimer le modèle…** et confirmez.
 
 L'application arrête les préparations, supprime le dossier `models` et supprime le fichier
-`vectors.bin` de chaque boîte. Le bouton **Sens** propose de nouveau l'installation, et la
+`vectors.bin` de chaque boîte. Le bouton **Recherche IA** propose de nouveau l'installation, et la
 recherche ne porte plus que sur
 les mots-clés. Vos boîtes mail, vos index, vos tags et vos dossiers restent tels quels.
 
 **Télécharger de nouveau** remplace les fichiers du modèle par une copie neuve et garde les données
 préparées. Servez-vous-en quand l'état indique que le modèle est illisible.
 
-## Quelles sont les limites de la recherche par le sens ?
+## Quelles sont les autres limites de la recherche IA ?
 
 Le modèle est petit et rapide, et il compare le sujet général de textes courts. Les limites
-suivantes découlent de ce choix.
+suivantes découlent de ce choix, en plus des cas décrits dans
+[Ce qu'elle ne fait pas](#ce-qu-elle-ne-fait-pas).
 
-- Il ignore l'ordre des mots et la négation : « le paiement est arrivé » et « le paiement n'est
-  jamais arrivé » se ressemblent pour lui.
 - Il peut manquer une reformulation qui ne partage aucune notion avec votre requête. Dans les
   tests des développeurs, il a classé le message attendu en tête pour 10 requêtes sur 12.
 - Il lit l'objet et les 2 000 premiers caractères du corps. Le texte des pièces jointes et la fin
   des longs messages ne sont pas comparés.
-- Les noms propres rares, les numéros de référence et les codes portent peu de sens. Cherchez-les
-  comme mots-clés.
-- Un mot seul donne peu de matière au modèle. Décrivez plutôt le sujet en quelques mots.
+- Les noms propres rares portent peu de sens. Cherchez-les comme mots-clés.
 
 La recherche par mots-clés garde toutes les correspondances exactes dans les résultats, ce qui
 couvre la plupart de ces cas. Le badge **Par le sens** vous indique quels résultats viennent
@@ -307,10 +391,10 @@ uniquement du modèle.
 
 | Message | Ce qui s'est passé | Que faire |
 |---|---|---|
-| La recherche par le sens couvre 12 000 messages sur 50 000 pour l'instant | La boîte est encore en préparation. | Attendez la fin de la préparation. Les correspondances par mots-clés sont complètes. |
-| La recherche par le sens a besoin de mots à comparer | La requête ne contient que des opérateurs. | Ajoutez quelques mots qui décrivent le sujet. |
-| Le modèle de recherche par le sens n'est pas installé | Un agent ou la ligne de commande a demandé une recherche par le sens. | Installez le modèle dans les Paramètres, ou cherchez par mots-clés. |
-| Le téléchargement du modèle de recherche par le sens a échoué | Le réseau ou le serveur a interrompu le téléchargement. | Vérifiez la connexion et cliquez de nouveau sur **Installer**. Le téléchargement reprend. |
+| La recherche IA couvre 12 000 messages sur 50 000 pour l'instant | La boîte est encore en préparation. | Attendez la fin de la préparation. Les correspondances par mots-clés sont complètes. |
+| La recherche IA a besoin de mots à comparer | La requête ne contient que des opérateurs. | Ajoutez quelques mots qui décrivent le sujet. |
+| Le modèle de recherche IA n'est pas installé | Un agent ou la ligne de commande a demandé une recherche IA. | Installez le modèle dans les Paramètres, ou cherchez par mots-clés. |
+| Le téléchargement du modèle de recherche IA a échoué | Le réseau ou le serveur a interrompu le téléchargement. | Vérifiez la connexion et cliquez de nouveau sur **Installer**. Le téléchargement reprend. |
 | Le fichier téléchargé … n'est pas celui attendu, donc rien n'a été installé | Un fichier ne correspond pas à sa somme de contrôle. | Cliquez de nouveau sur **Installer**. Si l'erreur revient, signalez-la. |
-| Il n'y a pas assez d'espace disque pour installer le modèle de recherche par le sens | Le disque du dossier de données a moins d'espace libre que le téléchargement n'en demande. | Libérez de l'espace et cliquez de nouveau sur **Installer**. |
-| Le modèle de recherche par le sens est illisible | Un fichier du modèle manque ou est abîmé. | Cliquez sur **Télécharger de nouveau** dans les Paramètres. |
+| Il n'y a pas assez d'espace disque pour installer le modèle de recherche IA | Le disque du dossier de données a moins d'espace libre que le téléchargement n'en demande. | Libérez de l'espace et cliquez de nouveau sur **Installer**. |
+| Le modèle de recherche IA est illisible | Un fichier du modèle manque ou est abîmé. | Cliquez sur **Télécharger de nouveau** dans les Paramètres. |

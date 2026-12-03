@@ -29,7 +29,7 @@ faq:
   - q: Mbox Viewer a-t-il besoin d'une connexion Internet ?
     a: >-
       Non. Mbox Viewer fonctionne hors ligne et n'établit aucune connexion réseau de lui-même,
-      hormis le téléchargement du modèle facultatif de recherche par le sens quand vous le lancez.
+      hormis le téléchargement du modèle facultatif de recherche IA quand vous le lancez.
       Il n'a ni compte ni télémétrie, et il ne vérifie pas l'existence de mises à jour.
   - q: Comment mettre à jour Mbox Viewer sur un Mac ?
     a: >-
@@ -120,7 +120,7 @@ Essayez d'ouvrir l'application une fois et fermez l'avertissement. Ouvrez ensuit
 
 > Remarque : Mbox Viewer n'a ni compte, ni télémétrie, ni vérification des mises à jour. En dehors
 > des images que vous choisissez d'afficher, la seule connexion qu'il établit de lui-même est le
-> téléchargement du [modèle facultatif de recherche par le sens](/docs/search/meaning-search) quand
+> téléchargement du [modèle facultatif de recherche IA](/docs/search/ai-search) quand
 > vous le lancez. Votre courrier reste sur votre Mac une fois l'application installée.
 
 ## Comment vérifier le téléchargement ?

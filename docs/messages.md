@@ -162,19 +162,19 @@ plain digits; the English message of `model_not_enough_disk_space` writes them l
 
 | Situation | code | params | Message |
 |---|---|---|---|
-| `semantic` or `hybrid` search (app, MCP, command line) without the model | `model_not_installed` | | `The meaning search model is not installed: install it in Settings` |
-| `install_model` while an install runs | `model_install_running` | | `The meaning search model is already being installed` |
-| network or HTTP failure during the download | `model_download_failed` | `error` | `The download of the meaning search model failed: {error}` |
+| `semantic` or `hybrid` search (app, MCP, command line) without the model | `model_not_installed` | | `The AI search model is not installed: install it in Settings` |
+| `install_model` while an install runs | `model_install_running` | | `The AI search model is already being installed` |
+| network or HTTP failure during the download | `model_download_failed` | `error` | `The download of the AI search model failed: {error}` |
 | a downloaded file whose size or SHA-256 differs from the pinned value | `model_checksum_mismatch` | `file` | `The downloaded file {file} is not the expected one: nothing was installed` |
-| not enough free space for the download, with a 5 percent margin | `model_not_enough_disk_space` | `needed`, `available` (bytes, plain digits) | `Not enough disk space to install the meaning search model: {needed} needed, {available} available` |
-| installed files missing, of the wrong size or checksum, or unparsable | `model_unreadable` | | `The meaning search model cannot be read: download it again in Settings` |
+| not enough free space for the download, with a 5 percent margin | `model_not_enough_disk_space` | `needed`, `available` (bytes, plain digits) | `Not enough disk space to install the AI search model: {needed} needed, {available} available` |
+| installed files missing, of the wrong size or checksum, or unparsable | `model_unreadable` | | `The AI search model cannot be read: download it again in Settings` |
 
 Search warnings of the meaning search (`SearchResponse.warnings`):
 
 | Situation | code | params | Message |
 |---|---|---|---|
-| vectors missing for part of the mailbox | `semantic_index_incomplete` | `done`, `total` (plain digits) | `Meaning search covers {done} of {total} messages for now` |
-| no free text to compare (the query is only operators, or empty) | `semantic_query_empty` | | `Meaning search needs words to compare: the query was searched by keywords only` |
+| vectors missing for part of the mailbox | `semantic_index_incomplete` | `done`, `total` (plain digits) | `AI search covers {done} of {total} messages for now` |
+| no free text to compare (the query is only operators, or empty) | `semantic_query_empty` | | `AI search needs words to compare: the query was searched by keywords only` |
 
 ## Native menus
 

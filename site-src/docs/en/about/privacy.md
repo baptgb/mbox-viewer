@@ -9,12 +9,12 @@ related:
   - reading/attachments
   - reading/reading-pane
   - about/limits
-  - search/meaning-search
+  - search/ai-search
 faq:
   - q: Does Mbox Viewer send my emails anywhere?
     a: >-
-      No. Mbox Viewer makes no network connection of its own, except the download of the meaning
-      search model when you start it. It has no account, no telemetry and no update check, and it
+      No. Mbox Viewer makes no network connection of its own, except the download of the AI search
+      model when you start it. It has no account, no telemetry and no update check, and it
       reads your `.mbox` files on your computer only.
   - q: Does Mbox Viewer modify my mbox file?
     a: >-
@@ -47,7 +47,7 @@ faq:
     a: >-
       Remove the mailbox from the sidebar to delete its index, then delete the data folder and the
       logs folder of the app. Your `.mbox` file stays where it is.
-  - q: What does the download of the meaning search model reveal?
+  - q: What does the download of the AI search model reveal?
     a: >-
       It reveals the IP address of your computer and the names of the two model files to Hugging
       Face. The request carries no cookie and no account, and nothing about your mail is sent.
@@ -59,7 +59,7 @@ faq:
 ---
 
 Mbox Viewer keeps your mail on your computer. The app has no account, no telemetry and no update
-check. It makes no network connection of its own, except the download of the meaning search model
+check. It makes no network connection of its own, except the download of the AI search
 when you start it. It reads `.mbox` files read-only and writes
 its index, settings, tags and virtual folders to a data folder in your user account. Remote images
 are blocked and scripts in emails never run. An AI agent can read your mail only after you turn on
@@ -72,8 +72,8 @@ the MCP server and tick a mailbox.
 | Mailbox list and indexes | `~/Library/Application Support/com.mboxviewer.viewer/` | `%LOCALAPPDATA%\com.mboxviewer.viewer\` |
 | Tags and virtual folders | `annotations/` in the same folder | `annotations\` in the same folder |
 | Settings and the MCP token | `settings.json` in the same folder | `settings.json` in the same folder |
-| Meaning search model, when installed | `models/` in the same folder | `models\` in the same folder |
-| Prepared data for meaning search | `vectors.bin` in the index folder of each mailbox | `vectors.bin` in the index folder of each mailbox |
+| AI search model, when installed | `models/` in the same folder | `models\` in the same folder |
+| Prepared data for AI search | `vectors.bin` in the index folder of each mailbox | `vectors.bin` in the index folder of each mailbox |
 | Logs and the MCP audit log | `~/Library/Logs/com.mboxviewer.viewer/` | `%LOCALAPPDATA%\com.mboxviewer.viewer\logs\` |
 | Attachments you open | `mbox-viewer-attachments/` in the system temporary folder | `%TEMP%\mbox-viewer-attachments\` |
 
@@ -88,8 +88,8 @@ account only.
 The app makes no connection on its own. Four actions can reach the network, and you start each of
 them:
 
-- **Install** downloads the [meaning search model](/docs/search/meaning-search). The button sits
-  in the dialog that offers the model, which the **Meaning** button of the search bar also opens,
+- **Install** downloads the [AI search model](/docs/search/ai-search). The button sits
+  in the dialog that offers the model, which the **AI search** button of the search bar also opens,
   and in the **Local model** section of Settings.
   This is the only connection that the app itself opens.
 - **Show images** loads the remote images of the message you read. **Always show images** in
@@ -155,7 +155,7 @@ you share it, and remove the parts listed in [Report a problem](/docs/troublesho
 1. In the sidebar, right-click each mailbox and choose **Remove from list**. This deletes its index
    and sets its tags and folders aside in `annotations/removed/`.
 2. Quit Mbox Viewer.
-3. Delete the data folder and the logs folder listed above. The data folder also holds the meaning
+3. Delete the data folder and the logs folder listed above. The data folder also holds the AI
    search model, which **Remove the model…** in Settings deletes on its own.
 4. Delete the app itself, or uninstall it on Windows from **Settings › Apps**.
 

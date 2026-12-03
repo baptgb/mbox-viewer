@@ -811,7 +811,7 @@ pub async fn reveal_exported_file(
 // ---------------------------------------------------------------------------------------------
 // Local model (feature branch): contract in docs/contracts.md, "Local model (feature branch)".
 
-/// Status of the meaning search model (no network access, no hashing).
+/// Status of the AI search model (no network access, no hashing).
 #[tauri::command]
 pub async fn get_model_status(state: State<'_, AppState>) -> Result<crate::model::ModelStatus> {
     let state = state.inner().clone();

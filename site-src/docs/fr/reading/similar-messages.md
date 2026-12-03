@@ -30,7 +30,7 @@ faq:
     a: >-
       Il compare les mots marquants de l'objet, du corps, des noms des pièces jointes et de leur
       texte avec le reste de la boîte mail. Les messages qui partagent le plus de ces mots arrivent en tête. Quand le
-      modèle de recherche par le sens est installé, l'application compare aussi le sujet des
+      modèle de recherche IA est installé, l'application compare aussi le sujet des
       messages.
   - q: Pourquoi les copies du message manquent-elles dans la liste ?
     a: >-
@@ -96,9 +96,9 @@ Trois sortes de messages sont écartées des résultats :
 - les autres messages de la même conversation, que la section **Conversation** liste par date ;
 - chaque message qui porte le même Message-ID, comme une copie classée sous un autre libellé Gmail.
 
-## Qu'est-ce qui change avec le modèle de recherche par le sens ?
+## Qu'est-ce qui change avec le modèle de recherche IA ?
 
-Quand le [modèle de recherche par le sens](/docs/search/meaning-search) est installé et que le
+Quand le [modèle de recherche IA](/docs/search/ai-search) est installé et que le
 message affiché est préparé, l'application construit une seconde liste. Elle y réunit les messages
 dont le sujet est le plus proche du message affiché, même s'ils partagent peu de mots avec lui.
 L'application fusionne les deux listes par fusion des rangs réciproques, si bien qu'un message

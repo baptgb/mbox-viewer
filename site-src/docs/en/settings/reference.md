@@ -8,7 +8,7 @@ related:
   - settings/language
   - mcp/overview
   - mcp/claude-desktop
-  - search/meaning-search
+  - search/ai-search
 screenshots:
   - file: settings-mcp.png
     alt: MCP server (AI agents) section of the Settings dialog with Enable the MCP server ticked, the All mail mailbox ticked and the Export the Claude Desktop extension button
@@ -49,10 +49,10 @@ faq:
   - q: Does Mbox Viewer sync settings between computers?
     a: >-
       No. Mbox Viewer has no account. Apart from the images you choose to show, the only
-      connection it opens on its own is the download of the meaning search model when you start
+      connection it opens on its own is the download of the AI search model when you start
       it. To reuse your settings on another computer, copy
       `settings.json` while the app is closed on both.
-  - q: How do I stop the app from offering the meaning search model?
+  - q: How do I stop the app from offering the AI search model?
     a: >-
       Untick **Suggest the installation at startup** in the **Local model** section, or click
       **Never** in the startup dialog. Both set `model.prompt` to `"never"` in `settings.json`.
@@ -66,7 +66,7 @@ faq:
 This page lists every option of the Mbox Viewer **Settings** dialog with its exact label, its
 default value and its effect. The dialog has four sections, called **Language**, **Reading**,
 **Local model** and **MCP server (AI agents)**. The app saves each change as soon as you make
-it. The language, the startup suggestion of the meaning search model and the MCP server options go
+it. The language, the startup suggestion of the AI search model and the MCP server options go
 into a file named `settings.json`. The reading options stay in the local storage of the app window.
 
 ## How do I open Settings?
@@ -99,7 +99,7 @@ The top bar button **Hide reading pane** or **Show reading pane** toggles the fi
 ## Local model options
 
 The **Local model** section installs and removes the optional model that enables
-[meaning search](/docs/search/meaning-search). The download is 149 MB, and the app never starts it
+[AI search](/docs/search/ai-search). The download is 149 MB, and the app never starts it
 on its own.
 
 | Item | Default | Effect |
@@ -107,9 +107,9 @@ on its own.
 | Status line | "Not installed. The download is 149 MB." | It shows the state of the model. During a download it reads "Downloading: 61 MB of 149 MB." with a progress bar, and once installed it gives the date of the installation. |
 | **Install** | Not applicable | It downloads and installs the model in the background. **Cancel** stops the download, and the next **Install** resumes it. |
 | **Download again** | Not applicable | It replaces the model files with a fresh copy and keeps the prepared data. It appears in place of **Install** when the model files cannot be read. |
-| **Remove the model…** | Not applicable | It deletes the model and the prepared data of every mailbox after a confirmation. Meaning search stops until you install the model again, and the startup dialog no longer offers the model. |
+| **Remove the model…** | Not applicable | It deletes the model and the prepared data of every mailbox after a confirmation. AI search stops until you install the model again, and the startup dialog no longer offers the model. |
 | Preparation line | Not applicable | It shows how many mailboxes are prepared and the progress of the mailbox being prepared. For instance, it can read "Prepared: 3 of 4 mailboxes." and "Inbox: 12,000 of 50,000 messages." |
-| **Suggest the installation at startup** | Ticked | It shows the dialog that offers the model once per start while the model is not installed, as soon as a mailbox is open. **Not now** in that dialog hides it for 7 days. The **Meaning** button of the search bar opens the same dialog at any time. |
+| **Suggest the installation at startup** | Ticked | It shows the dialog that offers the model once per start while the model is not installed, as soon as a mailbox is open. **Not now** in that dialog hides it for 7 days. The **AI search** button of the search bar opens the same dialog at any time. |
 
 The section ends with the credits of the model. The model is potion-multilingual-128M by The Minish
 Lab, published under the MIT licence, and its vocabulary comes from BAAI/bge-m3.
@@ -168,10 +168,10 @@ Mbox Viewer keeps its data in two folders per platform. Your `.mbox` files are n
 
 | What | macOS | Windows |
 |---|---|---|
-| `settings.json` (language, meaning search suggestion and MCP server) | `~/Library/Application Support/com.mboxviewer.viewer/` | `%LOCALAPPDATA%\com.mboxviewer.viewer\` |
+| `settings.json` (language, AI search suggestion and MCP server) | `~/Library/Application Support/com.mboxviewer.viewer/` | `%LOCALAPPDATA%\com.mboxviewer.viewer\` |
 | Mailbox registry and indexes | same folder | same folder |
 | Tags and virtual folders | same folder, `annotations/` | same folder, `annotations\` |
-| Meaning search model, when installed | same folder, `models/` | same folder, `models\` |
+| AI search model, when installed | same folder, `models/` | same folder, `models\` |
 | Logs | `~/Library/Logs/com.mboxviewer.viewer/` | `%LOCALAPPDATA%\com.mboxviewer.viewer\logs\` |
 | MCP audit log | logs folder, `mcp-audit.jsonl` | logs folder, `mcp-audit.jsonl` |
 
@@ -181,7 +181,7 @@ never leaves a half-written file.
 
 ## What does settings.json contain?
 
-The file holds the language, the startup suggestion of the meaning search model and the MCP server
+The file holds the language, the startup suggestion of the AI search model and the MCP server
 policy. A missing file means default settings. A
 corrupt file also means default settings, and the app writes a warning in its log.
 
@@ -254,14 +254,14 @@ window.
 | Last mailbox | The mailbox that was selected when you closed the app opens again at the next start. |
 | Recent searches | The app keeps the last 10 searches and lists them under **Recent searches** in the search box. |
 | Recently opened | The welcome screen lists the last 8 mbox files you opened under **Recently opened**. |
-| **Meaning** button | The app keeps the state of the **Meaning** button of the search bar. It is off by default. |
+| **AI search** button | The app keeps the state of the **AI search** button of the search bar. It is off by default. |
 
 ## How do I reset the settings?
 
 1. Quit Mbox Viewer.
 2. Delete `settings.json` from the app data folder listed above.
 3. Open Mbox Viewer again. The language goes back to **System default** and the MCP server is off.
-   The meaning search model stays installed.
+   The AI search model stays installed.
 
 Deleting the file also deletes the MCP access token. When you turn the server on again, the app
 creates a new token, and each client you connected needs it. Your mailboxes, indexes, tags and

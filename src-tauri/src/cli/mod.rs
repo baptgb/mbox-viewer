@@ -696,7 +696,7 @@ Options:
   --sort ORDER     Orders the results by date_desc (the default), date_asc or relevance.
   --mode MODE      Matches the query by keyword (the default), semantic (by meaning, in any
                    language) or hybrid (keywords, then meaning). The semantic and hybrid
-                   modes need the meaning search model installed in the app.
+                   modes need the AI search model installed in the app.
   --max-chars N    Limits the text to N characters: {min_chars} to {max_chars} for --message
                    (default {max_chars}), {min_att} to {max_att} for --attachment-text
                    (default {default_att}).
@@ -720,7 +720,7 @@ Exit codes:
   0  The command succeeded.
   1  The mailbox, the message or the attachment was not found, the mailbox is not
      ready, its index or its tags and folders cannot be read, nothing matches
-     the export, or the meaning search model is not installed.
+     the export, or the AI search model is not installed.
   2  The arguments are wrong, or a name matches several mailboxes.
   3  The data directory of the app cannot be read.
   4  The output or the export file cannot be written, for example because the
@@ -896,7 +896,7 @@ mod tests {
         assert_eq!(missing.exit_code(), EXIT_NOT_FOUND);
         assert_eq!(
             missing.text(),
-            "model_not_installed: The meaning search model is not installed: install it in \
+            "model_not_installed: The AI search model is not installed: install it in \
              Settings"
         );
         let broken = model_error(&ToolError::model_unreadable()).expect("model error");

@@ -643,6 +643,16 @@ describe("store: settings and language", () => {
     setLang("en");
   });
 
+  it("setSettingsOpen opens on a section on request, closes the dialog of the model, and forgets the section on close", () => {
+    useStore.setState({ modelPromptOpen: true });
+    s().setSettingsOpen(true, "mcp");
+    expect(s()).toMatchObject({ settingsOpen: true, settingsSection: "mcp", modelPromptOpen: false });
+    s().setSettingsOpen(false);
+    expect(s()).toMatchObject({ settingsOpen: false, settingsSection: null });
+    s().setSettingsOpen(true);
+    expect(s()).toMatchObject({ settingsOpen: true, settingsSection: null });
+  });
+
   it("loadSettings reads the stored setting and applies the language before the UI renders", async () => {
     window.localStorage.setItem("mbox-viewer.settings", JSON.stringify({ language: "fr" }));
     await s().loadSettings();

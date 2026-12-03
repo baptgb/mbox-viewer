@@ -28,6 +28,8 @@ function SettingsPanel() {
   const toggleReader = useStore((s) => s.toggleReader);
   const showRemoteImages = useStore((s) => s.showRemoteImages);
   const setShowRemoteImages = useStore((s) => s.setShowRemoteImages);
+  // opened on the MCP section (dialog of the local model): that section takes the first focus
+  const section = useStore((s) => s.settingsSection);
 
   const options: Array<{ value: Language; label: string }> = [
     { value: "system", label: t("settings.languageSystem", { language: t(LANG_NAME[systemLang()]) }) },
@@ -59,7 +61,7 @@ function SettingsPanel() {
               value={o.value}
               checked={language === o.value}
               onChange={() => void setLanguage(o.value)}
-              data-autofocus={language === o.value ? "" : undefined}
+              data-autofocus={section === null && language === o.value ? "" : undefined}
             />
             <span lang={o.value === "system" ? undefined : o.value}>{o.label}</span>
           </label>
@@ -91,7 +93,7 @@ function SettingsPanel() {
 
       <SemanticSection />
 
-      <McpSection />
+      <McpSection initial={section === "mcp"} />
     </Modal>
   );
 }

@@ -134,6 +134,8 @@ export interface TagPickerRequest {
 export type SearchStatus = "idle" | "loading" | "ready" | "error";
 /** Answer to the startup proposal of the local model (`close`: dismissed for this start only). */
 export type ModelPromptAnswer = "later" | "never" | "close";
+/** Section of the settings panel brought into view (and focused) when the panel opens. */
+export type SettingsSection = "mcp";
 export type DetailStatus = "idle" | "loading" | "ready" | "error";
 
 export interface AppState {
@@ -181,6 +183,8 @@ export interface AppState {
   /** Language the UI is rendered in (`settings.language` resolved); components re-render when it changes. */
   lang: Lang;
   settingsOpen: boolean;
+  /** Section the settings panel opens on (null: the top of the panel). */
+  settingsSection: SettingsSection | null;
 
   /** Tags and folders of the active mailbox (null until they are loaded). */
   annotations: AnnotationsView | null;
@@ -334,7 +338,8 @@ export interface AppState {
   updateMcp(patch: McpPatch): Promise<AppError | null>;
   /** Asks the backend for a new MCP token; false (error reported) on failure. */
   regenerateMcpToken(): Promise<boolean>;
-  setSettingsOpen(open: boolean): void;
+  /** Opens or closes the settings panel; `section` brings that section into view and focuses it. */
+  setSettingsOpen(open: boolean, section?: SettingsSection): void;
   pushToast(kind: ToastKind, message: string, title?: string | null, action?: ToastAction): number;
   dismissToast(id: number): void;
   reportError(e: unknown): void;
@@ -524,6 +529,7 @@ function initialData() {
     settings: defaultSettings(),
     lang: getLang(),
     settingsOpen: false,
+    settingsSection: null,
     annotations: null as AnnotationsView | null,
     dialog: null as DialogRequest | null,
     tagPicker: null as TagPickerRequest | null,
@@ -1295,10 +1301,10 @@ export const useStore = create<AppState>()((set, get) => ({
     }
   },
 
-  setSettingsOpen(open) {
+  setSettingsOpen(open, section) {
     // a single modal at a time: the panel replaces the help, the tag picker or another dialog
-    if (open) set({ settingsOpen: true, helpOpen: false, tagPicker: null, dialog: null, modelPromptOpen: false });
-    else set({ settingsOpen: false });
+    if (open) set({ settingsOpen: true, settingsSection: section ?? null, helpOpen: false, tagPicker: null, dialog: null, modelPromptOpen: false });
+    else set({ settingsOpen: false, settingsSection: null });
   },
 
   pushToast(kind, message, title = null, action) {

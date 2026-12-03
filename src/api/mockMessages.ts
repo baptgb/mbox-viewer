@@ -72,12 +72,12 @@ export const ERRORS = {
  * these against the rows of docs/messages.md that carry the same codes.
  */
 export const MODEL_ERRORS = {
-  model_not_installed: "The meaning search model is not installed: install it in Settings",
-  model_install_running: "The meaning search model is already being installed",
-  model_download_failed: "The download of the meaning search model failed: {error}",
+  model_not_installed: "The AI search model is not installed: install it in Settings",
+  model_install_running: "The AI search model is already being installed",
+  model_download_failed: "The download of the AI search model failed: {error}",
   model_checksum_mismatch: "The downloaded file {file} is not the expected one: nothing was installed",
-  model_not_enough_disk_space: "Not enough disk space to install the meaning search model: {needed} needed, {available} available",
-  model_unreadable: "The meaning search model cannot be read: download it again in Settings",
+  model_not_enough_disk_space: "Not enough disk space to install the AI search model: {needed} needed, {available} available",
+  model_unreadable: "The AI search model cannot be read: download it again in Settings",
 } as const;
 
 export type ErrorCode = keyof typeof ERRORS | keyof typeof MODEL_ERRORS;
@@ -107,8 +107,8 @@ export const WARNINGS = {
 
 /** English templates of the meaning search warnings (local model), checked like `MODEL_ERRORS`. */
 export const SEMANTIC_WARNINGS = {
-  semantic_index_incomplete: "Meaning search covers {done} of {total} messages for now",
-  semantic_query_empty: "Meaning search needs words to compare: the query was searched by keywords only",
+  semantic_index_incomplete: "AI search covers {done} of {total} messages for now",
+  semantic_query_empty: "AI search needs words to compare: the query was searched by keywords only",
 } as const;
 
 export type WarningCode = keyof typeof WARNINGS | keyof typeof SEMANTIC_WARNINGS;

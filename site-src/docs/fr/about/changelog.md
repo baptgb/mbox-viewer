@@ -35,7 +35,7 @@ faq:
     a: >-
       Non. L'application ne vérifie pas les mises à jour. En dehors des images que vous choisissez
       d'afficher, la seule connexion qu'elle établit d'elle-même est le téléchargement du modèle
-      de recherche par le sens quand vous le lancez. Pour être averti, suivez les versions du
+      de recherche IA quand vous le lancez. Pour être averti, suivez les versions du
       dépôt GitHub.
   - q: Comment mettre Mbox Viewer à jour ?
     a: >-
@@ -116,8 +116,8 @@ Le journal des modifications détaille chaque ligne et liste aussi les correctio
 ## Comment savoir qu'une nouvelle version est sortie ?
 
 Mbox Viewer ne cherche pas de mises à jour. En dehors des images que vous choisissez d'afficher,
-la seule connexion qu'il établit de lui-même est le téléchargement du modèle de recherche par le
-sens quand vous le lancez.
+la seule connexion qu'il établit de lui-même est le téléchargement du modèle de recherche IA
+quand vous le lancez.
 Pour recevoir une notification, ouvrez le [dépôt GitHub](https://github.com/baptgb/mbox-viewer),
 cliquez sur **Watch**, choisissez **Custom** et cochez **Releases**. GitHub vous avertit alors à
 chaque nouvelle version. Vous pouvez aussi consulter la page des versions de temps en temps.

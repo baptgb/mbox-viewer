@@ -8,7 +8,7 @@ related:
   - mcp/overview
   - mcp/permissions
   - mcp/audit-log
-  - search/meaning-search
+  - search/ai-search
 faq:
   - q: Quel outil un agent doit-il appeler en premier ?
     a: >-
@@ -75,7 +75,7 @@ faq:
       texte ou HTML au moment où l'agent l'appelle. Il ne renvoie jamais les octets du fichier.
   - q: L'agent peut-il chercher par le sens plutôt que par mots-clés ?
     a: >-
-      Oui, si vous avez installé le modèle de recherche par le sens dans l'application. L'agent
+      Oui, si vous avez installé le modèle de recherche IA dans l'application. L'agent
       passe `mode` à `hybrid` ou `semantic` dans `search_messages` ou `search_all_mailboxes`. Sans
       le modèle, ces modes répondent `model_not_installed`, et le serveur ne télécharge jamais le
       modèle lui-même.
@@ -106,7 +106,7 @@ plusieurs ressources, décrits à la fin de cette page.
 | `suggest_senders` | Propose jusqu'à 10 adresses d'expéditeurs qui commencent par un préfixe et place les plus fréquentes en tête. | Lecture |
 | `get_attachment_text` | Donne le texte extrait d'une pièce jointe d'un message. | Lecture |
 | `get_statistics` | Donne le nombre de messages d'une requête par expéditeur, domaine, mois, libellé ou jour de la semaine. | Lecture |
-| `search_similar` | Trouve les messages les plus proches d'un message, d'après les mots de son objet, de son corps, des noms de ses pièces jointes et de leur texte. Si le modèle de recherche par le sens est installé, il tient aussi compte du sujet du message. | Lecture |
+| `search_similar` | Trouve les messages les plus proches d'un message, d'après les mots de son objet, de son corps, des noms de ses pièces jointes et de leur texte. Si le modèle de recherche IA est installé, il tient aussi compte du sujet du message. | Lecture |
 | `search_all_mailboxes` | Cherche dans toutes les boîtes mail partagées avec une seule requête et fusionne les résultats. | Lecture |
 | `create_tag` | Crée un tag, ou renvoie le tag existant avec `created: false`. | Écriture |
 | `set_message_tags` | Ajoute des tags à des messages ou les leur retire. | Écriture |
@@ -232,7 +232,7 @@ Une réponse d'erreur commence par un code stable, suivi d'une phrase et de l'é
 | `export_dir_not_set` | Aucun dossier d'export utilisable n'est défini. | Choisissez un **Dossier d'export des pièces jointes**. |
 | `not_found` | Le message, la pièce jointe, le tag ou le dossier n'existe pas. | Vérifiez l'identifiant, ou créez d'abord le tag ou le dossier. |
 | `invalid_argument` | Un paramètre manque, a le mauvais type ou sort de sa plage. | Le message nomme le paramètre et la plage autorisée. |
-| `model_not_installed` | Une recherche a demandé le `mode` `semantic` ou `hybrid` alors que le modèle de recherche par le sens n'est pas installé. | Installez le modèle dans **Paramètres › Modèle local**, ou cherchez avec le `mode` `keyword`. |
+| `model_not_installed` | Une recherche a demandé le `mode` `semantic` ou `hybrid` alors que le modèle de recherche IA n'est pas installé. | Installez le modèle dans **Paramètres › Modèle local**, ou cherchez avec le `mode` `keyword`. |
 | `model_unreadable` | Une recherche a demandé le `mode` `semantic` ou `hybrid` alors que les fichiers du modèle installé échouent à leurs vérifications. | Cliquez sur **Télécharger de nouveau** dans **Paramètres › Modèle local**, ou cherchez avec le `mode` `keyword`. |
 | `internal` | Le serveur n'a pas pu terminer l'appel. | Réessayez une fois, puis consultez le journal du serveur. |
 
@@ -258,7 +258,7 @@ n'utilisent aucune connexion réseau.
   l'application.
 - `search_similar` choisit les mots marquants d'un message, dans son objet, son corps, les noms de
   ses pièces jointes et leur texte, et renvoie les messages qui en partagent le plus. Quand le
-  modèle de recherche par le sens est installé et que le message est préparé, il fusionne ces
+  modèle de recherche IA est installé et que le message est préparé, il fusionne ces
   messages avec ceux dont le sujet est le plus proche. Il écarte le message lui-même, les autres
   messages de sa conversation et chaque copie qui porte le même Message-ID.
 - `search_all_mailboxes` lance une requête sur chaque boîte mail partagée et prête, et fusionne
@@ -285,14 +285,14 @@ n'utilisent aucune connexion réseau.
 
 `search_messages` et `search_all_mailboxes` acceptent `mode`, qui choisit la façon de comparer la
 requête aux messages. Les modes autres que `keyword` demandent le
-[modèle de recherche par le sens](/docs/search/meaning-search), que vous installez dans
+[modèle de recherche IA](/docs/search/ai-search), que vous installez dans
 l'application.
 
 | Mode | Ce que renvoie l'outil |
 |---|---|
 | `keyword` | L'outil renvoie les messages qui contiennent les mots de la requête. C'est le mode par défaut, et il correspond à la barre de recherche de l'application. |
 | `semantic` | L'outil renvoie les messages dont le sujet est le plus proche des mots libres de la requête. Le tri `relevance` les classe par proximité, et les tris par date les classent par date. |
-| `hybrid` | L'outil fusionne les résultats par mots-clés et les résultats par le sens selon la fusion des rangs réciproques, comme le bouton **Sens** de l'application. Les correspondances exactes restent en haut de la liste. |
+| `hybrid` | L'outil fusionne les résultats par mots-clés et les résultats par le sens selon la fusion des rangs réciproques, comme le bouton **Recherche IA** de l'application. Les correspondances exactes restent en haut de la liste. |
 
 Les opérateurs comme `from:`, `label:` et `after:`, ainsi que les mots précédés d'un signe moins,
 filtrent les résultats dans tous les modes. Un élément trouvé uniquement par le sens porte

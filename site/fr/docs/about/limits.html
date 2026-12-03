@@ -188,7 +188,7 @@
     },
     {
       "@type": "Question",
-      "name": "Quelle place et quelle mémoire demande la recherche par le sens ?",
+      "name": "Quelle place et quelle mémoire demande la recherche IA ?",
       "acceptedAnswer": {
         "@type": "Answer",
         "text": "Le modèle facultatif occupe 149 Mo sur le disque et environ 200 Mo de mémoire quand il est chargé. Les données préparées occupent environ 28 Mo pour 100 000 messages, et l'application décharge le modèle après 5 minutes d'inactivité."
@@ -267,7 +267,7 @@
         <li><a href="../../../fr/docs/search/save-a-search-as-a-folder.html">Enregistrer une recherche dans un dossier</a></li>
         <li><a href="../../../fr/docs/search/attachments-content.html">Chercher dans les pièces jointes</a></li>
         <li><a href="../../../fr/docs/search/statistics-and-filters.html">Statistiques et filtres</a></li>
-        <li><a href="../../../fr/docs/search/meaning-search.html">Recherche par le sens</a></li>
+        <li><a href="../../../fr/docs/search/ai-search.html">Recherche IA</a></li>
       </ul>
     </div>
     <div class="doc-nav-section">
@@ -337,7 +337,7 @@
       <h1>Limites et problèmes connus</h1>
       <nav class="doc-toc" aria-labelledby="toc-title">
         <p class="doc-toc-title" id="toc-title">Sur cette page</p>
-        <ol><li><a href="#que-fait-mbox-viewer-et-qu-est-ce-qui-sort-de-son-perimetre">Que fait Mbox Viewer, et qu'est-ce qui sort de son périmètre ?</a></li><li><a href="#quelles-limites-s-appliquent-aux-fichiers-et-aux-messages">Quelles limites s'appliquent aux fichiers et aux messages ?</a></li><li><a href="#quelles-limites-s-appliquent-a-la-recherche-aux-tags-et-aux-dossiers">Quelles limites s'appliquent à la recherche, aux tags et aux dossiers ?</a></li><li><a href="#quelles-limites-s-appliquent-a-la-recherche-par-le-sens">Quelles limites s'appliquent à la recherche par le sens ?</a></li><li><a href="#quelles-limites-s-appliquent-aux-agents-ia">Quelles limites s'appliquent aux agents IA ?</a></li><li><a href="#quels-sont-les-problemes-connus">Quels sont les problèmes connus ?</a></li><li><a href="#ou-suivre-les-evolutions">Où suivre les évolutions ?</a></li><li><a href="#faq">Questions fréquentes</a></li><li><a href="#related">Pages liées</a></li></ol>
+        <ol><li><a href="#que-fait-mbox-viewer-et-qu-est-ce-qui-sort-de-son-perimetre">Que fait Mbox Viewer, et qu'est-ce qui sort de son périmètre ?</a></li><li><a href="#quelles-limites-s-appliquent-aux-fichiers-et-aux-messages">Quelles limites s'appliquent aux fichiers et aux messages ?</a></li><li><a href="#quelles-limites-s-appliquent-a-la-recherche-aux-tags-et-aux-dossiers">Quelles limites s'appliquent à la recherche, aux tags et aux dossiers ?</a></li><li><a href="#quelles-limites-s-appliquent-a-la-recherche-ia">Quelles limites s'appliquent à la recherche IA ?</a></li><li><a href="#quelles-limites-s-appliquent-aux-agents-ia">Quelles limites s'appliquent aux agents IA ?</a></li><li><a href="#quels-sont-les-problemes-connus">Quels sont les problèmes connus ?</a></li><li><a href="#ou-suivre-les-evolutions">Où suivre les évolutions ?</a></li><li><a href="#faq">Questions fréquentes</a></li><li><a href="#related">Pages liées</a></li></ol>
       </nav>
       <div class="doc-content">
 <p>Mbox Viewer 0.8.0 ouvre des fichiers mbox de toute taille, mais il borne les messages pris un par
@@ -534,8 +534,8 @@ recherche par préfixe comme <code>factur*</code> se limite aux correspondances 
 résultats eux-mêmes sont complets. La page
 <a href="../../../fr/docs/troubleshooting/search-finds-nothing.html">La recherche ne trouve rien</a> explique l&#39;effet de ces
 règles sur une requête.</p>
-<h2 id="quelles-limites-s-appliquent-a-la-recherche-par-le-sens">Quelles limites s&#39;appliquent à la recherche par le sens ?</h2>
-<p>La <a href="../../../fr/docs/search/meaning-search.html">recherche par le sens</a> demande un modèle facultatif que vous
+<h2 id="quelles-limites-s-appliquent-a-la-recherche-ia">Quelles limites s&#39;appliquent à la recherche IA ?</h2>
+<p>La <a href="../../../fr/docs/search/ai-search.html">recherche IA</a> demande un modèle facultatif que vous
 téléchargez une seule fois. Ces limites ne s&#39;appliquent que s&#39;il est installé.</p>
 <div class="table-scroll doc-table" tabindex="0" role="region" aria-label="Élément, Limite">
 <table>
@@ -555,7 +555,7 @@ téléchargez une seule fois. Ces limites ne s&#39;appliquent que s&#39;il est i
 </tr>
 <tr>
 <td>Mémoire quand le modèle est chargé</td>
-<td>Environ 200 Mo. L&#39;application décharge le modèle après 5 minutes sans recherche par le sens ni préparation.</td>
+<td>Environ 200 Mo. L&#39;application décharge le modèle après 5 minutes sans recherche IA ni préparation.</td>
 </tr>
 <tr>
 <td>Données préparées</td>
@@ -581,7 +581,7 @@ téléchargez une seule fois. Ces limites ne s&#39;appliquent que s&#39;il est i
 </div>
 <p>Le modèle ignore l&#39;ordre des mots et la négation. Il peut aussi manquer une reformulation qui ne
 partage aucune notion avec la requête. Les correspondances par mots-clés restent toujours dans les
-résultats du bouton <strong>Sens</strong>.</p>
+résultats du bouton <strong>Recherche IA</strong>.</p>
 <h2 id="quelles-limites-s-appliquent-aux-agents-ia">Quelles limites s&#39;appliquent aux agents IA ?</h2>
 <p>Le serveur MCP borne ses réponses pour garder petit le contexte de l&#39;agent.</p>
 <div class="table-scroll doc-table" tabindex="0" role="region" aria-label="Outil, Limite">
@@ -702,11 +702,11 @@ plage de chaque paramètre.</p>
 <td>Cliquez sur le bouton d&#39;actualisation du dossier dans la barre latérale.</td>
 </tr>
 <tr>
-<td>La recherche par le sens confond « le paiement est arrivé » et « le paiement n&#39;est jamais arrivé ».</td>
-<td>Cherchez un mot-clé que contient le message, ou désactivez <strong>Sens</strong>.</td>
+<td>La recherche IA confond « le paiement est arrivé » et « le paiement n&#39;est jamais arrivé ».</td>
+<td>Cherchez un mot-clé que contient le message, ou désactivez <strong>Recherche IA</strong>.</td>
 </tr>
 <tr>
-<td>Le téléchargement du modèle de recherche par le sens échoue derrière un proxy ou un pare-feu qui bloque <code>huggingface.co</code> ou <code>*.hf.co</code>.</td>
+<td>Le téléchargement du modèle de recherche IA échoue derrière un proxy ou un pare-feu qui bloque <code>huggingface.co</code> ou <code>*.hf.co</code>.</td>
 <td>Autorisez ces hôtes pour l&#39;ordinateur, puis cliquez de nouveau sur <strong>Installer</strong>. Le téléchargement reprend là où il s&#39;était arrêté.</td>
 </tr>
 <tr>
@@ -769,7 +769,7 @@ une limite bloque votre travail, décrivez votre cas dans une discussion. La pag
         <div class="faq-answer"><p>La recherche lit le texte des pièces jointes PDF, Word, PowerPoint, Excel, OpenDocument, texte brut, CSV, Markdown, HTML, RTF et <code>.eml</code> de 20 Mio au plus. Elle indexe les 2 premiers Mio de texte de chacune et ne lit aucun texte dans les images.</p></div>
       </details>
       <details>
-        <summary>Quelle place et quelle mémoire demande la recherche par le sens ?</summary>
+        <summary>Quelle place et quelle mémoire demande la recherche IA ?</summary>
         <div class="faq-answer"><p>Le modèle facultatif occupe 149 Mo sur le disque et environ 200 Mo de mémoire quand il est chargé. Les données préparées occupent environ 28 Mo pour 100 000 messages, et l&#39;application décharge le modèle après 5 minutes d&#39;inactivité.</p></div>
       </details>
       <details>
@@ -787,7 +787,7 @@ une limite bloque votre travail, décrivez votre cas dans une discussion. La pag
         <li><a href="../../../fr/docs/troubleshooting/search-finds-nothing.html">La recherche ne trouve rien</a><span>Comprenez pourquoi une recherche dans Mbox Viewer ne renvoie rien ou trop peu, et corrigez la requête, les dates, les formes des mots ou la boîte mail choisie.</span></li>
         <li><a href="../../../fr/docs/troubleshooting/mcp.html">Problèmes avec le serveur MCP</a><span>Réparez un agent IA qui n'atteint pas Mbox Viewer. Chaque code d'erreur du serveur MCP est listé avec sa cause, sa correction et le journal à lire.</span></li>
         <li><a href="../../../fr/docs/sort-and-classify/virtual-folders.html">Dossiers virtuels</a><span>Rangez les résultats d'une recherche dans un dossier virtuel de Mbox Viewer et ajoutez ou retirez des messages. Un dossier reçoit jusqu'à 500 000 résultats.</span></li>
-        <li><a href="../../../fr/docs/search/meaning-search.html">Recherche par le sens</a><span>Un modèle facultatif de 149 Mo permet à Mbox Viewer de retrouver les messages sur un sujet sans les mots exacts, en français et en anglais.</span></li>
+        <li><a href="../../../fr/docs/search/ai-search.html">Recherche IA</a><span>La recherche IA retrouve les messages sur un sujet sans les mots exacts, en français et en anglais, avec un modèle local facultatif de 149 Mo.</span></li>
       </ul>
     </section>
     <footer class="doc-meta">

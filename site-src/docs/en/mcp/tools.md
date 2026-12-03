@@ -8,7 +8,7 @@ related:
   - mcp/overview
   - mcp/permissions
   - mcp/audit-log
-  - search/meaning-search
+  - search/ai-search
 faq:
   - q: Which tool should an agent call first?
     a: >-
@@ -68,7 +68,7 @@ faq:
       HTML attachment when the agent calls it. It never returns the bytes of the file.
   - q: Can the agent search by meaning instead of keywords?
     a: >-
-      Yes, when you installed the meaning search model in the app. The agent passes `mode` set to
+      Yes, when you installed the AI search model in the app. The agent passes `mode` set to
       `hybrid` or `semantic` to `search_messages` or `search_all_mailboxes`. Without the model, these
       modes answer `model_not_installed`, and the server never downloads the model itself.
   - q: Which prompts does the server offer?
@@ -97,7 +97,7 @@ several resources, described at the end of this page.
 | `suggest_senders` | Suggests up to 10 sender addresses that start with a prefix and puts the most frequent first. | Read |
 | `get_attachment_text` | Gives the text extracted from one attachment of a message. | Read |
 | `get_statistics` | Counts the messages of a query by sender, domain, month, label or weekday. | Read |
-| `search_similar` | Finds the messages closest to one message, from the words of its subject, body, attachment names and attachment text. With the meaning search model installed, it also uses the topic of the message. | Read |
+| `search_similar` | Finds the messages closest to one message, from the words of its subject, body, attachment names and attachment text. With the AI search model installed, it also uses the topic of the message. | Read |
 | `search_all_mailboxes` | Searches every shared mailbox with one query and merges the results. | Read |
 | `create_tag` | Creates a tag, or returns the existing one with `created: false`. | Write |
 | `set_message_tags` | Adds tags to messages or removes them. | Write |
@@ -217,7 +217,7 @@ An error answer starts with a stable code, followed by one sentence and the next
 | `export_dir_not_set` | No usable export directory is set. | Choose an **Export directory for attachments**. |
 | `not_found` | The message, attachment, tag or folder does not exist. | Check the id or create the tag or folder first. |
 | `invalid_argument` | A parameter is missing, has the wrong type or is out of range. | The message names the parameter and the allowed range. |
-| `model_not_installed` | A search asked for `mode` `semantic` or `hybrid`, and the meaning search model is not installed. | Install the model in **Settings › Local model**, or search with `mode` `keyword`. |
+| `model_not_installed` | A search asked for `mode` `semantic` or `hybrid`, and the AI search model is not installed. | Install the model in **Settings › Local model**, or search with `mode` `keyword`. |
 | `model_unreadable` | A search asked for `mode` `semantic` or `hybrid`, and the files of the installed model fail their checks. | Click **Download again** in **Settings › Local model**, or search with `mode` `keyword`. |
 | `internal` | The server could not complete the call. | Retry once, then check the server log. |
 
@@ -241,7 +241,7 @@ connection.
   [Statistics and filters](/docs/search/statistics-and-filters) shows the same counts in the app.
 - `search_similar` picks the distinctive words of one message, from its subject, its body, the
   names of its attachments and their text, and returns the messages that share the most of them.
-  When the meaning search model is installed and the message is prepared, it merges these
+  When the AI search model is installed and the message is prepared, it merges these
   messages with the messages whose topic is closest. It leaves out the message itself, the other
   messages of its conversation and every copy with the same Message-ID.
 - `search_all_mailboxes` runs one query over every shared mailbox that is ready and merges the
@@ -266,14 +266,14 @@ connection.
 ## How does the mode parameter work?
 
 `search_messages` and `search_all_mailboxes` accept `mode`, which chooses how the query is
-matched. The modes other than `keyword` need the [meaning search model](/docs/search/meaning-search),
+matched. The modes other than `keyword` need the [AI search model](/docs/search/ai-search),
 which you install in the app.
 
 | Mode | What the tool returns |
 |---|---|
 | `keyword` | The tool returns the messages that contain the words of the query. This is the default, and it matches the search bar of the app. |
 | `semantic` | The tool returns the messages whose topic is closest to the plain words of the query. `sort` `relevance` orders them by closeness, and the date sorts order them by date. |
-| `hybrid` | The tool merges the keyword results and the semantic results by reciprocal rank fusion, like the **Meaning** button of the app. Exact keyword matches stay near the top. |
+| `hybrid` | The tool merges the keyword results and the semantic results by reciprocal rank fusion, like the **AI search** button of the app. Exact keyword matches stay near the top. |
 
 Operators such as `from:`, `label:` and `after:`, and words with a minus sign, filter the results
 in every mode. An item found only by meaning carries `semantic_match: true` and has no snippet.

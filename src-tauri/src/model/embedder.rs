@@ -75,7 +75,7 @@ impl SemanticModel {
         let probe =
             std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| tokenizer.encode(PROBE)));
         if probe.is_err() {
-            log::error!("the tokenizer of the meaning search model panicked on its probe text");
+            log::error!("the tokenizer of the AI search model panicked on its probe text");
             return Err(unreadable());
         }
         Ok(SemanticModel {

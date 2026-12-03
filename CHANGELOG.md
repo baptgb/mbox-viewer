@@ -7,7 +7,7 @@ merged only after the owner has tested it. Design: `docs/superpowers/specs/2026-
 
 ### New
 
-- **Meaning search with an optional local model**: Mbox Viewer can install, once and only when
+- **AI search with an optional local model**: Mbox Viewer can install, once and only when
   you ask, a small multilingual embedding model (potion-multilingual-128M by The Minish Lab, MIT
   licence, vocabulary from BAAI/bge-m3). With it, search finds messages about a topic even when
   they do not contain the words of the query, in French and in English, and the similar messages
@@ -24,6 +24,16 @@ merged only after the owner has tested it. Design: `docs/superpowers/specs/2026-
   `install_model`, `cancel_model_install`, `reinstall_model`, `uninstall_model`,
   `set_model_prompt` and `cancel_embedding`, and `Settings.model` keeps the state of the model and
   of the startup dialog. New events: `model-status` and `embedding-progress`.
+- **Examples in the dialog**: the installation dialog shows three examples of queries with the
+  subjects of messages they find without the typed words, sometimes in the other language, under
+  a small illustration. A sentence below them says that exact words still come first, so an order
+  number or an address is found as before. The examples stay visible during the download.
+- **The other AI option in the dialog**: a paragraph after the privacy note explains that the MCP
+  server lets an external AI agent (Claude Desktop, Claude Code or another MCP client) read your
+  mail, and that what this agent reads is sent to its model provider, unlike AI search. Its
+  **Settings** button closes the dialog and opens the Settings on the MCP section
+  (`setSettingsOpen(true, "mcp")`, new store field `settingsSection`). The AI search page gains a
+  section, "Two ways to use AI".
 - **What is downloaded**: two files pinned by commit hash, size and SHA-256 in the app,
   `model.safetensors` (130,091,948 bytes, the int8 copy `soubruno/potion-multilingual-128M-int8`)
   and `tokenizer.json` (18,616,131 bytes, from `minishlab/potion-multilingual-128M`), over HTTPS
@@ -41,12 +51,12 @@ merged only after the owner has tested it. Design: `docs/superpowers/specs/2026-
   against its new text, so a message removed from the middle of a mailbox never lends its vector
   to its neighbour. A document that cannot be read is counted once and does not restart the work
   at every launch. `MailboxInfo.semantic` reports the progress.
-- **Meaning toggle**: a **Meaning** button in the search bar, shown only when the model is
-  installed, searches in hybrid mode. Keyword matches and messages found by meaning are merged by
-  reciprocal rank fusion, so exact keyword matches stay near the top, every keyword match stays in
-  the results, and the results found only by meaning carry a **By meaning** badge. Turning the
-  button off brings back the sort that was in use before. Operators such as `from:`, `label:`, `after:` and `-word`
-  keep filtering. The `search` command gains an optional `mode` (`keyword` by default, `semantic`
+- **AI search toggle**: once the model is installed, the **AI search** button of the search bar
+  searches in hybrid mode. Without the model, the button opens the installation dialog. Keyword
+  matches and messages found by meaning are merged by reciprocal rank fusion, so exact keyword
+  matches stay near the top, every keyword match stays in the results, and the results found only
+  by meaning carry a **By meaning** badge. Turning the button off brings back the sort that was in
+  use before. Operators such as `from:`, `label:`, `after:` and `-word` keep filtering. The `search` command gains an optional `mode` (`keyword` by default, `semantic`
   or `hybrid`), and `MessageSummary` gains `semantic_match`.
 - **Similar messages**: when a message has a vector, the reading pane, `search_similar` and
   `--similar` merge the word-based neighbours with the closest vectors.
@@ -58,7 +68,7 @@ merged only after the owner has tested it. Design: `docs/superpowers/specs/2026-
 - **New codes**: errors `model_not_installed`, `model_install_running`, `model_download_failed`,
   `model_checksum_mismatch`, `model_not_enough_disk_space` and `model_unreadable`, and search
   warnings `semantic_index_incomplete` and `semantic_query_empty`.
-- **Documentation**: a new page, Meaning search, in English and French. The privacy, settings,
+- **Documentation**: a new page, AI search, in English and French. The privacy, settings,
   MCP tools, command line and limits pages describe the model and its download.
 
 ### Good to know

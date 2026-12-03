@@ -25,13 +25,22 @@ const COPY_BUTTONS: ReadonlyArray<{ kind: SnippetKind; label: MessageKey; hint: 
  */
 const EXPORT_BLOCKED: ReadonlySet<McpExecutableWarning> = new Set(["translocated", "removable_volume"]);
 
-export function McpSection() {
+/** `initial`: the panel opens on this section, scrolled into view, its Enable checkbox focused. */
+export function McpSection({ initial = false }: { initial?: boolean }) {
   const mcp = useStore((s) => s.settings.mcp);
   const mailboxes = useStore((s) => s.mailboxes);
   const updateMcp = useStore((s) => s.updateMcp);
   const pushToast = useStore((s) => s.pushToast);
   const reportError = useStore((s) => s.reportError);
   const ids = useId();
+  const ref = useRef<HTMLFieldSetElement>(null);
+  const initialRef = useRef(initial);
+
+  // runs before the focus of the Modal (a parent), which then focuses the data-autofocus checkbox
+  // without scrolling further: the section starts at the top of the panel (once, on mount)
+  useEffect(() => {
+    if (initialRef.current) ref.current?.scrollIntoView?.({ block: "start" });
+  }, []);
 
   const [snippets, setSnippets] = useState<McpConfigSnippets | null>(null);
   const [exportError, setExportError] = useState<string | null>(null);
@@ -136,7 +145,7 @@ export function McpSection() {
   const temporary = snippets !== null && !snippets.executable_warning && isTemporaryLocation(snippets.executable);
 
   return (
-    <fieldset className="settings-group mcp" data-testid="mcp-section">
+    <fieldset ref={ref} className="settings-group mcp" data-testid="mcp-section">
       <legend className="settings-legend">{t("settings.mcp")}</legend>
       <p className="dlg-hint">{t("settings.mcp.intro")}</p>
 
@@ -147,6 +156,7 @@ export function McpSection() {
             checked={mcp.enabled}
             onChange={(e) => void save({ enabled: e.currentTarget.checked })}
             aria-describedby={`${ids}-enable`}
+            data-autofocus={initial ? "" : undefined}
           />
           <span>{t("settings.mcp.enable")}</span>
         </label>

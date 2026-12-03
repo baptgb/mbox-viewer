@@ -2903,7 +2903,7 @@ mod tests {
             assert_eq!(err.code, Code::ModelNotInstalled, "{tool}");
             assert!(
                 err.text()
-                    .starts_with("model_not_installed: The meaning search model is not installed."),
+                    .starts_with("model_not_installed: The AI search model is not installed."),
                 "{}",
                 err.text()
             );

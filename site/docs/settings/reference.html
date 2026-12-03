@@ -167,12 +167,12 @@
       "name": "Does Mbox Viewer sync settings between computers?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "No. Mbox Viewer has no account. Apart from the images you choose to show, the only connection it opens on its own is the download of the meaning search model when you start it. To reuse your settings on another computer, copy settings.json while the app is closed on both."
+        "text": "No. Mbox Viewer has no account. Apart from the images you choose to show, the only connection it opens on its own is the download of the AI search model when you start it. To reuse your settings on another computer, copy settings.json while the app is closed on both."
       }
     },
     {
       "@type": "Question",
-      "name": "How do I stop the app from offering the meaning search model?",
+      "name": "How do I stop the app from offering the AI search model?",
       "acceptedAnswer": {
         "@type": "Answer",
         "text": "Untick Suggest the installation at startup in the Local model section, or click Never in the startup dialog. Both set model.prompt to \"never\" in settings.json. Removing the model does the same."
@@ -251,7 +251,7 @@
         <li><a href="../../docs/search/save-a-search-as-a-folder.html">Save a search as a folder</a></li>
         <li><a href="../../docs/search/attachments-content.html">Search inside attachments</a></li>
         <li><a href="../../docs/search/statistics-and-filters.html">Statistics and filters</a></li>
-        <li><a href="../../docs/search/meaning-search.html">Meaning search</a></li>
+        <li><a href="../../docs/search/ai-search.html">AI search</a></li>
       </ul>
     </div>
     <div class="doc-nav-section">
@@ -327,7 +327,7 @@
 <p>This page lists every option of the Mbox Viewer <strong>Settings</strong> dialog with its exact label, its
 default value and its effect. The dialog has four sections, called <strong>Language</strong>, <strong>Reading</strong>,
 <strong>Local model</strong> and <strong>MCP server (AI agents)</strong>. The app saves each change as soon as you make
-it. The language, the startup suggestion of the meaning search model and the MCP server options go
+it. The language, the startup suggestion of the AI search model and the MCP server options go
 into a file named <code>settings.json</code>. The reading options stay in the local storage of the app window.</p>
 <h2 id="how-do-i-open-settings">How do I open Settings?</h2>
 <p>Click the gear button in the top bar. On macOS you can also choose <strong>Mbox Viewer › Preferences…</strong>
@@ -388,7 +388,7 @@ explains what the setting translates and what it leaves alone.</p>
 <strong>Always show images</strong> button in the reading pane ticks the second one.</p>
 <h2 id="local-model-options">Local model options</h2>
 <p>The <strong>Local model</strong> section installs and removes the optional model that enables
-<a href="../../docs/search/meaning-search.html">meaning search</a>. The download is 149 MB, and the app never starts it
+<a href="../../docs/search/ai-search.html">AI search</a>. The download is 149 MB, and the app never starts it
 on its own.</p>
 <div class="table-scroll doc-table" tabindex="0" role="region" aria-label="Item, Default, Effect">
 <table>
@@ -417,7 +417,7 @@ on its own.</p>
 <tr>
 <td><strong>Remove the model…</strong></td>
 <td>Not applicable</td>
-<td>It deletes the model and the prepared data of every mailbox after a confirmation. Meaning search stops until you install the model again, and the startup dialog no longer offers the model.</td>
+<td>It deletes the model and the prepared data of every mailbox after a confirmation. AI search stops until you install the model again, and the startup dialog no longer offers the model.</td>
 </tr>
 <tr>
 <td>Preparation line</td>
@@ -427,7 +427,7 @@ on its own.</p>
 <tr>
 <td><strong>Suggest the installation at startup</strong></td>
 <td>Ticked</td>
-<td>It shows the dialog that offers the model once per start while the model is not installed, as soon as a mailbox is open. <strong>Not now</strong> in that dialog hides it for 7 days. The <strong>Meaning</strong> button of the search bar opens the same dialog at any time.</td>
+<td>It shows the dialog that offers the model once per start while the model is not installed, as soon as a mailbox is open. <strong>Not now</strong> in that dialog hides it for 7 days. The <strong>AI search</strong> button of the search bar opens the same dialog at any time.</td>
 </tr>
 </tbody></table>
 </div>
@@ -546,7 +546,7 @@ quarantined download. Move Mbox Viewer to the Applications folder and open it fr
 </tr>
 </thead>
 <tbody><tr>
-<td><code>settings.json</code> (language, meaning search suggestion and MCP server)</td>
+<td><code>settings.json</code> (language, AI search suggestion and MCP server)</td>
 <td><code>~/Library/Application Support/com.mboxviewer.viewer/</code></td>
 <td><code>%LOCALAPPDATA%\com.mboxviewer.viewer\</code></td>
 </tr>
@@ -561,7 +561,7 @@ quarantined download. Move Mbox Viewer to the Applications folder and open it fr
 <td>same folder, <code>annotations\</code></td>
 </tr>
 <tr>
-<td>Meaning search model, when installed</td>
+<td>AI search model, when installed</td>
 <td>same folder, <code>models/</code></td>
 <td>same folder, <code>models\</code></td>
 </tr>
@@ -581,7 +581,7 @@ quarantined download. Move Mbox Viewer to the Applications folder and open it fr
 because the file holds the access token. Every write goes through a temporary file, so a crash
 never leaves a half-written file.</p>
 <h2 id="what-does-settings-json-contain">What does settings.json contain?</h2>
-<p>The file holds the language, the startup suggestion of the meaning search model and the MCP server
+<p>The file holds the language, the startup suggestion of the AI search model and the MCP server
 policy. A missing file means default settings. A
 corrupt file also means default settings, and the app writes a warning in its log.</p>
 <div class="table-scroll doc-table" tabindex="0" role="region" aria-label="Field, Values, Default">
@@ -713,8 +713,8 @@ window.</p>
 <td>The welcome screen lists the last 8 mbox files you opened under <strong>Recently opened</strong>.</td>
 </tr>
 <tr>
-<td><strong>Meaning</strong> button</td>
-<td>The app keeps the state of the <strong>Meaning</strong> button of the search bar. It is off by default.</td>
+<td><strong>AI search</strong> button</td>
+<td>The app keeps the state of the <strong>AI search</strong> button of the search bar. It is off by default.</td>
 </tr>
 </tbody></table>
 </div>
@@ -723,7 +723,7 @@ window.</p>
 <li>Quit Mbox Viewer.</li>
 <li>Delete <code>settings.json</code> from the app data folder listed above.</li>
 <li>Open Mbox Viewer again. The language goes back to <strong>System default</strong> and the MCP server is off.
-The meaning search model stays installed.</li>
+The AI search model stays installed.</li>
 </ol>
 <p>Deleting the file also deletes the MCP access token. When you turn the server on again, the app
 creates a new token, and each client you connected needs it. Your mailboxes, indexes, tags and
@@ -766,10 +766,10 @@ virtual folders stay where they are.</p>
       </details>
       <details>
         <summary>Does Mbox Viewer sync settings between computers?</summary>
-        <div class="faq-answer"><p>No. Mbox Viewer has no account. Apart from the images you choose to show, the only connection it opens on its own is the download of the meaning search model when you start it. To reuse your settings on another computer, copy <code>settings.json</code> while the app is closed on both.</p></div>
+        <div class="faq-answer"><p>No. Mbox Viewer has no account. Apart from the images you choose to show, the only connection it opens on its own is the download of the AI search model when you start it. To reuse your settings on another computer, copy <code>settings.json</code> while the app is closed on both.</p></div>
       </details>
       <details>
-        <summary>How do I stop the app from offering the meaning search model?</summary>
+        <summary>How do I stop the app from offering the AI search model?</summary>
         <div class="faq-answer"><p>Untick <strong>Suggest the installation at startup</strong> in the <strong>Local model</strong> section, or click <strong>Never</strong> in the startup dialog. Both set <code>model.prompt</code> to <code>&quot;never&quot;</code> in <code>settings.json</code>. Removing the model does the same.</p></div>
       </details>
       <details>
@@ -784,7 +784,7 @@ virtual folders stay where they are.</p>
         <li><a href="../../docs/settings/language.html">Language and preferences</a><span>Switch Mbox Viewer between English and French, show or hide the reading pane and decide whether remote images load in HTML emails.</span></li>
         <li><a href="../../docs/mcp/overview.html">What the MCP server does</a><span>Mbox Viewer includes a local MCP server that lets Claude Desktop, Claude Code, Cursor or another AI agent search the mailboxes you choose.</span></li>
         <li><a href="../../docs/mcp/claude-desktop.html">Set up Claude Desktop</a><span>Connect Claude Desktop to Mbox Viewer in three steps. Export the .mcpb extension from Settings, install it with a double-click and paste the token.</span></li>
-        <li><a href="../../docs/search/meaning-search.html">Meaning search</a><span>An optional 149 MB model lets Mbox Viewer find messages about a topic without the exact words, in French and English. Learn how to install and remove it.</span></li>
+        <li><a href="../../docs/search/ai-search.html">AI search</a><span>AI search uses an optional 149 MB local model to find messages about a topic without the exact words, in French and English. See examples and limits.</span></li>
       </ul>
     </section>
     <footer class="doc-meta">

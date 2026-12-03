@@ -103,7 +103,7 @@
       "name": "Mbox Viewer envoie-t-il mes e-mails quelque part ?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Non. Mbox Viewer n'établit aucune connexion réseau de lui-même, hormis le téléchargement du modèle de recherche par le sens quand vous le lancez. Il n'a ni compte, ni télémétrie, ni vérification des mises à jour, et il lit vos fichiers .mbox sur votre ordinateur uniquement."
+        "text": "Non. Mbox Viewer n'établit aucune connexion réseau de lui-même, hormis le téléchargement du modèle de recherche IA quand vous le lancez. Il n'a ni compte, ni télémétrie, ni vérification des mises à jour, et il lit vos fichiers .mbox sur votre ordinateur uniquement."
       }
     },
     {
@@ -164,7 +164,7 @@
     },
     {
       "@type": "Question",
-      "name": "Que révèle le téléchargement du modèle de recherche par le sens ?",
+      "name": "Que révèle le téléchargement du modèle de recherche IA ?",
       "acceptedAnswer": {
         "@type": "Answer",
         "text": "Il révèle à Hugging Face l'adresse IP de votre ordinateur et le nom des deux fichiers du modèle. La requête ne porte ni cookie ni compte, et rien de votre courrier n'est envoyé."
@@ -243,7 +243,7 @@
         <li><a href="../../../fr/docs/search/save-a-search-as-a-folder.html">Enregistrer une recherche dans un dossier</a></li>
         <li><a href="../../../fr/docs/search/attachments-content.html">Chercher dans les pièces jointes</a></li>
         <li><a href="../../../fr/docs/search/statistics-and-filters.html">Statistiques et filtres</a></li>
-        <li><a href="../../../fr/docs/search/meaning-search.html">Recherche par le sens</a></li>
+        <li><a href="../../../fr/docs/search/ai-search.html">Recherche IA</a></li>
       </ul>
     </div>
     <div class="doc-nav-section">
@@ -318,7 +318,7 @@
       <div class="doc-content">
 <p>Mbox Viewer garde votre courrier sur votre ordinateur. L&#39;application n&#39;a ni compte, ni télémétrie,
 ni vérification des mises à jour. Elle n&#39;établit aucune connexion réseau d&#39;elle-même, hormis le
-téléchargement du modèle de recherche par le sens quand vous le lancez. Elle lit
+téléchargement du modèle de recherche IA quand vous le lancez. Elle lit
 les fichiers <code>.mbox</code> en lecture seule et écrit son index, ses réglages, les tags et les dossiers
 virtuels dans un dossier de données de votre compte utilisateur. Les images distantes sont
 bloquées et les scripts contenus dans les e-mails ne s&#39;exécutent jamais. Un agent IA ne peut lire
@@ -349,12 +349,12 @@ votre courrier qu&#39;après que vous avez activé le serveur MCP et coché une 
 <td><code>settings.json</code> dans le même dossier</td>
 </tr>
 <tr>
-<td>Modèle de recherche par le sens, s&#39;il est installé</td>
+<td>Modèle de recherche IA, s&#39;il est installé</td>
 <td><code>models/</code> dans le même dossier</td>
 <td><code>models\</code> dans le même dossier</td>
 </tr>
 <tr>
-<td>Données préparées pour la recherche par le sens</td>
+<td>Données préparées pour la recherche IA</td>
 <td><code>vectors.bin</code> dans le dossier d&#39;index de chaque boîte</td>
 <td><code>vectors.bin</code> dans le dossier d&#39;index de chaque boîte</td>
 </tr>
@@ -380,8 +380,8 @@ modifiable que par votre compte. La page
 <p>L&#39;application ne se connecte jamais d&#39;elle-même. Quatre actions peuvent atteindre le réseau, et
 c&#39;est vous qui lancez chacune d&#39;elles :</p>
 <ul>
-<li><strong>Installer</strong> télécharge le <a href="../../../fr/docs/search/meaning-search.html">modèle de recherche par le sens</a>. Ce
-bouton figure dans la fenêtre qui propose le modèle, que le bouton <strong>Sens</strong> de la barre de
+<li><strong>Installer</strong> télécharge le <a href="../../../fr/docs/search/ai-search.html">modèle de recherche IA</a>. Ce
+bouton figure dans la fenêtre qui propose le modèle, que le bouton <strong>Recherche IA</strong> de la barre de
 recherche ouvre aussi, et dans la section <strong>Modèle local</strong> des Paramètres. C&#39;est la seule connexion que l&#39;application ouvre elle-même.</li>
 <li><strong>Afficher les images</strong> charge les images distantes du message affiché. Le réglage <strong>Toujours
 afficher les images distantes</strong> les charge pour tous les messages.</li>
@@ -470,7 +470,7 @@ page <a href="../../../fr/docs/troubleshooting/report-a-problem.html">Signaler u
 <code>annotations/removed/</code>.</li>
 <li>Quittez Mbox Viewer.</li>
 <li>Supprimez le dossier de données et le dossier des journaux listés plus haut. Le dossier de
-données contient aussi le modèle de recherche par le sens, que le bouton <strong>Supprimer le
+données contient aussi le modèle de recherche IA, que le bouton <strong>Supprimer le
 modèle…</strong> des Paramètres efface à lui seul.</li>
 <li>Supprimez l&#39;application elle-même, ou désinstallez-la sur Windows depuis
 <strong>Paramètres › Applications</strong>.</li>
@@ -483,7 +483,7 @@ plus besoin.</p>
       <div class="faq">
       <details open>
         <summary>Mbox Viewer envoie-t-il mes e-mails quelque part ?</summary>
-        <div class="faq-answer"><p>Non. Mbox Viewer n&#39;établit aucune connexion réseau de lui-même, hormis le téléchargement du modèle de recherche par le sens quand vous le lancez. Il n&#39;a ni compte, ni télémétrie, ni vérification des mises à jour, et il lit vos fichiers <code>.mbox</code> sur votre ordinateur uniquement.</p></div>
+        <div class="faq-answer"><p>Non. Mbox Viewer n&#39;établit aucune connexion réseau de lui-même, hormis le téléchargement du modèle de recherche IA quand vous le lancez. Il n&#39;a ni compte, ni télémétrie, ni vérification des mises à jour, et il lit vos fichiers <code>.mbox</code> sur votre ordinateur uniquement.</p></div>
       </details>
       <details>
         <summary>Mbox Viewer modifie-t-il mon fichier mbox ?</summary>
@@ -514,7 +514,7 @@ plus besoin.</p>
         <div class="faq-answer"><p>Retirez la boîte mail de la barre latérale pour supprimer son index, puis supprimez le dossier de données et le dossier des journaux de l&#39;application. Votre fichier <code>.mbox</code> reste à sa place.</p></div>
       </details>
       <details>
-        <summary>Que révèle le téléchargement du modèle de recherche par le sens ?</summary>
+        <summary>Que révèle le téléchargement du modèle de recherche IA ?</summary>
         <div class="faq-answer"><p>Il révèle à Hugging Face l&#39;adresse IP de votre ordinateur et le nom des deux fichiers du modèle. La requête ne porte ni cookie ni compte, et rien de votre courrier n&#39;est envoyé.</p></div>
       </details>
       <details>
@@ -530,7 +530,7 @@ plus besoin.</p>
         <li><a href="../../../fr/docs/reading/attachments.html">Pièces jointes</a><span>Ouvrez ou enregistrez les pièces jointes dans Mbox Viewer, retrouvez un fichier par son nom et voyez quels types l'application refuse d'ouvrir.</span></li>
         <li><a href="../../../fr/docs/reading/reading-pane.html">Le volet de lecture</a><span>Le volet de lecture affiche le message choisi. Cette page explique comment le masquer, passer au suivant, bloquer les images distantes ou voir la source.</span></li>
         <li><a href="../../../fr/docs/getting-started/where-your-data-lives.html">Où sont stockées vos données</a><span>Mbox Viewer range ses index, ses imports et ses tags dans un dossier et ses journaux dans un autre. Cette page dit où ils sont sur macOS, Windows et Linux.</span></li>
-        <li><a href="../../../fr/docs/search/meaning-search.html">Recherche par le sens</a><span>Un modèle facultatif de 149 Mo permet à Mbox Viewer de retrouver les messages sur un sujet sans les mots exacts, en français et en anglais.</span></li>
+        <li><a href="../../../fr/docs/search/ai-search.html">Recherche IA</a><span>La recherche IA retrouve les messages sur un sujet sans les mots exacts, en français et en anglais, avec un modèle local facultatif de 149 Mo.</span></li>
       </ul>
     </section>
     <footer class="doc-meta">

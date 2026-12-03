@@ -151,7 +151,7 @@
       "name": "Can the command line search by meaning?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Yes, when the meaning search model is installed in the app. Add --mode hybrid or --mode semantic to --search or --search-all. Without the model, the command stops with model_not_installed and exit code 1, and it never downloads the model itself."
+        "text": "Yes, when the AI search model is installed in the app. Add --mode hybrid or --mode semantic to --search or --search-all. Without the model, the command stops with model_not_installed and exit code 1, and it never downloads the model itself."
       }
     },
     {
@@ -267,7 +267,7 @@
         <li><a href="../../docs/search/save-a-search-as-a-folder.html">Save a search as a folder</a></li>
         <li><a href="../../docs/search/attachments-content.html">Search inside attachments</a></li>
         <li><a href="../../docs/search/statistics-and-filters.html">Statistics and filters</a></li>
-        <li><a href="../../docs/search/meaning-search.html">Meaning search</a></li>
+        <li><a href="../../docs/search/ai-search.html">AI search</a></li>
       </ul>
     </div>
     <div class="doc-nav-section">
@@ -337,7 +337,7 @@
       <h1>Command line</h1>
       <nav class="doc-toc" aria-labelledby="toc-title">
         <p class="doc-toc-title" id="toc-title">On this page</p>
-        <ol><li><a href="#where-is-the-executable">Where is the executable?</a></li><li><a href="#how-do-i-run-it-from-cmd-exe-or-powershell">How do I run it from cmd.exe or PowerShell?</a></li><li><a href="#which-commands-are-there">Which commands are there?</a></li><li><a href="#which-options-are-there">Which options are there?</a></li><li><a href="#how-do-i-name-a-mailbox">How do I name a mailbox?</a></li><li><a href="#how-do-i-list-my-mailboxes">How do I list my mailboxes?</a></li><li><a href="#how-do-i-search-a-mailbox">How do I search a mailbox?</a></li><li><a href="#how-do-i-read-a-message-or-a-thread">How do I read a message or a thread?</a></li><li><a href="#how-do-i-list-labels-tags-and-folders">How do I list labels, tags and folders?</a></li><li><a href="#how-do-i-search-every-mailbox-at-once">How do I search every mailbox at once?</a></li><li><a href="#how-do-i-search-by-meaning">How do I search by meaning?</a></li><li><a href="#how-do-i-count-messages">How do I count messages?</a></li><li><a href="#how-do-i-find-similar-messages">How do I find similar messages?</a></li><li><a href="#how-do-i-read-the-text-of-an-attachment">How do I read the text of an attachment?</a></li><li><a href="#how-do-i-export-messages">How do I export messages?</a></li><li><a href="#which-exit-codes-does-it-return">Which exit codes does it return?</a></li><li><a href="#what-does-the-command-line-not-do">What does the command line not do?</a></li><li><a href="#faq">Frequently asked questions</a></li><li><a href="#related">Related pages</a></li></ol>
+        <ol><li><a href="#where-is-the-executable">Where is the executable?</a></li><li><a href="#how-do-i-run-it-from-cmd-exe-or-powershell">How do I run it from cmd.exe or PowerShell?</a></li><li><a href="#which-commands-are-there">Which commands are there?</a></li><li><a href="#which-options-are-there">Which options are there?</a></li><li><a href="#how-do-i-name-a-mailbox">How do I name a mailbox?</a></li><li><a href="#how-do-i-list-my-mailboxes">How do I list my mailboxes?</a></li><li><a href="#how-do-i-search-a-mailbox">How do I search a mailbox?</a></li><li><a href="#how-do-i-read-a-message-or-a-thread">How do I read a message or a thread?</a></li><li><a href="#how-do-i-list-labels-tags-and-folders">How do I list labels, tags and folders?</a></li><li><a href="#how-do-i-search-every-mailbox-at-once">How do I search every mailbox at once?</a></li><li><a href="#how-do-i-use-ai-search-from-the-command-line">How do I use AI search from the command line?</a></li><li><a href="#how-do-i-count-messages">How do I count messages?</a></li><li><a href="#how-do-i-find-similar-messages">How do I find similar messages?</a></li><li><a href="#how-do-i-read-the-text-of-an-attachment">How do I read the text of an attachment?</a></li><li><a href="#how-do-i-export-messages">How do I export messages?</a></li><li><a href="#which-exit-codes-does-it-return">Which exit codes does it return?</a></li><li><a href="#what-does-the-command-line-not-do">What does the command line not do?</a></li><li><a href="#faq">Frequently asked questions</a></li><li><a href="#related">Related pages</a></li></ol>
       </nav>
       <div class="doc-content">
 <p>Mbox Viewer has a command line that lists, searches and reads the mailboxes you indexed in the
@@ -528,7 +528,7 @@ so a typo never opens a window.</p>
 <td><code>--mode MODE</code></td>
 <td><code>keyword</code>, <code>semantic</code> or <code>hybrid</code></td>
 <td><code>--search</code>, <code>--search-all</code></td>
-<td>It chooses how the query is matched. The default is <code>keyword</code>. The other modes need the meaning search model.</td>
+<td>It chooses how the query is matched. The default is <code>keyword</code>. The other modes need the AI search model.</td>
 </tr>
 <tr>
 <td><code>--max-chars N</code></td>
@@ -773,12 +773,12 @@ puts the newest first. Each line shows the mailbox the message comes from. Pass 
 <code>--message</code> to read the message. With <code>--json</code>, the command prints the result of the
 <code>search_all_mailboxes</code> MCP tool, where each item carries its <code>mailbox</code> id. Unlike the MCP tool,
 the command line searches every mailbox of the sidebar, shared with agents or not.</p>
-<h2 id="how-do-i-search-by-meaning">How do I search by meaning?</h2>
+<h2 id="how-do-i-use-ai-search-from-the-command-line">How do I use AI search from the command line?</h2>
 <pre tabindex="0"><code class="language-sh">mbox-viewer --search &quot;All mail&quot; &#39;from:olivia contract renewal&#39; --mode hybrid
 mbox-viewer --search-all &#39;facture impayée&#39; --mode semantic --sort relevance
 </code></pre>
 <p><code>--mode</code> works with <code>--search</code> and <code>--search-all</code>, and it needs the
-<a href="../../docs/search/meaning-search.html">meaning search model</a> installed in the app. The command line never
+<a href="../../docs/search/ai-search.html">AI search model</a> installed in the app. The command line never
 downloads the model and never prepares a mailbox. It loads the installed model, computes the vector
 of the query and reads the data that the app prepared.</p>
 <div class="table-scroll doc-table" tabindex="0" role="region" aria-label="Mode, What the command prints">
@@ -799,7 +799,7 @@ of the query and reads the data that the app prepared.</p>
 </tr>
 <tr>
 <td><code>hybrid</code></td>
-<td>The command merges the keyword results and the semantic results, like the <strong>Meaning</strong> button of the app.</td>
+<td>The command merges the keyword results and the semantic results, like the <strong>AI search</strong> button of the app.</td>
 </tr>
 </tbody></table>
 </div>
@@ -807,7 +807,7 @@ of the query and reads the data that the app prepared.</p>
 mode. With <code>--json</code>, an item found only by meaning carries <code>semantic_match: true</code>. While a mailbox
 is still being prepared, the command writes the warning <code>semantic_index_incomplete</code> to standard
 error. Without the model, <code>semantic</code> and <code>hybrid</code> stop with this error and exit code 1:</p>
-<pre tabindex="0"><code class="language-text">mbox-viewer: model_not_installed: The meaning search model is not installed: install it in Settings
+<pre tabindex="0"><code class="language-text">mbox-viewer: model_not_installed: The AI search model is not installed: install it in Settings
 </code></pre>
 <h2 id="how-do-i-count-messages">How do I count messages?</h2>
 <pre tabindex="0"><code class="language-sh">mbox-viewer --stats &quot;All mail&quot; &#39;after:2024/01/01&#39; --group-by sender
@@ -824,7 +824,7 @@ With <code>--json</code>, the command prints the result of the <code>get_statist
 </code></pre>
 <p>The command prints the messages closest to message 1834217 and puts the closest first. It leaves
 out the message itself, the other messages of its conversation and every copy with the same
-Message-ID. When the meaning search model is installed and the message is prepared, the command
+Message-ID. When the AI search model is installed and the message is prepared, the command
 also takes the topic of the message into account. With <code>--json</code>, it prints the result of the
 <code>search_similar</code> MCP tool.
 <a href="../../docs/reading/similar-messages.html">Similar messages</a> explains how the app compares messages.</p>
@@ -875,7 +875,7 @@ lies inside a folder of messages opened as a mailbox.</li>
 <tr>
 <td>1</td>
 <td>The mailbox, the message, the folder or the attachment was not found, the mailbox cannot be read, or there is nothing to export.</td>
-<td>An unknown mailbox, a mailbox that is not <code>ready</code>, a <code>--mode</code> other than <code>keyword</code> without the meaning search model, an unknown message id, an unknown attachment index, an unknown or empty <code>--folder</code>, an unreadable tags file, an export query that matches nothing, or an export file that would replace or go into the mail of a mailbox</td>
+<td>An unknown mailbox, a mailbox that is not <code>ready</code>, a <code>--mode</code> other than <code>keyword</code> without the AI search model, an unknown message id, an unknown attachment index, an unknown or empty <code>--folder</code>, an unreadable tags file, an export query that matches nothing, or an export file that would replace or go into the mail of a mailbox</td>
 </tr>
 <tr>
 <td>2</td>
@@ -926,7 +926,7 @@ fi
 <td>1</td>
 </tr>
 <tr>
-<td><code>model_not_installed: The meaning search model is not installed: install it in Settings</code></td>
+<td><code>model_not_installed: The AI search model is not installed: install it in Settings</code></td>
 <td>1</td>
 </tr>
 <tr>
@@ -946,7 +946,7 @@ fi
 <h2 id="what-does-the-command-line-not-do">What does the command line not do?</h2>
 <ul>
 <li>It never indexes or reindexes a file. Open the mailbox in the app for that.</li>
-<li>It never downloads the meaning search model and never prepares a mailbox for meaning search.
+<li>It never downloads the AI search model and never prepares a mailbox for AI search.
 Install the model in the app.</li>
 <li>It never changes tags, virtual folders, settings or the mailbox list.</li>
 <li>It writes no file, except the one <code>--export</code> creates in the folder you name.</li>
@@ -986,7 +986,7 @@ mailboxes shared with agents, and it writes nothing to the MCP audit log. For an
       </details>
       <details>
         <summary>Can the command line search by meaning?</summary>
-        <div class="faq-answer"><p>Yes, when the meaning search model is installed in the app. Add <code>--mode hybrid</code> or <code>--mode semantic</code> to <code>--search</code> or <code>--search-all</code>. Without the model, the command stops with <code>model_not_installed</code> and exit code 1, and it never downloads the model itself.</p></div>
+        <div class="faq-answer"><p>Yes, when the AI search model is installed in the app. Add <code>--mode hybrid</code> or <code>--mode semantic</code> to <code>--search</code> or <code>--search-all</code>. Without the model, the command stops with <code>model_not_installed</code> and exit code 1, and it never downloads the model itself.</p></div>
       </details>
       <details>
         <summary>How do I use the results in a script?</summary>
@@ -1022,7 +1022,7 @@ mailboxes shared with agents, and it writes nothing to the MCP audit log. For an
         <li><a href="../../docs/getting-started/where-your-data-lives.html">Where your data lives</a><span>Mbox Viewer writes its indexes, imports, tags and logs to two folders. This page gives their paths on macOS, Windows and Linux and says what to back up.</span></li>
         <li><a href="../../docs/getting-started/install-linux.html">Install Mbox Viewer on Linux</a><span>Install Mbox Viewer on Linux (x86_64) from the AppImage or the .deb package, make the AppImage executable and find where the app keeps its data.</span></li>
         <li><a href="../../docs/search/statistics-and-filters.html">Statistics and filters</a><span>The Filters panel counts the senders, months and labels of a search, and a click narrows it. AI agents get the same counts with get_statistics.</span></li>
-        <li><a href="../../docs/search/meaning-search.html">Meaning search</a><span>An optional 149 MB model lets Mbox Viewer find messages about a topic without the exact words, in French and English. Learn how to install and remove it.</span></li>
+        <li><a href="../../docs/search/ai-search.html">AI search</a><span>AI search uses an optional 149 MB local model to find messages about a topic without the exact words, in French and English. See examples and limits.</span></li>
       </ul>
     </section>
     <footer class="doc-meta">

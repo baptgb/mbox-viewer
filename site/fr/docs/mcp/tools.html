@@ -207,7 +207,7 @@
       "name": "L'agent peut-il chercher par le sens plutôt que par mots-clés ?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Oui, si vous avez installé le modèle de recherche par le sens dans l'application. L'agent passe mode à hybrid ou semantic dans search_messages ou search_all_mailboxes. Sans le modèle, ces modes répondent model_not_installed, et le serveur ne télécharge jamais le modèle lui-même."
+        "text": "Oui, si vous avez installé le modèle de recherche IA dans l'application. L'agent passe mode à hybrid ou semantic dans search_messages ou search_all_mailboxes. Sans le modèle, ces modes répondent model_not_installed, et le serveur ne télécharge jamais le modèle lui-même."
       }
     },
     {
@@ -283,7 +283,7 @@
         <li><a href="../../../fr/docs/search/save-a-search-as-a-folder.html">Enregistrer une recherche dans un dossier</a></li>
         <li><a href="../../../fr/docs/search/attachments-content.html">Chercher dans les pièces jointes</a></li>
         <li><a href="../../../fr/docs/search/statistics-and-filters.html">Statistiques et filtres</a></li>
-        <li><a href="../../../fr/docs/search/meaning-search.html">Recherche par le sens</a></li>
+        <li><a href="../../../fr/docs/search/ai-search.html">Recherche IA</a></li>
       </ul>
     </div>
     <div class="doc-nav-section">
@@ -420,7 +420,7 @@ plusieurs ressources, décrits à la fin de cette page.</p>
 </tr>
 <tr>
 <td><code>search_similar</code></td>
-<td>Trouve les messages les plus proches d&#39;un message, d&#39;après les mots de son objet, de son corps, des noms de ses pièces jointes et de leur texte. Si le modèle de recherche par le sens est installé, il tient aussi compte du sujet du message.</td>
+<td>Trouve les messages les plus proches d&#39;un message, d&#39;après les mots de son objet, de son corps, des noms de ses pièces jointes et de leur texte. Si le modèle de recherche IA est installé, il tient aussi compte du sujet du message.</td>
 <td>Lecture</td>
 </tr>
 <tr>
@@ -841,7 +841,7 @@ ne modifient rien, car c&#39;est la requête de ce dossier qui décide de ses me
 </tr>
 <tr>
 <td><code>model_not_installed</code></td>
-<td>Une recherche a demandé le <code>mode</code> <code>semantic</code> ou <code>hybrid</code> alors que le modèle de recherche par le sens n&#39;est pas installé.</td>
+<td>Une recherche a demandé le <code>mode</code> <code>semantic</code> ou <code>hybrid</code> alors que le modèle de recherche IA n&#39;est pas installé.</td>
 <td>Installez le modèle dans <strong>Paramètres › Modèle local</strong>, ou cherchez avec le <code>mode</code> <code>keyword</code>.</td>
 </tr>
 <tr>
@@ -877,7 +877,7 @@ Le domaine est la partie de l&#39;adresse de l&#39;expéditeur après le @. La p
 l&#39;application.</li>
 <li><code>search_similar</code> choisit les mots marquants d&#39;un message, dans son objet, son corps, les noms de
 ses pièces jointes et leur texte, et renvoie les messages qui en partagent le plus. Quand le
-modèle de recherche par le sens est installé et que le message est préparé, il fusionne ces
+modèle de recherche IA est installé et que le message est préparé, il fusionne ces
 messages avec ceux dont le sujet est le plus proche. Il écarte le message lui-même, les autres
 messages de sa conversation et chaque copie qui porte le même Message-ID.</li>
 <li><code>search_all_mailboxes</code> lance une requête sur chaque boîte mail partagée et prête, et fusionne
@@ -903,7 +903,7 @@ dossier de messages que l&#39;application a ouvert. <code>save_attachment</code>
 <h2 id="comment-fonctionne-le-parametre-mode">Comment fonctionne le paramètre mode ?</h2>
 <p><code>search_messages</code> et <code>search_all_mailboxes</code> acceptent <code>mode</code>, qui choisit la façon de comparer la
 requête aux messages. Les modes autres que <code>keyword</code> demandent le
-<a href="../../../fr/docs/search/meaning-search.html">modèle de recherche par le sens</a>, que vous installez dans
+<a href="../../../fr/docs/search/ai-search.html">modèle de recherche IA</a>, que vous installez dans
 l&#39;application.</p>
 <div class="table-scroll doc-table" tabindex="0" role="region" aria-label="Mode, Ce que renvoie l'outil">
 <table>
@@ -923,7 +923,7 @@ l&#39;application.</p>
 </tr>
 <tr>
 <td><code>hybrid</code></td>
-<td>L&#39;outil fusionne les résultats par mots-clés et les résultats par le sens selon la fusion des rangs réciproques, comme le bouton <strong>Sens</strong> de l&#39;application. Les correspondances exactes restent en haut de la liste.</td>
+<td>L&#39;outil fusionne les résultats par mots-clés et les résultats par le sens selon la fusion des rangs réciproques, comme le bouton <strong>Recherche IA</strong> de l&#39;application. Les correspondances exactes restent en haut de la liste.</td>
 </tr>
 </tbody></table>
 </div>
@@ -1060,7 +1060,7 @@ autorisations que n&#39;importe quel autre appel, et le journal d&#39;audit cons
       </details>
       <details>
         <summary>L'agent peut-il chercher par le sens plutôt que par mots-clés ?</summary>
-        <div class="faq-answer"><p>Oui, si vous avez installé le modèle de recherche par le sens dans l&#39;application. L&#39;agent passe <code>mode</code> à <code>hybrid</code> ou <code>semantic</code> dans <code>search_messages</code> ou <code>search_all_mailboxes</code>. Sans le modèle, ces modes répondent <code>model_not_installed</code>, et le serveur ne télécharge jamais le modèle lui-même.</p></div>
+        <div class="faq-answer"><p>Oui, si vous avez installé le modèle de recherche IA dans l&#39;application. L&#39;agent passe <code>mode</code> à <code>hybrid</code> ou <code>semantic</code> dans <code>search_messages</code> ou <code>search_all_mailboxes</code>. Sans le modèle, ces modes répondent <code>model_not_installed</code>, et le serveur ne télécharge jamais le modèle lui-même.</p></div>
       </details>
       <details>
         <summary>Quels prompts le serveur propose-t-il ?</summary>
@@ -1074,7 +1074,7 @@ autorisations que n&#39;importe quel autre appel, et le journal d&#39;audit cons
         <li><a href="../../../fr/docs/mcp/overview.html">À quoi sert le serveur MCP</a><span>Le serveur MCP local de Mbox Viewer permet à Claude Desktop, Claude Code, Cursor ou un autre agent IA de chercher dans les boîtes mail que vous choisissez.</span></li>
         <li><a href="../../../fr/docs/mcp/permissions.html">Autorisations et modèle de sécurité</a><span>Le serveur MCP ne partage que les boîtes mail cochées, reste en lecture seule sauf autorisation et n'écrit de fichiers que dans un dossier choisi.</span></li>
         <li><a href="../../../fr/docs/mcp/audit-log.html">Journal d'audit</a><span>Mbox Viewer note chaque requête MCP dans mcp-audit.jsonl avec l'outil, la boîte mail, les arguments et le résultat. Le contenu des messages n'y figure jamais.</span></li>
-        <li><a href="../../../fr/docs/search/meaning-search.html">Recherche par le sens</a><span>Un modèle facultatif de 149 Mo permet à Mbox Viewer de retrouver les messages sur un sujet sans les mots exacts, en français et en anglais.</span></li>
+        <li><a href="../../../fr/docs/search/ai-search.html">Recherche IA</a><span>La recherche IA retrouve les messages sur un sujet sans les mots exacts, en français et en anglais, avec un modèle local facultatif de 149 Mo.</span></li>
       </ul>
     </section>
     <footer class="doc-meta">

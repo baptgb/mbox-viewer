@@ -54,7 +54,7 @@ faq:
     a: >-
       Non. L'application n'a aucune télémétrie. En dehors des images que vous choisissez
       d'afficher, la seule connexion qu'elle établit d'elle-même est le téléchargement du modèle
-      de recherche par le sens quand vous le lancez. Le
+      de recherche IA quand vous le lancez. Le
       mainteneur n'apprend l'existence d'un problème que si quelqu'un le signale.
 ---
 

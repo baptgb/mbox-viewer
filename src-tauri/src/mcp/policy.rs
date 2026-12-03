@@ -153,7 +153,7 @@ impl ToolError {
     pub fn model_not_installed() -> Self {
         Self::new(
             Code::ModelNotInstalled,
-            "The meaning search model is not installed. Ask the user to install it in Mbox \
+            "The AI search model is not installed. Ask the user to install it in Mbox \
              Viewer Settings, or search with mode keyword.",
         )
     }
@@ -162,7 +162,7 @@ impl ToolError {
     pub fn model_unreadable() -> Self {
         Self::new(
             Code::ModelUnreadable,
-            "The meaning search model cannot be read. Ask the user to download it again in Mbox \
+            "The AI search model cannot be read. Ask the user to download it again in Mbox \
              Viewer Settings, or search with mode keyword.",
         )
     }
@@ -309,7 +309,7 @@ mod tests {
         assert!(
             ToolError::model_unreadable()
                 .text()
-                .starts_with("model_unreadable: The meaning search model cannot be read.")
+                .starts_with("model_unreadable: The AI search model cannot be read.")
         );
         assert_eq!(
             ToolError::mailbox_not_ready("inbox", "stale").text(),

@@ -207,7 +207,7 @@
       "name": "Can the agent search by meaning instead of keywords?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Yes, when you installed the meaning search model in the app. The agent passes mode set to hybrid or semantic to search_messages or search_all_mailboxes. Without the model, these modes answer model_not_installed, and the server never downloads the model itself."
+        "text": "Yes, when you installed the AI search model in the app. The agent passes mode set to hybrid or semantic to search_messages or search_all_mailboxes. Without the model, these modes answer model_not_installed, and the server never downloads the model itself."
       }
     },
     {
@@ -283,7 +283,7 @@
         <li><a href="../../docs/search/save-a-search-as-a-folder.html">Save a search as a folder</a></li>
         <li><a href="../../docs/search/attachments-content.html">Search inside attachments</a></li>
         <li><a href="../../docs/search/statistics-and-filters.html">Statistics and filters</a></li>
-        <li><a href="../../docs/search/meaning-search.html">Meaning search</a></li>
+        <li><a href="../../docs/search/ai-search.html">AI search</a></li>
       </ul>
     </div>
     <div class="doc-nav-section">
@@ -419,7 +419,7 @@ several resources, described at the end of this page.</p>
 </tr>
 <tr>
 <td><code>search_similar</code></td>
-<td>Finds the messages closest to one message, from the words of its subject, body, attachment names and attachment text. With the meaning search model installed, it also uses the topic of the message.</td>
+<td>Finds the messages closest to one message, from the words of its subject, body, attachment names and attachment text. With the AI search model installed, it also uses the topic of the message.</td>
 <td>Read</td>
 </tr>
 <tr>
@@ -812,7 +812,7 @@ file is gone, and <code>error</code> covers the other cases.</p>
 </tr>
 <tr>
 <td><code>model_not_installed</code></td>
-<td>A search asked for <code>mode</code> <code>semantic</code> or <code>hybrid</code>, and the meaning search model is not installed.</td>
+<td>A search asked for <code>mode</code> <code>semantic</code> or <code>hybrid</code>, and the AI search model is not installed.</td>
 <td>Install the model in <strong>Settings › Local model</strong>, or search with <code>mode</code> <code>keyword</code>.</td>
 </tr>
 <tr>
@@ -846,7 +846,7 @@ the part of the sender address after the @.
 <a href="../../docs/search/statistics-and-filters.html">Statistics and filters</a> shows the same counts in the app.</li>
 <li><code>search_similar</code> picks the distinctive words of one message, from its subject, its body, the
 names of its attachments and their text, and returns the messages that share the most of them.
-When the meaning search model is installed and the message is prepared, it merges these
+When the AI search model is installed and the message is prepared, it merges these
 messages with the messages whose topic is closest. It leaves out the message itself, the other
 messages of its conversation and every copy with the same Message-ID.</li>
 <li><code>search_all_mailboxes</code> runs one query over every shared mailbox that is ready and merges the
@@ -870,7 +870,7 @@ opened. <code>save_attachment</code> follows the same rule.</li>
 </ul>
 <h2 id="how-does-the-mode-parameter-work">How does the mode parameter work?</h2>
 <p><code>search_messages</code> and <code>search_all_mailboxes</code> accept <code>mode</code>, which chooses how the query is
-matched. The modes other than <code>keyword</code> need the <a href="../../docs/search/meaning-search.html">meaning search model</a>,
+matched. The modes other than <code>keyword</code> need the <a href="../../docs/search/ai-search.html">AI search model</a>,
 which you install in the app.</p>
 <div class="table-scroll doc-table" tabindex="0" role="region" aria-label="Mode, What the tool returns">
 <table>
@@ -890,7 +890,7 @@ which you install in the app.</p>
 </tr>
 <tr>
 <td><code>hybrid</code></td>
-<td>The tool merges the keyword results and the semantic results by reciprocal rank fusion, like the <strong>Meaning</strong> button of the app. Exact keyword matches stay near the top.</td>
+<td>The tool merges the keyword results and the semantic results by reciprocal rank fusion, like the <strong>AI search</strong> button of the app. Exact keyword matches stay near the top.</td>
 </tr>
 </tbody></table>
 </div>
@@ -1025,7 +1025,7 @@ call, and the audit log records each of them.</p>
       </details>
       <details>
         <summary>Can the agent search by meaning instead of keywords?</summary>
-        <div class="faq-answer"><p>Yes, when you installed the meaning search model in the app. The agent passes <code>mode</code> set to <code>hybrid</code> or <code>semantic</code> to <code>search_messages</code> or <code>search_all_mailboxes</code>. Without the model, these modes answer <code>model_not_installed</code>, and the server never downloads the model itself.</p></div>
+        <div class="faq-answer"><p>Yes, when you installed the AI search model in the app. The agent passes <code>mode</code> set to <code>hybrid</code> or <code>semantic</code> to <code>search_messages</code> or <code>search_all_mailboxes</code>. Without the model, these modes answer <code>model_not_installed</code>, and the server never downloads the model itself.</p></div>
       </details>
       <details>
         <summary>Which prompts does the server offer?</summary>
@@ -1039,7 +1039,7 @@ call, and the audit log records each of them.</p>
         <li><a href="../../docs/mcp/overview.html">What the MCP server does</a><span>Mbox Viewer includes a local MCP server that lets Claude Desktop, Claude Code, Cursor or another AI agent search the mailboxes you choose.</span></li>
         <li><a href="../../docs/mcp/permissions.html">Permissions and the security model</a><span>The MCP server shares only the mailboxes you tick, stays read-only unless you allow changes and writes files only into one folder you choose.</span></li>
         <li><a href="../../docs/mcp/audit-log.html">Audit log</a><span>Mbox Viewer records every MCP request in mcp-audit.jsonl with the tool, mailbox, arguments and result. The log never holds message content.</span></li>
-        <li><a href="../../docs/search/meaning-search.html">Meaning search</a><span>An optional 149 MB model lets Mbox Viewer find messages about a topic without the exact words, in French and English. Learn how to install and remove it.</span></li>
+        <li><a href="../../docs/search/ai-search.html">AI search</a><span>AI search uses an optional 149 MB local model to find messages about a topic without the exact words, in French and English. See examples and limits.</span></li>
       </ul>
     </section>
     <footer class="doc-meta">

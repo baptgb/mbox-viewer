@@ -151,7 +151,7 @@
       "name": "La ligne de commande peut-elle chercher par le sens ?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Oui, si le modèle de recherche par le sens est installé dans l'application. Ajoutez --mode hybrid ou --mode semantic à --search ou --search-all. Sans le modèle, la commande s'arrête avec model_not_installed et le code de sortie 1, et elle ne télécharge jamais le modèle elle-même."
+        "text": "Oui, si le modèle de recherche IA est installé dans l'application. Ajoutez --mode hybrid ou --mode semantic à --search ou --search-all. Sans le modèle, la commande s'arrête avec model_not_installed et le code de sortie 1, et elle ne télécharge jamais le modèle elle-même."
       }
     },
     {
@@ -267,7 +267,7 @@
         <li><a href="../../../fr/docs/search/save-a-search-as-a-folder.html">Enregistrer une recherche dans un dossier</a></li>
         <li><a href="../../../fr/docs/search/attachments-content.html">Chercher dans les pièces jointes</a></li>
         <li><a href="../../../fr/docs/search/statistics-and-filters.html">Statistiques et filtres</a></li>
-        <li><a href="../../../fr/docs/search/meaning-search.html">Recherche par le sens</a></li>
+        <li><a href="../../../fr/docs/search/ai-search.html">Recherche IA</a></li>
       </ul>
     </div>
     <div class="doc-nav-section">
@@ -337,7 +337,7 @@
       <h1>Ligne de commande</h1>
       <nav class="doc-toc" aria-labelledby="toc-title">
         <p class="doc-toc-title" id="toc-title">Sur cette page</p>
-        <ol><li><a href="#ou-se-trouve-l-executable">Où se trouve l'exécutable ?</a></li><li><a href="#comment-la-lancer-depuis-cmd-exe-ou-powershell">Comment la lancer depuis cmd.exe ou PowerShell ?</a></li><li><a href="#quelles-commandes-existe-t-il">Quelles commandes existe-t-il ?</a></li><li><a href="#quelles-options-existe-t-il">Quelles options existe-t-il ?</a></li><li><a href="#comment-designer-une-boite-mail">Comment désigner une boîte mail ?</a></li><li><a href="#comment-lister-mes-boites-mail">Comment lister mes boîtes mail ?</a></li><li><a href="#comment-chercher-dans-une-boite-mail">Comment chercher dans une boîte mail ?</a></li><li><a href="#comment-lire-un-message-ou-un-fil">Comment lire un message ou un fil ?</a></li><li><a href="#comment-lister-les-libelles-les-tags-et-les-dossiers">Comment lister les libellés, les tags et les dossiers ?</a></li><li><a href="#comment-chercher-dans-toutes-les-boites-mail-a-la-fois">Comment chercher dans toutes les boîtes mail à la fois ?</a></li><li><a href="#comment-chercher-par-le-sens">Comment chercher par le sens ?</a></li><li><a href="#comment-compter-les-messages">Comment compter les messages ?</a></li><li><a href="#comment-trouver-des-messages-similaires">Comment trouver des messages similaires ?</a></li><li><a href="#comment-lire-le-texte-d-une-piece-jointe">Comment lire le texte d'une pièce jointe ?</a></li><li><a href="#comment-exporter-des-messages">Comment exporter des messages ?</a></li><li><a href="#quels-codes-de-sortie-renvoie-t-elle">Quels codes de sortie renvoie-t-elle ?</a></li><li><a href="#que-ne-fait-pas-la-ligne-de-commande">Que ne fait pas la ligne de commande ?</a></li><li><a href="#faq">Questions fréquentes</a></li><li><a href="#related">Pages liées</a></li></ol>
+        <ol><li><a href="#ou-se-trouve-l-executable">Où se trouve l'exécutable ?</a></li><li><a href="#comment-la-lancer-depuis-cmd-exe-ou-powershell">Comment la lancer depuis cmd.exe ou PowerShell ?</a></li><li><a href="#quelles-commandes-existe-t-il">Quelles commandes existe-t-il ?</a></li><li><a href="#quelles-options-existe-t-il">Quelles options existe-t-il ?</a></li><li><a href="#comment-designer-une-boite-mail">Comment désigner une boîte mail ?</a></li><li><a href="#comment-lister-mes-boites-mail">Comment lister mes boîtes mail ?</a></li><li><a href="#comment-chercher-dans-une-boite-mail">Comment chercher dans une boîte mail ?</a></li><li><a href="#comment-lire-un-message-ou-un-fil">Comment lire un message ou un fil ?</a></li><li><a href="#comment-lister-les-libelles-les-tags-et-les-dossiers">Comment lister les libellés, les tags et les dossiers ?</a></li><li><a href="#comment-chercher-dans-toutes-les-boites-mail-a-la-fois">Comment chercher dans toutes les boîtes mail à la fois ?</a></li><li><a href="#comment-utiliser-la-recherche-ia-en-ligne-de-commande">Comment utiliser la recherche IA en ligne de commande ?</a></li><li><a href="#comment-compter-les-messages">Comment compter les messages ?</a></li><li><a href="#comment-trouver-des-messages-similaires">Comment trouver des messages similaires ?</a></li><li><a href="#comment-lire-le-texte-d-une-piece-jointe">Comment lire le texte d'une pièce jointe ?</a></li><li><a href="#comment-exporter-des-messages">Comment exporter des messages ?</a></li><li><a href="#quels-codes-de-sortie-renvoie-t-elle">Quels codes de sortie renvoie-t-elle ?</a></li><li><a href="#que-ne-fait-pas-la-ligne-de-commande">Que ne fait pas la ligne de commande ?</a></li><li><a href="#faq">Questions fréquentes</a></li><li><a href="#related">Pages liées</a></li></ol>
       </nav>
       <div class="doc-content">
 <p>Mbox Viewer propose une ligne de commande qui liste les boîtes mail indexées dans l&#39;application,
@@ -537,7 +537,7 @@ fenêtre.</p>
 <td><code>--mode MODE</code></td>
 <td><code>keyword</code>, <code>semantic</code> ou <code>hybrid</code></td>
 <td><code>--search</code>, <code>--search-all</code></td>
-<td>Elle choisit la façon de comparer la requête aux messages. La valeur par défaut est <code>keyword</code>. Les autres modes demandent le modèle de recherche par le sens.</td>
+<td>Elle choisit la façon de comparer la requête aux messages. La valeur par défaut est <code>keyword</code>. Les autres modes demandent le modèle de recherche IA.</td>
 </tr>
 <tr>
 <td><code>--max-chars N</code></td>
@@ -789,12 +789,12 @@ message. Passez cette boîte et l&#39;identifiant à <code>--message</code> pour
 commande affiche le résultat de l&#39;outil MCP <code>search_all_mailboxes</code>, où chaque élément porte
 l&#39;identifiant <code>mailbox</code> de sa boîte. Contrairement à l&#39;outil MCP, la ligne de commande parcourt
 toutes les boîtes de la barre latérale, qu&#39;elles soient partagées avec un agent ou non.</p>
-<h2 id="comment-chercher-par-le-sens">Comment chercher par le sens ?</h2>
+<h2 id="comment-utiliser-la-recherche-ia-en-ligne-de-commande">Comment utiliser la recherche IA en ligne de commande ?</h2>
 <pre tabindex="0"><code class="language-sh">mbox-viewer --search &quot;All mail&quot; &#39;from:olivia renouvellement du contrat&#39; --mode hybrid
 mbox-viewer --search-all &#39;unpaid invoice&#39; --mode semantic --sort relevance
 </code></pre>
 <p><code>--mode</code> fonctionne avec <code>--search</code> et <code>--search-all</code>. Il demande le
-<a href="../../../fr/docs/search/meaning-search.html">modèle de recherche par le sens</a> installé dans l&#39;application. La
+<a href="../../../fr/docs/search/ai-search.html">modèle de recherche IA</a> installé dans l&#39;application. La
 ligne de commande ne télécharge jamais le modèle et ne prépare jamais une boîte mail. Elle charge
 le modèle installé, calcule le vecteur de la requête et lit les données préparées par
 l&#39;application.</p>
@@ -816,7 +816,7 @@ l&#39;application.</p>
 </tr>
 <tr>
 <td><code>hybrid</code></td>
-<td>La commande fusionne les résultats par mots-clés et les résultats par le sens, comme le bouton <strong>Sens</strong> de l&#39;application.</td>
+<td>La commande fusionne les résultats par mots-clés et les résultats par le sens, comme le bouton <strong>Recherche IA</strong> de l&#39;application.</td>
 </tr>
 </tbody></table>
 </div>
@@ -825,7 +825,7 @@ les résultats dans tous les modes. Avec <code>--json</code>, un élément trouv
 <code>semantic_match: true</code>. Tant qu&#39;une boîte mail est en préparation, la commande écrit
 l&#39;avertissement <code>semantic_index_incomplete</code> sur la sortie d&#39;erreur. Sans le modèle, <code>semantic</code> et
 <code>hybrid</code> s&#39;arrêtent avec cette erreur et le code de sortie 1.</p>
-<pre tabindex="0"><code class="language-text">mbox-viewer: model_not_installed: The meaning search model is not installed: install it in Settings
+<pre tabindex="0"><code class="language-text">mbox-viewer: model_not_installed: The AI search model is not installed: install it in Settings
 </code></pre>
 <h2 id="comment-compter-les-messages">Comment compter les messages ?</h2>
 <pre tabindex="0"><code class="language-sh">mbox-viewer --stats &quot;All mail&quot; &#39;after:2024/01/01&#39; --group-by sender
@@ -842,7 +842,7 @@ commande affiche le résultat de l&#39;outil MCP <code>get_statistics</code>. La
 </code></pre>
 <p>La commande affiche les messages les plus proches du message 1834217 et place le plus proche en
 tête. Elle écarte le message lui-même, les autres messages de sa conversation et chaque copie qui
-porte le même Message-ID. Quand le modèle de recherche par le sens est installé et que le message
+porte le même Message-ID. Quand le modèle de recherche IA est installé et que le message
 est préparé, la commande tient aussi compte du sujet du message. Avec
 <code>--json</code>, elle affiche le résultat de l&#39;outil MCP <code>search_similar</code>. La page
 <a href="../../../fr/docs/reading/similar-messages.html">Messages similaires</a> explique la comparaison.</p>
@@ -895,7 +895,7 @@ aussi un dossier <code>--out</code> situé dans un dossier de messages ouvert co
 <tr>
 <td>1</td>
 <td>La boîte mail, le message, le dossier ou la pièce jointe est introuvable, la boîte mail est illisible, ou il n&#39;y a rien à exporter.</td>
-<td>Une boîte mail inconnue, une boîte mail qui n&#39;est pas <code>ready</code>, un <code>--mode</code> autre que <code>keyword</code> sans le modèle de recherche par le sens, un identifiant de message inconnu, un numéro de pièce jointe inconnu, un <code>--folder</code> inconnu ou vide, un fichier de tags illisible, une requête d&#39;export qui ne trouve rien, ou un fichier d&#39;export qui remplacerait le courrier d&#39;une boîte mail ou irait dedans</td>
+<td>Une boîte mail inconnue, une boîte mail qui n&#39;est pas <code>ready</code>, un <code>--mode</code> autre que <code>keyword</code> sans le modèle de recherche IA, un identifiant de message inconnu, un numéro de pièce jointe inconnu, un <code>--folder</code> inconnu ou vide, un fichier de tags illisible, une requête d&#39;export qui ne trouve rien, ou un fichier d&#39;export qui remplacerait le courrier d&#39;une boîte mail ou irait dedans</td>
 </tr>
 <tr>
 <td>2</td>
@@ -946,7 +946,7 @@ fi
 <td>1</td>
 </tr>
 <tr>
-<td><code>model_not_installed: The meaning search model is not installed: install it in Settings</code></td>
+<td><code>model_not_installed: The AI search model is not installed: install it in Settings</code></td>
 <td>1</td>
 </tr>
 <tr>
@@ -967,7 +967,7 @@ fi
 <ul>
 <li>Elle n&#39;indexe ni ne réindexe jamais de fichier. Ouvrez la boîte mail dans l&#39;application pour
 cela.</li>
-<li>Elle ne télécharge jamais le modèle de recherche par le sens et ne prépare jamais une boîte mail
+<li>Elle ne télécharge jamais le modèle de recherche IA et ne prépare jamais une boîte mail
 pour cette recherche. Installez le modèle dans l&#39;application.</li>
 <li>Elle ne modifie jamais les tags, les dossiers virtuels, les réglages ou la liste des boîtes mail.</li>
 <li>Elle n&#39;écrit aucun fichier, sauf celui que <code>--export</code> crée dans le dossier indiqué.</li>
@@ -1008,7 +1008,7 @@ consigne chaque requête.</p>
       </details>
       <details>
         <summary>La ligne de commande peut-elle chercher par le sens ?</summary>
-        <div class="faq-answer"><p>Oui, si le modèle de recherche par le sens est installé dans l&#39;application. Ajoutez <code>--mode hybrid</code> ou <code>--mode semantic</code> à <code>--search</code> ou <code>--search-all</code>. Sans le modèle, la commande s&#39;arrête avec <code>model_not_installed</code> et le code de sortie 1, et elle ne télécharge jamais le modèle elle-même.</p></div>
+        <div class="faq-answer"><p>Oui, si le modèle de recherche IA est installé dans l&#39;application. Ajoutez <code>--mode hybrid</code> ou <code>--mode semantic</code> à <code>--search</code> ou <code>--search-all</code>. Sans le modèle, la commande s&#39;arrête avec <code>model_not_installed</code> et le code de sortie 1, et elle ne télécharge jamais le modèle elle-même.</p></div>
       </details>
       <details>
         <summary>Comment exploiter les résultats dans un script ?</summary>
@@ -1044,7 +1044,7 @@ consigne chaque requête.</p>
         <li><a href="../../../fr/docs/getting-started/where-your-data-lives.html">Où sont stockées vos données</a><span>Mbox Viewer range ses index, ses imports et ses tags dans un dossier et ses journaux dans un autre. Cette page dit où ils sont sur macOS, Windows et Linux.</span></li>
         <li><a href="../../../fr/docs/getting-started/install-linux.html">Installer Mbox Viewer sur Linux</a><span>Installez Mbox Viewer sur Linux (x86_64) avec l'AppImage ou le paquet .deb, rendez l'AppImage exécutable et trouvez où l'application range ses données.</span></li>
         <li><a href="../../../fr/docs/search/statistics-and-filters.html">Statistiques et filtres</a><span>Le panneau Filtres compte les expéditeurs, les mois et les libellés d'une recherche. Les agents IA obtiennent les mêmes comptes avec get_statistics.</span></li>
-        <li><a href="../../../fr/docs/search/meaning-search.html">Recherche par le sens</a><span>Un modèle facultatif de 149 Mo permet à Mbox Viewer de retrouver les messages sur un sujet sans les mots exacts, en français et en anglais.</span></li>
+        <li><a href="../../../fr/docs/search/ai-search.html">Recherche IA</a><span>La recherche IA retrouve les messages sur un sujet sans les mots exacts, en français et en anglais, avec un modèle local facultatif de 149 Mo.</span></li>
       </ul>
     </section>
     <footer class="doc-meta">

@@ -8,7 +8,7 @@ related:
   - settings/language
   - mcp/overview
   - mcp/claude-desktop
-  - search/meaning-search
+  - search/ai-search
 screenshots:
   - file: settings-mcp-fr.png
     alt: Section Serveur MCP (agents IA) des Paramètres avec Activer le serveur MCP coché, une boîte mail partagée et le bouton Exporter l'extension Claude Desktop
@@ -53,11 +53,11 @@ faq:
   - q: Mbox Viewer synchronise-t-il les réglages entre plusieurs ordinateurs ?
     a: >-
       Non. Mbox Viewer n'a pas de compte. En dehors des images que vous choisissez d'afficher, la
-      seule connexion qu'il établit de lui-même est le téléchargement du modèle de recherche par
-      le sens quand vous le lancez. Pour retrouver vos réglages sur un autre ordinateur, copiez
+      seule connexion qu'il établit de lui-même est le téléchargement du modèle de recherche IA
+      quand vous le lancez. Pour retrouver vos réglages sur un autre ordinateur, copiez
       `settings.json` pendant que
       l'application est fermée sur les deux machines.
-  - q: Comment empêcher l'application de proposer le modèle de recherche par le sens ?
+  - q: Comment empêcher l'application de proposer le modèle de recherche IA ?
     a: >-
       Décochez **Proposer l'installation au démarrage** dans la section **Modèle local**,
       ou cliquez sur **Jamais** dans la fenêtre du démarrage. Les deux règlent `model.prompt` sur
@@ -72,8 +72,8 @@ faq:
 Cette page décrit chaque option de la fenêtre **Paramètres** de Mbox Viewer avec son libellé
 exact, sa valeur par défaut et son effet. La fenêtre compte quatre sections, qui s'appellent
 **Langue**, **Lecture**, **Modèle local** et **Serveur MCP (agents IA)**. L'application enregistre
-chaque changement dès que vous le faites. La langue, la proposition du modèle de recherche par le
-sens au démarrage et les options du serveur MCP vont dans un fichier nommé `settings.json`. Les
+chaque changement dès que vous le faites. La langue, la proposition du modèle de recherche IA
+au démarrage et les options du serveur MCP vont dans un fichier nommé `settings.json`. Les
 options de lecture restent dans le stockage local de la fenêtre.
 
 ## Comment ouvrir les Paramètres ?
@@ -109,7 +109,7 @@ la seconde.
 ## Options du modèle local
 
 La section **Modèle local** installe et supprime le modèle facultatif qui permet la
-[recherche par le sens](/docs/search/meaning-search). Le téléchargement fait 149 Mo, et
+[recherche IA](/docs/search/ai-search). Le téléchargement fait 149 Mo, et
 l'application ne le lance jamais d'elle-même.
 
 | Élément | Par défaut | Effet |
@@ -117,9 +117,9 @@ l'application ne le lance jamais d'elle-même.
 | Ligne d'état | « Non installé. Le téléchargement fait 149 Mo. » | Elle indique l'état du modèle. Pendant un téléchargement, elle affiche par exemple « Téléchargement : 61 Mo sur 149 Mo. » avec une barre de progression. Une fois le modèle installé, elle donne la date de l'installation. |
 | **Installer** | Sans objet | Le modèle se télécharge et s'installe en arrière-plan. **Annuler** arrête le téléchargement, et le clic suivant sur **Installer** le reprend. |
 | **Télécharger de nouveau** | Sans objet | Les fichiers du modèle sont remplacés par une copie neuve, et les données préparées sont conservées. Le bouton remplace **Installer** quand les fichiers du modèle ne peuvent pas être lus. |
-| **Supprimer le modèle…** | Sans objet | Le modèle et les données préparées de toutes les boîtes sont supprimés après confirmation. La recherche par le sens s'arrête jusqu'à la prochaine installation, et la fenêtre du démarrage ne propose plus le modèle. |
+| **Supprimer le modèle…** | Sans objet | Le modèle et les données préparées de toutes les boîtes sont supprimés après confirmation. La recherche IA s'arrête jusqu'à la prochaine installation, et la fenêtre du démarrage ne propose plus le modèle. |
 | Ligne de préparation | Sans objet | Elle indique combien de boîtes sont prêtes et où en est la boîte en cours de préparation. Elle peut par exemple afficher « Boîtes prêtes : 3 sur 4. » et « Inbox : 12 000 sur 50 000 messages. » |
-| **Proposer l'installation au démarrage** | Cochée | La fenêtre qui propose le modèle s'affiche une fois par démarrage tant que le modèle n'est pas installé, dès qu'une boîte mail est ouverte. Le bouton **Plus tard** de cette fenêtre la masque pendant 7 jours. Le bouton **Sens** de la barre de recherche ouvre la même fenêtre à tout moment. |
+| **Proposer l'installation au démarrage** | Cochée | La fenêtre qui propose le modèle s'affiche une fois par démarrage tant que le modèle n'est pas installé, dès qu'une boîte mail est ouverte. Le bouton **Plus tard** de cette fenêtre la masque pendant 7 jours. Le bouton **Recherche IA** de la barre de recherche ouvre la même fenêtre à tout moment. |
 
 La section se termine par les crédits du modèle. Le modèle est potion-multilingual-128M de The
 Minish Lab, publié sous licence MIT, et son vocabulaire vient de BAAI/bge-m3.
@@ -183,10 +183,10 @@ Mbox Viewer range ses données dans deux dossiers par système. Il ne modifie ja
 
 | Contenu | macOS | Windows |
 |---|---|---|
-| `settings.json` (langue, proposition du modèle de recherche par le sens et serveur MCP) | `~/Library/Application Support/com.mboxviewer.viewer/` | `%LOCALAPPDATA%\com.mboxviewer.viewer\` |
+| `settings.json` (langue, proposition du modèle de recherche IA et serveur MCP) | `~/Library/Application Support/com.mboxviewer.viewer/` | `%LOCALAPPDATA%\com.mboxviewer.viewer\` |
 | Liste des boîtes mail et index | Même dossier | Même dossier |
 | Tags et dossiers virtuels | Même dossier, sous-dossier `annotations/` | Même dossier, sous-dossier `annotations\` |
-| Modèle de recherche par le sens, s'il est installé | Même dossier, sous-dossier `models/` | Même dossier, sous-dossier `models\` |
+| Modèle de recherche IA, s'il est installé | Même dossier, sous-dossier `models/` | Même dossier, sous-dossier `models\` |
 | Journaux | `~/Library/Logs/com.mboxviewer.viewer/` | `%LOCALAPPDATA%\com.mboxviewer.viewer\logs\` |
 | Journal d'audit MCP | Fichier `mcp-audit.jsonl` du dossier des journaux | Fichier `mcp-audit.jsonl` du dossier des journaux |
 
@@ -196,7 +196,7 @@ temporaire, et un plantage ne laisse donc jamais un fichier à moitié écrit.
 
 ## Que contient settings.json ?
 
-Le fichier contient la langue, la proposition du modèle de recherche par le sens au démarrage et
+Le fichier contient la langue, la proposition du modèle de recherche IA au démarrage et
 les règles du serveur MCP. Un fichier absent équivaut aux
 réglages par défaut. Un fichier corrompu donne aussi les réglages par défaut, et l'application
 écrit alors un avertissement dans son journal.
@@ -273,14 +273,14 @@ fenêtre de l'application.
 | Dernière boîte mail | La boîte mail sélectionnée à la fermeture se rouvre au démarrage suivant. |
 | Recherches récentes | L'application garde les 10 dernières recherches et les liste sous **Recherches récentes** dans la zone de recherche. |
 | Fichiers récents | L'écran d'accueil liste les 8 derniers fichiers mbox ouverts sous **Ouverts récemment**. |
-| Bouton **Sens** | L'application garde l'état du bouton **Sens** de la barre de recherche. Il est désactivé par défaut. |
+| Bouton **Recherche IA** | L'application garde l'état du bouton **Recherche IA** de la barre de recherche. Il est désactivé par défaut. |
 
 ## Comment réinitialiser les paramètres ?
 
 1. Quittez Mbox Viewer.
 2. Supprimez `settings.json` du dossier de données indiqué plus haut.
 3. Rouvrez Mbox Viewer. La langue revient à **Langue du système** et le serveur MCP est éteint.
-   Le modèle de recherche par le sens reste installé.
+   Le modèle de recherche IA reste installé.
 
 Supprimer le fichier supprime aussi le jeton d'accès MCP. Quand vous réactivez le serveur,
 l'application crée un nouveau jeton, et chaque client connecté en aura besoin. Vos boîtes mail,

@@ -41,7 +41,7 @@ describe("startup proposal of the local model (local model)", () => {
     await renderApp("ask");
     const dialog = await screen.findByTestId("model-prompt");
     expect(dialog).toHaveAttribute("role", "dialog");
-    expect(within(dialog).getByRole("heading", { name: "Enable meaning search with a local model?" })).toBeInTheDocument();
+    expect(within(dialog).getByRole("heading", { name: "Enable AI search with a local model?" })).toBeInTheDocument();
     expect(within(dialog).getByTestId("model-prompt-what")).toHaveTextContent(
       /^Mbox Viewer can then find messages about a topic even when they do not contain the words you type, in French and in English, and suggest better similar messages\.$/,
     );
@@ -51,7 +51,7 @@ describe("startup proposal of the local model (local model)", () => {
     expect(within(dialog).getByTestId("model-prompt-privacy")).toHaveTextContent(
       /^After this download, the model works offline\. Apart from the images you choose to show, Mbox Viewer makes no other connection on its own\.$/,
     );
-    expect(within(dialog).getAllByRole("button").map((b) => b.textContent)).toEqual(["Never", "Not now", "Install"]);
+    expect(within(dialog).getAllByRole("button").map((b) => b.textContent)).toEqual(["Settings", "Never", "Not now", "Install"]);
     expect(within(dialog).getByTestId("model-install")).toHaveFocus();
   });
 
@@ -153,7 +153,7 @@ describe("startup proposal of the local model (local model)", () => {
     await finishDownload();
     expect(screen.queryByTestId("model-prompt")).toBeNull();
     expect(screen.getByTestId("semantic-toggle")).toHaveAttribute("aria-pressed", "false");
-    expect(screen.getByText("The meaning search model is installed. Turn on Meaning in the search bar to use it.")).toBeInTheDocument();
+    expect(screen.getByText("The AI search model is installed. Turn on AI search in the search bar to use it.")).toBeInTheDocument();
   });
 
   it("Cancel stops the download and offers Install again", async () => {
@@ -193,7 +193,7 @@ describe("startup proposal of the local model (local model)", () => {
       kind: "other",
       code: "model_not_enough_disk_space",
       params: { needed: "156143483", available: "52000000" },
-      message: "Not enough disk space to install the meaning search model: 156143483 needed, 52000000 available",
+      message: "Not enough disk space to install the AI search model: 156143483 needed, 52000000 available",
     });
     const dialog = await screen.findByTestId("model-prompt");
     fireEvent.click(within(dialog).getByTestId("model-install"));
@@ -222,7 +222,7 @@ describe("startup proposal of the local model (local model)", () => {
     setLang("fr");
     await renderApp("ask");
     const dialog = await screen.findByTestId("model-prompt");
-    expect(within(dialog).getByRole("heading", { name: "Activer la recherche par le sens avec un modèle local ?" })).toBeInTheDocument();
+    expect(within(dialog).getByRole("heading", { name: "Activer la recherche IA avec un modèle local ?" })).toBeInTheDocument();
     expect(within(dialog).getByTestId("model-prompt-what")).toHaveTextContent(
       /^Mbox Viewer pourra alors retrouver les messages qui parlent d'un sujet même s'ils ne contiennent pas les mots que vous tapez, en français comme en anglais, et proposer des messages similaires plus pertinents\.$/,
     );
@@ -232,7 +232,146 @@ describe("startup proposal of the local model (local model)", () => {
     expect(within(dialog).getByTestId("model-prompt-privacy")).toHaveTextContent(
       /^Après ce téléchargement, le modèle fonctionne hors connexion\. En dehors des images que vous choisissez d'afficher, Mbox Viewer n'établit aucune autre connexion de lui-même\.$/,
     );
-    expect(within(dialog).getAllByRole("button").map((b) => b.textContent)).toEqual(["Jamais", "Plus tard", "Installer"]);
+    expect(within(dialog).getAllByRole("button").map((b) => b.textContent)).toEqual(["Paramètres", "Jamais", "Plus tard", "Installer"]);
+  });
+});
+
+/** The rows of the examples block: the query of each row, then the subjects that it finds. */
+function exampleRows(block: HTMLElement) {
+  return within(block)
+    .getAllByTestId("model-example")
+    .map((row) => [
+      within(row).getByTestId("model-example-query").textContent,
+      ...within(row)
+        .getAllByTestId("model-example-subject")
+        .map((s) => s.textContent),
+    ]);
+}
+
+describe("the other AI option in the proposal: the MCP server (local model)", () => {
+  it("after the privacy paragraph, names the external agents and where their reads go", async () => {
+    await renderApp("ask");
+    const dialog = await screen.findByTestId("model-prompt");
+    const note = within(dialog).getByTestId("model-prompt-mcp");
+    const privacy = within(dialog).getByTestId("model-prompt-privacy");
+    expect(privacy.compareDocumentPosition(note) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(note).toHaveTextContent(
+      /^To let an external AI agent read your mail instead \(Claude Desktop, Claude Code or another MCP client\), enable the MCP server in Settings\. What that agent reads is sent to its model provider \(Anthropic for Claude, or another\), unlike AI search, which stays on this computer\.$/,
+    );
+    expect(within(note).getByRole("button", { name: "Settings" })).toBeInTheDocument();
+  });
+
+  it("in French", async () => {
+    setLang("fr");
+    await renderApp("ask");
+    const note = within(await screen.findByTestId("model-prompt")).getByTestId("model-prompt-mcp");
+    expect(note).toHaveTextContent(
+      /^Pour laisser un agent IA externe lire votre courrier \(Claude Desktop, Claude Code ou un autre client MCP\), activez le serveur MCP dans les Paramètres\. Ce que cet agent lit est transmis à son fournisseur de modèle \(Anthropic pour Claude, ou un autre\), contrairement à la recherche IA, qui reste sur cet ordinateur\.$/,
+    );
+    expect(within(note).getByRole("button", { name: "Paramètres" })).toBeInTheDocument();
+  });
+
+  it("Settings closes the dialog and opens the Settings on the MCP section, its Enable checkbox focused", async () => {
+    await renderApp("ask");
+    const dialog = await screen.findByTestId("model-prompt");
+    fireEvent.click(within(dialog).getByTestId("model-mcp-settings"));
+    expect(screen.queryByTestId("model-prompt")).toBeNull();
+    const settings = await screen.findByTestId("settings-dialog");
+    const enable = within(within(settings).getByTestId("mcp-enable")).getByRole("checkbox");
+    await waitFor(() => expect(enable).toHaveFocus());
+    expect(useStore.getState().settingsSection).toBe("mcp");
+    // the proposal is closed for this start only: no answer was stored
+    expect((await mockApi.getModelStatus()).prompt).toBe("ask");
+    // the gear button still opens the Settings at the top
+    fireEvent.click(within(settings).getByRole("button", { name: "Close" }));
+    fireEvent.click(screen.getByTestId("settings-button"));
+    const again = await screen.findByTestId("settings-dialog");
+    expect(useStore.getState().settingsSection).toBeNull();
+    await waitFor(() => expect(within(again).getAllByRole("radio").find((r) => (r as HTMLInputElement).checked)).toHaveFocus());
+  });
+
+  it("stays in the dialog while the download runs, and Settings leaves the download running", async () => {
+    await renderApp("ask");
+    const dialog = await screen.findByTestId("model-prompt");
+    vi.useFakeTimers();
+    await act(async () => {
+      fireEvent.click(within(dialog).getByTestId("model-install"));
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(450);
+    });
+    expect(within(dialog).getByTestId("model-progress")).toBeInTheDocument();
+    fireEvent.click(within(within(dialog).getByTestId("model-prompt-mcp")).getByRole("button", { name: "Settings" }));
+    expect(screen.queryByTestId("model-prompt")).toBeNull();
+    expect(screen.getByTestId("settings-dialog")).toBeInTheDocument();
+    expect(useStore.getState().modelStatus?.state).toBe("downloading");
+    await finishDownload();
+    expect(useStore.getState().modelStatus?.state).toBe("installed");
+  });
+});
+
+describe("examples of the proposal (local model)", () => {
+  it("between the first paragraph and the size: You type / it also finds, three rows and the exact-words note", async () => {
+    await renderApp("ask");
+    const dialog = await screen.findByTestId("model-prompt");
+    const block = within(dialog).getByTestId("model-prompt-examples");
+    // order in the dialog: what it enables, the examples, then the size
+    const what = within(dialog).getByTestId("model-prompt-what");
+    const size = within(dialog).getByTestId("model-prompt-size");
+    expect(what.compareDocumentPosition(block) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(block.compareDocumentPosition(size) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(within(block).getByRole("heading", { name: "You type / it also finds" })).toBeInTheDocument();
+    expect(block).toHaveAccessibleName("You type / it also finds");
+    expect(exampleRows(block)).toEqual([
+      ["March invoice", "Facture de mars", "Invoice for March services", "Your payment of 03/2026"],
+      ["wifi connection problem", "Le routeur ne répond plus", "Can't connect to the network", "Box en panne depuis hier"],
+      ["dentist appointment", "Rappel : consultation du 12 mai", "Dental appointment confirmation"],
+    ]);
+    expect(within(block).getByTestId("model-examples-note")).toHaveTextContent(
+      /^Exact words still come first: an order number or an address is found as before\.$/,
+    );
+    // the drawing is decorative: hidden from assistive technologies, it shows the first example
+    const drawing = within(block).getByTestId("model-illustration");
+    expect(drawing).toHaveAttribute("aria-hidden", "true");
+    expect(drawing).toHaveTextContent("March invoice");
+    for (const subject of ["Facture de mars", "Invoice for March services", "Your payment of 03/2026"]) expect(drawing).toHaveTextContent(subject);
+    expect(drawing.querySelector("linearGradient, radialGradient")).toBeNull();
+  });
+
+  it("in French", async () => {
+    setLang("fr");
+    await renderApp("ask");
+    const block = within(await screen.findByTestId("model-prompt")).getByTestId("model-prompt-examples");
+    expect(within(block).getByRole("heading", { name: "Vous tapez / il trouve aussi" })).toBeInTheDocument();
+    expect(exampleRows(block)).toEqual([
+      ["facture de mars", "March invoice", "Invoice for March services", "Votre règlement du 03/2026"],
+      ["problème de connexion wifi", "Can't connect to the network", "Le routeur ne répond plus", "Box en panne depuis hier"],
+      ["rendez-vous chez le dentiste", "Dental appointment confirmation", "Rappel : consultation du 12 mai"],
+    ]);
+    expect(within(block).getByTestId("model-examples-note")).toHaveTextContent(
+      /^Les mots exacts restent en tête : un numéro de commande ou une adresse se retrouvent comme avant\.$/,
+    );
+    expect(within(block).getByTestId("model-illustration")).toHaveTextContent("facture de mars");
+  });
+
+  it("stay visible while the download runs, also in the dialog opened by the AI search button", async () => {
+    await renderApp("not_installed");
+    fireEvent.click(screen.getByTestId("semantic-toggle"));
+    const dialog = await screen.findByTestId("model-prompt");
+    expect(within(dialog).getByTestId("model-prompt-examples")).toBeInTheDocument();
+    vi.useFakeTimers();
+    await act(async () => {
+      fireEvent.click(within(dialog).getByTestId("model-install"));
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(450);
+    });
+    expect(within(dialog).getByTestId("model-progress")).toBeInTheDocument();
+    const block = within(dialog).getByTestId("model-prompt-examples");
+    expect(within(block).getAllByTestId("model-example")).toHaveLength(3);
+    expect(within(block).getByTestId("model-examples-note")).toBeInTheDocument();
+    await finishDownload();
+    expect(screen.queryByTestId("model-prompt")).toBeNull();
   });
 });
 
@@ -285,14 +424,14 @@ describe("settings section of the local model (local model)", () => {
         kind: "other",
         code: "model_unreadable",
         params: {},
-        message: "The meaning search model cannot be read: download it again in Settings",
+        message: "The AI search model cannot be read: download it again in Settings",
       },
     });
     const reinstall = vi.spyOn(mockApi, "reinstallModel");
     await renderApp("installed");
     const section = openSettings();
     expect(within(section).getByTestId("model-error")).toHaveTextContent(
-      /^The meaning search model can't be read\. Download it again in Settings\.$/,
+      /^The AI search model can't be read\. Download it again in Settings\.$/,
     );
     const button = within(section).getByTestId("model-settings-install");
     expect(button).toHaveTextContent("Download again");
@@ -379,7 +518,7 @@ describe("Meaning toggle of the search bar (local model)", () => {
     const toggle = screen.getByTestId("semantic-toggle");
     expect(toggle).toHaveAttribute("data-state", "installed");
     expect(toggle).not.toHaveAttribute("aria-haspopup");
-    expect(toggle).toHaveAccessibleName("Meaning");
+    expect(toggle).toHaveAccessibleName("AI search");
     expect(toggle).toHaveAttribute("title", "Also find messages about the same topic, in French or English");
     await act(async () => {
       await useStore.getState().runSearch("facture");
@@ -401,15 +540,15 @@ describe("Meaning toggle of the search bar (local model)", () => {
     await renderApp();
     vi.useFakeTimers();
     const toggle = screen.getByTestId("semantic-toggle");
-    expect(toggle).toHaveAccessibleName("Meaning");
-    expect(toggle).toHaveAttribute("title", "Meaning search: install the local model (149 MB, once)");
+    expect(toggle).toHaveAccessibleName("AI search");
+    expect(toggle).toHaveAttribute("title", "AI search: install the local model (149 MB, once)");
     expect(toggle).not.toHaveAttribute("aria-pressed");
     expect(toggle).toHaveAttribute("aria-haspopup", "dialog");
     expect(toggle).toBeEnabled();
     fireEvent.click(toggle);
     const dialog = screen.getByTestId("model-prompt");
-    expect(within(dialog).getByRole("heading", { name: "Enable meaning search with a local model?" })).toBeInTheDocument();
-    expect(within(dialog).getAllByRole("button").map((b) => b.textContent)).toEqual(["Never", "Not now", "Install"]);
+    expect(within(dialog).getByRole("heading", { name: "Enable AI search with a local model?" })).toBeInTheDocument();
+    expect(within(dialog).getAllByRole("button").map((b) => b.textContent)).toEqual(["Settings", "Never", "Not now", "Install"]);
     // the search does not change: no meaning search without the model
     expect(useStore.getState().semantic).toBe(false);
     await act(async () => {
@@ -447,7 +586,7 @@ describe("Meaning toggle of the search bar (local model)", () => {
     const toggle = screen.getByTestId("semantic-toggle");
     expect(toggle).toHaveAttribute("data-state", "installing");
     expect(toggle).not.toHaveAttribute("aria-pressed");
-    expect(toggle).toHaveAttribute("title", expect.stringMatching(/^Meaning search: installing the local model \(\d+%\)$/));
+    expect(toggle).toHaveAttribute("title", expect.stringMatching(/^AI search: installing the local model \(\d+%\)$/));
     const mini = within(toggle).getByTestId("semantic-toggle-progress");
     expect(Number.parseFloat(mini.style.width)).toBeGreaterThan(0);
     fireEvent.click(toggle);
@@ -482,8 +621,8 @@ describe("Meaning toggle of the search bar (local model)", () => {
     setLang("fr");
     await renderApp();
     const toggle = screen.getByTestId("semantic-toggle");
-    expect(toggle).toHaveAccessibleName("Sens");
-    expect(toggle).toHaveAttribute("title", "Recherche par le sens : installer le modèle local (149 Mo, une fois)");
+    expect(toggle).toHaveAccessibleName("Recherche IA");
+    expect(toggle).toHaveAttribute("title", "Recherche IA : installer le modèle local (149 Mo, une fois)");
   });
 
   it("switches to relevance while on and brings back the previous sort, which stays the saved one", async () => {

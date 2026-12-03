@@ -32,7 +32,7 @@ faq:
     a: >-
       No. Mbox Viewer has no account, no telemetry and no update check. Apart from the images you
       choose to show, the only connection it opens on its own is the download of the optional
-      meaning search model when you start it. Your mailboxes and their indexes stay on your
+      AI search model when you start it. Your mailboxes and their indexes stay on your
       computer.
   - q: How do I update Mbox Viewer on Windows?
     a: >-

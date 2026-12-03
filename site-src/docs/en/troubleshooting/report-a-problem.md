@@ -47,7 +47,7 @@ faq:
   - q: Does Mbox Viewer send crash reports by itself?
     a: >-
       No. The app has no telemetry. Apart from the images you choose to show, the only connection
-      it opens on its own is the download of the meaning search model when you start it. The
+      it opens on its own is the download of the AI search model when you start it. The
       maintainer
       learns about a problem only when someone reports it.
 ---

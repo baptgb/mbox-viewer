@@ -1,4 +1,4 @@
-# Mbox Viewer: optional local model for meaning search
+# Mbox Viewer: optional local model for AI search (search by meaning)
 
 Date: 2026-12-03. Status: scout decision, ready for implementation on the branch
 `feature/local-model` (not merged into `main` before the owner has tested it). No em dash in this
@@ -9,7 +9,8 @@ the MCP spec.
 
 The user can install, once and only on request, a small multilingual embedding model. With it the
 app finds messages about a topic even when they do not contain the words of the query, across French
-and English ("meaning search"), and the similar messages of the reading pane get better.
+and English ("AI search", which searches by meaning), and the similar messages of the reading
+pane get better.
 
 - Without the model, the app behaves exactly as v0.8: same commands, same results, same memory.
 - The only network access the app ever makes is the model download that the user starts. Nothing
@@ -318,20 +319,20 @@ words under a field operator keep filtering in every mode.
 
 ### 9.2 User interface
 
-- **Search bar:** a button "Meaning" / "Sens" (icon plus label), always shown when the backend
+- **Search bar:** a button "AI search" / "Recherche IA" (icon plus label), always shown when the backend
   reports a model status (hidden when `modelStatus` is null). Model installed: a toggle
   (`aria-pressed`). Model not installed or install failed: an "off, available" style (dashed
-  outline, no `aria-pressed`, `aria-haspopup="dialog"`), tooltip "Meaning search: install the local
-  model (149 MB, once)" / « Recherche par le sens : installer le modèle local (149 Mo, une fois) »;
+  outline, no `aria-pressed`, `aria-haspopup="dialog"`), tooltip "AI search: install the local
+  model (149 MB, once)" / « Recherche IA : installer le modèle local (149 Mo, une fois) »;
   a click opens the dialog of section 10.1. Install running: a thin progress line under the label,
-  tooltip "Meaning search: installing the local model (42%)" / « Recherche par le sens : installation
+  tooltip "AI search: installing the local model (42%)" / « Recherche IA : installation
   du modèle local (42 %) », a click opens the same dialog with the progress and Cancel. On, the
   app searches in `hybrid` mode and the sort switches to
   relevance (the user can still pick a date sort); off, the sort in use before comes back, and the
   forced relevance is never saved in the prefs. The state lasts for the session
   (`sessionStorage`): each start searches by keywords, as v0.8. Tooltip: "Also find messages about the same topic, in French or English".
 - Results found only by meaning carry a small badge "By meaning" / "Par le sens" (`semantic_match`).
-- While the active mailbox is being prepared, the warning chip reads "Meaning search covers 12,000
+- While the active mailbox is being prepared, the warning chip reads "AI search covers 12,000
   of 50,000 messages for now" and updates with `embedding-progress`.
 - **Similar messages** (reading pane, `search_similar`): when the message has a vector, list A =
   the current `MoreLikeThisQuery` (first 150) and list B = the cosine neighbours (first 150), both
@@ -351,7 +352,7 @@ not installed and no install is running, `Settings.semantic.prompt` is `ask`, `s
 null or in the past, and no other dialog is open. It is evaluated after the first `list_mailboxes`
 (a registered mailbox is enough) and again each time a mailbox becomes ready (`mailbox-updated`),
 so a new user who starts on the Welcome screen gets it once the first mailbox is open and indexed.
-The Meaning button of the search bar opens the same dialog at any time while the model is not
+The AI search button of the search bar opens the same dialog at any time while the model is not
 installed (section 9.2). It is a modal dialog with three buttons.
 **Install** calls `install_model`; the dialog then shows the progress with **Cancel** and closes
 when the model is installed (it can be closed earlier, the download goes on). **Not now** sets
@@ -361,7 +362,7 @@ The size comes from `ModelStatus.download_bytes`, formatted in decimal units wit
 
 English (`model.prompt.*`):
 
-- Title: "Enable meaning search with a local model?"
+- Title: "Enable AI search with a local model?"
 - Body 1: "Mbox Viewer can then find messages about a topic even when they do not contain the words
   you type, in French and in English, and suggest better similar messages."
 - Body 2: "This needs a one-time download of {size}. The model is stored in the app data folder on
@@ -369,11 +370,35 @@ English (`model.prompt.*`):
 - Body 3: "After this download, the model works offline. Apart from the images you choose to show,
   Mbox Viewer makes no other connection on its own." (Show images and Always show images load
   remote content: the sentence must not claim more.)
+- MCP note, after Body 3 (`data-testid="model-prompt-mcp"`, key `model.prompt.mcp`): "To let an
+  external AI agent read your mail instead (Claude Desktop, Claude Code or another MCP client),
+  enable the MCP server in {settings}. What that agent reads is sent to its model provider
+  (Anthropic for Claude, or another), unlike AI search, which stays on this computer." `{settings}`
+  is a button labelled "Settings" (`model.prompt.mcpSettings`, `data-testid="model-mcp-settings"`)
+  that closes the dialog and opens the Settings on the MCP section
+  (`setSettingsOpen(true, "mcp")`: the section scrolls into view and its Enable checkbox gets the
+  focus). The note stays visible while the download runs.
 - Buttons: "Install", "Not now", "Never".
+- Examples block, between Body 1 and Body 2 (`data-testid="model-prompt-examples"`), titled "You
+  type / it also finds". Three rows, each with the query in a search-looking pill, then two or three
+  message subjects that it finds although they do not contain the typed words, in the other
+  language where relevant:
+  - "March invoice" finds "Facture de mars", "Invoice for March services" and "Your payment of
+    03/2026".
+  - "wifi connection problem" finds "Le routeur ne répond plus", "Can't connect to the network" and
+    "Box en panne depuis hier".
+  - "dentist appointment" finds "Rappel : consultation du 12 mai" and "Dental appointment
+    confirmation".
+  Under the rows: "Exact words still come first: an order number or an address is found as
+  before." Above the block, a decorative inline SVG of about 300 by 90 pixels (`aria-hidden`, drawn
+  with `currentColor` and the CSS variables of the theme, no gradient) shows a search pill on the
+  left linked by lines to three message cards on the right, with the subjects of the first example.
+  The block stays visible while the download runs, and it may scroll inside the dialog at the
+  minimum window size.
 
 French (`model.prompt.*`):
 
-- Titre : « Activer la recherche par le sens avec un modèle local ? »
+- Titre : « Activer la recherche IA avec un modèle local ? »
 - Texte 1 : « Mbox Viewer pourra alors retrouver les messages qui parlent d'un sujet même s'ils ne
   contiennent pas les mots que vous tapez, en français comme en anglais, et proposer des messages
   similaires plus pertinents. »
@@ -382,7 +407,20 @@ French (`model.prompt.*`):
   moment dans les Paramètres. »
 - Texte 3 : « Après ce téléchargement, le modèle fonctionne hors connexion. En dehors des images
   que vous choisissez d'afficher, Mbox Viewer n'établit aucune autre connexion de lui-même. »
+- Note MCP : « Pour laisser un agent IA externe lire votre courrier (Claude Desktop, Claude Code ou
+  un autre client MCP), activez le serveur MCP dans les {settings}. Ce que cet agent lit est
+  transmis à son fournisseur de modèle (Anthropic pour Claude, ou un autre), contrairement à la
+  recherche IA, qui reste sur cet ordinateur. » Le bouton {settings} s'intitule « Paramètres ».
 - Boutons : « Installer », « Plus tard », « Jamais ».
+- Exemples, entre le texte 1 et le texte 2, sous le titre « Vous tapez / il trouve aussi » :
+  - « facture de mars » trouve « March invoice », « Invoice for March services » et « Votre
+    règlement du 03/2026 ».
+  - « problème de connexion wifi » trouve « Can't connect to the network », « Le routeur ne répond
+    plus » et « Box en panne depuis hier ».
+  - « rendez-vous chez le dentiste » trouve « Dental appointment confirmation » et « Rappel :
+    consultation du 12 mai ».
+  Sous les exemples : « Les mots exacts restent en tête : un numéro de commande ou une adresse se
+  retrouvent comme avant. »
 
 Fallback confirmation (`model.fallback.*`), when the copy of the model is no longer available:
 "The usual copy of the model is no longer available. Mbox Viewer can download the original model
@@ -391,7 +429,7 @@ du modèle n'est plus disponible. Mbox Viewer peut télécharger le modèle d'or
 {size}. Il le convertit sur votre ordinateur en un modèle identique de 149 Mo. » Buttons "Download"
 / "Cancel", « Télécharger » / « Annuler ».
 
-### 10.2 Settings section "Meaning search" / « Recherche par le sens »
+### 10.2 Settings section "Local model" / « Modèle local »
 
 New component `src/components/SemanticSection.tsx`, after the reading section and before the MCP
 section of `SettingsDialog.tsx`.
@@ -406,9 +444,9 @@ section of `SettingsDialog.tsx`.
   - "The installation failed: {error}" / « L'installation a échoué : {error} » (translated by code).
 - Buttons: **Install** (not installed or failed), **Download again** (in place of Install when
   the model files cannot be read), **Remove the model** (installed; confirmation: "Remove the
-  model and the prepared data of every mailbox? Meaning search stops until you install the model
+  model and the prepared data of every mailbox? AI search stops until you install the model
   again, and the installation is no longer suggested at startup." / « Supprimer le modèle et les
-  données préparées de toutes les boîtes ? La recherche par le sens s'arrête jusqu'à la prochaine
+  données préparées de toutes les boîtes ? La recherche IA s'arrête jusqu'à la prochaine
   installation, et l'installation n'est plus proposée au démarrage. »). Removing sets `prompt` to
   `never`.
 - Preparation: "Prepared: 3 of 4 mailboxes. Inbox: 12,000 of 50,000 messages." / « Préparation :
@@ -417,7 +455,7 @@ section of `SettingsDialog.tsx`.
   (`prompt` = `ask` when ticked).
 - Credits line with the model name and licence (section 4).
 
-## 11. Contracts (to add to `docs/contracts.md`, section "Meaning search (v0.9)")
+## 11. Contracts (to add to `docs/contracts.md`, section "AI search (v0.9)")
 
 ### 11.1 Rust and TypeScript types
 
@@ -474,19 +512,19 @@ Errors, `AppError::Coded` of kind `other`:
 
 | Situation | code | params | Message |
 |---|---|---|---|
-| `semantic` or `hybrid` search (app, MCP, command line) without the model | `model_not_installed` | | `The meaning search model is not installed: install it in Settings` |
-| `install_model` while an install runs | `model_install_running` | | `The meaning search model is already being installed` |
-| network or HTTP failure | `model_download_failed` | `error` | `The download of the meaning search model failed: {error}` |
+| `semantic` or `hybrid` search (app, MCP, command line) without the model | `model_not_installed` | | `The AI search model is not installed: install it in Settings` |
+| `install_model` while an install runs | `model_install_running` | | `The AI search model is already being installed` |
+| network or HTTP failure | `model_download_failed` | `error` | `The download of the AI search model failed: {error}` |
 | size or SHA-256 differs from the pinned value | `model_checksum_mismatch` | `file` | `The downloaded file {file} is not the expected one: nothing was installed` |
-| not enough space for the download | `model_not_enough_disk_space` | `needed`, `available` (bytes, plain digits) | `Not enough disk space to install the meaning search model: {needed} needed, {available} available` |
-| installed files missing, wrong size, wrong checksum or unparsable | `model_unreadable` | | `The meaning search model cannot be read: download it again in Settings` |
+| not enough space for the download | `model_not_enough_disk_space` | `needed`, `available` (bytes, plain digits) | `Not enough disk space to install the AI search model: {needed} needed, {available} available` |
+| installed files missing, wrong size, wrong checksum or unparsable | `model_unreadable` | | `The AI search model cannot be read: download it again in Settings` |
 
 Search warnings:
 
 | Situation | code | params | Message |
 |---|---|---|---|
-| vectors missing for part of the mailbox | `semantic_index_incomplete` | `done`, `total` (plain digits) | `Meaning search covers {done} of {total} messages for now` |
-| no free text to compare | `semantic_query_empty` | | `Meaning search needs words to compare: the query was searched by keywords only` |
+| vectors missing for part of the mailbox | `semantic_index_incomplete` | `done`, `total` (plain digits) | `AI search covers {done} of {total} messages for now` |
+| no free text to compare | `semantic_query_empty` | | `AI search needs words to compare: the query was searched by keywords only` |
 
 ## 12. MCP server and command line
 
@@ -494,14 +532,14 @@ Search warnings:
   `hybrid`). Items gain `semantic_match` (only when true). The tool descriptions say that
   `semantic` finds messages about a topic in any language and that operators still filter.
 - Without the model, `mode` other than `keyword` is an `isError` result with the text
-  `model_not_installed: The meaning search model is not installed. Ask the user to install it in
+  `model_not_installed: The AI search model is not installed. Ask the user to install it in
   Mbox Viewer Settings, or search with mode keyword.` Warnings use the codes of section 11.3.
 - `search_similar` keeps its parameters and uses the vectors when they exist (section 9.2).
 - The MCP server and the command line never download, never embed mail and never write
   `vectors.bin`: they load the installed model read-only (lazily, dropped after 5 idle minutes in
   the MCP process), embed only the query, and read the sidecar. The audit log records `mode`.
 - Command line: `--search` and `--search-all` gain `--mode keyword|semantic|hybrid` (default
-  `keyword`). Model missing: stderr `mbox-viewer: model_not_installed: The meaning search model is
+  `keyword`). Model missing: stderr `mbox-viewer: model_not_installed: The AI search model is
   not installed: install it in Settings`, exit code 1 (same class as a mailbox that is not ready).
   Warnings go to stderr as today.
 
@@ -545,7 +583,7 @@ Search warnings:
   HTTP, so it is tested through a `Fetcher` trait with an in-memory implementation (checksum
   mismatch, oversized body, resume, cancellation, disk full, redirect refused, atomic rename); the
   real-network test is `#[ignore]`.
-- Frontend (vitest): store logic of the prompt (ask, snooze, never), Meaning toggle, mode passed to
+- Frontend (vitest): store logic of the prompt (ask, snooze, never), AI search toggle, mode passed to
   `search`, warnings and badge, settings section states, i18n keys in both languages.
 - Mock (`src/api/mock.ts`): `ModelStatus` in `localStorage`, a simulated install with progress
   events, `hybrid` search through a small synonym table over the mock messages (French and English
@@ -563,10 +601,10 @@ meaning), `index/similar.rs`, `index/multi.rs`, `mcp/tools.rs`, `cli/mod.rs`, `C
 tauri.ts, mock.ts, mockMessages.ts}`, `src/store.ts`, `src/i18n.ts`, `SearchBar.tsx`,
 `SettingsDialog.tsx`, new `SemanticSection.tsx` and `ModelPrompt.tsx`. Contracts:
 `docs/contracts.md`, `docs/messages.md`. Website (en and fr): a new page
-`search/meaning-search.md`, and updates of `about/privacy.md`, `settings/reference.md`,
+`search/ai-search.md`, and updates of `about/privacy.md`, `settings/reference.md`,
 `reading/similar-messages.md`, `about/changelog.md`, `mcp/overview.md` and the MCP tools page,
 because they state that the app makes no network connection of its own. The new wording is "Mbox
-Viewer makes no network connection of its own, except the download of the meaning search model
+Viewer makes no network connection of its own, except the download of the AI search model
 when you start it."
 
 ## 16. Risks

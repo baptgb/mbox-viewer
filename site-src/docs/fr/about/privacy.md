@@ -9,12 +9,12 @@ related:
   - reading/attachments
   - reading/reading-pane
   - getting-started/where-your-data-lives
-  - search/meaning-search
+  - search/ai-search
 faq:
   - q: Mbox Viewer envoie-t-il mes e-mails quelque part ?
     a: >-
       Non. Mbox Viewer n'établit aucune connexion réseau de lui-même, hormis le téléchargement du
-      modèle de recherche par le sens quand vous le lancez. Il n'a ni compte, ni télémétrie, ni
+      modèle de recherche IA quand vous le lancez. Il n'a ni compte, ni télémétrie, ni
       vérification des mises à jour, et il lit vos fichiers `.mbox` sur votre ordinateur
       uniquement.
   - q: Mbox Viewer modifie-t-il mon fichier mbox ?
@@ -50,7 +50,7 @@ faq:
       Retirez la boîte mail de la barre latérale pour supprimer son index, puis supprimez le
       dossier de données et le dossier des journaux de l'application. Votre fichier `.mbox` reste
       à sa place.
-  - q: Que révèle le téléchargement du modèle de recherche par le sens ?
+  - q: Que révèle le téléchargement du modèle de recherche IA ?
     a: >-
       Il révèle à Hugging Face l'adresse IP de votre ordinateur et le nom des deux fichiers du
       modèle. La requête ne porte ni cookie ni compte, et rien de votre courrier n'est envoyé.
@@ -63,7 +63,7 @@ faq:
 
 Mbox Viewer garde votre courrier sur votre ordinateur. L'application n'a ni compte, ni télémétrie,
 ni vérification des mises à jour. Elle n'établit aucune connexion réseau d'elle-même, hormis le
-téléchargement du modèle de recherche par le sens quand vous le lancez. Elle lit
+téléchargement du modèle de recherche IA quand vous le lancez. Elle lit
 les fichiers `.mbox` en lecture seule et écrit son index, ses réglages, les tags et les dossiers
 virtuels dans un dossier de données de votre compte utilisateur. Les images distantes sont
 bloquées et les scripts contenus dans les e-mails ne s'exécutent jamais. Un agent IA ne peut lire
@@ -76,8 +76,8 @@ votre courrier qu'après que vous avez activé le serveur MCP et coché une boî
 | Liste des boîtes mail et index | `~/Library/Application Support/com.mboxviewer.viewer/` | `%LOCALAPPDATA%\com.mboxviewer.viewer\` |
 | Tags et dossiers virtuels | `annotations/` dans le même dossier | `annotations\` dans le même dossier |
 | Réglages et jeton MCP | `settings.json` dans le même dossier | `settings.json` dans le même dossier |
-| Modèle de recherche par le sens, s'il est installé | `models/` dans le même dossier | `models\` dans le même dossier |
-| Données préparées pour la recherche par le sens | `vectors.bin` dans le dossier d'index de chaque boîte | `vectors.bin` dans le dossier d'index de chaque boîte |
+| Modèle de recherche IA, s'il est installé | `models/` dans le même dossier | `models\` dans le même dossier |
+| Données préparées pour la recherche IA | `vectors.bin` dans le dossier d'index de chaque boîte | `vectors.bin` dans le dossier d'index de chaque boîte |
 | Journaux et journal d'audit MCP | `~/Library/Logs/com.mboxviewer.viewer/` | `%LOCALAPPDATA%\com.mboxviewer.viewer\logs\` |
 | Pièces jointes que vous ouvrez | `mbox-viewer-attachments/` dans le dossier temporaire du système | `%TEMP%\mbox-viewer-attachments\` |
 
@@ -93,8 +93,8 @@ modifiable que par votre compte. La page
 L'application ne se connecte jamais d'elle-même. Quatre actions peuvent atteindre le réseau, et
 c'est vous qui lancez chacune d'elles :
 
-- **Installer** télécharge le [modèle de recherche par le sens](/docs/search/meaning-search). Ce
-  bouton figure dans la fenêtre qui propose le modèle, que le bouton **Sens** de la barre de
+- **Installer** télécharge le [modèle de recherche IA](/docs/search/ai-search). Ce
+  bouton figure dans la fenêtre qui propose le modèle, que le bouton **Recherche IA** de la barre de
   recherche ouvre aussi, et dans la section **Modèle local** des Paramètres. C'est la seule connexion que l'application ouvre elle-même.
 - **Afficher les images** charge les images distantes du message affiché. Le réglage **Toujours
   afficher les images distantes** les charge pour tous les messages.
@@ -166,7 +166,7 @@ page [Signaler un problème](/docs/troubleshooting/report-a-problem) liste ce qu
    `annotations/removed/`.
 2. Quittez Mbox Viewer.
 3. Supprimez le dossier de données et le dossier des journaux listés plus haut. Le dossier de
-   données contient aussi le modèle de recherche par le sens, que le bouton **Supprimer le
+   données contient aussi le modèle de recherche IA, que le bouton **Supprimer le
    modèle…** des Paramètres efface à lui seul.
 4. Supprimez l'application elle-même, ou désinstallez-la sur Windows depuis
    **Paramètres › Applications**.

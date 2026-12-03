@@ -103,7 +103,7 @@
       "name": "Does Mbox Viewer send my emails anywhere?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "No. Mbox Viewer makes no network connection of its own, except the download of the meaning search model when you start it. It has no account, no telemetry and no update check, and it reads your .mbox files on your computer only."
+        "text": "No. Mbox Viewer makes no network connection of its own, except the download of the AI search model when you start it. It has no account, no telemetry and no update check, and it reads your .mbox files on your computer only."
       }
     },
     {
@@ -164,7 +164,7 @@
     },
     {
       "@type": "Question",
-      "name": "What does the download of the meaning search model reveal?",
+      "name": "What does the download of the AI search model reveal?",
       "acceptedAnswer": {
         "@type": "Answer",
         "text": "It reveals the IP address of your computer and the names of the two model files to Hugging Face. The request carries no cookie and no account, and nothing about your mail is sent."
@@ -243,7 +243,7 @@
         <li><a href="../../docs/search/save-a-search-as-a-folder.html">Save a search as a folder</a></li>
         <li><a href="../../docs/search/attachments-content.html">Search inside attachments</a></li>
         <li><a href="../../docs/search/statistics-and-filters.html">Statistics and filters</a></li>
-        <li><a href="../../docs/search/meaning-search.html">Meaning search</a></li>
+        <li><a href="../../docs/search/ai-search.html">AI search</a></li>
       </ul>
     </div>
     <div class="doc-nav-section">
@@ -317,7 +317,7 @@
       </nav>
       <div class="doc-content">
 <p>Mbox Viewer keeps your mail on your computer. The app has no account, no telemetry and no update
-check. It makes no network connection of its own, except the download of the meaning search model
+check. It makes no network connection of its own, except the download of the AI search
 when you start it. It reads <code>.mbox</code> files read-only and writes
 its index, settings, tags and virtual folders to a data folder in your user account. Remote images
 are blocked and scripts in emails never run. An AI agent can read your mail only after you turn on
@@ -348,12 +348,12 @@ the MCP server and tick a mailbox.</p>
 <td><code>settings.json</code> in the same folder</td>
 </tr>
 <tr>
-<td>Meaning search model, when installed</td>
+<td>AI search model, when installed</td>
 <td><code>models/</code> in the same folder</td>
 <td><code>models\</code> in the same folder</td>
 </tr>
 <tr>
-<td>Prepared data for meaning search</td>
+<td>Prepared data for AI search</td>
 <td><code>vectors.bin</code> in the index folder of each mailbox</td>
 <td><code>vectors.bin</code> in the index folder of each mailbox</td>
 </tr>
@@ -378,8 +378,8 @@ account only.</p>
 <p>The app makes no connection on its own. Four actions can reach the network, and you start each of
 them:</p>
 <ul>
-<li><strong>Install</strong> downloads the <a href="../../docs/search/meaning-search.html">meaning search model</a>. The button sits
-in the dialog that offers the model, which the <strong>Meaning</strong> button of the search bar also opens,
+<li><strong>Install</strong> downloads the <a href="../../docs/search/ai-search.html">AI search model</a>. The button sits
+in the dialog that offers the model, which the <strong>AI search</strong> button of the search bar also opens,
 and in the <strong>Local model</strong> section of Settings.
 This is the only connection that the app itself opens.</li>
 <li><strong>Show images</strong> loads the remote images of the message you read. <strong>Always show images</strong> in
@@ -462,7 +462,7 @@ you share it, and remove the parts listed in <a href="../../docs/troubleshooting
 <li>In the sidebar, right-click each mailbox and choose <strong>Remove from list</strong>. This deletes its index
 and sets its tags and folders aside in <code>annotations/removed/</code>.</li>
 <li>Quit Mbox Viewer.</li>
-<li>Delete the data folder and the logs folder listed above. The data folder also holds the meaning
+<li>Delete the data folder and the logs folder listed above. The data folder also holds the AI
 search model, which <strong>Remove the model…</strong> in Settings deletes on its own.</li>
 <li>Delete the app itself, or uninstall it on Windows from <strong>Settings › Apps</strong>.</li>
 </ol>
@@ -474,7 +474,7 @@ them.</p>
       <div class="faq">
       <details open>
         <summary>Does Mbox Viewer send my emails anywhere?</summary>
-        <div class="faq-answer"><p>No. Mbox Viewer makes no network connection of its own, except the download of the meaning search model when you start it. It has no account, no telemetry and no update check, and it reads your <code>.mbox</code> files on your computer only.</p></div>
+        <div class="faq-answer"><p>No. Mbox Viewer makes no network connection of its own, except the download of the AI search model when you start it. It has no account, no telemetry and no update check, and it reads your <code>.mbox</code> files on your computer only.</p></div>
       </details>
       <details>
         <summary>Does Mbox Viewer modify my mbox file?</summary>
@@ -505,7 +505,7 @@ them.</p>
         <div class="faq-answer"><p>Remove the mailbox from the sidebar to delete its index, then delete the data folder and the logs folder of the app. Your <code>.mbox</code> file stays where it is.</p></div>
       </details>
       <details>
-        <summary>What does the download of the meaning search model reveal?</summary>
+        <summary>What does the download of the AI search model reveal?</summary>
         <div class="faq-answer"><p>It reveals the IP address of your computer and the names of the two model files to Hugging Face. The request carries no cookie and no account, and nothing about your mail is sent.</p></div>
       </details>
       <details>
@@ -521,7 +521,7 @@ them.</p>
         <li><a href="../../docs/reading/attachments.html">Open and save attachments</a><span>Open or save the attachments of a message in Mbox Viewer, find messages by file name, and learn which file types the app refuses to open.</span></li>
         <li><a href="../../docs/reading/reading-pane.html">The reading pane</a><span>The reading pane shows the message you select. You can hide it, move between messages with j and k, block remote images and view the original source.</span></li>
         <li><a href="../../docs/about/limits.html">Limits and known issues</a><span>Mbox Viewer 0.8.0 parses the first 64 MiB of a message and reads attachments up to 20 MiB. This page lists every limit and the known issues.</span></li>
-        <li><a href="../../docs/search/meaning-search.html">Meaning search</a><span>An optional 149 MB model lets Mbox Viewer find messages about a topic without the exact words, in French and English. Learn how to install and remove it.</span></li>
+        <li><a href="../../docs/search/ai-search.html">AI search</a><span>AI search uses an optional 149 MB local model to find messages about a topic without the exact words, in French and English. See examples and limits.</span></li>
       </ul>
     </section>
     <footer class="doc-meta">
