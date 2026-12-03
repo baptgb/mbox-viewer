@@ -100,7 +100,7 @@ Trois sortes de messages sont écartées des résultats :
 L'application masque la section **Messages similaires** quand aucun autre message n'est assez
 proche, ce qui arrive quand le message offre trop peu de mots marquants. C'est le cas d'un message qui ne contient qu'une image, d'une réponse d'une ligne
 ou d'un texte dont les mots n'apparaissent nulle part ailleurs dans la boîte mail. Cherchez plutôt
-un mot du message, ou servez-vous du [panneau des facettes](/docs/search/statistics-and-facets)
+un mot du message, ou servez-vous du [panneau Filtres](/docs/search/statistics-and-facets)
 pour regarder le même expéditeur ou le même mois.
 
 ## Un agent IA peut-il trouver des messages similaires ?

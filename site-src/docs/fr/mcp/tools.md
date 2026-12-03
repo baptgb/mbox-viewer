@@ -245,7 +245,7 @@ n'utilisent ni modèle ni connexion réseau.
   calendrier et couvrent les mois les plus récents qui ont des messages. Les mois s'écrivent
   `YYYY-MM`, les jours vont de `1` pour lundi à `7` pour dimanche, et les deux sont comptés dans le fuseau horaire de l'ordinateur, comme `after:` et `before:`.
   Le domaine est la partie de l'adresse de l'expéditeur après le @. La page
-  [Statistiques et facettes](/docs/search/statistics-and-facets) montre les mêmes comptes dans
+  [Statistiques et filtres](/docs/search/statistics-and-facets) montre les mêmes comptes dans
   l'application.
 - `search_similar` choisit les mots marquants d'un message, dans son objet, son corps, les noms de
   ses pièces jointes et leur texte, et renvoie les messages qui en partagent le plus. Il écarte le message lui-même, les autres messages de sa conversation et

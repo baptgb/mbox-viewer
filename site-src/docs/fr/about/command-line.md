@@ -391,7 +391,7 @@ et les jours suivent au contraire l'ordre du calendrier. Les mois s'écrivent `Y
 jours vont de `1` pour lundi à `7` pour dimanche. Les deux sont comptés dans le fuseau horaire de
 l'ordinateur, comme `after:` et `before:`. La sortie affiche une ligne par groupe avec son compte, puis elle donne le nombre de messages trouvés. Avec `--json`, la
 commande affiche le résultat de l'outil MCP `get_statistics`. La page
-[Statistiques et facettes](/docs/search/statistics-and-facets) explique ces comptes.
+[Statistiques et filtres](/docs/search/statistics-and-facets) explique ces comptes.
 
 ## Comment trouver des messages similaires ?
 

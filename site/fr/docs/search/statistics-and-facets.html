@@ -3,16 +3,16 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Statistiques et facettes | Mbox Viewer</title>
-<meta name="description" content="Le panneau des facettes compte les expéditeurs, les mois et les libellés d'une recherche. Les agents IA obtiennent les mêmes comptes avec get_statistics.">
+<title>Statistiques et filtres | Mbox Viewer</title>
+<meta name="description" content="Le panneau Filtres compte les expéditeurs, les mois et les libellés d'une recherche. Les agents IA obtiennent les mêmes comptes avec get_statistics.">
 <link rel="canonical" href="https://baptgb.github.io/mbox-viewer/fr/docs/search/statistics-and-facets.html">
 <link rel="alternate" hreflang="en" href="https://baptgb.github.io/mbox-viewer/docs/search/statistics-and-facets.html">
 <link rel="alternate" hreflang="fr" href="https://baptgb.github.io/mbox-viewer/fr/docs/search/statistics-and-facets.html">
 <link rel="alternate" hreflang="x-default" href="https://baptgb.github.io/mbox-viewer/docs/search/statistics-and-facets.html">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Mbox Viewer">
-<meta property="og:title" content="Statistiques et facettes">
-<meta property="og:description" content="Le panneau des facettes compte les expéditeurs, les mois et les libellés d'une recherche. Les agents IA obtiennent les mêmes comptes avec get_statistics.">
+<meta property="og:title" content="Statistiques et filtres">
+<meta property="og:description" content="Le panneau Filtres compte les expéditeurs, les mois et les libellés d'une recherche. Les agents IA obtiennent les mêmes comptes avec get_statistics.">
 <meta property="og:url" content="https://baptgb.github.io/mbox-viewer/fr/docs/search/statistics-and-facets.html">
 <meta property="og:image" content="https://baptgb.github.io/mbox-viewer/docs/img/facets-panel.png">
 <meta property="og:image:width" content="2560">
@@ -21,8 +21,8 @@
 <meta property="og:locale" content="fr_FR">
 <meta property="og:locale:alternate" content="en_US">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Statistiques et facettes">
-<meta name="twitter:description" content="Le panneau des facettes compte les expéditeurs, les mois et les libellés d'une recherche. Les agents IA obtiennent les mêmes comptes avec get_statistics.">
+<meta name="twitter:title" content="Statistiques et filtres">
+<meta name="twitter:description" content="Le panneau Filtres compte les expéditeurs, les mois et les libellés d'une recherche. Les agents IA obtiennent les mêmes comptes avec get_statistics.">
 <meta name="twitter:image" content="https://baptgb.github.io/mbox-viewer/docs/img/facets-panel.png">
 <meta name="twitter:image:alt" content="Le panneau Filters de Mbox Viewer (interface en anglais) affiche les principaux expéditeurs, une bande de barres mensuelles et le nombre de messages par libellé pour une recherche sur le libellé Projects/Atlas. Une puce qui nomme ce libellé apparaît au-dessus des sept résultats.">
 <meta name="theme-color" content="#f4f7fb" media="(prefers-color-scheme: light)">
@@ -35,8 +35,8 @@
 {
   "@context": "https://schema.org",
   "@type": "TechArticle",
-  "headline": "Statistiques et facettes",
-  "description": "Le panneau des facettes compte les expéditeurs, les mois et les libellés d'une recherche. Les agents IA obtiennent les mêmes comptes avec get_statistics.",
+  "headline": "Statistiques et filtres",
+  "description": "Le panneau Filtres compte les expéditeurs, les mois et les libellés d'une recherche. Les agents IA obtiennent les mêmes comptes avec get_statistics.",
   "inLanguage": "fr",
   "datePublished": "2026-12-02",
   "dateModified": "2026-12-02",
@@ -86,7 +86,7 @@
     {
       "@type": "ListItem",
       "position": 3,
-      "name": "Statistiques et facettes",
+      "name": "Statistiques et filtres",
       "item": "https://baptgb.github.io/mbox-viewer/fr/docs/search/statistics-and-facets.html"
     }
   ]
@@ -100,7 +100,7 @@
   "mainEntity": [
     {
       "@type": "Question",
-      "name": "Comment ouvrir le panneau des facettes ?",
+      "name": "Comment ouvrir le panneau Filtres ?",
       "acceptedAnswer": {
         "@type": "Answer",
         "text": "Cliquez sur le bouton Filtres dans l'en-tête de la liste des messages. Le panneau montre les principaux expéditeurs, les mois et les libellés de la recherche en cours. Cliquez de nouveau sur le bouton pour le fermer."
@@ -108,10 +108,10 @@
     },
     {
       "@type": "Question",
-      "name": "Que fait un clic sur une facette ?",
+      "name": "Que fait un clic sur un filtre ?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Il ajoute l'opérateur correspondant à votre requête, et la liste ne garde que les messages qui correspondent aussi à cette facette. Une puce au-dessus de la liste des messages montre le filtre ajouté, et sa croix le retire."
+        "text": "Il ajoute l'opérateur correspondant à votre requête, et la liste ne garde que les messages qui correspondent aussi à ce filtre. Une puce au-dessus de la liste des messages montre le filtre ajouté, et sa croix le retire."
       }
     },
     {
@@ -148,15 +148,15 @@
     },
     {
       "@type": "Question",
-      "name": "Les facettes modifient-elles ma boîte mail ou mes tags ?",
+      "name": "Les filtres modifient-ils ma boîte mail ou mes tags ?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Non. Les facettes lisent l'index et modifient seulement votre requête. Elles n'écrivent rien dans le fichier .mbox, les tags ou les dossiers virtuels."
+        "text": "Non. Les filtres lisent l'index et modifient seulement votre requête. Ils n'écrivent rien dans le fichier .mbox, les tags ou les dossiers virtuels."
       }
     },
     {
       "@type": "Question",
-      "name": "Pourquoi le compte d'une facette diffère-t-il du nombre de résultats après un clic ?",
+      "name": "Pourquoi le compte d'un filtre diffère-t-il du nombre de résultats après un clic ?",
       "acceptedAnswer": {
         "@type": "Answer",
         "text": "Les deux nombres sont égaux, car un clic sur un expéditeur trouve cette adresse exacte et un clic sur un mois utilise le même fuseau horaire que le compte. S'ils diffèrent, l'index a été reconstruit ou la requête a changé entre-temps. Relancez la recherche pour rafraîchir le panneau."
@@ -234,7 +234,7 @@
         <li><a href="../../../fr/docs/search/labels.html">Libellés Gmail et libellés système</a></li>
         <li><a href="../../../fr/docs/search/save-a-search-as-a-folder.html">Enregistrer une recherche dans un dossier</a></li>
         <li><a href="../../../fr/docs/search/attachments-content.html">Chercher dans les pièces jointes</a></li>
-        <li><a href="../../../fr/docs/search/statistics-and-facets.html" aria-current="page">Statistiques et facettes</a></li>
+        <li><a href="../../../fr/docs/search/statistics-and-facets.html" aria-current="page">Statistiques et filtres</a></li>
       </ul>
     </div>
     <div class="doc-nav-section">
@@ -299,20 +299,20 @@
     </div>
   </nav>
   <main id="main" class="doc-main">
-    <nav class="breadcrumbs" aria-label="Fil d'Ariane"><ol><li><a href="../../../fr/">Accueil</a></li><li><a href="../../../fr/docs/">Documentation</a></li><li><a href="../../../fr/docs/#search">Recherche</a></li><li aria-current="page">Statistiques et facettes</li></ol></nav>
+    <nav class="breadcrumbs" aria-label="Fil d'Ariane"><ol><li><a href="../../../fr/">Accueil</a></li><li><a href="../../../fr/docs/">Documentation</a></li><li><a href="../../../fr/docs/#search">Recherche</a></li><li aria-current="page">Statistiques et filtres</li></ol></nav>
     <article class="doc-article">
-      <h1>Statistiques et facettes</h1>
+      <h1>Statistiques et filtres</h1>
       <nav class="doc-toc" aria-labelledby="toc-title">
         <p class="doc-toc-title" id="toc-title">Sur cette page</p>
-        <ol><li><a href="#comment-ouvrir-le-panneau-des-facettes">Comment ouvrir le panneau des facettes ?</a></li><li><a href="#comment-resserrer-une-recherche-avec-une-facette">Comment resserrer une recherche avec une facette ?</a></li><li><a href="#quelles-statistiques-un-agent-ia-ou-un-script-peut-il-obtenir">Quelles statistiques un agent IA ou un script peut-il obtenir ?</a></li><li><a href="#a-quoi-servent-les-facettes">À quoi servent les facettes ?</a></li><li><a href="#faq">Questions fréquentes</a></li><li><a href="#related">Pages liées</a></li></ol>
+        <ol><li><a href="#comment-ouvrir-le-panneau-filtres">Comment ouvrir le panneau Filtres ?</a></li><li><a href="#comment-resserrer-une-recherche-avec-un-filtre">Comment resserrer une recherche avec un filtre ?</a></li><li><a href="#quelles-statistiques-un-agent-ia-ou-un-script-peut-il-obtenir">Quelles statistiques un agent IA ou un script peut-il obtenir ?</a></li><li><a href="#a-quoi-servent-les-filtres">À quoi servent les filtres ?</a></li><li><a href="#faq">Questions fréquentes</a></li><li><a href="#related">Pages liées</a></li></ol>
       </nav>
       <div class="doc-content">
-<p>Le panneau des facettes montre qui a écrit les messages d&#39;une recherche, quand ils ont été
+<p>Le panneau Filtres montre qui a écrit les messages d&#39;une recherche, quand ils ont été
 envoyés et quels libellés ils portent. Chaque ligne donne un compte, et un clic sur une ligne
 resserre la recherche. Les agents IA obtiennent les mêmes comptes avec l&#39;outil MCP
 <code>get_statistics</code>, et les scripts avec la commande <code>--stats</code>. Les comptes viennent de l&#39;index, donc
 ils s&#39;affichent tout de suite, y compris sur une grosse boîte mail.</p>
-<h2 id="comment-ouvrir-le-panneau-des-facettes">Comment ouvrir le panneau des facettes ?</h2>
+<h2 id="comment-ouvrir-le-panneau-filtres">Comment ouvrir le panneau Filtres ?</h2>
 <p>Cliquez sur le bouton <strong>Filtres</strong> dans l&#39;en-tête de la liste des messages. Le panneau reste ouvert
 quand vous changez la recherche, et ses comptes suivent chaque nouvelle requête. Cliquez de
 nouveau sur le bouton pour le fermer.</p>
@@ -325,7 +325,7 @@ nombre de messages.</li>
 </ul>
 <p>Chaque compte porte sur les messages qui correspondent à la requête de la barre de recherche.
 Avec une requête vide, le panneau décrit toute la boîte mail.</p>
-<h2 id="comment-resserrer-une-recherche-avec-une-facette">Comment resserrer une recherche avec une facette ?</h2>
+<h2 id="comment-resserrer-une-recherche-avec-un-filtre">Comment resserrer une recherche avec un filtre ?</h2>
 <p>Cliquez sur un expéditeur, un mois ou un libellé. L&#39;application ajoute l&#39;opérateur correspondant à
 la requête et relance la recherche. Un expéditeur ajoute <code>from:&quot;&lt;address&gt;&quot;</code>, qui trouve cette
 adresse exacte et pas une adresse plus longue comme <code>john.&lt;address&gt;</code>. Un libellé ajoute
@@ -386,7 +386,7 @@ aucun mois et aucun jour.</p>
 </code></pre>
 <p>La <a href="../../../fr/docs/mcp/tools.html">Référence des outils</a> liste chaque paramètre de <code>get_statistics</code>, et la page
 <a href="../../../fr/docs/about/command-line.html">Ligne de commande</a> décrit la sortie de <code>--stats</code>.</p>
-<h2 id="a-quoi-servent-les-facettes">À quoi servent les facettes ?</h2>
+<h2 id="a-quoi-servent-les-filtres">À quoi servent les filtres ?</h2>
 <ul>
 <li>Trouver qui vous envoie le plus de lettres d&#39;information, avec la requête
 <code>label:&quot;Category Promotions&quot;</code> et la partie <strong>Principaux expéditeurs</strong> du panneau.</li>
@@ -401,12 +401,12 @@ aucun mois et aucun jour.</p>
       <h2 id="faq">Questions fréquentes</h2>
       <div class="faq">
       <details open>
-        <summary>Comment ouvrir le panneau des facettes ?</summary>
+        <summary>Comment ouvrir le panneau Filtres ?</summary>
         <div class="faq-answer"><p>Cliquez sur le bouton <strong>Filtres</strong> dans l&#39;en-tête de la liste des messages. Le panneau montre les principaux expéditeurs, les mois et les libellés de la recherche en cours. Cliquez de nouveau sur le bouton pour le fermer.</p></div>
       </details>
       <details>
-        <summary>Que fait un clic sur une facette ?</summary>
-        <div class="faq-answer"><p>Il ajoute l&#39;opérateur correspondant à votre requête, et la liste ne garde que les messages qui correspondent aussi à cette facette. Une puce au-dessus de la liste des messages montre le filtre ajouté, et sa croix le retire.</p></div>
+        <summary>Que fait un clic sur un filtre ?</summary>
+        <div class="faq-answer"><p>Il ajoute l&#39;opérateur correspondant à votre requête, et la liste ne garde que les messages qui correspondent aussi à ce filtre. Une puce au-dessus de la liste des messages montre le filtre ajouté, et sa croix le retire.</p></div>
       </details>
       <details>
         <summary>Les comptes suivent-ils ma recherche ?</summary>
@@ -425,11 +425,11 @@ aucun mois et aucun jour.</p>
         <div class="faq-answer"><p>Oui. Appelez l&#39;outil MCP <code>get_statistics</code> avec <code>group_by</code> réglé sur <code>domain</code>, ou lancez <code>--stats &lt;mailbox&gt; &quot;&lt;query&gt;&quot; --group-by domain</code> en ligne de commande. Le domaine est la partie de l&#39;adresse de l&#39;expéditeur après le @.</p></div>
       </details>
       <details>
-        <summary>Les facettes modifient-elles ma boîte mail ou mes tags ?</summary>
-        <div class="faq-answer"><p>Non. Les facettes lisent l&#39;index et modifient seulement votre requête. Elles n&#39;écrivent rien dans le fichier <code>.mbox</code>, les tags ou les dossiers virtuels.</p></div>
+        <summary>Les filtres modifient-ils ma boîte mail ou mes tags ?</summary>
+        <div class="faq-answer"><p>Non. Les filtres lisent l&#39;index et modifient seulement votre requête. Ils n&#39;écrivent rien dans le fichier <code>.mbox</code>, les tags ou les dossiers virtuels.</p></div>
       </details>
       <details>
-        <summary>Pourquoi le compte d'une facette diffère-t-il du nombre de résultats après un clic ?</summary>
+        <summary>Pourquoi le compte d'un filtre diffère-t-il du nombre de résultats après un clic ?</summary>
         <div class="faq-answer"><p>Les deux nombres sont égaux, car un clic sur un expéditeur trouve cette adresse exacte et un clic sur un mois utilise le même fuseau horaire que le compte. S&#39;ils diffèrent, l&#39;index a été reconstruit ou la requête a changé entre-temps. Relancez la recherche pour rafraîchir le panneau.</p></div>
       </details>
       <details>

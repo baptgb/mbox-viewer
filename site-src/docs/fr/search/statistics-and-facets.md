@@ -1,6 +1,6 @@
 ---
-title: Statistiques et facettes
-description: Le panneau des facettes compte les expéditeurs, les mois et les libellés d'une recherche. Les agents IA obtiennent les mêmes comptes avec get_statistics.
+title: Statistiques et filtres
+description: Le panneau Filtres compte les expéditeurs, les mois et les libellés d'une recherche. Les agents IA obtiennent les mêmes comptes avec get_statistics.
 section: search
 order: 7
 updated: 2026-12-02
@@ -21,15 +21,15 @@ screenshots:
       Un clic sur le libellé Projects/Atlas dans le panneau a ajouté le filtre et sa puce, et chaque
       nombre porte désormais sur les sept messages trouvés.
 faq:
-  - q: Comment ouvrir le panneau des facettes ?
+  - q: Comment ouvrir le panneau Filtres ?
     a: >-
       Cliquez sur le bouton **Filtres** dans l'en-tête de la liste des messages. Le panneau montre
       les principaux expéditeurs, les mois et les libellés de la recherche en cours. Cliquez de
       nouveau sur le bouton pour le fermer.
-  - q: Que fait un clic sur une facette ?
+  - q: Que fait un clic sur un filtre ?
     a: >-
       Il ajoute l'opérateur correspondant à votre requête, et la liste ne garde que les messages
-      qui correspondent aussi à cette facette. Une puce au-dessus de la liste des messages montre le
+      qui correspondent aussi à ce filtre. Une puce au-dessus de la liste des messages montre le
       filtre ajouté, et sa croix le retire.
   - q: Les comptes suivent-ils ma recherche ?
     a: >-
@@ -50,11 +50,11 @@ faq:
       Oui. Appelez l'outil MCP `get_statistics` avec `group_by` réglé sur `domain`, ou lancez
       `--stats <mailbox> "<query>" --group-by domain` en ligne de commande. Le domaine est la partie
       de l'adresse de l'expéditeur après le @.
-  - q: Les facettes modifient-elles ma boîte mail ou mes tags ?
+  - q: Les filtres modifient-ils ma boîte mail ou mes tags ?
     a: >-
-      Non. Les facettes lisent l'index et modifient seulement votre requête. Elles n'écrivent rien
+      Non. Les filtres lisent l'index et modifient seulement votre requête. Ils n'écrivent rien
       dans le fichier `.mbox`, les tags ou les dossiers virtuels.
-  - q: Pourquoi le compte d'une facette diffère-t-il du nombre de résultats après un clic ?
+  - q: Pourquoi le compte d'un filtre diffère-t-il du nombre de résultats après un clic ?
     a: >-
       Les deux nombres sont égaux, car un clic sur un expéditeur trouve cette adresse exacte et un
       clic sur un mois utilise le même fuseau horaire que le compte. S'ils diffèrent, l'index a été
@@ -67,13 +67,13 @@ faq:
       que lire.
 ---
 
-Le panneau des facettes montre qui a écrit les messages d'une recherche, quand ils ont été
+Le panneau Filtres montre qui a écrit les messages d'une recherche, quand ils ont été
 envoyés et quels libellés ils portent. Chaque ligne donne un compte, et un clic sur une ligne
 resserre la recherche. Les agents IA obtiennent les mêmes comptes avec l'outil MCP
 `get_statistics`, et les scripts avec la commande `--stats`. Les comptes viennent de l'index, donc
 ils s'affichent tout de suite, y compris sur une grosse boîte mail.
 
-## Comment ouvrir le panneau des facettes ?
+## Comment ouvrir le panneau Filtres ?
 
 Cliquez sur le bouton **Filtres** dans l'en-tête de la liste des messages. Le panneau reste ouvert
 quand vous changez la recherche, et ses comptes suivent chaque nouvelle requête. Cliquez de
@@ -89,7 +89,7 @@ Le panneau a trois parties :
 Chaque compte porte sur les messages qui correspondent à la requête de la barre de recherche.
 Avec une requête vide, le panneau décrit toute la boîte mail.
 
-## Comment resserrer une recherche avec une facette ?
+## Comment resserrer une recherche avec un filtre ?
 
 Cliquez sur un expéditeur, un mois ou un libellé. L'application ajoute l'opérateur correspondant à
 la requête et relance la recherche. Un expéditeur ajoute `from:"<address>"`, qui trouve cette
@@ -135,7 +135,7 @@ mbox-viewer --stats "All mail" 'after:2024/01/01' --group-by domain
 La [Référence des outils](/docs/mcp/tools) liste chaque paramètre de `get_statistics`, et la page
 [Ligne de commande](/docs/about/command-line) décrit la sortie de `--stats`.
 
-## À quoi servent les facettes ?
+## À quoi servent les filtres ?
 
 - Trouver qui vous envoie le plus de lettres d'information, avec la requête
   `label:"Category Promotions"` et la partie **Principaux expéditeurs** du panneau.
