@@ -97,7 +97,7 @@ Three kinds of messages are left out of the results:
 The app hides the **Similar messages** section when no other message is close enough, which happens
 when the message offers too few distinctive words. This happens with a message that holds only an image, a one-line reply, or a text whose words
 appear nowhere else in the mailbox. Search for a word of the message instead, or use the
-[facets panel](/docs/search/statistics-and-facets) to look at the same sender or month.
+[Filters panel](/docs/search/statistics-and-filters) to look at the same sender or month.
 
 ## Can an AI agent find similar messages?
 

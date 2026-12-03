@@ -1,6 +1,6 @@
 # Mbox Viewer documentation (English)
 
-> Mbox Viewer is a free, open source desktop app for macOS, Windows and Linux that opens, searches and sorts mbox files on your computer. It also opens Google Takeout .zip archives, split exports included, .mbox.gz files and Maildir folders, and imports .eml files, Apple Mail .emlx files and folders of them into an mbox copy. Search covers the text of PDF, Office, OpenDocument, RTF, text and HTML attachments, and a facets panel counts the senders, months and labels of a search. Dynamic folders keep a saved search up to date, and a folder or a selection of messages can be exported to one .mbox file or a zip of .eml files. It never modifies your mail files and sends nothing over the Internet. Its local MCP server gives AI agents 18 tools, including attachment text, statistics, similar messages, search across mailboxes and export to .mbox or .eml files.
+> Mbox Viewer is a free, open source desktop app for macOS, Windows and Linux that opens, searches and sorts mbox files on your computer. It also opens Google Takeout .zip archives, split exports included, .mbox.gz files and Maildir folders, and imports .eml files, Apple Mail .emlx files and folders of them into an mbox copy. Search covers the text of PDF, Office, OpenDocument, RTF, text and HTML attachments, and a Filters panel counts the senders, months and labels of a search. Dynamic folders keep a saved search up to date, and a folder or a selection of messages can be exported to one .mbox file or a zip of .eml files. It never modifies your mail files and sends nothing over the Internet. Its local MCP server gives AI agents 18 tools, including attachment text, statistics, similar messages, search across mailboxes and export to .mbox or .eml files.
 
 Source: https://baptgb.github.io/mbox-viewer/docs/
 
@@ -3417,19 +3417,19 @@ Yes. The MCP tool `get_attachment_text` returns the extracted text of one attach
 
 ---
 
-# Statistics and facets
+# Statistics and filters
 
-URL: https://baptgb.github.io/mbox-viewer/docs/search/statistics-and-facets.html
+URL: https://baptgb.github.io/mbox-viewer/docs/search/statistics-and-filters.html
 Last updated: 2026-12-02
 
-The facets panel counts the senders, months and labels of a search, and a click narrows it. AI agents get the same counts with get_statistics.
+The Filters panel counts the senders, months and labels of a search, and a click narrows it. AI agents get the same counts with get_statistics.
 
-The facets panel shows who wrote the messages of a search, when they were sent and which labels
+The Filters panel shows who wrote the messages of a search, when they were sent and which labels
 they carry. Each line gives a count, and a click on a line narrows the search to it. The same
 counts are available to AI agents through the MCP tool `get_statistics` and to scripts through the
 `--stats` command. The counts come from the index, so they appear at once on a large mailbox too.
 
-## How do I open the facets panel?
+## How do I open the Filters panel?
 
 Click the **Filters** button in the header of the message list. The panel stays open while you
 change the search, and its counts follow each new query. Click the button again to close it.
@@ -3443,7 +3443,7 @@ The panel has three parts:
 Every count covers the messages that match the query in the search bar. With an empty query, the
 panel describes the whole mailbox.
 
-## How do I narrow a search with a facet?
+## How do I narrow a search with a filter?
 
 Click a sender, a month or a label. The app adds the matching operator to the query and runs the
 search again. A sender adds `from:"<address>"`, which matches that exact address and not a longer
@@ -3486,7 +3486,7 @@ mbox-viewer --stats "All mail" 'after:2024/01/01' --group-by domain
 The [Tools reference](https://baptgb.github.io/mbox-viewer/docs/mcp/tools.html) lists every parameter of `get_statistics`, and the
 [command line page](https://baptgb.github.io/mbox-viewer/docs/about/command-line.html) shows the output of `--stats`.
 
-## What are facets good for?
+## What are filters good for?
 
 - Find who sends you the most newsletters with the query `label:"Category Promotions"` and the
   **Top senders** part of the panel.
@@ -3498,13 +3498,13 @@ The [Tools reference](https://baptgb.github.io/mbox-viewer/docs/mcp/tools.html) 
 
 ## Frequently asked questions
 
-### How do I open the facets panel?
+### How do I open the Filters panel?
 
 Click the **Filters** button in the header of the message list. The panel shows the top senders, the months and the labels of the current search. Click the button again to close it.
 
-### What does a click on a facet do?
+### What does a click on a filter do?
 
-It adds the matching operator to your query, so the list keeps only the messages that also match that facet. A chip above the message list shows the added filter, and its cross removes it.
+It adds the matching operator to your query, so the list keeps only the messages that also match that filter. A chip above the message list shows the added filter, and its cross removes it.
 
 ### Do the counts follow my search?
 
@@ -3522,11 +3522,11 @@ The months and the weekdays are counted in the time zone of your computer, like 
 
 Yes. Call the MCP tool `get_statistics` with `group_by` set to `domain`, or run `--stats <mailbox> "<query>" --group-by domain` on the command line. The domain is the part of the sender address after the @.
 
-### Do facets change my mailbox or my tags?
+### Do filters change my mailbox or my tags?
 
-No. Facets only read the index and change your query. They write nothing to the `.mbox` file, the tags or the virtual folders.
+No. Filters only read the index and change your query. They write nothing to the `.mbox` file, the tags or the virtual folders.
 
-### Why does a facet count differ from the number of results after a click?
+### Why does a filter count differ from the number of results after a click?
 
 The two numbers match, because a sender click finds that exact address and a month click uses the same time zone as the count. When they differ, the index was rebuilt or the query changed in between, so run the search again to refresh the panel.
 
@@ -5088,7 +5088,7 @@ Three kinds of messages are left out of the results:
 The app hides the **Similar messages** section when no other message is close enough, which happens
 when the message offers too few distinctive words. This happens with a message that holds only an image, a one-line reply, or a text whose words
 appear nowhere else in the mailbox. Search for a word of the message instead, or use the
-[facets panel](https://baptgb.github.io/mbox-viewer/docs/search/statistics-and-facets.html) to look at the same sender or month.
+[Filters panel](https://baptgb.github.io/mbox-viewer/docs/search/statistics-and-filters.html) to look at the same sender or month.
 
 ## Can an AI agent find similar messages?
 
@@ -6124,7 +6124,7 @@ network connection.
   with messages. Months are written `YYYY-MM`, weekdays go from `1` for Monday to `7` for Sunday,
   and both are counted in the time zone of the computer, like `after:` and `before:`. The domain is
   the part of the sender address after the @.
-  [Statistics and facets](https://baptgb.github.io/mbox-viewer/docs/search/statistics-and-facets.html) shows the same counts in the app.
+  [Statistics and filters](https://baptgb.github.io/mbox-viewer/docs/search/statistics-and-filters.html) shows the same counts in the app.
 - `search_similar` picks the distinctive words of one message, from its subject, its body, the
   names of its attachments and their text, and returns the messages that share the most of them.
   It leaves out the message itself, the other messages of its conversation and every copy with the
@@ -7995,7 +7995,7 @@ install new ones. The documentation describes version 0.8.0.
 |---|---|---|
 | 0.8.0 | 3 December 2026 | The app opens [Maildir folders](https://baptgb.github.io/mbox-viewer/docs/getting-started/open-eml-files-and-folders.html) and turns each subfolder into a label. It opens Google Takeout `.zip` archives directly and joins the parts of a split export opened together. It also opens `.mbox.gz` and `.mbx.gz` files. It checks the free disk space before it extracts an archive. New guides explain [how to export from each mail client](https://baptgb.github.io/mbox-viewer/docs/getting-started/choose-your-export-path.html). |
 | 0.7.0 | 3 December 2026 | [Dynamic folders](https://baptgb.github.io/mbox-viewer/docs/sort-and-classify/dynamic-folders.html) follow a saved search and refresh after a reindex or a change of the tags or folders that their query names. They never refresh on a timer. A right-click on a folder or a selection [exports the messages](https://baptgb.github.io/mbox-viewer/docs/sort-and-classify/export-messages.html) to one `.mbox` file or a zip of `.eml` files. `export_messages` and `--export` accept a folder, and the folder lists of the MCP server and the command line give the kind of each folder. |
-| 0.6.0 | 2 December 2026 | Search reads the text of PDF, Office, OpenDocument, RTF, text and HTML attachments, and the new `attachment:` operator searches only that text. A facets panel counts senders, months and labels, and the reading pane lists similar messages. The MCP server adds five tools, three prompts and two resources, and the command line can count, compare and export messages. Existing indexes are rebuilt once. |
+| 0.6.0 | 2 December 2026 | Search reads the text of PDF, Office, OpenDocument, RTF, text and HTML attachments, and the new `attachment:` operator searches only that text. A Filters panel counts senders, months and labels, and the reading pane lists similar messages. The MCP server adds five tools, three prompts and two resources, and the command line can count, compare and export messages. Existing indexes are rebuilt once. |
 | 0.5.1 | 2 December 2026 | Linux joins macOS and Windows with an AppImage and a `.deb` package. A read-only [command line](https://baptgb.github.io/mbox-viewer/docs/about/command-line.html) lists and searches the indexed mailboxes and prints messages, threads, labels, tags and folders, as text or JSON. |
 | 0.5.0 | 2 December 2026 | The app opens `.eml` files, Apple Mail `.emlx` files and folders of them. It imports them into an mbox copy in its data folder and indexes that copy. |
 | 0.4.1 | 2 December 2026 | The Settings dialog exports a Claude Desktop extension as a `.mcpb` bundle. Each release attaches a bundle for macOS and one for Windows. |
@@ -8593,7 +8593,7 @@ Months are written `YYYY-MM` and weekdays go from `1` for Monday to `7` for Sund
 counted in the time zone of the computer, like `after:` and `before:`. The output prints one line per group with its count, and the number of matching
 messages.
 With `--json`, the command prints the result of the `get_statistics` MCP tool.
-[Statistics and facets](https://baptgb.github.io/mbox-viewer/docs/search/statistics-and-facets.html) explains the counts.
+[Statistics and filters](https://baptgb.github.io/mbox-viewer/docs/search/statistics-and-filters.html) explains the counts.
 
 ## How do I find similar messages?
 

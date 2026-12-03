@@ -45,7 +45,7 @@ any server and does not store anything outside your computer.
 - Full-text search with Gmail operators, accent and case insensitive, with highlighted snippets.
 - Search inside attachments: the text of PDF, Word, PowerPoint, Excel, OpenDocument, plain text,
   CSV, Markdown, HTML, RTF and `.eml` attachments is indexed locally (`attachment:` searches it alone).
-- Facets panel: top senders, months and labels of the current search, one click to narrow it.
+- Filters panel: top senders, months and labels of the current search, one click to narrow it.
 - Similar messages in the reading pane, found from the words of the open message.
 - Reading: headers, Gmail labels, text or HTML body, attachments (open or save), raw source,
   messages of the same thread.
@@ -252,7 +252,7 @@ indexing time: attachments up to 20 MiB, up to 2 MiB of text each, no OCR for sc
 Upgrading to 0.6.0 rebuilds each index once (**Index needs rebuilding**); tags and folders are
 kept.
 
-**Facets**: the **Filters** button in the list header shows the top senders, the months (a strip
+**Filters**: the **Filters** button in the list header shows the top senders, the months (a strip
 of small bars) and the labels of the current search with their counts. Clicking one adds
 `from:"…"`, `label:"…"` or an `after:`/`before:` month range to the query (AND); the chip under
 **Active filters** removes it.

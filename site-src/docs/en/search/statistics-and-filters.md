@@ -1,6 +1,6 @@
 ---
-title: Statistics and facets
-description: The facets panel counts the senders, months and labels of a search, and a click narrows it. AI agents get the same counts with get_statistics.
+title: Statistics and filters
+description: The Filters panel counts the senders, months and labels of a search, and a click narrows it. AI agents get the same counts with get_statistics.
 section: search
 order: 7
 updated: 2026-12-02
@@ -12,7 +12,7 @@ related:
   - mcp/tools
   - about/command-line
 screenshots:
-  - file: facets-panel.png
+  - file: filters-panel.png
     alt: >-
       The Filters panel of Mbox Viewer shows the top senders, a strip of monthly bars and the label
       counts of a search on the Projects/Atlas label. A chip that names this label sits above the
@@ -21,14 +21,14 @@ screenshots:
       A click on the Projects/Atlas label in the panel added the filter and its chip, and every
       count now covers the seven matching messages.
 faq:
-  - q: How do I open the facets panel?
+  - q: How do I open the Filters panel?
     a: >-
       Click the **Filters** button in the header of the message list. The panel shows the top
       senders, the months and the labels of the current search. Click the button again to close it.
-  - q: What does a click on a facet do?
+  - q: What does a click on a filter do?
     a: >-
       It adds the matching operator to your query, so the list keeps only the messages that also
-      match that facet. A chip above the message list shows the added filter, and its cross removes
+      match that filter. A chip above the message list shows the added filter, and its cross removes
       it.
   - q: Do the counts follow my search?
     a: >-
@@ -47,11 +47,11 @@ faq:
       Yes. Call the MCP tool `get_statistics` with `group_by` set to `domain`, or run
       `--stats <mailbox> "<query>" --group-by domain` on the command line. The domain is the part of
       the sender address after the @.
-  - q: Do facets change my mailbox or my tags?
+  - q: Do filters change my mailbox or my tags?
     a: >-
-      No. Facets only read the index and change your query. They write nothing to the `.mbox` file,
+      No. Filters only read the index and change your query. They write nothing to the `.mbox` file,
       the tags or the virtual folders.
-  - q: Why does a facet count differ from the number of results after a click?
+  - q: Why does a filter count differ from the number of results after a click?
     a: >-
       The two numbers match, because a sender click finds that exact address and a month click uses
       the same time zone as the count. When they differ, the index was rebuilt or the query changed
@@ -62,12 +62,12 @@ faq:
       It needs no extra permission, because it only reads.
 ---
 
-The facets panel shows who wrote the messages of a search, when they were sent and which labels
+The Filters panel shows who wrote the messages of a search, when they were sent and which labels
 they carry. Each line gives a count, and a click on a line narrows the search to it. The same
 counts are available to AI agents through the MCP tool `get_statistics` and to scripts through the
 `--stats` command. The counts come from the index, so they appear at once on a large mailbox too.
 
-## How do I open the facets panel?
+## How do I open the Filters panel?
 
 Click the **Filters** button in the header of the message list. The panel stays open while you
 change the search, and its counts follow each new query. Click the button again to close it.
@@ -81,7 +81,7 @@ The panel has three parts:
 Every count covers the messages that match the query in the search bar. With an empty query, the
 panel describes the whole mailbox.
 
-## How do I narrow a search with a facet?
+## How do I narrow a search with a filter?
 
 Click a sender, a month or a label. The app adds the matching operator to the query and runs the
 search again. A sender adds `from:"<address>"`, which matches that exact address and not a longer
@@ -95,7 +95,7 @@ that filter and widen the search again. You can stack several filters, for examp
 one month, and remove them in any order. When you remove a chip with the keyboard, the focus moves
 to the next chip, so you can remove several in a row.
 
-<!-- screenshot: facets-panel.png -->
+<!-- screenshot: filters-panel.png -->
 
 ## Which statistics can an AI agent or a script get?
 
@@ -124,7 +124,7 @@ mbox-viewer --stats "All mail" 'after:2024/01/01' --group-by domain
 The [Tools reference](/docs/mcp/tools) lists every parameter of `get_statistics`, and the
 [command line page](/docs/about/command-line) shows the output of `--stats`.
 
-## What are facets good for?
+## What are filters good for?
 
 - Find who sends you the most newsletters with the query `label:"Category Promotions"` and the
   **Top senders** part of the panel.

@@ -230,7 +230,7 @@ network connection.
   with messages. Months are written `YYYY-MM`, weekdays go from `1` for Monday to `7` for Sunday,
   and both are counted in the time zone of the computer, like `after:` and `before:`. The domain is
   the part of the sender address after the @.
-  [Statistics and facets](/docs/search/statistics-and-facets) shows the same counts in the app.
+  [Statistics and filters](/docs/search/statistics-and-filters) shows the same counts in the app.
 - `search_similar` picks the distinctive words of one message, from its subject, its body, the
   names of its attachments and their text, and returns the messages that share the most of them.
   It leaves out the message itself, the other messages of its conversation and every copy with the

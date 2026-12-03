@@ -12,7 +12,7 @@ related:
   - mcp/tools
   - about/command-line
 screenshots:
-  - file: facets-panel.png
+  - file: filters-panel.png
     alt: >-
       Le panneau Filters de Mbox Viewer (interface en anglais) affiche les principaux expéditeurs,
       une bande de barres mensuelles et le nombre de messages par libellé pour une recherche sur le
@@ -105,7 +105,7 @@ filtres, un expéditeur et un mois par exemple, et les retirer dans n'importe qu
 retirez une puce au clavier, le focus passe à la puce suivante, si bien que vous pouvez en retirer
 plusieurs à la suite.
 
-<!-- screenshot: facets-panel.png -->
+<!-- screenshot: filters-panel.png -->
 
 ## Quelles statistiques un agent IA ou un script peut-il obtenir ?
 

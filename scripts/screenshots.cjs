@@ -186,7 +186,7 @@ async function captureSearchAndFolders(browser) {
     return el && el.getAttribute("aria-busy") !== "true";
   });
   await p.mouse.move(1000, 700);
-  await shot(p, "facets-panel.png");
+  await shot(p, "filters-panel.png");
   await p.getByTestId("facet-chip").getByRole("button").click();
   await p.getByTestId("facet-chip").waitFor({ state: "detached" });
   await p.getByTestId("facets-toggle").click();

@@ -210,12 +210,12 @@
   invisible characters (bidirectional controls, zero-width and tag characters) are removed from
   the extracted text. Ligatures that macOS draws apart in PDF files (`ﬁ`, `ﬂ`) read as their
   letters, so "efficient" and "workflow" are found in a PDF saved from Preview or Pages.
-- **Facets panel**: the **Filters** button in the header of the message list opens a panel with
+- **Filters panel**: the **Filters** button in the header of the message list opens a panel with
   the top senders, the months as a strip of small bars and the labels of the current search, each
-  with its message count. A click on a facet adds `from:"…"`, `label:"…"` or an `after:` and
+  with its message count. A click on a filter adds `from:"…"`, `label:"…"` or an `after:` and
   `before:` range for a month to the query (AND), and a chip above the message list removes it.
   The months are counted in the time zone of the computer, like `after:` and `before:`, and
-  `from:"<address>"` matches that exact address, so the count of a facet and the results of a
+  `from:"<address>"` matches that exact address, so the count of a filter and the results of a
   click agree. Removing a chip with the keyboard moves the focus to the next chip.
 - **Similar messages**: the reading pane lists the messages closest to the one you read, found
   from the distinctive words of its subject, body, attachment names and attachment text. The
@@ -262,7 +262,7 @@
 - **`export_messages` uses the export directory**: it answers `export_dir_not_set` when
   **Export directory for attachments** is empty, like `save_attachment`, and needs no other
   permission. Choose a folder that does not open, run or sync files automatically.
-- **Statistics follow the local time zone**: `get_statistics`, `--stats` and the facets panel
+- **Statistics follow the local time zone**: `get_statistics`, `--stats` and the Filters panel
   count months and weekdays in the time zone of the computer, the zone of `after:` and `before:`.
 - **A quoted address is exact**: `from:"hal@example.com"` (and `to:`, `cc:`, `bcc:`) now finds
   that address only, not `john.hal@example.com`. Without quotes, the address parts still match

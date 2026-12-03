@@ -10,7 +10,7 @@ related:
   - mcp/tools
   - getting-started/where-your-data-lives
   - getting-started/install-linux
-  - search/statistics-and-facets
+  - search/statistics-and-filters
 faq:
   - q: Does the command line change my mailboxes?
     a: >-
@@ -369,7 +369,7 @@ Months are written `YYYY-MM` and weekdays go from `1` for Monday to `7` for Sund
 counted in the time zone of the computer, like `after:` and `before:`. The output prints one line per group with its count, and the number of matching
 messages.
 With `--json`, the command prints the result of the `get_statistics` MCP tool.
-[Statistics and facets](/docs/search/statistics-and-facets) explains the counts.
+[Statistics and filters](/docs/search/statistics-and-filters) explains the counts.
 
 ## How do I find similar messages?
 
