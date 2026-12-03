@@ -318,8 +318,15 @@ words under a field operator keep filtering in every mode.
 
 ### 9.2 User interface
 
-- **Search bar:** a toggle button "Meaning" / "Sens" (icon plus label, `aria-pressed`), shown only
-  when the model is installed. On, the app searches in `hybrid` mode and the sort switches to
+- **Search bar:** a button "Meaning" / "Sens" (icon plus label), always shown when the backend
+  reports a model status (hidden when `modelStatus` is null). Model installed: a toggle
+  (`aria-pressed`). Model not installed or install failed: an "off, available" style (dashed
+  outline, no `aria-pressed`, `aria-haspopup="dialog"`), tooltip "Meaning search: install the local
+  model (149 MB, once)" / « Recherche par le sens : installer le modèle local (149 Mo, une fois) »;
+  a click opens the dialog of section 10.1. Install running: a thin progress line under the label,
+  tooltip "Meaning search: installing the local model (42%)" / « Recherche par le sens : installation
+  du modèle local (42 %) », a click opens the same dialog with the progress and Cancel. On, the
+  app searches in `hybrid` mode and the sort switches to
   relevance (the user can still pick a date sort); off, the sort in use before comes back, and the
   forced relevance is never saved in the prefs. The state lasts for the session
   (`sessionStorage`): each start searches by keywords, as v0.8. Tooltip: "Also find messages about the same topic, in French or English".
@@ -339,43 +346,42 @@ words under a field operator keep filtering in every mode.
 
 ### 10.1 Startup prompt
 
-Shown once per start, after `list_mailboxes`, when all of these hold: at least one mailbox is
-registered, the model is not installed and no install is running, `Settings.semantic.prompt` is
-`ask`, and `snoozed_until` is null or in the past. It is a modal dialog with three buttons.
-**Install** calls `install_model` and closes the dialog (progress appears in Settings and in a
-toast). **Not now** sets `snoozed_until` to now plus 7 days. **Never** sets `prompt` to `never`.
+Shown at most once per start, when all of these hold: at least one mailbox is there, the model is
+not installed and no install is running, `Settings.semantic.prompt` is `ask`, `snoozed_until` is
+null or in the past, and no other dialog is open. It is evaluated after the first `list_mailboxes`
+(a registered mailbox is enough) and again each time a mailbox becomes ready (`mailbox-updated`),
+so a new user who starts on the Welcome screen gets it once the first mailbox is open and indexed.
+The Meaning button of the search bar opens the same dialog at any time while the model is not
+installed (section 9.2). It is a modal dialog with three buttons.
+**Install** calls `install_model`; the dialog then shows the progress with **Cancel** and closes
+when the model is installed (it can be closed earlier, the download goes on). **Not now** sets
+`snoozed_until` to now plus 7 days. **Never** sets `prompt` to `never`.
 The size comes from `ModelStatus.download_bytes`, formatted in decimal units with no decimal
 (148,708,079 bytes gives "149 MB"; 1 MB = 1,000,000 bytes, as in `docs/messages.md`).
 
 English (`model.prompt.*`):
 
-- Title: "Search your mail by meaning?"
-- Body 1: "Mbox Viewer can find messages about a topic even when they do not contain the words you
-  type, in French and in English. To do this, it needs a language model that you download once:
-  {size}."
-- Body 2: "The model is saved in the app data folder on this computer. Apart from the images you
-  choose to show, this download is the only connection Mbox Viewer makes on its own, and it starts
-  only when you click Install. Your mail never leaves your computer." (Show images and Always show
-  images load remote content: the sentence must not claim more.)
-- Body 3: "After the download, Mbox Viewer prepares your mailboxes in the background. This uses
-  about 28 MB of disk space per 100,000 messages. You can remove the model at any time in
-  Settings."
+- Title: "Enable meaning search with a local model?"
+- Body 1: "Mbox Viewer can then find messages about a topic even when they do not contain the words
+  you type, in French and in English, and suggest better similar messages."
+- Body 2: "This needs a one-time download of {size}. The model is stored in the app data folder on
+  this computer, and you can remove it at any time in Settings."
+- Body 3: "After this download, the model works offline. Apart from the images you choose to show,
+  Mbox Viewer makes no other connection on its own." (Show images and Always show images load
+  remote content: the sentence must not claim more.)
 - Buttons: "Install", "Not now", "Never".
 
-French (`model.prompt.*`, with a no-break space before `:`, `?`, `!` and inside `« »` as in the
-rest of `src/i18n.ts`):
+French (`model.prompt.*`):
 
-- Titre : « Rechercher dans vos messages par le sens ? »
-- Texte 1 : « Mbox Viewer peut retrouver les messages qui parlent d'un sujet même s'ils ne
-  contiennent pas les mots que vous tapez, en français comme en anglais. Il lui faut pour cela un
-  modèle de langue, à télécharger une seule fois : {size}. »
-- Texte 2 : « Le modèle est enregistré dans le dossier de données de l'application, sur cet
-  ordinateur. En dehors des images que vous choisissez d'afficher, ce téléchargement est la seule
-  connexion que Mbox Viewer établit de lui-même, et il ne commence que lorsque vous cliquez sur
-  Installer. Vos messages ne quittent jamais votre ordinateur. »
-- Texte 3 : « Après le téléchargement, Mbox Viewer prépare vos boîtes aux lettres en arrière-plan.
-  Comptez environ 28 Mo d'espace disque pour 100 000 messages. Vous pouvez supprimer le modèle à
-  tout moment dans les Paramètres. »
+- Titre : « Activer la recherche par le sens avec un modèle local ? »
+- Texte 1 : « Mbox Viewer pourra alors retrouver les messages qui parlent d'un sujet même s'ils ne
+  contiennent pas les mots que vous tapez, en français comme en anglais, et proposer des messages
+  similaires plus pertinents. »
+- Texte 2 : « Il faut pour cela un téléchargement unique de {size}. Le modèle est enregistré dans
+  le dossier de données de l'application sur cet ordinateur, et vous pouvez le supprimer à tout
+  moment dans les Paramètres. »
+- Texte 3 : « Après ce téléchargement, le modèle fonctionne hors connexion. En dehors des images
+  que vous choisissez d'afficher, Mbox Viewer n'établit aucune autre connexion de lui-même. »
 - Boutons : « Installer », « Plus tard », « Jamais ».
 
 Fallback confirmation (`model.fallback.*`), when the copy of the model is no longer available:

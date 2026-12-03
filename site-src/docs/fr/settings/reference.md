@@ -119,7 +119,7 @@ l'application ne le lance jamais d'elle-même.
 | **Télécharger de nouveau** | Sans objet | Les fichiers du modèle sont remplacés par une copie neuve, et les données préparées sont conservées. Le bouton remplace **Installer** quand les fichiers du modèle ne peuvent pas être lus. |
 | **Supprimer le modèle…** | Sans objet | Le modèle et les données préparées de toutes les boîtes sont supprimés après confirmation. La recherche par le sens s'arrête jusqu'à la prochaine installation, et la fenêtre du démarrage ne propose plus le modèle. |
 | Ligne de préparation | Sans objet | Elle indique combien de boîtes sont prêtes et où en est la boîte en cours de préparation. Elle peut par exemple afficher « Boîtes prêtes : 3 sur 4. » et « Inbox : 12 000 sur 50 000 messages. » |
-| **Proposer l'installation au démarrage** | Cochée | La fenêtre qui propose le modèle s'affiche au démarrage tant que le modèle n'est pas installé. Le bouton **Plus tard** de cette fenêtre la masque pendant 7 jours. |
+| **Proposer l'installation au démarrage** | Cochée | La fenêtre qui propose le modèle s'affiche une fois par démarrage tant que le modèle n'est pas installé, dès qu'une boîte mail est ouverte. Le bouton **Plus tard** de cette fenêtre la masque pendant 7 jours. Le bouton **Sens** de la barre de recherche ouvre la même fenêtre à tout moment. |
 
 La section se termine par les crédits du modèle. Le modèle est potion-multilingual-128M de The
 Minish Lab, publié sous licence MIT, et son vocabulaire vient de BAAI/bge-m3.

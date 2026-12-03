@@ -47,8 +47,8 @@ faq:
   - q: How do I remove the model?
     a: >-
       Open **Settings**, go to **Local model** and click **Remove the model…**. The app deletes
-      the model and the prepared data of every mailbox, and the **Meaning** button disappears. The
-      startup dialog no longer offers the model.
+      the model and the prepared data of every mailbox, and the **Meaning** button offers the
+      installation again. The startup dialog no longer offers the model.
   - q: Why did the app not find a message that I know is there?
     a: >-
       The model compares topics and can miss a paraphrase that shares no concept with your query.
@@ -88,8 +88,22 @@ published under the MIT licence. Its vocabulary comes from BAAI/bge-m3, which is
 
 ## How do I install the model?
 
-Mbox Viewer offers the model in a dialog at startup, once at least one mailbox is open. The dialog
-gives the size of the download and has three buttons.
+Mbox Viewer offers the model in a dialog once per start, when at least one mailbox is open. On
+your first use, the dialog appears as soon as your first mailbox is ready. The dialog reads as
+follows.
+
+> **Enable meaning search with a local model?**
+>
+> Mbox Viewer can then find messages about a topic even when they do not contain the words you
+> type, in French and in English, and suggest better similar messages.
+>
+> This needs a one-time download of 149 MB. The model is stored in the app data folder on this
+> computer, and you can remove it at any time in Settings.
+>
+> After this download, the model works offline. Apart from the images you choose to show, Mbox
+> Viewer makes no other connection on its own.
+
+The dialog has three buttons.
 
 | Button | What it does |
 |---|---|
@@ -97,7 +111,12 @@ gives the size of the download and has three buttons.
 | **Not now** | The dialog closes and comes back in 7 days. |
 | **Never** | The dialog never comes back. You can still install the model from Settings. |
 
-You can also install it at any time from Settings.
+The **Meaning** button of the search bar opens the same dialog at any time while the model is not
+installed. Without the model, the button has a dashed outline, and its tooltip reads "Meaning
+search: install the local model (149 MB, once)". During the download, a thin line under its label
+shows the progress, and a click opens the dialog with the progress and **Cancel**.
+
+You can also install the model at any time from Settings.
 
 1. Click the gear button in the top bar to open **Settings**.
 2. In the **Local model** section, click **Install**.
@@ -176,7 +195,8 @@ messages for now".
 3. Read the results. Messages that match your words come first, and messages found only by
    meaning carry the badge **By meaning**.
 
-The **Meaning** button appears only when the model is installed. When you turn it on, the list
+Without the model, a click on **Meaning** opens the dialog that installs the model. Once the model
+is installed, the button turns meaning search on and off. When you turn it on, the list
 switches to **Relevance** order, and you can still pick **Newest** or **Oldest**. The button
 keeps its state until you close the app.
 
@@ -241,7 +261,8 @@ with the code `model_not_installed`. The [Tools reference](/docs/mcp/tools) and 
 2. Click **Remove the model…** and confirm.
 
 The app stops the preparations, deletes the `models` folder and deletes the `vectors.bin` file of
-every mailbox. The **Meaning** button disappears, and search works on keywords only. Your
+every mailbox. The **Meaning** button offers the installation again, and search works on keywords
+only. Your
 mailboxes, indexes, tags and folders stay as they are.
 
 **Download again** replaces the model files with a fresh copy and keeps the prepared data. Use it

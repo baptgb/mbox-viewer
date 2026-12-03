@@ -109,7 +109,7 @@ on its own.
 | **Download again** | Not applicable | It replaces the model files with a fresh copy and keeps the prepared data. It appears in place of **Install** when the model files cannot be read. |
 | **Remove the model…** | Not applicable | It deletes the model and the prepared data of every mailbox after a confirmation. Meaning search stops until you install the model again, and the startup dialog no longer offers the model. |
 | Preparation line | Not applicable | It shows how many mailboxes are prepared and the progress of the mailbox being prepared. For instance, it can read "Prepared: 3 of 4 mailboxes." and "Inbox: 12,000 of 50,000 messages." |
-| **Suggest the installation at startup** | Ticked | It shows the dialog that offers the model at startup while the model is not installed. **Not now** in that dialog hides it for 7 days. |
+| **Suggest the installation at startup** | Ticked | It shows the dialog that offers the model once per start while the model is not installed, as soon as a mailbox is open. **Not now** in that dialog hides it for 7 days. The **Meaning** button of the search bar opens the same dialog at any time. |
 
 The section ends with the credits of the model. The model is potion-multilingual-128M by The Minish
 Lab, published under the MIT licence, and its vocabulary comes from BAAI/bge-m3.

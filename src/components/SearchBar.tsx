@@ -8,6 +8,7 @@ import { emptyCriteria, type AdvancedCriteria } from "../lib/query";
 import { useStore } from "../store";
 import { AdvancedSearch } from "./AdvancedSearch";
 import { ChevronDownIcon, CloseIcon, MeaningIcon, SearchIcon, WarningIcon } from "./Icons";
+import { isModelBusy, modelProgressPercent, modelSize } from "./ModelBits";
 import "./Model.css";
 import "./SearchBar.css";
 
@@ -25,9 +26,6 @@ export function SearchBar() {
   const history = useStore((s) => s.history);
   const mailboxId = useStore((s) => s.activeMailboxId);
   const ready = useStore((s) => s.mailboxes.find((m) => m.id === s.activeMailboxId)?.status === "ready");
-  const modelInstalled = useStore((s) => s.modelStatus?.state === "installed");
-  const semantic = useStore((s) => s.semantic);
-  const setSemantic = useStore((s) => s.setSemantic);
 
   const listId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
@@ -184,24 +182,7 @@ export function SearchBar() {
             <CloseIcon />
           </button>
         )}
-        {modelInstalled && (
-          <button
-            type="button"
-            className="semantic-toggle"
-            aria-pressed={semantic}
-            title={t("search.semanticTitle")}
-            disabled={!ready}
-            onClick={() => {
-              // a query being typed is searched with the new mode at once
-              cancelDebounce();
-              setSemantic(!semantic);
-            }}
-            data-testid="semantic-toggle"
-          >
-            <MeaningIcon size={14} />
-            {t("search.semantic")}
-          </button>
-        )}
+        <MeaningButton ready={ready} beforeToggle={cancelDebounce} />
         <button
           type="button"
           className="icon-btn"
@@ -259,6 +240,65 @@ export function SearchBar() {
         />
       )}
     </div>
+  );
+}
+
+/**
+ * Meaning button of the search bar (local model). Installed: a real toggle (`aria-pressed`) of
+ * meaning search. Not installed, or after a failed install: shown "off, available", its tooltip
+ * gives the size of the download and a click opens the dialog of the model. While an install runs:
+ * a small progress, and a click opens the dialog with the progress. Hidden when the backend has no
+ * model support (`modelStatus` null).
+ */
+function MeaningButton({ ready, beforeToggle }: { ready: boolean; beforeToggle(): void }) {
+  const status = useStore((s) => s.modelStatus);
+  const semantic = useStore((s) => s.semantic);
+  const setSemantic = useStore((s) => s.setSemantic);
+  const showModelDialog = useStore((s) => s.showModelDialog);
+  if (!status) return null;
+
+  if (status.state === "installed") {
+    return (
+      <button
+        type="button"
+        className="semantic-toggle"
+        aria-pressed={semantic}
+        title={t("search.semanticTitle")}
+        disabled={!ready}
+        onClick={() => {
+          // a query being typed is searched with the new mode at once
+          beforeToggle();
+          setSemantic(!semantic);
+        }}
+        data-testid="semantic-toggle"
+        data-state="installed"
+      >
+        <MeaningIcon size={14} />
+        {t("search.semantic")}
+      </button>
+    );
+  }
+
+  const installing = isModelBusy(status);
+  const percent = installing ? modelProgressPercent(status) : 0;
+  return (
+    <button
+      type="button"
+      className={`semantic-toggle ${installing ? "is-installing" : "is-available"}`}
+      aria-haspopup="dialog"
+      title={installing ? t("search.semanticInstalling", { percent }) : t("search.semanticInstall", { size: modelSize(status) })}
+      onClick={showModelDialog}
+      data-testid="semantic-toggle"
+      data-state={installing ? "installing" : "available"}
+    >
+      <MeaningIcon size={14} />
+      {t("search.semantic")}
+      {installing && (
+        <span className="semantic-toggle-bar" aria-hidden="true">
+          <span style={{ width: `${percent}%` }} data-testid="semantic-toggle-progress" />
+        </span>
+      )}
+    </button>
   );
 }
 

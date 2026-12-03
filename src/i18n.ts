@@ -524,17 +524,17 @@ const en = {
 
   "search.semantic": "Meaning",
   "search.semanticTitle": "Also find messages about the same topic, in French or English",
+  "search.semanticInstall": "Meaning search: install the local model ({size}, once)",
+  "search.semanticInstalling": "Meaning search: installing the local model ({percent}%)",
   "list.semanticMatch": "By meaning",
   "list.semanticMatchTitle": "Found by meaning: the message is about your search without containing its words.",
-  "model.prompt.title": "Search your mail by meaning?",
+  "model.prompt.title": "Enable meaning search with a local model?",
   "model.prompt.body1":
-    "Mbox Viewer can find messages about a topic even when they do not contain the words you type, in French and in English. To do this, it needs a language model that you download once: {size}.",
+    "Mbox Viewer can then find messages about a topic even when they do not contain the words you type, in French and in English, and suggest better similar messages.",
   "model.prompt.body2":
-    "The model is saved in {path} on this computer. Apart from the images you choose to show, this download is the only connection Mbox Viewer makes on its own, and it starts only when you click Install. Your mail never leaves your computer.",
-  "model.prompt.body2NoPath":
-    "The model is saved in the app data folder on this computer. Apart from the images you choose to show, this download is the only connection Mbox Viewer makes on its own, and it starts only when you click Install. Your mail never leaves your computer.",
+    "This needs a one-time download of {size}. The model is stored in the app data folder on this computer, and you can remove it at any time in Settings.",
   "model.prompt.body3":
-    "After the download, Mbox Viewer prepares your mailboxes in the background. This uses about 28 MB of disk space per 100,000 messages. You can remove the model at any time in Settings.",
+    "After this download, the model works offline. Apart from the images you choose to show, Mbox Viewer makes no other connection on its own.",
   "model.prompt.install": "Install",
   "model.prompt.later": "Not now",
   "model.prompt.never": "Never",
@@ -1100,17 +1100,17 @@ const fr: Record<MessageKey, string> = {
 
   "search.semantic": "Sens",
   "search.semanticTitle": "Trouver aussi les messages qui parlent du même sujet, en français ou en anglais",
+  "search.semanticInstall": "Recherche par le sens : installer le modèle local ({size}, une fois)",
+  "search.semanticInstalling": "Recherche par le sens : installation du modèle local ({percent} %)",
   "list.semanticMatch": "Par le sens",
   "list.semanticMatchTitle": "Trouvé par le sens : le message parle de votre recherche sans en contenir les mots.",
-  "model.prompt.title": "Rechercher dans vos messages par le sens ?",
+  "model.prompt.title": "Activer la recherche par le sens avec un modèle local ?",
   "model.prompt.body1":
-    "Mbox Viewer peut retrouver les messages qui parlent d'un sujet même s'ils ne contiennent pas les mots que vous tapez, en français comme en anglais. Il lui faut pour cela un modèle de langue, à télécharger une seule fois : {size}.",
+    "Mbox Viewer pourra alors retrouver les messages qui parlent d'un sujet même s'ils ne contiennent pas les mots que vous tapez, en français comme en anglais, et proposer des messages similaires plus pertinents.",
   "model.prompt.body2":
-    "Le modèle est enregistré dans {path}, sur cet ordinateur. En dehors des images que vous choisissez d'afficher, ce téléchargement est la seule connexion que Mbox Viewer établit de lui-même, et il ne commence que lorsque vous cliquez sur Installer. Vos messages ne quittent jamais votre ordinateur.",
-  "model.prompt.body2NoPath":
-    "Le modèle est enregistré dans le dossier de données de l'application, sur cet ordinateur. En dehors des images que vous choisissez d'afficher, ce téléchargement est la seule connexion que Mbox Viewer établit de lui-même, et il ne commence que lorsque vous cliquez sur Installer. Vos messages ne quittent jamais votre ordinateur.",
+    "Il faut pour cela un téléchargement unique de {size}. Le modèle est enregistré dans le dossier de données de l'application sur cet ordinateur, et vous pouvez le supprimer à tout moment dans les Paramètres.",
   "model.prompt.body3":
-    "Après le téléchargement, Mbox Viewer prépare vos boîtes aux lettres en arrière-plan. Comptez environ 28 Mo d'espace disque pour 100 000 messages. Vous pouvez supprimer le modèle à tout moment dans les Paramètres.",
+    "Après ce téléchargement, le modèle fonctionne hors connexion. En dehors des images que vous choisissez d'afficher, Mbox Viewer n'établit aucune autre connexion de lui-même.",
   "model.prompt.install": "Installer",
   "model.prompt.later": "Plus tard",
   "model.prompt.never": "Jamais",

@@ -1,5 +1,6 @@
-// Pieces shared by the startup proposal of the local model (ModelPrompt) and its settings section
-// (SemanticSection): the download progress and the failure text.
+// Pieces shared by the dialog of the local model (ModelPrompt), its settings section
+// (SemanticSection) and the Meaning button of the search bar: the download progress and the failure
+// text.
 
 import { DOWNLOAD_BYTES, FALLBACK_DOWNLOAD_BYTES, type AppError, type ModelStatus } from "../api";
 import { getLocale, t, type MessageKey } from "../i18n";
@@ -20,11 +21,17 @@ export function isModelBusy(status: ModelStatus | null): boolean {
   return status?.state === "downloading" || status?.state === "verifying";
 }
 
+/** Progress of a running install in percent (100 while the files are checked). */
+export function modelProgressPercent(status: ModelStatus): number {
+  if (status.state === "verifying") return 100;
+  return status.download_bytes > 0 ? Math.min(100, Math.floor((status.bytes_done / status.download_bytes) * 100)) : 0;
+}
+
 /** Progress bar and text of a running install (`downloading` or `verifying`). */
 export function ModelProgress({ status }: { status: ModelStatus }) {
   const locale = getLocale();
   const verifying = status.state === "verifying";
-  const pct = verifying ? 100 : status.download_bytes > 0 ? Math.min(100, Math.floor((status.bytes_done / status.download_bytes) * 100)) : 0;
+  const pct = modelProgressPercent(status);
   return (
     <div className="model-progress" aria-live="polite">
       <div

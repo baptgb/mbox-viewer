@@ -159,7 +159,7 @@
       "name": "How do I remove the model?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Open Settings, go to Local model and click Remove the model…. The app deletes the model and the prepared data of every mailbox, and the Meaning button disappears. The startup dialog no longer offers the model."
+        "text": "Open Settings, go to Local model and click Remove the model…. The app deletes the model and the prepared data of every mailbox, and the Meaning button offers the installation again. The startup dialog no longer offers the model."
       }
     },
     {
@@ -344,8 +344,19 @@ one you read, even when they use other words.</li>
 <p>The model is potion-multilingual-128M by The Minish Lab. It covers about 100 languages and is
 published under the MIT licence. Its vocabulary comes from BAAI/bge-m3, which is also published under the MIT licence.</p>
 <h2 id="how-do-i-install-the-model">How do I install the model?</h2>
-<p>Mbox Viewer offers the model in a dialog at startup, once at least one mailbox is open. The dialog
-gives the size of the download and has three buttons.</p>
+<p>Mbox Viewer offers the model in a dialog once per start, when at least one mailbox is open. On
+your first use, the dialog appears as soon as your first mailbox is ready. The dialog reads as
+follows.</p>
+<blockquote>
+<p><strong>Enable meaning search with a local model?</strong></p>
+<p>Mbox Viewer can then find messages about a topic even when they do not contain the words you
+type, in French and in English, and suggest better similar messages.</p>
+<p>This needs a one-time download of 149 MB. The model is stored in the app data folder on this
+computer, and you can remove it at any time in Settings.</p>
+<p>After this download, the model works offline. Apart from the images you choose to show, Mbox
+Viewer makes no other connection on its own.</p>
+</blockquote>
+<p>The dialog has three buttons.</p>
 <div class="table-scroll doc-table" tabindex="0" role="region" aria-label="Button, What it does">
 <table>
 <thead>
@@ -368,7 +379,11 @@ gives the size of the download and has three buttons.</p>
 </tr>
 </tbody></table>
 </div>
-<p>You can also install it at any time from Settings.</p>
+<p>The <strong>Meaning</strong> button of the search bar opens the same dialog at any time while the model is not
+installed. Without the model, the button has a dashed outline, and its tooltip reads &quot;Meaning
+search: install the local model (149 MB, once)&quot;. During the download, a thin line under its label
+shows the progress, and a click opens the dialog with the progress and <strong>Cancel</strong>.</p>
+<p>You can also install the model at any time from Settings.</p>
 <ol>
 <li>Click the gear button in the top bar to open <strong>Settings</strong>.</li>
 <li>In the <strong>Local model</strong> section, click <strong>Install</strong>.</li>
@@ -472,7 +487,8 @@ messages for now&quot;.</p>
 <li>Read the results. Messages that match your words come first, and messages found only by
 meaning carry the badge <strong>By meaning</strong>.</li>
 </ol>
-<p>The <strong>Meaning</strong> button appears only when the model is installed. When you turn it on, the list
+<p>Without the model, a click on <strong>Meaning</strong> opens the dialog that installs the model. Once the model
+is installed, the button turns meaning search on and off. When you turn it on, the list
 switches to <strong>Relevance</strong> order, and you can still pick <strong>Newest</strong> or <strong>Oldest</strong>. The button
 keeps its state until you close the app.</p>
 <p>Write the topic in a few words, the way you would describe it to someone. The query works best with
@@ -562,7 +578,8 @@ with the code <code>model_not_installed</code>. The <a href="../../docs/mcp/tool
 <li>Click <strong>Remove the model…</strong> and confirm.</li>
 </ol>
 <p>The app stops the preparations, deletes the <code>models</code> folder and deletes the <code>vectors.bin</code> file of
-every mailbox. The <strong>Meaning</strong> button disappears, and search works on keywords only. Your
+every mailbox. The <strong>Meaning</strong> button offers the installation again, and search works on keywords
+only. Your
 mailboxes, indexes, tags and folders stay as they are.</p>
 <p><strong>Download again</strong> replaces the model files with a fresh copy and keeps the prepared data. Use it
 when the status says that the model cannot be read.</p>
@@ -662,7 +679,7 @@ badge <strong>By meaning</strong> tells you which results come only from the mod
       </details>
       <details>
         <summary>How do I remove the model?</summary>
-        <div class="faq-answer"><p>Open <strong>Settings</strong>, go to <strong>Local model</strong> and click <strong>Remove the model…</strong>. The app deletes the model and the prepared data of every mailbox, and the <strong>Meaning</strong> button disappears. The startup dialog no longer offers the model.</p></div>
+        <div class="faq-answer"><p>Open <strong>Settings</strong>, go to <strong>Local model</strong> and click <strong>Remove the model…</strong>. The app deletes the model and the prepared data of every mailbox, and the <strong>Meaning</strong> button offers the installation again. The startup dialog no longer offers the model.</p></div>
       </details>
       <details>
         <summary>Why did the app not find a message that I know is there?</summary>

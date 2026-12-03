@@ -94,8 +94,8 @@ L'application ne se connecte jamais d'elle-même. Quatre actions peuvent atteind
 c'est vous qui lancez chacune d'elles :
 
 - **Installer** télécharge le [modèle de recherche par le sens](/docs/search/meaning-search). Ce
-  bouton figure dans la fenêtre qui propose le modèle au démarrage et dans la section **Modèle
-  local** des Paramètres. C'est la seule connexion que l'application ouvre elle-même.
+  bouton figure dans la fenêtre qui propose le modèle, que le bouton **Sens** de la barre de
+  recherche ouvre aussi, et dans la section **Modèle local** des Paramètres. C'est la seule connexion que l'application ouvre elle-même.
 - **Afficher les images** charge les images distantes du message affiché. Le réglage **Toujours
   afficher les images distantes** les charge pour tous les messages.
 - Un clic sur un lien `http` ou `https` l'ouvre dans votre navigateur par défaut.

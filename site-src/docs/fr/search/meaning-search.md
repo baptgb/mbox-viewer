@@ -49,7 +49,8 @@ faq:
     a: >-
       Ouvrez les **Paramètres**, allez dans **Modèle local** et cliquez sur **Supprimer le
       modèle…**. L'application efface le modèle et les données préparées de chaque boîte, et le
-      bouton **Sens** disparaît. La fenêtre du démarrage ne propose plus le modèle.
+      bouton **Sens** propose de nouveau l'installation. La fenêtre du démarrage ne propose plus le
+      modèle.
   - q: Pourquoi l'application ne trouve-t-elle pas un message que je sais présent ?
     a: >-
       Le modèle compare des sujets et peut manquer une reformulation qui ne partage aucune notion
@@ -93,8 +94,24 @@ publié sous licence MIT. Son vocabulaire vient de BAAI/bge-m3, qui est lui auss
 
 ## Comment installer le modèle ?
 
-Mbox Viewer propose le modèle dans une fenêtre au démarrage, dès qu'au moins une boîte mail est
-ouverte. La fenêtre indique la taille du téléchargement et offre trois boutons.
+Mbox Viewer propose le modèle dans une fenêtre une fois par démarrage, quand au moins une boîte
+mail est ouverte. Lors de votre première utilisation, la fenêtre apparaît dès que votre première
+boîte mail est prête. Voici son texte.
+
+> **Activer la recherche par le sens avec un modèle local ?**
+>
+> Mbox Viewer pourra alors retrouver les messages qui parlent d'un sujet même s'ils ne contiennent
+> pas les mots que vous tapez, en français comme en anglais, et proposer des messages similaires
+> plus pertinents.
+>
+> Il faut pour cela un téléchargement unique de 149 Mo. Le modèle est enregistré dans le dossier de
+> données de l'application sur cet ordinateur, et vous pouvez le supprimer à tout moment dans les
+> Paramètres.
+>
+> Après ce téléchargement, le modèle fonctionne hors connexion. En dehors des images que vous
+> choisissez d'afficher, Mbox Viewer n'établit aucune autre connexion de lui-même.
+
+La fenêtre offre trois boutons.
 
 | Bouton | Effet |
 |---|---|
@@ -102,7 +119,13 @@ ouverte. La fenêtre indique la taille du téléchargement et offre trois bouton
 | **Plus tard** | La fenêtre se ferme et revient dans 7 jours. |
 | **Jamais** | La fenêtre ne revient plus. Vous pouvez toujours installer le modèle depuis les Paramètres. |
 
-Vous pouvez aussi l'installer à tout moment depuis les Paramètres.
+Le bouton **Sens** de la barre de recherche ouvre la même fenêtre à tout moment tant que le modèle
+n'est pas installé. Sans le modèle, le bouton a un contour en pointillés, et son info-bulle indique
+« Recherche par le sens : installer le modèle local (149 Mo, une fois) ». Pendant le
+téléchargement, un trait fin sous son libellé montre la progression, et un clic ouvre la fenêtre
+avec la progression et **Annuler**.
+
+Vous pouvez aussi installer le modèle à tout moment depuis les Paramètres.
 
 1. Cliquez sur le bouton en forme d'engrenage de la barre du haut pour ouvrir les **Paramètres**.
 2. Dans la section **Modèle local**, cliquez sur **Installer**.
@@ -186,7 +209,8 @@ afficher « La recherche par le sens couvre 12 000 messages sur 50 000 pour l'in
 3. Parcourez les résultats. Les messages qui contiennent vos mots viennent d'abord, et les messages
    trouvés uniquement par le sens portent le badge **Par le sens**.
 
-Le bouton **Sens** n'apparaît que si le modèle est installé. Quand vous l'activez, la liste passe
+Sans le modèle, un clic sur **Sens** ouvre la fenêtre qui installe le modèle. Une fois le modèle
+installé, le bouton active et désactive la recherche par le sens. Quand vous l'activez, la liste passe
 au tri **Pertinence**, et vous pouvez toujours choisir **Plus récents** ou **Plus anciens**. Le
 bouton garde son état jusqu'à la fermeture de l'application.
 
@@ -253,7 +277,8 @@ les détails.
 2. Cliquez sur **Supprimer le modèle…** et confirmez.
 
 L'application arrête les préparations, supprime le dossier `models` et supprime le fichier
-`vectors.bin` de chaque boîte. Le bouton **Sens** disparaît, et la recherche ne porte plus que sur
+`vectors.bin` de chaque boîte. Le bouton **Sens** propose de nouveau l'installation, et la
+recherche ne porte plus que sur
 les mots-clés. Vos boîtes mail, vos index, vos tags et vos dossiers restent tels quels.
 
 **Télécharger de nouveau** remplace les fichiers du modèle par une copie neuve et garde les données

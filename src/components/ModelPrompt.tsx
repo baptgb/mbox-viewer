@@ -1,8 +1,11 @@
-// Startup proposal of the optional local model for meaning search (local model, design section 10.1):
-// shown once per start by the store (`modelPromptOpen`). Install starts the download (the only
-// connection the app opens on its own) and the dialog then shows its progress with a Cancel button; it
-// closes by itself when the model is installed. Not now postpones the proposal by 7 days, Never
-// stores `never`, Escape or Close dismisses it for this start only (a running download goes on).
+// Dialog of the optional local model for meaning search (local model, design section 10.1): the
+// startup proposal, shown at most once per start by the store (`modelPromptOpen`), also opened by
+// the Meaning button of the search bar while the model is not installed. It says what the model
+// enables, the size of the one-time download and the network behaviour. Install starts the download
+// (the only connection the app opens on its own) and the dialog then shows its progress with a
+// Cancel button; it closes by itself when the model is installed. Not now postpones the proposal by
+// 7 days, Never stores `never`, Escape or Close dismisses it for this start only (a running download
+// goes on).
 
 import { useEffect, useRef } from "react";
 import type { ModelStatus } from "../api";
@@ -49,11 +52,9 @@ function ModelPromptDialog({ status }: { status: ModelStatus }) {
   return (
     <Modal title={t("model.prompt.title")} onClose={() => void answer("close")} testId="model-prompt" className="model-prompt">
       <div className="model-prompt-text">
-        <p data-testid="model-prompt-size">{t("model.prompt.body1", { size: modelSize(status) })}</p>
-        <p data-testid="model-prompt-privacy">
-          {status.model_dir ? t("model.prompt.body2", { path: status.model_dir }) : t("model.prompt.body2NoPath")}
-        </p>
-        {!busy && <p data-testid="model-prompt-after">{t("model.prompt.body3")}</p>}
+        <p data-testid="model-prompt-what">{t("model.prompt.body1")}</p>
+        <p data-testid="model-prompt-size">{t("model.prompt.body2", { size: modelSize(status) })}</p>
+        <p data-testid="model-prompt-privacy">{t("model.prompt.body3")}</p>
       </div>
       {busy && (
         <>

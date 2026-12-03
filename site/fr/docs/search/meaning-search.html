@@ -159,7 +159,7 @@
       "name": "Comment supprimer le modèle ?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Ouvrez les Paramètres, allez dans Modèle local et cliquez sur Supprimer le modèle…. L'application efface le modèle et les données préparées de chaque boîte, et le bouton Sens disparaît. La fenêtre du démarrage ne propose plus le modèle."
+        "text": "Ouvrez les Paramètres, allez dans Modèle local et cliquez sur Supprimer le modèle…. L'application efface le modèle et les données préparées de chaque boîte, et le bouton Sens propose de nouveau l'installation. La fenêtre du démarrage ne propose plus le modèle."
       }
     },
     {
@@ -347,8 +347,21 @@ sujet que le message affiché, même s&#39;ils emploient d&#39;autres mots.</li>
 <p>Le modèle est potion-multilingual-128M de The Minish Lab. Il couvre une centaine de langues et est
 publié sous licence MIT. Son vocabulaire vient de BAAI/bge-m3, qui est lui aussi publié sous licence MIT.</p>
 <h2 id="comment-installer-le-modele">Comment installer le modèle ?</h2>
-<p>Mbox Viewer propose le modèle dans une fenêtre au démarrage, dès qu&#39;au moins une boîte mail est
-ouverte. La fenêtre indique la taille du téléchargement et offre trois boutons.</p>
+<p>Mbox Viewer propose le modèle dans une fenêtre une fois par démarrage, quand au moins une boîte
+mail est ouverte. Lors de votre première utilisation, la fenêtre apparaît dès que votre première
+boîte mail est prête. Voici son texte.</p>
+<blockquote>
+<p><strong>Activer la recherche par le sens avec un modèle local ?</strong></p>
+<p>Mbox Viewer pourra alors retrouver les messages qui parlent d&#39;un sujet même s&#39;ils ne contiennent
+pas les mots que vous tapez, en français comme en anglais, et proposer des messages similaires
+plus pertinents.</p>
+<p>Il faut pour cela un téléchargement unique de 149 Mo. Le modèle est enregistré dans le dossier de
+données de l&#39;application sur cet ordinateur, et vous pouvez le supprimer à tout moment dans les
+Paramètres.</p>
+<p>Après ce téléchargement, le modèle fonctionne hors connexion. En dehors des images que vous
+choisissez d&#39;afficher, Mbox Viewer n&#39;établit aucune autre connexion de lui-même.</p>
+</blockquote>
+<p>La fenêtre offre trois boutons.</p>
 <div class="table-scroll doc-table" tabindex="0" role="region" aria-label="Bouton, Effet">
 <table>
 <thead>
@@ -371,7 +384,12 @@ ouverte. La fenêtre indique la taille du téléchargement et offre trois bouton
 </tr>
 </tbody></table>
 </div>
-<p>Vous pouvez aussi l&#39;installer à tout moment depuis les Paramètres.</p>
+<p>Le bouton <strong>Sens</strong> de la barre de recherche ouvre la même fenêtre à tout moment tant que le modèle
+n&#39;est pas installé. Sans le modèle, le bouton a un contour en pointillés, et son info-bulle indique
+« Recherche par le sens : installer le modèle local (149 Mo, une fois) ». Pendant le
+téléchargement, un trait fin sous son libellé montre la progression, et un clic ouvre la fenêtre
+avec la progression et <strong>Annuler</strong>.</p>
+<p>Vous pouvez aussi installer le modèle à tout moment depuis les Paramètres.</p>
 <ol>
 <li>Cliquez sur le bouton en forme d&#39;engrenage de la barre du haut pour ouvrir les <strong>Paramètres</strong>.</li>
 <li>Dans la section <strong>Modèle local</strong>, cliquez sur <strong>Installer</strong>.</li>
@@ -480,7 +498,8 @@ messages</strong>.</li>
 <li>Parcourez les résultats. Les messages qui contiennent vos mots viennent d&#39;abord, et les messages
 trouvés uniquement par le sens portent le badge <strong>Par le sens</strong>.</li>
 </ol>
-<p>Le bouton <strong>Sens</strong> n&#39;apparaît que si le modèle est installé. Quand vous l&#39;activez, la liste passe
+<p>Sans le modèle, un clic sur <strong>Sens</strong> ouvre la fenêtre qui installe le modèle. Une fois le modèle
+installé, le bouton active et désactive la recherche par le sens. Quand vous l&#39;activez, la liste passe
 au tri <strong>Pertinence</strong>, et vous pouvez toujours choisir <strong>Plus récents</strong> ou <strong>Plus anciens</strong>. Le
 bouton garde son état jusqu&#39;à la fermeture de l&#39;application.</p>
 <p>Décrivez le sujet en quelques mots, comme vous le feriez à quelqu&#39;un. La requête marche le mieux
@@ -572,7 +591,8 @@ les détails.</p>
 <li>Cliquez sur <strong>Supprimer le modèle…</strong> et confirmez.</li>
 </ol>
 <p>L&#39;application arrête les préparations, supprime le dossier <code>models</code> et supprime le fichier
-<code>vectors.bin</code> de chaque boîte. Le bouton <strong>Sens</strong> disparaît, et la recherche ne porte plus que sur
+<code>vectors.bin</code> de chaque boîte. Le bouton <strong>Sens</strong> propose de nouveau l&#39;installation, et la
+recherche ne porte plus que sur
 les mots-clés. Vos boîtes mail, vos index, vos tags et vos dossiers restent tels quels.</p>
 <p><strong>Télécharger de nouveau</strong> remplace les fichiers du modèle par une copie neuve et garde les données
 préparées. Servez-vous-en quand l&#39;état indique que le modèle est illisible.</p>
@@ -674,7 +694,7 @@ uniquement du modèle.</p>
       </details>
       <details>
         <summary>Comment supprimer le modèle ?</summary>
-        <div class="faq-answer"><p>Ouvrez les <strong>Paramètres</strong>, allez dans <strong>Modèle local</strong> et cliquez sur <strong>Supprimer le modèle…</strong>. L&#39;application efface le modèle et les données préparées de chaque boîte, et le bouton <strong>Sens</strong> disparaît. La fenêtre du démarrage ne propose plus le modèle.</p></div>
+        <div class="faq-answer"><p>Ouvrez les <strong>Paramètres</strong>, allez dans <strong>Modèle local</strong> et cliquez sur <strong>Supprimer le modèle…</strong>. L&#39;application efface le modèle et les données préparées de chaque boîte, et le bouton <strong>Sens</strong> propose de nouveau l&#39;installation. La fenêtre du démarrage ne propose plus le modèle.</p></div>
       </details>
       <details>
         <summary>Pourquoi l'application ne trouve-t-elle pas un message que je sais présent ?</summary>

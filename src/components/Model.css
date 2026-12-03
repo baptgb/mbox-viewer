@@ -1,4 +1,4 @@
-/* Local model for meaning search (local model): startup proposal, settings section, search toggle. */
+/* Local model for meaning search (local model): dialog of the model, settings section, Meaning button. */
 .model-prompt {
   width: min(480px, calc(100vw - 32px));
 }
@@ -81,4 +81,34 @@
 .semantic-toggle:disabled {
   cursor: not-allowed;
   opacity: 0.5;
+}
+/* not installed: off, available (a click opens the dialog of the model) */
+.semantic-toggle.is-available,
+.semantic-toggle.is-installing {
+  border-style: dashed;
+  border-color: var(--border);
+}
+.semantic-toggle.is-available:hover {
+  border-color: var(--accent);
+}
+/* install running: a thin progress line under the label */
+.semantic-toggle.is-installing {
+  position: relative;
+  overflow: hidden;
+}
+.semantic-toggle-bar {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 3px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--border);
+  overflow: hidden;
+}
+.semantic-toggle-bar > span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  transition: width 140ms linear;
 }

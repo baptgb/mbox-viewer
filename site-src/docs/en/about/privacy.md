@@ -89,7 +89,8 @@ The app makes no connection on its own. Four actions can reach the network, and 
 them:
 
 - **Install** downloads the [meaning search model](/docs/search/meaning-search). The button sits
-  in the dialog that offers the model at startup and in the **Local model** section of Settings.
+  in the dialog that offers the model, which the **Meaning** button of the search bar also opens,
+  and in the **Local model** section of Settings.
   This is the only connection that the app itself opens.
 - **Show images** loads the remote images of the message you read. **Always show images** in
   Settings loads them for every message.

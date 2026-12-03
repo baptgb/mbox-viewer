@@ -37,32 +37,31 @@ function openSettings() {
 }
 
 describe("startup proposal of the local model (local model)", () => {
-  it("shows the size, the data folder and the privacy sentence, with Install, Not now and Never", async () => {
+  it("says what it enables, the size of the one-time download and the network behaviour, with Install, Not now and Never", async () => {
     await renderApp("ask");
     const dialog = await screen.findByTestId("model-prompt");
     expect(dialog).toHaveAttribute("role", "dialog");
-    expect(within(dialog).getByRole("heading", { name: "Search your mail by meaning?" })).toBeInTheDocument();
-    expect(within(dialog).getByTestId("model-prompt-size")).toHaveTextContent(/that you download once: 149 MB\.$/);
-    const privacy = within(dialog).getByTestId("model-prompt-privacy");
-    // model_dir is null until the model is installed: the app data folder is named instead
-    expect(privacy).toHaveTextContent("The model is saved in the app data folder on this computer.");
-    expect(privacy).toHaveTextContent(
-      "Apart from the images you choose to show, this download is the only connection Mbox Viewer makes on its own, and it starts only when you click Install.",
+    expect(within(dialog).getByRole("heading", { name: "Enable meaning search with a local model?" })).toBeInTheDocument();
+    expect(within(dialog).getByTestId("model-prompt-what")).toHaveTextContent(
+      /^Mbox Viewer can then find messages about a topic even when they do not contain the words you type, in French and in English, and suggest better similar messages\.$/,
     );
-    expect(within(dialog).getByTestId("model-prompt-after")).toHaveTextContent(
-      "After the download, Mbox Viewer prepares your mailboxes in the background. This uses about 28 MB of disk space per 100,000 messages. You can remove the model at any time in Settings.",
+    expect(within(dialog).getByTestId("model-prompt-size")).toHaveTextContent(
+      /^This needs a one-time download of 149 MB\. The model is stored in the app data folder on this computer, and you can remove it at any time in Settings\.$/,
+    );
+    expect(within(dialog).getByTestId("model-prompt-privacy")).toHaveTextContent(
+      /^After this download, the model works offline\. Apart from the images you choose to show, Mbox Viewer makes no other connection on its own\.$/,
     );
     expect(within(dialog).getAllByRole("button").map((b) => b.textContent)).toEqual(["Never", "Not now", "Install"]);
     expect(within(dialog).getByTestId("model-install")).toHaveFocus();
   });
 
-  it("names the model folder when the backend gives it", async () => {
+  it("the size comes from download_bytes", async () => {
     resetMock({ model: "ask" });
     resetStore();
     const status = await mockApi.getModelStatus();
-    vi.spyOn(mockApi, "getModelStatus").mockResolvedValue({ ...status, model_dir: MOCK_MODEL_DIR });
+    vi.spyOn(mockApi, "getModelStatus").mockResolvedValue({ ...status, download_bytes: 151_500_000 });
     render(<App />);
-    expect(await screen.findByTestId("model-prompt-privacy")).toHaveTextContent(`The model is saved in ${MOCK_MODEL_DIR} on this computer.`);
+    expect(await screen.findByTestId("model-prompt-size")).toHaveTextContent("a one-time download of 152 MB.");
   });
 
   it("after a 404 on the usual copy, offers the original model with its size, then downloads it", async () => {
@@ -79,7 +78,7 @@ describe("startup proposal of the local model (local model)", () => {
     expect(within(dialog).getByTestId("model-fallback")).toHaveTextContent(
       "The usual copy of the model is no longer available. Mbox Viewer can download the original model instead: 531 MB. It converts it on your computer to the same 149 MB model.",
     );
-    expect(within(dialog).getByTestId("model-prompt-size")).toHaveTextContent(/that you download once: 149 MB\.$/);
+    expect(within(dialog).getByTestId("model-prompt-size")).toHaveTextContent("a one-time download of 149 MB.");
     const button = within(dialog).getByTestId("model-install");
     expect(button).toHaveTextContent("Download");
     await act(async () => {
@@ -97,10 +96,13 @@ describe("startup proposal of the local model (local model)", () => {
   it("never claims to be the only network connection without naming the images (en and fr)", async () => {
     for (const lang of ["en", "fr"] as const) {
       setLang(lang);
-      for (const text of [t("model.prompt.body2", { path: "/x" }), t("model.prompt.body2NoPath")]) {
-        expect(text).not.toMatch(/only network connection|seule connexion réseau/);
-        expect(text).toMatch(lang === "en" ? /^.*Apart from the images you choose to show, this download is the only connection Mbox Viewer makes on its own/ : /En dehors des images que vous choisissez d'afficher, ce téléchargement est la seule connexion que Mbox Viewer établit de lui-même/);
-      }
+      const text = t("model.prompt.body3");
+      expect(text).not.toMatch(/only network connection|seule connexion réseau/);
+      expect(text).toMatch(
+        lang === "en"
+          ? /Apart from the images you choose to show, Mbox Viewer makes no other connection on its own\.$/
+          : /En dehors des images que vous choisissez d'afficher, Mbox Viewer n'établit aucune autre connexion de lui-même\.$/,
+      );
     }
   });
 
@@ -120,7 +122,7 @@ describe("startup proposal of the local model (local model)", () => {
       fireEvent.click(within(dialog).getByTestId("model-cancel"));
     });
     expect(useStore.getState().modelStatus).toMatchObject({ state: "not_installed", fallback_available: true, download_bytes: 148_708_079 });
-    expect(within(dialog).getByTestId("model-prompt-size")).toHaveTextContent(/that you download once: 149 MB\.$/);
+    expect(within(dialog).getByTestId("model-prompt-size")).toHaveTextContent("a one-time download of 149 MB.");
     expect(within(dialog).getByTestId("model-install")).toHaveAttribute("data-action", "fallback");
     expect(within(dialog).getByTestId("model-fallback")).toHaveTextContent("instead: 531 MB.");
   });
@@ -128,10 +130,10 @@ describe("startup proposal of the local model (local model)", () => {
   it("is not shown when the proposal is off (default of the mock)", async () => {
     await renderApp();
     expect(screen.queryByTestId("model-prompt")).toBeNull();
-    expect(screen.queryByTestId("semantic-toggle")).toBeNull();
+    expect(screen.getByTestId("semantic-toggle")).toHaveAttribute("data-state", "available");
   });
 
-  it("Install: progress bar and Cancel, then the dialog closes and the Meaning toggle appears", async () => {
+  it("Install: progress bar and Cancel, then the dialog closes and Meaning becomes a real toggle", async () => {
     await renderApp("ask");
     const dialog = await screen.findByTestId("model-prompt");
     vi.useFakeTimers();
@@ -146,7 +148,8 @@ describe("startup proposal of the local model (local model)", () => {
     expect(within(dialog).getByTestId("model-progress-text")).toHaveTextContent(/^Downloading: \d+ MB of 149 MB\.$/);
     expect(within(dialog).getByTestId("model-cancel")).toHaveFocus();
     expect(within(dialog).queryByTestId("model-install")).toBeNull();
-    expect(screen.queryByTestId("semantic-toggle")).toBeNull();
+    expect(screen.getByTestId("semantic-toggle")).toHaveAttribute("data-state", "installing");
+    expect(screen.getByTestId("semantic-toggle")).not.toHaveAttribute("aria-pressed");
     await finishDownload();
     expect(screen.queryByTestId("model-prompt")).toBeNull();
     expect(screen.getByTestId("semantic-toggle")).toHaveAttribute("aria-pressed", "false");
@@ -219,8 +222,16 @@ describe("startup proposal of the local model (local model)", () => {
     setLang("fr");
     await renderApp("ask");
     const dialog = await screen.findByTestId("model-prompt");
-    expect(within(dialog).getByRole("heading", { name: "Rechercher dans vos messages par le sens ?" })).toBeInTheDocument();
-    expect(within(dialog).getByTestId("model-prompt-size")).toHaveTextContent(/à télécharger une seule fois : 149 Mo\.$/);
+    expect(within(dialog).getByRole("heading", { name: "Activer la recherche par le sens avec un modèle local ?" })).toBeInTheDocument();
+    expect(within(dialog).getByTestId("model-prompt-what")).toHaveTextContent(
+      /^Mbox Viewer pourra alors retrouver les messages qui parlent d'un sujet même s'ils ne contiennent pas les mots que vous tapez, en français comme en anglais, et proposer des messages similaires plus pertinents\.$/,
+    );
+    expect(within(dialog).getByTestId("model-prompt-size")).toHaveTextContent(
+      /^Il faut pour cela un téléchargement unique de 149 Mo\. Le modèle est enregistré dans le dossier de données de l'application sur cet ordinateur, et vous pouvez le supprimer à tout moment dans les Paramètres\.$/,
+    );
+    expect(within(dialog).getByTestId("model-prompt-privacy")).toHaveTextContent(
+      /^Après ce téléchargement, le modèle fonctionne hors connexion\. En dehors des images que vous choisissez d'afficher, Mbox Viewer n'établit aucune autre connexion de lui-même\.$/,
+    );
     expect(within(dialog).getAllByRole("button").map((b) => b.textContent)).toEqual(["Jamais", "Plus tard", "Installer"]);
   });
 });
@@ -246,9 +257,9 @@ describe("settings section of the local model (local model)", () => {
     expect(within(section).getByTestId("model-folder")).toHaveTextContent(`The model is stored in ${MOCK_MODEL_DIR}.`);
   });
 
-  it("Remove asks first, then removes the model and hides the toggle", async () => {
+  it("Remove asks first, then removes the model and Meaning offers the installation again", async () => {
     await renderApp("installed");
-    expect(screen.getByTestId("semantic-toggle")).toBeInTheDocument();
+    expect(screen.getByTestId("semantic-toggle")).toHaveAttribute("aria-pressed", "false");
     const section = openSettings();
     fireEvent.click(within(section).getByTestId("model-remove"));
     const confirm = within(section).getByTestId("model-remove-confirm");
@@ -260,7 +271,8 @@ describe("settings section of the local model (local model)", () => {
     fireEvent.click(within(section).getByTestId("model-remove"));
     fireEvent.click(within(section).getByTestId("model-remove-yes"));
     await waitFor(() => expect(within(section).getByTestId("model-status-line")).toHaveTextContent("Not installed."));
-    expect(screen.queryByTestId("semantic-toggle")).toBeNull();
+    expect(screen.getByTestId("semantic-toggle")).toHaveAttribute("data-state", "available");
+    expect(screen.getByTestId("semantic-toggle")).not.toHaveAttribute("aria-pressed");
   });
 
   it("an unreadable model offers Download again (reinstall_model)", async () => {
@@ -354,6 +366,7 @@ describe("settings section of the local model (local model)", () => {
   it("hidden when the backend cannot tell the model status", async () => {
     vi.spyOn(mockApi, "getModelStatus").mockRejectedValue(new Error("unknown command get_model_status"));
     await renderApp();
+    expect(screen.queryByTestId("semantic-toggle")).toBeNull();
     fireEvent.click(screen.getByTestId("settings-button"));
     expect(screen.queryByTestId("model-section")).toBeNull();
     expect(screen.getByTestId("mcp-section")).toBeInTheDocument();
@@ -364,6 +377,8 @@ describe("Meaning toggle of the search bar (local model)", () => {
   it("with its tooltip; on, a French word finds English messages marked By meaning", async () => {
     await renderApp("installed");
     const toggle = screen.getByTestId("semantic-toggle");
+    expect(toggle).toHaveAttribute("data-state", "installed");
+    expect(toggle).not.toHaveAttribute("aria-haspopup");
     expect(toggle).toHaveAccessibleName("Meaning");
     expect(toggle).toHaveAttribute("title", "Also find messages about the same topic, in French or English");
     await act(async () => {
@@ -380,6 +395,95 @@ describe("Meaning toggle of the search bar (local model)", () => {
     fireEvent.click(toggle);
     expect(toggle).toHaveAttribute("aria-pressed", "false");
     await waitFor(() => expect(screen.queryAllByTestId("message-row")).toHaveLength(0));
+  });
+
+  it("not installed: always visible, not a toggle, its tooltip gives the size, and a click opens the install dialog", async () => {
+    await renderApp();
+    vi.useFakeTimers();
+    const toggle = screen.getByTestId("semantic-toggle");
+    expect(toggle).toHaveAccessibleName("Meaning");
+    expect(toggle).toHaveAttribute("title", "Meaning search: install the local model (149 MB, once)");
+    expect(toggle).not.toHaveAttribute("aria-pressed");
+    expect(toggle).toHaveAttribute("aria-haspopup", "dialog");
+    expect(toggle).toBeEnabled();
+    fireEvent.click(toggle);
+    const dialog = screen.getByTestId("model-prompt");
+    expect(within(dialog).getByRole("heading", { name: "Enable meaning search with a local model?" })).toBeInTheDocument();
+    expect(within(dialog).getAllByRole("button").map((b) => b.textContent)).toEqual(["Never", "Not now", "Install"]);
+    // the search does not change: no meaning search without the model
+    expect(useStore.getState().semantic).toBe(false);
+    await act(async () => {
+      fireEvent.click(within(dialog).getByTestId("model-install"));
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(450);
+    });
+    expect(within(dialog).getByRole("progressbar", { name: "Download of the model" })).toBeInTheDocument();
+    expect(within(dialog).getByTestId("model-cancel")).toBeInTheDocument();
+    await finishDownload();
+    expect(screen.queryByTestId("model-prompt")).toBeNull();
+    expect(toggle).toHaveAttribute("data-state", "installed");
+    expect(toggle).toHaveAttribute("aria-pressed", "false");
+    expect(toggle).not.toHaveAttribute("aria-haspopup");
+    expect(toggle).toHaveAttribute("title", "Also find messages about the same topic, in French or English");
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute("aria-pressed", "true");
+    expect(screen.queryByTestId("model-prompt")).toBeNull();
+  });
+
+  it("while an install runs: a small progress, and a click opens the dialog with the progress and Cancel", async () => {
+    await renderApp();
+    vi.useFakeTimers();
+    const section = openSettings();
+    // the Install button of Settings runs the same install
+    await act(async () => {
+      fireEvent.click(within(section).getByTestId("model-settings-install"));
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(450);
+    });
+    fireEvent.keyDown(screen.getByTestId("settings-dialog"), { key: "Escape" });
+    expect(screen.queryByTestId("settings-dialog")).toBeNull();
+    const toggle = screen.getByTestId("semantic-toggle");
+    expect(toggle).toHaveAttribute("data-state", "installing");
+    expect(toggle).not.toHaveAttribute("aria-pressed");
+    expect(toggle).toHaveAttribute("title", expect.stringMatching(/^Meaning search: installing the local model \(\d+%\)$/));
+    const mini = within(toggle).getByTestId("semantic-toggle-progress");
+    expect(Number.parseFloat(mini.style.width)).toBeGreaterThan(0);
+    fireEvent.click(toggle);
+    const dialog = screen.getByTestId("model-prompt");
+    expect(within(dialog).getByRole("progressbar", { name: "Download of the model" })).toBeInTheDocument();
+    await act(async () => {
+      fireEvent.click(within(dialog).getByTestId("model-cancel"));
+    });
+    expect(toggle).toHaveAttribute("data-state", "available");
+    expect(within(dialog).getByTestId("model-install")).toHaveTextContent("Install");
+  });
+
+  it("after a failed install: still offers the installation, and the dialog shows the failure", async () => {
+    await renderApp();
+    vi.useFakeTimers();
+    mockModel.failNext("model_download_failed", { error: "timed out" });
+    await act(async () => {
+      await useStore.getState().installModel();
+    });
+    await finishDownload();
+    expect(useStore.getState().modelStatus?.state).toBe("failed");
+    const toggle = screen.getByTestId("semantic-toggle");
+    expect(toggle).toHaveAttribute("data-state", "available");
+    expect(toggle).not.toHaveAttribute("aria-pressed");
+    fireEvent.click(toggle);
+    const dialog = screen.getByTestId("model-prompt");
+    expect(within(dialog).getByTestId("model-error")).toHaveAttribute("data-code", "model_download_failed");
+    expect(within(dialog).getByTestId("model-install")).toHaveTextContent("Try again");
+  });
+
+  it("in French: the tooltip of the installation", async () => {
+    setLang("fr");
+    await renderApp();
+    const toggle = screen.getByTestId("semantic-toggle");
+    expect(toggle).toHaveAccessibleName("Sens");
+    expect(toggle).toHaveAttribute("title", "Recherche par le sens : installer le modèle local (149 Mo, une fois)");
   });
 
   it("switches to relevance while on and brings back the previous sort, which stays the saved one", async () => {

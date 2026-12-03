@@ -197,7 +197,10 @@ export interface AppState {
   modelStatus: ModelStatus | null;
   /** Last failure of a model command (install refused...), shown by the dialog and the settings. */
   modelError: AppError | null;
-  /** Startup proposal of the local model shown. */
+  /**
+   * Dialog of the local model shown: the startup proposal, or the same dialog opened by the Meaning
+   * button of the search bar while the model is not installed.
+   */
   modelPromptOpen: boolean;
   /** Meaning toggle of the search bar: searches run in `hybrid` mode while the model is installed. */
   semantic: boolean;
@@ -356,6 +359,8 @@ export interface AppState {
   setModelPrompt(prompt: ModelPrompt, snoozedUntil?: number | null): Promise<void>;
   /** Closes the startup proposal: `later` postpones it by 7 days, `never` stores `never`. */
   answerModelPrompt(answer: ModelPromptAnswer): Promise<void>;
+  /** Opens the dialog of the local model on request (Meaning button while the model is not installed). */
+  showModelDialog(): void;
   /** Meaning toggle: on, the search runs in `hybrid` mode sorted by relevance. */
   setSemantic(on: boolean): void;
 }
@@ -370,8 +375,8 @@ let syncing: Promise<void> | null = null;
 /** syncDynamicFolders in progress, and whether another call was requested meanwhile. */
 let folderSync: Promise<void> | null = null;
 let folderSyncAgain = false;
-/** The startup proposal of the model was evaluated (it is shown at most once per start). */
-let modelPromptChecked = false;
+/** The dialog of the model was shown during this start (the proposal comes at most once per start). */
+let modelPromptShown = false;
 let modelSeq = 0;
 
 const LANGUAGES: readonly Language[] = ["system", "en", "fr"];
@@ -570,12 +575,13 @@ export const useStore = create<AppState>()((set, get) => ({
       // meanwhile: do not overwrite the added mailbox or the selection it made.
       const opened = get();
       const merged = opened.mailboxes.reduce(upsert, mailboxes);
-      maybeProposeModel(merged.length > 0);
       if (opened.activeMailboxId !== null) {
         set({ mailboxes: merged, initialized: true });
+        maybeProposeModel(merged.length > 0);
         return;
       }
       set({ mailboxes: merged, activeMailboxId: active?.id ?? null, initialized: true });
+      maybeProposeModel(merged.length > 0);
       if (active?.status === "ready") await get().runSearch();
       else if (active) autoRebuild(active);
     } catch (e) {
@@ -598,6 +604,8 @@ export const useStore = create<AppState>()((set, get) => ({
     if (prev?.status === "indexing" && m.status === "ready") {
       get().pushToast("success", t("toast.indexed", { name: m.name, count: m.message_count }));
     }
+    // a user who had no mailbox at start (or none ready) gets the proposal once one is ready
+    if (m.status === "ready" && prev?.status !== "ready") maybeProposeModel(true);
     const s = get();
     if (!s.activeMailboxId) {
       s.selectMailbox(m.id);
@@ -1383,6 +1391,13 @@ export const useStore = create<AppState>()((set, get) => ({
     }
   },
 
+  showModelDialog() {
+    if (!get().modelStatus) return;
+    modelPromptShown = true;
+    // a single modal at a time
+    set({ modelPromptOpen: true, settingsOpen: false, helpOpen: false, tagPicker: null, dialog: null });
+  },
+
   async answerModelPrompt(answer) {
     set({ modelPromptOpen: false });
     if (answer === "later") await get().setModelPrompt("ask", Math.floor(Date.now() / 1000) + MODEL_PROMPT_SNOOZE_SECONDS);
@@ -1404,16 +1419,21 @@ export const useStore = create<AppState>()((set, get) => ({
 }));
 
 /**
- * Startup proposal of the local model (design section 10.1): shown once per start, after the first
- * `list_mailboxes`, when a mailbox is registered, the model is not installed and no install runs,
- * the proposal is wanted (`prompt` = `ask`) and "Not now" was not chosen in the last 7 days.
+ * Startup proposal of the local model (design section 10.1): shown at most once per start, when a
+ * mailbox is there, the model is not installed and no install runs, the proposal is wanted
+ * (`prompt` = `ask`) and "Not now" was not chosen in the last 7 days. Evaluated after the first
+ * `list_mailboxes` (`hasMailboxes`: a mailbox is registered) and again each time a mailbox becomes
+ * ready, so a user who starts on the Welcome screen gets it once the first mailbox is open. It
+ * never covers another dialog: it waits for the next mailbox instead.
  */
 function maybeProposeModel(hasMailboxes: boolean) {
-  if (modelPromptChecked) return;
-  modelPromptChecked = true;
-  const status = useStore.getState().modelStatus;
-  if (!hasMailboxes || !status || status.state !== "not_installed" || status.prompt === "never") return;
+  if (modelPromptShown || !hasMailboxes) return;
+  const s = useStore.getState();
+  const status = s.modelStatus;
+  if (!status || status.state !== "not_installed" || status.prompt === "never") return;
   if (status.snoozed_until !== null && status.snoozed_until > Date.now() / 1000) return;
+  if (s.modelPromptOpen || s.settingsOpen || s.helpOpen || s.dialog !== null || s.tagPicker !== null) return;
+  modelPromptShown = true;
   useStore.setState({ modelPromptOpen: true });
 }
 
@@ -1724,7 +1744,7 @@ async function openArchivesWith(paths: string[]): Promise<boolean> {
 /** Resets the store (tests). */
 export function resetStore() {
   autoRebuilding.clear();
-  modelPromptChecked = false;
+  modelPromptShown = false;
   modelSeq++;
   syncing = null;
   folderSync = null;

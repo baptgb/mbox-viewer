@@ -8,6 +8,8 @@ const s = () => useStore.getState();
 let off: (() => void) | null = null;
 
 async function start(options: { model?: MockModelPreset; empty?: boolean } = {}) {
+  off?.();
+  off = null;
   resetMock(options);
   resetStore();
   off = await connectBackendEvents();
@@ -87,6 +89,97 @@ describe("store: startup proposal of the local model (local model)", () => {
     expect(s().modelPromptOpen).toBe(false);
     expect(s().modelStatus?.prompt).toBe("never");
     expect((await mockApi.getModelStatus()).prompt).toBe("never");
+  });
+
+  it("a new user without any mailbox at start: proposed once the first opened mailbox is ready", async () => {
+    vi.useFakeTimers();
+    await start({ model: "ask", empty: true });
+    expect(s().mailboxes).toEqual([]);
+    expect(s().modelPromptOpen).toBe(false);
+    await s().openMailbox("/Users/emma/Mail/Work.mbox");
+    // not during the indexing: the user waits for the mailbox first
+    expect(s().mailboxes[0]?.status).toBe("indexing");
+    expect(s().modelPromptOpen).toBe(false);
+    await vi.runAllTimersAsync();
+    expect(s().mailboxes[0]?.status).toBe("ready");
+    expect(s().modelPromptOpen).toBe(true);
+    // still once per start: a second mailbox does not bring it back
+    await s().answerModelPrompt("close");
+    await s().openMailbox("/Users/emma/Mail/Personal.mbox");
+    await vi.runAllTimersAsync();
+    expect(s().mailboxes).toHaveLength(2);
+    expect(s().modelPromptOpen).toBe(false);
+  });
+
+  it("an opened mailbox does not bring it back when it was shown at start, snoozed, refused or installed", async () => {
+    vi.useFakeTimers();
+    const openAndIndex = async (path: string) => {
+      await s().openMailbox(path);
+      await vi.runAllTimersAsync();
+      expect(s().mailboxes.find((m) => m.path === path)?.status).toBe("ready");
+    };
+    // shown at start (registered mailboxes), then dismissed
+    await start({ model: "ask" });
+    expect(s().modelPromptOpen).toBe(true);
+    await s().answerModelPrompt("close");
+    await openAndIndex("/Users/emma/Mail/Work.mbox");
+    expect(s().modelPromptOpen).toBe(false);
+
+    await start({ model: "ask", empty: true });
+    await mockApi.setModelPrompt("ask", Math.floor(Date.now() / 1000) + 3600);
+    await s().loadModelStatus();
+    await openAndIndex("/Users/emma/Mail/Work.mbox");
+    expect(s().modelPromptOpen).toBe(false);
+
+    await start({ model: "not_installed", empty: true });
+    expect(s().modelStatus?.prompt).toBe("never");
+    await openAndIndex("/Users/emma/Mail/Work.mbox");
+    expect(s().modelPromptOpen).toBe(false);
+
+    await start({ model: "installed", empty: true });
+    await openAndIndex("/Users/emma/Mail/Work.mbox");
+    expect(s().modelPromptOpen).toBe(false);
+  });
+
+  it("a mailbox ready while an install runs does not bring it back", async () => {
+    vi.useFakeTimers();
+    await start({ model: "ask", empty: true });
+    await s().installModel();
+    expect(s().modelStatus?.state).toBe("downloading");
+    await s().openMailbox("/Users/emma/Mail/Work.mbox");
+    const [opened] = s().mailboxes;
+    expect(opened).toBeDefined();
+    if (opened) s().applyMailboxUpdate({ ...opened, status: "ready" });
+    expect(s().modelPromptOpen).toBe(false);
+  });
+
+  it("not over another dialog: a mailbox ready while Settings are open leaves the proposal for later", async () => {
+    vi.useFakeTimers();
+    await start({ model: "ask", empty: true });
+    await s().openMailbox("/Users/emma/Mail/Work.mbox");
+    s().setSettingsOpen(true);
+    await vi.runAllTimersAsync();
+    expect(s().mailboxes[0]?.status).toBe("ready");
+    expect(s().modelPromptOpen).toBe(false);
+    s().setSettingsOpen(false);
+    await s().openMailbox("/Users/emma/Mail/Personal.mbox");
+    await vi.runAllTimersAsync();
+    expect(s().modelPromptOpen).toBe(true);
+  });
+
+  it("the Meaning button opens the same dialog at any time, even after the proposal of this start", async () => {
+    await start({ model: "ask" });
+    await s().answerModelPrompt("close");
+    s().showModelDialog();
+    expect(s().modelPromptOpen).toBe(true);
+    await s().answerModelPrompt("close");
+    // a backend without the local model: nothing to show
+    resetMock({ model: "ask" });
+    resetStore();
+    vi.spyOn(mockApi, "getModelStatus").mockRejectedValue({ kind: "other", message: "unknown command", code: null, params: {} });
+    await s().init();
+    s().showModelDialog();
+    expect(s().modelPromptOpen).toBe(false);
   });
 
   it("a backend that cannot tell the model status: no proposal, no meaning search, search unchanged", async () => {
