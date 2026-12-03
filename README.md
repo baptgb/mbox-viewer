@@ -8,8 +8,10 @@
 **Mbox Viewer does one thing well, and only one: open, search and sort an mbox file.**
 Everything else is out of scope on purpose: no sending, no accounts, no sync, no cloud.
 
-It is also the mbox tool built for AI agents. A local MCP server lets Claude Desktop, Claude Code
-or any MCP client search and read the mailboxes you choose, and nothing leaves your computer.
+It is also the mbox tool built for AI. AI search finds your mail by meaning with an optional
+model that runs on your computer, offline. A local MCP server lets Claude Desktop, Claude Code
+or any MCP client search and read the mailboxes you choose; what that agent reads goes to its
+model provider, and both features stay off until you turn them on.
 
 A desktop app for macOS, Windows and Linux. It indexes `.mbox` archives on your computer (including
 multi-GB Gmail Takeout exports) and gives you instant, Gmail-style search over them. It also opens
@@ -43,6 +45,8 @@ any server and does not store anything outside your computer.
 - Persistent index: reopening an already indexed mbox is instant (reindexing is offered when
   the file has changed).
 - Full-text search with Gmail operators, accent and case insensitive, with highlighted snippets.
+- AI search (optional): a 149 MB multilingual model, downloaded once and run offline, finds
+  messages about a topic even without the exact words, in French and in English.
 - Search inside attachments: the text of PDF, Word, PowerPoint, Excel, OpenDocument, plain text,
   CSV, Markdown, HTML, RTF and `.eml` attachments is indexed locally (`attachment:` searches it alone).
 - Filters panel: top senders, months and labels of the current search, one click to narrow it.
@@ -262,22 +266,22 @@ messages of the mailbox (from the distinctive words of the subject, body and att
 leaving out the message itself, the other messages of its conversation and its copies with the
 same Message-ID.
 
-### Optional local model
+### AI search (optional local model)
 
-Mbox Viewer can install, once and only when you ask, a small multilingual model that enables
-**AI search** (search by meaning): it finds messages about a topic even when they do not contain
-the words you type, in French and in English, and it improves the similar messages of the reading
-pane. The app offers it at startup and in **Settings › Local model**. The download is **149 MB**
-(potion-multilingual-128M by The Minish Lab, MIT licence), fetched over HTTPS from Hugging Face,
-checked against SHA-256 checksums built into the app and stored in the app data folder. Apart from
-the images you choose to show, it is the only connection the app opens on its own. The app then
-prepares each mailbox in the background
-(about 28 MB of disk per 100,000 messages). The **AI search** button of the search bar merges keyword
-matches with messages found by meaning, and operators keep filtering. The MCP tools
-`search_messages` and `search_all_mailboxes` take `mode`, and the command line takes `--mode`.
-Without the model, everything works exactly as before. **Remove the model…** in Settings deletes
-the model and the prepared data. Details are in the
-[AI search page](https://baptgb.github.io/mbox-viewer/docs/search/ai-search.html).
+**AI search** (search by meaning) is optional. Mbox Viewer can install, once and only when you ask,
+a small multilingual model that enables it: AI search finds messages about a topic even when they do
+not contain the words you type, in French and in English, and it improves the similar messages of
+the reading pane. The app offers it once your first mailbox is ready, and in **Settings › Local
+model**. The download is **149 MB** (potion-multilingual-128M by The Minish Lab, MIT licence),
+fetched over HTTPS from Hugging Face, checked against SHA-256 checksums built into the app and
+stored in the app data folder. Apart from the images you choose to show, it is the only connection
+the app opens on its own. The app then prepares each mailbox in the background (about 28 MB of disk
+per 100,000 messages). The **AI search** button of the search bar merges keyword matches with
+messages found by meaning, and operators keep filtering. The MCP tools `search_messages` and
+`search_all_mailboxes` take `mode`, and the command line takes `--mode`. Without the model,
+everything works exactly as before. **Remove the model…** in Settings deletes the model and the
+prepared data. Details are in the [AI search
+page](https://baptgb.github.io/mbox-viewer/docs/search/ai-search.html).
 
 ## Sort and classify
 
@@ -660,7 +664,7 @@ the native menus and dialogs, and is remembered in `settings.json`.
 
 - **Local only**: everything happens on your computer. The app has no account, no telemetry, no
   update check and makes no network connection of its own, except the download of the optional
-  [AI search model](#optional-local-model) when you start it (149 MB from Hugging Face; your
+  [AI search model](#ai-search-optional-local-model) when you start it (149 MB from Hugging Face; your
   mail never leaves your computer).
 - **Remote images blocked**: images loaded from the Internet in HTML emails (often used as
   tracking pixels) are blocked by default; **Show images** loads them for the message being read,

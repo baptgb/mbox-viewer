@@ -43,7 +43,7 @@ export interface Header {
 export type SortOrder = "date_desc" | "date_asc" | "relevance";
 
 /**
- * Mode of the `search` command (contracts: "Local model (feature branch)"): `keyword` is the
+ * Mode of the `search` command (contracts: "Local model (v0.9)"): `keyword` is the
  * default (v0.8 behaviour), `semantic` ranks by meaning only, `hybrid` fuses both lists (the
  * Meaning toggle of the search bar). `semantic` and `hybrid` fail with `model_not_installed`
  * when the local model is not installed.
@@ -210,7 +210,7 @@ export interface McpSettings {
 export interface Settings {
   language: Language;
   mcp: McpSettings;
-  /** Local model state (feature branch), sent by the backend and ignored by `set_settings`; the UI reads `ModelStatus`. */
+  /** Local model state, sent by the backend and ignored by `set_settings`; the UI reads `ModelStatus`. */
   model?: ModelSettings;
 }
 
@@ -312,8 +312,8 @@ export interface MailboxInfo {
   semantic?: SemanticInfo | null;
 }
 
-// --- Local model and meaning search (feature branch) ---------------------------------------------
-// Contracts: docs/contracts.md, "Local model (feature branch)"; spec:
+// --- Local model and meaning search -----------------------------------------------------------
+// Contracts: docs/contracts.md, "Local model (v0.9)"; spec:
 // docs/superpowers/specs/2026-12-03-local-model-design.md
 
 /** State of the optional local model (`ModelStatus.state`). */

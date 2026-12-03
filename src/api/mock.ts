@@ -16,7 +16,7 @@
 // Control from the console / Playwright: `window.__mboxMock.openFiles([...])`,
 // `window.__mboxMock.reset({ empty: true })`, `window.__mboxMock.api` (mock API called without the
 // store, e.g. to play the MCP server). URL parameter `?mock=empty`: start without any mailbox.
-// Local model (feature branch): see mockModel.ts (`?model=ask`, `?model=installed`, `__mboxMock.model`); the
+// Local model: see mockModel.ts (`?model=ask`, `?model=installed`, `__mboxMock.model`); the
 // `semantic` and `hybrid` search modes go through mockSemantic.ts.
 
 import { safeFileName } from "../lib/attachments";
@@ -80,7 +80,7 @@ const listeners = {
 
 const mailboxes = new Map<string, MockMailbox>();
 
-/** Optional local model for meaning search (feature branch). */
+/** Optional local model for meaning search. */
 export const mockModel = new MockModel();
 
 /** Settings of the mock (`get_settings` / `set_settings`), persisted in localStorage. */

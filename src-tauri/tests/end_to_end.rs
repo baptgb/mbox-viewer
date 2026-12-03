@@ -200,7 +200,7 @@ fn index_generation_is_stable_until_a_reindex() {
     assert_ne!(restarted.get_index(&id).expect("index").generation(), first);
 }
 
-/// Events of the local model (feature branch), for the opt-in real-model run below.
+/// Events of the local model, for the opt-in real-model run below.
 #[derive(Default)]
 struct ModelEvents {
     statuses: Mutex<Vec<(std::time::Instant, ModelStatus)>>,

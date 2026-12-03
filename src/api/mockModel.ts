@@ -1,4 +1,4 @@
-// Local model of the mock mode (meaning search, contracts: "Local model (feature branch)"): a status
+// Local model of the mock mode (meaning search, contracts: "Local model (v0.9)"): a status
 // persisted in localStorage and a
 // simulated download (about 1.4 s of `model-status` events), so the startup proposal, the settings
 // section and the Meaning toggle can be exercised in the browser and by the E2E tests.

@@ -17,7 +17,7 @@ const mode = args[0] === "docs" || args[0] === "readme" ? args.shift() : "readme
 const base = args[0] || "http://localhost:1420";
 const out = path.join(__dirname, "..", "docs", "screenshots");
 
-async function page(browser, scheme, locale = "en-US") {
+async function page(browser, scheme, locale = "en-US", query = "") {
   const context = await browser.newContext({
     viewport: { width: 1280, height: 820 },
     deviceScaleFactor: 2,
@@ -26,7 +26,7 @@ async function page(browser, scheme, locale = "en-US") {
     colorScheme: scheme,
   });
   const p = await context.newPage();
-  await p.goto(base);
+  await p.goto(base + query);
   await p.getByTestId("message-row").first().waitFor();
   return { context, p };
 }
@@ -152,6 +152,13 @@ async function captureDocs(browser) {
   await context.close();
 
   await captureSearchAndFolders(browser);
+
+  // AI search: the dialog that proposes the local model once the first mailbox is ready.
+  ({ context, p } = await page(browser, "light", "en-US", "/?model=ask"));
+  await p.getByTestId("model-prompt").waitFor();
+  await p.getByTestId("model-illustration").waitFor();
+  await shot(p, "ai-search-dialog.png");
+  await context.close();
 
   console.log(`Documentation screenshots written to ${docsOut}`);
 }

@@ -138,7 +138,7 @@ pub struct MessageSummary {
     /// attachments (it would not match if its attachments had no text). `false` elsewhere.
     #[serde(default)]
     pub attachment_match: bool,
-    /// Meaning search results only (local model, feature branch): the message is in the results
+    /// Meaning search results only (local model): the message is in the results
     /// of a `semantic` or `hybrid` search only through its vector (it does not match the keyword
     /// query); its `snippet` is then `None` and `matched_in` empty. `false` elsewhere.
     #[serde(default)]

@@ -67,8 +67,8 @@ Chaque client de messagerie exporte à sa façon, et Mbox Viewer ouvre directeme
 plus courants. Cherchez votre client ou votre service dans le tableau ci-dessous, suivez le guide
 indiqué, puis ouvrez le résultat avec le bouton **Ouvrir** ou en le déposant sur la fenêtre.
 L'application ne se connecte jamais à votre compte. Chaque méthode aboutit donc à un fichier ou à
-un dossier sur votre ordinateur. Cette page décrit Mbox Viewer {{version}}. Mbox Viewer 0.8.0 ou
-une version ultérieure ouvre directement les archives `.zip`, les fichiers `.mbox.gz` et les
+un dossier sur votre ordinateur. Cette page décrit Mbox Viewer {{version}}.
+Mbox Viewer 0.8.0 ou une version ultérieure ouvre directement les archives `.zip`, les fichiers `.mbox.gz` et les
 dossiers Maildir, qu'une version plus ancienne refuse.
 
 ## Quelle méthode convient à mon client de messagerie ?

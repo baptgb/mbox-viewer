@@ -35,7 +35,7 @@ pub enum Command {
         limit: usize,
         offset: usize,
         sort: SortOrder,
-        /// `--mode` (local model, feature branch); `keyword` by default.
+        /// `--mode` (local model); `keyword` by default.
         mode: SearchMode,
     },
     Message {
@@ -88,7 +88,7 @@ pub enum Command {
         limit: usize,
         offset: usize,
         sort: SortOrder,
-        /// `--mode` (local model, feature branch); `keyword` by default.
+        /// `--mode` (local model); `keyword` by default.
         mode: SearchMode,
     },
 }

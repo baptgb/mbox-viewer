@@ -385,8 +385,8 @@ file then renames it), refuses messages larger than 256 MiB, and marks the file 
 Errors: `isError` results whose text is `<code>: <sentence>. <next step>`, codes `mcp_disabled`,
 `invalid_token`, `mailbox_not_allowed` (same text for unknown, malformed and not shared ids),
 `mailbox_not_ready`, `writes_not_allowed`, `export_dir_not_set`, `not_found`, `invalid_argument`,
-`internal` (also for a panic of the MIME parser, isolated per call), and on the branch
-`feature/local-model` `model_not_installed` and `model_unreadable`. At most 2 calls run at once.
+`internal` (also for a panic of the MIME parser, isolated per call), and since v0.9
+`model_not_installed` and `model_unreadable`. At most 2 calls run at once.
 
 ### Resources
 
@@ -1400,9 +1400,9 @@ same `kind` string, with no other change of shape.
 | `list_archive` | `path` | `ArchiveListing` | mailbox entries of a `.zip` archive, without extracting anything |
 | `open_archives` | `paths` | `MailboxInfo[]` | every mailbox entry of several archives, split parts joined |
 
-## Local model (feature branch)
+## Local model (v0.9)
 
-Branch `feature/local-model`, not merged into `main` before the owner has tested it. Spec:
+Released in v0.9.0. Spec:
 `docs/superpowers/specs/2026-12-03-local-model-design.md` (this section is authoritative where
 they differ). Backend: `src-tauri/src/model/` (manifest, installer, embedder, vector store,
 embedding jobs), `src-tauri/src/index/semantic.rs` (meaning and hybrid ranking). Without the
@@ -1571,4 +1571,4 @@ parsed) at every load, one load at a time per process; `manifest.json` must list
 Errors `model_not_installed`, `model_install_running`, `model_download_failed` (`error`),
 `model_checksum_mismatch` (`file`), `model_not_enough_disk_space` (`needed`, `available`),
 `model_unreadable`; search warnings `semantic_index_incomplete` (`done`, `total`) and
-`semantic_query_empty` (`docs/messages.md`, section "Local model (feature branch)").
+`semantic_query_empty` (`docs/messages.md`, section "Local model (v0.9)").

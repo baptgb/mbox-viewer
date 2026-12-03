@@ -60,7 +60,7 @@ pub enum ErrorCode {
     ArchiveEntryRequired,
     NotEnoughDiskSpace,
     TooManyArchiveMailboxes,
-    /// Local model (feature branch): meaning search without the model.
+    /// Local model: meaning search without the model.
     ModelNotInstalled,
     ModelInstallRunning,
     ModelDownloadFailed,
@@ -352,9 +352,9 @@ pub enum WarningCode {
     PrefixHighlightLimited,
     /// Mailbox warning (`MailboxInfo.warnings`, v0.8): one part of a split Takeout export.
     TakeoutSplitPart,
-    /// Local model (feature branch): vectors missing for part of the mailbox.
+    /// Local model: vectors missing for part of the mailbox.
     SemanticIndexIncomplete,
-    /// Local model (feature branch): no free text to compare, searched by keywords only.
+    /// Local model: no free text to compare, searched by keywords only.
     SemanticQueryEmpty,
     Other,
 }

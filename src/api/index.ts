@@ -111,7 +111,7 @@ export interface Api {
   /** Copies text to the system clipboard. */
   copyText(text: string): Promise<void>;
 
-  // --- Local model for meaning search (contracts: "Local model (feature branch)") ---
+  // --- Local model for meaning search (contracts: "Local model (v0.9)") ---
   /** Current status of the optional local model (no network access). */
   getModelStatus(): Promise<ModelStatus>;
   /**

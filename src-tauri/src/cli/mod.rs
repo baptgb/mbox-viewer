@@ -75,7 +75,7 @@ pub enum CliError {
     /// The export file cannot be written (it exists, or a write failed).
     Output(String),
     DataDir(String),
-    /// Meaning search without a usable model (local model, feature branch).
+    /// Meaning search without a usable model (local model).
     Model(ErrorCode),
 }
 

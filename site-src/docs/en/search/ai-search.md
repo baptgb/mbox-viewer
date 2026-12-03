@@ -12,6 +12,15 @@ related:
   - settings/reference
   - mcp/tools
   - about/command-line
+screenshots:
+  - file: ai-search-dialog.png
+    alt: >-
+      The dialog "Enable AI search with a local model?" over the message list, with a drawing that
+      links the query March invoice to three messages, three examples of queries, the download
+      size of 149 MB, a note about the MCP server and the buttons Never, Not now and Install
+    caption: >-
+      The dialog offers the model once your first mailbox is ready. It shows examples of what AI
+      search finds and the size of the download.
 faq:
   - q: Do I need the model to use Mbox Viewer?
     a: >-
@@ -180,6 +189,8 @@ follows.
 Above the examples, a small drawing links the query `March invoice` to the three messages that it
 finds. The examples and the paragraph about the MCP server stay in the dialog while the download
 runs.
+
+<!-- screenshot: ai-search-dialog.png -->
 
 The dialog has three buttons.
 

@@ -18,9 +18,14 @@ faq:
       Changes, Fixes et Good to know. Le fichier est rédigé en anglais.
   - q: Quelle est la dernière version de Mbox Viewer ?
     a: >-
-      La dernière version est la 0.8.0. Elle a été publiée le 3 décembre 2026. Elle ouvre
-      directement les dossiers Maildir, les archives `.zip` de Google Takeout et les fichiers
-      `.mbox.gz`. Cette documentation la décrit.
+      La dernière version est la 0.9.0. Elle a été publiée le 3 décembre 2026. Elle ajoute la
+      recherche IA, qui retrouve les messages sur un sujet avec un modèle local facultatif de
+      149 Mo. Cette documentation la décrit.
+  - q: Quelle version a ajouté la recherche IA ?
+    a: >-
+      La version 0.9.0 l'a ajoutée. La recherche IA retrouve les messages sur un sujet même sans
+      les mots exacts, en français et en anglais, avec un modèle facultatif de 149 Mo qui
+      fonctionne hors connexion une fois téléchargé.
   - q: Quelle version a ajouté les Maildir, les zip Takeout et les fichiers .mbox.gz ?
     a: >-
       La version 0.8.0 a ajouté les trois. Un dossier Maildir s'ouvre avec ses sous-dossiers en
@@ -100,6 +105,7 @@ suivre et installer les suivantes. La documentation décrit la version {{version
 
 | Version | Date | Principaux changements |
 |---|---|---|
+| 0.9.0 | 3 décembre 2026 | La [recherche IA](/docs/search/ai-search) retrouve les messages sur un sujet même quand ils ne contiennent pas les mots tapés, en français et en anglais. Elle utilise un modèle local facultatif de 149 Mo, que l'application propose dès que la première boîte mail est prête, télécharge une fois et fait tourner hors connexion. Le bouton **Recherche IA** de la barre de recherche fusionne les résultats par mots-clés et les messages trouvés par le sens, en gardant les correspondances exactes en tête. Les messages similaires, les outils MCP et la ligne de commande peuvent aussi utiliser le modèle. |
 | 0.8.0 | 3 décembre 2026 | L'application ouvre les [dossiers Maildir](/docs/getting-started/open-eml-files-and-folders) et transforme chaque sous-dossier en libellé. Elle ouvre directement les archives `.zip` de Google Takeout et réunit les parties d'un export scindé ouvertes ensemble. Elle ouvre aussi les fichiers `.mbox.gz` et `.mbx.gz`. Elle vérifie l'espace disque libre avant d'extraire une archive. De nouveaux guides expliquent [comment exporter depuis chaque client de messagerie](/docs/getting-started/choose-your-export-path). |
 | 0.7.0 | 3 décembre 2026 | Les [dossiers dynamiques](/docs/sort-and-classify/dynamic-folders) suivent une recherche enregistrée et s'actualisent après une réindexation ou une modification des tags ou des dossiers que nomme leur requête. Ils ne s'actualisent jamais à intervalles réguliers. Un clic droit sur un dossier ou une sélection [exporte les messages](/docs/sort-and-classify/export-messages) en un fichier `.mbox` ou en un zip de fichiers `.eml`. `export_messages` et `--export` acceptent un dossier, et les listes de dossiers du serveur MCP et de la ligne de commande donnent le type de chaque dossier. |
 | 0.6.0 | 2 décembre 2026 | La recherche lit le texte des pièces jointes PDF, Office, OpenDocument, RTF, texte et HTML, et le nouvel opérateur `attachment:` cherche seulement dans ce texte. Un panneau Filtres compte les expéditeurs, les mois et les libellés, et le volet de lecture liste les messages similaires. Le serveur MCP gagne cinq outils, trois prompts et deux ressources, et la ligne de commande sait compter, comparer et exporter des messages. Les index existants sont reconstruits une fois. |

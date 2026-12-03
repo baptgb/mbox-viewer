@@ -111,7 +111,15 @@
       "name": "Quelle est la dernière version de Mbox Viewer ?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "La dernière version est la 0.8.0. Elle a été publiée le 3 décembre 2026. Elle ouvre directement les dossiers Maildir, les archives .zip de Google Takeout et les fichiers .mbox.gz. Cette documentation la décrit."
+        "text": "La dernière version est la 0.9.0. Elle a été publiée le 3 décembre 2026. Elle ajoute la recherche IA, qui retrouve les messages sur un sujet avec un modèle local facultatif de 149 Mo. Cette documentation la décrit."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Quelle version a ajouté la recherche IA ?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "La version 0.9.0 l'a ajoutée. La recherche IA retrouve les messages sur un sujet même sans les mots exacts, en français et en anglais, avec un modèle facultatif de 149 Mo qui fonctionne hors connexion une fois téléchargé."
       }
     },
     {
@@ -352,7 +360,7 @@
 <a href="https://github.com/baptgb/mbox-viewer/blob/main/CHANGELOG.md">CHANGELOG.md</a> du dépôt GitHub. Il
 est rédigé en anglais. La <a href="https://github.com/baptgb/mbox-viewer/releases">page des versions</a> propose
 les installateurs de chaque version. Cette page résume les versions publiées et explique comment
-suivre et installer les suivantes. La documentation décrit la version 0.8.0.</p>
+suivre et installer les suivantes. La documentation décrit la version 0.9.0.</p>
 <h2 id="ou-trouver-le-journal-des-modifications-et-les-telechargements">Où trouver le journal des modifications et les téléchargements ?</h2>
 <div class="table-scroll doc-table" tabindex="0" role="region" aria-label="Ressource, Adresse, Contenu">
 <table>
@@ -386,6 +394,11 @@ suivre et installer les suivantes. La documentation décrit la version 0.8.0.</p
 </tr>
 </thead>
 <tbody><tr>
+<td>0.9.0</td>
+<td>3 décembre 2026</td>
+<td>La <a href="../../../fr/docs/search/ai-search.html">recherche IA</a> retrouve les messages sur un sujet même quand ils ne contiennent pas les mots tapés, en français et en anglais. Elle utilise un modèle local facultatif de 149 Mo, que l&#39;application propose dès que la première boîte mail est prête, télécharge une fois et fait tourner hors connexion. Le bouton <strong>Recherche IA</strong> de la barre de recherche fusionne les résultats par mots-clés et les messages trouvés par le sens, en gardant les correspondances exactes en tête. Les messages similaires, les outils MCP et la ligne de commande peuvent aussi utiliser le modèle.</td>
+</tr>
+<tr>
 <td>0.8.0</td>
 <td>3 décembre 2026</td>
 <td>L&#39;application ouvre les <a href="../../../fr/docs/getting-started/open-eml-files-and-folders.html">dossiers Maildir</a> et transforme chaque sous-dossier en libellé. Elle ouvre directement les archives <code>.zip</code> de Google Takeout et réunit les parties d&#39;un export scindé ouvertes ensemble. Elle ouvre aussi les fichiers <code>.mbox.gz</code> et <code>.mbx.gz</code>. Elle vérifie l&#39;espace disque libre avant d&#39;extraire une archive. De nouveaux guides expliquent <a href="../../../fr/docs/getting-started/choose-your-export-path.html">comment exporter depuis chaque client de messagerie</a>.</td>
@@ -480,7 +493,11 @@ plus ancienne les indique comme indisponibles.</p>
       </details>
       <details>
         <summary>Quelle est la dernière version de Mbox Viewer ?</summary>
-        <div class="faq-answer"><p>La dernière version est la 0.8.0. Elle a été publiée le 3 décembre 2026. Elle ouvre directement les dossiers Maildir, les archives <code>.zip</code> de Google Takeout et les fichiers <code>.mbox.gz</code>. Cette documentation la décrit.</p></div>
+        <div class="faq-answer"><p>La dernière version est la 0.9.0. Elle a été publiée le 3 décembre 2026. Elle ajoute la recherche IA, qui retrouve les messages sur un sujet avec un modèle local facultatif de 149 Mo. Cette documentation la décrit.</p></div>
+      </details>
+      <details>
+        <summary>Quelle version a ajouté la recherche IA ?</summary>
+        <div class="faq-answer"><p>La version 0.9.0 l&#39;a ajoutée. La recherche IA retrouve les messages sur un sujet même sans les mots exacts, en français et en anglais, avec un modèle facultatif de 149 Mo qui fonctionne hors connexion une fois téléchargé.</p></div>
       </details>
       <details>
         <summary>Quelle version a ajouté les Maildir, les zip Takeout et les fichiers .mbox.gz ?</summary>
@@ -539,7 +556,7 @@ plus ancienne les indique comme indisponibles.</p>
         <li><a href="../../../fr/docs/getting-started/install-windows.html">Installer Mbox Viewer sur Windows</a><span>Installez Mbox Viewer sur Windows 10 ou 11 (x64) sans droits d'administrateur et passez l'alerte SmartScreen que déclenche l'installateur non signé.</span></li>
         <li><a href="../../../fr/docs/getting-started/install-linux.html">Installer Mbox Viewer sur Linux</a><span>Installez Mbox Viewer sur Linux (x86_64) avec l'AppImage ou le paquet .deb, rendez l'AppImage exécutable et trouvez où l'application range ses données.</span></li>
         <li><a href="../../../fr/docs/getting-started/where-your-data-lives.html">Où sont stockées vos données</a><span>Mbox Viewer range ses index, ses imports et ses tags dans un dossier et ses journaux dans un autre. Cette page dit où ils sont sur macOS, Windows et Linux.</span></li>
-        <li><a href="../../../fr/docs/about/limits.html">Limites et problèmes connus</a><span>Cette page réunit les limites de taille de Mbox Viewer 0.8.0 et les problèmes connus sur macOS, sur Windows et avec les agents IA.</span></li>
+        <li><a href="../../../fr/docs/about/limits.html">Limites et problèmes connus</a><span>Cette page réunit les limites de taille de Mbox Viewer 0.9.0 et les problèmes connus sur macOS, sur Windows et avec les agents IA.</span></li>
       </ul>
     </section>
     <footer class="doc-meta">
@@ -559,7 +576,7 @@ plus ancienne les indique comme indisponibles.</p>
       <li><a href="https://github.com/baptgb/mbox-viewer/blob/main/LICENSE">Licence MIT</a></li>
       <li><a href="../../../docs/about/changelog.html" hreflang="en" lang="en">English version</a></li>
     </ul>
-    <p>Mbox Viewer <span data-version>0.8.0</span> est gratuit et open source.</p>
+    <p>Mbox Viewer <span data-version>0.9.0</span> est gratuit et open source.</p>
   </div>
 </footer>
 <script src="../../../docs/docs.js" defer></script>

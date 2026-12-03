@@ -1,6 +1,6 @@
-//! Application side of the local model (feature branch): install status and commands, the
+//! Application side of the local model: install status and commands, the
 //! embedding jobs of the mailboxes, and the meaning search modes. Contract: `docs/contracts.md`,
-//! section "Local model (feature branch)".
+//! section "Local model (v0.9)".
 //!
 //! - One install at a time, in a background thread ([`AppState::install_model`]); progress and
 //!   state changes go out as `model-status` events (at most 10 per second while downloading).

@@ -31,9 +31,9 @@ pub const EVENT_MAILBOX_UPDATED: &str = "mailbox-updated";
 pub const EVENT_OPEN_FILES: &str = "open-files";
 /// `open-settings` event (no payload): "Preferences…" / "Settings…" of the native menu.
 pub const EVENT_OPEN_SETTINGS: &str = "open-settings";
-/// `model-status` event (payload `ModelStatus`, local model, feature branch).
+/// `model-status` event (payload `ModelStatus`, local model).
 pub const EVENT_MODEL_STATUS: &str = "model-status";
-/// `embedding-progress` event (payload `EmbeddingProgress`, local model, feature branch).
+/// `embedding-progress` event (payload `EmbeddingProgress`, local model).
 pub const EVENT_EMBEDDING_PROGRESS: &str = "embedding-progress";
 
 /// Full message for the reading pane.
@@ -809,7 +809,7 @@ pub async fn reveal_exported_file(
 }
 
 // ---------------------------------------------------------------------------------------------
-// Local model (feature branch): contract in docs/contracts.md, "Local model (feature branch)".
+// Local model: contract in docs/contracts.md, "Local model (v0.9)".
 
 /// Status of the AI search model (no network access, no hashing).
 #[tauri::command]

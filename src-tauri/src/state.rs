@@ -232,7 +232,7 @@ pub struct MailboxInfo {
     /// tells the mailboxes of one archive, and a joined split export, apart.
     #[serde(default)]
     pub archive_parts: Vec<ArchivePart>,
-    /// Preparation for meaning search (local model, feature branch); `None` when the model is
+    /// Preparation for meaning search (local model); `None` when the model is
     /// not installed.
     #[serde(default)]
     pub semantic: Option<crate::model::SemanticInfo>,
@@ -588,7 +588,7 @@ pub struct AppState {
     free_space: Option<FreeSpaceProbe>,
     /// Space promised to the extractions in progress (v0.8): counted as used by every check.
     disk_reservations: crate::import::disk::Reservations,
-    /// Local model: install, embedding jobs, meaning search (feature branch).
+    /// Local model: install, embedding jobs, meaning search.
     semantic: Arc<semantic::SemanticRuntime>,
 }
 

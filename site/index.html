@@ -50,7 +50,7 @@
   "url": "https://baptgb.github.io/mbox-viewer/",
   "operatingSystem": "macOS, Windows, Linux",
   "applicationCategory": "UtilitiesApplication",
-  "softwareVersion": "0.8.0",
+  "softwareVersion": "0.9.0",
   "downloadUrl": "https://github.com/baptgb/mbox-viewer/releases/latest",
   "license": "https://github.com/baptgb/mbox-viewer/blob/main/LICENSE",
   "inLanguage": ["en", "fr"],
@@ -81,7 +81,8 @@
     {"@type": "Question", "name": "Does it search inside attachments?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. Since version 0.6.0, Mbox Viewer indexes the text of PDF, Word, PowerPoint, Excel, OpenDocument, RTF, plain text, CSV, Markdown, HTML and .eml attachments on your computer. A plain search word also matches that text, and attachment: searches it alone. Scanned pages and images carry no text, because the app does no OCR."}},
     {"@type": "Question", "name": "What is a dynamic folder?", "acceptedAnswer": {"@type": "Answer", "text": "A dynamic folder is a saved search that keeps its results up to date. Since version 0.7.0, you can turn any search into a dynamic folder from the Save to folder menu. The app runs its query again after a reindex or a change of tags or folders. It does not use a timer, and the refresh button of the folder runs the query whenever you want. Like any folder, it works in folder: searches and can be exported to an .mbox file or a zip of .eml files."}},
     {"@type": "Question", "name": "Is there a command line?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. Since version 0.5.1, the app executable lists your indexed mailboxes with --list-mailboxes, searches one with --search and prints a message with --message or a thread with --thread. Version 0.6.0 adds --search-all, --stats, --similar, --attachment-text and --export. Add --json for scripts. The command line reads the indexes the app built, so open and index each mailbox in the app first. Only --export writes a file, and it creates that file in the folder you name."}},
-    {"@type": "Question", "name": "Can an AI agent use it?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. Since version 0.4.0, Mbox Viewer includes a local MCP server for Claude Desktop, Claude Code, Cursor or any MCP client. It is off by default. Turn it on in the MCP server (AI agents) section of Settings and tick the mailboxes the agent may see. For Claude Desktop, click Export the Claude Desktop extension (or download the .mcpb bundle for your platform from the release page), double-click the file and paste the access token that Copy token gives you. Other clients use a configuration that you copy from the same section. The agent can search and read those mailboxes, and tag or file messages only if you allow changes. Every call is logged. What the agent reads goes to its model provider, so share only what you are willing to send."}}
+    {"@type": "Question", "name": "Can an AI agent use it?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. Since version 0.4.0, Mbox Viewer includes a local MCP server for Claude Desktop, Claude Code, Cursor or any MCP client. It is off by default. Turn it on in the MCP server (AI agents) section of Settings and tick the mailboxes the agent may see. For Claude Desktop, click Export the Claude Desktop extension (or download the .mcpb bundle for your platform from the release page), double-click the file and paste the access token that Copy token gives you. Other clients use a configuration that you copy from the same section. The agent can search and read those mailboxes, and tag or file messages only if you allow changes. Every call is logged. What the agent reads goes to its model provider, so share only what you are willing to send."}},
+    {"@type": "Question", "name": "Does it use AI, and what leaves my computer?", "acceptedAnswer": {"@type": "Answer", "text": "Two optional features use AI. AI search uses a local model of 149 MB that is downloaded once, then runs on your computer and works offline, so your mail stays there. The MCP server lets an external AI agent read the mailboxes you share, and what that agent reads goes to its model provider (Anthropic for Claude, or another). Both are off until you turn them on."}}
   ]
 }
 </script>
@@ -126,7 +127,7 @@
           <small>.AppImage, x86_64 Linux</small>
         </a>
       </div>
-      <p class="release-note">Version <span id="version" data-version>0.8.0</span> is released under the MIT license. On Debian or Ubuntu you can install the <a id="dl-deb" href="https://github.com/baptgb/mbox-viewer/releases/latest">.deb package</a> instead. <a href="https://github.com/baptgb/mbox-viewer/releases">All releases and checksums</a></p>
+      <p class="release-note">Version <span id="version" data-version>0.9.0</span> is released under the MIT license. On Debian or Ubuntu you can install the <a id="dl-deb" href="https://github.com/baptgb/mbox-viewer/releases/latest">.deb package</a> instead. <a href="https://github.com/baptgb/mbox-viewer/releases">All releases and checksums</a></p>
     </div>
   </section>
 
@@ -228,6 +229,7 @@
           <ul class="checks">
             <li>A plain word is searched in the subject, the sender, the To and Cc recipients, the body, the attachment names and the text inside attachments.</li>
             <li>The Advanced search form writes the syntax for you. <a href="#search">See the operators</a></li>
+            <li>Turn on AI search to find messages about a topic even without the exact words. <a href="docs/search/ai-search.html">AI search</a></li>
           </ul>
         </article>
         <article class="card">
@@ -265,9 +267,10 @@
         <article class="card card-ai">
           <span class="card-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 4.6L18.5 9.4l-4.7 1.8L12 16l-1.8-4.8L5.5 9.4l4.7-1.8z"/><path d="M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9z"/><path d="M5 16l.6 1.4L7 18l-1.4.6L5 20l-.6-1.4L3 18l1.4-.6z"/></svg></span>
           <p class="card-eyebrow">AI-ready</p>
-          <h3>Works with your AI agent</h3>
-          <p>A local MCP server lets Claude Desktop, Claude Code or any MCP client search and read the mailboxes you choose. Since 0.6.0 the agent can also read the text of attachments, count messages by sender or month, find similar messages, search every shared mailbox at once and export messages to a folder you choose. You decide which mailboxes it sees and whether it may tag, file or export messages, and every request is logged.</p>
+          <h3>AI search and your AI agent</h3>
+          <p>Since 0.9.0, AI search finds your mail by meaning with a small model installed once on your computer, in French and in English, offline. A local MCP server lets Claude Desktop, Claude Code or any MCP client search and read the mailboxes you choose. Since 0.6.0 the agent can also read the text of attachments, count messages by sender or month, find similar messages, search every shared mailbox at once and export messages to a folder you choose. You decide which mailboxes it sees and whether it may tag, file or export messages, and every request is logged.</p>
           <ul class="checks">
+            <li>AI search: an optional 149 MB model, downloaded once, that runs offline; nothing leaves your computer. <a href="docs/search/ai-search.html">AI search</a></li>
             <li>Export the Claude Desktop extension from Settings and install it with a double-click.</li>
             <li>Read-only by default, with writes and exports as separate switches.</li>
             <li>Version 0.6.0 adds <code>get_attachment_text</code>, <code>get_statistics</code>, <code>search_similar</code>, <code>search_all_mailboxes</code>, <code>export_messages</code> and three prompts.</li>
@@ -516,6 +519,10 @@
           <summary>Can an AI agent use it?</summary>
           <p>Yes. Since version 0.4.0, Mbox Viewer includes a local MCP server for Claude Desktop, Claude Code, Cursor or any MCP client. It is off by default. Turn it on in the MCP server (AI agents) section of Settings and tick the mailboxes the agent may see. For Claude Desktop, click Export the Claude Desktop extension (or download the .mcpb bundle for your platform from the release page), double-click the file and paste the access token that Copy token gives you. Other clients use a configuration that you copy from the same section. The agent can search and read those mailboxes, and tag or file messages only if you allow changes. Every call is logged. What the agent reads goes to its model provider, so share only what you are willing to send. <a href="#agent">How to set it up</a></p>
         </details>
+        <details>
+          <summary>Does it use AI, and what leaves my computer?</summary>
+          <p>Two optional features use AI. AI search uses a local model of 149 MB that is downloaded once, then runs on your computer and works offline, so your mail stays there. The MCP server lets an external AI agent read the mailboxes you share, and what that agent reads goes to its model provider (Anthropic for Claude, or another). Both are off until you turn them on. <a href="docs/search/ai-search.html">AI search</a></p>
+        </details>
       </div>
     </div>
   </section>
@@ -546,7 +553,7 @@
       <li><a href="https://github.com/baptgb/mbox-viewer/blob/main/LICENSE">MIT license</a></li>
       <li><a href="fr/" hreflang="fr" lang="fr">Version française</a></li>
     </ul>
-    <p>Mbox Viewer <span data-version>0.8.0</span> is free and open source.</p>
+    <p>Mbox Viewer <span data-version>0.9.0</span> is free and open source.</p>
   </div>
 </footer>
 <script src="main.js" defer></script>

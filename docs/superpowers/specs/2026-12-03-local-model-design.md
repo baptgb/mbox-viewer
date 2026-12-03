@@ -1,7 +1,7 @@
 # Mbox Viewer: optional local model for AI search (search by meaning)
 
-Date: 2026-12-03. Status: scout decision, ready for implementation on the branch
-`feature/local-model` (not merged into `main` before the owner has tested it). No em dash in this
+Date: 2026-12-03. Status: implemented on the branch
+`feature/local-model` and released in 0.9.0. No em dash in this
 document. Complements the main spec (`2026-12-01-mbox-viewer-design.md`), the annotations spec and
 the MCP spec.
 

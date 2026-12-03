@@ -18,8 +18,8 @@ faq:
       Mbox Viewer opens `.mbox` and `.mbx` files, `.mbox.gz` and `.mbx.gz` files, `.zip` archives
       that hold `.mbox` files, single `.eml` and `.emlx` files, folders of them and Maildir folders.
       Every source other than a plain mbox file is first copied into an mbox file that the app owns.
-      Opening a `.zip` archive, a `.mbox.gz` file or a Maildir folder needs Mbox Viewer 0.8.0 or
-      later.
+      Opening a `.zip` archive, a `.mbox.gz` file or a Maildir folder needs
+      Mbox Viewer 0.8.0 or later.
   - q: Which export route keeps the most information?
     a: >-
       Google Takeout keeps the most, because it writes the Gmail labels, the read state and the

@@ -12,6 +12,16 @@ related:
   - settings/reference
   - mcp/tools
   - about/command-line
+screenshots:
+  - file: ai-search-dialog.png
+    alt: >-
+      La fenêtre qui propose d'activer la recherche IA avec un modèle local (interface en anglais),
+      au-dessus de la liste des messages, avec un dessin qui relie la requête March invoice à trois messages, trois
+      exemples de requêtes, la taille du téléchargement de 149 Mo, une note sur le serveur MCP et
+      les boutons Never, Not now et Install
+    caption: >-
+      La fenêtre propose le modèle dès que votre première boîte mail est prête. Elle montre des
+      exemples de ce que trouve la recherche IA et la taille du téléchargement.
 faq:
   - q: Faut-il le modèle pour utiliser Mbox Viewer ?
     a: >-
@@ -197,6 +207,8 @@ boîte mail est prête. Voici son texte.
 Au-dessus des exemples, un petit dessin relie la requête `facture de mars` aux trois messages
 qu'elle trouve. Les exemples et le paragraphe sur le serveur MCP restent dans la fenêtre pendant le
 téléchargement.
+
+<!-- screenshot: ai-search-dialog.png -->
 
 La fenêtre offre trois boutons.
 

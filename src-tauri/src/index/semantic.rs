@@ -1,6 +1,6 @@
-//! Meaning search (feature branch `feature/local-model`): the `semantic` and `hybrid` modes of a
+//! Meaning search: the `semantic` and `hybrid` modes of a
 //! search, similar messages through the vectors, and the stored texts read by the embedding job.
-//! Contract: `docs/contracts.md`, section "Local model (feature branch)".
+//! Contract: `docs/contracts.md`, section "Local model (v0.9)".
 //!
 //! - The **text of meaning** of a query is its positive free-text terms (`TextField::Any`, not
 //!   under a negation); the **filter** is the query with those terms replaced by "match

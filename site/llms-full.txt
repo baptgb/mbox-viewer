@@ -1,6 +1,6 @@
 # Mbox Viewer documentation (English)
 
-> Mbox Viewer is a free, open source desktop app for macOS, Windows and Linux that opens, searches and sorts mbox files on your computer. It also opens Google Takeout .zip archives, split exports included, .mbox.gz files and Maildir folders, and imports .eml files, Apple Mail .emlx files and folders of them into an mbox copy. Search covers the text of PDF, Office, OpenDocument, RTF, text and HTML attachments, and a Filters panel counts the senders, months and labels of a search. Dynamic folders keep a saved search up to date, and a folder or a selection of messages can be exported to one .mbox file or a zip of .eml files. It never modifies your mail files and sends nothing over the Internet. Its local MCP server gives AI agents 18 tools, including attachment text, statistics, similar messages, search across mailboxes and export to .mbox or .eml files.
+> Mbox Viewer is a free, open source desktop app for macOS, Windows and Linux that opens, searches and sorts mbox files on your computer. It also opens Google Takeout .zip archives, split exports included, .mbox.gz files and Maildir folders, and imports .eml files, Apple Mail .emlx files and folders of them into an mbox copy. Search covers the text of PDF, Office, OpenDocument, RTF, text and HTML attachments, and a Filters panel counts the senders, months and labels of a search. Optional AI search finds messages about a topic even without the exact words, with a 149 MB local model downloaded once that runs offline. Dynamic folders keep a saved search up to date, and a folder or a selection of messages can be exported to one .mbox file or a zip of .eml files. It never modifies your mail files and sends nothing over the Internet. Its local MCP server gives AI agents 18 tools, including attachment text, statistics, similar messages, search across mailboxes and export to .mbox or .eml files.
 
 Source: https://baptgb.github.io/mbox-viewer/docs/
 
@@ -712,7 +712,7 @@ Each mail client exports in its own way, and Mbox Viewer opens the most common r
 Find your client or service in the table below, follow the linked guide, and open the result with
 the **Open** button or by dropping it onto the window. The app never connects to your account, so
 every route ends with a file or a folder on your computer. This page describes Mbox Viewer
-0.8.0. Mbox Viewer 0.8.0 or later opens `.zip` archives, `.mbox.gz` files and Maildir folders
+0.9.0. Mbox Viewer 0.8.0 or later opens `.zip` archives, `.mbox.gz` files and Maildir folders
 directly, and an older version refuses them.
 
 ## Which route fits my mail client?
@@ -828,7 +828,7 @@ download the archive when Google emails you the link. Open the `.zip` file in Mb
 You do not need to extract it. The labels, the read state, the stars and the conversations come with it.
 When Google splits a large export into several zip files, open them all together. Opening the
 `.zip` file directly needs Mbox Viewer 0.8.0 or later, and this guide describes version
-0.8.0.
+0.9.0.
 
 ## How do I create the export?
 
@@ -1012,7 +1012,7 @@ Thunderbird already stores each mail folder as an mbox file in your profile. Qui
 find the folder file in the profile, copy it elsewhere, add `.mbox` to the name of the copy, and
 open the copy in Mbox Viewer. The `.msf` file next to it is not needed. A Thunderbird account that
 stores its folders as Maildir opens as a folder in Mbox Viewer 0.8.0 or later, and this guide
-describes version 0.8.0.
+describes version 0.9.0.
 
 ## Where is the Thunderbird profile?
 
@@ -1341,7 +1341,7 @@ Save Outlook messages as .eml files from the new Outlook or Outlook on the web, 
 Mbox Viewer reads `.eml` files and mbox files, not the `.pst`, `.ost`, `.olm` or `.msg` files of
 Outlook. For a few messages, save them as `.eml` files, put them in one folder and open that
 folder. For a whole account, add it to Thunderbird and export each folder as an mbox file. The
-route depends on the Outlook you use. This guide describes Mbox Viewer 0.8.0.
+route depends on the Outlook you use. This guide describes Mbox Viewer 0.9.0.
 
 ## Which Outlook do I have?
 
@@ -1483,7 +1483,7 @@ Outlook.com has no export to a standard file format. For a whole mailbox, turn o
 Outlook.com, add the account to Thunderbird and export each folder as an mbox file with the
 ImportExportTools NG add-on. For a few messages, download them from Outlook on the web as `.eml`
 files and open the folder that holds them. The same routes work for Hotmail and Live addresses.
-This guide describes Mbox Viewer 0.8.0.
+This guide describes Mbox Viewer 0.9.0.
 
 ## Which route should I take?
 
@@ -1597,7 +1597,7 @@ Export iCloud Mail with Apple Mail on a Mac or with Thunderbird over IMAP, then 
 Apple's help pages describe no export of a whole mailbox from iCloud.com. On a Mac, Apple Mail exports an iCloud mailbox
 with **Mailbox › Export Mailbox**, and Mbox Viewer opens the exported package directly. On Windows
 or Linux, add the iCloud account to Thunderbird over IMAP with an app-specific password and export
-its folders as mbox files. Both routes keep every message and its attachments. This guide describes Mbox Viewer 0.8.0.
+its folders as mbox files. Both routes keep every message and its attachments. This guide describes Mbox Viewer 0.9.0.
 
 ## How do I export with Apple Mail on a Mac?
 
@@ -1708,7 +1708,7 @@ Export Proton Mail with the official Proton Mail Export Tool, which writes .eml 
 Proton Mail offers an official export tool that saves every email as an `.eml` file, and Mbox
 Viewer opens that folder directly. Run the Proton Mail Export Tool, choose the backup, wait for the
 export to finish, then drop the folder it wrote onto the Mbox Viewer window. On a paid plan,
-Proton Mail Bridge with Thunderbird is a second route that gives mbox files. This guide describes Mbox Viewer 0.8.0.
+Proton Mail Bridge with Thunderbird is a second route that gives mbox files. This guide describes Mbox Viewer 0.9.0.
 
 ## How do I export with the Proton Mail Export Tool?
 
@@ -1820,7 +1820,7 @@ Export a Fastmail folder with its mail export under Settings › Migration, or a
 Fastmail exports mail folder by folder from **Settings › Migration**, and you download each export
 as a `.zip` file. Extract the zip and open what it holds in Mbox Viewer. For a whole account,
 Thunderbird over IMAP is quicker. It downloads every folder, and the ImportExportTools NG add-on
-exports each one as an mbox file. This guide describes Mbox Viewer 0.8.0.
+exports each one as an mbox file. This guide describes Mbox Viewer 0.9.0.
 
 ## How do I use the Fastmail export?
 
@@ -1929,7 +1929,7 @@ The Yahoo help pages describe no export of a mailbox to a standard mail file, so
 route goes through Thunderbird.
 Create a Yahoo app password, add the account to Thunderbird over IMAP, let it download the folders
 and export each folder as an mbox file with the ImportExportTools NG add-on. Then open the mbox
-files in Mbox Viewer. This guide describes Mbox Viewer 0.8.0.
+files in Mbox Viewer. This guide describes Mbox Viewer 0.9.0.
 
 ## How do I export Yahoo Mail through Thunderbird?
 
@@ -2024,7 +2024,7 @@ Work mail on Microsoft 365, Exchange or Zimbra stays on the server of your organ
 Viewer needs it as files. On Microsoft 365 and Exchange, download messages as `.eml` files from
 Outlook on the web, or export whole folders through Thunderbird when IMAP is allowed. On Zimbra,
 the web client exports the account as a `.tgz` archive of `.eml` files. Extract it and open the
-folder. This guide describes Mbox Viewer 0.8.0.
+folder. This guide describes Mbox Viewer 0.9.0.
 
 > Warning: Work mail is often covered by retention and privacy policies. Check what your
 > organization allows before you copy it to your computer.
@@ -2146,7 +2146,7 @@ Mbox Viewer opens single `.eml` files, Apple Mail `.emlx` files, whole folders o
 folders, as well as `.mbox` files. It imports the messages into an mbox file of its own, then indexes that copy
 like any mbox file. Search, tags, virtual folders and the MCP server then work on the imported
 mailbox exactly as on an mbox file. Maildir folders, `.zip` archives and `.mbox.gz` files need Mbox
-Viewer 0.8.0 or later, and this page describes version 0.8.0.
+Viewer 0.8.0 or later, and this page describes version 0.9.0.
 
 ## Which sources can I open?
 
@@ -3285,7 +3285,7 @@ Yes. A query with `tag:` or `folder:` is saved like any other. `folder:Invoices 
 URL: https://baptgb.github.io/mbox-viewer/docs/search/attachments-content.html
 Last updated: 2026-12-02
 
-Mbox Viewer 0.8.0 indexes the text found in PDF, Office, OpenDocument, RTF, text and HTML attachments, and the attachment operator searches it.
+Mbox Viewer 0.9.0 indexes the text found in PDF, Office, OpenDocument, RTF, text and HTML attachments, and the attachment operator searches it.
 
 Since version 0.6.0, Mbox Viewer searches the text inside attachments as well as the messages
 themselves. When it indexes a mailbox, the app opens each PDF, Office, OpenDocument, RTF, text and
@@ -3551,7 +3551,7 @@ AI search finds the messages that talk about a topic, even when they do not cont
 type: it searches by meaning, in French and in English. A search for `flight cancelled` can find
 "Your trip to Lisbon will not take place", and a French query such as `facture impayée` can find
 an English reminder about an unpaid invoice. It needs a small language model that you download
-once, on request, and that runs on your computer. In Mbox Viewer 0.8.0 the model is
+once, on request, and that runs on your computer. In Mbox Viewer 0.9.0 the model is
 optional, so the app works exactly as before until you install it.
 
 ## What does AI search add?
@@ -3658,6 +3658,8 @@ follows.
 Above the examples, a small drawing links the query `March invoice` to the three messages that it
 finds. The examples and the paragraph about the MCP server stay in the dialog while the download
 runs.
+
+[Screenshot: The dialog "Enable AI search with a local model?" over the message list, with a drawing that links the query March invoice to three messages, three examples of queries, the download size of 149 MB, a note about the MCP server and the buttons Never, Not now and Install]
 
 The dialog has three buttons.
 
@@ -7327,7 +7329,7 @@ and [Open your first mbox](https://baptgb.github.io/mbox-viewer/docs/getting-sta
 ## Where do I find the log file?
 
 The app writes `Mbox Viewer.log` in its logs folder. The first line of each session gives the app
-version and the data folder. It reads like `Mbox Viewer 0.8.0, data: …`.
+version and the data folder. It reads like `Mbox Viewer 0.9.0, data: …`.
 
 | What | macOS | Windows | Linux |
 |---|---|---|---|
@@ -8261,9 +8263,9 @@ No. Mbox Viewer adds no encryption of its own. The index and the annotations are
 URL: https://baptgb.github.io/mbox-viewer/docs/about/limits.html
 Last updated: 2026-12-03
 
-Mbox Viewer 0.8.0 parses the first 64 MiB of a message and reads attachments up to 20 MiB. This page lists every limit and the known issues.
+Mbox Viewer 0.9.0 parses the first 64 MiB of a message and reads attachments up to 20 MiB. This page lists every limit and the known issues.
 
-Mbox Viewer 0.8.0 opens mbox files of any size, but it bounds single messages, some bulk actions and
+Mbox Viewer 0.9.0 opens mbox files of any size, but it bounds single messages, some bulk actions and
 the answers it gives to AI agents. These bounds keep the app responsive and the memory use low. The
 tables below list each limit with its value from the source code. The last sections list the known
 issues and their workarounds.
@@ -8471,7 +8473,7 @@ The changelog of Mbox Viewer is the file
 [CHANGELOG.md](https://github.com/baptgb/mbox-viewer/blob/main/CHANGELOG.md) in the GitHub
 repository. The [releases page](https://github.com/baptgb/mbox-viewer/releases) holds the
 installers of each version. This page summarises each release and explains how to follow and
-install new ones. The documentation describes version 0.8.0.
+install new ones. The documentation describes version 0.9.0.
 
 ## Where are the changelog and the downloads?
 
@@ -8484,6 +8486,7 @@ install new ones. The documentation describes version 0.8.0.
 
 | Version | Date | Main changes |
 |---|---|---|
+| 0.9.0 | 3 December 2026 | [AI search](https://baptgb.github.io/mbox-viewer/docs/search/ai-search.html) finds messages about a topic even when they do not contain the words you type, in French and in English. It uses an optional local model of 149 MB that the app offers once the first mailbox is ready, downloads once and runs offline. The **AI search** button of the search bar merges keyword matches and messages found by meaning, with exact matches first. Similar messages, the MCP tools and the command line can use the model too. |
 | 0.8.0 | 3 December 2026 | The app opens [Maildir folders](https://baptgb.github.io/mbox-viewer/docs/getting-started/open-eml-files-and-folders.html) and turns each subfolder into a label. It opens Google Takeout `.zip` archives directly and joins the parts of a split export opened together. It also opens `.mbox.gz` and `.mbx.gz` files. It checks the free disk space before it extracts an archive. New guides explain [how to export from each mail client](https://baptgb.github.io/mbox-viewer/docs/getting-started/choose-your-export-path.html). |
 | 0.7.0 | 3 December 2026 | [Dynamic folders](https://baptgb.github.io/mbox-viewer/docs/sort-and-classify/dynamic-folders.html) follow a saved search and refresh after a reindex or a change of the tags or folders that their query names. They never refresh on a timer. A right-click on a folder or a selection [exports the messages](https://baptgb.github.io/mbox-viewer/docs/sort-and-classify/export-messages.html) to one `.mbox` file or a zip of `.eml` files. `export_messages` and `--export` accept a folder, and the folder lists of the MCP server and the command line give the kind of each folder. |
 | 0.6.0 | 2 December 2026 | Search reads the text of PDF, Office, OpenDocument, RTF, text and HTML attachments, and the new `attachment:` operator searches only that text. A Filters panel counts senders, months and labels, and the reading pane lists similar messages. The MCP server adds five tools, three prompts and two resources, and the command line can count, compare and export messages. Existing indexes are rebuilt once. |
@@ -8542,7 +8545,7 @@ The changelog is the file `CHANGELOG.md` at the root of the GitHub repository. I
 
 ### What is the latest version of Mbox Viewer?
 
-The latest version is 0.8.0. It was released on 3 December 2026. It opens Maildir folders, Google Takeout `.zip` archives and `.mbox.gz` files directly. This documentation describes that version.
+The latest version is 0.9.0. It was released on 3 December 2026. It adds AI search, which finds messages about a topic with an optional local model of 149 MB. This documentation describes that version.
 
 ### Does Mbox Viewer tell me when an update is available?
 
@@ -8563,6 +8566,10 @@ The new version changed the format of the index. The app then shows **Index need
 ### Do I need to export the Claude Desktop extension again after an update?
 
 Yes. The `.mcpb` bundle holds a copy of the app executable, so export it again from **Settings › MCP server (AI agents)** and open the new file. If Claude Desktop asks for the token, click **Copy token** in Mbox Viewer and paste it.
+
+### Which version added AI search?
+
+Version 0.9.0 added it. AI search finds messages about a topic even without the exact words, in French and in English, with an optional model of 149 MB that runs offline once downloaded.
 
 ### Which version added Maildir, Takeout zip files and .mbox.gz files?
 
@@ -8858,7 +8865,7 @@ The first argument chooses the command. Its arguments and options follow in any 
 | `--attachment-text` | `<mailbox> <id> <index>` | The text extracted from one attachment of the message |
 | `--export` | `<mailbox>` | The path of the `.mbox` or `.zip` file written with the chosen messages |
 | `--help` | (none) | The usage of every command and option |
-| `--version` | (none) | The version, as in `mbox-viewer 0.8.0` |
+| `--version` | (none) | The version, as in `mbox-viewer 0.9.0` |
 
 A first argument that does not start with `--` opens the app as usual, so `mbox-viewer Inbox.mbox`
 still opens a file in the window. Any other first argument that starts with `--` is a usage error,

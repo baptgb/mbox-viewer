@@ -154,9 +154,9 @@ the sites without a dedicated code (no params, English text only). Codes and tem
 `src-tauri/src/messages.rs` (a test checks them against this file). Deduplication is by
 `(code, params)`; for `other`, the message is part of the key, so distinct texts are all kept.
 
-## Local model (feature branch), `AppError::Coded` of kind `other`
+## Local model (v0.9), `AppError::Coded` of kind `other`
 
-Meaning search (`docs/contracts.md`, section "Local model (feature branch)"). Byte counts are
+Meaning search (`docs/contracts.md`, section "Local model (v0.9)"). Byte counts are
 plain digits; the English message of `model_not_enough_disk_space` writes them like
 `not_enough_disk_space` (`1.5 GB`).
 

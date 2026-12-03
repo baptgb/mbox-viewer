@@ -1,6 +1,6 @@
 [package]
 name = "mbox-viewer"
-version = "0.8.0"
+version = "0.9.0"
 description = "Open, index and search mbox files (Gmail-style search)"
 authors = ["Mbox Viewer contributors"]
 edition = "2024"
@@ -52,7 +52,7 @@ unicode-normalization = "0.1"
 # OpenDocument XML through quick-xml (already a transitive dependency).
 lopdf = { version = "0.47", default-features = false }
 quick-xml = "0.38"
-# Local model (feature branch, meaning search): vocabulary FST (already in the tree through
+# Local model (meaning search): vocabulary FST (already in the tree through
 # tantivy), the precompiled charsmap of the tokenizer, grapheme clusters, checksums of the pinned
 # files (sha2 already in the tree), and the HTTPS client of the one-time model download (ureq with
 # rustls and ring, reachable only from install_model).

@@ -1,9 +1,8 @@
 # Changelog
 
-## Unreleased (feature/local-model)
+## 0.9.0 (2026-12-03)
 
-Not released yet. This section describes the work of the branch `feature/local-model`, which is
-merged only after the owner has tested it. Design: `docs/superpowers/specs/2026-12-03-local-model-design.md`.
+Design: `docs/superpowers/specs/2026-12-03-local-model-design.md`.
 
 ### New
 
@@ -85,7 +84,7 @@ merged only after the owner has tested it. Design: `docs/superpowers/specs/2026-
 - **Limits**: the model compares the topic of short texts. It ignores word order and negation, can
   miss a paraphrase that shares no concept word, and does not read the text of attachments.
 - **New dependencies**: `spm_precompiled` (Apache-2.0) for the tokenizer, and `ureq` with `rustls`
-  and `ring` for the download only. `ring` brings C and assembly code, the only non-Rust code this branch adds.
+  and `ring` for the download only. `ring` brings C and assembly code, the only non-Rust code this version adds.
 
 ## 0.8.0 (2026-12-03)
 

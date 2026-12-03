@@ -14,17 +14,17 @@
 <meta property="og:title" content="AI search">
 <meta property="og:description" content="AI search uses an optional 149 MB local model to find messages about a topic without the exact words, in French and English. See examples and limits.">
 <meta property="og:url" content="https://baptgb.github.io/mbox-viewer/docs/search/ai-search.html">
-<meta property="og:image" content="https://baptgb.github.io/mbox-viewer/screenshots/main.png">
+<meta property="og:image" content="https://baptgb.github.io/mbox-viewer/docs/img/ai-search-dialog.png">
 <meta property="og:image:width" content="2560">
 <meta property="og:image:height" content="1640">
-<meta property="og:image:alt" content="Mbox Viewer showing an inbox with a message open">
+<meta property="og:image:alt" content="The dialog &quot;Enable AI search with a local model?&quot; over the message list, with a drawing that links the query March invoice to three messages, three examples of queries, the download size of 149 MB, a note about the MCP server and the buttons Never, Not now and Install">
 <meta property="og:locale" content="en_US">
 <meta property="og:locale:alternate" content="fr_FR">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="AI search">
 <meta name="twitter:description" content="AI search uses an optional 149 MB local model to find messages about a topic without the exact words, in French and English. See examples and limits.">
-<meta name="twitter:image" content="https://baptgb.github.io/mbox-viewer/screenshots/main.png">
-<meta name="twitter:image:alt" content="Mbox Viewer showing an inbox with a message open">
+<meta name="twitter:image" content="https://baptgb.github.io/mbox-viewer/docs/img/ai-search-dialog.png">
+<meta name="twitter:image:alt" content="The dialog &quot;Enable AI search with a local model?&quot; over the message list, with a drawing that links the query March invoice to three messages, three examples of queries, the download size of 149 MB, a note about the MCP server and the buttons Never, Not now and Install">
 <meta name="theme-color" content="#f4f7fb" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0c1322" media="(prefers-color-scheme: dark)">
 <link rel="icon" type="image/png" href="../../favicon.png">
@@ -42,7 +42,7 @@
   "dateModified": "2026-12-03",
   "url": "https://baptgb.github.io/mbox-viewer/docs/search/ai-search.html",
   "mainEntityOfPage": "https://baptgb.github.io/mbox-viewer/docs/search/ai-search.html",
-  "image": "https://baptgb.github.io/mbox-viewer/screenshots/main.png",
+  "image": "https://baptgb.github.io/mbox-viewer/docs/img/ai-search-dialog.png",
   "author": {
     "@type": "Organization",
     "name": "Mbox Viewer",
@@ -336,7 +336,7 @@
 type: it searches by meaning, in French and in English. A search for <code>flight cancelled</code> can find
 &quot;Your trip to Lisbon will not take place&quot;, and a French query such as <code>facture impayée</code> can find
 an English reminder about an unpaid invoice. It needs a small language model that you download
-once, on request, and that runs on your computer. In Mbox Viewer 0.8.0 the model is
+once, on request, and that runs on your computer. In Mbox Viewer 0.9.0 the model is
 optional, so the app works exactly as before until you install it.</p>
 <h2 id="what-does-ai-search-add">What does AI search add?</h2>
 <p>Keyword search finds the messages that contain your words. AI search turns each message and
@@ -452,6 +452,10 @@ client), enable the MCP server in Settings. What that agent reads is sent to its
 <p>Above the examples, a small drawing links the query <code>March invoice</code> to the three messages that it
 finds. The examples and the paragraph about the MCP server stay in the dialog while the download
 runs.</p>
+<figure class="doc-figure">
+  <img src="../../docs/img/ai-search-dialog.png" width="2560" height="1640" alt="The dialog &quot;Enable AI search with a local model?&quot; over the message list, with a drawing that links the query March invoice to three messages, three examples of queries, the download size of 149 MB, a note about the MCP server and the buttons Never, Not now and Install" loading="lazy" decoding="async">
+  <figcaption>The dialog offers the model once your first mailbox is ready. It shows examples of what AI search finds and the size of the download.</figcaption>
+</figure>
 <p>The dialog has three buttons.</p>
 <div class="table-scroll doc-table" tabindex="0" role="region" aria-label="Button, What it does">
 <table>
@@ -820,7 +824,7 @@ badge <strong>By meaning</strong> tells you which results come only from the mod
       <li><a href="https://github.com/baptgb/mbox-viewer/blob/main/LICENSE">MIT license</a></li>
       <li><a href="../../fr/docs/search/ai-search.html" hreflang="fr" lang="fr">Version française</a></li>
     </ul>
-    <p>Mbox Viewer <span data-version>0.8.0</span> is free and open source.</p>
+    <p>Mbox Viewer <span data-version>0.9.0</span> is free and open source.</p>
   </div>
 </footer>
 <script src="../../docs/docs.js" defer></script>

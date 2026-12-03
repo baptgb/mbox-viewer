@@ -45,7 +45,7 @@ pub struct McpSettings {
     pub export_dir: Option<String>,
 }
 
-/// Startup proposal of the local model (feature branch): `ask` shows the dialog at startup.
+/// Startup proposal of the local model: `ask` shows the dialog at startup.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "snake_case")]
 pub enum ModelPrompt {
@@ -69,7 +69,7 @@ pub enum ModelInstallStatus {
 
 /// Local model settings (`Settings.model`), owned by the backend: `set_settings` keeps the stored
 /// value, `set_model_prompt` and the model commands change it. Read leniently: a value this build
-/// does not know (a hand edit, another build of the branch) gives the default of that field and
+/// does not know (a hand edit, an older or newer build) gives the default of that field and
 /// never makes the rest of `settings.json` unreadable.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
 pub struct ModelSettings {
@@ -105,7 +105,7 @@ pub struct Settings {
     pub language: Language,
     #[serde(default)]
     pub mcp: McpSettings,
-    /// Local model (feature branch).
+    /// Local model.
     #[serde(default, deserialize_with = "lenient")]
     pub model: ModelSettings,
 }

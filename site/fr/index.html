@@ -50,7 +50,7 @@
   "url": "https://baptgb.github.io/mbox-viewer/fr/",
   "operatingSystem": "macOS, Windows, Linux",
   "applicationCategory": "UtilitiesApplication",
-  "softwareVersion": "0.8.0",
+  "softwareVersion": "0.9.0",
   "downloadUrl": "https://github.com/baptgb/mbox-viewer/releases/latest",
   "license": "https://github.com/baptgb/mbox-viewer/blob/main/LICENSE",
   "inLanguage": ["en", "fr"],
@@ -82,7 +82,8 @@
     {"@type": "Question", "name": "Cherche-t-il dans les pièces jointes ?", "acceptedAnswer": {"@type": "Answer", "text": "Oui. Depuis la version 0.6.0, Mbox Viewer indexe sur votre ordinateur le texte des pièces jointes PDF, Word, PowerPoint, Excel, OpenDocument, RTF, texte brut, CSV, Markdown, HTML et .eml. Un mot de recherche ordinaire trouve aussi ce texte, et attachment: cherche seulement dans celui-ci. Les pages scannées et les images n'apportent aucun texte, car l'application ne fait pas de reconnaissance de caractères."}},
     {"@type": "Question", "name": "Qu'est-ce qu'un dossier dynamique ?", "acceptedAnswer": {"@type": "Answer", "text": "Un dossier dynamique est une recherche enregistrée qui garde ses résultats à jour. Depuis la version 0.7.0, vous pouvez transformer n'importe quelle recherche en dossier dynamique depuis le menu Enregistrer dans un dossier. L'application relance sa requête après une réindexation ou une modification des tags ou des dossiers. Elle n'utilise pas de minuterie, et le bouton d'actualisation du dossier relance la requête quand vous le voulez. Comme tout dossier, il fonctionne dans les recherches folder: et s'exporte en fichier .mbox ou en zip de fichiers .eml."}},
     {"@type": "Question", "name": "Existe-t-il une ligne de commande ?", "acceptedAnswer": {"@type": "Answer", "text": "Oui. Depuis la version 0.5.1, l'exécutable de l'application liste vos boîtes mail indexées avec --list-mailboxes, cherche dans l'une d'elles avec --search et affiche un message avec --message ou un fil avec --thread. La version 0.6.0 ajoute --search-all, --stats, --similar, --attachment-text et --export. Ajoutez --json pour les scripts. La ligne de commande lit les index construits par l'application : ouvrez et indexez donc d'abord chaque boîte mail dans l'application. Seule --export écrit un fichier, et elle le crée dans le dossier que vous indiquez."}},
-    {"@type": "Question", "name": "Un agent IA peut-il l'utiliser ?", "acceptedAnswer": {"@type": "Answer", "text": "Oui. Depuis la version 0.4.0, Mbox Viewer inclut un serveur MCP local pour Claude Desktop, Claude Code, Cursor ou tout client MCP. Il est désactivé par défaut. Activez-le dans la section Serveur MCP (agents IA) des Paramètres et cochez les boîtes que l'agent peut voir. Pour Claude Desktop, cliquez sur Exporter l'extension Claude Desktop (ou téléchargez le paquet .mcpb de votre plateforme sur la page des versions), double-cliquez sur le fichier et collez le jeton d'accès donné par Copier le jeton. Les autres clients utilisent une configuration copiée depuis la même section. L'agent peut chercher et lire dans ces boîtes, et poser des tags ou classer des messages seulement si vous autorisez les modifications. Chaque appel est journalisé. Ce que l'agent lit part chez son fournisseur de modèle : ne partagez que ce que vous acceptez d'envoyer."}}
+    {"@type": "Question", "name": "Un agent IA peut-il l'utiliser ?", "acceptedAnswer": {"@type": "Answer", "text": "Oui. Depuis la version 0.4.0, Mbox Viewer inclut un serveur MCP local pour Claude Desktop, Claude Code, Cursor ou tout client MCP. Il est désactivé par défaut. Activez-le dans la section Serveur MCP (agents IA) des Paramètres et cochez les boîtes que l'agent peut voir. Pour Claude Desktop, cliquez sur Exporter l'extension Claude Desktop (ou téléchargez le paquet .mcpb de votre plateforme sur la page des versions), double-cliquez sur le fichier et collez le jeton d'accès donné par Copier le jeton. Les autres clients utilisent une configuration copiée depuis la même section. L'agent peut chercher et lire dans ces boîtes, et poser des tags ou classer des messages seulement si vous autorisez les modifications. Chaque appel est journalisé. Ce que l'agent lit part chez son fournisseur de modèle : ne partagez que ce que vous acceptez d'envoyer."}},
+    {"@type": "Question", "name": "Utilise-t-il l'IA, et que sort de mon ordinateur ?", "acceptedAnswer": {"@type": "Answer", "text": "Deux fonctions facultatives utilisent l'IA. La recherche IA utilise un modèle local de 149 Mo téléchargé une fois, qui tourne ensuite sur votre ordinateur et fonctionne hors connexion : votre courrier y reste. Le serveur MCP permet à un agent IA externe de lire les boîtes mail que vous partagez, et ce que cet agent lit part chez son fournisseur de modèle (Anthropic pour Claude, ou un autre). Les deux restent désactivés tant que vous ne les activez pas."}}
   ]
 }
 </script>
@@ -127,7 +128,7 @@
           <small>.AppImage, Linux x86_64</small>
         </a>
       </div>
-      <p class="release-note">La version <span id="version" data-version>0.8.0</span> est distribuée sous licence MIT. Sous Debian ou Ubuntu, vous pouvez installer le <a id="dl-deb" href="https://github.com/baptgb/mbox-viewer/releases/latest">paquet .deb</a> à la place. <a href="https://github.com/baptgb/mbox-viewer/releases">Toutes les versions et sommes de contrôle</a></p>
+      <p class="release-note">La version <span id="version" data-version>0.9.0</span> est distribuée sous licence MIT. Sous Debian ou Ubuntu, vous pouvez installer le <a id="dl-deb" href="https://github.com/baptgb/mbox-viewer/releases/latest">paquet .deb</a> à la place. <a href="https://github.com/baptgb/mbox-viewer/releases">Toutes les versions et sommes de contrôle</a></p>
     </div>
   </section>
 
@@ -229,6 +230,7 @@
           <ul class="checks">
             <li>Un mot sans opérateur est cherché dans l'objet, l'expéditeur, les destinataires À et Cc, le corps du message, les noms des pièces jointes et le texte qu'elles contiennent.</li>
             <li>Le formulaire Recherche avancée écrit la syntaxe à votre place. <a href="#search">Voir les opérateurs</a></li>
+            <li>Activez la recherche IA pour trouver les messages sur un sujet même sans les mots exacts. <a href="docs/search/ai-search.html">Recherche IA</a></li>
           </ul>
         </article>
         <article class="card">
@@ -266,9 +268,10 @@
         <article class="card card-ai">
           <span class="card-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 4.6L18.5 9.4l-4.7 1.8L12 16l-1.8-4.8L5.5 9.4l4.7-1.8z"/><path d="M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9z"/><path d="M5 16l.6 1.4L7 18l-1.4.6L5 20l-.6-1.4L3 18l1.4-.6z"/></svg></span>
           <p class="card-eyebrow">Compatible IA</p>
-          <h3>Fonctionne avec votre agent IA</h3>
-          <p>Un serveur MCP local permet à Claude Desktop, à Claude Code ou à tout client MCP de chercher et de lire les boîtes que vous choisissez. Depuis la 0.6.0, l'agent peut aussi lire le texte des pièces jointes, compter les messages par expéditeur ou par mois, trouver des messages similaires, chercher dans toutes les boîtes partagées à la fois et exporter des messages dans un dossier choisi. Vous décidez quelles boîtes il voit et s'il peut taguer, classer ou exporter des messages, et chaque requête est journalisée.</p>
+          <h3>Recherche IA et votre agent IA</h3>
+          <p>Depuis la 0.9.0, la recherche IA retrouve votre courrier par le sens grâce à un petit modèle installé une fois sur votre ordinateur, en français et en anglais, hors connexion. Un serveur MCP local permet à Claude Desktop, à Claude Code ou à tout client MCP de chercher et de lire les boîtes que vous choisissez. Depuis la 0.6.0, l'agent peut aussi lire le texte des pièces jointes, compter les messages par expéditeur ou par mois, trouver des messages similaires, chercher dans toutes les boîtes partagées à la fois et exporter des messages dans un dossier choisi. Vous décidez quelles boîtes il voit et s'il peut taguer, classer ou exporter des messages, et chaque requête est journalisée.</p>
           <ul class="checks">
+            <li>Recherche IA&nbsp;: un modèle facultatif de 149 Mo, téléchargé une fois, qui fonctionne hors connexion&nbsp;; rien ne quitte votre ordinateur. <a href="docs/search/ai-search.html">Recherche IA</a></li>
             <li>Exportez l'extension Claude Desktop depuis les Réglages et installez-la d'un double-clic.</li>
             <li>Lecture seule par défaut, avec des interrupteurs séparés pour les écritures et les exports.</li>
             <li>La version 0.6.0 ajoute <code>get_attachment_text</code>, <code>get_statistics</code>, <code>search_similar</code>, <code>search_all_mailboxes</code>, <code>export_messages</code> et trois prompts.</li>
@@ -517,6 +520,10 @@
           <summary>Un agent IA peut-il l'utiliser&nbsp;?</summary>
           <p>Oui. Depuis la version 0.4.0, Mbox Viewer inclut un serveur MCP local pour Claude Desktop, Claude Code, Cursor ou tout client MCP. Il est désactivé par défaut. Activez-le dans la section Serveur MCP (agents IA) des Paramètres et cochez les boîtes que l'agent peut voir. Pour Claude Desktop, cliquez sur Exporter l'extension Claude Desktop (ou téléchargez le paquet .mcpb de votre plateforme sur la page des versions), double-cliquez sur le fichier et collez le jeton d'accès donné par Copier le jeton. Les autres clients utilisent une configuration copiée depuis la même section. L'agent peut chercher et lire dans ces boîtes, et poser des tags ou classer des messages seulement si vous autorisez les modifications. Chaque appel est journalisé. Ce que l'agent lit part chez son fournisseur de modèle&nbsp;: ne partagez que ce que vous acceptez d'envoyer. <a href="#agent">Comment le configurer</a></p>
         </details>
+        <details>
+          <summary>Utilise-t-il l'IA, et que sort de mon ordinateur&nbsp;?</summary>
+          <p>Deux fonctions facultatives utilisent l'IA. La recherche IA utilise un modèle local de 149 Mo téléchargé une fois, qui tourne ensuite sur votre ordinateur et fonctionne hors connexion&nbsp;: votre courrier y reste. Le serveur MCP permet à un agent IA externe de lire les boîtes mail que vous partagez, et ce que cet agent lit part chez son fournisseur de modèle (Anthropic pour Claude, ou un autre). Les deux restent désactivés tant que vous ne les activez pas. <a href="docs/search/ai-search.html">Recherche IA</a></p>
+        </details>
       </div>
     </div>
   </section>
@@ -547,7 +554,7 @@
       <li><a href="https://github.com/baptgb/mbox-viewer/blob/main/LICENSE">Licence MIT</a></li>
       <li><a href="../" hreflang="en" lang="en">English version</a></li>
     </ul>
-    <p>Mbox Viewer <span data-version>0.8.0</span> est gratuit et open source.</p>
+    <p>Mbox Viewer <span data-version>0.9.0</span> est gratuit et open source.</p>
   </div>
 </footer>
 <script src="../main.js" defer></script>

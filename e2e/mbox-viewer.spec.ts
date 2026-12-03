@@ -1200,7 +1200,7 @@ test.describe("Dynamic folders and export (v0.7)", () => {
   });
 });
 
-test.describe("AI search and local model (feature branch)", () => {
+test.describe("AI search and local model", () => {
   const MODEL_DIR = "/Users/emma/Library/Application Support/app.mboxviewer/model";
 
   async function gotoModel(page: Page, model: "ask" | "installed" | "not_installed") {
