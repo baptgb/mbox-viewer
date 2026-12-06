@@ -13,7 +13,8 @@
     "e2e": "playwright test",
     "docs:build": "node scripts/build-docs.cjs",
     "docs:check": "node scripts/build-docs.cjs --check",
-    "check:versions": "node scripts/check-versions.cjs"
+    "check:versions": "node scripts/check-versions.cjs",
+    "index:google": "node scripts/submit-indexing.cjs"
   },
   "dependencies": {
     "react": "^19.1.0",

@@ -40,6 +40,7 @@ export PATH="/opt/homebrew/opt/rustup/bin:$HOME/.cargo/bin:/opt/homebrew/opt/llv
 | Frontend build | `npm run build` |
 | E2E tests (Playwright, mock mode) | `npm run e2e` |
 | Version coherence (manifests, CHANGELOG, docs, home pages) | `npm run check:versions` |
+| Send the site pages to Google (Indexing API, Search Console sitemaps) | `npm run index:google -- <urls\|publish\|status\|sitemaps>` |
 | App in dev mode | `npm run tauri dev` |
 | macOS build | `npm run tauri build -- --target universal-apple-darwin` |
 | Windows build (from macOS) | `npm run tauri build -- --runner cargo-xwin --target x86_64-pc-windows-msvc --bundles nsis` |
