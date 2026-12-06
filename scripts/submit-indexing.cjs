@@ -5,9 +5,12 @@
  * Google has no public "request indexing" endpoint for ordinary pages. Two APIs exist:
  *   - the Indexing API (indexing.googleapis.com). Google documents it for pages carrying
  *     JobPosting or BroadcastEvent structured data only. "Instant indexing" WordPress plugins call
- *     it for every page; Google usually crawls the notified URL within hours, but it may ignore
- *     notifications outside that scope and its spam policies apply. Default quota: 200 publish
- *     calls per day and per Cloud project.
+ *     it for every page. Observed on 2026-12-06 for this site: Google answers HTTP 200 to the
+ *     publish call but without "latestUpdate" (no notifyTime), and the metadata endpoint then
+ *     answers 404 "Requested entity was not found": the notification is accepted and dropped. So
+ *     for ordinary pages this API records nothing; the publish command reports such answers as
+ *     "accepted, not recorded" instead of a success. Default quota: 200 publish calls per day and
+ *     per Cloud project, plus a small per-minute quota on the metadata reads.
  *   - the Search Console API (searchconsole.googleapis.com): lists the properties of the account,
  *     lists and (re)submits sitemaps, and reports when Google last downloaded each one.
  * This script drives both. No dependency: Node 22 fetch and crypto only.
@@ -31,6 +34,7 @@
  *                          has a small per-minute read quota: use --concurrency 1 --delay 1500)
  *   --token <token>        OAuth access token (also GOOGLE_ACCESS_TOKEN)
  *   --quota-project <id>   Cloud project charged for the calls (x-goog-user-project header)
+ *   --verbose              print the raw JSON answer of every API call
  *
  * Credentials, tried in this order:
  *   1. --token or GOOGLE_ACCESS_TOKEN.
@@ -74,7 +78,8 @@ const NO_CREDENTIALS = `no Google credentials found. Either:
 
 // ---------- arguments ----------
 
-const BOOLEAN_FLAGS = new Set(["self-test", "help"]);
+const BOOLEAN_FLAGS = new Set(["self-test", "help", "verbose"]);
+let VERBOSE = false;
 
 function parseArgs(argv) {
   const parsed = { command: null, flags: {} };
@@ -230,6 +235,7 @@ async function callApi(creds, method, url, body) {
       json = { raw: text };
     }
   }
+  if (VERBOSE) console.log(`      ${method} ${url}\n      -> HTTP ${res.status} ${text.replace(/\s+/g, " ").slice(0, 600)}`);
   return { status: res.status, ok: res.ok, json };
 }
 
@@ -279,7 +285,8 @@ async function forEachLimited(items, concurrency, delayMs, fn) {
 // ---------- commands ----------
 
 async function runPublish(urls, creds, pace) {
-  const sent = [];
+  const recorded = [];
+  const dropped = [];
   const failed = [];
   const stopped = await forEachLimited(urls, pace.concurrency, pace.delayMs, async (url) => {
     const result = await callApi(creds, "POST", `${INDEXING}/urlNotifications:publish`, {
@@ -288,18 +295,26 @@ async function runPublish(urls, creds, pace) {
     });
     if (result.ok) {
       const meta = result.json && result.json.urlNotificationMetadata;
-      const at = meta && meta.latestUpdate ? meta.latestUpdate.notifyTime : "";
-      sent.push(url);
-      console.log(`ok    ${url}${at ? `  (${at})` : ""}`);
+      const latest = meta && meta.latestUpdate;
+      if (latest && latest.notifyTime) {
+        recorded.push(url);
+        console.log(`ok    ${url}  (${latest.notifyTime})`);
+      } else {
+        dropped.push(url);
+        console.log(`DROP  ${url}  (HTTP 200 without latestUpdate: accepted, not recorded)`);
+      }
       return true;
     }
     failed.push(url);
     console.log(`FAIL  ${url}\n      ${describeError(result)}`);
     return ![401, 403, 429].includes(result.status);
   });
-  const skipped = urls.length - sent.length - failed.length;
-  console.log(`\npublish: ${sent.length} notified, ${failed.length} failed, ${skipped} not attempted${stopped ? " (stopped after an error no retry would fix)" : ""}`);
-  if (failed.length || skipped) process.exitCode = 1;
+  const skipped = urls.length - recorded.length - dropped.length - failed.length;
+  console.log(`\npublish: ${recorded.length} recorded, ${dropped.length} accepted but not recorded, ${failed.length} failed, ${skipped} not attempted${stopped ? " (stopped after an error no retry would fix)" : ""}`);
+  if (dropped.length) {
+    console.log("Google records Indexing API notifications only for pages with JobPosting or BroadcastEvent structured data; the other pages were accepted and dropped. Use Search Console (URL Inspection, Request indexing) for them.");
+  }
+  if (failed.length || skipped || dropped.length) process.exitCode = 1;
 }
 
 async function runStatus(urls, creds, pace) {
@@ -410,6 +425,7 @@ function selfTest() {
 async function main() {
   const { command, flags } = parseArgs(process.argv.slice(2));
   if (flags["self-test"]) return selfTest();
+  VERBOSE = flags.verbose === true;
   if (!command || flags.help) {
     console.log(USAGE);
     return;
