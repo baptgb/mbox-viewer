@@ -263,16 +263,26 @@ mod tests {
         assert!(!data.join(OWNER_FILE).exists());
     }
 
-    /// The lock of the app (`acquire_instance_lock`) and this one are the same OS lock.
+    /// The lock of the versions before 0.10 (a bare `try_lock` of the same file, no note) and
+    /// this one are the same OS lock.
     #[test]
     fn the_legacy_lock_and_this_one_exclude_each_other() {
         let dir = tempfile::tempdir().expect("tempdir");
-        let legacy = super::super::acquire_instance_lock(dir.path()).expect("legacy");
+        let legacy_lock = |dir: &Path| -> std::io::Result<File> {
+            let file = OpenOptions::new()
+                .create(true)
+                .truncate(false)
+                .write(true)
+                .open(dir.join(INSTANCE_LOCK_FILE))?;
+            file.try_lock().map_err(std::io::Error::from)?;
+            Ok(file)
+        };
+        let legacy = legacy_lock(dir.path()).expect("legacy");
         let second = try_acquire(dir.path(), &LockOwner::command_line("--index"));
         assert_eq!(busy_owner(second), None);
         drop(legacy);
         let guard = try_acquire(dir.path(), &LockOwner::command_line("--index")).expect("free");
-        assert!(super::super::acquire_instance_lock(dir.path()).is_err());
+        assert!(legacy_lock(dir.path()).is_err());
         drop(guard);
     }
 }
