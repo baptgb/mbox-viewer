@@ -3,7 +3,7 @@ title: Tools reference
 description: The Mbox Viewer MCP server provides 18 tools, 3 prompts and resources. This page gives their parameters, answers, limits and error codes.
 section: mcp
 order: 6
-updated: 2026-12-03
+updated: 2026-12-06
 related:
   - mcp/overview
   - mcp/permissions
@@ -106,6 +106,18 @@ several resources, described at the end of this page.
 | `remove_from_folder` | Removes messages from a static virtual folder. | Write |
 | `save_attachment` | Saves one attachment into the export directory and returns the path written. | Export |
 | `export_messages` | Writes a set of messages into the export directory as one `.mbox` file or as a zip of `.eml` files. | Export |
+
+Every tool declares the four MCP annotations with an explicit boolean value. A client can then
+warn you before a call that changes something.
+
+| Tools | `readOnlyHint` | `destructiveHint` | `idempotentHint` | `openWorldHint` |
+|---|---|---|---|---|
+| Read (11 tools) | `true` | `false` | `true` | `false` |
+| Write (5 tools) | `false` | `false` | `true` | `false` |
+| Export (`save_attachment` and `export_messages`) | `false` | `true` | `false` | `false` |
+
+Repeating a write call changes nothing more. An export can replace a file when the agent passes
+`overwrite`. No tool reaches anything outside your shared mailboxes and the export directory.
 
 ## Which parameters does each tool take?
 

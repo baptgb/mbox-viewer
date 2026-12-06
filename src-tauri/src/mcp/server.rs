@@ -87,7 +87,11 @@ fn destructive() -> ToolAnnotations {
 }
 
 fn read_only() -> ToolAnnotations {
-    ToolAnnotations::new().read_only(true).open_world(false)
+    ToolAnnotations::new()
+        .read_only(true)
+        .destructive(false)
+        .idempotent(true)
+        .open_world(false)
 }
 
 fn additive() -> ToolAnnotations {
@@ -715,12 +719,56 @@ mod tests {
         );
         for tool in &tools {
             let annotations = tool.annotations.as_ref().expect("annotations");
-            assert_eq!(annotations.open_world_hint, Some(false), "{}", tool.name);
-            let read = tools::READ_TOOLS.contains(&tool.name.as_ref());
-            assert_eq!(annotations.read_only_hint, Some(read), "{}", tool.name);
-            if tools::WRITE_TOOLS.contains(&tool.name.as_ref()) {
-                assert_eq!(annotations.destructive_hint, Some(false));
-                assert_eq!(annotations.idempotent_hint, Some(true));
+            let name = tool.name.as_ref();
+            let read = tools::READ_TOOLS.contains(&name);
+            let destructive = ["save_attachment", "export_messages"].contains(&name);
+            assert!(
+                read || destructive || tools::WRITE_TOOLS.contains(&name),
+                "{name} has no annotation category"
+            );
+            // (readOnlyHint, destructiveHint, idempotentHint, openWorldHint), all explicit.
+            let expected = if read {
+                (true, false, true, false)
+            } else if destructive {
+                (false, true, false, false)
+            } else {
+                (false, false, true, false)
+            };
+            assert_eq!(
+                (
+                    annotations.read_only_hint,
+                    annotations.destructive_hint,
+                    annotations.idempotent_hint,
+                    annotations.open_world_hint,
+                ),
+                (
+                    Some(expected.0),
+                    Some(expected.1),
+                    Some(expected.2),
+                    Some(expected.3),
+                ),
+                "{name}"
+            );
+            let json = serde_json::to_value(tool).expect("tool json");
+            let object = json["annotations"].as_object().expect("annotations object");
+            let mut keys: Vec<&str> = object.keys().map(String::as_str).collect();
+            keys.sort_unstable();
+            assert_eq!(
+                keys,
+                vec![
+                    "destructiveHint",
+                    "idempotentHint",
+                    "openWorldHint",
+                    "readOnlyHint"
+                ],
+                "{name}"
+            );
+            assert!(object.values().all(Value::is_boolean), "{name}");
+            assert_eq!(object["readOnlyHint"], json!(expected.0), "{name}");
+            assert_eq!(object["destructiveHint"], json!(expected.1), "{name}");
+            assert_eq!(object["idempotentHint"], json!(expected.2), "{name}");
+            assert_eq!(object["openWorldHint"], json!(expected.3), "{name}");
+            if tools::WRITE_TOOLS.contains(&name) {
                 assert!(
                     tool.description
                         .as_deref()

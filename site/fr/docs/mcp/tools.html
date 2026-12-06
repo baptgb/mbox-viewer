@@ -38,8 +38,8 @@
   "headline": "Référence des outils",
   "description": "Le serveur MCP de Mbox Viewer propose 18 outils, 3 prompts et des ressources. Cette page donne leurs paramètres, leurs limites et leurs codes d'erreur.",
   "inLanguage": "fr",
-  "datePublished": "2026-12-03",
-  "dateModified": "2026-12-03",
+  "datePublished": "2026-12-06",
+  "dateModified": "2026-12-06",
   "url": "https://baptgb.github.io/mbox-viewer/fr/docs/mcp/tools.html",
   "mainEntityOfPage": "https://baptgb.github.io/mbox-viewer/fr/docs/mcp/tools.html",
   "image": "https://baptgb.github.io/mbox-viewer/screenshots/main.png",
@@ -465,6 +465,45 @@ plusieurs ressources, décrits à la fin de cette page.</p>
 </tr>
 </tbody></table>
 </div>
+<p>Chaque outil déclare explicitement les quatre annotations MCP avec une valeur booléenne. Un client
+peut ainsi vous avertir avant un appel qui modifie quelque chose.</p>
+<div class="table-scroll doc-table" tabindex="0" role="region" aria-label="Outils, readOnlyHint, destructiveHint, idempotentHint, openWorldHint">
+<table>
+<thead>
+<tr>
+<th>Outils</th>
+<th><code>readOnlyHint</code></th>
+<th><code>destructiveHint</code></th>
+<th><code>idempotentHint</code></th>
+<th><code>openWorldHint</code></th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Lecture (11 outils)</td>
+<td><code>true</code></td>
+<td><code>false</code></td>
+<td><code>true</code></td>
+<td><code>false</code></td>
+</tr>
+<tr>
+<td>Écriture (5 outils)</td>
+<td><code>false</code></td>
+<td><code>false</code></td>
+<td><code>true</code></td>
+<td><code>false</code></td>
+</tr>
+<tr>
+<td>Export (<code>save_attachment</code> et <code>export_messages</code>)</td>
+<td><code>false</code></td>
+<td><code>true</code></td>
+<td><code>false</code></td>
+<td><code>false</code></td>
+</tr>
+</tbody></table>
+</div>
+<p>Répéter un appel d&#39;écriture ne change rien de plus. Un export peut remplacer un fichier quand l&#39;agent
+passe <code>overwrite</code>. Aucun outil n&#39;accède à autre chose que vos boîtes mail partagées et le dossier
+d&#39;export.</p>
 <h2 id="quels-parametres-prend-chaque-outil">Quels paramètres prend chaque outil ?</h2>
 <p>Les entiers acceptent aussi une chaîne de chiffres comme <code>&quot;20&quot;</code>. Une valeur bornée qui sort de sa
 plage y est ramenée, et la réponse indique la valeur utilisée. Toute autre valeur hors plage
@@ -1078,7 +1117,7 @@ autorisations que n&#39;importe quel autre appel, et le journal d&#39;audit cons
       </ul>
     </section>
     <footer class="doc-meta">
-      <p>Dernière mise à jour : <time datetime="2026-12-03">3 décembre 2026</time></p>
+      <p>Dernière mise à jour : <time datetime="2026-12-06">6 décembre 2026</time></p>
       <p><a href="https://github.com/baptgb/mbox-viewer/blob/main/site-src/docs/fr/mcp/tools.md">Modifier cette page sur GitHub</a></p>
     </footer>
     </article>
@@ -1094,7 +1133,7 @@ autorisations que n&#39;importe quel autre appel, et le journal d&#39;audit cons
       <li><a href="https://github.com/baptgb/mbox-viewer/blob/main/LICENSE">Licence MIT</a></li>
       <li><a href="../../../docs/mcp/tools.html" hreflang="en" lang="en">English version</a></li>
     </ul>
-    <p>Mbox Viewer <span data-version>0.9.0</span> est gratuit et open source.</p>
+    <p>Mbox Viewer <span data-version>0.9.1</span> est gratuit et open source.</p>
   </div>
 </footer>
 <script src="../../../docs/docs.js" defer></script>

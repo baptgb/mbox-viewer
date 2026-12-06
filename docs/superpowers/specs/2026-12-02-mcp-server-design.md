@@ -102,9 +102,9 @@ text block of compact JSON):
 | `add_to_folder` / `remove_from_folder` | `mailbox`, `folder` (name or id), `ids[]` (≤ 200) | `updated`, `unknown_ids[]` | same |
 | `save_attachment` | `mailbox`, `id`, `attachment_index`, `file_name?`, `overwrite?` | absolute path written, file name, size | enabled + allowed + `export_dir` set; file name sanitized, kept inside `export_dir` |
 
-Annotations: `readOnlyHint` on the 7 read tools; `readOnlyHint: false, destructiveHint: false,
-idempotentHint: true` on the 5 write tools; `save_attachment` `destructiveHint: true`;
-`openWorldHint: false` everywhere. `update_tag`, `delete_tag`, `rename_folder`, `delete_folder`
+Annotations: every tool declares the four hints (`readOnlyHint`, `destructiveHint`,
+`idempotentHint`, `openWorldHint`) as explicit booleans; the values per tool are in the "MCP server"
+section of `docs/contracts.md`, which is authoritative. `update_tag`, `delete_tag`, `rename_folder`, `delete_folder`
 and `add_search_to_folder` are not exposed.
 
 Resources: `mbox://{mailbox_id}` (one per allowed mailbox, `application/json`, the same object as

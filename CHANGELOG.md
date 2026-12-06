@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.9.1 (2026-12-06)
+
+### Fixes
+
+- **MCP tool annotations**: every MCP tool now declares all four hints (`readOnlyHint`,
+  `destructiveHint`, `idempotentHint`, `openWorldHint`) as explicit booleans. The 11 read-only
+  tools no longer leave `destructiveHint` and `idempotentHint` out, which MCP directories reject.
+
 ## 0.9.0 (2026-12-03)
 
 Design: `docs/superpowers/specs/2026-12-03-local-model-design.md`.

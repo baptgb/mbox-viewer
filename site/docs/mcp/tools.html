@@ -38,8 +38,8 @@
   "headline": "Tools reference",
   "description": "The Mbox Viewer MCP server provides 18 tools, 3 prompts and resources. This page gives their parameters, answers, limits and error codes.",
   "inLanguage": "en",
-  "datePublished": "2026-12-03",
-  "dateModified": "2026-12-03",
+  "datePublished": "2026-12-06",
+  "dateModified": "2026-12-06",
   "url": "https://baptgb.github.io/mbox-viewer/docs/mcp/tools.html",
   "mainEntityOfPage": "https://baptgb.github.io/mbox-viewer/docs/mcp/tools.html",
   "image": "https://baptgb.github.io/mbox-viewer/screenshots/main.png",
@@ -464,6 +464,44 @@ several resources, described at the end of this page.</p>
 </tr>
 </tbody></table>
 </div>
+<p>Every tool declares the four MCP annotations with an explicit boolean value. A client can then
+warn you before a call that changes something.</p>
+<div class="table-scroll doc-table" tabindex="0" role="region" aria-label="Tools, readOnlyHint, destructiveHint, idempotentHint, openWorldHint">
+<table>
+<thead>
+<tr>
+<th>Tools</th>
+<th><code>readOnlyHint</code></th>
+<th><code>destructiveHint</code></th>
+<th><code>idempotentHint</code></th>
+<th><code>openWorldHint</code></th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Read (11 tools)</td>
+<td><code>true</code></td>
+<td><code>false</code></td>
+<td><code>true</code></td>
+<td><code>false</code></td>
+</tr>
+<tr>
+<td>Write (5 tools)</td>
+<td><code>false</code></td>
+<td><code>false</code></td>
+<td><code>true</code></td>
+<td><code>false</code></td>
+</tr>
+<tr>
+<td>Export (<code>save_attachment</code> and <code>export_messages</code>)</td>
+<td><code>false</code></td>
+<td><code>true</code></td>
+<td><code>false</code></td>
+<td><code>false</code></td>
+</tr>
+</tbody></table>
+</div>
+<p>Repeating a write call changes nothing more. An export can replace a file when the agent passes
+<code>overwrite</code>. No tool reaches anything outside your shared mailboxes and the export directory.</p>
 <h2 id="which-parameters-does-each-tool-take">Which parameters does each tool take?</h2>
 <p>Integers also accept a string of digits such as <code>&quot;20&quot;</code>. A clamped value outside its range is
 brought back into it, and the answer reports the value used. Any other value out of range answers
@@ -1043,7 +1081,7 @@ call, and the audit log records each of them.</p>
       </ul>
     </section>
     <footer class="doc-meta">
-      <p>Last updated: <time datetime="2026-12-03">3 December 2026</time></p>
+      <p>Last updated: <time datetime="2026-12-06">6 December 2026</time></p>
       <p><a href="https://github.com/baptgb/mbox-viewer/blob/main/site-src/docs/en/mcp/tools.md">Edit this page on GitHub</a></p>
     </footer>
     </article>
@@ -1059,7 +1097,7 @@ call, and the audit log records each of them.</p>
       <li><a href="https://github.com/baptgb/mbox-viewer/blob/main/LICENSE">MIT license</a></li>
       <li><a href="../../fr/docs/mcp/tools.html" hreflang="fr" lang="fr">Version française</a></li>
     </ul>
-    <p>Mbox Viewer <span data-version>0.9.0</span> is free and open source.</p>
+    <p>Mbox Viewer <span data-version>0.9.1</span> is free and open source.</p>
   </div>
 </footer>
 <script src="../../docs/docs.js" defer></script>

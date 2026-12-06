@@ -372,7 +372,7 @@ id of `list_mailboxes`.
 | `search_all_mailboxes` (v0.6) | `query?`, `limit?` (1..50, default 20), `offset?` (0..10000), `sort?` | `{ total, offset, limit, next_offset, items: [search_messages item + mailbox], mailboxes: [{ id, name }], skipped?: [{ id, name, status }], warnings?, truncated? }`; no shared mailbox: `{ total: 0, items: [], mailboxes: [], hint }` | read-only |
 | `export_messages` (v0.6) | `mailbox`, `ids?[]` (1..10000), `query?` or `folder_id?` (v0.7, folder id or name; exactly one of the three), `format?` (`mbox` default, `eml_zip`), `file_name?`, `overwrite?` (default false) | `{ path, file_name, format, messages, size, unknown_ids?, warnings? }` | destructive |
 
-All tools have `openWorldHint: false`. The v0.6 tools are described in "Surfaces (v0.6)". Write tools require `allow_writes` and a ready mailbox;
+Every tool declares the four MCP annotation hints explicitly, as JSON booleans (never omitted): read-only tools `readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false`; additive, idempotent tools `readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false`; destructive tools (`save_attachment`, `export_messages`) `readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false`. The v0.6 tools are described in "Surfaces (v0.6)". Write tools require `allow_writes` and a ready mailbox;
 references resolve by exact id, then case-insensitive name; an unknown tag or folder is
 `not_found` and changes nothing; tags + folders are capped at 500 per mailbox for creations through
 MCP. `update_tag`, `delete_tag`, `rename_folder`, `delete_folder` and `add_search_to_folder` are not

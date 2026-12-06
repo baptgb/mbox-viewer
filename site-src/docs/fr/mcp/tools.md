@@ -3,7 +3,7 @@ title: Référence des outils
 description: Le serveur MCP de Mbox Viewer propose 18 outils, 3 prompts et des ressources. Cette page donne leurs paramètres, leurs limites et leurs codes d'erreur.
 section: mcp
 order: 6
-updated: 2026-12-03
+updated: 2026-12-06
 related:
   - mcp/overview
   - mcp/permissions
@@ -115,6 +115,19 @@ plusieurs ressources, décrits à la fin de cette page.
 | `remove_from_folder` | Retire des messages d'un dossier virtuel statique. | Écriture |
 | `save_attachment` | Enregistre une pièce jointe dans le dossier d'export et renvoie le chemin écrit. | Export |
 | `export_messages` | Écrit un ensemble de messages dans le dossier d'export, en un seul fichier `.mbox` ou en un zip de fichiers `.eml`. | Export |
+
+Chaque outil déclare explicitement les quatre annotations MCP avec une valeur booléenne. Un client
+peut ainsi vous avertir avant un appel qui modifie quelque chose.
+
+| Outils | `readOnlyHint` | `destructiveHint` | `idempotentHint` | `openWorldHint` |
+|---|---|---|---|---|
+| Lecture (11 outils) | `true` | `false` | `true` | `false` |
+| Écriture (5 outils) | `false` | `false` | `true` | `false` |
+| Export (`save_attachment` et `export_messages`) | `false` | `true` | `false` | `false` |
+
+Répéter un appel d'écriture ne change rien de plus. Un export peut remplacer un fichier quand l'agent
+passe `overwrite`. Aucun outil n'accède à autre chose que vos boîtes mail partagées et le dossier
+d'export.
 
 ## Quels paramètres prend chaque outil ?
 
