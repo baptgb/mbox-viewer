@@ -80,16 +80,43 @@ fn fit(text: &str, max: usize) -> String {
     out
 }
 
-fn human_size(bytes: u64) -> String {
+/// Size for the text output, in binary units with one decimal (`512 B`, `12.5 KB`, `3.1 MB`,
+/// `4.7 GB`): the scheme of every table and sentence of the command line.
+pub(crate) fn size(bytes: u64) -> String {
     const KB: f64 = 1024.0;
     let b = bytes as f64;
     if b < KB {
         format!("{bytes} B")
     } else if b < KB * KB {
         format!("{:.1} KB", b / KB)
-    } else {
+    } else if b < KB * KB * KB {
         format!("{:.1} MB", b / (KB * KB))
+    } else {
+        format!("{:.1} GB", b / (KB * KB * KB))
     }
+}
+
+/// A count with its thousands grouped by commas (`1204` as `1,204`), the grouping of the
+/// command line texts. `--json` and `--count` keep plain numbers.
+pub(crate) fn thousands(n: u64) -> String {
+    let digits = n.to_string();
+    let mut out = String::with_capacity(digits.len() + digits.len() / 3);
+    for (i, c) in digits.chars().enumerate() {
+        if i > 0 && (digits.len() - i).is_multiple_of(3) {
+            out.push(',');
+        }
+        out.push(c);
+    }
+    out
+}
+
+/// The name of a serialised enum value (`not_installed`), empty for a value that does not
+/// serialise as a string.
+pub(crate) fn enum_name<T: serde::Serialize>(value: &T) -> String {
+    serde_json::to_value(value)
+        .ok()
+        .and_then(|v| v.as_str().map(str::to_string))
+        .unwrap_or_default()
 }
 
 /// A bounded table cell: one line (control characters become spaces), at most
@@ -198,7 +225,7 @@ pub fn mailboxes(value: &Value) -> Rendered {
                 fit(str_of(m, "name"), MAX_CELL_CHARS),
                 str_of(m, "kind").to_string(),
                 str_of(m, "status").to_string(),
-                u64_of(m, "message_count").to_string(),
+                thousands(u64_of(m, "message_count")),
                 day(str_of(m, "date_min")),
                 day(str_of(m, "date_max")),
                 str_of(m, "path").to_string(),
@@ -345,7 +372,7 @@ pub fn stats(value: &Value) -> Rendered {
                 ("weekday", Ok(day @ 1..=7)) => format!("{key} {}", WEEKDAYS[day - 1]),
                 _ => key.to_string(),
             };
-            vec![key, u64_of(b, "count").to_string()]
+            vec![key, thousands(u64_of(b, "count"))]
         })
         .collect();
     let mut out = aligned(
@@ -356,7 +383,7 @@ pub fn stats(value: &Value) -> Rendered {
     let messages = if total == 1 {
         "1 message matches".to_string()
     } else {
-        format!("{total} messages match")
+        format!("{} messages match", thousands(total))
     };
     out.push_str(&format!("{messages} the query."));
     let distinct = u64_of(value, "distinct");
@@ -411,7 +438,7 @@ pub fn attachment_text(value: &Value) -> Rendered {
     );
     header(&mut out, "File", str_of(value, "filename"));
     header(&mut out, "Type", str_of(value, "mime"));
-    header(&mut out, "Size", &human_size(u64_of(value, "size")));
+    header(&mut out, "Size", &size(u64_of(value, "size")));
     header(&mut out, "Format", str_of(value, "format"));
     header(&mut out, "Flags", &strings(value, "flags").join(", "));
     out.push('\n');
@@ -484,13 +511,13 @@ pub fn export(value: &Value) -> Rendered {
     let what = if messages == 1 {
         "1 message".to_string()
     } else {
-        format!("{messages} messages")
+        format!("{} messages", thousands(messages))
     };
     Rendered {
         stdout: format!(
             "Exported {what} to {} ({}).\n",
             str_of(value, "path"),
-            human_size(u64_of(value, "size"))
+            size(u64_of(value, "size"))
         ),
         stderr: notes(value),
     }
@@ -533,7 +560,7 @@ pub fn message(value: &Value) -> Rendered {
                 "  {}. {name} ({}, {})\n",
                 u64_of(a, "index"),
                 str_of(a, "mime"),
-                human_size(u64_of(a, "size"))
+                size(u64_of(a, "size"))
             ));
         }
         let more = u64_of(value, "attachments_more");
@@ -612,12 +639,7 @@ pub fn labels(value: &Value) -> Rendered {
     }
     let rows: Vec<Vec<String>> = list
         .iter()
-        .map(|l| {
-            vec![
-                str_of(l, "name").to_string(),
-                u64_of(l, "count").to_string(),
-            ]
-        })
+        .map(|l| vec![str_of(l, "name").to_string(), thousands(u64_of(l, "count"))])
         .collect();
     let mut out = aligned(&["LABEL", "COUNT"], &rows, &[false, true]);
     let more = u64_of(value, "labels_more");
@@ -641,7 +663,7 @@ pub fn tags_and_folders(value: &Value) -> Rendered {
         rows.push(vec![
             "tag".to_string(),
             fit(str_of(t, "name"), MAX_CELL_CHARS),
-            u64_of(t, "count").to_string(),
+            thousands(u64_of(t, "count")),
             format!("color {color}"),
         ]);
     }
@@ -655,7 +677,7 @@ pub fn tags_and_folders(value: &Value) -> Rendered {
         rows.push(vec![
             kind.to_string(),
             fit(str_of(f, "name"), MAX_CELL_CHARS),
-            u64_of(f, "count").to_string(),
+            thousands(u64_of(f, "count")),
             if query.is_empty() {
                 String::new()
             } else {
@@ -783,6 +805,63 @@ mod tests {
         assert_eq!(empty.stdout, "No message matches the query.\n");
         let beyond = search(&json!({ "total": 3, "offset": 10, "items": [] }));
         assert!(beyond.stdout.contains("matches 3 messages"));
+    }
+
+    #[test]
+    fn counts_are_grouped_by_thousands() {
+        assert_eq!(thousands(0), "0");
+        assert_eq!(thousands(999), "999");
+        assert_eq!(thousands(1000), "1,000");
+        assert_eq!(thousands(1204), "1,204");
+        assert_eq!(thousands(482_113), "482,113");
+        assert_eq!(thousands(1_234_567), "1,234,567");
+        assert_eq!(thousands(u64::MAX), "18,446,744,073,709,551,615");
+    }
+
+    #[test]
+    fn sizes_use_binary_units_up_to_gigabytes() {
+        assert_eq!(size(0), "0 B");
+        assert_eq!(size(512), "512 B");
+        assert_eq!(size(1023), "1023 B");
+        assert_eq!(size(2048), "2.0 KB");
+        assert_eq!(size(3 * 1024 * 1024), "3.0 MB");
+        assert_eq!(size(5_000_000_000), "4.7 GB");
+        assert_eq!(size(2 * 1024 * 1024 * 1024), "2.0 GB");
+    }
+
+    #[test]
+    fn enum_names_are_the_serialised_names() {
+        assert_eq!(
+            enum_name(&crate::model::ModelState::NotInstalled),
+            "not_installed"
+        );
+        assert_eq!(enum_name(&crate::settings::Language::Fr), "fr");
+        // Not a string: empty.
+        assert_eq!(enum_name(&3), "");
+    }
+
+    #[test]
+    fn older_tables_group_their_counts() {
+        let value = json!({ "mailboxes": [{
+            "id": "0123456789abcdef", "name": "archive", "path": "/a.mbox", "kind": "mbox",
+            "status": "ready", "message_count": 482_113
+        }]});
+        assert!(mailboxes(&value).stdout.contains("  482,113  "));
+        let out = labels(&json!({ "labels": [{ "name": "Inbox", "count": 12_345 }] })).stdout;
+        assert_eq!(out, "LABEL   COUNT\nInbox  12,345\n");
+        let out = stats(&json!({
+            "group_by": "year", "total": 12_000, "distinct": 1,
+            "buckets": [{ "key": "2024", "count": 12_000 }]
+        }))
+        .stdout;
+        assert_eq!(
+            out,
+            "YEAR   COUNT\n2024  12,000\n12,000 messages match the query.\n"
+        );
+        let out =
+            export(&json!({ "messages": 1204, "path": "/x/a.mbox", "size": 5_000_000_000u64 }))
+                .stdout;
+        assert_eq!(out, "Exported 1,204 messages to /x/a.mbox (4.7 GB).\n");
     }
 
     #[test]

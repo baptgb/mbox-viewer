@@ -165,15 +165,22 @@ mod tests {
         }
     }
 
-    /// A start time earlier today (local time), at least a minute ago when possible.
+    /// A fixed local instant (one clock read per test would still race with midnight).
+    fn local(y: i32, mo: u32, d: u32, h: u32, mi: u32, s: u32) -> DateTime<Local> {
+        Local
+            .with_ymd_and_hms(y, mo, d, h, mi, s)
+            .earliest()
+            .expect("local time")
+    }
+
+    /// "Now" of the time-of-day tests: an afternoon, far from midnight.
+    fn now() -> DateTime<Local> {
+        local(2026, 12, 6, 14, 30, 0)
+    }
+
+    /// A start time earlier the same day as [`now`].
     fn earlier_today() -> i64 {
-        let now = chrono::Local::now();
-        let midnight = now
-            .date_naive()
-            .and_hms_opt(0, 0, 0)
-            .and_then(|t| chrono::Local.from_local_datetime(&t).earliest())
-            .expect("local midnight");
-        (now.timestamp() - 60).max(midnight.timestamp())
+        now().timestamp() - 60
     }
 
     fn hh_mm(unix: i64) -> String {
@@ -220,7 +227,7 @@ mod tests {
     fn command_line_owner_in_english_names_the_command_the_process_and_the_time() {
         let started = earlier_today();
         let owner = command_owner(Some("--index"), started);
-        let (title, body) = busy_text(Lang::En, &data_dir(), Some(&owner));
+        let (title, body) = busy_text_at(Lang::En, &data_dir(), Some(&owner), now());
         assert_eq!(title, "Data folder in use");
         assert_eq!(
             body,
@@ -238,7 +245,7 @@ mod tests {
     fn command_line_owner_in_french_names_the_command_the_process_and_the_time() {
         let started = earlier_today();
         let owner = command_owner(Some("--reindex"), started);
-        let (title, body) = busy_text(Lang::Fr, &data_dir(), Some(&owner));
+        let (title, body) = busy_text_at(Lang::Fr, &data_dir(), Some(&owner), now());
         assert_eq!(title, "Dossier de données en cours d’utilisation");
         assert_eq!(
             body,
@@ -256,13 +263,13 @@ mod tests {
 
     #[test]
     fn a_start_on_another_day_gives_the_date_too() {
-        let started = chrono::Local::now().timestamp() - 3 * 86_400;
+        let started = now().timestamp() - 3 * 86_400;
         let date = chrono::Local
             .timestamp_opt(started, 0)
             .single()
             .expect("local time");
         let owner = command_owner(Some("--embed"), started);
-        let (_, en) = busy_text(Lang::En, &data_dir(), Some(&owner));
+        let (_, en) = busy_text_at(Lang::En, &data_dir(), Some(&owner), now());
         assert!(
             en.contains(&format!(
                 "(process 5151, started on {} at {})",
@@ -271,7 +278,7 @@ mod tests {
             )),
             "{en}"
         );
-        let (_, fr) = busy_text(Lang::Fr, &data_dir(), Some(&owner));
+        let (_, fr) = busy_text_at(Lang::Fr, &data_dir(), Some(&owner), now());
         assert!(
             fr.contains(&format!(
                 "(processus 5151, lancée le {} à {})",
@@ -281,6 +288,33 @@ mod tests {
             "{fr}"
         );
         assert_french_typography(&fr);
+    }
+
+    /// Just after midnight, a start a minute before it is on another day.
+    #[test]
+    fn a_start_just_before_midnight_gives_the_date() {
+        let started = local(2026, 12, 5, 23, 59, 0).timestamp();
+        let owner = command_owner(Some("--index"), started);
+        let (_, en) = busy_text_at(
+            Lang::En,
+            &data_dir(),
+            Some(&owner),
+            local(2026, 12, 6, 0, 0, 30),
+        );
+        assert!(
+            en.contains("(process 5151, started on 2026-12-05 at 23:59)"),
+            "{en}"
+        );
+        let (_, same_day) = busy_text_at(
+            Lang::En,
+            &data_dir(),
+            Some(&owner),
+            local(2026, 12, 5, 23, 59, 59),
+        );
+        assert!(
+            same_day.contains("(process 5151, started at 23:59)"),
+            "{same_day}"
+        );
     }
 
     #[test]

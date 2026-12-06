@@ -6,7 +6,7 @@
 #![allow(dead_code)]
 
 use std::collections::BTreeMap;
-use std::io::Write as _;
+use std::io::{BufRead, Write as _};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Output, Stdio};
 use std::sync::{Arc, Condvar, Mutex};
@@ -187,6 +187,26 @@ pub fn spawn(data: &Path, args: &[&str]) -> Child {
         .stderr(Stdio::piped())
         .spawn()
         .expect("start mbox-viewer")
+}
+
+/// Reads the stderr of a child started with `--progress json` (wrapped in a `BufReader`, kept by
+/// the caller so that it can read on) until the NDJSON line of `event` (`indexing-progress`,
+/// `mailbox-updated`, `model-status`, `embedding-progress`) and returns that event's payload.
+/// Other lines (notes, other events) are skipped. Panics when stderr ends first: the command
+/// ended without sending the event. Use it to act (send a signal, release a lock) at a known
+/// point of a job, instead of a sleep.
+pub fn wait_for_progress_event(stderr: &mut impl BufRead, event: &str) -> Value {
+    let mut line = String::new();
+    loop {
+        line.clear();
+        let read = stderr.read_line(&mut line).expect("read stderr");
+        assert!(read > 0, "the command ended before sending {event}");
+        if let Ok(value) = serde_json::from_str::<Value>(&line)
+            && value["event"] == event
+        {
+            return value["payload"].clone();
+        }
+    }
 }
 
 /// Takes the instance lock of `data` the way the app (`OwnerKind::App`) or an exclusive command

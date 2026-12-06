@@ -1162,8 +1162,16 @@ mod tests {
         let dir = tempfile::tempdir().expect("tempdir");
         let data = dir.path().join("data");
         fake_models(&data);
+        let probe = data.join("probe");
+        std::fs::create_dir(&probe).expect("mkdir");
         let mode = |m: u32| std::fs::Permissions::from_mode(m);
         std::fs::set_permissions(&data, mode(0o500)).expect("chmod");
+        // Root (a container) renames inside a read-only folder: no failure to inject.
+        if std::fs::rename(&probe, data.join("probe-moved")).is_ok() {
+            std::fs::set_permissions(&data, mode(0o700)).expect("chmod");
+            eprintln!("skipped: a read-only folder does not stop renames for this user (root?)");
+            return;
+        }
         let all = remove_all(&data);
         let installed = remove_installed(&data);
         std::fs::set_permissions(&data, mode(0o700)).expect("chmod");

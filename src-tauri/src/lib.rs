@@ -258,12 +258,35 @@ fn on_run_event(app: &AppHandle, event: RunEvent) {
         }
         RunEvent::Exit => {
             log::info!("application exiting");
-            release_instance_lock(app);
+            let stopped = app
+                .try_state::<AppState>()
+                .is_none_or(|state| stop_work_before_exit(&state, EXIT_JOBS_DEADLINE));
+            if stopped {
+                release_instance_lock(app);
+            } else {
+                // A command line run waiting for the folder must not start while this process
+                // still writes: the lock goes with the process, a moment later.
+                log::warn!(
+                    "jobs still running after {EXIT_JOBS_DEADLINE:?}: the data folder stays \
+                     locked until the process ends"
+                );
+            }
         }
         _ => {
             let _ = app;
         }
     }
+}
+
+/// Longest wait for the jobs to stop when the app quits (see [`stop_work_before_exit`]).
+const EXIT_JOBS_DEADLINE: std::time::Duration = std::time::Duration::from_secs(5);
+
+/// Quitting: cancels the work of `state` (indexing, source checks, embedding, model install;
+/// work started meanwhile starts cancelled) and waits for it to stop, at most `deadline`.
+/// `true` when it all stopped: the data folder can then be released while the process ends.
+fn stop_work_before_exit(state: &AppState, deadline: std::time::Duration) -> bool {
+    state.cancel_all();
+    state.wait_idle(Some(std::time::Instant::now() + deadline))
 }
 
 /// Drops the instance guard of the data directory (owner note removed, lock released). Nothing
@@ -845,6 +868,67 @@ pub(crate) mod menu {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn fixture_copy(work: &Path, name: &str) -> PathBuf {
+        let dest = work.join(name);
+        std::fs::copy(
+            PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+                .join("tests/fixtures")
+                .join(name),
+            &dest,
+        )
+        .expect("copy");
+        dest
+    }
+
+    /// Quitting cancels the running work and waits for it before the data folder is released;
+    /// work started meanwhile starts cancelled.
+    #[test]
+    fn quitting_cancels_the_jobs_and_waits_for_them() {
+        let tmp = tempfile::tempdir().expect("tempdir");
+        let work = tmp.path().join("work");
+        std::fs::create_dir_all(&work).expect("mkdir");
+        let state = AppState::new(tmp.path().join("data"));
+        let path = fixture_copy(&work, "gmail-takeout-sample.mbox");
+        state
+            .open_mailbox(&path, Arc::new(state::NoopEmitter))
+            .expect("open");
+        assert!(stop_work_before_exit(
+            &state,
+            std::time::Duration::from_secs(180)
+        ));
+        assert!(state.wait_idle(Some(std::time::Instant::now())));
+
+        let late = fixture_copy(&work, "gmail-labels.mbox");
+        let opened = state
+            .open_mailbox(&late, Arc::new(state::NoopEmitter))
+            .expect("open");
+        assert!(stop_work_before_exit(
+            &state,
+            std::time::Duration::from_secs(180)
+        ));
+        let after = state
+            .list()
+            .into_iter()
+            .find(|m| m.id == opened.id)
+            .expect("registered");
+        assert_eq!(
+            after.status_reason,
+            Some(state::StatusReason::Cancelled),
+            "{after:?}"
+        );
+    }
+
+    /// A job that does not stop does not hold the quit: the deadline wins.
+    #[test]
+    fn quitting_gives_up_waiting_at_the_deadline() {
+        let tmp = tempfile::tempdir().expect("tempdir");
+        let state = AppState::new(tmp.path().join("data"));
+        let stuck = state.begin_activity();
+        assert!(!stop_work_before_exit(&state, std::time::Duration::ZERO));
+        drop(stuck);
+        assert!(stop_work_before_exit(&state, std::time::Duration::ZERO));
+    }
 
     #[test]
     fn mbox_args_keeps_archives_and_gzip_files() {

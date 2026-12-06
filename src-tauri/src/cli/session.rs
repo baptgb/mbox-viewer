@@ -5,18 +5,21 @@
 //! [`Reporter`] installed as its emitters and the signal handling of section 6.5:
 //! - [`Session::exclusive`] takes the instance lock of the user's data folder (exit 5 when the
 //!   app or another command holds it, or waits with `--wait`), migrates a legacy data folder,
-//!   loads the registry with [`AppState::load_headless`] and removes orphan indexes;
+//!   refuses a `mailboxes.json` that cannot be read (exit 3), loads the registry with
+//!   [`AppState::load_headless`] and removes orphan indexes;
 //! - [`Session::private`] works in its own `mbox-viewer-extract-<random>` folder, locked, and
 //!   deletes it at the end.
 //!
 //! The command does its work, calls [`Session::wait`] (idle, or interrupted by a signal), reads
 //! the result from `state().list()`, then [`Session::finish`]: wait for the jobs, drop the state,
-//! remove the owner note, close the lock, delete the private folder. Only then does `run()` write
+//! empty the private folder (lock still held), remove the owner note, close the lock, delete the
+//! private folder. Only then does `run()` write
 //! stdout, so a slow pipe reader never keeps the app from starting. Dropping a session that was
 //! not finished (an early return) does the same cleanup.
 
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, mpsc};
+use std::sync::{Arc, Mutex, PoisonError, mpsc};
+use std::thread::JoinHandle;
 use std::time::Duration;
 
 use super::signals::{self, Hub, Interrupts, Signal};
@@ -25,7 +28,7 @@ use crate::error::AppError;
 use crate::mcp::paths::{Dirs, legacy_data_dirs};
 use crate::mcp::tools::Ctx;
 use crate::model::ModelStatus;
-use crate::state::instance::{self, InstanceGuard, LockError, LockOwner, OwnerKind};
+use crate::state::instance::{self, HeldLock, InstanceGuard, LockError, LockOwner, OwnerKind};
 use crate::state::{AppState, Emitter};
 
 /// Name prefix of the private work folders of `--extract`.
@@ -69,13 +72,18 @@ impl Attachment {
         }
     }
 
-    /// Later signals exit at once; the callback (and the state it holds) is released, after a
-    /// running one returns.
+    /// The callback (and the state it holds) is released, after a running one returns; a first
+    /// signal is still recorded and a second one still exits.
+    fn quiet(&self) {
+        self.interrupts.set_on_first(None);
+    }
+
+    /// [`Attachment::quiet`], and later signals exit at once.
     fn release(&self) {
         if let Some(hub) = self.hub {
             hub.detach(&self.interrupts);
         }
-        self.interrupts.set_on_first(None);
+        self.quiet();
     }
 }
 
@@ -84,6 +92,10 @@ impl Drop for Attachment {
         self.release();
     }
 }
+
+/// Called by [`Session::close`] once the private folder is emptied (tests).
+#[cfg(test)]
+type EmptiedHook = Box<dyn Fn(&Path) + Send + Sync>;
 
 /// A headless session (see the module documentation).
 pub struct Session {
@@ -94,7 +106,12 @@ pub struct Session {
     guard: Option<InstanceGuard>,
     /// Folder of a private session, deleted at the end.
     private_dir: Option<PathBuf>,
+    /// Thread of the cancellation started by the first signal, joined by [`Session::close`].
+    cancelling: Arc<Mutex<Option<JoinHandle<()>>>>,
     closed: bool,
+    /// Called once the private folder is emptied, before its lock is released (tests).
+    #[cfg(test)]
+    on_emptied: Option<EmptiedHook>,
 }
 
 impl Session {
@@ -128,7 +145,9 @@ impl Session {
                     "waiting for {} to release the data folder…",
                     holder_text(holder.as_ref())
                 ));
-                match wait_for_lock(&data_dir, &owner, limit, &attachment.interrupts, waiting) {
+                let (outcome, _helper) =
+                    wait_for_lock(&data_dir, &owner, limit, &attachment.interrupts, waiting);
+                match outcome {
                     LockWait::Locked(guard) => guard,
                     LockWait::Expired => {
                         return Err(busy(invocation, command, &data_dir, holder, Some(limit)));
@@ -147,6 +166,11 @@ impl Session {
         if invocation.data_dir.is_none() {
             crate::state::migrate_data_dir(&legacy_data_dirs(), &data_dir);
         }
+        // A registry that cannot be read is refused (exit 3) before the state exists: the state
+        // would take it for an empty list, write that list over it at the first change, and the
+        // next session would delete every other mailbox's index and annotations as orphans.
+        // Returning drops the guard: nothing was written, the lock is released.
+        super::load(invocation)?;
         let state = AppState::load_headless(data_dir);
         let session = Session::assemble(state, reporter, dirs, attachment, Some(guard), None);
         session.state.cleanup_orphan_indexes();
@@ -226,6 +250,23 @@ impl Session {
         )
     }
 
+    /// [`Session::with_state`] reporting to `reporter` (tests of the signal handling).
+    #[cfg(test)]
+    fn with_reporter(state: AppState, reporter: Reporter) -> Session {
+        let dirs = Dirs {
+            data: state.data_dir.clone(),
+            logs: state.data_dir.join("logs"),
+        };
+        Session::assemble(
+            state,
+            Arc::new(reporter),
+            dirs,
+            Attachment::detached(),
+            None,
+            None,
+        )
+    }
+
     /// Installs the reporter as the emitters of `state` and the cancellation of the first
     /// signal.
     fn assemble(
@@ -241,11 +282,32 @@ impl Session {
         reporter.watch(&state);
         let cancel_state = state.clone();
         let cancel_reporter = reporter.clone();
+        let cancelling = Arc::new(Mutex::new(None));
+        let slot = cancelling.clone();
+        // The cancellation runs on its own thread: `cancel_all` can wait for the end of an
+        // embedding batch, and the signal thread must go straight back to waiting for a second
+        // signal, which stops the process at once.
         attachment
             .interrupts
             .set_on_first(Some(Box::new(move |_signal| {
-                cancel_reporter.say(CANCELLING);
-                cancel_state.cancel_all();
+                let state = cancel_state.clone();
+                let reporter = cancel_reporter.clone();
+                let spawned = std::thread::Builder::new()
+                    .name("cli-cancel".to_string())
+                    .spawn(move || {
+                        reporter.say(CANCELLING);
+                        state.cancel_all();
+                    });
+                match spawned {
+                    Ok(handle) => {
+                        *slot.lock().unwrap_or_else(PoisonError::into_inner) = Some(handle);
+                    }
+                    Err(e) => {
+                        log::warn!("cannot start the cancellation thread: {e}");
+                        cancel_reporter.say(CANCELLING);
+                        cancel_state.cancel_all();
+                    }
+                }
             })));
         Session {
             state,
@@ -254,7 +316,10 @@ impl Session {
             attachment,
             guard,
             private_dir,
+            cancelling,
             closed: false,
+            #[cfg(test)]
+            on_emptied: None,
         }
     }
 
@@ -318,7 +383,8 @@ impl Session {
     }
 
     /// Ends the session: waits for the jobs (cancelled first after a signal), drops the state,
-    /// removes the owner note, closes the lock and deletes the private folder.
+    /// empties the private folder while the lock is held, removes the owner note, closes the lock
+    /// and deletes what is left of the private folder.
     pub fn finish(mut self) -> Result<(), CliError> {
         self.close(false);
         Ok(())
@@ -344,14 +410,42 @@ impl Session {
             self.state.shutdown();
         }
         self.reporter.clear();
-        self.attachment.release();
-        // Every index handle goes with the state (Windows cannot delete mapped files).
-        drop(std::mem::take(&mut self.state));
-        drop(self.guard.take());
-        if let Some(dir) = self.private_dir.take()
-            && let Err(e) = std::fs::remove_dir_all(&dir)
-            && e.kind() != std::io::ErrorKind::NotFound
+        // The callback of the first signal and its cancellation thread hold clones of the state.
+        // The session stays attached: a signal from here on is recorded, a second one exits.
+        self.attachment.quiet();
+        let cancelling = self
+            .cancelling
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .take();
+        if let Some(handle) = cancelling
+            && handle.join().is_err()
         {
+            log::warn!("the cancellation thread panicked");
+        }
+        // Every index handle goes with the state (Windows cannot delete mapped files):
+        // `shutdown` returns once no engine thread holds a clone, so this is the last one.
+        drop(std::mem::take(&mut self.state));
+        let Some(dir) = self.private_dir.take() else {
+            self.attachment.release();
+            drop(self.guard.take());
+            return;
+        };
+        // The files go while the lock is held and the signals are still handled: an interruption
+        // or a crash meanwhile leaves a folder with its lock file and owner note, which the
+        // sweep of a later run deletes. Then the lock, and the folder with its lock file.
+        let emptied = empty_work_dir(&dir);
+        #[cfg(test)]
+        if let Some(hook) = &self.on_emptied {
+            hook(&dir);
+        }
+        self.attachment.release();
+        drop(self.guard.take());
+        let removed = emptied.and_then(|()| match std::fs::remove_dir_all(&dir) {
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
+            other => other,
+        });
+        if let Err(e) = removed {
             self.reporter.say(&format!(
                 "the work folder {} cannot be deleted ({e}); delete it by hand",
                 dir.display()
@@ -375,42 +469,46 @@ enum LockWait {
 }
 
 enum Wake {
-    Locked(Result<InstanceGuard, AppError>),
+    Locked(Result<HeldLock, AppError>),
     Signal(Signal),
 }
 
 /// `--wait`: a helper thread blocks on the lock while this thread waits on a channel, for at
-/// most `limit`, or until the first signal. A helper still blocked when this returns releases
-/// the lock as soon as it gets it (its result has no receiver).
+/// most `limit`, or until the first signal. The helper only takes the raw lock and sends it; this
+/// thread writes the owner note when it receives the lock in time. A helper still blocked when
+/// this returns releases the lock as soon as it gets it and writes nothing (its lock has no
+/// receiver). Also returns the helper thread (tests join it; the commands leave it).
 fn wait_for_lock(
     data_dir: &Path,
     owner: &LockOwner,
     limit: Duration,
     interrupts: &Interrupts,
     waiting: &dyn Fn(),
-) -> LockWait {
+) -> (LockWait, Option<JoinHandle<()>>) {
     let (tx, rx) = mpsc::channel::<Wake>();
     let on_signal = tx.clone();
     interrupts.set_on_first(Some(Box::new(move |signal| {
         let _ = on_signal.send(Wake::Signal(signal));
     })));
+    let mut helper = None;
     let outcome = (|| {
         if let Some(signal) = interrupts.received() {
             return LockWait::Interrupted(signal);
         }
         let dir = data_dir.to_path_buf();
-        let owner = owner.clone();
         let spawned = std::thread::Builder::new()
             .name("cli-lock-wait".to_string())
             .spawn(move || {
-                let _ = tx.send(Wake::Locked(instance::acquire_blocking(&dir, &owner)));
+                // Without a receiver, the lock comes back and is dropped (released) here.
+                let _ = tx.send(Wake::Locked(instance::lock_blocking(&dir)));
             });
-        if let Err(e) = spawned {
-            return LockWait::Failed(e.into());
+        match spawned {
+            Ok(handle) => helper = Some(handle),
+            Err(e) => return LockWait::Failed(e.into()),
         }
         waiting();
         match rx.recv_timeout(limit) {
-            Ok(Wake::Locked(Ok(guard))) => LockWait::Locked(guard),
+            Ok(Wake::Locked(Ok(held))) => LockWait::Locked(held.into_guard(owner)),
             Ok(Wake::Locked(Err(e))) => LockWait::Failed(e),
             Ok(Wake::Signal(signal)) => LockWait::Interrupted(signal),
             Err(mpsc::RecvTimeoutError::Timeout) => LockWait::Expired,
@@ -420,7 +518,9 @@ fn wait_for_lock(
         }
     })();
     interrupts.set_on_first(None);
-    outcome
+    // A lock sent after the timeout is dropped with the channel: released, no note.
+    drop(rx);
+    (outcome, helper)
 }
 
 fn lock_failed(data_dir: &Path, error: &AppError) -> CliError {
@@ -595,8 +695,13 @@ fn create_work_dir(root: &Path) -> std::io::Result<PathBuf> {
     }
 }
 
-/// Deletes the work folders of `root` whose lock can be taken: their owner is dead. A folder
-/// without a lock file is left alone (its owner may be about to lock it).
+/// Deletes the work folders of `root` whose lock can be taken: their owner is dead. Only a
+/// folder with both its lock file and its owner note is considered: an owner writes the note
+/// once it holds the lock, so a folder without a note belongs to an owner still setting it up
+/// (it has created `.lock` but not locked it yet) and is left alone. The residue this accepts:
+/// a process killed between taking its lock and writing its note, or at the very end of a
+/// session (after its note is removed, before its folder is), leaves a folder that is never
+/// swept (empty but for the lock file in the second case).
 fn sweep_dead_work_dirs(root: &Path) {
     let Ok(entries) = std::fs::read_dir(root) else {
         return;
@@ -608,33 +713,46 @@ fn sweep_dead_work_dirs(root: &Path) {
             .to_str()
             .is_some_and(|name| name.starts_with(WORK_DIR_PREFIX));
         let is_dir = entry.file_type().is_ok_and(|kind| kind.is_dir());
-        if !is_work_dir || !is_dir || !dir.join(crate::state::INSTANCE_LOCK_FILE).is_file() {
+        if !is_work_dir
+            || !is_dir
+            || !dir.join(crate::state::INSTANCE_LOCK_FILE).is_file()
+            || !dir.join(instance::OWNER_FILE).is_file()
+        {
             continue;
         }
         let Ok(guard) = instance::try_acquire(&dir, &LockOwner::command_line("--extract")) else {
             continue;
         };
-        // Everything but the lock file while it is held, then the rest (Windows cannot delete
-        // an open file).
-        if let Ok(children) = std::fs::read_dir(&dir) {
-            for child in children.flatten() {
-                if child.file_name() == crate::state::INSTANCE_LOCK_FILE {
-                    continue;
-                }
-                let path = child.path();
-                let removed = if child.file_type().is_ok_and(|kind| kind.is_dir()) {
-                    std::fs::remove_dir_all(&path)
-                } else {
-                    std::fs::remove_file(&path)
-                };
-                if let Err(e) = removed {
-                    log::warn!("cannot remove {}: {e}", path.display());
-                }
-            }
+        if let Err(e) = empty_work_dir(&dir) {
+            log::warn!("cannot empty {}: {e}", dir.display());
         }
         drop(guard);
         remove_dir_quietly(&dir);
     }
+}
+
+/// Deletes everything in a locked work folder but the lock file and the owner note (Windows
+/// cannot delete an open file; the note keeps the folder sweepable). Tries every entry; the
+/// first error.
+fn empty_work_dir(dir: &Path) -> std::io::Result<()> {
+    let mut first = None;
+    for child in std::fs::read_dir(dir)?.flatten() {
+        let name = child.file_name();
+        if name == crate::state::INSTANCE_LOCK_FILE || name == instance::OWNER_FILE {
+            continue;
+        }
+        let path = child.path();
+        let removed = if child.file_type().is_ok_and(|kind| kind.is_dir()) {
+            std::fs::remove_dir_all(&path)
+        } else {
+            std::fs::remove_file(&path)
+        };
+        if let Err(e) = removed {
+            log::warn!("cannot remove {}: {e}", path.display());
+            first.get_or_insert(e);
+        }
+    }
+    first.map_or(Ok(()), Err)
 }
 
 fn remove_dir_quietly(dir: &Path) {
@@ -860,13 +978,39 @@ mod tests {
     }
 
     #[test]
+    fn an_abandoned_lock_wait_releases_the_lock_and_writes_nothing() {
+        let tmp = tempfile::tempdir().expect("tmp");
+        let data = tmp.path().join("data");
+        let holder = try_acquire(&data, &LockOwner::app()).expect("app lock");
+        let (outcome, helper) = wait_for_lock(
+            &data,
+            &LockOwner::command_line("--reindex"),
+            Duration::from_millis(20),
+            &Interrupts::new(),
+            &|| {},
+        );
+        assert!(matches!(outcome, LockWait::Expired));
+        drop(holder);
+        // The helper gets the lock now, finds nobody to give it to and releases it.
+        helper.expect("helper").join().expect("helper ends");
+        let mut names: Vec<String> = std::fs::read_dir(&data)
+            .expect("data")
+            .flatten()
+            .map(|e| e.file_name().to_string_lossy().into_owned())
+            .collect();
+        names.sort();
+        assert_eq!(names, vec![crate::state::INSTANCE_LOCK_FILE.to_string()]);
+        drop(try_acquire(&data, &LockOwner::app()).expect("lock released"));
+    }
+
+    #[test]
     fn a_signal_ends_the_wait_at_once() {
         let tmp = tempfile::tempdir().expect("tmp");
         let data = tmp.path().join("data");
         let _holder = try_acquire(&data, &LockOwner::app()).expect("app lock");
         let interrupts = Interrupts::new();
         let signaller = interrupts.clone();
-        let outcome = wait_for_lock(
+        let (outcome, _helper) = wait_for_lock(
             &data,
             &LockOwner::command_line("--reindex"),
             Duration::from_secs(120),
@@ -957,13 +1101,21 @@ mod tests {
     #[test]
     fn dead_work_folders_are_swept_and_live_ones_kept() {
         let tmp = tempfile::tempdir().expect("tmp");
+        // A dead owner: lock file and owner note, nobody holds the lock.
         let dead = tmp.path().join(format!("{WORK_DIR_PREFIX}dead"));
         std::fs::create_dir_all(dead.join("indexes/x")).expect("dead");
         std::fs::write(dead.join(crate::state::INSTANCE_LOCK_FILE), b"").expect("lock file");
+        std::fs::write(dead.join(OWNER_FILE), b"{}").expect("note");
+        // A live owner: both files, the lock held.
         let live = tmp.path().join(format!("{WORK_DIR_PREFIX}live"));
         let live_guard = try_acquire(&live, &LockOwner::command_line("--extract")).expect("live");
-        let unlocked = tmp.path().join(format!("{WORK_DIR_PREFIX}starting"));
-        std::fs::create_dir_all(&unlocked).expect("starting");
+        // An owner in its setup window: the lock file exists but is not locked yet, no note.
+        let starting = tmp.path().join(format!("{WORK_DIR_PREFIX}starting"));
+        std::fs::create_dir_all(starting.join("indexes")).expect("starting");
+        std::fs::write(starting.join(crate::state::INSTANCE_LOCK_FILE), b"").expect("lock file");
+        // Not even a lock file yet.
+        let created = tmp.path().join(format!("{WORK_DIR_PREFIX}created"));
+        std::fs::create_dir_all(&created).expect("created");
         let other = tmp.path().join("something-else");
         std::fs::create_dir_all(&other).expect("other");
 
@@ -974,7 +1126,12 @@ mod tests {
         )
         .expect("private");
         assert!(!dead.exists(), "dead work folder swept");
-        assert!(live.exists() && unlocked.exists() && other.exists());
+        assert!(live.exists() && live.join(OWNER_FILE).is_file());
+        assert!(
+            starting.join("indexes").exists(),
+            "a folder without a note is kept"
+        );
+        assert!(created.exists() && other.exists());
         session.finish().expect("finish");
         drop(live_guard);
     }
@@ -1040,5 +1197,184 @@ mod tests {
         assert_eq!(listed[0].id, info.id);
         assert_ne!(listed[0].status, MailboxStatus::Indexing);
         session.finish().expect("finish");
+    }
+
+    #[test]
+    fn an_unreadable_registry_refuses_the_exclusive_session() {
+        let tmp = tempfile::tempdir().expect("tmp");
+        let data = tmp.path().join("data");
+        std::fs::create_dir_all(&data).expect("data");
+        let registry = data.join(crate::state::REGISTRY_FILE);
+        std::fs::write(&registry, b"garbage{").expect("corrupt registry");
+        let Err(error) = Session::exclusive(&reindex(&data), "--index") else {
+            panic!("a corrupt registry must refuse the session");
+        };
+        assert_eq!(error.exit_code(), super::super::EXIT_DATA_DIR);
+        assert!(
+            error
+                .text()
+                .contains("the list of mailboxes cannot be read"),
+            "{}",
+            error.text()
+        );
+        assert_eq!(std::fs::read(&registry).expect("registry"), b"garbage{");
+        assert!(!data.join("indexes").exists());
+        assert!(!data.join(OWNER_FILE).exists());
+        drop(try_acquire(&data, &LockOwner::app()).expect("lock released"));
+    }
+
+    #[test]
+    fn a_private_folder_is_emptied_while_its_lock_is_held() {
+        let tmp = tempfile::tempdir().expect("tmp");
+        let mut session = Session::private(
+            &reindex(&tmp.path().join("d")),
+            "--extract",
+            Some(tmp.path()),
+        )
+        .expect("private");
+        let dir = session.data_dir().to_path_buf();
+        std::fs::create_dir_all(dir.join("imports/big")).expect("imports");
+        std::fs::write(dir.join("imports/big/a.mbox"), b"x").expect("file");
+        let (seen_tx, seen) = mpsc::channel();
+        session.on_emptied = Some(Box::new(move |dir: &Path| {
+            let mut names: Vec<String> = std::fs::read_dir(dir)
+                .expect("read")
+                .flatten()
+                .map(|e| e.file_name().to_string_lossy().into_owned())
+                .collect();
+            names.sort();
+            let locked = matches!(
+                try_acquire(dir, &LockOwner::app()),
+                Err(LockError::Busy(Some(_)))
+            );
+            let _ = seen_tx.send((names, locked));
+        }));
+        session.finish().expect("finish");
+        let (names, locked) = seen.recv().expect("emptied");
+        assert_eq!(
+            names,
+            vec![
+                crate::state::INSTANCE_LOCK_FILE.to_string(),
+                OWNER_FILE.to_string()
+            ]
+        );
+        assert!(locked, "the lock and its note are kept while the files go");
+        assert!(!dir.exists(), "then the folder goes");
+    }
+
+    /// Output that blocks every write until the test opens it.
+    #[derive(Clone, Default)]
+    struct Gate(Arc<(Mutex<GateState>, std::sync::Condvar)>);
+
+    /// Whether the gate is open, and what was written through it.
+    type GateState = (bool, Vec<u8>);
+
+    impl Gate {
+        fn open(&self) {
+            self.0.0.lock().expect("gate").0 = true;
+            self.0.1.notify_all();
+        }
+        fn text(&self) -> String {
+            String::from_utf8_lossy(&self.0.0.lock().expect("gate").1).into_owned()
+        }
+    }
+
+    impl std::io::Write for Gate {
+        fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+            let (lock, opened) = &*self.0;
+            let mut inner = opened
+                .wait_while(lock.lock().expect("gate"), |(open, _)| !*open)
+                .expect("gate");
+            inner.1.extend_from_slice(bytes);
+            Ok(bytes.len())
+        }
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+
+    #[test]
+    fn the_first_signal_returns_at_once_so_a_second_one_can_stop_the_process() {
+        let tmp = tempfile::tempdir().expect("tmp");
+        let gate = Gate::default();
+        let reporter = Reporter::with_output(
+            Progress::Text,
+            false,
+            Box::new(gate.clone()),
+            Box::new(std::time::Instant::now),
+        );
+        let session = Session::with_reporter(AppState::new(tmp.path().join("data")), reporter);
+        let interrupts = session.attachment.interrupts.clone();
+        let (delivered_tx, delivered) = mpsc::channel();
+        let deliverer = std::thread::spawn(move || {
+            let first = interrupts.deliver(Signal::Interrupt);
+            let second = interrupts.deliver(Signal::Interrupt);
+            let _ = delivered_tx.send((first, second));
+        });
+        // The cancellation (its note blocked on the output here) must not hold the delivery.
+        let outcome = delivered.recv_timeout(Duration::from_secs(60));
+        gate.open();
+        assert_eq!(
+            outcome,
+            Ok((true, false)),
+            "the second signal is delivered at once"
+        );
+        deliverer.join().expect("deliverer");
+        assert_eq!(session.wait(), Waited::Interrupted(Signal::Interrupt));
+        session.finish().expect("finish");
+        assert!(gate.text().contains(CANCELLING), "{}", gate.text());
+    }
+
+    #[test]
+    fn finish_drops_the_last_clone_of_the_state() {
+        let tmp = tempfile::tempdir().expect("tmp");
+        let mbox = tmp.path().join("box.mbox");
+        std::fs::copy(fixture(), &mbox).expect("copy");
+        for signalled in [false, true] {
+            let data = tmp.path().join(format!("data-{signalled}"));
+            let session = Session::with_state(AppState::new(data), Progress::None);
+            let registry = Arc::downgrade(&session.state().mailboxes);
+            session
+                .state()
+                .open_mailbox(&mbox, session.emitter())
+                .expect("open");
+            if signalled {
+                session.simulate_signal(Signal::Interrupt);
+            }
+            session.wait();
+            session.finish().expect("finish");
+            assert!(
+                registry.upgrade().is_none(),
+                "an index handle outlives the session (signalled: {signalled})"
+            );
+        }
+    }
+
+    /// Needs the engine change of F21 (`shutdown` stops and joins the embedding worker): until
+    /// it is merged, the worker keeps a clone of the state for the life of the process.
+    #[test]
+    #[ignore = "needs AppState::shutdown to join the embedding worker (engine package, F21)"]
+    fn finish_drops_the_state_clone_of_the_embedding_worker() {
+        use crate::state::semantic::tests::fake_semantic;
+        let tmp = tempfile::tempdir().expect("tmp");
+        let data = tmp.path().join("data");
+        let mbox = tmp.path().join("box.mbox");
+        std::fs::copy(fixture(), &mbox).expect("copy");
+        let (host, server) = fake_semantic(&data);
+        let state = AppState::new(data).with_semantic(host, server);
+        let session = Session::with_state(state, Progress::None);
+        session.state().install_model(false).expect("install");
+        assert_eq!(session.wait(), Waited::Idle);
+        session
+            .state()
+            .open_mailbox(&mbox, session.emitter())
+            .expect("open");
+        assert_eq!(session.wait(), Waited::Idle);
+        let registry = Arc::downgrade(&session.state().mailboxes);
+        session.finish().expect("finish");
+        assert!(
+            registry.upgrade().is_none(),
+            "the worker still holds the state"
+        );
     }
 }

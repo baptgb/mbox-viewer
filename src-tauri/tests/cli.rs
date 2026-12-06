@@ -7,7 +7,9 @@ mod common;
 
 use std::path::Path;
 
-use common::{env, generated_mbox, hold_lock, open_indexed, snapshot};
+use common::{
+    env, generated_mbox, hold_lock, open_indexed, snapshot, spawn, wait_for_progress_event,
+};
 use mbox_viewer_lib::state::AppState;
 use mbox_viewer_lib::state::instance::{OWNER_FILE, OwnerKind, read_owner};
 use serde_json::Value;
@@ -742,4 +744,66 @@ fn the_harness_generates_mailboxes_and_holds_the_lock_like_the_app() {
     assert_eq!(snapshot(&env.data), before);
     drop(guard);
     assert!(!env.data.join(OWNER_FILE).exists());
+}
+
+/// A `mailboxes.json` that cannot be parsed is refused before anything is written: taken for an
+/// empty list, it would be rewritten with the new mailbox only, and the next exclusive command
+/// would delete the indexes and annotations of every other mailbox as orphans.
+#[test]
+fn an_unreadable_registry_refuses_an_exclusive_command_and_changes_nothing() {
+    let env = env();
+    let registry = env.data.join("mailboxes.json");
+    std::fs::write(&registry, b"garbage{").expect("corrupt registry");
+    let other = env._tmp.path().join("other.mbox");
+    generated_mbox(&other, 3);
+    let before = snapshot(&env.data);
+    for args in [
+        &["--index", other.to_str().expect("path")][..],
+        &["--update"][..],
+    ] {
+        let (code, stderr) = env.fails(args);
+        assert_eq!(code, 3, "{args:?}: {stderr}");
+        assert!(
+            stderr.contains("the list of mailboxes cannot be read"),
+            "{stderr}"
+        );
+        assert_eq!(std::fs::read(&registry).expect("registry"), b"garbage{");
+        assert_eq!(snapshot(&env.data), before, "{args:?}: nothing written");
+        assert!(env.data.join("indexes").join(&env.id).is_dir());
+        assert!(!env.data.join(OWNER_FILE).exists(), "the lock is released");
+    }
+    drop(hold_lock(&env.data, OwnerKind::App));
+}
+
+/// `common::wait_for_progress_event` follows the NDJSON progress of a running command.
+#[test]
+fn the_progress_of_a_command_can_be_followed_event_by_event() {
+    let tmp = tempfile::tempdir().expect("tmp");
+    let data = tmp.path().join("data");
+    let mbox = tmp.path().join("one.mbox");
+    generated_mbox(&mbox, 1);
+    let mut child = spawn(
+        &data,
+        &[
+            "--index",
+            mbox.to_str().expect("path"),
+            "--progress",
+            "json",
+        ],
+    );
+    let mut stderr = std::io::BufReader::new(child.stderr.take().expect("stderr"));
+    let progress = wait_for_progress_event(&mut stderr, "indexing-progress");
+    let id = progress["mailbox_id"]
+        .as_str()
+        .expect("mailbox id")
+        .to_string();
+    loop {
+        let mailbox = wait_for_progress_event(&mut stderr, "mailbox-updated");
+        if mailbox["id"] == id.as_str() && mailbox["status"] == "ready" {
+            assert_eq!(mailbox["message_count"], 1);
+            break;
+        }
+    }
+    let output = child.wait_with_output().expect("wait");
+    assert_eq!(output.status.code(), Some(0));
 }

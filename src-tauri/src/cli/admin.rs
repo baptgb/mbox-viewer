@@ -13,11 +13,11 @@
 use std::io::IsTerminal;
 use std::path::Path;
 
-use serde::Serialize;
 use serde_json::Value;
 
 use super::args::AdminCmd;
-use super::{CliError, Invocation, Reply, Session, SettingsChange, Waited, clean, render};
+use super::render::{self, enum_name};
+use super::{CliError, Invocation, PROGRAM, Reply, Session, SettingsChange, Waited, clean};
 use crate::mcp::catalog::{Registry, RegistryError, name_of};
 use crate::mcp::paths::Dirs;
 use crate::mcp::snippets::{self, Platform};
@@ -74,6 +74,9 @@ pub fn run(invocation: &Invocation, command: &AdminCmd) -> Result<Reply, CliErro
                         .to_string(),
                 ));
             }
+            if let Some(reply) = nothing_to_uninstall(invocation)? {
+                return Ok(reply);
+            }
             exclusive(invocation, command, uninstall)
         }
     }
@@ -102,14 +105,6 @@ fn shown(path: &Path) -> String {
     path.to_string_lossy().into_owned()
 }
 
-/// The snake_case name of a serialised enum value.
-fn enum_name<T: Serialize>(value: &T) -> String {
-    serde_json::to_value(value)
-        .ok()
-        .and_then(|v| v.as_str().map(str::to_string))
-        .unwrap_or_default()
-}
-
 fn on_off(on: bool) -> String {
     if on { "on" } else { "off" }.to_string()
 }
@@ -122,11 +117,6 @@ fn date(seconds: Option<i64>) -> String {
             || "none".to_string(),
             |d| d.format("%Y-%m-%d %H:%M:%S UTC").to_string(),
         )
-}
-
-/// Decimal megabytes, rounded.
-fn megabytes(bytes: u64) -> String {
-    format!("{} MB", (bytes + 500_000) / 1_000_000)
 }
 
 fn output_error(e: serde_json::Error) -> CliError {
@@ -294,10 +284,10 @@ fn refuse_unreadable(session: &Session) -> CliError {
 fn set_settings(session: &Session, change: &SettingsChange, yes: bool) -> Result<Reply, CliError> {
     let state = session.state();
     if !yes && settings_unreadable(session) {
-        return Err(CliError::Refused(format!(
-            "the settings file {} cannot be read, so --set-settings would replace it with the \
-             default settings plus this change (MCP token and shared mailboxes included). Run \
-             the command again with --yes to replace it.",
+        return Err(CliError::NeedsYes(format!(
+            "the settings file {} cannot be read: --yes replaces it with the default settings \
+             plus this change (MCP token and shared mailboxes included). Run the command again \
+             with --yes to replace it.",
             session.data_dir().join(settings::SETTINGS_FILE).display()
         )));
     }
@@ -531,9 +521,9 @@ fn install_reply(session: &Session, embed: bool) -> Result<Reply, CliError> {
         if status.fallback_available {
             reply = reply.note(format!(
                 "the usual copy of the AI search model is no longer available. Run \
-                 \"mbox-viewer --install-model --allow-fallback\" to download the original model \
+                 \"{PROGRAM} --install-model --allow-fallback\" to download the original model \
                  instead ({}, converted on this computer).",
-                megabytes(status.download_bytes)
+                render::size(status.download_bytes)
             ));
         }
         return Ok(reply);
@@ -597,7 +587,23 @@ fn reinstall_and_wait(session: &Session, embed: bool) -> Result<Reply, CliError>
     install_reply(session, embed)
 }
 
-/// `--uninstall-model --yes`: no model is a success.
+/// `--uninstall-model --yes` with no model installed and no download left in `models/`: the
+/// status, read without the lock, and nothing changed (the settings keep their prompt). `None`
+/// when there is something to remove, a model recorded as installed included.
+fn nothing_to_uninstall(invocation: &Invocation) -> Result<Option<Reply>, CliError> {
+    let dirs = dirs(invocation)?;
+    let status = crate::state::semantic::model_status_readonly(&dirs.data);
+    let models = crate::model::manifest::models_dir(&dirs.data);
+    if status.state != ModelState::NotInstalled || std::fs::symlink_metadata(models).is_ok() {
+        return Ok(None);
+    }
+    Ok(Some(model_reply(&status)?.note(
+        "the AI search model is not installed; nothing was changed",
+    )))
+}
+
+/// `--uninstall-model --yes`: removes the model, a download left in `models/` and the AI search
+/// data of every mailbox.
 fn uninstall(session: &Session) -> Result<Reply, CliError> {
     let status = session.state().uninstall_model()?;
     model_reply(&status)
@@ -912,8 +918,16 @@ mod tests {
             ..SettingsChange::default()
         };
         let error = set_settings(&env.session, &change, false).expect_err("refused");
-        assert_eq!(error.exit_code(), 1);
-        assert!(error.text().contains("--yes"), "{}", error.text());
+        assert_eq!(error.exit_code(), crate::cli::EXIT_USAGE);
+        assert!(matches!(error, CliError::NeedsYes(_)), "{error:?}");
+        assert!(
+            error.text().contains(
+                "--yes replaces it with the default settings plus this change (MCP token and \
+                 shared mailboxes included)"
+            ),
+            "{}",
+            error.text()
+        );
         assert_eq!(std::fs::read(&path).expect("read"), b"{ truncated");
 
         let reply = set_settings(&env.session, &change, true).expect("replaced");

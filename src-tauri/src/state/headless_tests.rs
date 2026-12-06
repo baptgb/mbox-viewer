@@ -496,3 +496,179 @@ fn model_status_readonly_reads_the_disk_and_writes_nothing() {
         settings_before
     );
 }
+
+// ------------------------------------------------------ sticky cancellation
+
+/// After `cancel_all` (the first signal of a command line session), work registered later
+/// starts already cancelled: the rest of a multi-source `--index` does not run to completion.
+#[test]
+fn work_registered_after_cancel_all_starts_cancelled() {
+    let env = env();
+    let folder = env.work.join("letters");
+    std::fs::create_dir_all(&folder).expect("mkdir");
+    copy(&folder, &fixture("eml/simple.eml"));
+    let letters = open_idle(&env.state, &folder);
+    assert_eq!(letters.status, MailboxStatus::Ready);
+
+    env.state.cancel_all();
+
+    // A new indexing job.
+    let path = copy(&env.work, &fixture("gmail-takeout-sample.mbox"));
+    let opened = open_idle(&env.state, &path);
+    assert_eq!(opened.status, MailboxStatus::Error, "{opened:?}");
+    assert_eq!(opened.status_reason, Some(StatusReason::Cancelled));
+    assert_no_staging(&env, &opened.id);
+    // A synchronous source check.
+    copy(&folder, &fixture("eml/crlf-bom.eml"));
+    let err = env
+        .state
+        .check_source_now(&letters.id, noop())
+        .expect_err("cancelled");
+    assert!(matches!(err, AppError::Cancelled), "{err:?}");
+    // A background source check.
+    let token = env
+        .state
+        .begin_source_check(&letters.id, true)
+        .expect("token");
+    assert!(token.load(Ordering::SeqCst));
+    env.state.end_source_check(&letters.id, &token);
+    idle(&env.state);
+    assert_eq!(info(&env.state, &letters.id).message_count, 1);
+}
+
+#[test]
+fn the_model_install_is_refused_after_cancel_all() {
+    let env = model_env();
+    env.state.cancel_all();
+    let err = env.state.install_model(false).expect_err("refused");
+    assert!(matches!(err, AppError::Cancelled), "{err:?}");
+    idle(&env.state);
+    assert_eq!(env.state.model_status().state, ModelState::NotInstalled);
+    assert!(!crate::model::manifest::models_dir(&env.data).exists());
+}
+
+#[test]
+fn an_embedding_queued_after_cancel_all_ends_cancelled() {
+    let env = model_env();
+    env.state.set_auto_embedding(false);
+    install(&env);
+    let path = copy(&env.work, &fixture("gmail-takeout-sample.mbox"));
+    let ready = open_idle(&env.state, &path);
+    env.state.cancel_all();
+    env.state.queue_embedding(&ready.id).expect("queue");
+    idle(&env.state);
+    let semantic = info(&env.state, &ready.id).semantic.expect("semantic");
+    assert_eq!(semantic.state, SemanticState::Cancelled, "{semantic:?}");
+    assert!(!store_path(&env.state.index_dir(&ready.id)).exists());
+}
+
+// ------------------------------------------------------- embedding worker
+
+/// The worker reaches the job queued by an indexing while the indexing thread is still in
+/// `semantic_after_ready`: the job lock must already be free, or the job is dropped.
+#[test]
+fn the_embedding_queued_by_an_indexing_is_never_dropped() {
+    let env = model_env();
+    install(&env);
+    idle(&env.state);
+    env.state
+        .semantic
+        .hold_after_queueing
+        .store(true, Ordering::SeqCst);
+    let path = copy(&env.work, &fixture("gmail-takeout-sample.mbox"));
+    let opened = open_idle(&env.state, &path);
+    assert_eq!(opened.status, MailboxStatus::Ready);
+    let semantic = opened.semantic.expect("semantic");
+    assert_eq!(semantic.state, SemanticState::Ready, "{semantic:?}");
+    assert!(store_path(&env.state.index_dir(&opened.id)).is_file());
+}
+
+#[test]
+fn a_panic_in_an_embedding_job_fails_it_and_frees_the_waits() {
+    let env = model_env();
+    install(&env);
+    idle(&env.state);
+    env.state
+        .semantic
+        .panic_next_job
+        .store(true, Ordering::SeqCst);
+    let path = copy(&env.work, &fixture("gmail-takeout-sample.mbox"));
+    let opened = open_idle(&env.state, &path);
+    let semantic = opened.semantic.expect("semantic");
+    assert_eq!(semantic.state, SemanticState::Failed, "{semantic:?}");
+    assert_eq!(semantic.reason, Some(StatusReason::Internal));
+    // The worker still runs the next job.
+    env.state.queue_embedding(&opened.id).expect("queue");
+    idle(&env.state);
+    let semantic = info(&env.state, &opened.id).semantic.expect("semantic");
+    assert_eq!(semantic.state, SemanticState::Ready, "{semantic:?}");
+}
+
+/// `shutdown` and `shutdown_interrupted` return once no engine thread holds a clone of the
+/// state (the embedding worker included): the index handles go with the last one.
+#[test]
+fn shutdown_stops_the_embedding_worker_and_leaves_no_clone() {
+    let env = model_env();
+    install(&env);
+    let path = copy(&env.work, &fixture("gmail-takeout-sample.mbox"));
+    let opened = env.state.open_mailbox(&path, noop()).expect("open");
+    env.state.shutdown();
+    assert_eq!(env.state.live_handles(), 1);
+    let semantic = info(&env.state, &opened.id).semantic.expect("semantic");
+    assert_eq!(semantic.state, SemanticState::Ready, "{semantic:?}");
+
+    // A later job starts a new worker; an interrupted shutdown stops it too.
+    std::fs::remove_file(store_path(&env.state.index_dir(&opened.id))).expect("rm");
+    env.state.queue_embedding(&opened.id).expect("queue");
+    idle(&env.state);
+    assert_eq!(
+        info(&env.state, &opened.id).semantic.map(|s| s.state),
+        Some(SemanticState::Ready)
+    );
+    env.state.shutdown_interrupted();
+    assert_eq!(env.state.live_handles(), 1);
+}
+
+// ------------------------------------------------------------- removal
+
+/// A command line write whose check passed (the mailbox was still registered) holds the
+/// annotations lock while the mailbox is removed: the removal waits for it and sets the file
+/// aside, so no annotations of a removed mailbox are left in place.
+#[test]
+fn a_removal_waits_for_an_annotations_write_in_progress() {
+    let (tx, rx) = mpsc::channel::<&'static str>();
+    let hook_tx = tx.clone();
+    let mut env = env();
+    env.state = env
+        .state
+        .clone()
+        .with_annotations_lock_hook(Arc::new(move |_| {
+            let _ = hook_tx.send("locking");
+        }));
+    let path = copy(&env.work, &fixture("gmail-takeout-sample.mbox"));
+    let ready = open_idle(&env.state, &path);
+    let target = env.state.annotations_path(&ready.id);
+    assert!(!target.exists());
+
+    // The writer: lock taken, check passed.
+    let lock = crate::annotations::lock_file(&target).expect("lock");
+    let state = env.state.clone();
+    let id = ready.id.clone();
+    let remover = std::thread::spawn(move || {
+        state.remove(&id).expect("remove");
+        let _ = tx.send("removed");
+    });
+    // The removal either waits for the lock, or (the defect) is already over.
+    let first = rx.recv_timeout(PATIENCE).expect("removal progressed");
+    std::fs::write(&target, b"{\"tags\":[]}").expect("write");
+    drop(lock);
+    remover.join().expect("join");
+
+    assert!(!target.exists(), "left in place (first step: {first})");
+    let removed = std::fs::read_dir(env.state.removed_annotations_dir())
+        .expect("removed dir")
+        .filter_map(|e| e.ok())
+        .filter(|e| e.file_name().to_string_lossy().starts_with(&ready.id))
+        .count();
+    assert_eq!(removed, 1);
+}

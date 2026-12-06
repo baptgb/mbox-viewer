@@ -10,16 +10,20 @@
 //!   [`export_mailbox`], and deletes the work folder, also after a failure or a signal.
 //!
 //! Every export is checked against the user's registry too, so `--out` can never replace the
-//! mail of a registered mailbox.
+//! mail of a registered mailbox. Every refusal that can be known before writing (the caps, an
+//! existing or shared destination) is checked for all mailboxes first, so it writes nothing; a
+//! failure found only while writing leaves the other files written and is reported with them
+//! (exit 6).
 
 use std::path::{Path, PathBuf};
 
 use serde_json::{Value, json};
+use unicode_normalization::UnicodeNormalization as _;
 
 use super::args::ExtractCmd;
 use super::{
     CliError, ExportRequest, Invocation, Reply, Session, Signal, Waited, clean, export_mailbox,
-    load, render, resolve_mailbox,
+    load, refuse_mailbox_source, render, resolve_mailbox,
 };
 use crate::error::AppError;
 use crate::mcp::catalog::{ReadyMailbox, Registry, name_of, status_of};
@@ -265,17 +269,20 @@ fn designated<'r>(
     (!found.is_empty()).then_some(found)
 }
 
-/// What [`export_all`] wrote: the `export_messages` results, their `--export` lines and the
-/// notes (query warnings, mailboxes without a match).
+/// What [`export_all`] did: the `export_messages` results of the files written, their
+/// `--export` lines, the notes (query warnings, mailboxes without a match) and the mailboxes
+/// whose export failed while writing, with their error.
 struct Exported {
     values: Vec<Value>,
     lines: String,
     notes: Vec<String>,
+    errors: Vec<(String, CliError)>,
 }
 
 /// Exports the messages matching `--query` from every mailbox: one file each. Nothing is
-/// written when `--file-name` names one file for several mailboxes or when a mailbox holds more
-/// messages than one export can. A mailbox without a match is left out.
+/// written when [`plan_exports`] refuses the extraction. A mailbox without a match is left out.
+/// A failure found only while writing does not stop the other mailboxes: it is kept in
+/// [`Exported::errors`] for [`reply`].
 fn export_all(
     ctx: &Ctx,
     protect: &[&Registry],
@@ -300,23 +307,17 @@ fn export_all(
         values: Vec::new(),
         lines: String::new(),
         notes: Vec::new(),
+        errors: Vec::new(),
     };
-    let mut chosen = Vec::new();
-    for mailbox in mailboxes {
-        match export_tool::plan(mailbox, &selection) {
-            Err(ExportProblem::NoMatch) => {
-                if mailboxes.len() > 1 {
-                    exported.notes.push(format!(
-                        "no message of \"{}\" matches the query, so it was not exported",
-                        clean(&mailbox.name)
-                    ));
-                }
-            }
-            Err(ExportProblem::TooMany(count)) => return Err(too_many(mailbox, count)),
-            // Any other problem is reported by the export itself.
-            _ => chosen.push(mailbox),
-        }
-    }
+    let chosen = plan_exports(
+        ctx,
+        protect,
+        mailboxes,
+        command,
+        &selection,
+        crate::export::MAX_EXPORT_BYTES,
+        &mut exported.notes,
+    )?;
     let request = ExportRequest {
         selection,
         format: command.format,
@@ -328,40 +329,166 @@ fn export_all(
         if let Some(signal) = interrupted_by() {
             return Err(interrupted(signal, &exported.values));
         }
-        let value = export_mailbox(ctx, protect, mailbox, &request)?;
-        let rendered = render::export(&value);
-        exported.lines.push_str(&rendered.stdout);
-        exported.notes.extend(rendered.stderr);
-        exported.values.push(value);
+        match export_mailbox(ctx, protect, mailbox, &request) {
+            Ok(value) => {
+                let rendered = render::export(&value);
+                exported.lines.push_str(&rendered.stdout);
+                exported.notes.extend(rendered.stderr);
+                exported.values.push(value);
+            }
+            Err(error) => exported.errors.push((clean(&mailbox.name), error)),
+        }
     }
     Ok(exported)
 }
 
-/// The reply of `--extract` (spec section 7.1): exit 6 when a source failed, the result still
-/// printed. Nothing exported and nothing failed: no message matches the query (exit 1).
+/// The mailboxes to export, once every refusal that can be known before writing is checked,
+/// so that a refusal writes nothing: a mailbox with more than 10,000 matching messages or more
+/// than `max_bytes` of them, and a destination that is a folder, replaces the mail of a
+/// registered mailbox, is also the destination of another mailbox, or exists without
+/// `--overwrite`. A mailbox without a match is left out, with a note in `notes` when there are
+/// several.
+fn plan_exports<'m>(
+    ctx: &Ctx,
+    protect: &[&Registry],
+    mailboxes: &'m [ReadyMailbox],
+    command: &ExtractCmd,
+    selection: &Selection,
+    max_bytes: u64,
+    notes: &mut Vec<String>,
+) -> Result<Vec<&'m ReadyMailbox>, CliError> {
+    let mut chosen = Vec::new();
+    for mailbox in mailboxes {
+        match export_tool::plan(mailbox, selection) {
+            Err(ExportProblem::NoMatch) => {
+                if mailboxes.len() > 1 {
+                    notes.push(format!(
+                        "no message of \"{}\" matches the query, so it was not exported",
+                        clean(&mailbox.name)
+                    ));
+                }
+            }
+            Err(ExportProblem::TooMany(count)) => return Err(too_many(mailbox, count)),
+            Ok(plan) => {
+                if selection_bytes(mailbox, &plan.ids).is_some_and(|bytes| bytes > max_bytes) {
+                    return Err(too_large(mailbox));
+                }
+                chosen.push(mailbox);
+            }
+            // Any other problem is reported by the export itself.
+            Err(_) => chosen.push(mailbox),
+        }
+    }
+    let dir = check_out(ctx, &command.out)?;
+    let other = if chosen.len() == 1 {
+        "another --file-name or --out folder"
+    } else {
+        "another --out folder"
+    };
+    let mut taken: Vec<(String, &ReadyMailbox)> = Vec::new();
+    for &mailbox in &chosen {
+        let name =
+            export_tool::export_name(command.file_name.as_deref(), command.format, &mailbox.name)
+                .map_err(|sentence| CliError::Usage(format!("--file-name: {sentence}")))?;
+        let dest = dir.join(&name);
+        let shown = clean(&dest.to_string_lossy());
+        if dest.is_dir() {
+            return Err(CliError::Output(format!(
+                "{shown} is a folder, so nothing was exported: choose {other}"
+            )));
+        }
+        for registry in protect {
+            refuse_mailbox_source(ctx, registry, &dest, "the command line", "--out")?;
+        }
+        // Case-insensitive file systems (macOS, Windows) give both names one file.
+        let key = name.nfc().collect::<String>().to_lowercase();
+        if let Some((_, first)) = taken.iter().find(|(k, _)| *k == key) {
+            return Err(CliError::Output(format!(
+                "\"{}\" and \"{}\" would both be exported to {shown}, so nothing was exported: \
+                 extract them in separate runs, each with another --out folder",
+                clean(&first.name),
+                clean(&mailbox.name)
+            )));
+        }
+        if !command.overwrite && dest.symlink_metadata().is_ok() {
+            return Err(CliError::Output(format!(
+                "{shown} already exists, so nothing was exported: pass --overwrite to replace \
+                 it, or choose {other}"
+            )));
+        }
+        taken.push((key, mailbox));
+    }
+    Ok(chosen)
+}
+
+/// Bytes of the messages `ids` as the export counts them (their raw length); `None` when a
+/// location cannot be read (the export then reports the problem).
+fn selection_bytes(mailbox: &ReadyMailbox, ids: &[u64]) -> Option<u64> {
+    ids.iter().try_fold(0u64, |sum, &id| {
+        mailbox
+            .location(id)
+            .ok()
+            .map(|(_, length)| sum.saturating_add(length))
+    })
+}
+
+/// The reply of `--extract` (spec section 7.1): exit 6 when a source failed or an export failed
+/// while writing, the result still printed with the files written; stderr names each failure
+/// and, after an export failure, the files already written. When nothing was written, the first
+/// export failure is the error (its own exit code, stdout empty). Nothing exported and nothing
+/// failed: no message matches the query (exit 1).
 fn reply(
     indexed: bool,
     sources: Vec<Value>,
     exported: Exported,
     failures: Vec<String>,
 ) -> Result<Reply, CliError> {
-    if exported.values.is_empty() && failures.is_empty() {
-        return Err(CliError::Refused(
-            "no message matches the query, so nothing was exported".to_string(),
-        ));
+    let Exported {
+        values,
+        lines,
+        notes,
+        mut errors,
+    } = exported;
+    if values.is_empty() {
+        if !errors.is_empty() {
+            return Err(errors.swap_remove(0).1);
+        }
+        if failures.is_empty() {
+            return Err(CliError::Refused(
+                "no message matches the query, so nothing was exported".to_string(),
+            ));
+        }
     }
-    let failed = !failures.is_empty();
-    let json = json!({ "indexed": indexed, "sources": sources, "exports": exported.values });
-    let mut reply = Reply::text(json, exported.lines);
-    for note in exported.notes.into_iter().chain(failures) {
+    let failed = !failures.is_empty() || !errors.is_empty();
+    let written =
+        (!errors.is_empty()).then(|| format!("already written: {}.", paths(&values).join(", ")));
+    let json = json!({ "indexed": indexed, "sources": sources, "exports": values });
+    let mut reply = Reply::text(json, lines);
+    let export_failures = errors
+        .into_iter()
+        .map(|(name, error)| format!("\"{name}\" was not exported: {}", error.text()));
+    for note in notes
+        .into_iter()
+        .chain(failures)
+        .chain(export_failures)
+        .chain(written)
+    {
         reply = reply.note(note);
     }
     Ok(if failed { reply.failed() } else { reply })
 }
 
-/// `--out`: an existing folder outside the user's data and logs folders (the export itself
-/// checks it against the private work folder).
-fn check_out(ctx: &Ctx, out: &Path) -> Result<(), CliError> {
+/// Paths of the export files written, from their `export_messages` results.
+fn paths(written: &[Value]) -> Vec<String> {
+    written
+        .iter()
+        .filter_map(|v| v["path"].as_str().map(clean))
+        .collect()
+}
+
+/// `--out`: an existing folder outside the data and logs folders of `ctx` (checked against the
+/// user's folders first, then against the private work folder); its canonical path.
+fn check_out(ctx: &Ctx, out: &Path) -> Result<PathBuf, CliError> {
     let shown = clean(&out.to_string_lossy());
     let dir = std::fs::canonicalize(out)
         .ok()
@@ -374,7 +501,7 @@ fn check_out(ctx: &Ctx, out: &Path) -> Result<(), CliError> {
             "--out cannot be inside the data folder of Mbox Viewer (got {shown})"
         )));
     }
-    Ok(())
+    Ok(dir)
 }
 
 /// `--work-dir` never lies inside the user's data or logs folders: the extraction writes
@@ -437,6 +564,19 @@ fn index_failure(meta: &MailboxMeta, status: &str, info: Option<&MailboxInfo>) -
     note
 }
 
+/// `export_too_large` (exit 1, like `export_too_many`): the query must be narrowed.
+fn too_large(mailbox: &ReadyMailbox) -> CliError {
+    let code = ErrorCode::ExportTooLarge;
+    let gib = crate::export::MAX_EXPORT_BYTES / (1024 * 1024 * 1024);
+    CliError::Refused(format!(
+        "{}: {} in \"{}\". Narrow the query, for example with after: and before:, so that each \
+         mailbox holds at most {gib} GiB of matching messages; nothing was exported.",
+        code.as_str(),
+        code.render(&crate::messages::Params::new()),
+        clean(&mailbox.name)
+    ))
+}
+
 /// `export_too_many` (exit 1): the query must be narrowed.
 fn too_many(mailbox: &ReadyMailbox, count: Option<u64>) -> CliError {
     let code = ErrorCode::ExportTooMany;
@@ -454,10 +594,7 @@ fn too_many(mailbox: &ReadyMailbox, count: Option<u64>) -> CliError {
 
 /// A signal stopped the extraction: the work folder is deleted by `finish`.
 fn interrupted(signal: Signal, written: &[Value]) -> CliError {
-    let paths: Vec<String> = written
-        .iter()
-        .filter_map(|v| v["path"].as_str().map(clean))
-        .collect();
+    let paths = paths(written);
     let detail = if paths.is_empty() {
         "the extraction was cancelled and its work folder deleted; nothing was exported."
             .to_string()
@@ -468,4 +605,118 @@ fn interrupted(signal: Signal, written: &[Value]) -> CliError {
         )
     };
     CliError::Interrupted { signal, detail }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::{Arc, Condvar, Mutex};
+    use std::time::Duration;
+
+    use super::*;
+    use crate::export::ExportFormat;
+    use crate::index::indexer::IndexingProgress;
+    use crate::mcp::paths::Dirs;
+    use crate::state::{AppState, Emitter, MailboxStatus};
+
+    #[derive(Default)]
+    struct Done {
+        infos: Mutex<Vec<MailboxInfo>>,
+        changed: Condvar,
+    }
+
+    impl Emitter for Done {
+        fn emit_progress(&self, _progress: &IndexingProgress) {}
+        fn emit_mailbox(&self, mailbox: &MailboxInfo) {
+            self.infos.lock().expect("lock").push(mailbox.clone());
+            self.changed.notify_all();
+        }
+    }
+
+    /// The fixture indexed in a data folder of `tmp`: the context, its registry and the id.
+    fn indexed(tmp: &Path) -> (Ctx, Registry, String) {
+        let data = tmp.join("data");
+        let source = tmp.join("sample.mbox");
+        std::fs::copy(
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/gmail-takeout-sample.mbox"),
+            &source,
+        )
+        .expect("copy fixture");
+        let state = AppState::new(data.clone());
+        let done = Arc::new(Done::default());
+        let info = state.open_mailbox(&source, done.clone()).expect("open");
+        if info.status != MailboxStatus::Ready {
+            let guard = done.infos.lock().expect("lock");
+            let (_guard, timeout) = done
+                .changed
+                .wait_timeout_while(guard, Duration::from_secs(60), |infos| {
+                    !infos
+                        .iter()
+                        .any(|m| m.id == info.id && m.status != MailboxStatus::Indexing)
+                })
+                .expect("wait");
+            assert!(!timeout.timed_out(), "indexing not finished");
+        }
+        drop(state);
+        let ctx = Ctx {
+            dirs: Dirs::resolve(Some(&data)).expect("dirs"),
+            token: String::new(),
+            written: Default::default(),
+        };
+        (ctx, Registry::load(&data), info.id)
+    }
+
+    fn command(out: &Path) -> ExtractCmd {
+        ExtractCmd {
+            paths: Vec::new(),
+            entry: None,
+            query: String::new(),
+            out: out.to_path_buf(),
+            format: ExportFormat::Mbox,
+            file_name: None,
+            overwrite: false,
+            work_dir: None,
+        }
+    }
+
+    #[test]
+    fn the_byte_cap_is_checked_before_anything_is_written() {
+        let tmp = tempfile::tempdir().expect("tmp");
+        let (ctx, registry, id) = indexed(tmp.path());
+        let mailbox =
+            ReadyMailbox::open(&ctx.dirs.data, registry.get(&id).expect("meta")).expect("ready");
+        let out = tmp.path().join("out");
+        std::fs::create_dir(&out).expect("out");
+        let command = command(&out);
+        let selection = Selection::Query(String::new());
+        let mailboxes = [mailbox];
+        let mut notes = Vec::new();
+
+        let refused = plan_exports(
+            &ctx,
+            &[&registry],
+            &mailboxes,
+            &command,
+            &selection,
+            100,
+            &mut notes,
+        );
+        let Err(CliError::Refused(text)) = refused else {
+            panic!("refused: {:?}", refused.map(|m| m.len()));
+        };
+        assert!(text.starts_with("export_too_large: "), "{text}");
+        assert!(text.contains("nothing was exported"), "{text}");
+
+        let chosen = plan_exports(
+            &ctx,
+            &[&registry],
+            &mailboxes,
+            &command,
+            &selection,
+            crate::export::MAX_EXPORT_BYTES,
+            &mut notes,
+        )
+        .expect("planned");
+        assert_eq!(chosen.len(), 1);
+        assert!(std::fs::read_dir(&out).expect("out").next().is_none());
+    }
 }

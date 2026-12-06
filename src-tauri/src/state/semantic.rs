@@ -63,6 +63,10 @@ struct Jobs {
     /// Mailbox of the running job and its cancellation token.
     running: Option<(String, Arc<AtomicBool>)>,
     worker: bool,
+    /// Thread of the worker, joined by [`AppState::stop_embedding_worker`].
+    handle: Option<std::thread::JoinHandle<()>>,
+    /// The worker returns once the queue is empty (see [`AppState::stop_embedding_worker`]).
+    stop: bool,
     /// Held while the queue is not empty or a job runs (see `state::Activity`).
     activity: Option<ActivityGuard>,
 }
@@ -88,6 +92,13 @@ pub(crate) struct SemanticRuntime {
     jobs_changed: Condvar,
     emitter: OnceLock<Arc<dyn SemanticEmitter>>,
     pool: OnceLock<Option<rayon::ThreadPool>>,
+    /// The next embedding job panics (tests).
+    #[cfg(test)]
+    pub(super) panic_next_job: AtomicBool,
+    /// `semantic_after_ready` waits until the job it queued is over (tests: the worker then
+    /// runs while the indexing thread is still inside it).
+    #[cfg(test)]
+    pub(super) hold_after_queueing: AtomicBool,
 }
 
 impl SemanticRuntime {
@@ -105,6 +116,10 @@ impl SemanticRuntime {
             jobs_changed: Condvar::new(),
             emitter: OnceLock::new(),
             pool: OnceLock::new(),
+            #[cfg(test)]
+            panic_next_job: AtomicBool::new(false),
+            #[cfg(test)]
+            hold_after_queueing: AtomicBool::new(false),
         }
     }
 
@@ -246,13 +261,18 @@ impl AppState {
     /// Starts the download and installation of the model in the background; returns at once.
     /// `fallback`: the official f32 table instead of the int8 copy (only after the user
     /// confirmed its size). `model_install_running` while an install runs.
+    /// Refused with `AppError::Cancelled` after [`AppState::cancel_all`].
     pub fn install_model(&self, fallback: bool) -> Result<ModelStatus> {
-        let cancel = Arc::new(AtomicBool::new(false));
-        let owner = {
+        let (cancel, owner) = {
             let mut slot = self.semantic.lock_install();
             if slot.running.is_some() {
                 return Err(AppError::coded(ErrorCode::ModelInstallRunning, []));
             }
+            // Checked under the slot lock, which `cancel_all` takes after setting its flag.
+            if self.is_cancelled() {
+                return Err(AppError::Cancelled);
+            }
+            let cancel = Arc::new(AtomicBool::new(false));
             if fallback && !slot.fallback_available {
                 return Err(AppError::Other(
                     "the original model is downloaded only after the usual copy is gone".into(),
@@ -268,7 +288,7 @@ impl AppState {
                 fallback_available: keep_fallback,
                 ..InstallSlot::default()
             };
-            owner
+            (cancel, owner)
         };
         self.update_model_settings(|m| m.status = ModelInstallStatus::Installing);
         let state = self.clone();
@@ -278,6 +298,8 @@ impl AppState {
             .name("model-install".into())
             .spawn(move || {
                 let _activity = activity;
+                // Dropped before the guard: once idle, no clone of the state is left here.
+                let state = state;
                 state.run_install(owner, fallback, &cancel);
             });
         if let Err(e) = spawned {
@@ -553,6 +575,19 @@ impl AppState {
         if let Some((total, index)) = found {
             self.schedule_embedding_with(mailbox_id, total, Some(&index));
         }
+        #[cfg(test)]
+        if self.semantic.hold_after_queueing.load(Ordering::SeqCst) {
+            let mut jobs = self.semantic.lock_jobs();
+            while jobs.queue.iter().any(|id| id == mailbox_id)
+                || jobs.running.as_ref().is_some_and(|(id, _)| id == mailbox_id)
+            {
+                jobs = self
+                    .semantic
+                    .jobs_changed
+                    .wait(jobs)
+                    .unwrap_or_else(PoisonError::into_inner);
+            }
+        }
     }
 
     /// Marks the mailbox ready when its store covers the index (header only), queues it
@@ -630,7 +665,10 @@ impl AppState {
                 .name("embedding".into())
                 .spawn(move || state.embedding_worker())
             {
-                Ok(_) => jobs.worker = true,
+                Ok(handle) => {
+                    jobs.worker = true;
+                    jobs.handle = Some(handle);
+                }
                 Err(e) => {
                     log::error!("cannot start the embedding worker: {e}");
                     // Nothing runs the queue until the next attempt: not an activity.
@@ -641,26 +679,47 @@ impl AppState {
         self.semantic.jobs_changed.notify_all();
     }
 
-    /// Worker thread: runs the queued jobs one at a time, waiting on the queue (no polling).
+    /// Worker thread: runs the queued jobs one at a time, waiting on the queue (no polling),
+    /// until [`AppState::stop_embedding_worker`] finds it with an empty queue. A job that
+    /// panics (a bug) ends `failed` and the worker goes on: `running` and the activity guard
+    /// are always released.
     fn embedding_worker(&self) {
         loop {
             let (id, cancel) = {
                 let mut jobs = self.semantic.lock_jobs();
-                while jobs.queue.is_empty() {
+                let id = loop {
+                    if let Some(id) = jobs.queue.pop_front() {
+                        break id;
+                    }
+                    if jobs.stop {
+                        jobs.worker = false;
+                        return;
+                    }
                     jobs = self
                         .semantic
                         .jobs_changed
                         .wait(jobs)
                         .unwrap_or_else(PoisonError::into_inner);
-                }
-                let Some(id) = jobs.queue.pop_front() else {
-                    continue;
                 };
-                let cancel = Arc::new(AtomicBool::new(false));
+                // Under the jobs lock, which `cancel_all` takes after setting its flag.
+                let cancel = self.cancel_token();
                 jobs.running = Some((id.clone(), Arc::clone(&cancel)));
                 (id, cancel)
             };
-            self.run_embedding(&id, &cancel);
+            let run = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                self.run_embedding(&id, &cancel);
+            }));
+            if let Err(panic) = run {
+                log::error!(
+                    "panic while preparing {id} for AI search: {}",
+                    super::panic_message(panic.as_ref())
+                );
+                let (done, total) = self
+                    .with_entry(&id, |e| e.info.semantic.as_ref().map(|s| (s.done, s.total)))
+                    .flatten()
+                    .unwrap_or_default();
+                self.end_failed(&id, done, total, 0, StatusReason::Internal);
+            }
             let mut jobs = self.semantic.lock_jobs();
             jobs.running = None;
             jobs.settle();
@@ -668,8 +727,35 @@ impl AppState {
         }
     }
 
+    /// Stops the embedding worker and joins its thread, so that it no longer holds a clone of
+    /// the state (and through it every index handle). Call it once idle: the worker ends the
+    /// jobs still queued first. A later job starts a new worker.
+    pub(super) fn stop_embedding_worker(&self) {
+        let handle = {
+            let mut jobs = self.semantic.lock_jobs();
+            jobs.stop = true;
+            self.semantic.jobs_changed.notify_all();
+            jobs.handle.take()
+        };
+        if let Some(handle) = handle
+            && handle.thread().id() != std::thread::current().id()
+            && handle.join().is_err()
+        {
+            log::error!("the embedding worker ended with a panic");
+        }
+        let mut jobs = self.semantic.lock_jobs();
+        jobs.stop = false;
+        if jobs.handle.is_none() {
+            jobs.worker = false;
+        }
+    }
+
     /// One embedding job.
     fn run_embedding(&self, mailbox_id: &str, cancel: &AtomicBool) {
+        #[cfg(test)]
+        if self.semantic.panic_next_job.swap(false, Ordering::SeqCst) {
+            panic!("injected panic in the embedding job of {mailbox_id}");
+        }
         if !self.semantic.host.is_installed() {
             return;
         }
@@ -894,12 +980,8 @@ impl AppState {
     /// Cancels every embedding job and waits for the running one to stop (it stops at the end
     /// of its batch).
     pub(super) fn cancel_all_embedding(&self) {
+        self.stop_embedding_jobs();
         let mut jobs = self.semantic.lock_jobs();
-        jobs.queue.clear();
-        if let Some((_, cancel)) = &jobs.running {
-            cancel.store(true, Ordering::SeqCst);
-        }
-        self.indexing_queue.wake();
         while jobs.running.is_some() {
             jobs = self
                 .semantic
@@ -908,6 +990,19 @@ impl AppState {
                 .unwrap_or_else(PoisonError::into_inner);
         }
         jobs.settle();
+    }
+
+    /// Empties the embedding queue and signals the running job, without waiting for it (it
+    /// stops at the end of its batch; the activity guard goes with it).
+    pub(super) fn stop_embedding_jobs(&self) {
+        let mut jobs = self.semantic.lock_jobs();
+        jobs.queue.clear();
+        if let Some((_, cancel)) = &jobs.running {
+            cancel.store(true, Ordering::SeqCst);
+        }
+        jobs.settle();
+        drop(jobs);
+        self.indexing_queue.wake();
     }
 
     /// Search in a mode (`search` command): `keyword` is [`AppState::search`]; `semantic` and
