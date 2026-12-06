@@ -45,8 +45,17 @@
     }
   },
   {
-    "key": "settings",
+    "key": "command-line",
     "order": 6,
+    "title": { "en": "Command line", "fr": "Ligne de commande" },
+    "description": {
+      "en": "These pages explain how to search, read, index and annotate your mailboxes from a terminal or a script. They also cover private extraction from an archive, the settings, the AI model and the reference of every command.",
+      "fr": "Ces pages expliquent comment chercher, lire, indexer et annoter vos boîtes mail depuis un terminal ou un script. Elles traitent aussi de l'extraction privée depuis une archive, des réglages, du modèle d'IA et de la référence de chaque commande."
+    }
+  },
+  {
+    "key": "settings",
+    "order": 7,
     "title": { "en": "Settings", "fr": "Paramètres" },
     "description": {
       "en": "These pages list every setting and explain how to change the language.",
@@ -55,7 +64,7 @@
   },
   {
     "key": "troubleshooting",
-    "order": 7,
+    "order": 8,
     "title": { "en": "Troubleshooting", "fr": "Dépannage" },
     "description": {
       "en": "These pages help when the app does not start, indexing fails or an agent cannot connect.",
@@ -64,7 +73,7 @@
   },
   {
     "key": "about",
-    "order": 8,
+    "order": 9,
     "title": { "en": "About", "fr": "À propos" },
     "description": {
       "en": "These pages describe privacy, known limits, the changelog and the command line. They also explain how to build the app from source.",

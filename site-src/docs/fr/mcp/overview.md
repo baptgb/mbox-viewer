@@ -3,11 +3,12 @@ title: À quoi sert le serveur MCP
 description: Le serveur MCP local de Mbox Viewer permet à Claude Desktop, Claude Code, Cursor ou un autre agent IA de chercher dans les boîtes mail que vous choisissez.
 section: mcp
 order: 1
-updated: 2026-12-02
+updated: 2026-12-06
 related:
   - mcp/claude-desktop
   - mcp/permissions
   - mcp/tools
+  - command-line/settings-and-ai-model
 screenshots:
   - file: settings-mcp-fr.png
     alt: Fenêtre Paramètres de Mbox Viewer ouverte sur la section Serveur MCP (agents IA), avec le serveur activé et la boîte mail All mail cochée
@@ -57,6 +58,11 @@ faq:
       de l'application, et ce journal ne contient jamais le contenu des messages. Le bouton
       **Afficher le journal d'audit** des Paramètres montre le fichier dans le Finder ou
       l'Explorateur.
+  - q: Puis-je configurer le serveur MCP depuis un terminal ?
+    a: >-
+      Oui. Fermez l'application, puis lancez `mbox-viewer --set-settings --mcp on` et `mbox-viewer
+      --share "All mail"`. La commande `mbox-viewer --mcp-config` affiche la configuration de chaque
+      client avec le jeton, alors gardez sa sortie pour vous.
 ---
 
 Le serveur MCP de Mbox Viewer permet à un agent IA installé sur votre ordinateur de chercher et de

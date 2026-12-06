@@ -3,13 +3,14 @@ title: The app does not open
 description: Mbox Viewer is unsigned, so macOS and Windows block its first launch, and the Linux AppImage needs FUSE. This page gives the fix for each symptom.
 section: troubleshooting
 order: 1
-updated: 2026-12-02
+updated: 2026-12-06
 related:
   - getting-started/install-macos
   - getting-started/install-windows
   - getting-started/install-linux
   - getting-started/open-your-first-mbox
   - troubleshooting/report-a-problem
+  - command-line/overview
 faq:
   - q: Why does macOS say that Mbox Viewer is damaged?
     a: >-
@@ -65,6 +66,12 @@ faq:
       Open an issue on GitHub with your app version, your system version, the steps you took and
       the last lines of the log file. [Report a problem](/docs/troubleshooting/report-a-problem)
       gives the full list of details to include.
+  - q: Why does Mbox Viewer say that a command is using its data folder?
+    a: >-
+      A command of the command line, such as `mbox-viewer --index` or `mbox-viewer --update`, holds
+      the data folder, and the app cannot use it at the same time. The message names the command,
+      its process number and its start time. Wait for the command to finish or stop it with Ctrl-C,
+      then open Mbox Viewer again.
 ---
 
 When Mbox Viewer does not start, the cause is almost always the operating system. The app is not
@@ -166,10 +173,13 @@ Check the windows behind the active one. You can also click the app icon in the 
 the taskbar on Windows or in the dock or panel of your Linux desktop.
 
 A second safeguard protects the data folder. The app takes a lock on the `.lock` file of its data
-folder at startup. If another Mbox Viewer process still holds that lock, the app stops before it
-reads anything, and the log contains "is already used by another instance of Mbox Viewer". Quit
-every Mbox Viewer process in Activity Monitor, Task Manager or the system monitor of Linux, then
-start the app again.
+folder at startup and writes the note `.lock-owner.json` that names it. If another process holds
+that lock, the app opens no window and shows a message instead. When that process is a
+[command line](/docs/command-line/overview) command that changes the mailbox list, such as
+`mbox-viewer --index`, the message names the command, its process number and its start time. Wait
+for the command to finish or stop it, then open Mbox Viewer again. When the message says that
+another Mbox Viewer process uses the folder, quit every Mbox Viewer process in Activity Monitor,
+Task Manager or the system monitor of Linux, then start the app again.
 
 ## Which files does the app open?
 

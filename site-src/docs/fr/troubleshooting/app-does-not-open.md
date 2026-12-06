@@ -3,13 +3,14 @@ title: L'application ne s'ouvre pas
 description: Mbox Viewer n'est pas signé, macOS et Windows bloquent son premier lancement, et l'AppImage Linux demande FUSE. Voici la correction de chaque symptôme.
 section: troubleshooting
 order: 1
-updated: 2026-12-02
+updated: 2026-12-06
 related:
   - getting-started/install-macos
   - getting-started/install-windows
   - getting-started/install-linux
   - getting-started/open-your-first-mbox
   - troubleshooting/report-a-problem
+  - command-line/overview
 faq:
   - q: Pourquoi macOS dit-il que Mbox Viewer est endommagé ?
     a: >-
@@ -68,6 +69,12 @@ faq:
       étapes suivies et les dernières lignes du journal. La page
       [Signaler un problème](/docs/troubleshooting/report-a-problem) détaille ce qu'il faut
       joindre.
+  - q: Pourquoi Mbox Viewer dit-il qu'une commande utilise son dossier de données ?
+    a: >-
+      Une commande de la ligne de commande, comme `mbox-viewer --index` ou `mbox-viewer --update`,
+      occupe le dossier de données, et l'application ne peut pas l'utiliser en même temps. Le
+      message indique la commande, son numéro de processus et son heure de départ. Attendez la fin
+      de la commande ou arrêtez-la avec Ctrl-C, puis rouvrez Mbox Viewer.
 ---
 
 Quand Mbox Viewer refuse de démarrer, le système d'exploitation en est presque toujours la cause.
@@ -175,11 +182,14 @@ cliquez sur l'icône de l'application dans le Dock sur macOS, dans la barre des 
 Windows ou dans le dock ou le panneau de votre bureau Linux.
 
 Une seconde protection garde le dossier de données. Au démarrage, l'application pose un verrou
-sur le fichier `.lock` de ce dossier. Si un autre processus Mbox Viewer tient encore ce verrou,
-l'application s'arrête avant de lire quoi que ce soit. Le journal contient alors la phrase
-« is already used by another instance of Mbox Viewer ». Quittez tous les processus Mbox Viewer
-dans le Moniteur d'activité, le Gestionnaire des tâches ou le moniteur système de Linux, puis
-relancez l'application.
+sur le fichier `.lock` de ce dossier et écrit la note `.lock-owner.json` qui la désigne. Si un
+autre processus tient ce verrou, l'application n'ouvre aucune fenêtre et affiche un message à la
+place. Quand ce processus est une commande de la [ligne de commande](/docs/command-line/overview)
+qui modifie la liste des boîtes mail, comme `mbox-viewer --index`, le message indique la commande,
+son numéro de processus et son heure de départ. Attendez la fin de la commande ou arrêtez-la, puis
+rouvrez Mbox Viewer. Quand le message dit qu'un autre processus Mbox Viewer utilise le dossier,
+quittez tous les processus Mbox Viewer dans le Moniteur d'activité, le Gestionnaire des tâches ou
+le moniteur système de Linux, puis relancez l'application.
 
 ## Quels fichiers l'application ouvre-t-elle ?
 
