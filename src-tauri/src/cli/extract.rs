@@ -398,7 +398,7 @@ fn plan_exports<'m>(
             )));
         }
         for registry in protect {
-            refuse_mailbox_source(ctx, registry, &dest)?;
+            refuse_mailbox_source(ctx, registry, &dest, "the command line", "--out")?;
         }
         // Case-insensitive file systems (macOS, Windows) give both names one file.
         let key = name.nfc().collect::<String>().to_lowercase();

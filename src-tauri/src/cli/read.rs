@@ -14,8 +14,10 @@ use std::path::{Path, PathBuf};
 use serde_json::{Value, json};
 
 use super::args::{OutTarget, ReadCmd};
-use super::render::{cell, table};
-use super::{CliError, Invocation, Reply, clean, from_tool, load, open};
+use super::render::{self, cell, table};
+use super::{
+    CliError, Invocation, Reply, clean, from_tool, load, open, out_folder, outside_app_folders,
+};
 use crate::error::AppError;
 use crate::index::{SearchOptions, SortOrder};
 use crate::mcp::catalog::{ReadyMailbox, Registry};
@@ -93,7 +95,8 @@ fn count(invocation: &Invocation, arg: &str, query: &str) -> Result<Reply, CliEr
 // ------------------------------------------------------------------ --raw
 
 /// `--raw`: the exact bytes of a message (envelope line included). To standard output (shown
-/// safely on a terminal), into `--out FILE`, or as JSON `{ id, size, raw }`.
+/// safely on a terminal), into `--out FILE` (JSON `{ id, size, path }`), or as JSON
+/// `{ id, size, raw }`.
 fn raw(
     invocation: &Invocation,
     arg: &str,
@@ -202,7 +205,7 @@ fn out_file(
                 "--out must be a file in an existing folder (got {shown})"
             ))
         })?;
-    outside_app_folders(ctx, &dir, &shown)?;
+    outside_app_folders(ctx, &dir, "--out", file)?;
     let dest = dir.join(name);
     refuse_existing(&dest, overwrite)?;
     refuse_mailbox_source(ctx, registry, &dest)?;
@@ -223,7 +226,7 @@ fn save_attachment(
 ) -> Result<Reply, CliError> {
     let (ctx, registry) = load(invocation)?;
     let dir = match out {
-        OutTarget::Dir(dir) => Some(out_dir(&ctx, dir)?),
+        OutTarget::Dir(dir) => Some(out_folder(&ctx, dir, "--out")?),
         OutTarget::Stdout => None,
     };
     let mailbox = open(&ctx, &registry, arg)?;
@@ -279,19 +282,6 @@ fn save_attachment(
     ))
 }
 
-/// Canonical `--out <folder>`: an existing folder outside the data and logs folders.
-fn out_dir(ctx: &Ctx, out: &Path) -> Result<PathBuf, CliError> {
-    let shown = clean(&out.to_string_lossy());
-    let dir = std::fs::canonicalize(out)
-        .ok()
-        .filter(|d| d.is_dir())
-        .ok_or_else(|| {
-            CliError::Usage(format!("--out must be an existing folder (got {shown})"))
-        })?;
-    outside_app_folders(ctx, &dir, &shown)?;
-    Ok(dir)
-}
-
 // ------------------------------------------------------------------ --suggest-senders
 
 /// `--suggest-senders`: the sender addresses starting with the prefix, most frequent first
@@ -310,7 +300,7 @@ fn suggest_senders(invocation: &Invocation, arg: &str, prefix: &str) -> Result<R
             vec![
                 clean(&s.value),
                 cell(&sender_name(&mailbox, &s.value).unwrap_or_default()),
-                s.count.to_string(),
+                render::thousands(s.count),
             ]
         })
         .collect();
@@ -368,12 +358,12 @@ fn list_archive(path: &Path) -> Result<Reply, CliError> {
         .entries
         .iter()
         .map(|entry| {
-            let kind = serde_json::to_value(entry.kind)
-                .ok()
-                .and_then(|v| v.as_str().map(str::to_string))
-                .unwrap_or_default();
             // The full name: it is the value of --entry.
-            vec![clean(&entry.name), kind, human_size(entry.size)]
+            vec![
+                clean(&entry.name),
+                render::enum_name(&entry.kind),
+                render::size(entry.size),
+            ]
         })
         .collect();
     let value = serde_json::to_value(&listing)
@@ -382,20 +372,6 @@ fn list_archive(path: &Path) -> Result<Reply, CliError> {
 }
 
 // ------------------------------------------------------------------ shared helpers
-
-/// Refuses a destination folder inside the data or logs folder of the app.
-fn outside_app_folders(ctx: &Ctx, dir: &Path, shown: &str) -> Result<(), CliError> {
-    for app_dir in [&ctx.dirs.data, &ctx.dirs.logs] {
-        if let Ok(app_dir) = std::fs::canonicalize(app_dir)
-            && dir.starts_with(&app_dir)
-        {
-            return Err(CliError::Usage(format!(
-                "--out cannot be inside the data folder of Mbox Viewer (got {shown})"
-            )));
-        }
-    }
-    Ok(())
-}
 
 /// Refuses a folder, and an existing file without `--overwrite` (exit 4).
 fn refuse_existing(dest: &Path, overwrite: bool) -> Result<(), CliError> {
@@ -414,29 +390,10 @@ fn refuse_existing(dest: &Path, overwrite: bool) -> Result<(), CliError> {
     Ok(())
 }
 
-/// Refuses a file that would replace the mail of a registered mailbox, or that lies inside the
-/// source folder of a folder mailbox, whatever `--overwrite` says (the protection of
-/// `--export`).
+/// The protection of `--export` ([`super::refuse_mailbox_source`]): never over the mail of a
+/// registered mailbox, never inside the source folder of a folder mailbox.
 fn refuse_mailbox_source(ctx: &Ctx, registry: &Registry, dest: &Path) -> Result<(), CliError> {
-    let sources = tools::protected_sources(&ctx.dirs.data, registry);
-    match crate::export::destination_conflict(dest, &sources) {
-        None => Ok(()),
-        Some((crate::export::DestinationConflict::SourceFile, source)) => {
-            Err(CliError::Refused(format!(
-                "{} is the mail of a mailbox that Mbox Viewer opened (\"{}\"), and the command \
-                 line never replaces mail, even with --overwrite: choose another --out",
-                clean(&dest.to_string_lossy()),
-                clean(&source.name)
-            )))
-        }
-        Some((crate::export::DestinationConflict::InsideSourceFolder, source)) => {
-            Err(CliError::Refused(format!(
-                "--out is inside a folder of messages that Mbox Viewer opened (\"{}\"), and the \
-                 command line never writes into the mail: choose another --out",
-                clean(&source.name)
-            )))
-        }
-    }
+    super::refuse_mailbox_source(ctx, registry, dest, "the command line", "--out")
 }
 
 /// Writes `bytes` to `dest` atomically (temporary file, then rename). Without `overwrite` the
@@ -471,21 +428,8 @@ fn saved_line(dest: &Path, size: usize) -> String {
     format!(
         "Saved {} ({}).\n",
         dest.display(),
-        human_size(u64::try_from(size).unwrap_or(u64::MAX))
+        render::size(u64::try_from(size).unwrap_or(u64::MAX))
     )
-}
-
-/// Size for the text output, as `--export` prints it (`512 B`, `12.5 KB`, `3.1 MB`).
-fn human_size(bytes: u64) -> String {
-    const KB: f64 = 1024.0;
-    let b = bytes as f64;
-    if b < KB {
-        format!("{bytes} B")
-    } else if b < KB * KB {
-        format!("{:.1} KB", b / KB)
-    } else {
-        format!("{:.1} MB", b / (KB * KB))
-    }
 }
 
 #[cfg(test)]
@@ -510,12 +454,13 @@ mod tests {
 
     #[test]
     fn sizes_and_saved_lines() {
-        assert_eq!(human_size(512), "512 B");
-        assert_eq!(human_size(2048), "2.0 KB");
-        assert_eq!(human_size(3 * 1024 * 1024), "3.0 MB");
         assert_eq!(
             saved_line(Path::new("/tmp/m.eml"), 10),
             "Saved /tmp/m.eml (10 B).\n"
+        );
+        assert_eq!(
+            saved_line(Path::new("/tmp/m.eml"), 3 * 1024 * 1024),
+            "Saved /tmp/m.eml (3.0 MB).\n"
         );
     }
 
