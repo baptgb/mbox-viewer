@@ -2,19 +2,21 @@
 //! `docs/superpowers/specs/2026-12-06-cli-complete-design.md`, sections 4.3, 6.6, 6.7, 7 and 8):
 //! `--index`, `--update`, `--reindex`, `--remove` and `--embed`.
 //!
-//! Every command resolves its mailbox arguments against the registry first (an unknown name
+//! Every command checks its mailbox arguments against the registry first (an unknown name
 //! exits 1 and starts nothing), then opens an exclusive [`Session`] (exit 5 while the app or
-//! another command holds the data folder), starts the work of each target, waits until every job
-//! is over and compares `state().list()` before and after to tell the action of each target:
-//! `indexed`, `reindexed`, `unchanged`, `prepared`, `removed`, `failed`, `missing` or
-//! `cancelled`. The mailbox objects of the result are the `list_mailboxes` items, rebuilt from
-//! the registry once the session is finished. A target that failed, went missing or was
-//! cancelled makes the command exit 6, with the result still printed and one stderr line per
-//! failed target.
+//! another command holds the data folder) and resolves its targets again from the registry as it
+//! is once the lock is held (after `--wait` and the migration). It starts the work of each
+//! target, waits until every job is over and compares `state().list()` before and after to tell
+//! the action of each target: `indexed`, `reindexed`, `unchanged`, `prepared`, `removed`,
+//! `failed`, `missing` or `cancelled`. The mailbox objects of the result are the `list_mailboxes`
+//! items, rebuilt from the registry once the session is finished. A target that failed, went
+//! missing or was cancelled, or whose preparation for AI search failed after its indexing
+//! (`ai_search.state` `failed`), makes the command exit 6, with the result still printed and one
+//! stderr line per failed target.
 
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::SystemTime;
 
 use serde_json::{Map, Value, json};
@@ -23,7 +25,7 @@ use super::args::MailboxesCmd;
 use super::session::{Session, Waited};
 use super::{CliError, Invocation, Reply, clean, load, render, resolve_mailbox};
 use crate::error::AppError;
-use crate::index::indexer::META_FILE;
+use crate::index::indexer::{IndexingProgress, META_FILE};
 use crate::mcp::catalog::Registry;
 use crate::mcp::tools::{self, Ctx};
 use crate::messages::ErrorCode;
@@ -148,6 +150,8 @@ struct Target {
     error: Option<AppError>,
     /// A job (indexing, preparation) was started for its mailboxes.
     started: bool,
+    /// The path does not exist: reported `missing` (with `error`, no mailbox).
+    missing: bool,
 }
 
 impl Target {
@@ -238,6 +242,9 @@ struct Row {
     id: Option<String>,
     info: Option<MailboxInfo>,
     problem: Option<Problem>,
+    /// Preparation for AI search that followed the indexing (`--index`, `--update` and
+    /// `--reindex` without `--no-embed`): the mailbox's semantic state once every job is over.
+    ai_search: Option<SemanticInfo>,
 }
 
 /// Rows of indexing targets (`--index`, `--update`, `--reindex`), in target order, one per
@@ -280,17 +287,30 @@ fn index_rows(
                 id: Some(id.clone()),
                 info: seen.map(|s| s.info.clone()),
                 problem,
+                ai_search: None,
             });
         }
         if target.ids.is_empty()
             && let Some(error) = &target.error
         {
+            let (action, problem) = if target.missing {
+                let message = error.to_string();
+                let problem = Problem::of_status(
+                    Action::Missing,
+                    Some(StatusReason::Missing),
+                    Some(&message),
+                );
+                (Action::Missing, problem)
+            } else {
+                (Action::Failed, Problem::of_error(error))
+            };
             rows.push(Row {
                 input: target.input.clone(),
-                action: Action::Failed,
+                action,
                 id: None,
                 info: None,
-                problem: Some(Problem::of_error(error)),
+                problem: Some(problem),
+                ai_search: None,
             });
         }
     }
@@ -304,13 +324,12 @@ enum Job {
     Reindex,
 }
 
-/// Mailbox arguments resolved against the registry (unknown: exit 1, ambiguous: exit 2), each
+/// Mailbox arguments resolved against `registry` (unknown: exit 1, ambiguous: exit 2), each
 /// mailbox once: `(input, id)`. No argument: every registered mailbox, by id.
 fn resolve_all(
-    invocation: &Invocation,
+    registry: &Registry,
     mailboxes: &[String],
 ) -> Result<Vec<(String, String)>, CliError> {
-    let (_, registry) = load(invocation)?;
     let mut seen = HashSet::new();
     let mut out = Vec::new();
     if mailboxes.is_empty() {
@@ -322,12 +341,38 @@ fn resolve_all(
         return Ok(out);
     }
     for arg in mailboxes {
-        let meta = resolve_mailbox(&registry, arg)?;
+        let meta = resolve_mailbox(registry, arg)?;
         if seen.insert(meta.id.clone()) {
             out.push((arg.clone(), meta.id.clone()));
         }
     }
     Ok(out)
+}
+
+/// Early check of the mailbox arguments, before the lock (an unknown name exits 1 and an
+/// ambiguous one 2, without waiting for the lock). The targets themselves are resolved again
+/// once the lock is held ([`resolve_locked`]). An empty registry is not checked: it is a first
+/// run or a data folder not migrated yet, which only the session migrates.
+fn check_names(invocation: &Invocation, mailboxes: &[String]) -> Result<(), CliError> {
+    if mailboxes.is_empty() {
+        return Ok(());
+    }
+    let (_, registry) = load(invocation)?;
+    if registry.entries().is_empty() {
+        return Ok(());
+    }
+    resolve_all(&registry, mailboxes).map(drop)
+}
+
+/// The targets of a session (spec 4.3 and 6.7), resolved from the registry as it is once the
+/// lock is held: after `--wait` and the migration, so a mailbox added in the app meanwhile is
+/// processed and one removed meanwhile is not.
+fn resolve_locked(
+    invocation: &Invocation,
+    mailboxes: &[String],
+) -> Result<Vec<(String, String)>, CliError> {
+    let (_, registry) = load(invocation)?;
+    resolve_all(&registry, mailboxes)
 }
 
 /// `--index` (spec 6.6).
@@ -341,10 +386,7 @@ fn index(
     // A path that does not exist fails at once; none left: nothing to start.
     let present: Vec<&PathBuf> = paths.iter().filter(|p| p.exists()).collect();
     if present.is_empty() {
-        let targets: Vec<Target> = paths
-            .iter()
-            .map(|p| Target::failed(input_of(p), not_found(p)))
-            .collect();
+        let targets: Vec<Target> = paths.iter().map(|p| absent(p)).collect();
         let rows = index_rows(&targets, &HashMap::new(), &HashMap::new());
         return Ok(reply(flag, rows, &[], None));
     }
@@ -365,7 +407,7 @@ fn index(
             break;
         }
         if !path.exists() {
-            targets.push(Target::failed(input_of(path), not_found(path)));
+            targets.push(absent(path));
             continue;
         }
         if is_zip(path) {
@@ -390,11 +432,22 @@ fn index(
         }
         targets.push(open_one(state, path, &emitter));
     }
-    conclude(session, flag, targets, before, None)
+    conclude(session, flag, targets, before, embed, None)
 }
 
 fn input_of(path: &Path) -> String {
     path.to_string_lossy().into_owned()
+}
+
+/// The target of a path that cannot be seen: `missing` when it does not exist, else `failed`
+/// with the error of the system (a folder that cannot be read on the way, for example).
+fn absent(path: &Path) -> Target {
+    let error = not_found(path);
+    let missing = matches!(&error, AppError::Io(e) if e.kind() == std::io::ErrorKind::NotFound);
+    Target {
+        missing,
+        ..Target::failed(input_of(path), error)
+    }
 }
 
 /// The error of a path that does not exist, as the engine words it.
@@ -445,6 +498,36 @@ fn open_one(state: &AppState, path: &Path, emitter: &Arc<dyn Emitter>) -> Target
     target
 }
 
+/// Emitter that passes everything on and records the ids of the `mailbox-updated` events: the
+/// mailboxes an opening announced, also when it ended with an error.
+struct Announced {
+    inner: Arc<dyn Emitter>,
+    ids: Mutex<HashSet<String>>,
+}
+
+impl Announced {
+    fn ids(&self) -> HashSet<String> {
+        self.ids
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone()
+    }
+}
+
+impl Emitter for Announced {
+    fn emit_progress(&self, progress: &IndexingProgress) {
+        self.inner.emit_progress(progress);
+    }
+
+    fn emit_mailbox(&self, mailbox: &MailboxInfo) {
+        self.ids
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .insert(mailbox.id.clone());
+        self.inner.emit_mailbox(mailbox);
+    }
+}
+
 /// Every `.zip` path together (`open_archives`), or the one entry named by `--entry`. Each
 /// mailbox goes to the zip holding its first part.
 fn open_zips(
@@ -453,6 +536,12 @@ fn open_zips(
     entry: Option<&str>,
     emitter: &Arc<dyn Emitter>,
 ) -> Vec<Target> {
+    let announced = Arc::new(Announced {
+        inner: Arc::clone(emitter),
+        ids: Mutex::new(HashSet::new()),
+    });
+    let emitter: Arc<dyn Emitter> = announced.clone();
+    let emitter = &emitter;
     let mut targets: Vec<Target> = zips.iter().map(|z| Target::new(input_of(z))).collect();
     let canonical: Vec<Option<PathBuf>> = zips
         .iter()
@@ -482,17 +571,14 @@ fn open_zips(
     let infos = match opened {
         Ok(infos) => infos,
         Err(e) => {
-            // The mailboxes opened before the error are still reported.
+            // The mailboxes opened before the error (`open_archives` announces them) are still
+            // reported; none for `--entry`, which opens one mailbox or nothing, and none of the
+            // other mailboxes already registered from these zips.
+            let opened = announced.ids();
             let infos: Vec<MailboxInfo> = state
                 .list()
                 .into_iter()
-                .filter(|info| {
-                    info.archive_parts.iter().any(|part| {
-                        canonical
-                            .iter()
-                            .any(|c| c.as_deref() == Some(Path::new(&part.path)))
-                    })
-                })
+                .filter(|info| opened.contains(&info.id))
                 .collect();
             if let Some(first) = targets.first() {
                 let input = first.input.clone();
@@ -519,8 +605,9 @@ fn update(
     embed: bool,
     job: Job,
 ) -> Result<Reply, CliError> {
-    let wanted = resolve_all(invocation, mailboxes)?;
+    check_names(invocation, mailboxes)?;
     let session = Session::exclusive(invocation, flag)?;
+    let wanted = resolve_locked(invocation, mailboxes)?;
     session.set_auto_embedding(embed);
     let state = session.state();
     let before = seen_all(state);
@@ -545,7 +632,7 @@ fn update(
         targets.push(target);
     }
     let kept = (job == Job::Reindex).then_some(KEPT_NOTE);
-    conclude(session, flag, targets, before, kept)
+    conclude(session, flag, targets, before, embed, kept)
 }
 
 /// Note of a `--reindex` whose rebuilt index could not replace the previous one (spec 6.7).
@@ -553,19 +640,24 @@ const KEPT_NOTE: &str = "could not replace the previous one because another prog
                          files; run --reindex again later";
 
 /// Waits for the jobs, reads the result, finishes the session and builds the reply of an
-/// indexing command. `kept`: the note of an `unchanged` target (`--reindex`).
+/// indexing command. `embed`: the indexed mailboxes were prepared for AI search (no
+/// `--no-embed`). `kept`: the note of an `unchanged` target (`--reindex`).
 fn conclude(
     session: Session,
     flag: &'static str,
     targets: Vec<Target>,
     before: HashMap<String, Seen>,
+    embed: bool,
     kept: Option<&str>,
 ) -> Result<Reply, CliError> {
     let waited = session.wait();
     let after = seen_all(session.state());
     let ctx = session.ctx();
     session.finish()?;
-    let rows = index_rows(&targets, &before, &after);
+    let mut rows = index_rows(&targets, &before, &after);
+    if embed {
+        with_ai_search(&mut rows, &after);
+    }
     if let Waited::Interrupted(signal) = waited {
         return Err(CliError::Interrupted {
             signal,
@@ -584,6 +676,24 @@ fn conclude(
         None => Vec::new(),
     };
     Ok(reply(flag, rows, &notes, Some(&items)))
+}
+
+/// Sets `ai_search` on the rows whose mailbox has a semantic state after the jobs: those the
+/// command prepared (or tried to prepare) for AI search. None without the model.
+fn with_ai_search(rows: &mut [Row], after: &HashMap<String, Seen>) {
+    for row in rows {
+        row.ai_search = row
+            .id
+            .as_deref()
+            .and_then(|id| after.get(id))
+            .and_then(|seen| seen.info.semantic.clone());
+    }
+}
+
+/// The failure of a preparation for AI search (spec 8: an embedding failure is a job failure).
+fn ai_search_problem(semantic: &SemanticInfo) -> Option<Problem> {
+    (semantic.state == SemanticState::Failed)
+        .then(|| Problem::of_status(Action::Failed, semantic.reason, None))
 }
 
 /// Sentence of an indexing cancelled for a mailbox that had no index to keep.
@@ -638,23 +748,30 @@ fn remove(
     mailboxes: &[String],
     yes: bool,
 ) -> Result<Reply, CliError> {
-    let wanted = resolve_all(invocation, mailboxes)?;
     if !yes {
-        let (_, registry) = load(invocation)?;
-        let described: Vec<String> = wanted
-            .iter()
-            .filter_map(|(_, id)| registry.get(id))
-            .map(|meta| {
-                format!(
-                    "\"{}\" ({})",
-                    clean(&crate::mcp::catalog::name_of(meta)),
-                    plural(meta.message_count, "message", "messages")
-                )
-            })
-            .collect();
-        return Err(CliError::NeedsYes(needs_yes_text(flag, &described)));
+        let (ctx, registry) = load(invocation)?;
+        let wanted = resolve_all(&registry, mailboxes)?;
+        // Read only: a missing or unreadable settings file shares nothing.
+        let allowed = crate::settings::load(&ctx.dirs.data).mcp.allowed_mailboxes;
+        let mut described = Vec::new();
+        let mut shared = Vec::new();
+        for meta in wanted.iter().filter_map(|(_, id)| registry.get(id)) {
+            let name = format!("\"{}\"", clean(&crate::mcp::catalog::name_of(meta)));
+            described.push(format!(
+                "{name} ({})",
+                plural(meta.message_count, "message", "messages")
+            ));
+            if allowed.contains(&meta.id) {
+                shared.push(name);
+            }
+        }
+        return Err(CliError::NeedsYes(needs_yes_text(
+            flag, &described, &shared,
+        )));
     }
+    check_names(invocation, mailboxes)?;
     let session = Session::exclusive(invocation, flag)?;
+    let wanted = resolve_locked(invocation, mailboxes)?;
     let state = session.state();
     let ctx = session.ctx();
     let before = seen_all(state);
@@ -680,6 +797,7 @@ fn remove(
             id: Some(id.clone()),
             info,
             problem,
+            ai_search: None,
         });
     }
     let waited = session.wait();
@@ -698,8 +816,9 @@ fn remove(
     Ok(reply(flag, rows, &[], Some(&items)))
 }
 
-/// The text of a `--remove` without `--yes`.
-fn needs_yes_text(flag: &str, described: &[String]) -> String {
+/// The text of a `--remove` without `--yes`: `described` the mailboxes, `shared` the quoted
+/// names of those shared with AI assistants (spec 3: the removal loses the sharing too).
+fn needs_yes_text(flag: &str, described: &[String], shared: &[String]) -> String {
     let (what, their, files) = match described {
         [one] => (format!("the mailbox {one}"), "Its", "file is"),
         several => (
@@ -708,10 +827,23 @@ fn needs_yes_text(flag: &str, described: &[String]) -> String {
             "files are",
         ),
     };
+    let sharing = match (described, shared) {
+        (_, []) => String::new(),
+        ([_], [_]) => " It is no longer shared with AI assistants: run --share again after \
+                       opening it."
+            .to_string(),
+        (_, [one]) => format!(
+            " {one} is no longer shared with AI assistants: run --share again after opening it."
+        ),
+        (_, several) => format!(
+            " {} are no longer shared with AI assistants: run --share again after opening them.",
+            several.join(", ")
+        ),
+    };
     format!(
         "{flag} would remove {what} from the mailbox list, with the index. {their} tags and \
-         folders are set aside and come back when the same {files} opened again. Run the command \
-         again with --yes to confirm."
+         folders are set aside and come back when the same {files} opened again.{sharing} Run \
+         the command again with --yes to confirm."
     )
 }
 
@@ -721,12 +853,13 @@ fn embed(
     flag: &'static str,
     mailboxes: &[String],
 ) -> Result<Reply, CliError> {
+    check_names(invocation, mailboxes)?;
+    let session = Session::exclusive(invocation, flag)?;
     let wanted = if mailboxes.is_empty() {
         None
     } else {
-        Some(resolve_all(invocation, mailboxes)?)
+        Some(resolve_locked(invocation, mailboxes)?)
     };
-    let session = Session::exclusive(invocation, flag)?;
     let state = session.state();
     let mut targets = Vec::new();
     match wanted {
@@ -821,6 +954,7 @@ fn embed_rows(targets: &[Target], after: &HashMap<String, MailboxInfo>) -> Vec<R
                     id: Some(id.clone()),
                     info: info.cloned(),
                     problem,
+                    ai_search: None,
                 }
             })
         })
@@ -865,6 +999,17 @@ fn reply(
                         "params": problem.params,
                     }),
                 );
+            }
+            if let Some(semantic) = &row.ai_search {
+                let mut ai = Map::new();
+                ai.insert("state".into(), json!(semantic.state));
+                if let Some(problem) = ai_search_problem(semantic) {
+                    ai.insert(
+                        "error".into(),
+                        json!({ "code": problem.code, "message": problem.message }),
+                    );
+                }
+                m.insert("ai_search".into(), Value::Object(ai));
             }
             Value::Object(m)
         })
@@ -925,6 +1070,20 @@ fn reply(
         reply = reply.note(format!(
             "{}: {}: {}",
             clean(&row.input),
+            problem.code,
+            clean(&problem.message)
+        ));
+    }
+    // The indexing worked but the preparation for AI search that followed failed.
+    for row in &rows {
+        let Some(problem) = row.ai_search.as_ref().and_then(ai_search_problem) else {
+            continue;
+        };
+        failed = true;
+        let name = row.info.as_ref().map_or(row.input.as_str(), |i| &i.name);
+        reply = reply.note(format!(
+            "preparing \"{}\" for AI search failed: {}: {}",
+            clean(name),
             problem.code,
             clean(&problem.message)
         ));
@@ -1138,6 +1297,7 @@ mod tests {
                 id: Some("inbox".into()),
                 info: Some(ready),
                 problem: None,
+                ai_search: None,
             },
             Row {
                 input: "old".into(),
@@ -1149,6 +1309,7 @@ mod tests {
                     missing.status_reason,
                     None,
                 )),
+                ai_search: None,
             },
         ];
         let reply = reply("--update", rows, &[], None);
@@ -1176,19 +1337,107 @@ mod tests {
     }
 
     #[test]
+    fn a_failed_preparation_for_ai_search_fails_the_reply_and_keeps_the_indexing_action() {
+        let semantic = |state, reason| SemanticInfo {
+            state,
+            done: 0,
+            total: 1200,
+            failed: 0,
+            reason,
+        };
+        let row = |id: &str, ai_search| Row {
+            input: id.into(),
+            action: Action::Indexed,
+            id: Some(id.into()),
+            info: Some(info(id, MailboxStatus::Ready, Some(5))),
+            problem: None,
+            ai_search,
+        };
+        let rows = vec![
+            row(
+                "inbox",
+                Some(semantic(
+                    SemanticState::Failed,
+                    Some(StatusReason::NotEnoughDiskSpace),
+                )),
+            ),
+            row("work", Some(semantic(SemanticState::Ready, None))),
+            row("plain", None),
+        ];
+        let reply = reply("--index", rows, &[], None);
+        assert_eq!(reply.exit, super::super::EXIT_JOB_FAILED);
+        let results = &reply.json["results"];
+        assert_eq!(results[0]["action"], "indexed");
+        assert!(results[0].get("error").is_none());
+        assert_eq!(results[0]["ai_search"]["state"], "failed");
+        assert_eq!(
+            results[0]["ai_search"]["error"]["code"],
+            "not_enough_disk_space"
+        );
+        assert_eq!(results[1]["ai_search"], json!({ "state": "ready" }));
+        assert!(results[2].get("ai_search").is_none());
+        assert_eq!(reply.notes.len(), 1, "{:?}", reply.notes);
+        assert!(
+            reply.notes[0]
+                .starts_with("preparing \"inbox\" for AI search failed: not_enough_disk_space: "),
+            "{:?}",
+            reply.notes
+        );
+        let super::super::Stdout::Text(text) = &reply.text else {
+            panic!("text");
+        };
+        assert!(
+            text.ends_with("Indexed 3 mailboxes (3,600 messages, 9 errors).\n"),
+            "{text}"
+        );
+    }
+
+    #[test]
     fn summaries_and_confirmation_texts() {
         assert_eq!(summary("--update", &[]), "No mailbox to process.");
         assert_eq!(thousands(482_113), "482,113");
         assert_eq!(thousands(12), "12");
-        let one = needs_yes_text("--remove", &["\"inbox\" (30 messages)".to_string()]);
+        let one = needs_yes_text("--remove", &["\"inbox\" (30 messages)".to_string()], &[]);
         assert!(one.starts_with("--remove would remove the mailbox \"inbox\" (30 messages)"));
         assert!(one.contains("Its tags and folders are set aside"));
         assert!(one.ends_with("again with --yes to confirm."));
-        let two = needs_yes_text(
-            "--remove",
-            &["\"a\" (1 message)".into(), "\"b\" (2 messages)".into()],
-        );
+        assert!(!one.contains("AI assistants"));
+        let described = [
+            "\"a\" (1 message)".to_string(),
+            "\"b\" (2 messages)".to_string(),
+        ];
+        let two = needs_yes_text("--remove", &described, &[]);
         assert!(two.contains("2 mailboxes: \"a\" (1 message), \"b\" (2 messages)"));
         assert!(two.contains("same files are opened again"));
+        // A shared mailbox: the sharing is lost too.
+        let one = needs_yes_text(
+            "--remove",
+            &["\"inbox\" (30 messages)".to_string()],
+            &["\"inbox\"".to_string()],
+        );
+        assert!(
+            one.contains(
+                "opened again. It is no longer shared with AI assistants: run --share again \
+                 after opening it. Run the command again with --yes to confirm."
+            ),
+            "{one}"
+        );
+        let some = needs_yes_text("--remove", &described, &["\"b\"".to_string()]);
+        assert!(
+            some.contains("\"b\" is no longer shared with AI assistants"),
+            "{some}"
+        );
+        let both = needs_yes_text(
+            "--remove",
+            &described,
+            &["\"a\"".to_string(), "\"b\"".to_string()],
+        );
+        assert!(
+            both.contains(
+                "\"a\", \"b\" are no longer shared with AI assistants: run --share \
+                 again after opening them."
+            ),
+            "{both}"
+        );
     }
 }
