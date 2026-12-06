@@ -74,8 +74,9 @@ faq:
     a: >-
       Le code 5 signifie que l'application ou une autre commande utilisait le dossier de données :
       la commande n'a donc rien changé. Quittez l'application et relancez la commande, ou ajoutez
-      `--wait 6h` pour qu'elle attende. Le code 6 signifie que l'indexation a échoué pour au moins
-      une boîte mail, que le résultat et les lignes d'erreur désignent. Une fois la cause corrigée,
+      `--wait 6h` pour qu'elle attende. Le code 6 signifie que l'indexation, ou la préparation à la
+      recherche IA qui la suit, a échoué pour au moins une boîte mail, que le résultat et les lignes
+      d'erreur désignent. Une fois la cause corrigée,
       `mbox-viewer --update` réindexe seulement les boîtes mail dont la source a changé ou dont la
       dernière indexation a échoué.
 ---

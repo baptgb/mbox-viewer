@@ -71,8 +71,8 @@ faq:
     a: >-
       Code 5 means that the app or another command was using the data folder, so the command changed
       nothing. Quit the app and run the command again, or add `--wait 6h` to wait for it. Code 6
-      means that indexing failed for at least one mailbox, and the result and the error lines name
-      it. After you fix the cause, `mbox-viewer --update` indexes again only the mailboxes whose
+      means that indexing, or the AI search preparation that follows it, failed for at least one
+      mailbox, and the result and the error lines name it. After you fix the cause, `mbox-viewer --update` indexes again only the mailboxes whose
       source changed or whose last indexing failed.
 ---
 

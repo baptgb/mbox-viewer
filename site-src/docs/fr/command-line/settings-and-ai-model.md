@@ -53,7 +53,8 @@ faq:
     a: >-
       Il supprime le modèle de recherche IA et les données de recherche IA de chaque boîte mail. Les
       boîtes mail, leurs index, leurs tags et leurs dossiers restent, et la recherche par mots-clés
-      continue de fonctionner.
+      continue de fonctionner. Quand aucun modèle n'est installé, il ne change rien et s'arrête avec
+      le code 0, même quand l'application est ouverte.
   - q: Où se trouvent le dossier de données et les journaux ?
     a: >-
       Lancez `mbox-viewer --paths`. La commande affiche le dossier de données, le dossier des
@@ -80,7 +81,7 @@ comme l'explique [Utiliser Mbox Viewer depuis un terminal](/docs/command-line/ov
 | `--model-status` | Elle fonctionne. | Elle indique si le modèle de recherche IA est installé. |
 | `--install-model` | Elle s'arrête avec le code 5. | Elle télécharge et installe le modèle. Les boîtes mail sont ensuite préparées pour la recherche IA. |
 | `--reinstall-model` | Elle s'arrête avec le code 5. | Elle télécharge et installe de nouveau le modèle. |
-| `--uninstall-model` | Elle s'arrête avec le code 5. | Elle retire le modèle et les données de recherche IA. Elle demande `--yes`. |
+| `--uninstall-model` | Elle s'arrête avec le code 5, sauf si aucun modèle n'est installé. | Elle retire le modèle et les données de recherche IA. Elle demande `--yes`. |
 
 ## Comment lire les réglages ?
 
@@ -133,8 +134,9 @@ serveur MCP est arrêté, une remarque rappelle que les agents IA verront le cha
 serveur activé.
 
 Quand `settings.json` est illisible, `--set-settings` refuse de le remplacer et s'arrête avec le
-code de sortie 1, car le fichier contient peut-être votre jeton et vos boîtes mail partagées.
-Relancez la commande avec `--yes` pour le remplacer par les réglages par défaut plus votre
+code de sortie 2, car le fichier contient peut-être votre jeton et vos boîtes mail partagées. Le
+message dit `--yes replaces it with the default settings plus this change (MCP token and shared
+mailboxes included)`. Relancez la commande avec `--yes` pour le remplacer par les réglages par défaut plus votre
 changement. `--share`, `--unshare` et `--regenerate-mcp-token` refusent aussi dans ce cas, et le
 message donne la commande qui répare le fichier.
 
@@ -228,10 +230,11 @@ dont le champ `state` donne la même valeur. Elle ne signale jamais un télécha
 autre processus.
 
 `--install-model` télécharge le modèle (149 Mo), le vérifie, l'installe, puis prépare chaque boîte
-mail prête pour la recherche IA. La progression va sur la sortie d'erreur :
+mail prête pour la recherche IA. La progression va sur la sortie d'erreur, avec des tailles en
+unités binaires : le téléchargement de 149 Mo s'affiche `141.8 MB` :
 
 ```text
-Downloading the AI search model: 52 MB of 149 MB (34%)
+Downloading the AI search model: 48.6 MB of 141.8 MB (34%)
 ```
 
 - `--no-embed` installe le modèle et ne prépare aucune boîte mail. `--embed` les prépare plus
@@ -269,6 +272,8 @@ mbox-viewer --uninstall-model --yes
 fichiers abîmés. La commande ne se rabat jamais sur le modèle d'origine : lancez
 `--install-model --allow-fallback` quand elle vous le demande. `--uninstall-model` supprime le
 modèle et les données de recherche IA de chaque boîte mail. Sans `--yes`, la commande explique ce
-qu'elle supprimerait, ne change rien et s'arrête avec le code 2. Sans modèle installé, elle ne
-change rien et s'arrête avec le code 0. Les deux commandes affichent le nouvel état du modèle, et
+qu'elle supprimerait, ne change rien et s'arrête avec le code 2. Sans modèle installé,
+`--uninstall-model --yes` ne change rien, garde vos réglages et s'arrête avec le code 0, même quand
+l'application est ouverte. Elle affiche l'état du modèle et la remarque `the AI search model is not
+installed; nothing was changed`. Les deux commandes affichent le nouvel état du modèle, et
 la recherche par mots-clés continue de fonctionner sans lui.

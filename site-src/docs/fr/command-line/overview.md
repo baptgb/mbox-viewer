@@ -46,9 +46,10 @@ faq:
       quelles boîtes mail ont réussi et lesquelles ont échoué.
   - q: Que se passe-t-il quand j'appuie sur Ctrl-C ?
     a: >-
-      Une commande longue annule proprement ses tâches et s'arrête avec le code 130. Une boîte mail
-      qui avait un index le garde. Un second Ctrl-C arrête la commande tout de suite, et la commande
-      suivante ou le prochain démarrage de l'application nettoie ce qu'elle a laissé.
+      Une commande longue annule proprement ses tâches, et le travail qu'elle n'avait pas encore
+      lancé est annulé aussi. Elle s'arrête ensuite avec le code 130, et une boîte mail qui avait un
+      index le garde. Un second Ctrl-C arrête la commande tout de suite, et la commande suivante ou
+      le prochain démarrage de l'application nettoie ce qu'elle a laissé.
   - q: Où s'affiche la progression ?
     a: >-
       Elle s'affiche sur la sortie d'erreur, si bien que la sortie standard ne reçoit que le
@@ -193,17 +194,23 @@ folder…` et démarre dès que le dossier est libre. Quand la durée expire, el
 folder is still in use after waiting 6h, so nothing was changed.` et s'arrête avec le code 5. Un
 Ctrl-C pendant l'attente arrête la commande tout de suite, et rien n'a été lancé.
 
+La commande lit la liste des boîtes mail une fois qu'elle tient le dossier de données. `--update`
+sans boîte mail vérifie donc aussi une boîte mail que vous avez ajoutée dans l'application pendant
+l'attente. Quand vous quittez l'application, elle arrête d'abord ses tâches en cours, comme une
+indexation ou un téléchargement du modèle. Elle les attend 5 secondes au plus et libère ensuite
+le dossier de données.
+
 ## Quels codes de sortie renvoie-t-elle ?
 
 | Code | Signification | Exemple |
 |---|---|---|
 | 0 | La commande a réussi. | Une recherche sans résultat, un tag qui existe déjà, ou un lecteur comme `head` qui s'arrête avant la fin |
-| 1 | Un élément est introuvable ou pas prêt, ou l'application a refusé le changement. Rien n'a été modifié. | Une boîte mail, un message, un tag ou un dossier inconnu, une boîte mail qui n'est pas `ready`, un modèle de recherche IA absent ou un fichier de tags illisible |
+| 1 | Un élément est introuvable ou pas prêt, ou l'application a refusé le changement. Rien n'a été modifié. | Une boîte mail, un message, un tag ou un dossier inconnu, une boîte mail qui n'est pas `ready`, un modèle de recherche IA absent, un fichier de tags illisible ou un export de plus de 10 000 messages ou de 2 Gio |
 | 2 | La ligne de commande est incorrecte. | Une option inconnue, un nom qui correspond à plusieurs boîtes mail, un nom non valide ou un `--yes` manquant |
-| 3 | Le dossier de données de l'application est illisible. | Un dossier de données illisible ou un `mailboxes.json` corrompu |
+| 3 | Le dossier de données de l'application est illisible. Rien n'a été modifié. | Un dossier de données illisible ou un `mailboxes.json` corrompu |
 | 4 | La sortie ne peut pas être écrite. | Un disque plein, ou un fichier qui existe sans `--overwrite` |
 | 5 | L'application ou une autre commande utilise le dossier de données. Rien n'a été modifié. | `--reindex` pendant que l'application tourne, ou un `--wait` arrivé à expiration |
-| 6 | Une tâche a tourné et a échoué pour au moins une cible. Le résultat est quand même écrit. | Un fichier impossible à indexer, un disque plein pendant une extraction ou un téléchargement du modèle qui a échoué |
+| 6 | Une tâche a tourné et a échoué pour au moins une cible. Le résultat est quand même écrit. | Un fichier impossible à indexer ou qui n'existe pas, un disque plein pendant une extraction, une boîte mail qui n'a pas pu être préparée à la recherche IA ou un téléchargement du modèle qui a échoué |
 | 130, 143, 129 | Ctrl-C, SIGTERM ou SIGHUP a interrompu la commande. Les tâches ont été annulées proprement. | Ctrl-C pendant `--index` |
 
 Chaque erreur écrit son texte sur la sortie d'erreur après `mbox-viewer:`. La sortie standard
@@ -229,12 +236,15 @@ d'erreur. `--progress` choisit le format.
 
 | Valeur | Ce qu'affiche la sortie d'erreur |
 |---|---|
-| `text` | Dans un terminal, une seule ligne s'affiche et se met à jour sur place. Elle ressemble à `Indexing "Takeout" (extracting): 1.2 GB of 5.0 GB, 24%`. Quand la sortie d'erreur va dans un fichier ou un tube, la commande écrit une ligne par phase et par palier de 10 %. C'est la valeur par défaut. |
+| `text` | Dans un terminal, une seule ligne s'affiche et se met à jour sur place. Elle ressemble à `Indexing "Takeout" (extracting): 1.2 GB of 4.7 GB, 25%`. Quand la sortie d'erreur va dans un fichier ou un tube, la commande écrit une ligne par phase et par palier de 10 %. C'est la valeur par défaut. |
 | `json` | La commande écrit sur chaque ligne un objet JSON de la forme `{"event": ..., "payload": ...}`. Les événements sont `indexing-progress`, `mailbox-updated`, `model-status` et `embedding-progress`. |
 | `none` | La commande n'écrit aucune progression. Les erreurs et les remarques sont toujours écrites. |
 
-La sortie standard ne reçoit que le résultat, quelle que soit la valeur de `--progress`. Une tâche
-planifiée passe en général `--progress none --json` et garde le résultat dans un fichier.
+Les tailles des lignes de progression et des tableaux utilisent des unités binaires avec une
+décimale : un fichier de 5 Go s'affiche `4.7 GB`. Les nombres sont groupés par des virgules : 48213
+messages s'affichent `48,213`. La sortie JSON garde des nombres simples. La sortie standard ne
+reçoit que le résultat, quelle que soit la valeur de `--progress`. Une tâche planifiée passe en
+général `--progress none --json` et garde le résultat dans un fichier.
 
 ## Que se passe-t-il quand j'appuie sur Ctrl-C ?
 
@@ -242,11 +252,14 @@ Les commandes de lecture, de tags et de dossiers s'arrêtent tout de suite, car 
 écritures est soit complète, soit absente. Une commande qui lance des tâches réagit en deux temps :
 
 1. Le premier Ctrl-C annule toutes les tâches et écrit `mbox-viewer: cancelling, press Ctrl-C
-   again to stop at once`. La commande attend l'arrêt des tâches, libère le dossier de données et
+   again to stop at once`. Le travail que la commande n'avait pas encore lancé, comme le chemin
+   suivant d'un `--index` ou la préparation à la recherche IA qui suit une indexation, démarre
+   annulé et ne fait rien. La commande attend l'arrêt des tâches, libère le dossier de données et
    s'arrête avec le code 130 (143 pour SIGTERM, 129 pour SIGHUP). La sortie d'erreur indique ce
    qui a été annulé, par exemple `interrupted: indexing of "Takeout" was cancelled. Its previous
    index is kept.`
-2. Un second Ctrl-C termine la commande tout de suite. La prochaine commande qui a besoin du
+2. Un second Ctrl-C termine la commande tout de suite, même pendant que le premier annule encore.
+   La prochaine commande qui a besoin du
    dossier de données, ou le prochain démarrage de l'application, supprime l'index inachevé. Un
    téléchargement du modèle interrompu reprend la fois suivante.
 

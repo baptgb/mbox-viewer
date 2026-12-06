@@ -79,7 +79,7 @@ The command takes one or more paths, then these options:
 | `--query QUERY` | A query | It selects the messages to export. The default selects every message. |
 | `--format FORMAT` | `mbox` or `eml_zip` | It writes one `.mbox` file or one zip of `.eml` files per mailbox. The default is `mbox`. |
 | `--file-name NAME` | A plain file name | It names the file when the paths hold one mailbox. |
-| `--overwrite` | (none) | It replaces a file of the same name. Without it, an existing file stops the command with exit code 4. |
+| `--overwrite` | (none) | It replaces a file of the same name. Without it, an existing file stops the command with exit code 4 before any file is written. |
 | `--entry NAME` | An entry listed by `--list-archive` | It opens one entry of the archive. It needs exactly one `.zip` path. |
 | `--work-dir FOLDER` | An existing folder | It holds the private copy instead of the system temporary folder. |
 | `--progress FORMAT` | `text`, `json` or `none` | It chooses how the progress is written to standard error. |
@@ -102,9 +102,11 @@ the language of the app search box, and keyword matching applies.
 4. It deletes the work folder, then prints the result.
 
 The data folder of the app is never written, so the app can stay open and the archive does not
-appear in its sidebar. The work folder is deleted after an error or Ctrl-C too. When a computer
-crash leaves one behind, the next `--extract` deletes it. A `--work-dir` inside the data folder of
-the app is refused with exit code 2.
+appear in its sidebar. The work folder is deleted after an error or Ctrl-C too. Its files are
+deleted while the command still holds the folder, so a crash during that step leaves a folder that
+the next `--extract` deletes. A crash at the very last moment can leave an empty
+`mbox-viewer-extract-` folder that stays, and you can delete it by hand. A `--work-dir` inside the
+data folder or the logs folder of the app is refused with exit code 2.
 
 When every path names a mailbox that is already in the library and `ready`, the command skips the
 private copy. It exports from the existing index and indexes nothing. A path names a library
@@ -138,20 +140,28 @@ several mailboxes, a note on standard error names it.
 
 ## Which limits and errors apply?
 
+The command checks every export before it writes the first file. A refusal of this table with
+exit code 1, 2 or 4 therefore leaves no export file behind, even when the paths hold several
+mailboxes.
+
 | Situation | What happens | Exit code |
 |---|---|---|
-| More than 10,000 messages match in one mailbox | The command prints `export_too_many: Too many messages to export (max 10000) in "<name>"` and asks you to narrow the query. Nothing is written. | 1 |
-| The matching messages of one mailbox exceed 2 GiB | The command asks you to narrow the selection. | 2 |
+| More than 10,000 messages match in one mailbox | The command prints `export_too_many: Too many messages to export (max 10 000) in "<name>"` and asks you to narrow the query. Nothing is written. | 1 |
+| The matching messages of one mailbox exceed 2 GiB | The command prints `export_too_large: The messages to export exceed 2 GiB in "<name>"` and asks you to narrow the query. Nothing is written. | 1 |
 | No message matches in any mailbox | `no message matches the query, so nothing was exported` | 1 |
+| An export file would replace the mail file of a mailbox in the library | The command refuses it even with `--overwrite`. Nothing is written. | 1 |
 | `--file-name` with several mailboxes | The command names the mailboxes and asks you to leave the option out. | 2 |
+| An export file already exists and `--overwrite` is missing | `<file> already exists, so nothing was exported`, followed by the options that avoid it | 4 |
+| Two mailboxes would get the same file name | The command names both mailboxes and asks you to extract them in separate runs. Names that differ only in case count as the same. | 4 |
 | A path cannot be opened or indexed | The other paths are still exported, the JSON result is printed and standard error has one line per failure. | 6 |
+| An export fails while it is written, after another file was written | The other mailboxes are still exported and the JSON result lists the files written. Standard error has one line per failed mailbox, and a last line that starts with `already written:` lists the files. | 6 |
 | The disk of the work folder is full | Standard error ends with `use --work-dir to extract on another disk`. | 6 |
 | Ctrl-C | The work folder is deleted, and standard error lists the files already written. | 130 |
 
-`--out` must be an existing folder outside the data folder of the app. Even with `--overwrite`,
-the command refuses to write over the mail file of a mailbox in the library. The private copy
-needs free space for the extracted mail and its index. Point `--work-dir` at a larger disk when
-the system disk is short.
+`--out` must be an existing folder outside the data folder and the logs folder of the app. Even
+with `--overwrite`, the command refuses to write over the mail file of a mailbox in the library.
+The private copy needs free space for the extracted mail and its index. Point `--work-dir` at a
+larger disk when the system disk is short.
 
 ## How do I export from a mailbox of the library?
 
@@ -180,7 +190,7 @@ The command prints `Exported <count> messages to <path> (<size>).`, or the resul
   `From ` line before each one (the mboxrd variant). The `eml_zip` format writes one zip file with
   one `.eml` file per message.
 - One export holds 10,000 messages and 2 GiB of messages at most. A larger selection stops
-  `--export` with exit code 2, and no file is written.
+  `--export` with `export_too_many` or `export_too_large` and exit code 1, and no file is written.
 - A dynamic folder exports the messages of its last refresh. Run `--refresh-folders` first when
   its query should run again.
 - The command exits with code 1 when none of the given ids exists. Unknown ids among known ones

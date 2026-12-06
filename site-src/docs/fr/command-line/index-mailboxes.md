@@ -46,8 +46,9 @@ faq:
       `--reindex` l'indexe de nouveau.
   - q: Pourquoi la commande s'arrête-t-elle avec le code 6 ?
     a: >-
-      Une tâche a tourné et a échoué pour au moins un chemin ou une boîte mail. Le résultat est
-      quand même écrit, et la sortie d'erreur contient une ligne par échec avec son code et son
+      Une tâche a tourné et a échoué pour au moins un chemin ou une boîte mail. Un chemin qui
+      n'existe pas et une boîte mail qui n'a pas pu être préparée à la recherche IA comptent aussi.
+      Le résultat est quand même écrit, et la sortie d'erreur contient une ligne par échec avec son code et son
       message.
   - q: Faut-il lancer --embed après --index ?
     a: >-
@@ -88,7 +89,7 @@ mbox-viewer --index ~/Mail/Archive.mbox
 
 ```text
 ACTION   NAME     STATUS  MESSAGES  ERRORS  PATH
-indexed  Archive  ready      48213       0  /Users/alex/Mail/Archive.mbox
+indexed  Archive  ready     48,213       0  /Users/alex/Mail/Archive.mbox
 Indexed 1 mailbox (48,213 messages).
 ```
 
@@ -109,7 +110,9 @@ Indexed 1 mailbox (48,213 messages).
 Un chemin déjà présent dans la liste et inchangé est signalé `unchanged`, et la commande s'arrête
 avec le code 0. Un fichier qui a changé est indexé de nouveau. Un chemin impossible à ouvrir
 n'arrête pas les autres. Il reçoit une ligne `failed`, et la commande s'arrête avec le code 6 une
-fois tous les autres chemins traités.
+fois tous les autres chemins traités. Un chemin qui n'existe pas reçoit une ligne `missing` avec le
+code d'erreur `missing`. Quand aucun des chemins n'existe, la commande s'arrête avec le code 6 sans
+toucher au dossier de données.
 
 ## Comment indexer une archive Google Takeout ?
 
@@ -162,7 +165,11 @@ le résultat. Avec `--json`, elle écrit un élément par cible :
 
 `mailbox` est le même objet que dans `--list-mailboxes`, raccourci ici, ou `null` quand aucune
 boîte mail n'a été créée. Une cible en échec porte `error` avec un `code`, un `message` et ses
-`params`, et une boîte mail qui a fini en erreur porte son `status_reason`.
+`params`, et une boîte mail qui a fini en erreur porte son `status_reason`. Quand `--index`,
+`--update` ou `--reindex` prépare une boîte mail pour la recherche IA, son élément porte aussi
+`ai_search`. Un exemple est `{ "state": "ready" }`. L'état vaut `queued`, `running`, `ready`,
+`partial`, `cancelled` ou `failed`, et un état en échec ajoute `error` avec un `code` et un
+`message`.
 
 | Action | Signification |
 |---|---|
@@ -172,11 +179,14 @@ boîte mail n'a été créée. Une cible en échec porte `error` avec un `code`,
 | `prepared` | La boîte mail a été préparée pour la recherche IA (`--embed`). |
 | `removed` | La boîte mail a été retirée de la liste (`--remove`). |
 | `failed` | Le chemin n'a pas pu être ouvert, ou la tâche a fini en erreur. |
-| `missing` | Le fichier ou le dossier source n'est plus à son emplacement. |
+| `missing` | Le chemin n'existe pas, ou le fichier ou le dossier source n'est plus à son emplacement. |
 | `cancelled` | Un signal a annulé la tâche. |
 
 `failed`, `missing` et `cancelled` font sortir la commande avec le code 6, et la sortie d'erreur
-reçoit une ligne par cible de la forme `<input>: <code>: <message>`.
+reçoit une ligne par cible de la forme `<input>: <code>: <message>`. Une préparation à la
+recherche IA en échec donne aussi le code 6. La ligne garde son action, comme `indexed`, car l'index
+lui-même est correct. La sortie d'erreur dit alors `preparing "<name>" for AI search failed:
+<code>: <message>`, et `--embed` prépare la boîte mail plus tard.
 
 ## Comment tenir les boîtes mail à jour ?
 
@@ -214,6 +224,11 @@ dit ce qu'elle ferait :
 mbox-viewer: --remove would remove the mailbox "Old archive" (9,120 messages) from the mailbox list, with the index. Its tags and folders are set aside and come back when the same file is opened again. Run the command again with --yes to confirm.
 ```
 
+Quand la boîte mail est partagée avec les agents IA, le texte ajoute cette phrase avant la
+dernière : `It is no longer shared with AI assistants: run --share again after opening it.` Ce
+refus arrive avant que la commande prenne le dossier de données, si bien qu'il répond même quand
+l'application est ouverte.
+
 ## Comment préparer les boîtes mail pour la recherche IA ?
 
 Quand le [modèle de recherche IA](/docs/search/ai-search) est installé, `--index`, `--update` et
@@ -235,8 +250,9 @@ terminal](/docs/command-line/settings-and-ai-model) explique comment l'installer
 
 ## Que se passe-t-il quand j'appuie sur Ctrl-C ?
 
-Le premier Ctrl-C annule les tâches en cours. La commande attend leur arrêt, libère le dossier de
-données et s'arrête avec le code 130. La sortie standard reste vide, et la sortie d'erreur dit ce
+Le premier Ctrl-C annule les tâches en cours, et les chemins ou les boîtes mail que la commande
+n'avait pas encore lancés sont annulés aussi. La commande attend l'arrêt des tâches, libère le
+dossier de données et s'arrête avec le code 130. La sortie standard reste vide, et la sortie d'erreur dit ce
 qui a été annulé :
 
 ```text
@@ -262,7 +278,10 @@ mbox-viewer --update --progress none --wait 6h --json
 `--wait 6h` permet à la tâche de démarrer dès que vous quittez l'application. Si l'application est
 encore ouverte au bout de six heures, la tâche s'arrête avec le code 5 et ne change rien. Lisez le
 code de sortie dans le journal du planificateur pour distinguer une mise à jour qui a échoué d'un
-dossier de données occupé.
+dossier de données occupé. La tâche ne lit la liste des boîtes mail qu'une fois l'application
+quittée. Une boîte mail que vous avez ajoutée ou retirée dans l'application pendant l'attente est
+donc vérifiée ou laissée de côté comme il se doit. Une boîte mail nommée sur la ligne de commande
+et retirée entre-temps arrête la tâche avec `mailbox not found` et le code de sortie 1.
 
 ### Avec cron sur Linux
 

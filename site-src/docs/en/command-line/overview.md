@@ -42,9 +42,9 @@ faq:
       succeeded and which failed.
   - q: What happens when I press Ctrl-C?
     a: >-
-      A long command cancels its jobs cleanly and exits with code 130. A mailbox that had an index
-      keeps it. A second Ctrl-C stops the command at once, and the next command or app start cleans
-      what it left.
+      A long command cancels its jobs cleanly, and the work it had not started yet is cancelled
+      too. It then exits with code 130, and a mailbox that had an index keeps it. A second Ctrl-C
+      stops the command at once, and the next command or app start cleans what it left.
   - q: Where does the progress go?
     a: >-
       It goes to standard error, so standard output keeps only the result. `--progress json` writes
@@ -178,17 +178,22 @@ folder…` and starts as soon as the folder is free. When the duration runs out,
 folder is still in use after waiting 6h, so nothing was changed.` and exits with code 5. Ctrl-C
 during the wait stops the command at once, and nothing was started.
 
+The command reads the mailbox list once it holds the data folder. `--update` without a mailbox
+therefore also checks a mailbox that you added in the app during the wait. When you quit the app,
+it first stops its running jobs, such as an indexing or a model download. It waits for them for at
+most 5 seconds and then releases the data folder.
+
 ## Which exit codes does it return?
 
 | Code | Meaning | Example |
 |---|---|---|
 | 0 | The command succeeded. | A search with no match, a tag that already exists, or a reader such as `head` that stops early |
-| 1 | Something was not found or not ready, or the app refused the change. Nothing was changed. | An unknown mailbox, message, tag or folder, a mailbox that is not `ready`, a missing AI search model, or an unreadable tags file |
+| 1 | Something was not found or not ready, or the app refused the change. Nothing was changed. | An unknown mailbox, message, tag or folder, a mailbox that is not `ready`, a missing AI search model, an unreadable tags file, or an export above 10,000 messages or 2 GiB |
 | 2 | The command line is wrong. | An unknown option, a name that matches several mailboxes, a name that is not valid, or a missing `--yes` |
-| 3 | The data folder of the app cannot be read. | An unreadable data folder or a corrupt `mailboxes.json` |
+| 3 | The data folder of the app cannot be read. Nothing was changed. | An unreadable data folder or a corrupt `mailboxes.json` |
 | 4 | The output cannot be written. | A full disk, or a file that exists without `--overwrite` |
 | 5 | The app or another command uses the data folder. Nothing was changed. | `--reindex` while the app runs, or a `--wait` that ran out |
-| 6 | A job ran and failed for at least one target. The result is still printed. | A file that cannot be indexed, a full disk during an extraction, or a model download that failed |
+| 6 | A job ran and failed for at least one target. The result is still printed. | A file that cannot be indexed or does not exist, a full disk during an extraction, a mailbox that could not be prepared for AI search, or a model download that failed |
 | 130, 143, 129 | Ctrl-C, SIGTERM or SIGHUP interrupted the command. The jobs were cancelled cleanly. | Ctrl-C during `--index` |
 
 Every error writes its text to standard error after `mbox-viewer:`. Standard output stays empty,
@@ -213,10 +218,13 @@ The commands that run long jobs (`--index`, `--update`, `--reindex`, `--embed`,
 
 | Value | What standard error shows |
 |---|---|
-| `text` | In a terminal, one line is shown and updated in place. It reads like `Indexing "Takeout" (extracting): 1.2 GB of 5.0 GB, 24%`. When standard error goes to a file or a pipe, it writes one line per phase and per 10 percent step. This is the default. |
+| `text` | In a terminal, one line is shown and updated in place. It reads like `Indexing "Takeout" (extracting): 1.2 GB of 4.7 GB, 25%`. When standard error goes to a file or a pipe, it writes one line per phase and per 10 percent step. This is the default. |
 | `json` | The command writes one JSON object per line in the form `{"event": ..., "payload": ...}`. The events are `indexing-progress`, `mailbox-updated`, `model-status` and `embedding-progress`. |
 | `none` | The command writes no progress. Errors and notes are still written. |
 
+Sizes in the progress lines and in the tables use binary units with one decimal, so a 5 GB file
+reads `4.7 GB`. Counts are grouped with commas, so 48213 messages read `48,213`. The JSON output
+keeps plain numbers.
 Standard output only receives the result, whatever `--progress` says. A scheduled job usually
 passes `--progress none --json` and keeps the result in a file.
 
@@ -226,12 +234,14 @@ Read, tag and folder commands stop at once, because each of their writes is comp
 A command that runs jobs reacts in two steps:
 
 1. The first Ctrl-C cancels every job and prints `mbox-viewer: cancelling, press Ctrl-C again to
-   stop at once`. The command waits for the jobs to stop, releases the data folder and exits with
+   stop at once`. The work that the command had not started yet, such as the next path of an
+   `--index` or the AI search preparation that follows an indexing, starts cancelled and does
+   nothing. The command waits for the jobs to stop, releases the data folder and exits with
    code 130 (143 for SIGTERM, 129 for SIGHUP). Standard error says what was cancelled. For
    example, `interrupted: indexing of "Takeout" was cancelled. Its previous index is kept.`
-2. A second Ctrl-C ends the command at once. The next command that needs the data folder, or the
-   next app start, removes the unfinished index. An unfinished model download resumes the next
-   time.
+2. A second Ctrl-C ends the command at once, even while the first one is still cancelling. The
+   next command that needs the data folder, or the next app start, removes the unfinished index.
+   An unfinished model download resumes the next time.
 
 A mailbox that had an index keeps it. A mailbox indexed for the first time is marked cancelled,
 and `--reindex` indexes it again. On Windows, Ctrl-C and Ctrl-Break count as SIGINT, and closing

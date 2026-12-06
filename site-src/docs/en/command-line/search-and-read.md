@@ -90,8 +90,8 @@ mbox-viewer --list-mailboxes
 
 ```text
 ID                NAME               KIND    STATUS  MESSAGES  FIRST       LAST        PATH
-3f9a1c0d5b7e2a64  All mail           mbox    ready      48213  2009-04-02  2024-11-28  /home/alex/Mail/All mail.mbox
-a07c6e19d2f4b851  Thunderbird Inbox  mbox    stale       9120                          /home/alex/Mail/Inbox.mbox
+3f9a1c0d5b7e2a64  All mail           mbox    ready     48,213  2009-04-02  2024-11-28  /home/alex/Mail/All mail.mbox
+a07c6e19d2f4b851  Thunderbird Inbox  mbox    stale      9,120                          /home/alex/Mail/Inbox.mbox
 5d2e8b3f0a9c6714  invoices           folder  ready        312  2021-01-04  2024-10-30  /home/alex/Mail/invoices
 ```
 
@@ -218,7 +218,8 @@ as `Saved /Users/alex/Desktop/message.eml (479 B).`
   as `?`, so that a crafted message cannot take over the terminal. Standard error says how many
   were replaced. A pipe or a redirection receives the exact bytes.
 - `--out` refuses a file that exists (exit code 4) unless `--overwrite` is given.
-- `--out` refuses a file inside the data folder of the app and the mail file of any mailbox.
+- `--out` refuses a file inside the data folder or the logs folder of the app, and the mail file
+  of any mailbox.
 - With `--json`, the command prints `{ "id", "size", "raw" }`, where `raw` is the source as text
   with invalid bytes replaced. With `--out` and `--json`, it prints `{ "id", "size", "path" }`.
 
@@ -240,7 +241,7 @@ file takes the name of the attachment, and `--file-name` chooses another one. Th
 `Saved <path> (<size>).`, or `{ "path", "file_name", "size" }` with `--json`. On macOS, the file
 is marked as downloaded, as a file saved from the app is. These rules apply:
 
-- `--out` must be an existing folder outside the data folder of the app.
+- `--out` must be an existing folder outside the data folder and the logs folder of the app.
 - An existing file stops the command with exit code 4, unless `--overwrite` is given.
 - `--out -` writes the bytes to standard output. It cannot be combined with `--json`,
   `--file-name` or `--overwrite`.

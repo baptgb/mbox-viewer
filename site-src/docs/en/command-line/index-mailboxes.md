@@ -43,7 +43,8 @@ faq:
       it, and a new mailbox is marked cancelled until `--reindex` indexes it again.
   - q: Why does the command exit with code 6?
     a: >-
-      A job ran and failed for at least one path or mailbox. The result is still printed, and
+      A job ran and failed for at least one path or mailbox. A path that does not exist and a
+      mailbox that could not be prepared for AI search count too. The result is still printed, and
       standard error has one line per failure with its code and its message.
   - q: Do I need --embed after --index?
     a: >-
@@ -81,7 +82,7 @@ mbox-viewer --index ~/Mail/Archive.mbox
 
 ```text
 ACTION   NAME     STATUS  MESSAGES  ERRORS  PATH
-indexed  Archive  ready      48213       0  /Users/alex/Mail/Archive.mbox
+indexed  Archive  ready     48,213       0  /Users/alex/Mail/Archive.mbox
 Indexed 1 mailbox (48,213 messages).
 ```
 
@@ -97,7 +98,8 @@ Indexed 1 mailbox (48,213 messages).
 A path that is already in the library and has not changed is reported `unchanged`, and the
 command exits with code 0. A file that changed is indexed again. A path that cannot be opened does
 not stop the others. It gets a `failed` line, and the command exits with code 6 once every other
-path is done.
+path is done. A path that does not exist gets a `missing` line with the error code `missing`. When
+none of the paths exists, the command exits with code 6 without touching the data folder.
 
 ## How do I index a Google Takeout archive?
 
@@ -148,7 +150,10 @@ With `--json`, it prints one item per target:
 
 `mailbox` is the same object as in `--list-mailboxes`, shortened here, or `null` when no mailbox
 was created. A failed target carries `error` with a `code`, a `message` and its `params`, and a
-mailbox that ended in an error state carries its `status_reason`.
+mailbox that ended in an error state carries its `status_reason`. When `--index`, `--update` or
+`--reindex` prepares a mailbox for AI search, its item also carries `ai_search`. An example
+is `{ "state": "ready" }`. The state is `queued`, `running`, `ready`, `partial`, `cancelled` or
+`failed`, and a failed state adds `error` with a `code` and a `message`.
 
 | Action | Meaning |
 |---|---|
@@ -158,11 +163,14 @@ mailbox that ended in an error state carries its `status_reason`.
 | `prepared` | The mailbox was prepared for AI search (`--embed`). |
 | `removed` | The mailbox was taken off the list (`--remove`). |
 | `failed` | The path could not be opened, or the job ended in an error. |
-| `missing` | The source file or folder is no longer at its path. |
+| `missing` | The path does not exist, or the source file or folder is no longer at its path. |
 | `cancelled` | A signal cancelled the job. |
 
 `failed`, `missing` and `cancelled` make the command exit with code 6, and standard error gets
-one line per target in the form `<input>: <code>: <message>`.
+one line per target in the form `<input>: <code>: <message>`. A failed AI search preparation also
+gives exit code 6. The line keeps its action, such as `indexed`, because the index itself is
+fine. Standard error then says `preparing "<name>" for AI search failed: <code>: <message>`, and
+`--embed` prepares the mailbox again later.
 
 ## How do I keep mailboxes up to date?
 
@@ -197,6 +205,10 @@ Without `--yes`, the command changes nothing, exits with code 2 and says what it
 mbox-viewer: --remove would remove the mailbox "Old archive" (9,120 messages) from the mailbox list, with the index. Its tags and folders are set aside and come back when the same file is opened again. Run the command again with --yes to confirm.
 ```
 
+When the mailbox is shared with AI assistants, the text adds this sentence before the last one:
+`It is no longer shared with AI assistants: run --share again after opening it.` This refusal
+comes before the command takes the data folder, so it answers even while the app is open.
+
 ## How do I prepare mailboxes for AI search?
 
 When the [AI search model](/docs/search/ai-search) is installed, `--index`, `--update` and
@@ -218,9 +230,9 @@ explains how to install it.
 
 ## What happens when I press Ctrl-C?
 
-The first Ctrl-C cancels the running jobs. The command waits for them to stop, releases the data
-folder and exits with code 130. Standard output stays empty, and standard error says what was
-cancelled:
+The first Ctrl-C cancels the running jobs, and the paths or mailboxes that the command had not
+started yet are cancelled too. The command waits for the jobs to stop, releases the data folder
+and exits with code 130. Standard output stays empty, and standard error says what was cancelled:
 
 ```text
 mbox-viewer: cancelling, press Ctrl-C again to stop at once
@@ -243,7 +255,10 @@ mbox-viewer --update --progress none --wait 6h --json
 
 `--wait 6h` lets the job start as soon as you quit the app. If the app is still open after six
 hours, the job exits with code 5 and changes nothing. Read the exit code in the log of the
-scheduler to tell an update that failed from a busy data folder.
+scheduler to tell an update that failed from a busy data folder. The job reads the mailbox list
+only once the app has quit. A mailbox that you added or removed in the app while the job waited
+is therefore checked or left out as it should be. A mailbox named on the command line and removed
+meanwhile stops the job with `mailbox not found` and exit code 1.
 
 ### With cron on Linux
 

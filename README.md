@@ -693,15 +693,22 @@ app to be closed: while it runs, they exit with code 5 and change nothing, unles
 copy in a temporary folder, so it works with the app open and leaves nothing in the library.
 Commands that lose data or break connected AI clients (`--remove`, `--delete-tag`,
 `--delete-folder`, `--uninstall-model`, `--regenerate-mcp-token`) need `--yes`, and the bulk tag
-and folder commands accept `--dry-run`. An export holds at most 10,000 messages and 2 GiB.
+and folder commands accept `--dry-run`. An export holds at most 10,000 messages and 2 GiB: a
+larger selection is refused with `export_too_many` or `export_too_large` (exit 1) before any file
+is written, and `--extract` checks every destination before it writes its first file. A command
+that waits with `--wait` reads the mailbox list once it holds the data folder, so a mailbox added
+or removed in the app meanwhile is handled as it should be.
 `--settings` never prints the MCP token; only `--mcp-config` does.
 
-Exit codes: 0 success, 1 not found or not ready (mailbox, message, tag, folder, model) or a
-refusal of the app, 2 wrong arguments or a missing `--yes`, 3 unreadable data folder, 4 output
-that cannot be written, 5 the app or another command uses the data folder (nothing changed), 6 a
-job ran and failed for at least one target (the JSON result is still printed), 130, 143 and 129
-interrupted by Ctrl-C, SIGTERM or SIGHUP (the jobs are cancelled cleanly; a second Ctrl-C stops
-at once). Long commands write their progress to stderr (`--progress text`, `json` or `none`).
+Exit codes: 0 success, 1 not found or not ready (mailbox, message, tag, folder, model), a
+refusal of the app or an export over the caps, 2 wrong arguments or a missing `--yes`, 3
+unreadable data folder or `mailboxes.json` (nothing changed), 4 output that cannot be written, 5
+the app or another command uses the data folder (nothing changed), 6 a job ran and failed for at
+least one target, the preparation for AI search after an indexing included (the JSON result is
+still printed), 130, 143 and 129 interrupted by Ctrl-C, SIGTERM or SIGHUP (the jobs, and the work
+not started yet, are cancelled cleanly; a second Ctrl-C stops at once). Long commands write their
+progress to stderr (`--progress text`, `json` or `none`); sizes use binary units (`4.7 GB`) and
+counts are grouped with commas in text output.
 On Windows the executable is a windowed program: in `cmd.exe`, run it with
 `start "" /wait "%LOCALAPPDATA%\Mbox Viewer\mbox-viewer.exe" ...` to wait for it and get
 `%ERRORLEVEL%`, and in PowerShell use `Start-Process -Wait -PassThru -NoNewWindow

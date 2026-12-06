@@ -95,8 +95,8 @@ mbox-viewer --list-mailboxes
 
 ```text
 ID                NAME               KIND    STATUS  MESSAGES  FIRST       LAST        PATH
-3f9a1c0d5b7e2a64  All mail           mbox    ready      48213  2009-04-02  2024-11-28  /home/alex/Mail/All mail.mbox
-a07c6e19d2f4b851  Thunderbird Inbox  mbox    stale       9120                          /home/alex/Mail/Inbox.mbox
+3f9a1c0d5b7e2a64  All mail           mbox    ready     48,213  2009-04-02  2024-11-28  /home/alex/Mail/All mail.mbox
+a07c6e19d2f4b851  Thunderbird Inbox  mbox    stale      9,120                          /home/alex/Mail/Inbox.mbox
 5d2e8b3f0a9c6714  invoices           folder  ready        312  2021-01-04  2024-10-30  /home/alex/Mail/invoices
 ```
 
@@ -226,8 +226,8 @@ affiche une ligne comme `Saved /Users/alex/Desktop/message.eml (479 B).`
   le terminal. La sortie d'erreur indique combien ont été remplacés. Un tube ou une redirection
   reçoit les octets exacts.
 - `--out` refuse un fichier qui existe (code de sortie 4), sauf si `--overwrite` est donné.
-- `--out` refuse un fichier situé dans le dossier de données de l'application, ainsi que le fichier
-  de messagerie de toute boîte mail.
+- `--out` refuse un fichier situé dans le dossier de données ou dans le dossier des journaux de
+  l'application, ainsi que le fichier de messagerie de toute boîte mail.
 - Avec `--json`, la commande écrit `{ "id", "size", "raw" }`, où `raw` contient la source en texte
   avec les octets non valides remplacés. Avec `--out` et `--json`, elle écrit
   `{ "id", "size", "path" }`.
@@ -251,7 +251,8 @@ prend le nom de la pièce jointe, et `--file-name` en choisit un autre. La comma
 est marqué comme téléchargé, comme un fichier enregistré depuis l'application. Ces règles
 s'appliquent :
 
-- `--out` doit être un dossier existant, hors du dossier de données de l'application.
+- `--out` doit être un dossier existant, hors du dossier de données et du dossier des journaux de
+  l'application.
 - Un fichier existant arrête la commande avec le code de sortie 4, sauf si `--overwrite` est donné.
 - `--out -` écrit les octets sur la sortie standard. Cette forme refuse `--json`,
   `--file-name` et `--overwrite`.

@@ -114,7 +114,8 @@ commands with examples.
       "messages": 48213,
       "errors": 0,
       "status_reason": "<when the mailbox ended in an error state>",
-      "error": { "code": "...", "message": "...", "params": {} }
+      "error": { "code": "...", "message": "...", "params": {} },
+      "ai_search": { "state": "failed", "error": { "code": "internal", "message": "..." } }
     }
   ]
 }
@@ -122,8 +123,11 @@ commands with examples.
 
 `action` is `indexed`, `reindexed`, `unchanged`, `prepared`, `removed`, `failed`, `missing` or
 `cancelled`. `mailbox` is the `list_mailboxes` item, or `null` when no mailbox exists for the
-target. `messages`, `errors`, `status_reason` and `error` appear only when they apply. [Index and
-update mailboxes from a terminal](/docs/command-line/index-mailboxes) describes these commands.
+target. `messages`, `errors`, `status_reason` and `error` appear only when they apply.
+`ai_search` appears when `--index`, `--update` or `--reindex` prepared the mailbox for AI search.
+Its `state` is `queued`, `running`, `ready`, `partial`, `cancelled` or `failed`, and a failed state
+adds `error` and makes the command exit with code 6. [Index and update mailboxes from a
+terminal](/docs/command-line/index-mailboxes) describes these commands.
 
 ## Extract
 
@@ -133,7 +137,8 @@ update mailboxes from a terminal](/docs/command-line/index-mailboxes) describes 
 | `--extract` | `<path>...` | `--out FOLDER` (required), `--query QUERY` (default: every message), `--entry NAME`, `--format FORMAT`, `--file-name NAME` (one mailbox only), `--overwrite`, `--work-dir FOLDER`, `--progress FORMAT`, `--json` | Works on a private copy | `{ "indexed", "sources": [ <list_mailboxes item> ], "exports": [ <export_messages result> ] }` |
 
 One export file holds 10,000 messages and 2 GiB at most, and `--ids` accepts 10,000 ids for
-`--export`. [Extract the messages that match a
+`--export`. A larger selection stops both commands with `export_too_many` or `export_too_large`
+and exit code 1 before any file is written. [Extract the messages that match a
 search](/docs/command-line/extract-from-an-archive) describes both commands.
 
 ## Tags and folders
@@ -178,12 +183,15 @@ describes these commands.
 
 | Command | Arguments | Options | Class | `--json` |
 |---|---|---|---|---|
-| `--model-status` | (none) | `--json` | Works while the app is open | the model status, `{ "state", "model_id", "download_bytes", "bytes_done", "installed_at", "error", "fallback_available", ... }` |
+| `--model-status` | (none) | `--json` | Works while the app is open | the model status, `{ "state", "model_id", "download_bytes", "bytes_done", "installed_at", "error", "fallback_available", "prompt", "snoozed_until", "model_dir" }` |
 | `--install-model` | (none) | `--allow-fallback`, `--no-embed`, `--wait DURATION`, `--progress FORMAT`, `--json` | Needs the app to be closed | the model status |
 | `--reinstall-model` | (none) | `--no-embed`, `--wait DURATION`, `--progress FORMAT`, `--json` | Needs the app to be closed | the model status |
 | `--uninstall-model` | (none) | `--yes` (required), `--wait DURATION`, `--json` | Needs the app to be closed | the model status |
 
-`state` is `not_installed`, `installed` or `failed` for `--model-status`.
+`state` is `not_installed`, `downloading`, `verifying`, `installed` or `failed`. `--model-status`
+reports only `not_installed`, `installed` or `failed`, because it never reads a download of
+another process. `--uninstall-model --yes` without an installed model changes nothing and
+exits with code 0, even while the app is open.
 
 ## Info
 

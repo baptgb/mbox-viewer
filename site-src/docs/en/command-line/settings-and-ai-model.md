@@ -48,7 +48,8 @@ faq:
   - q: What does --uninstall-model delete?
     a: >-
       It deletes the AI search model and the AI search data of every mailbox. The mailboxes, their
-      indexes, tags and folders stay, and keyword search keeps working.
+      indexes, tags and folders stay, and keyword search keeps working. When no model is installed,
+      it changes nothing and exits with code 0, even while the app is open.
   - q: Where are the data folder and the logs?
     a: >-
       Run `mbox-viewer --paths`. It prints the data folder, the logs folder, the MCP audit log, the
@@ -73,7 +74,7 @@ app to be closed, as [Use Mbox Viewer from a terminal](/docs/command-line/overvi
 | `--model-status` | It works. | It says whether the AI search model is installed. |
 | `--install-model` | It exits with code 5. | It downloads and installs the model. The mailboxes are then prepared for AI search. |
 | `--reinstall-model` | It exits with code 5. | It downloads and installs the model again. |
-| `--uninstall-model` | It exits with code 5. | It removes the model and the AI search data. It needs `--yes`. |
+| `--uninstall-model` | It exits with code 5, unless no model is installed. | It removes the model and the AI search data. It needs `--yes`. |
 
 ## How do I read the settings?
 
@@ -122,9 +123,10 @@ relative export folder is taken from the current folder. A folder that does not 
 inside the data folder of the app stops the command with `invalid_export_dir` and exit code 2.
 When the MCP server is off, a note reminds you that AI assistants see the change once it is on.
 
-When `settings.json` cannot be read, `--set-settings` refuses to replace it and exits with code 1,
-because the file may hold your token and your shared mailboxes. Run the command again with `--yes`
-to replace it with the default settings plus your change. `--share`, `--unshare` and
+When `settings.json` cannot be read, `--set-settings` refuses to replace it and exits with code 2,
+because the file may hold your token and your shared mailboxes. The message says `--yes replaces it
+with the default settings plus this change (MCP token and shared mailboxes included)`. Run the
+command again with `--yes` to replace it with the default settings plus your change. `--share`, `--unshare` and
 `--regenerate-mcp-token` refuse in that case too, and the message gives the command that repairs
 the file.
 
@@ -215,10 +217,11 @@ With `--json`, it prints the model status object of the app, whose `state` field
 value. It never reports a download that another process is running.
 
 `--install-model` downloads the model (149 MB), checks it, installs it and then prepares every
-ready mailbox for AI search. The progress goes to standard error:
+ready mailbox for AI search. The progress goes to standard error, with sizes in binary units, so
+the 149 MB download reads `141.8 MB`:
 
 ```text
-Downloading the AI search model: 52 MB of 149 MB (34%)
+Downloading the AI search model: 48.6 MB of 141.8 MB (34%)
 ```
 
 - `--no-embed` installs the model and prepares no mailbox. `--embed` prepares them later, as
@@ -254,5 +257,7 @@ mbox-viewer --uninstall-model --yes
 files. It never falls back to the original model, so run `--install-model --allow-fallback` when
 it asks for that. `--uninstall-model` deletes the model and the AI search data of every mailbox.
 Without `--yes`, it explains what it would delete, changes nothing and exits with code 2. Without
-an installed model, it changes nothing and exits with code 0. Both commands print the new model
-status, and keyword search keeps working without the model.
+an installed model, `--uninstall-model --yes` changes nothing, keeps your settings and exits with
+code 0, even while the app is open. It prints the model status and the note `the AI search model
+is not installed; nothing was changed`. Both commands print the new model status, and keyword
+search keeps working without the model.

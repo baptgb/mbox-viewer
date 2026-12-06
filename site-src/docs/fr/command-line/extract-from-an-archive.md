@@ -84,7 +84,7 @@ La commande prend un ou plusieurs chemins, puis ces options :
 | `--query QUERY` | Une requête | Elle choisit les messages à exporter. Par défaut, tous les messages sont choisis. |
 | `--format FORMAT` | `mbox` ou `eml_zip` | Elle écrit un fichier `.mbox` ou un zip de fichiers `.eml` par boîte mail. La valeur par défaut est `mbox`. |
 | `--file-name NAME` | Un simple nom de fichier | Elle nomme le fichier quand les chemins contiennent une seule boîte mail. |
-| `--overwrite` | (aucune) | Elle remplace un fichier du même nom. Sans elle, un fichier existant arrête la commande avec le code de sortie 4. |
+| `--overwrite` | (aucune) | Elle remplace un fichier du même nom. Sans elle, un fichier existant arrête la commande avec le code de sortie 4 avant l'écriture du moindre fichier. |
 | `--entry NAME` | Une entrée listée par `--list-archive` | Elle ouvre une seule entrée de l'archive. Elle demande exactement un chemin `.zip`. |
 | `--work-dir FOLDER` | Un dossier existant | Il contient la copie privée à la place du dossier temporaire du système. |
 | `--progress FORMAT` | `text`, `json` ou `none` | Elle choisit la façon d'écrire la progression sur la sortie d'erreur. |
@@ -110,9 +110,12 @@ comparaison se fait par mots-clés.
 
 Le dossier de données de l'application n'est jamais modifié : l'application peut donc rester
 ouverte, et l'archive n'apparaît pas dans sa barre latérale. Le dossier de travail est aussi
-supprimé après une erreur ou un Ctrl-C. Quand un plantage de l'ordinateur en laisse un, le
-prochain `--extract` le supprime. Un `--work-dir` situé dans le dossier de données de
-l'application est refusé avec le code de sortie 2.
+supprimé après une erreur ou un Ctrl-C. Ses fichiers sont supprimés pendant que la commande tient
+encore le dossier, si bien qu'un plantage pendant cette étape laisse un dossier que le prochain
+`--extract` supprime. Un plantage au tout dernier moment peut laisser un dossier
+`mbox-viewer-extract-` vide qui reste, et vous pouvez le supprimer à la main. Un `--work-dir`
+situé dans le dossier de données ou dans le dossier des journaux de l'application est refusé avec
+le code de sortie 2.
 
 Quand chaque chemin désigne une boîte mail déjà présente dans la liste et `ready`, la commande se
 passe de la copie privée. Elle exporte depuis l'index existant et n'indexe rien. Un chemin désigne
@@ -149,17 +152,26 @@ remarque sur la sortie d'erreur la nomme.
 
 ## Quelles limites et quelles erreurs s'appliquent ?
 
+La commande vérifie chaque export avant d'écrire le premier fichier. Un refus de ce tableau avec le
+code de sortie 1, 2 ou 4 ne laisse donc aucun fichier d'export, même quand les chemins contiennent
+plusieurs boîtes mail.
+
 | Situation | Ce qui se passe | Code de sortie |
 |---|---|---|
-| Plus de 10 000 messages correspondent dans une boîte mail | La commande écrit `export_too_many: Too many messages to export (max 10000) in "<name>"` et vous demande de resserrer la requête. Rien n'est écrit. | 1 |
-| Les messages trouvés d'une boîte mail dépassent 2 Gio | La commande vous demande de resserrer la sélection. | 2 |
+| Plus de 10 000 messages correspondent dans une boîte mail | La commande écrit `export_too_many: Too many messages to export (max 10 000) in "<name>"` et vous demande de resserrer la requête. Rien n'est écrit. | 1 |
+| Les messages trouvés d'une boîte mail dépassent 2 Gio | La commande écrit `export_too_large: The messages to export exceed 2 GiB in "<name>"` et vous demande de resserrer la requête. Rien n'est écrit. | 1 |
 | Aucun message ne correspond dans aucune boîte mail | `no message matches the query, so nothing was exported` | 1 |
+| Un fichier d'export remplacerait le fichier de messagerie d'une boîte mail de la liste | La commande le refuse même avec `--overwrite`. Rien n'est écrit. | 1 |
 | `--file-name` avec plusieurs boîtes mail | La commande nomme les boîtes mail et vous demande de retirer l'option. | 2 |
+| Un fichier d'export existe déjà et `--overwrite` manque | `<file> already exists, so nothing was exported`, suivi des options qui l'évitent | 4 |
+| Deux boîtes mail recevraient le même nom de fichier | La commande nomme les deux boîtes mail et vous demande de les extraire en deux fois. Des noms qui ne diffèrent que par les majuscules comptent comme identiques. | 4 |
 | Un chemin ne peut pas être ouvert ou indexé | Les autres chemins sont quand même exportés, le résultat JSON est écrit et la sortie d'erreur contient une ligne par échec. | 6 |
+| Un export échoue pendant son écriture, après l'écriture d'un autre fichier | Les autres boîtes mail sont quand même exportées et le résultat JSON liste les fichiers écrits. La sortie d'erreur contient une ligne par boîte mail en échec, et une dernière ligne qui commence par `already written:` liste les fichiers. | 6 |
 | Le disque du dossier de travail est plein | La sortie d'erreur se termine par `use --work-dir to extract on another disk`. | 6 |
 | Ctrl-C | Le dossier de travail est supprimé, et la sortie d'erreur liste les fichiers déjà écrits. | 130 |
 
-`--out` doit être un dossier existant, hors du dossier de données de l'application. Même avec
+`--out` doit être un dossier existant, hors du dossier de données et du dossier des journaux de
+l'application. Même avec
 `--overwrite`, la commande refuse d'écrire par-dessus le fichier de messagerie d'une boîte mail de
 la liste. La copie privée a besoin d'espace libre pour les messages extraits et leur index.
 Dirigez `--work-dir` vers un disque plus grand quand le disque système manque de place.
@@ -192,7 +204,8 @@ La commande affiche `Exported <count> messages to <path> (<size>).`, ou le résu
   Une ligne `From ` précède chacun d'eux (la variante mboxrd). Le format `eml_zip` écrit un fichier zip qui
   contient un fichier `.eml` par message.
 - Un export contient au plus 10 000 messages et 2 Gio de messages. Une sélection plus grosse
-  arrête `--export` avec le code de sortie 2, et aucun fichier n'est écrit.
+  arrête `--export` avec `export_too_many` ou `export_too_large` et le code de sortie 1, et aucun
+  fichier n'est écrit.
 - Un dossier dynamique exporte les messages de sa dernière actualisation. Lancez d'abord
   `--refresh-folders` si sa requête doit être exécutée de nouveau.
 - La commande s'arrête avec le code de sortie 1 quand aucun des identifiants donnés n'existe. Les
