@@ -21,6 +21,30 @@ struct Events {
 }
 
 impl Events {
+    /// Mailbox events and the last progress events, for a failure message.
+    fn describe(&self) -> String {
+        let mailboxes = self.mailboxes.lock().expect("lock");
+        let progress = self.progress.lock().expect("lock");
+        let last: Vec<&IndexingProgress> = progress.iter().rev().take(3).collect();
+        format!(
+            "mailboxes {mailboxes:?}, {} progress events, last ones {last:?}",
+            progress.len()
+        )
+    }
+
+    /// Waits for a mailbox event satisfying `pred`; `None` after [`EVENT_TIMEOUT`].
+    fn try_wait(&self, pred: impl Fn(&MailboxInfo) -> bool) -> Option<MailboxInfo> {
+        let guard = self.mailboxes.lock().expect("lock");
+        let (guard, timeout) = self
+            .changed
+            .wait_timeout_while(guard, EVENT_TIMEOUT, |events| !events.iter().any(&pred))
+            .expect("wait");
+        if timeout.timed_out() {
+            return None;
+        }
+        guard.iter().rev().find(|m| pred(m)).cloned()
+    }
+
     fn wait(&self, pred: impl Fn(&MailboxInfo) -> bool) -> MailboxInfo {
         let guard = self.mailboxes.lock().expect("lock");
         let (guard, timeout) = self
@@ -28,11 +52,10 @@ impl Events {
             .wait_timeout_while(guard, EVENT_TIMEOUT, |events| !events.iter().any(&pred))
             .expect("wait");
         if timeout.timed_out() {
-            let progress = self.progress.lock().expect("lock");
-            let last: Vec<&IndexingProgress> = progress.iter().rev().take(3).collect();
+            drop(guard);
             panic!(
-                "expected event not received after {EVENT_TIMEOUT:?}: mailboxes {guard:?}, {} progress events, last ones {last:?}",
-                progress.len()
+                "expected event not received after {EVENT_TIMEOUT:?}: {}",
+                self.describe()
             );
         }
         guard
@@ -106,10 +129,54 @@ fn copy(env: &Env, name: &str) -> PathBuf {
     dest
 }
 
-fn settle(events: &Events, info: MailboxInfo) -> MailboxInfo {
+/// What the state knows about `id` and its job, read with `try_lock` only (never blocks).
+fn state_dump(state: &AppState, id: &str) -> String {
+    let entry = match state.mailboxes.try_lock() {
+        Ok(map) => map.get(id).map_or("no entry".to_string(), |e| {
+            format!(
+                "status {:?}, progress {:?}, cancel flag {:?}, index {}",
+                e.info.status,
+                e.info
+                    .progress
+                    .as_ref()
+                    .map(|p| (p.phase, p.messages, p.bytes_read)),
+                e.cancel.as_ref().map(|c| c.load(Ordering::SeqCst)),
+                if e.index.is_some() { "some" } else { "none" }
+            )
+        }),
+        Err(_) => "map locked".to_string(),
+    };
+    let queue = match state.indexing_queue.state.try_lock() {
+        Ok(q) => format!("running {}, waiting {:?}", q.running, q.waiting),
+        Err(_) => "queue locked".to_string(),
+    };
+    let locks = match state.job_locks.try_lock() {
+        Ok(locks) => locks
+            .iter()
+            .map(|(k, l)| {
+                format!(
+                    "{k}: {}",
+                    if l.try_lock().is_ok() { "free" } else { "held" }
+                )
+            })
+            .collect::<Vec<_>>()
+            .join(", "),
+        Err(_) => "job locks map locked".to_string(),
+    };
+    format!("entry: {entry}; queue: {queue}; job locks: [{locks}]")
+}
+
+fn settle(state: &AppState, events: &Events, info: MailboxInfo) -> MailboxInfo {
     let id = info.id.clone();
     let done = if info.status == MailboxStatus::Indexing {
-        events.wait(|m| m.id == id && m.status != MailboxStatus::Indexing)
+        match events.try_wait(|m| m.id == id && m.status != MailboxStatus::Indexing) {
+            Some(done) => done,
+            None => panic!(
+                "{id} still indexing after {EVENT_TIMEOUT:?}; {}; events {}",
+                state_dump(state, &id),
+                events.describe()
+            ),
+        }
     } else {
         info
     };
@@ -123,7 +190,7 @@ fn open_entry(env: &Env, path: &Path, entry: Option<&str>) -> MailboxInfo {
         .state
         .open_mailbox_entry(path, entry, events.clone())
         .expect("open");
-    settle(&events, info)
+    settle(&env.state, &events, info)
 }
 
 fn subjects(state: &AppState, id: &str, query: &str) -> Vec<String> {
@@ -306,7 +373,10 @@ fn split_takeout_parts_opened_together_form_one_mailbox() {
         .state
         .open_archives(&[second.clone(), first.clone()], events.clone())
         .expect("open");
-    let opened: Vec<MailboxInfo> = opened.into_iter().map(|i| settle(&events, i)).collect();
+    let opened: Vec<MailboxInfo> = opened
+        .into_iter()
+        .map(|i| settle(&env.state, &events, i))
+        .collect();
     let names: Vec<&str> = opened.iter().map(|m| m.name.as_str()).collect();
     assert_eq!(
         names,
