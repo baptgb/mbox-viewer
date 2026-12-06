@@ -15,6 +15,8 @@ const EVENT_TIMEOUT: Duration = Duration::from_secs(180);
 #[derive(Default)]
 struct Events {
     mailboxes: Mutex<Vec<MailboxInfo>>,
+    /// Progress events, kept so that a timeout says where the job stalled.
+    progress: Mutex<Vec<IndexingProgress>>,
     changed: Condvar,
 }
 
@@ -25,10 +27,14 @@ impl Events {
             .changed
             .wait_timeout_while(guard, EVENT_TIMEOUT, |events| !events.iter().any(&pred))
             .expect("wait");
-        assert!(
-            !timeout.timed_out(),
-            "expected event not received after {EVENT_TIMEOUT:?}: {guard:?}"
-        );
+        if timeout.timed_out() {
+            let progress = self.progress.lock().expect("lock");
+            let last: Vec<&IndexingProgress> = progress.iter().rev().take(3).collect();
+            panic!(
+                "expected event not received after {EVENT_TIMEOUT:?}: mailboxes {guard:?}, {} progress events, last ones {last:?}",
+                progress.len()
+            );
+        }
         guard
             .iter()
             .rev()
@@ -39,7 +45,9 @@ impl Events {
 }
 
 impl Emitter for Events {
-    fn emit_progress(&self, _progress: &IndexingProgress) {}
+    fn emit_progress(&self, progress: &IndexingProgress) {
+        self.progress.lock().expect("lock").push(progress.clone());
+    }
     fn emit_mailbox(&self, mailbox: &MailboxInfo) {
         self.mailboxes.lock().expect("lock").push(mailbox.clone());
         self.changed.notify_all();
