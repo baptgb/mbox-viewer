@@ -199,25 +199,12 @@ fn count_of(item: &Value) -> u64 {
     item["count"].as_u64().unwrap_or(0)
 }
 
-/// `1204` as `1,204` (the grouping of the command line texts).
-fn grouped(n: u64) -> String {
-    let digits = n.to_string();
-    let mut out = String::with_capacity(digits.len() + digits.len() / 3);
-    for (i, c) in digits.chars().enumerate() {
-        if i > 0 && (digits.len() - i).is_multiple_of(3) {
-            out.push(',');
-        }
-        out.push(c);
-    }
-    out
-}
-
 /// `no message`, `1 message`, `1,204 messages`.
 fn messages(n: u64) -> String {
     match n {
         0 => "no message".to_string(),
         1 => "1 message".to_string(),
-        n => format!("{} messages", grouped(n)),
+        n => format!("{} messages", render::thousands(n)),
     }
 }
 
@@ -266,7 +253,7 @@ impl Selected {
             if self.unknown.len() > MAX_LISTED_IDS {
                 line.push_str(&format!(
                     " and {} more",
-                    grouped((self.unknown.len() - MAX_LISTED_IDS) as u64)
+                    render::thousands((self.unknown.len() - MAX_LISTED_IDS) as u64)
                 ));
             }
             lines.push(line);
@@ -359,7 +346,7 @@ fn dry_run_reply(selected: &Selected) -> Reply {
     let sentence = match matched {
         0 => "No message matches".to_string(),
         1 => "1 message matches".to_string(),
-        n => format!("{} messages match", grouped(n)),
+        n => format!("{} messages match", render::thousands(n)),
     };
     let reply = Reply::text(
         json!({ "matched": matched, "unknown_ids": selected.unknown, "dry_run": true }),
@@ -382,7 +369,7 @@ fn bulk_reply(selected: &Selected, updated: u64, done: String) -> Reply {
             1 => "The matching message was already up to date; nothing was changed.".to_string(),
             n => format!(
                 "The {} matching messages were already up to date; nothing was changed.",
-                grouped(n)
+                render::thousands(n)
             ),
         }
     } else if updated < matched {
@@ -390,7 +377,7 @@ fn bulk_reply(selected: &Selected, updated: u64, done: String) -> Reply {
             "{done} (the other {} already up to date).",
             match matched - updated {
                 1 => "matching message was".to_string(),
-                n => format!("{} matching messages were", grouped(n)),
+                n => format!("{} matching messages were", render::thousands(n)),
             }
         )
     } else {

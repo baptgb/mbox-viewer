@@ -132,7 +132,7 @@ impl Reply {
 }
 
 /// Program name in the messages.
-const PROGRAM: &str = "mbox-viewer";
+pub(crate) const PROGRAM: &str = "mbox-viewer";
 
 /// Error of a command, written to stderr as `mbox-viewer: <text>`. Two errors are equal when
 /// they are the same variant with the same text and exit code.
@@ -631,7 +631,7 @@ pub fn execute(invocation: &Invocation) -> Result<Reply, CliError> {
             overwrite,
         } => {
             let (ctx, registry) = load(invocation)?;
-            export_dir(&ctx, out)?;
+            out_folder(&ctx, out, "--out")?;
             let mailbox = open(&ctx, &registry, mailbox)?;
             let selection = match selection {
                 BulkSelection::Query(query) => Selection::Query(query.clone()),
@@ -690,7 +690,7 @@ pub(crate) fn export_mailbox(
     mailbox: &ReadyMailbox,
     request: &ExportRequest,
 ) -> Result<Value, CliError> {
-    let dir = export_dir(ctx, &request.out)?;
+    let dir = out_folder(ctx, &request.out, "--out")?;
     let name =
         export_tool::export_name(request.file_name.as_deref(), request.format, &mailbox.name)
             .map_err(|sentence| CliError::Usage(format!("--file-name: {sentence}")))?;
@@ -704,7 +704,7 @@ pub(crate) fn export_mailbox(
     let plan = export_tool::plan(mailbox, &request.selection)
         .map_err(|p| export_error(ctx, mailbox, p, &dest))?;
     for registry in protect {
-        refuse_mailbox_source(ctx, registry, &dest)?;
+        refuse_mailbox_source(ctx, registry, &dest, "an export", "--file-name or --out")?;
     }
     let outcome = export_tool::write(
         mailbox,
@@ -771,10 +771,7 @@ pub fn resolve_mailbox<'r>(registry: &'r Registry, arg: &str) -> Result<&'r Mail
             candidates: several
                 .iter()
                 .map(|m| {
-                    let kind = serde_json::to_value(m.kind)
-                        .ok()
-                        .and_then(|v| v.as_str().map(str::to_string))
-                        .unwrap_or_default();
+                    let kind = render::enum_name(&m.kind);
                     (m.id.clone(), clean(&name_of(m)), kind, clean(&m.path))
                 })
                 .collect(),
@@ -884,50 +881,113 @@ fn attachment_error(
     }
 }
 
-/// Canonical `--out` folder: an existing folder outside the data directory of the app.
-fn export_dir(ctx: &Ctx, out: &Path) -> Result<PathBuf, CliError> {
-    let shown = clean(&out.to_string_lossy());
+/// The folder of the app that holds the canonical folder `dir`: `"logs"` or `"data"`. The logs
+/// folder is checked first: it lies inside the data folder when `--data-dir` is given.
+fn app_folder_of(ctx: &Ctx, dir: &Path) -> Option<&'static str> {
+    [(&ctx.dirs.logs, "logs"), (&ctx.dirs.data, "data")]
+        .into_iter()
+        .find(|(app_dir, _)| {
+            std::fs::canonicalize(app_dir).is_ok_and(|app_dir| dir.starts_with(app_dir))
+        })
+        .map(|(_, name)| name)
+}
+
+/// Refuses the canonical folder `dir` of `option` (given as `given`) when it lies inside the
+/// data or the logs folder of the app: a usage error that names the folder.
+pub(crate) fn outside_app_folders(
+    ctx: &Ctx,
+    dir: &Path,
+    option: &str,
+    given: &Path,
+) -> Result<(), CliError> {
+    match app_folder_of(ctx, dir) {
+        None => Ok(()),
+        Some(folder) => Err(CliError::Usage(format!(
+            "{option} cannot be inside the {folder} folder of Mbox Viewer (got {})",
+            clean(&given.to_string_lossy())
+        ))),
+    }
+}
+
+/// Canonical folder of `option` (`--out`): an existing folder outside the data and logs
+/// folders of the app (usage error otherwise).
+pub(crate) fn out_folder(ctx: &Ctx, out: &Path, option: &str) -> Result<PathBuf, CliError> {
     let dir = std::fs::canonicalize(out)
         .ok()
         .filter(|d| d.is_dir())
         .ok_or_else(|| {
-            CliError::Usage(format!("--out must be an existing folder (got {shown})"))
+            CliError::Usage(format!(
+                "{option} must be an existing folder (got {})",
+                clean(&out.to_string_lossy())
+            ))
         })?;
-    for app_dir in [&ctx.dirs.data, &ctx.dirs.logs] {
-        if let Ok(app_dir) = std::fs::canonicalize(app_dir)
-            && dir.starts_with(&app_dir)
-        {
-            return Err(CliError::Usage(format!(
-                "--out cannot be inside the data folder of Mbox Viewer (got {shown})"
-            )));
-        }
-    }
+    outside_app_folders(ctx, &dir, option, out)?;
     Ok(dir)
 }
 
-/// Refuses an export file that would replace the mail of a registered mailbox, or that lies
-/// inside the source folder of a folder mailbox, whatever `--overwrite` says
-/// ([`crate::export::destination_conflict`]).
-fn refuse_mailbox_source(ctx: &Ctx, registry: &Registry, dest: &Path) -> Result<(), CliError> {
+/// Refuses a file of the command line that would replace the mail of a registered mailbox, or
+/// that lies inside the source folder of a folder mailbox, whatever `--overwrite` says
+/// ([`crate::export::destination_conflict`]). `writer` names what writes (`an export`) and
+/// `choose` what to change (`--file-name or --out`).
+pub(crate) fn refuse_mailbox_source(
+    ctx: &Ctx,
+    registry: &Registry,
+    dest: &Path,
+    writer: &str,
+    choose: &str,
+) -> Result<(), CliError> {
     let sources = tools::protected_sources(&ctx.dirs.data, registry);
     match crate::export::destination_conflict(dest, &sources) {
         None => Ok(()),
         Some((crate::export::DestinationConflict::SourceFile, source)) => {
             Err(CliError::Refused(format!(
-                "{} is the mail of a mailbox that Mbox Viewer opened (\"{}\"), and an export \
-                 never replaces mail, even with --overwrite: choose another --file-name or --out",
+                "{} is the mail of a mailbox that Mbox Viewer opened (\"{}\"), and {writer} \
+                 never replaces mail, even with --overwrite: choose another {choose}",
                 clean(&dest.to_string_lossy()),
                 clean(&source.name)
             )))
         }
         Some((crate::export::DestinationConflict::InsideSourceFolder, source)) => {
             Err(CliError::Refused(format!(
-                "--out is inside a folder of messages that Mbox Viewer opened (\"{}\"), and an \
-                 export never writes into the mail: choose another --out folder",
+                "--out is inside a folder of messages that Mbox Viewer opened (\"{}\"), and \
+                 {writer} never writes into the mail: choose another folder for --out",
                 clean(&source.name)
             )))
         }
     }
+}
+
+/// How to get under the caps of one export file.
+const NARROW: &str = "Narrow the selection (for example the query, with after: and before:) and \
+                      export in several files; nothing was exported.";
+
+/// `export_too_many` (exit 1): the selection of `mailbox` holds more messages than one export
+/// file (`count`: how many match, when known).
+pub(crate) fn export_too_many(mailbox: &str, count: Option<u64>) -> CliError {
+    let code = ErrorCode::ExportTooMany;
+    let max = crate::export::MAX_EXPORT_MESSAGES;
+    let params = crate::messages::params([("max", max.to_string())]);
+    let matched = count.map_or_else(String::new, |n| {
+        format!(" ({} messages match)", render::thousands(n))
+    });
+    CliError::Refused(format!(
+        "{}: {} in \"{}\"{matched}. {NARROW}",
+        code.as_str(),
+        code.render(&params),
+        clean(mailbox)
+    ))
+}
+
+/// `export_too_large` (exit 1): the selected messages of `mailbox` exceed the bytes of one
+/// export file.
+pub(crate) fn export_too_large(mailbox: &str) -> CliError {
+    let code = ErrorCode::ExportTooLarge;
+    CliError::Refused(format!(
+        "{}: {} in \"{}\". {NARROW}",
+        code.as_str(),
+        code.render(&crate::messages::params([])),
+        clean(mailbox)
+    ))
 }
 
 fn export_error(
@@ -936,20 +996,9 @@ fn export_error(
     problem: ExportProblem,
     dest: &Path,
 ) -> CliError {
-    let max = crate::export::MAX_EXPORT_MESSAGES;
     match problem {
-        ExportProblem::TooMany(Some(count)) => CliError::Usage(format!(
-            "the selection has {count} messages, more than the {max} one export can hold: narrow \
-             the query (for example with after: and before:) and export in several files"
-        )),
-        ExportProblem::TooMany(None) => CliError::Usage(format!(
-            "the selection has more than the {max} messages one export can hold: narrow the query"
-        )),
-        ExportProblem::TooLarge(_) => CliError::Usage(format!(
-            "the selected messages exceed {} GiB, the most one export can hold: narrow the \
-             selection and export in several files",
-            crate::export::MAX_EXPORT_BYTES / (1024 * 1024 * 1024)
-        )),
+        ExportProblem::TooMany(count) => export_too_many(&mailbox.name, count),
+        ExportProblem::TooLarge(_) => export_too_large(&mailbox.name),
         ExportProblem::Exists(_) => CliError::Output(format!(
             "{} already exists: pass --overwrite to replace it, or choose another --file-name",
             dest.display()
@@ -1133,6 +1182,143 @@ mod tests {
             EXIT_USAGE
         );
         assert_eq!(CliError::DataDir("x".into()).exit_code(), EXIT_DATA_DIR);
+    }
+
+    /// A data folder with the Gmail Takeout fixture indexed: (tmp, data folder, mailbox id).
+    fn indexed() -> (tempfile::TempDir, PathBuf, String) {
+        let tmp = tempfile::tempdir().expect("tmp");
+        let data = tmp.path().join("data");
+        let mbox = tmp.path().join("gmail-takeout-sample.mbox");
+        std::fs::copy(
+            PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+                .join("tests/fixtures/gmail-takeout-sample.mbox"),
+            &mbox,
+        )
+        .expect("copy");
+        let state = crate::state::AppState::new(data.clone()).with_temp_dir(tmp.path().join("tmp"));
+        let session = Session::with_state(state, Progress::None);
+        let id = session
+            .state()
+            .open_mailbox(&mbox, session.emitter())
+            .expect("open")
+            .id;
+        assert_eq!(session.wait(), Waited::Idle);
+        drop(session);
+        (tmp, data, id)
+    }
+
+    #[test]
+    fn both_export_caps_are_coded_refusals_with_exit_code_1() {
+        let (_tmp, data, id) = indexed();
+        let (ctx, registry) =
+            load(&invocation(Command::Version, false, Some(data.clone()))).expect("load");
+        let mailbox = open(&ctx, &registry, &id).expect("ready");
+        let dest = data.join("x.mbox");
+        let too_many = export_error(&ctx, &mailbox, ExportProblem::TooMany(Some(12_000)), &dest);
+        assert_eq!(too_many.exit_code(), EXIT_NOT_FOUND);
+        assert_eq!(
+            too_many.text(),
+            format!(
+                "export_too_many: Too many messages to export (max 10 000) in \"{}\" (12,000 \
+                 messages match). Narrow the selection (for example the query, with after: and \
+                 before:) and export in several files; nothing was exported.",
+                mailbox.name
+            )
+        );
+        let unknown = export_error(&ctx, &mailbox, ExportProblem::TooMany(None), &dest);
+        assert_eq!(unknown.exit_code(), EXIT_NOT_FOUND);
+        assert!(
+            unknown.text().starts_with(&format!(
+                "export_too_many: Too many messages to export (max 10 000) in \"{}\". Narrow",
+                mailbox.name
+            )),
+            "{}",
+            unknown.text()
+        );
+        let too_large = export_error(&ctx, &mailbox, ExportProblem::TooLarge(1), &dest);
+        assert_eq!(too_large.exit_code(), EXIT_NOT_FOUND);
+        assert!(
+            too_large
+                .text()
+                .starts_with("export_too_large: The messages to export exceed 2 GiB in \""),
+            "{}",
+            too_large.text()
+        );
+        assert!(too_large.text().ends_with("nothing was exported."));
+    }
+
+    #[test]
+    fn an_out_folder_inside_the_app_folders_is_refused_with_the_right_folder_name() {
+        let tmp = tempfile::tempdir().expect("tmp");
+        let data = tmp.path().join("data");
+        let logs = tmp.path().join("logs");
+        let outside = tmp.path().join("out");
+        for dir in [&data, &logs, &outside] {
+            std::fs::create_dir_all(dir.join("sub")).expect("mkdir");
+        }
+        let ctx = Ctx {
+            dirs: Dirs {
+                data: data.clone(),
+                logs: logs.clone(),
+            },
+            token: String::new(),
+            written: Default::default(),
+        };
+        let refused = |dir: &Path| {
+            out_folder(&ctx, dir, "--out")
+                .expect_err("refused")
+                .text()
+                .lines()
+                .next()
+                .unwrap_or_default()
+                .to_string()
+        };
+        assert_eq!(
+            refused(&logs.join("sub")),
+            format!(
+                "--out cannot be inside the logs folder of Mbox Viewer (got {})",
+                logs.join("sub").display()
+            )
+        );
+        assert_eq!(
+            refused(&data),
+            format!(
+                "--out cannot be inside the data folder of Mbox Viewer (got {})",
+                data.display()
+            )
+        );
+        assert_eq!(
+            out_folder(&ctx, &data, "--out").map_err(|e| e.exit_code()),
+            Err(EXIT_USAGE)
+        );
+        assert!(
+            refused(&tmp.path().join("missing")).starts_with("--out must be an existing folder")
+        );
+        assert_eq!(
+            out_folder(&ctx, &outside, "--out").expect("allowed"),
+            std::fs::canonicalize(&outside).expect("canonical")
+        );
+        // Logs inside the data folder (the layout of --data-dir): the logs folder is named.
+        let nested = Ctx {
+            dirs: Dirs::resolve(Some(&data)).expect("dirs"),
+            token: String::new(),
+            written: Default::default(),
+        };
+        std::fs::create_dir_all(nested.dirs.logs.join("sub")).expect("mkdir");
+        let error = outside_app_folders(
+            &nested,
+            &std::fs::canonicalize(nested.dirs.logs.join("sub")).expect("canonical"),
+            "--work-dir",
+            Path::new("given"),
+        )
+        .expect_err("refused");
+        assert!(
+            error.text().starts_with(
+                "--work-dir cannot be inside the logs folder of Mbox Viewer (got given)"
+            ),
+            "{}",
+            error.text()
+        );
     }
 
     #[test]
@@ -1480,6 +1666,7 @@ mod tests {
             ErrorCode::FolderCap,
             ErrorCode::DynamicFolderNotEditable,
             ErrorCode::ExportTooMany,
+            ErrorCode::ExportTooLarge,
             ErrorCode::ModelNotInstalled,
             ErrorCode::FolderExists,
         ] {

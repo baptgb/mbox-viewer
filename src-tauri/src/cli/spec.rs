@@ -3,6 +3,8 @@
 //! parser ([`super::args`]), `--help`, `--help <command>` and the GUI coverage test, so that the
 //! help, the parser and the contract cannot drift apart.
 
+use super::PROGRAM;
+
 /// What a command may touch, which decides what happens while the app runs (spec 4.1).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Class {
@@ -653,7 +655,8 @@ pub static COMMANDS: &[CommandSpec] = &[
         Exclusive,
         "AI search model",
         "--uninstall-model --yes [--wait DURATION] [--json]",
-        "Removes the AI search model and the AI search data of the mailboxes.",
+        "Removes the AI search model and the AI search data of the mailboxes. Without a model, \
+         it changes nothing.",
         ["--yes", "--wait", "--json"]
     ),
     // Info.
@@ -821,7 +824,10 @@ fn json_shape(flag: &str) -> Option<&'static str> {
     const BULK: &str = "{ \"updated\", \"unknown_ids\", \"matched\" }; with --dry-run \
                         { \"matched\", \"unknown_ids\", \"dry_run\": true }";
     const SETTINGS: &str = "the settings, with mcp.token always null and mcp.token_set";
-    const MODEL: &str = "the model status { \"status\", ... }";
+    const MODEL: &str = "the model status { \"state\", \"model_id\", \"download_bytes\", \
+                         \"bytes_done\", \"installed_at\", \"error\", \"fallback_available\", \
+                         \"prompt\", \"snoozed_until\", \"model_dir\" }, where state is \
+                         not_installed, downloading, verifying, installed or failed";
     Some(match flag {
         "--list-mailboxes" => {
             "{ \"mailboxes\": [ { \"id\", \"name\", \"path\", \"kind\", \"status\", \
@@ -836,7 +842,8 @@ fn json_shape(flag: &str) -> Option<&'static str> {
         "--message" => "the result of the MCP tool get_message",
         "--thread" => "the result of the MCP tool get_thread",
         "--raw" => {
-            "{ \"id\", \"size\", \"raw\" } (the source as UTF-8 text, invalid bytes replaced)"
+            "{ \"id\", \"size\", \"raw\" } (the source as UTF-8 text, invalid bytes replaced); \
+             with --out FILE, { \"id\", \"size\", \"path\" }"
         }
         "--attachment-text" => "the result of the MCP tool get_attachment_text",
         "--save-attachment" => {
@@ -1010,7 +1017,6 @@ fn fill(words: Vec<String>, first: usize, rest: usize, width: usize) -> String {
 }
 
 const WIDTH: usize = 96;
-const PROGRAM: &str = "mbox-viewer";
 
 /// `--help`: the commands in groups, then the shared rules and the exit codes.
 pub fn help_text() -> String {
@@ -1127,6 +1133,53 @@ pub fn command_help(flag: &str) -> Option<String> {
 mod tests {
     use super::*;
     use std::collections::HashSet;
+
+    /// The quoted keys of a JSON shape (`{ "a", "b" }` gives `a` and `b`).
+    fn quoted_keys(shape: &str) -> std::collections::BTreeSet<String> {
+        shape
+            .split('"')
+            .skip(1)
+            .step_by(2)
+            .map(str::to_string)
+            .collect()
+    }
+
+    #[test]
+    fn the_model_json_shape_names_every_serialised_key() {
+        let tmp = tempfile::tempdir().expect("tmp");
+        let status = crate::state::semantic::model_status_readonly(tmp.path());
+        let value = serde_json::to_value(&status).expect("json");
+        let keys: std::collections::BTreeSet<String> =
+            value.as_object().expect("object").keys().cloned().collect();
+        let shape = json_shape("--model-status").expect("shape");
+        assert_eq!(quoted_keys(shape), keys, "{shape}");
+        for state in [
+            "not_installed",
+            "downloading",
+            "verifying",
+            "installed",
+            "failed",
+        ] {
+            assert!(shape.contains(state), "{state}: {shape}");
+        }
+        // The other model commands print the same status.
+        for flag in ["--install-model", "--reinstall-model", "--uninstall-model"] {
+            assert_eq!(json_shape(flag), Some(shape), "{flag}");
+        }
+    }
+
+    #[test]
+    fn the_raw_json_shape_names_both_forms() {
+        let shape = json_shape("--raw").expect("shape");
+        assert!(
+            shape.starts_with("{ \"id\", \"size\", \"raw\" }"),
+            "{shape}"
+        );
+        assert!(
+            shape.ends_with("with --out FILE, { \"id\", \"size\", \"path\" }"),
+            "{shape}"
+        );
+    }
 
     #[test]
     fn every_command_is_listed_once_in_a_known_group_in_help_order() {

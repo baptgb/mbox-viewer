@@ -217,9 +217,10 @@ fn an_unreadable_settings_file_is_replaced_only_with_yes() {
     assert!(out.contains("language"), "{out}");
     assert!(err.contains("cannot be read"), "{err}");
 
+    // A missing --yes is a usage error (exit 2), as --help --set-settings says.
     let (code, out, err) = run(&data, &["--set-settings", "--language", "en"]);
-    assert_eq!((code, out.as_str()), (1, ""), "{err}");
-    assert!(err.contains("--yes"), "{err}");
+    assert_eq!((code, out.as_str()), (2, ""), "{err}");
+    assert!(err.contains("Run the command again with --yes"), "{err}");
     let (code, _, err) = run(&data, &["--share", "x"]);
     assert_eq!(code, 1, "{err}");
     assert_eq!(
@@ -292,7 +293,19 @@ fn model_commands_without_a_model() {
 
     let removed = json(&data, &["--uninstall-model", "--yes"]);
     assert_eq!(removed["state"], "not_installed");
-    assert!(!data.join("models").exists());
+    assert!(!data.exists(), "nothing to remove, nothing created");
+    let (code, text, err) = run(&data, &["--uninstall-model", "--yes"]);
+    assert_eq!(code, 0, "{err}");
+    assert!(
+        text.lines()
+            .any(|l| l.starts_with("state ") && l.ends_with("not_installed")),
+        "{text}"
+    );
+    assert!(
+        err.contains("the AI search model is not installed; nothing was changed"),
+        "{err}"
+    );
+    assert!(!data.exists());
     let (code, text, _) = run(&data, &["--model-status"]);
     assert_eq!(code, 0);
     assert!(
@@ -303,10 +316,38 @@ fn model_commands_without_a_model() {
 }
 
 #[test]
+fn uninstalling_no_model_keeps_the_settings_and_needs_no_lock() {
+    let tmp = tempfile::tempdir().expect("tmp");
+    let data = tmp.path().join("data");
+    let set = json(&data, &["--set-settings", "--model-prompt", "ask"]);
+    assert_eq!(set["model"]["prompt"], "ask");
+    let settings = std::fs::read(data.join("settings.json")).expect("settings");
+    // Even while the app holds the data folder: there is nothing to remove.
+    let guard = hold_lock(&data, OwnerKind::App);
+    let before = snapshot(&data);
+    let (code, _, err) = run(&data, &["--uninstall-model", "--yes"]);
+    assert_eq!(code, 0, "{err}");
+    assert!(err.contains("nothing was changed"), "{err}");
+    let removed = json(&data, &["--uninstall-model", "--yes"]);
+    assert_eq!(removed["state"], "not_installed");
+    assert_eq!(removed["prompt"], "ask");
+    assert_eq!(snapshot(&data), before);
+    assert_eq!(
+        std::fs::read(data.join("settings.json")).expect("settings"),
+        settings
+    );
+    drop(guard);
+    assert_eq!(json(&data, &["--settings"])["model"]["prompt"], "ask");
+}
+
+#[test]
 fn while_the_app_runs_exclusive_commands_exit_5_and_read_ones_work() {
     let env = env();
     let data = &env.data;
     json(data, &["--set-settings", "--mcp", "on"]);
+    // A download left in models/: --uninstall-model has something to remove.
+    std::fs::create_dir_all(data.join("models").join("staging")).expect("mkdir");
+    std::fs::write(data.join("models").join("staging").join("part"), b"x").expect("write");
     let guard = hold_lock(data, OwnerKind::App);
     let before = snapshot(data);
     let exclusive: [&[&str]; 7] = [
