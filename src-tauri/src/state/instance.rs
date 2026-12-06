@@ -117,12 +117,32 @@ pub fn try_acquire(data_dir: &Path, owner: &LockOwner) -> Result<InstanceGuard, 
     }
 }
 
-/// Takes the lock of `data_dir`, blocking until the holder releases it, then writes the owner
-/// note. Run it on a helper thread when the wait must be bounded or interruptible.
-pub fn acquire_blocking(data_dir: &Path, owner: &LockOwner) -> Result<InstanceGuard, AppError> {
+/// The lock of a data folder taken by [`lock_blocking`], without an owner note yet. Dropping it
+/// closes the lock file, which releases the lock, and writes nothing.
+#[derive(Debug)]
+pub struct HeldLock {
+    file: File,
+    data_dir: PathBuf,
+}
+
+impl HeldLock {
+    /// The guard of this lock, after writing the owner note.
+    pub fn into_guard(self, owner: &LockOwner) -> InstanceGuard {
+        locked(&self.data_dir, self.file, owner)
+    }
+}
+
+/// Takes the lock of `data_dir`, blocking until the holder releases it, and writes nothing else:
+/// the caller writes the owner note with [`HeldLock::into_guard`] only if it still wants the lock.
+/// Run it on a helper thread when the wait must be bounded or interruptible: a wait abandoned
+/// meanwhile drops the [`HeldLock`] and leaves no trace in the folder.
+pub fn lock_blocking(data_dir: &Path) -> Result<HeldLock, AppError> {
     let file = open_lock_file(data_dir)?;
     file.lock()?;
-    Ok(locked(data_dir, file, owner))
+    Ok(HeldLock {
+        file,
+        data_dir: data_dir.to_path_buf(),
+    })
 }
 
 /// The owner note of `data_dir`; `None` when it is missing or cannot be parsed.
@@ -238,7 +258,7 @@ mod tests {
     }
 
     #[test]
-    fn acquire_blocking_returns_once_the_holder_drops_its_guard() {
+    fn lock_blocking_returns_once_the_holder_drops_its_guard_and_writes_no_note() {
         let dir = tempfile::tempdir().expect("tempdir");
         let data = dir.path().to_path_buf();
         let holder = try_acquire(&data, &LockOwner::app()).expect("lock");
@@ -246,21 +266,40 @@ mod tests {
         let waiter = {
             let data = data.clone();
             std::thread::spawn(move || {
-                let guard = acquire_blocking(&data, &LockOwner::command_line("--index"));
-                let owner = read_owner(&data);
-                tx.send((guard.is_ok(), owner)).expect("send");
-                guard
+                let held = lock_blocking(&data);
+                // Locked, but nobody asked for a note yet.
+                tx.send((held.is_ok(), data.join(OWNER_FILE).exists()))
+                    .expect("send");
+                held
             })
         };
         // Still held: the waiter cannot have finished.
         assert!(rx.try_recv().is_err());
         drop(holder);
-        let (ok, owner) = rx.recv_timeout(Duration::from_secs(60)).expect("released");
+        let (ok, note) = rx.recv_timeout(Duration::from_secs(60)).expect("released");
         assert!(ok);
-        assert_eq!(owner.map(|o| o.kind), Some(OwnerKind::CommandLine));
-        let guard = waiter.join().expect("join").expect("guard");
+        assert!(!note, "lock_blocking writes no owner note");
+        let held = waiter.join().expect("join").expect("held");
+        assert!(matches!(
+            try_acquire(&data, &LockOwner::app()),
+            Err(LockError::Busy(None))
+        ));
+        let guard = held.into_guard(&LockOwner::command_line("--index"));
+        assert_eq!(
+            read_owner(&data).map(|o| o.kind),
+            Some(OwnerKind::CommandLine)
+        );
         drop(guard);
         assert!(!data.join(OWNER_FILE).exists());
+    }
+
+    #[test]
+    fn an_unwanted_held_lock_is_released_without_a_trace() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let held = lock_blocking(dir.path()).expect("lock");
+        drop(held);
+        assert!(!dir.path().join(OWNER_FILE).exists());
+        drop(try_acquire(dir.path(), &LockOwner::app()).expect("free"));
     }
 
     /// The lock of the app (`acquire_instance_lock`) and this one are the same OS lock.
