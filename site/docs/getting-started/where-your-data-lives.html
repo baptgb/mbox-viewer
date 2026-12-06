@@ -38,8 +38,8 @@
   "headline": "Where your data lives",
   "description": "Mbox Viewer writes its indexes, imports, tags and logs to two folders. This page gives their paths on macOS, Windows and Linux and says what to back up.",
   "inLanguage": "en",
-  "datePublished": "2026-12-03",
-  "dateModified": "2026-12-03",
+  "datePublished": "2026-12-06",
+  "dateModified": "2026-12-06",
   "url": "https://baptgb.github.io/mbox-viewer/docs/getting-started/where-your-data-lives.html",
   "mainEntityOfPage": "https://baptgb.github.io/mbox-viewer/docs/getting-started/where-your-data-lives.html",
   "image": "https://baptgb.github.io/mbox-viewer/screenshots/main.png",
@@ -185,6 +185,14 @@
         "@type": "Answer",
         "text": "No. Mbox Viewer always uses the location shown in the tables on this page. You can keep your mbox files on any disk, since only the indexes and annotations live in the app data folder."
       }
+    },
+    {
+      "@type": "Question",
+      "name": "What is the .lock-owner.json file?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "It is a short note that names the process using the data folder. The app and the commands that need the app to be closed write it when they take .lock and delete it when they end. Mbox Viewer reads it only to tell you who holds the folder, so a note left behind after a crash does no harm."
+      }
     }
   ]
 }
@@ -285,6 +293,18 @@
         <li><a href="../../docs/mcp/permissions.html">Permissions and the security model</a></li>
         <li><a href="../../docs/mcp/tools.html">Tools reference</a></li>
         <li><a href="../../docs/mcp/audit-log.html">Audit log</a></li>
+      </ul>
+    </div>
+    <div class="doc-nav-section">
+      <p class="doc-nav-title" id="nav-command-line">Command line</p>
+      <ul aria-labelledby="nav-command-line">
+        <li><a href="../../docs/command-line/overview.html">Use Mbox Viewer from a terminal</a></li>
+        <li><a href="../../docs/command-line/search-and-read.html">Search and read mail from a terminal</a></li>
+        <li><a href="../../docs/command-line/index-mailboxes.html">Index and update mailboxes from a terminal</a></li>
+        <li><a href="../../docs/command-line/extract-from-an-archive.html">Extract the messages that match a search</a></li>
+        <li><a href="../../docs/command-line/tags-and-folders.html">Tag and file messages from a script</a></li>
+        <li><a href="../../docs/command-line/settings-and-ai-model.html">Change settings and the AI model from a terminal</a></li>
+        <li><a href="../../docs/command-line/reference.html">Command line reference</a></li>
       </ul>
     </div>
     <div class="doc-nav-section">
@@ -428,8 +448,13 @@ draws the interface. The AppImage and the <code>.deb</code> package share the sa
 </tr>
 <tr>
 <td><code>.lock</code></td>
-<td>Prevents two copies of the app from using the folder at once</td>
+<td>Prevents two copies of the app, or the app and a <a href="../../docs/command-line/overview.html">command</a> that changes the mailbox list, from using the folder at once</td>
 <td>Yes</td>
+</tr>
+<tr>
+<td><code>.lock-owner.json</code></td>
+<td>Names the process that holds <code>.lock</code> (the app, or a command with its process number and start time)</td>
+<td>Yes, it is written again at the next start</td>
 </tr>
 </tbody></table>
 </div>
@@ -560,6 +585,10 @@ Mbox Viewer extension from Claude Desktop. Your <code>.mbox</code> files are not
         <summary>Can I move the app data folder to another disk?</summary>
         <div class="faq-answer"><p>No. Mbox Viewer always uses the location shown in the tables on this page. You can keep your mbox files on any disk, since only the indexes and annotations live in the app data folder.</p></div>
       </details>
+      <details>
+        <summary>What is the .lock-owner.json file?</summary>
+        <div class="faq-answer"><p>It is a short note that names the process using the data folder. The app and the commands that need the app to be closed write it when they take <code>.lock</code> and delete it when they end. Mbox Viewer reads it only to tell you who holds the folder, so a note left behind after a crash does no harm.</p></div>
+      </details>
       </div>
     </section>
     <section class="doc-related" aria-labelledby="related">
@@ -572,10 +601,11 @@ Mbox Viewer extension from Claude Desktop. Your <code>.mbox</code> files are not
         <li><a href="../../docs/getting-started/open-eml-files-and-folders.html">Open .eml files, folders and Maildir</a><span>Open a single .eml or .emlx file, a folder of them or a Maildir folder. Mbox Viewer imports the messages into an mbox copy and indexes it.</span></li>
         <li><a href="../../docs/sort-and-classify/tags.html">Tag messages</a><span>Tag messages in Mbox Viewer with a name and one of 16 colors, then find them with tag:&quot;Name&quot;. The mbox file is never modified.</span></li>
         <li><a href="../../docs/mcp/overview.html">What the MCP server does</a><span>Mbox Viewer includes a local MCP server that lets Claude Desktop, Claude Code, Cursor or another AI agent search the mailboxes you choose.</span></li>
+        <li><a href="../../docs/command-line/overview.html">Use Mbox Viewer from a terminal</a><span>Run Mbox Viewer from a terminal or a script. This page shows where the executable is, what works while the app is open and what each exit code means.</span></li>
       </ul>
     </section>
     <footer class="doc-meta">
-      <p>Last updated: <time datetime="2026-12-03">3 December 2026</time></p>
+      <p>Last updated: <time datetime="2026-12-06">6 December 2026</time></p>
       <p><a href="https://github.com/baptgb/mbox-viewer/blob/main/site-src/docs/en/getting-started/where-your-data-lives.md">Edit this page on GitHub</a></p>
     </footer>
     </article>
@@ -591,7 +621,7 @@ Mbox Viewer extension from Claude Desktop. Your <code>.mbox</code> files are not
       <li><a href="https://github.com/baptgb/mbox-viewer/blob/main/LICENSE">MIT license</a></li>
       <li><a href="../../fr/docs/getting-started/where-your-data-lives.html" hreflang="fr" lang="fr">Version française</a></li>
     </ul>
-    <p>Mbox Viewer <span data-version>0.9.1</span> is free and open source.</p>
+    <p>Mbox Viewer <span data-version>0.10.0</span> is free and open source.</p>
   </div>
 </footer>
 <script src="../../docs/docs.js" defer></script>

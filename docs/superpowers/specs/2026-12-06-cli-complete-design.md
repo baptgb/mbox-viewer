@@ -508,7 +508,7 @@ the registry after the work, so one `jq` filter works on `--list-mailboxes`, `--
 | Code | Meaning |
 |---|---|
 | 0 | Success (also when the reader closes stdout early). |
-| 1 | Not found or not ready (mailbox, message, tag, folder, model), an unreadable index or annotations file, or a coded refusal of the engine (`folder_cap`, `dynamic_folder_not_editable`, `export_too_many`, `model_not_installed`). Nothing was changed. |
+| 1 | Not found or not ready (mailbox, message, tag, folder, model), an unreadable index, annotations file or mail file of a ready mailbox, or a coded refusal of the engine (`folder_cap`, `dynamic_folder_not_editable`, `export_too_many`, `model_not_installed`). Nothing was changed. |
 | 2 | Usage error, ambiguous name, a validation code (`name_*`, `invalid_color`, `dynamic_folder_query_*`, `dynamic_folder_self_reference`, `dynamic_folder_cycle`, `invalid_export_dir`), or a missing `--yes`. |
 | 3 | The data folder or `mailboxes.json` cannot be read. |
 | 4 | The output cannot be written. |

@@ -1,5 +1,69 @@
 # Changelog
 
+## 0.10.0 (2026-12-06)
+
+Design: `docs/superpowers/specs/2026-12-06-cli-complete-design.md`.
+
+### New
+
+- **A complete command line**: the app executable now reaches every functional feature of the
+  window from a terminal, 48 commands in all. `--help` lists them by group and `--help <command>`
+  prints the usage, the options, the JSON shape and the exit codes of one command. Each command
+  belongs to a class that says what it touches: read commands and tag and folder commands work
+  while the app is open; the commands that change the mailbox list, the indexes, the settings or the
+  AI search model take the lock of the data folder and refuse with exit code 5 while the app runs
+  (`--wait <duration>` makes them wait until it quits).
+- **Index from the terminal**: `--index <path>...` opens and indexes mbox files, `.mbox.gz` files,
+  Google Takeout `.zip` archives (every mailbox entry, split parts joined; `--entry` picks one),
+  Maildir and `.eml` folders and groups of `.eml` files, with progress on standard error (`--progress
+  text|json|none`). `--update` reindexes only the mailboxes whose source changed, `--reindex` rebuilds
+  them, `--remove --yes` forgets them, `--embed` prepares them for AI search and `--no-embed` skips
+  that preparation. `--list-archive <zip>` lists the entries of an archive.
+- **Extract from an archive by search**: `--extract <path>... --query <q> --out <folder>` indexes
+  the given files in a private, locked work folder, exports the matching messages to one `.mbox`
+  file or one zip of `.eml` files per mailbox, then deletes the work folder. It leaves no trace in
+  the mailbox list and works while the app is open. An already indexed, ready mailbox is reused.
+- **Tags and folders from scripts**: `--create-tag`, `--update-tag`, `--delete-tag`, `--add-tag`,
+  `--remove-tag`, `--create-folder`, `--create-dynamic-folder`, `--rename-folder`,
+  `--delete-folder`, `--add-to-folder`, `--remove-from-folder`, `--set-folder-query` and
+  `--refresh-folders`. Bulk commands select messages with `--query`, `--ids`, `--ids -` (standard
+  input) or `--folder`, and `--dry-run` prints the count without changing anything. They use the
+  same transaction protocol as the MCP server, so they work while the app is open and the app shows
+  the change at its next read. The command line now refreshes dynamic folders.
+- **More to read**: `--count` prints the number of matching messages, `--raw` the original bytes of
+  a message, `--save-attachment` writes an attachment to a folder or to standard output, and
+  `--suggest-senders` completes a sender.
+- **Settings, MCP and the AI search model**: `--settings`, `--set-settings` (`--language`, `--mcp`,
+  `--mcp-writes`, `--mcp-export-dir`, `--model-prompt`), `--share` and `--unshare` for the mailboxes
+  visible to agents, `--regenerate-mcp-token --yes`, `--mcp-config` (the configuration snippets with
+  the token), `--paths`, `--model-status`, `--install-model` (`--allow-fallback`),
+  `--reinstall-model` and `--uninstall-model --yes`.
+- **The app says when the data folder is busy**: when a command line session holds the data
+  folder, the app shows a native message naming the command, its process and its start time instead
+  of exiting silently. Both sides write an informational `.lock-owner.json` next to `.lock`.
+
+### Changed
+
+- New exit codes: 5 (the data folder is in use), 6 (a job ran and failed for at least one target;
+  the JSON result is still printed), and 129, 130 and 143 when a command is interrupted by a signal
+  (the first Ctrl-C cancels cleanly, the second stops at once).
+- `--export` accepts `--ids -` and resolves a mailbox by the path of its file or archive part. The
+  export caps (10,000 messages, 2 GiB) exit 1 for `--export` and `--extract` alike.
+- Removing the AI search model renames its folder before deleting it, so a model in use by another
+  process never leaves a half-deleted folder. `--uninstall-model` without a model changes nothing.
+- Sizes printed by the command line use binary units with one decimal ("4.7 GB") and counts are
+  grouped by thousands ("1,204").
+- On quit, the app cancels its running jobs and waits up to five seconds for them before it
+  releases the data folder, so a waiting command never sees a half-written registry.
+- A mailbox whose file disappeared or became unreadable is reported as such ("is ready, but its
+  mail file ... cannot be read") instead of "not ready (indexing)".
+- Engine: a cancellation is sticky (work registered after it starts cancelled), a panic in the AI
+  search worker marks the mailbox failed instead of hanging the caller, the embedding of a mailbox
+  that just became ready can no longer be lost, and removing a mailbox waits for a tag write in
+  progress before setting its annotations aside.
+- Documentation: a new "Command line" section with seven pages in English and French; the
+  `about/command-line` page becomes a landing page.
+
 ## 0.9.1 (2026-12-06)
 
 ### Fixes

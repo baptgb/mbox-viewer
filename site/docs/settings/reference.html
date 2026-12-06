@@ -38,8 +38,8 @@
   "headline": "Settings reference",
   "description": "The Settings dialog has four sections. This page gives the label and default value of each option, the fields of settings.json and where they are stored.",
   "inLanguage": "en",
-  "datePublished": "2026-12-03",
-  "dateModified": "2026-12-03",
+  "datePublished": "2026-12-06",
+  "dateModified": "2026-12-06",
   "url": "https://baptgb.github.io/mbox-viewer/docs/settings/reference.html",
   "mainEntityOfPage": "https://baptgb.github.io/mbox-viewer/docs/settings/reference.html",
   "image": "https://baptgb.github.io/mbox-viewer/docs/img/settings-mcp.png",
@@ -185,6 +185,14 @@
         "@type": "Answer",
         "text": "All of them take effect in Mbox Viewer at once. An MCP client picks up policy changes on its next request, but it needs a restart after the first setup or a token change."
       }
+    },
+    {
+      "@type": "Question",
+      "name": "Can I change the settings from the command line?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Yes. The command mbox-viewer --settings shows them while the app is open and never prints the MCP token. The command --set-settings changes the language, the MCP options and the model prompt. It runs only while the app is closed, because the app rewrites settings.json from its memory."
+      }
     }
   ]
 }
@@ -285,6 +293,18 @@
         <li><a href="../../docs/mcp/permissions.html">Permissions and the security model</a></li>
         <li><a href="../../docs/mcp/tools.html">Tools reference</a></li>
         <li><a href="../../docs/mcp/audit-log.html">Audit log</a></li>
+      </ul>
+    </div>
+    <div class="doc-nav-section">
+      <p class="doc-nav-title" id="nav-command-line">Command line</p>
+      <ul aria-labelledby="nav-command-line">
+        <li><a href="../../docs/command-line/overview.html">Use Mbox Viewer from a terminal</a></li>
+        <li><a href="../../docs/command-line/search-and-read.html">Search and read mail from a terminal</a></li>
+        <li><a href="../../docs/command-line/index-mailboxes.html">Index and update mailboxes from a terminal</a></li>
+        <li><a href="../../docs/command-line/extract-from-an-archive.html">Extract the messages that match a search</a></li>
+        <li><a href="../../docs/command-line/tags-and-folders.html">Tag and file messages from a script</a></li>
+        <li><a href="../../docs/command-line/settings-and-ai-model.html">Change settings and the AI model from a terminal</a></li>
+        <li><a href="../../docs/command-line/reference.html">Command line reference</a></li>
       </ul>
     </div>
     <div class="doc-nav-section">
@@ -776,6 +796,10 @@ virtual folders stay where they are.</p>
         <summary>Which settings take effect without a restart?</summary>
         <div class="faq-answer"><p>All of them take effect in Mbox Viewer at once. An MCP client picks up policy changes on its next request, but it needs a restart after the first setup or a token change.</p></div>
       </details>
+      <details>
+        <summary>Can I change the settings from the command line?</summary>
+        <div class="faq-answer"><p>Yes. The command <code>mbox-viewer --settings</code> shows them while the app is open and never prints the MCP token. The command <code>--set-settings</code> changes the language, the MCP options and the model prompt. It runs only while the app is closed, because the app rewrites <code>settings.json</code> from its memory.</p></div>
+      </details>
       </div>
     </section>
     <section class="doc-related" aria-labelledby="related">
@@ -785,10 +809,11 @@ virtual folders stay where they are.</p>
         <li><a href="../../docs/mcp/overview.html">What the MCP server does</a><span>Mbox Viewer includes a local MCP server that lets Claude Desktop, Claude Code, Cursor or another AI agent search the mailboxes you choose.</span></li>
         <li><a href="../../docs/mcp/claude-desktop.html">Set up Claude Desktop</a><span>Connect Claude Desktop to Mbox Viewer in three steps. Export the .mcpb extension from Settings, install it with a double-click and paste the token.</span></li>
         <li><a href="../../docs/search/ai-search.html">AI search</a><span>AI search uses an optional 149 MB local model to find messages about a topic without the exact words, in French and English. See examples and limits.</span></li>
+        <li><a href="../../docs/command-line/settings-and-ai-model.html">Change settings and the AI model from a terminal</a><span>Read and change the settings of Mbox Viewer, share mailboxes with AI assistants, print the MCP configuration and install the AI search model from a terminal.</span></li>
       </ul>
     </section>
     <footer class="doc-meta">
-      <p>Last updated: <time datetime="2026-12-03">3 December 2026</time></p>
+      <p>Last updated: <time datetime="2026-12-06">6 December 2026</time></p>
       <p><a href="https://github.com/baptgb/mbox-viewer/blob/main/site-src/docs/en/settings/reference.md">Edit this page on GitHub</a></p>
     </footer>
     </article>
@@ -804,7 +829,7 @@ virtual folders stay where they are.</p>
       <li><a href="https://github.com/baptgb/mbox-viewer/blob/main/LICENSE">MIT license</a></li>
       <li><a href="../../fr/docs/settings/reference.html" hreflang="fr" lang="fr">Version française</a></li>
     </ul>
-    <p>Mbox Viewer <span data-version>0.9.1</span> is free and open source.</p>
+    <p>Mbox Viewer <span data-version>0.10.0</span> is free and open source.</p>
   </div>
 </footer>
 <script src="../../docs/docs.js" defer></script>

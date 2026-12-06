@@ -820,7 +820,8 @@ fn json_shape(flag: &str) -> Option<&'static str> {
                            item> | null, \"messages\"?, \"errors\"?, \"status_reason\"?, \
                            \"error\"?: { \"code\", \"message\", \"params\" } } ] }, where action \
                            is indexed, reindexed, unchanged, prepared, removed, failed, missing \
-                           or cancelled";
+                           or cancelled; --index, --update and --reindex add \"ai_search\"? \
+                           when the model is installed and --no-embed is not given";
     const BULK: &str = "{ \"updated\", \"unknown_ids\", \"matched\" }; with --dry-run \
                         { \"matched\", \"unknown_ids\", \"dry_run\": true }";
     const SETTINGS: &str = "the settings, with mcp.token always null and mcp.token_set";
@@ -835,7 +836,7 @@ fn json_shape(flag: &str) -> Option<&'static str> {
         }
         "--search" => {
             "{ \"total\", \"offset\", \"limit\", \"items\": [...], \"next_offset\"?, \
-                       \"warnings\"? }, the result of the MCP tool search"
+                       \"warnings\"? }, the result of the MCP tool search_messages"
         }
         "--search-all" => "the result of the MCP tool search_all_mailboxes",
         "--count" => "{ \"total\", \"warnings\"? }",
@@ -850,7 +851,7 @@ fn json_shape(flag: &str) -> Option<&'static str> {
             "the result of the MCP tool save_attachment (--json cannot be \
                                 combined with --out -)"
         }
-        "--similar" => "the result of the MCP tool find_similar",
+        "--similar" => "the result of the MCP tool search_similar",
         "--stats" => "the result of the MCP tool get_statistics",
         "--labels" => "the result of the MCP tool list_labels",
         "--suggest-senders" => "{ \"suggestions\": [...] }",

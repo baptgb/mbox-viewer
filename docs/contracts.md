@@ -708,7 +708,7 @@ a closed pipe).
 | Exit code | Meaning |
 |---|---|
 | 0 | Success (also when stdout is closed early by the reader). |
-| 1 | The mailbox or the message was not found, or the mailbox is not ready, or its index or its annotations file cannot be read. |
+| 1 | The mailbox or the message was not found, or the mailbox is not ready, or its index, its annotations file or the mail file of a ready mailbox cannot be read. |
 | 2 | Usage error, including an ambiguous mailbox name prefix. |
 | 3 | The data directory cannot be located or read, or `mailboxes.json` is corrupt (v0.10: an exclusive command then writes nothing). |
 | 4 | The output cannot be written (other than a closed pipe, which is 0). |
@@ -2187,7 +2187,7 @@ exist (exit 1): only `--create-tag` creates tags.
 | Code | Meaning |
 |---|---|
 | 0 | Success (also when the reader closes stdout early). |
-| 1 | Not found or not ready (mailbox, message, attachment, tag, folder, model), an unreadable index or annotations file, or a coded refusal of the engine (`folder_cap`, `dynamic_folder_not_editable`, `export_too_many`, `export_too_large`, `model_not_installed`). Nothing was changed. |
+| 1 | Not found or not ready (mailbox, message, attachment, tag, folder, model), an unreadable index, annotations file or mail file of a ready mailbox (`mailbox "<name>" is ready, but its mail file <path> cannot be read: <error>. Check that the file can be read, then retry.`), or a coded refusal of the engine (`folder_cap`, `dynamic_folder_not_editable`, `export_too_many`, `export_too_large`, `model_not_installed`). Nothing was changed. |
 | 2 | Usage error, ambiguous name, a validation code (`name_*`, `invalid_color`, `dynamic_folder_query_*`, `dynamic_folder_self_reference`, `dynamic_folder_cycle`, `invalid_export_dir`), or a missing `--yes` (`--set-settings` on an unreadable `settings.json` included). |
 | 3 | The data folder or `mailboxes.json` cannot be read. An exclusive command refuses such a registry once it holds the lock, and writes nothing. |
 | 4 | The output cannot be written. |

@@ -39,7 +39,7 @@
   "description": "A dynamic folder in Mbox Viewer is a saved search. Its messages follow the query, and the app refreshes it after a reindex or a change of the tags it names.",
   "inLanguage": "en",
   "datePublished": "2026-12-03",
-  "dateModified": "2026-12-03",
+  "dateModified": "2026-12-06",
   "url": "https://baptgb.github.io/mbox-viewer/docs/sort-and-classify/dynamic-folders.html",
   "mainEntityOfPage": "https://baptgb.github.io/mbox-viewer/docs/sort-and-classify/dynamic-folders.html",
   "image": "https://baptgb.github.io/mbox-viewer/docs/img/edit-query-dialog.png",
@@ -175,7 +175,15 @@
       "name": "Can an AI agent or the command line see dynamic folders?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Yes. The MCP tool list_tags_and_folders, the resource mbox://<mailbox id>/folders and the command --tags-and-folders all give the kind and the query of each folder. They read the messages stored at the last refresh and do not refresh a folder themselves."
+        "text": "Yes. The MCP tool list_tags_and_folders, the resource mbox://<mailbox id>/folders and the command --tags-and-folders all give the kind and the query of each folder. They read the messages stored at the last refresh. The MCP server never refreshes a folder, and the command line refreshes one only when you run --refresh-folders or change a folder with it."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Can I create a dynamic folder from the command line?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Yes. Run mbox-viewer --create-dynamic-folder \"All mail\" Invoices --query 'subject:invoice'. The command --set-folder-query changes the query, and --refresh-folders brings the out-of-date folders up to date. These commands work while the app is open."
       }
     }
   ]
@@ -277,6 +285,18 @@
         <li><a href="../../docs/mcp/permissions.html">Permissions and the security model</a></li>
         <li><a href="../../docs/mcp/tools.html">Tools reference</a></li>
         <li><a href="../../docs/mcp/audit-log.html">Audit log</a></li>
+      </ul>
+    </div>
+    <div class="doc-nav-section">
+      <p class="doc-nav-title" id="nav-command-line">Command line</p>
+      <ul aria-labelledby="nav-command-line">
+        <li><a href="../../docs/command-line/overview.html">Use Mbox Viewer from a terminal</a></li>
+        <li><a href="../../docs/command-line/search-and-read.html">Search and read mail from a terminal</a></li>
+        <li><a href="../../docs/command-line/index-mailboxes.html">Index and update mailboxes from a terminal</a></li>
+        <li><a href="../../docs/command-line/extract-from-an-archive.html">Extract the messages that match a search</a></li>
+        <li><a href="../../docs/command-line/tags-and-folders.html">Tag and file messages from a script</a></li>
+        <li><a href="../../docs/command-line/settings-and-ai-model.html">Change settings and the AI model from a terminal</a></li>
+        <li><a href="../../docs/command-line/reference.html">Command line reference</a></li>
       </ul>
     </div>
     <div class="doc-nav-section">
@@ -584,7 +604,11 @@ refilled from its query, but the query itself exists only in that file.</p>
       </details>
       <details>
         <summary>Can an AI agent or the command line see dynamic folders?</summary>
-        <div class="faq-answer"><p>Yes. The MCP tool <code>list_tags_and_folders</code>, the resource <code>mbox://&lt;mailbox id&gt;/folders</code> and the command <code>--tags-and-folders</code> all give the kind and the query of each folder. They read the messages stored at the last refresh and do not refresh a folder themselves.</p></div>
+        <div class="faq-answer"><p>Yes. The MCP tool <code>list_tags_and_folders</code>, the resource <code>mbox://&lt;mailbox id&gt;/folders</code> and the command <code>--tags-and-folders</code> all give the kind and the query of each folder. They read the messages stored at the last refresh. The MCP server never refreshes a folder, and the command line refreshes one only when you run <code>--refresh-folders</code> or change a folder with it.</p></div>
+      </details>
+      <details>
+        <summary>Can I create a dynamic folder from the command line?</summary>
+        <div class="faq-answer"><p>Yes. Run <code>mbox-viewer --create-dynamic-folder &quot;All mail&quot; Invoices --query &#39;subject:invoice&#39;</code>. The command <code>--set-folder-query</code> changes the query, and <code>--refresh-folders</code> brings the out-of-date folders up to date. These commands work while the app is open.</p></div>
       </details>
       </div>
     </section>
@@ -595,10 +619,11 @@ refilled from its query, but the query itself exists only in that file.</p>
         <li><a href="../../docs/search/save-a-search-as-a-folder.html">Save a search as a folder</a><span>Save the results of a search to a virtual folder with Save to folder. One search adds up to 500,000 messages, and the folder keeps its query.</span></li>
         <li><a href="../../docs/sort-and-classify/export-messages.html">Export messages</a><span>Export a folder or selected messages from Mbox Viewer as one .mbox file or as a zip of .eml files. One export holds 10,000 messages and 2 GiB.</span></li>
         <li><a href="../../docs/search/operators.html">Operators reference</a><span>This page lists every search operator of Mbox Viewer with an example and explains how OR, the minus sign and parentheses combine them.</span></li>
+        <li><a href="../../docs/command-line/tags-and-folders.html">Tag and file messages from a script</a><span>Create tags and folders, tag and file messages by query or by id and refresh dynamic folders from a terminal, while the app stays open.</span></li>
       </ul>
     </section>
     <footer class="doc-meta">
-      <p>Last updated: <time datetime="2026-12-03">3 December 2026</time></p>
+      <p>Last updated: <time datetime="2026-12-06">6 December 2026</time></p>
       <p><a href="https://github.com/baptgb/mbox-viewer/blob/main/site-src/docs/en/sort-and-classify/dynamic-folders.md">Edit this page on GitHub</a></p>
     </footer>
     </article>
@@ -614,7 +639,7 @@ refilled from its query, but the query itself exists only in that file.</p>
       <li><a href="https://github.com/baptgb/mbox-viewer/blob/main/LICENSE">MIT license</a></li>
       <li><a href="../../fr/docs/sort-and-classify/dynamic-folders.html" hreflang="fr" lang="fr">Version française</a></li>
     </ul>
-    <p>Mbox Viewer <span data-version>0.9.1</span> is free and open source.</p>
+    <p>Mbox Viewer <span data-version>0.10.0</span> is free and open source.</p>
   </div>
 </footer>
 <script src="../../docs/docs.js" defer></script>

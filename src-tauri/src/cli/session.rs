@@ -570,8 +570,8 @@ pub(crate) fn holder_text(owner: Option<&LockOwner>) -> String {
         }
         Some(owner) => {
             let command = match owner.command.as_deref() {
-                Some(flag) => format!("mbox-viewer {}", super::clean(flag)),
-                None => "mbox-viewer".to_string(),
+                Some(flag) => format!("{} {}", super::PROGRAM, super::clean(flag)),
+                None => super::PROGRAM.to_string(),
             };
             format!(
                 "the command \"{command}\" (process {}, started at {})",

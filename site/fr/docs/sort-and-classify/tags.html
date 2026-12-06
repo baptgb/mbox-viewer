@@ -38,8 +38,8 @@
   "headline": "Classer les messages avec des tags",
   "description": "Classez vos messages dans Mbox Viewer avec des tags de 16 couleurs, puis retrouvez-les d'un clic ou avec l'opérateur tag. Le fichier mbox reste intact.",
   "inLanguage": "fr",
-  "datePublished": "2026-12-03",
-  "dateModified": "2026-12-03",
+  "datePublished": "2026-12-06",
+  "dateModified": "2026-12-06",
   "url": "https://baptgb.github.io/mbox-viewer/fr/docs/sort-and-classify/tags.html",
   "mainEntityOfPage": "https://baptgb.github.io/mbox-viewer/fr/docs/sort-and-classify/tags.html",
   "image": "https://baptgb.github.io/mbox-viewer/docs/img/tag-picker.png",
@@ -177,6 +177,14 @@
         "@type": "Answer",
         "text": "Oui, si vous l'y autorisez. Dans les Paramètres, la section Serveur MCP (agents IA) contient l'option Autoriser les modifications des tags et des dossiers. L'agent ne peut étiqueter des messages que lorsque cette option est cochée."
       }
+    },
+    {
+      "@type": "Question",
+      "name": "Puis-je poser des tags depuis un script ?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Oui. La commande --create-tag crée un tag, et --add-tag le pose sur les messages qui correspondent à --query, sur une liste d'identifiants --ids ou sur les messages d'un dossier --folder. Lancez d'abord la commande avec --dry-run pour voir combien de messages correspondent. Ces commandes fonctionnent pendant que l'application est ouverte, qui affiche le changement à sa lecture suivante."
+      }
     }
   ]
 }
@@ -277,6 +285,18 @@
         <li><a href="../../../fr/docs/mcp/permissions.html">Autorisations et modèle de sécurité</a></li>
         <li><a href="../../../fr/docs/mcp/tools.html">Référence des outils</a></li>
         <li><a href="../../../fr/docs/mcp/audit-log.html">Journal d'audit</a></li>
+      </ul>
+    </div>
+    <div class="doc-nav-section">
+      <p class="doc-nav-title" id="nav-command-line">Ligne de commande</p>
+      <ul aria-labelledby="nav-command-line">
+        <li><a href="../../../fr/docs/command-line/overview.html">Utiliser Mbox Viewer depuis un terminal</a></li>
+        <li><a href="../../../fr/docs/command-line/search-and-read.html">Chercher et lire vos messages en ligne de commande</a></li>
+        <li><a href="../../../fr/docs/command-line/index-mailboxes.html">Indexer des boîtes mail en ligne de commande</a></li>
+        <li><a href="../../../fr/docs/command-line/extract-from-an-archive.html">Extraire les messages qui correspondent à une recherche</a></li>
+        <li><a href="../../../fr/docs/command-line/tags-and-folders.html">Étiqueter et classer des messages par script</a></li>
+        <li><a href="../../../fr/docs/command-line/settings-and-ai-model.html">Gérer les réglages et le modèle IA depuis un terminal</a></li>
+        <li><a href="../../../fr/docs/command-line/reference.html">Référence de la ligne de commande</a></li>
       </ul>
     </div>
     <div class="doc-nav-section">
@@ -536,6 +556,10 @@ pas. Sauvegardez-le si vos tags comptent pour vous.</p>
         <summary>Un agent IA peut-il ajouter des tags ?</summary>
         <div class="faq-answer"><p>Oui, si vous l&#39;y autorisez. Dans les <strong>Paramètres</strong>, la section <strong>Serveur MCP (agents IA)</strong> contient l&#39;option <strong>Autoriser les modifications des tags et des dossiers</strong>. L&#39;agent ne peut étiqueter des messages que lorsque cette option est cochée.</p></div>
       </details>
+      <details>
+        <summary>Puis-je poser des tags depuis un script ?</summary>
+        <div class="faq-answer"><p>Oui. La commande <code>--create-tag</code> crée un tag, et <code>--add-tag</code> le pose sur les messages qui correspondent à <code>--query</code>, sur une liste d&#39;identifiants <code>--ids</code> ou sur les messages d&#39;un dossier <code>--folder</code>. Lancez d&#39;abord la commande avec <code>--dry-run</code> pour voir combien de messages correspondent. Ces commandes fonctionnent pendant que l&#39;application est ouverte, qui affiche le changement à sa lecture suivante.</p></div>
+      </details>
       </div>
     </section>
     <section class="doc-related" aria-labelledby="related">
@@ -545,10 +569,11 @@ pas. Sauvegardez-le si vos tags comptent pour vous.</p>
         <li><a href="../../../fr/docs/sort-and-classify/multiple-selection.html">Sélectionner plusieurs messages et glisser-déposer</a><span>Sélectionnez plusieurs messages dans Mbox Viewer avec Cmd ou Ctrl, Maj ou Cmd+A, puis étiquetez-les ou déposez-les sur un dossier ou un tag.</span></li>
         <li><a href="../../../fr/docs/sort-and-classify/keyboard-shortcuts.html">Raccourcis clavier</a><span>Cette page présente les raccourcis clavier de Mbox Viewer sur macOS et Windows pour la recherche, la liste, la sélection, les tags, les menus et les fenêtres.</span></li>
         <li><a href="../../../fr/docs/mcp/claude-desktop.html">Configurer Claude Desktop avec Mbox Viewer</a><span>Branchez Claude Desktop sur Mbox Viewer en trois étapes. Exportez l'extension .mcpb, installez-la d'un double-clic et collez le jeton d'accès.</span></li>
+        <li><a href="../../../fr/docs/command-line/tags-and-folders.html">Étiqueter et classer des messages par script</a><span>Créez des tags et des dossiers, classez des messages par requête ou par identifiant et actualisez les dossiers dynamiques, l'application restant ouverte.</span></li>
       </ul>
     </section>
     <footer class="doc-meta">
-      <p>Dernière mise à jour : <time datetime="2026-12-03">3 décembre 2026</time></p>
+      <p>Dernière mise à jour : <time datetime="2026-12-06">6 décembre 2026</time></p>
       <p><a href="https://github.com/baptgb/mbox-viewer/blob/main/site-src/docs/fr/sort-and-classify/tags.md">Modifier cette page sur GitHub</a></p>
     </footer>
     </article>
@@ -564,7 +589,7 @@ pas. Sauvegardez-le si vos tags comptent pour vous.</p>
       <li><a href="https://github.com/baptgb/mbox-viewer/blob/main/LICENSE">Licence MIT</a></li>
       <li><a href="../../../docs/sort-and-classify/tags.html" hreflang="en" lang="en">English version</a></li>
     </ul>
-    <p>Mbox Viewer <span data-version>0.9.1</span> est gratuit et open source.</p>
+    <p>Mbox Viewer <span data-version>0.10.0</span> est gratuit et open source.</p>
   </div>
 </footer>
 <script src="../../../docs/docs.js" defer></script>
