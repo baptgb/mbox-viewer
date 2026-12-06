@@ -36,7 +36,7 @@ html-escape = "0.2"
 sys-locale = "0.3"
 # MCP server (v0.4): official Rust SDK over stdio, runtime, token and data directory helpers.
 rmcp = { version = "3.12", default-features = false, features = ["server", "transport-io"] }
-tokio = { version = "1", features = ["rt", "macros", "sync"] }
+tokio = { version = "1", features = ["rt", "macros", "sync", "signal"] }
 getrandom = "0.3"
 subtle = "2.6"
 dirs = "7"

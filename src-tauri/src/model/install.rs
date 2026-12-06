@@ -546,23 +546,61 @@ fn fetch_file(
     Ok(())
 }
 
-/// Removes the installed model and any download in progress (`models/`).
+/// Name prefix of a model folder set aside for removal, in the data folder
+/// (`models.removing-<random>`).
+pub const REMOVING_PREFIX: &str = "models.removing-";
+
+/// Removes the installed model and any download in progress (`models/`). See
+/// [`remove_renamed`]: a failed rename returns the error and changes nothing.
 pub fn remove_all(data_dir: &Path) -> Result<()> {
-    let dir = models_dir(data_dir);
-    match std::fs::remove_dir_all(&dir) {
-        Ok(()) => Ok(()),
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
-        Err(e) => Err(e.into()),
-    }
+    remove_renamed(data_dir, &models_dir(data_dir))
 }
 
-/// Removes the installed model folder only (`reinstall_model`; the staging folder is kept).
+/// Removes the installed model folder only (`reinstall_model`; the staging folder is kept). See
+/// [`remove_renamed`].
 pub fn remove_installed(data_dir: &Path) -> Result<PathBuf> {
     let dir = model_dir(data_dir);
-    match std::fs::remove_dir_all(&dir) {
-        Ok(()) => Ok(dir),
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(dir),
-        Err(e) => Err(e.into()),
+    remove_renamed(data_dir, &dir)?;
+    Ok(dir)
+}
+
+/// Rename-first removal of `dir`: it is first renamed to `<data_dir>/models.removing-<random>`,
+/// then deleted. Another process may have the model files open or mapped (an MCP server, a
+/// command line read): on Windows a direct deletion could stop half-way and leave a damaged
+/// model in place, while a failed rename changes nothing and returns the error. A deletion that
+/// fails after the rename is logged and retried by the next removal (the model is already out of
+/// its place). A missing `dir` is not an error.
+fn remove_renamed(data_dir: &Path, dir: &Path) -> Result<()> {
+    sweep_removed(data_dir);
+    if std::fs::symlink_metadata(dir).is_err() {
+        return Ok(());
+    }
+    let mut random = [0u8; 8];
+    getrandom::fill(&mut random)
+        .map_err(|e| AppError::Other(format!("no random source for the model removal: {e}")))?;
+    let aside = data_dir.join(format!("{REMOVING_PREFIX}{}", hex(&random)));
+    match std::fs::rename(dir, &aside) {
+        Ok(()) => {}
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(()),
+        Err(e) => return Err(e.into()),
+    }
+    remove_dir_quietly(&aside);
+    Ok(())
+}
+
+/// Deletes the folders left by an earlier removal whose deletion failed (best effort).
+fn sweep_removed(data_dir: &Path) {
+    let Ok(entries) = std::fs::read_dir(data_dir) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        if entry
+            .file_name()
+            .to_string_lossy()
+            .starts_with(REMOVING_PREFIX)
+        {
+            remove_dir_quietly(&entry.path());
+        }
     }
 }
 
@@ -1061,6 +1099,81 @@ mod tests {
             }
         }
         assert!(offenders.is_empty(), "{offenders:?}");
+    }
+
+    /// Fake model files: an installed model folder and a download in progress.
+    fn fake_models(data: &Path) {
+        std::fs::create_dir_all(model_dir(data)).expect("mkdir");
+        std::fs::write(model_dir(data).join(TABLE_FILE), b"table").expect("table");
+        std::fs::create_dir_all(staging_dir(data)).expect("mkdir");
+        std::fs::write(staging_dir(data).join("model.part"), b"part").expect("part");
+    }
+
+    /// Entries of `data` named like a folder set aside for removal.
+    fn removing(data: &Path) -> Vec<String> {
+        entries(data)
+            .into_iter()
+            .filter(|name| name.starts_with(REMOVING_PREFIX))
+            .collect()
+    }
+
+    #[test]
+    fn remove_all_renames_the_models_folder_then_deletes_it() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let data = dir.path();
+        fake_models(data);
+        remove_all(data).expect("remove");
+        assert!(!models_dir(data).exists());
+        assert!(removing(data).is_empty(), "{:?}", entries(data));
+        // Nothing to remove: no error.
+        remove_all(data).expect("again");
+    }
+
+    #[test]
+    fn remove_installed_keeps_the_download_folder() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let data = dir.path();
+        fake_models(data);
+        let removed = remove_installed(data).expect("remove");
+        assert_eq!(removed, model_dir(data));
+        assert!(!model_dir(data).exists());
+        assert!(staging_dir(data).join("model.part").is_file());
+        assert!(removing(data).is_empty(), "{:?}", entries(data));
+        remove_installed(data).expect("again");
+    }
+
+    #[test]
+    fn a_folder_left_by_an_earlier_removal_is_deleted_by_the_next_one() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let data = dir.path();
+        let leftover = data.join(format!("{REMOVING_PREFIX}0123456789abcdef"));
+        std::fs::create_dir_all(leftover.join("inner")).expect("mkdir");
+        fake_models(data);
+        remove_installed(data).expect("remove");
+        assert!(removing(data).is_empty(), "{:?}", entries(data));
+    }
+
+    /// The rename comes first: when it fails (here the data folder cannot be written), the
+    /// removal returns the error and the model is left whole.
+    #[cfg(unix)]
+    #[test]
+    fn a_failed_rename_leaves_the_model_intact() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = tempfile::tempdir().expect("tempdir");
+        let data = dir.path().join("data");
+        fake_models(&data);
+        let mode = |m: u32| std::fs::Permissions::from_mode(m);
+        std::fs::set_permissions(&data, mode(0o500)).expect("chmod");
+        let all = remove_all(&data);
+        let installed = remove_installed(&data);
+        std::fs::set_permissions(&data, mode(0o700)).expect("chmod");
+        assert!(all.is_err() && installed.is_err(), "{all:?} {installed:?}");
+        assert_eq!(
+            std::fs::read(model_dir(&data).join(TABLE_FILE)).expect("table"),
+            b"table"
+        );
+        assert!(staging_dir(&data).join("model.part").is_file());
+        assert!(removing(&data).is_empty());
     }
 
     /// Real download of the pinned model (149 MB). Run on request only:

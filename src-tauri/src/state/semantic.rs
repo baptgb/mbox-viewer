@@ -15,18 +15,18 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, OnceLock, PoisonError, TryLockError};
 use std::time::{Duration, Instant};
 
-use super::{AppState, MailboxInfo, MailboxStatus, StatusReason, is_disk_full};
+use super::{ActivityGuard, AppState, MailboxInfo, MailboxStatus, StatusReason, is_disk_full};
 use crate::error::{AppError, Result};
 use crate::index::{SearchMode, SearchOptions, SearchResponse, SemanticQuery, SortOrder};
 use crate::messages::ErrorCode;
 use crate::model::install::{Fetcher, HttpsFetcher, InstallRequest};
-use crate::model::manifest::Catalog;
+use crate::model::manifest::{Catalog, model_dir, read_installed};
 use crate::model::store::store_path;
 use crate::model::{
     EmbeddingPhase, EmbeddingProgress, ErrorInfo, ModelHost, ModelState, ModelStatus, SemanticInfo,
     SemanticState,
 };
-use crate::settings::{ModelInstallStatus, ModelPrompt};
+use crate::settings::{ModelInstallStatus, ModelPrompt, ModelSettings};
 
 /// Least time between two `model-status` events during a download.
 const MODEL_EVENT_INTERVAL: Duration = Duration::from_millis(100);
@@ -63,6 +63,17 @@ struct Jobs {
     /// Mailbox of the running job and its cancellation token.
     running: Option<(String, Arc<AtomicBool>)>,
     worker: bool,
+    /// Held while the queue is not empty or a job runs (see `state::Activity`).
+    activity: Option<ActivityGuard>,
+}
+
+impl Jobs {
+    /// Releases the activity guard once nothing is queued or running.
+    fn settle(&mut self) {
+        if self.queue.is_empty() && self.running.is_none() {
+            self.activity = None;
+        }
+    }
 }
 
 /// State of the local model inside [`AppState`].
@@ -197,18 +208,7 @@ impl AppState {
         let settings = self.settings().model;
         let installed = self.semantic.host.installed();
         let slot = self.semantic.lock_install();
-        let mut status = ModelStatus {
-            state: ModelState::NotInstalled,
-            model_id: crate::model::MODEL_ID,
-            download_bytes: self.semantic.catalog().download_bytes(false),
-            bytes_done: 0,
-            installed_at: None,
-            error: None,
-            fallback_available: slot.fallback_available,
-            prompt: settings.prompt,
-            snoozed_until: settings.snoozed_until,
-            model_dir: None,
-        };
+        let mut status = base_status(&settings, self.semantic.catalog(), slot.fallback_available);
         if slot.running.is_some() {
             status.state = slot.state.unwrap_or(ModelState::Downloading);
             status.bytes_done = slot.bytes_done;
@@ -219,15 +219,8 @@ impl AppState {
             if slot.fallback_available {
                 status.download_bytes = self.semantic.catalog().download_bytes(true);
             }
-        } else if let Some((dir, installed_at)) = installed {
-            status.state = ModelState::Installed;
-            status.installed_at = Some(installed_at);
-            status.bytes_done = status.download_bytes;
-            status.model_dir = Some(dir.to_string_lossy().into_owned());
-        } else if settings.status == ModelInstallStatus::Installed {
-            // Installed once, now missing or damaged: "Download again".
-            status.state = ModelState::Failed;
-            status.error = Some(ErrorInfo::from(&crate::model::unreadable()));
+        } else {
+            apply_disk(&mut status, installed, settings.status);
         }
         status
     }
@@ -279,9 +272,14 @@ impl AppState {
         };
         self.update_model_settings(|m| m.status = ModelInstallStatus::Installing);
         let state = self.clone();
+        // Dropped when the thread ends, after it queued the ready mailboxes.
+        let activity = self.activity.begin();
         let spawned = std::thread::Builder::new()
             .name("model-install".into())
-            .spawn(move || state.run_install(owner, fallback, &cancel));
+            .spawn(move || {
+                let _activity = activity;
+                state.run_install(owner, fallback, &cancel);
+            });
         if let Err(e) = spawned {
             let mut slot = self.semantic.lock_install();
             slot.running = None;
@@ -369,7 +367,9 @@ impl AppState {
                     m.installed_at = Some(manifest.installed_at);
                 });
                 self.emit_model_status();
-                self.queue_all_ready();
+                if self.auto_embedding() {
+                    self.queue_all_ready();
+                }
             }
             Err(e) if matches!(e.error, AppError::Cancelled) => {
                 log::info!("model install cancelled");
@@ -462,8 +462,18 @@ impl AppState {
     }
 
     /// Reconciles the recorded install state with the disk and queues the mailboxes whose
-    /// vectors are incomplete (startup).
+    /// vectors are incomplete (app startup).
     pub fn semantic_startup(&self) {
+        if self.semantic_reconcile() {
+            self.queue_all_ready();
+        }
+    }
+
+    /// First half of [`AppState::semantic_startup`] (also run by
+    /// [`AppState::load_headless`]): the recorded install state follows the disk (installed
+    /// files: `installed`; an install interrupted by the end of a process: `not_installed`).
+    /// Returns whether the model is installed. Queues nothing.
+    pub(super) fn semantic_reconcile(&self) -> bool {
         let installed = self.semantic.host.is_installed();
         let recorded = self.settings().model.status;
         match (installed, recorded) {
@@ -477,9 +487,33 @@ impl AppState {
             }
             (false, _) => {}
         }
-        if installed {
-            self.queue_all_ready();
+        installed
+    }
+
+    /// Prepares one ready mailbox for AI search (command line `--embed`), whatever
+    /// [`AppState::set_auto_embedding`] says: marked ready at once when its vectors cover the
+    /// index, queued otherwise. `model_not_installed` without the model; `mailbox_not_found` /
+    /// `mailbox_not_ready` as [`AppState::get_index`].
+    pub fn queue_embedding(&self, mailbox_id: &str) -> Result<()> {
+        if !self.semantic.host.is_installed() {
+            return Err(crate::model::not_installed());
         }
+        let index = self.get_index(mailbox_id)?;
+        let total = self
+            .with_entry(mailbox_id, |e| e.info.message_count)
+            .unwrap_or_default();
+        self.schedule_embedding_with(mailbox_id, total, Some(&index));
+        Ok(())
+    }
+
+    /// [`AppState::queue_embedding`] for every ready mailbox (those already covered are only
+    /// marked ready). `model_not_installed` without the model.
+    pub fn queue_missing_embeddings(&self) -> Result<()> {
+        if !self.semantic.host.is_installed() {
+            return Err(crate::model::not_installed());
+        }
+        self.queue_all_ready();
+        Ok(())
     }
 
     /// Sets the semantic info of every ready mailbox and queues those with missing vectors.
@@ -501,9 +535,11 @@ impl AppState {
         }
     }
 
-    /// After a mailbox became ready: queues its embedding job when the model is installed.
+    /// After a mailbox became ready: queues its embedding job when the model is installed and
+    /// [`AppState::set_auto_embedding`] is on. Called by the indexing thread before it ends: the
+    /// queue takes its activity guard first.
     pub(super) fn semantic_after_ready(&self, mailbox_id: &str) {
-        if !self.semantic.host.is_installed() {
+        if !self.auto_embedding() || !self.semantic.host.is_installed() {
             return;
         }
         let found = self
@@ -585,6 +621,9 @@ impl AppState {
         } else {
             jobs.queue.push_back(mailbox_id.to_string());
         }
+        if jobs.activity.is_none() {
+            jobs.activity = Some(self.activity.begin());
+        }
         if !jobs.worker {
             let state = self.clone();
             match std::thread::Builder::new()
@@ -592,7 +631,11 @@ impl AppState {
                 .spawn(move || state.embedding_worker())
             {
                 Ok(_) => jobs.worker = true,
-                Err(e) => log::error!("cannot start the embedding worker: {e}"),
+                Err(e) => {
+                    log::error!("cannot start the embedding worker: {e}");
+                    // Nothing runs the queue until the next attempt: not an activity.
+                    jobs.activity = None;
+                }
             }
         }
         self.semantic.jobs_changed.notify_all();
@@ -620,6 +663,7 @@ impl AppState {
             self.run_embedding(&id, &cancel);
             let mut jobs = self.semantic.lock_jobs();
             jobs.running = None;
+            jobs.settle();
             self.semantic.jobs_changed.notify_all();
         }
     }
@@ -824,6 +868,7 @@ impl AppState {
             cancel.store(true, Ordering::SeqCst);
             found = true;
         }
+        jobs.settle();
         drop(jobs);
         self.indexing_queue.wake();
         found
@@ -848,7 +893,7 @@ impl AppState {
 
     /// Cancels every embedding job and waits for the running one to stop (it stops at the end
     /// of its batch).
-    fn cancel_all_embedding(&self) {
+    pub(super) fn cancel_all_embedding(&self) {
         let mut jobs = self.semantic.lock_jobs();
         jobs.queue.clear();
         if let Some((_, cancel)) = &jobs.running {
@@ -862,6 +907,7 @@ impl AppState {
                 .wait(jobs)
                 .unwrap_or_else(PoisonError::into_inner);
         }
+        jobs.settle();
     }
 
     /// Search in a mode (`search` command): `keyword` is [`AppState::search`]; `semantic` and
@@ -955,8 +1001,65 @@ impl AppState {
     }
 }
 
+/// Status of the model read from the data folder only (command line `--model-status`, which
+/// takes no lock): `installed` when the model files are present, `failed` when the settings say
+/// installed but the files are gone or incomplete, `not_installed` otherwise. Never reports a
+/// download running in another process; creates and writes nothing.
+pub fn model_status_readonly(data_dir: &Path) -> ModelStatus {
+    model_status_readonly_with(data_dir, &Catalog::potion())
+}
+
+/// [`model_status_readonly`] against `catalog` (tests: the fake model).
+pub(crate) fn model_status_readonly_with(data_dir: &Path, catalog: &Catalog) -> ModelStatus {
+    let settings = crate::settings::load(data_dir).model;
+    let dir = model_dir(data_dir);
+    let installed = read_installed(&dir, catalog).map(|m| (dir, m.installed_at));
+    let mut status = base_status(&settings, catalog, false);
+    apply_disk(&mut status, installed, settings.status);
+    status
+}
+
+/// `not_installed` status with the stored preferences.
+fn base_status(
+    settings: &ModelSettings,
+    catalog: &Catalog,
+    fallback_available: bool,
+) -> ModelStatus {
+    ModelStatus {
+        state: ModelState::NotInstalled,
+        model_id: crate::model::MODEL_ID,
+        download_bytes: catalog.download_bytes(false),
+        bytes_done: 0,
+        installed_at: None,
+        error: None,
+        fallback_available,
+        prompt: settings.prompt,
+        snoozed_until: settings.snoozed_until,
+        model_dir: None,
+    }
+}
+
+/// Status when no install runs and none failed in this process: the installed model (folder and
+/// install date), or `failed` when it was installed once and is now missing or damaged.
+fn apply_disk(
+    status: &mut ModelStatus,
+    installed: Option<(std::path::PathBuf, i64)>,
+    recorded: ModelInstallStatus,
+) {
+    if let Some((dir, installed_at)) = installed {
+        status.state = ModelState::Installed;
+        status.installed_at = Some(installed_at);
+        status.bytes_done = status.download_bytes;
+        status.model_dir = Some(dir.to_string_lossy().into_owned());
+    } else if recorded == ModelInstallStatus::Installed {
+        // Installed once, now missing or damaged: "Download again".
+        status.state = ModelState::Failed;
+        status.error = Some(ErrorInfo::from(&crate::model::unreadable()));
+    }
+}
+
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use std::collections::HashMap;
     use std::path::PathBuf;
 
@@ -967,7 +1070,7 @@ mod tests {
     use crate::state::{Emitter, IndexingProgress};
 
     /// In-memory server of the fake model files.
-    struct Server(HashMap<String, Vec<u8>>);
+    pub(crate) struct Server(HashMap<String, Vec<u8>>);
 
     impl Fetcher for Server {
         fn get(
@@ -986,27 +1089,27 @@ mod tests {
     }
 
     #[derive(Debug, Clone)]
-    enum Event {
+    pub(crate) enum Event {
         Mailbox(Box<MailboxInfo>),
         Model(ModelState),
         Embedding(EmbeddingProgress),
     }
 
     #[derive(Default)]
-    struct Events {
-        list: Mutex<Vec<Event>>,
+    pub(crate) struct Events {
+        pub(crate) list: Mutex<Vec<Event>>,
         changed: Condvar,
     }
 
     impl Events {
-        fn push(&self, e: Event) {
+        pub(crate) fn push(&self, e: Event) {
             self.list.lock().expect("lock").push(e);
             self.changed.notify_all();
         }
 
         /// Waits (without polling) for an event satisfying `pred`. The timeout is a safety net
         /// against a hang, generous enough for a loaded CI runner.
-        fn wait(&self, what: &str, pred: impl Fn(&Event) -> bool) -> Event {
+        pub(crate) fn wait(&self, what: &str, pred: impl Fn(&Event) -> bool) -> Event {
             let guard = self.list.lock().expect("lock");
             let (guard, timeout) = self
                 .changed
@@ -1021,7 +1124,7 @@ mod tests {
             guard.iter().find(|e| pred(e)).cloned().expect("event")
         }
 
-        fn semantic_of(&self, id: &str, state: SemanticState) -> SemanticInfo {
+        pub(crate) fn semantic_of(&self, id: &str, state: SemanticState) -> SemanticInfo {
             match self.wait(&format!("{id} {state:?}"), |e| {
                 matches!(e, Event::Mailbox(m) if m.id == id
                     && m.semantic.as_ref().is_some_and(|s| s.state == state))
@@ -1048,12 +1151,12 @@ mod tests {
         }
     }
 
-    struct Env {
-        _tmp: tempfile::TempDir,
-        data: PathBuf,
-        work: PathBuf,
-        state: AppState,
-        events: Arc<Events>,
+    pub(crate) struct Env {
+        pub(crate) _tmp: tempfile::TempDir,
+        pub(crate) data: PathBuf,
+        pub(crate) work: PathBuf,
+        pub(crate) state: AppState,
+        pub(crate) events: Arc<Events>,
     }
 
     fn sha(bytes: &[u8]) -> String {
@@ -1061,11 +1164,8 @@ mod tests {
         hex(&sha2::Sha256::digest(bytes))
     }
 
-    fn env() -> Env {
-        let tmp = tempfile::tempdir().expect("tempdir");
-        let data = tmp.path().join("data");
-        let work = tmp.path().join("work");
-        std::fs::create_dir_all(&work).expect("mkdir");
+    /// Host of the fake model under `data` and an in-memory server of its files.
+    pub(crate) fn fake_semantic(data: &Path) -> (Arc<ModelHost>, Arc<dyn Fetcher>) {
         let table = std::fs::read(fixtures().join("fake/model.safetensors")).expect("table");
         let tokenizer = std::fs::read(fixtures().join("fake/tokenizer.json")).expect("tok");
         let mut catalog = Catalog::potion();
@@ -1086,10 +1186,19 @@ mod tests {
             (catalog.table.url.clone(), table),
             (catalog.tokenizer.url.clone(), tokenizer),
         ]));
-        let host = ModelHost::with(&data, catalog, Duration::from_secs(300));
+        let host = ModelHost::with(data, catalog, Duration::from_secs(300));
+        (host, Arc::new(server))
+    }
+
+    pub(crate) fn env() -> Env {
+        let tmp = tempfile::tempdir().expect("tempdir");
+        let data = tmp.path().join("data");
+        let work = tmp.path().join("work");
+        std::fs::create_dir_all(&work).expect("mkdir");
+        let (host, server) = fake_semantic(&data);
         let state = AppState::new(data.clone())
             .with_temp_dir(tmp.path().join("tmp"))
-            .with_semantic(host, Arc::new(server));
+            .with_semantic(host, server);
         let events = Arc::new(Events::default());
         state.set_status_emitter(events.clone());
         state.set_semantic_emitter(events.clone());
@@ -1102,7 +1211,7 @@ mod tests {
         }
     }
 
-    fn open(env: &Env, name: &str) -> MailboxInfo {
+    pub(crate) fn open(env: &Env, name: &str) -> MailboxInfo {
         let dest = env.work.join(name);
         std::fs::copy(
             PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -1123,7 +1232,7 @@ mod tests {
         }
     }
 
-    fn install(env: &Env) {
+    pub(crate) fn install(env: &Env) {
         let status = env.state.install_model(false).expect("install");
         assert!(matches!(
             status.state,
