@@ -38,8 +38,8 @@
   "headline": "L'application ne s'ouvre pas",
   "description": "Mbox Viewer n'est pas signé, macOS et Windows bloquent son premier lancement, et l'AppImage Linux demande FUSE. Voici la correction de chaque symptôme.",
   "inLanguage": "fr",
-  "datePublished": "2026-12-02",
-  "dateModified": "2026-12-02",
+  "datePublished": "2026-12-06",
+  "dateModified": "2026-12-06",
   "url": "https://baptgb.github.io/mbox-viewer/fr/docs/troubleshooting/app-does-not-open.html",
   "mainEntityOfPage": "https://baptgb.github.io/mbox-viewer/fr/docs/troubleshooting/app-does-not-open.html",
   "image": "https://baptgb.github.io/mbox-viewer/screenshots/main.png",
@@ -185,6 +185,14 @@
         "@type": "Answer",
         "text": "Ouvrez un ticket sur GitHub avec la version de l'application, celle de votre système, les étapes suivies et les dernières lignes du journal. La page Signaler un problème détaille ce qu'il faut joindre."
       }
+    },
+    {
+      "@type": "Question",
+      "name": "Pourquoi Mbox Viewer dit-il qu'une commande utilise son dossier de données ?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Une commande de la ligne de commande, comme mbox-viewer --index ou mbox-viewer --update, occupe le dossier de données, et l'application ne peut pas l'utiliser en même temps. Le message indique la commande, son numéro de processus et son heure de départ. Attendez la fin de la commande ou arrêtez-la avec Ctrl-C, puis rouvrez Mbox Viewer."
+      }
     }
   ]
 }
@@ -285,6 +293,18 @@
         <li><a href="../../../fr/docs/mcp/permissions.html">Autorisations et modèle de sécurité</a></li>
         <li><a href="../../../fr/docs/mcp/tools.html">Référence des outils</a></li>
         <li><a href="../../../fr/docs/mcp/audit-log.html">Journal d'audit</a></li>
+      </ul>
+    </div>
+    <div class="doc-nav-section">
+      <p class="doc-nav-title" id="nav-command-line">Ligne de commande</p>
+      <ul aria-labelledby="nav-command-line">
+        <li><a href="../../../fr/docs/command-line/overview.html">Utiliser Mbox Viewer depuis un terminal</a></li>
+        <li><a href="../../../fr/docs/command-line/search-and-read.html">Chercher et lire vos messages en ligne de commande</a></li>
+        <li><a href="../../../fr/docs/command-line/index-mailboxes.html">Indexer des boîtes mail en ligne de commande</a></li>
+        <li><a href="../../../fr/docs/command-line/extract-from-an-archive.html">Extraire les messages qui correspondent à une recherche</a></li>
+        <li><a href="../../../fr/docs/command-line/tags-and-folders.html">Étiqueter et classer des messages par script</a></li>
+        <li><a href="../../../fr/docs/command-line/settings-and-ai-model.html">Gérer les réglages et le modèle IA depuis un terminal</a></li>
+        <li><a href="../../../fr/docs/command-line/reference.html">Référence de la ligne de commande</a></li>
       </ul>
     </div>
     <div class="doc-nav-section">
@@ -478,11 +498,14 @@ sur lequel vous avez double-cliqué. Il s&#39;arrête ensuite. Regardez derrièr
 cliquez sur l&#39;icône de l&#39;application dans le Dock sur macOS, dans la barre des tâches sur
 Windows ou dans le dock ou le panneau de votre bureau Linux.</p>
 <p>Une seconde protection garde le dossier de données. Au démarrage, l&#39;application pose un verrou
-sur le fichier <code>.lock</code> de ce dossier. Si un autre processus Mbox Viewer tient encore ce verrou,
-l&#39;application s&#39;arrête avant de lire quoi que ce soit. Le journal contient alors la phrase
-« is already used by another instance of Mbox Viewer ». Quittez tous les processus Mbox Viewer
-dans le Moniteur d&#39;activité, le Gestionnaire des tâches ou le moniteur système de Linux, puis
-relancez l&#39;application.</p>
+sur le fichier <code>.lock</code> de ce dossier et écrit la note <code>.lock-owner.json</code> qui la désigne. Si un
+autre processus tient ce verrou, l&#39;application n&#39;ouvre aucune fenêtre et affiche un message à la
+place. Quand ce processus est une commande de la <a href="../../../fr/docs/command-line/overview.html">ligne de commande</a>
+qui modifie la liste des boîtes mail, comme <code>mbox-viewer --index</code>, le message indique la commande,
+son numéro de processus et son heure de départ. Attendez la fin de la commande ou arrêtez-la, puis
+rouvrez Mbox Viewer. Quand le message dit qu&#39;un autre processus Mbox Viewer utilise le dossier,
+quittez tous les processus Mbox Viewer dans le Moniteur d&#39;activité, le Gestionnaire des tâches ou
+le moniteur système de Linux, puis relancez l&#39;application.</p>
 <h2 id="quels-fichiers-l-application-ouvre-t-elle">Quels fichiers l&#39;application ouvre-t-elle ?</h2>
 <p>L&#39;application ouvre les fichiers dont l&#39;extension est <code>.mbox</code> ou <code>.mbx</code>. Le double-clic marche
 pour les fichiers <code>.mbox</code> sur les deux systèmes, car l&#39;installateur associe cette extension à Mbox
@@ -497,7 +520,7 @@ fichier <code>Inbox</code> de Thunderbird devient ainsi <code>Inbox.mbox</code>.
 <h2 id="ou-trouver-le-fichier-journal">Où trouver le fichier journal ?</h2>
 <p>L&#39;application écrit <code>Mbox Viewer.log</code> dans son dossier des journaux. La première ligne de chaque
 session indique la version de l&#39;application et le dossier de données. Elle ressemble à
-<code>Mbox Viewer 0.9.1, data: …</code>.</p>
+<code>Mbox Viewer 0.10.0, data: …</code>.</p>
 <div class="table-scroll doc-table" tabindex="0" role="region" aria-label="Élément, macOS, Windows, Linux">
 <table>
 <thead>
@@ -582,6 +605,10 @@ corrections ci-dessus n&#39;ont rien donné, ouvrez un ticket comme l&#39;expliq
         <summary>Que faire si aucune de ces solutions ne marche ?</summary>
         <div class="faq-answer"><p>Ouvrez un ticket sur GitHub avec la version de l&#39;application, celle de votre système, les étapes suivies et les dernières lignes du journal. La page <a href="../../../fr/docs/troubleshooting/report-a-problem.html">Signaler un problème</a> détaille ce qu&#39;il faut joindre.</p></div>
       </details>
+      <details>
+        <summary>Pourquoi Mbox Viewer dit-il qu'une commande utilise son dossier de données ?</summary>
+        <div class="faq-answer"><p>Une commande de la ligne de commande, comme <code>mbox-viewer --index</code> ou <code>mbox-viewer --update</code>, occupe le dossier de données, et l&#39;application ne peut pas l&#39;utiliser en même temps. Le message indique la commande, son numéro de processus et son heure de départ. Attendez la fin de la commande ou arrêtez-la avec Ctrl-C, puis rouvrez Mbox Viewer.</p></div>
+      </details>
       </div>
     </section>
     <section class="doc-related" aria-labelledby="related">
@@ -592,10 +619,11 @@ corrections ci-dessus n&#39;ont rien donné, ouvrez un ticket comme l&#39;expliq
         <li><a href="../../../fr/docs/getting-started/install-linux.html">Installer Mbox Viewer sur Linux</a><span>Installez Mbox Viewer sur Linux (x86_64) avec l'AppImage ou le paquet .deb, rendez l'AppImage exécutable et trouvez où l'application range ses données.</span></li>
         <li><a href="../../../fr/docs/getting-started/open-your-first-mbox.html">Ouvrir votre premier fichier mbox</a><span>Ouvrez un fichier .mbox, .mbox.gz ou un zip Takeout dans Mbox Viewer, suivez l'indexation unique et découvrez ce que montre la barre latérale.</span></li>
         <li><a href="../../../fr/docs/troubleshooting/report-a-problem.html">Signaler un problème</a><span>Signalez un bug de Mbox Viewer sur GitHub avec la version, le système, les étapes et les bonnes lignes de journal. Posez vos questions dans GitHub Discussions.</span></li>
+        <li><a href="../../../fr/docs/command-line/overview.html">Utiliser Mbox Viewer depuis un terminal</a><span>Lancez Mbox Viewer depuis un terminal. Cette page indique où est l'exécutable, ce qui marche avec l'application ouverte et le sens des codes de sortie.</span></li>
       </ul>
     </section>
     <footer class="doc-meta">
-      <p>Dernière mise à jour : <time datetime="2026-12-02">2 décembre 2026</time></p>
+      <p>Dernière mise à jour : <time datetime="2026-12-06">6 décembre 2026</time></p>
       <p><a href="https://github.com/baptgb/mbox-viewer/blob/main/site-src/docs/fr/troubleshooting/app-does-not-open.md">Modifier cette page sur GitHub</a></p>
     </footer>
     </article>
@@ -611,7 +639,7 @@ corrections ci-dessus n&#39;ont rien donné, ouvrez un ticket comme l&#39;expliq
       <li><a href="https://github.com/baptgb/mbox-viewer/blob/main/LICENSE">Licence MIT</a></li>
       <li><a href="../../../docs/troubleshooting/app-does-not-open.html" hreflang="en" lang="en">English version</a></li>
     </ul>
-    <p>Mbox Viewer <span data-version>0.9.1</span> est gratuit et open source.</p>
+    <p>Mbox Viewer <span data-version>0.10.0</span> est gratuit et open source.</p>
   </div>
 </footer>
 <script src="../../../docs/docs.js" defer></script>

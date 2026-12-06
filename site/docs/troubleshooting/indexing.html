@@ -38,8 +38,8 @@
   "headline": "Indexing problems",
   "description": "Fix a mailbox stuck in Queued, marked File changed, File not found or Index needs rebuilding, or indexed with fewer messages than expected.",
   "inLanguage": "en",
-  "datePublished": "2026-12-02",
-  "dateModified": "2026-12-02",
+  "datePublished": "2026-12-06",
+  "dateModified": "2026-12-06",
   "url": "https://baptgb.github.io/mbox-viewer/docs/troubleshooting/indexing.html",
   "mainEntityOfPage": "https://baptgb.github.io/mbox-viewer/docs/troubleshooting/indexing.html",
   "image": "https://baptgb.github.io/mbox-viewer/docs/img/sidebar.png",
@@ -185,6 +185,14 @@
         "@type": "Answer",
         "text": "The folder holds no .eml or .emlx file, or it holds more than 500,000 of them. Mbox Viewer reads only these two extensions inside a folder, and it skips hidden files."
       }
+    },
+    {
+      "@type": "Question",
+      "name": "Why does mbox-viewer --index exit with code 5 or 6?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Code 5 means that the app or another command was using the data folder, so the command changed nothing. Quit the app and run the command again, or add --wait 6h to wait for it. Code 6 means that indexing, or the AI search preparation that follows it, failed for at least one mailbox, and the result and the error lines name it. After you fix the cause, mbox-viewer --update indexes again only the mailboxes whose source changed or whose last indexing failed."
+      }
     }
   ]
 }
@@ -285,6 +293,18 @@
         <li><a href="../../docs/mcp/permissions.html">Permissions and the security model</a></li>
         <li><a href="../../docs/mcp/tools.html">Tools reference</a></li>
         <li><a href="../../docs/mcp/audit-log.html">Audit log</a></li>
+      </ul>
+    </div>
+    <div class="doc-nav-section">
+      <p class="doc-nav-title" id="nav-command-line">Command line</p>
+      <ul aria-labelledby="nav-command-line">
+        <li><a href="../../docs/command-line/overview.html">Use Mbox Viewer from a terminal</a></li>
+        <li><a href="../../docs/command-line/search-and-read.html">Search and read mail from a terminal</a></li>
+        <li><a href="../../docs/command-line/index-mailboxes.html">Index and update mailboxes from a terminal</a></li>
+        <li><a href="../../docs/command-line/extract-from-an-archive.html">Extract the messages that match a search</a></li>
+        <li><a href="../../docs/command-line/tags-and-folders.html">Tag and file messages from a script</a></li>
+        <li><a href="../../docs/command-line/settings-and-ai-model.html">Change settings and the AI model from a terminal</a></li>
+        <li><a href="../../docs/command-line/reference.html">Command line reference</a></li>
       </ul>
     </div>
     <div class="doc-nav-section">
@@ -587,6 +607,10 @@ The other details to include are listed in <a href="../../docs/troubleshooting/r
         <summary>Why is a folder refused when I drop it?</summary>
         <div class="faq-answer"><p>The folder holds no <code>.eml</code> or <code>.emlx</code> file, or it holds more than 500,000 of them. Mbox Viewer reads only these two extensions inside a folder, and it skips hidden files.</p></div>
       </details>
+      <details>
+        <summary>Why does mbox-viewer --index exit with code 5 or 6?</summary>
+        <div class="faq-answer"><p>Code 5 means that the app or another command was using the data folder, so the command changed nothing. Quit the app and run the command again, or add <code>--wait 6h</code> to wait for it. Code 6 means that indexing, or the AI search preparation that follows it, failed for at least one mailbox, and the result and the error lines name it. After you fix the cause, <code>mbox-viewer --update</code> indexes again only the mailboxes whose source changed or whose last indexing failed.</p></div>
+      </details>
       </div>
     </section>
     <section class="doc-related" aria-labelledby="related">
@@ -595,12 +619,13 @@ The other details to include are listed in <a href="../../docs/troubleshooting/r
         <li><a href="../../docs/getting-started/open-your-first-mbox.html">Open your first mbox</a><span>Open an .mbox, .mbox.gz or Takeout .zip file in Mbox Viewer, follow the one-time indexing and see what the sidebar shows once it is ready.</span></li>
         <li><a href="../../docs/getting-started/open-eml-files-and-folders.html">Open .eml files, folders and Maildir</a><span>Open a single .eml or .emlx file, a folder of them or a Maildir folder. Mbox Viewer imports the messages into an mbox copy and indexes it.</span></li>
         <li><a href="../../docs/troubleshooting/search-finds-nothing.html">Search finds nothing</a><span>Find out why a search in Mbox Viewer returns no result or too few, and how to fix the query, the dates, the word forms or the selected mailbox.</span></li>
-        <li><a href="../../docs/about/limits.html">Limits and known issues</a><span>Mbox Viewer 0.9.1 parses the first 64 MiB of a message and reads attachments up to 20 MiB. This page lists every limit and the known issues.</span></li>
+        <li><a href="../../docs/about/limits.html">Limits and known issues</a><span>Mbox Viewer 0.10.0 parses the first 64 MiB of a message and reads attachments up to 20 MiB. This page lists every limit and the known issues.</span></li>
         <li><a href="../../docs/sort-and-classify/tags.html">Tag messages</a><span>Tag messages in Mbox Viewer with a name and one of 16 colors, then find them with tag:&quot;Name&quot;. The mbox file is never modified.</span></li>
+        <li><a href="../../docs/command-line/index-mailboxes.html">Index and update mailboxes from a terminal</a><span>Add mail files, folders and Google Takeout archives to Mbox Viewer from a terminal, keep them up to date and schedule a nightly update.</span></li>
       </ul>
     </section>
     <footer class="doc-meta">
-      <p>Last updated: <time datetime="2026-12-02">2 December 2026</time></p>
+      <p>Last updated: <time datetime="2026-12-06">6 December 2026</time></p>
       <p><a href="https://github.com/baptgb/mbox-viewer/blob/main/site-src/docs/en/troubleshooting/indexing.md">Edit this page on GitHub</a></p>
     </footer>
     </article>
@@ -616,7 +641,7 @@ The other details to include are listed in <a href="../../docs/troubleshooting/r
       <li><a href="https://github.com/baptgb/mbox-viewer/blob/main/LICENSE">MIT license</a></li>
       <li><a href="../../fr/docs/troubleshooting/indexing.html" hreflang="fr" lang="fr">Version française</a></li>
     </ul>
-    <p>Mbox Viewer <span data-version>0.9.1</span> is free and open source.</p>
+    <p>Mbox Viewer <span data-version>0.10.0</span> is free and open source.</p>
   </div>
 </footer>
 <script src="../../docs/docs.js" defer></script>

@@ -116,8 +116,12 @@ const MSG_NOT_ENOUGH_DISK_SPACE: &str = "Not enough disk space to extract or ind
 /// Minimum delay between two background checks of a folder source triggered by a search.
 const SOURCE_CHECK_INTERVAL: std::time::Duration = std::time::Duration::from_secs(60);
 
-mod semantic;
+pub mod instance;
+pub mod semantic;
 pub use self::semantic::SemanticEmitter;
+
+#[cfg(test)]
+mod headless_tests;
 
 /// Stable reason of a `stale` / `error` / `missing` status (`MailboxInfo.status_reason`),
 /// translated by the UI; `status_message` keeps the English text ([`StatusReason::message`]).
@@ -540,6 +544,81 @@ impl Drop for PromotionGuard {
     }
 }
 
+/// Activity counter of the state (v0.10): the number of live [`ActivityGuard`]s. A guard is moved
+/// into every thread the state spawns (indexing jobs, source checks, the model install) and held
+/// by the embedding worker while its queue is not empty or a job runs, so that
+/// [`AppState::wait_idle`] can tell when every job is over (events cannot: a reused index or an
+/// unchanged semantic state emits nothing). Linked jobs hand over without the counter touching
+/// zero: the next guard is taken before the previous one is dropped.
+/// Lock order: the counter lock is never held while taking another lock.
+#[derive(Default)]
+struct Activity {
+    count: Mutex<usize>,
+    idle: Condvar,
+}
+
+impl Activity {
+    fn lock(&self) -> MutexGuard<'_, usize> {
+        self.count.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// A new guard (the counter goes up at once, on the calling thread).
+    fn begin(self: &Arc<Self>) -> ActivityGuard {
+        *self.lock() += 1;
+        ActivityGuard {
+            activity: Arc::clone(self),
+        }
+    }
+
+    /// Live guards (tests).
+    #[cfg(test)]
+    fn count(&self) -> usize {
+        *self.lock()
+    }
+
+    /// Blocks until no guard is alive; `false` when `deadline` passed first.
+    fn wait_idle(&self, deadline: Option<std::time::Instant>) -> bool {
+        let mut count = self.lock();
+        while *count > 0 {
+            match deadline {
+                None => {
+                    count = self
+                        .idle
+                        .wait(count)
+                        .unwrap_or_else(PoisonError::into_inner);
+                }
+                Some(deadline) => {
+                    let now = std::time::Instant::now();
+                    if now >= deadline {
+                        return false;
+                    }
+                    count = self
+                        .idle
+                        .wait_timeout(count, deadline - now)
+                        .unwrap_or_else(PoisonError::into_inner)
+                        .0;
+                }
+            }
+        }
+        true
+    }
+}
+
+/// One unit of activity of [`Activity`], released when dropped.
+pub(crate) struct ActivityGuard {
+    activity: Arc<Activity>,
+}
+
+impl Drop for ActivityGuard {
+    fn drop(&mut self) {
+        let mut count = self.activity.lock();
+        *count = count.saturating_sub(1);
+        if *count == 0 {
+            self.activity.idle.notify_all();
+        }
+    }
+}
+
 /// Loaded annotations of a mailbox and the index for which their keys are resolved.
 struct AnnotationSlot {
     store: AnnotationStore,
@@ -579,7 +658,7 @@ pub struct AppState {
     /// a user action saves the settings.
     settings_unparsed: Arc<AtomicBool>,
     /// Background checks of folder sources (see [`AppState::schedule_source_check`]).
-    source_checks: Arc<Mutex<HashMap<String, SourceCheck>>>,
+    source_checks: Arc<Mutex<HashMap<String, SourceCheckSlot>>>,
     /// Export destinations: chosen in the native "Save as" dialog (accepted once by
     /// `export_messages_to_file`), and written (may be revealed) during this session.
     export_paths: Arc<Mutex<ExportPaths>>,
@@ -590,7 +669,23 @@ pub struct AppState {
     disk_reservations: crate::import::disk::Reservations,
     /// Local model: install, embedding jobs, meaning search.
     semantic: Arc<semantic::SemanticRuntime>,
+    /// Jobs and threads in progress (see [`Activity`]).
+    activity: Arc<Activity>,
+    /// `true` when ready mailboxes are not prepared for AI search on their own (see
+    /// [`AppState::set_auto_embedding`]; stored negated so that the default is "on").
+    no_auto_embedding: Arc<AtomicBool>,
+    /// Set by [`AppState::cancel_all`] and never cleared: work registered afterwards starts
+    /// already cancelled (see [`AppState::cancel_token`]).
+    cancelled: Arc<AtomicBool>,
+    /// Called by [`AppState::remove`] just before it takes the cross-process lock of the
+    /// annotations of the mailbox (tests).
+    #[cfg(test)]
+    annotations_lock_hook: Option<AnnotationsLockHook>,
 }
+
+/// See `AppState::annotations_lock_hook` (tests): called with the id of the mailbox.
+#[cfg(test)]
+type AnnotationsLockHook = Arc<dyn Fn(&str) + Send + Sync>;
 
 /// See [`AppState::remember_export_destination`].
 #[derive(Debug, Default)]
@@ -599,8 +694,20 @@ struct ExportPaths {
     written: HashSet<PathBuf>,
 }
 
-/// Last background check of a folder source.
-struct SourceCheck {
+/// Result of [`AppState::check_source_now`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SourceCheck {
+    /// The source matches its index: nothing to do.
+    Unchanged,
+    /// A job rebuilds the index (started by the check, or already running): wait for idle.
+    Reindexing,
+    /// The source is gone: the mailbox is now `missing`.
+    Missing,
+}
+
+/// Last check of a folder source (background, or synchronous through
+/// [`AppState::check_source_now`]).
+struct SourceCheckSlot {
     /// Set to stop the walk (mailbox removed).
     cancel: Arc<AtomicBool>,
     running: bool,
@@ -626,6 +733,11 @@ impl AppState {
             free_space: None,
             disk_reservations: crate::import::disk::Reservations::default(),
             semantic: Arc::new(semantic::SemanticRuntime::new(&data_dir)),
+            activity: Arc::new(Activity::default()),
+            no_auto_embedding: Arc::new(AtomicBool::new(false)),
+            cancelled: Arc::new(AtomicBool::new(false)),
+            #[cfg(test)]
+            annotations_lock_hook: None,
             data_dir,
         }
     }
@@ -640,13 +752,113 @@ impl AppState {
     /// State restored from `mailboxes.json` (`ready` / `missing` / `stale` statuses) and
     /// `settings.json` (defaults if missing or corrupt).
     pub fn load(data_dir: PathBuf) -> Self {
-        let state = Self::new(data_dir);
-        let (settings, unparsed) = crate::settings::load_checked(&state.data_dir);
-        *state.lock_settings() = settings;
-        state.settings_unparsed.store(unparsed, Ordering::SeqCst);
-        state.restore();
-        state.semantic_startup();
-        state
+        Self::new(data_dir).restored(false)
+    }
+
+    /// [`AppState::load`] for a command line session (v0.10): the settings and the registry are
+    /// restored and the recorded model state is reconciled with the disk
+    /// ([`AppState::semantic_reconcile`]), but no embedding job is queued.
+    pub fn load_headless(data_dir: PathBuf) -> Self {
+        Self::new(data_dir).restored(true)
+    }
+
+    /// Restores the settings and the registry into this empty state, then the model state
+    /// (`headless`: reconciled only, nothing queued).
+    fn restored(self, headless: bool) -> Self {
+        let (settings, unparsed) = crate::settings::load_checked(&self.data_dir);
+        *self.lock_settings() = settings;
+        self.settings_unparsed.store(unparsed, Ordering::SeqCst);
+        self.restore();
+        if headless {
+            self.semantic_reconcile();
+        } else {
+            self.semantic_startup();
+        }
+        self
+    }
+
+    /// Whether mailboxes that become ready (an indexing ends, the model install ends) are
+    /// prepared for AI search on their own (default `true`). The command line `--no-embed`
+    /// turns it off; [`AppState::queue_embedding`] still works.
+    pub fn set_auto_embedding(&self, on: bool) {
+        self.no_auto_embedding.store(!on, Ordering::SeqCst);
+    }
+
+    fn auto_embedding(&self) -> bool {
+        !self.no_auto_embedding.load(Ordering::SeqCst)
+    }
+
+    /// Blocks until no job of this state runs any more (indexing, source checks, model install,
+    /// embedding queue; see [`Activity`]). `false` when `deadline` passed first; `None` waits
+    /// for as long as it takes.
+    pub fn wait_idle(&self, deadline: Option<std::time::Instant>) -> bool {
+        self.activity.wait_idle(deadline)
+    }
+
+    /// Signals every cancellation token: the indexing jobs (running or queued), the source
+    /// checks (background and [`AppState::check_source_now`]), the embedding jobs and the model
+    /// install, then returns without waiting for any of them: see [`AppState::wait_idle`].
+    /// The cancellation is sticky: work registered after this call starts already cancelled
+    /// (indexing jobs, source checks, embedding jobs) and a model install is refused
+    /// (`AppError::Cancelled`). A command line session ends after it; the app calls it only
+    /// when it quits.
+    pub fn cancel_all(&self) {
+        // Set before the tokens are collected, each under the lock its registration holds: a
+        // job registered meanwhile either sees the flag or has its token collected.
+        self.cancelled.store(true, Ordering::SeqCst);
+        let tokens: Vec<Arc<AtomicBool>> = self
+            .lock_map()
+            .values()
+            .filter_map(|e| e.cancel.clone())
+            .collect();
+        for cancel in &tokens {
+            self.signal_cancel(cancel);
+        }
+        for check in self.lock_source_checks().values() {
+            check.cancel.store(true, Ordering::SeqCst);
+        }
+        self.stop_embedding_jobs();
+        self.cancel_model_install();
+    }
+
+    /// Whether [`AppState::cancel_all`] was called.
+    fn is_cancelled(&self) -> bool {
+        self.cancelled.load(Ordering::SeqCst)
+    }
+
+    /// Cancellation token of new work: already set after [`AppState::cancel_all`]. Created
+    /// under the lock that registers the work (the one `cancel_all` takes to collect it).
+    fn cancel_token(&self) -> Arc<AtomicBool> {
+        Arc::new(AtomicBool::new(self.is_cancelled()))
+    }
+
+    /// Live handles of this state: its clones plus the activity guards of running work (each
+    /// shares one counter). After [`AppState::shutdown`] or [`AppState::shutdown_interrupted`],
+    /// no engine thread holds a clone: 1 when the caller holds the only handle.
+    pub fn live_handles(&self) -> usize {
+        Arc::strong_count(&self.activity)
+    }
+
+    /// One unit of activity held by the caller: a job that does not stop until it is dropped
+    /// (tests).
+    #[cfg(test)]
+    pub(crate) fn begin_activity(&self) -> ActivityGuard {
+        self.activity.begin()
+    }
+
+    /// End of a finished session: waits until every job is over (nothing is cancelled), then
+    /// stops the embedding worker. On return no engine thread holds a clone of the state:
+    /// dropping the caller's handles closes every index (see [`AppState::live_handles`]).
+    pub fn shutdown(&self) {
+        self.wait_idle(None);
+        self.stop_embedding_worker();
+    }
+
+    /// End of an interrupted session: [`AppState::cancel_all`], then
+    /// [`AppState::shutdown`].
+    pub fn shutdown_interrupted(&self) {
+        self.cancel_all();
+        self.shutdown();
     }
 
     fn lock_settings(&self) -> MutexGuard<'_, Settings> {
@@ -727,6 +939,13 @@ impl AppState {
     /// Changes how the free space of the data directory is read (tests).
     pub fn with_free_space(mut self, probe: FreeSpaceProbe) -> Self {
         self.free_space = Some(probe);
+        self
+    }
+
+    /// See `annotations_lock_hook` (tests).
+    #[cfg(test)]
+    fn with_annotations_lock_hook(mut self, hook: AnnotationsLockHook) -> Self {
+        self.annotations_lock_hook = Some(hook);
         self
     }
 
@@ -1346,11 +1565,18 @@ impl AppState {
             guard
         });
         let path = self.annotations_path(mailbox_id);
+        #[cfg(test)]
+        if let Some(hook) = &self.annotations_lock_hook {
+            hook(mailbox_id);
+        }
+        // Cross-process lock (MCP server, command line), taken before looking for the file: a
+        // write whose check passed before the registry lost the mailbox holds it, so its file
+        // exists once the lock is ours and is set aside; any later write sees the registry
+        // without the mailbox and is refused.
+        let _file_lock = lock_annotations_target(&path);
         if !path.is_file() {
             return;
         }
-        // Cross-process lock (MCP server): no write lands between the check and the move.
-        let _file_lock = lock_annotations_target(&path);
         let dest = self
             .removed_annotations_dir()
             .join(format!("{mailbox_id}.{}.{}.json", signature.0, signature.1));
@@ -1597,9 +1823,14 @@ impl AppState {
         let state = self.clone();
         let id = mailbox_id.to_string();
         let job_cancel = Arc::clone(&cancel);
+        // A reindex started by the check takes its own guard before this one is dropped.
+        let activity = self.activity.begin();
         let spawned = std::thread::Builder::new()
             .name(format!("source-check-{id}"))
             .spawn(move || {
+                let _activity = activity;
+                // Dropped before the guard: once idle, no clone of the state is left here.
+                let state = state;
                 state.check_source(&id, &job_cancel, reimport);
                 state.end_source_check(&id, &job_cancel);
             });
@@ -1635,10 +1866,10 @@ impl AppState {
         {
             return None;
         }
-        let cancel = Arc::new(AtomicBool::new(false));
+        let cancel = self.cancel_token();
         checks.insert(
             mailbox_id.to_string(),
-            SourceCheck {
+            SourceCheckSlot {
                 cancel: Arc::clone(&cancel),
                 running: true,
                 started: std::time::Instant::now(),
@@ -1737,6 +1968,105 @@ impl AppState {
             }
             Err(e) => log::warn!("cannot check {}: {e}", path.display()),
         }
+    }
+
+    /// Compares the source of a mailbox with the signature of its index now, on the calling
+    /// thread (v0.10, command line `--update` and `--index`; a folder is walked here, and
+    /// [`AppState::cancel_all`] stops the walk with `cancelled`). The source changed, or the
+    /// mailbox is `stale`, `error` or `missing` with its source present: a reindex starts
+    /// ([`AppState::reindex`]) and `Reindexing` is returned, as it is while a job already runs.
+    /// The source is gone: the mailbox becomes `missing` (registry and `mailbox-updated`
+    /// through `emitter`). A folder left without mail files, or above the cap, is reindexed: the
+    /// job ends in `error` with its reason.
+    pub fn check_source_now(
+        &self,
+        mailbox_id: &str,
+        emitter: Arc<dyn Emitter>,
+    ) -> Result<SourceCheck> {
+        let (path, source, status, running, recorded) = self
+            .with_entry(mailbox_id, |e| {
+                (
+                    PathBuf::from(&e.info.path),
+                    SourceSpec::of(&e.info),
+                    e.info.status,
+                    e.cancel.is_some(),
+                    info_signature(&e.info),
+                )
+            })
+            .ok_or_else(|| AppError::MailboxNotFound(mailbox_id.to_string()))?;
+        if running || status == MailboxStatus::Indexing {
+            return Ok(SourceCheck::Reindexing);
+        }
+        let cancel = self.begin_sync_check(mailbox_id);
+        let current = current_signature(&path, &source, &cancel);
+        self.end_source_check(mailbox_id, &cancel);
+        match current {
+            Ok(sig) if sig == recorded && status == MailboxStatus::Ready => {
+                Ok(SourceCheck::Unchanged)
+            }
+            Ok(_)
+            | Err(AppError::Coded {
+                code: ErrorCode::NoMailFilesInFolder | ErrorCode::TooManyFiles,
+                ..
+            }) => {
+                log::info!("{}: source changed, indexed again", path.display());
+                self.reindex(mailbox_id, emitter)?;
+                Ok(SourceCheck::Reindexing)
+            }
+            Err(AppError::Io(e)) if e.kind() == std::io::ErrorKind::NotFound => {
+                self.mark_missing(mailbox_id, emitter.as_ref());
+                Ok(SourceCheck::Missing)
+            }
+            Err(e) => Err(e),
+        }
+    }
+
+    /// Registers a synchronous check of `mailbox_id` (so that [`AppState::cancel_all`] reaches
+    /// it and no background check starts meanwhile); a background check still walking is
+    /// cancelled, superseded by this one. Released by [`AppState::end_source_check`].
+    fn begin_sync_check(&self, mailbox_id: &str) -> Arc<AtomicBool> {
+        let mut checks = self.lock_source_checks();
+        let cancel = self.cancel_token();
+        let previous = checks.insert(
+            mailbox_id.to_string(),
+            SourceCheckSlot {
+                cancel: Arc::clone(&cancel),
+                running: true,
+                started: std::time::Instant::now(),
+            },
+        );
+        if let Some(previous) = previous
+            && previous.running
+        {
+            previous.cancel.store(true, Ordering::SeqCst);
+        }
+        cancel
+    }
+
+    /// The source of `mailbox_id` is gone: `missing` (any job abandoned, index closed),
+    /// recorded and announced. No effect when it is already `missing`.
+    fn mark_missing(&self, mailbox_id: &str, emitter: &dyn Emitter) {
+        let info = {
+            let mut map = self.lock_map();
+            let Some(entry) = map.get_mut(mailbox_id) else {
+                return;
+            };
+            if entry.info.status == MailboxStatus::Missing && entry.index.is_none() {
+                return;
+            }
+            if let Some(cancel) = entry.cancel.take() {
+                self.signal_cancel(&cancel);
+            }
+            entry.index = None;
+            entry.info.status = MailboxStatus::Missing;
+            entry.info.progress = None;
+            set_reason(&mut entry.info, StatusReason::Missing);
+            let info = entry.info.clone();
+            self.persist(&map);
+            info
+        };
+        log::warn!("{}: source gone ({mailbox_id})", info.path);
+        emitter.emit_mailbox(&info);
     }
 
     /// Open index of a ready mailbox.
@@ -2251,7 +2581,7 @@ impl AppState {
     ) -> Result<AnnotationsView> {
         self.with_annotations(mailbox_id, |slot, index| {
             let index = self.ready_index(mailbox_id, index)?;
-            let keys = unique_keys(index.keys_for_ids(ids)?);
+            let keys = crate::annotations::unique_keys(index.keys_for_ids(ids)?);
             let added = slot.store.set_tags(&keys, add, remove)?;
             resolve_new_keys(slot, &index, &added)?;
             Ok(slot.store.view(mailbox_id))
@@ -2267,7 +2597,7 @@ impl AppState {
     ) -> Result<AnnotationsView> {
         self.with_annotations(mailbox_id, |slot, index| {
             let index = self.ready_index(mailbox_id, index)?;
-            let keys = unique_keys(index.keys_for_ids(ids)?);
+            let keys = crate::annotations::unique_keys(index.keys_for_ids(ids)?);
             let added = slot.store.add_to_folder(folder_id, &keys)?;
             resolve_new_keys(slot, &index, &added)?;
             Ok(slot.store.view(mailbox_id))
@@ -2283,7 +2613,7 @@ impl AppState {
     ) -> Result<AnnotationsView> {
         self.with_annotations(mailbox_id, |slot, index| {
             let index = self.ready_index(mailbox_id, index)?;
-            let keys = unique_keys(index.keys_for_ids(ids)?);
+            let keys = crate::annotations::unique_keys(index.keys_for_ids(ids)?);
             slot.store.remove_from_folder(folder_id, &keys)?;
             Ok(slot.store.view(mailbox_id))
         })
@@ -2329,7 +2659,7 @@ impl AppState {
                     ));
                 }
             };
-            let keys = unique_keys(pairs);
+            let keys = crate::annotations::unique_keys(pairs);
             let added = slot.store.add_to_folder(folder_id, &keys)?;
             resolve_new_keys(slot, &index, &added)?;
             Ok(slot.store.view(mailbox_id))
@@ -2362,12 +2692,12 @@ impl AppState {
                 // `tag:` / `folder:` of the query counted with every membership resolved.
                 s.ensure_resolution(&*index)?;
                 let id = s.create_dynamic_folder(name, query, |s, q| {
-                    check_folder_cap(s, &index, q, cap)
+                    crate::annotations::check_folder_cap(s, &index, q, cap)
                 })?;
                 s.refresh_dynamic_folders(&*index, RefreshScope::Folder(&id), cap)?;
                 Ok(id)
             })?;
-            folder_info(&slot.store, mailbox_id, &id)
+            crate::annotations::folder_info(&slot.store, mailbox_id, &id)
         })
     }
 
@@ -2384,11 +2714,11 @@ impl AppState {
             slot.store.transact(|s| {
                 s.ensure_resolution(&*index)?;
                 s.set_folder_query(folder_id, query, |s, q| {
-                    check_folder_cap(s, &index, q, FOLDER_ADD_CAP)
+                    crate::annotations::check_folder_cap(s, &index, q, FOLDER_ADD_CAP)
                 })?;
                 s.refresh_dynamic_folders(&*index, RefreshScope::Folder(folder_id), FOLDER_ADD_CAP)
             })?;
-            folder_info(&slot.store, mailbox_id, folder_id)
+            crate::annotations::folder_info(&slot.store, mailbox_id, folder_id)
         })
     }
 
@@ -2403,7 +2733,7 @@ impl AppState {
                 RefreshScope::Folder(folder_id),
                 FOLDER_ADD_CAP,
             )?;
-            folder_info(&slot.store, mailbox_id, folder_id)
+            crate::annotations::folder_info(&slot.store, mailbox_id, folder_id)
         })
     }
 
@@ -2759,7 +3089,7 @@ impl AppState {
             .unwrap_or_else(PoisonError::into_inner)
     }
 
-    fn lock_source_checks(&self) -> MutexGuard<'_, HashMap<String, SourceCheck>> {
+    fn lock_source_checks(&self) -> MutexGuard<'_, HashMap<String, SourceCheckSlot>> {
         self.source_checks
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
@@ -2884,7 +3214,7 @@ impl AppState {
                 None
             }
         });
-        let cancel = Arc::new(AtomicBool::new(false));
+        let cancel = self.cancel_token();
         let mut info = match &previous {
             Some((info, _)) => info.clone(),
             None => {
@@ -2913,9 +3243,15 @@ impl AppState {
         let job_path = path.to_path_buf();
         let job_source = source.clone();
         let job_cancel = Arc::clone(&cancel);
+        // Taken here, dropped when the thread ends (or at once if it cannot start); the
+        // embedding that follows takes its own guard before (`semantic_after_ready`).
+        let activity = self.activity.begin();
         std::thread::Builder::new()
             .name(format!("indexer-{id}"))
             .spawn(move || {
+                let _activity = activity;
+                // Dropped before the guard: once idle, no clone of the state is left here.
+                let state = state;
                 let job = Job {
                     id: &job_id,
                     path: &job_path,
@@ -2946,8 +3282,17 @@ impl AppState {
 
     /// Body of the indexing thread. The index is built in a separate directory
     /// (`<id>.staging`) then substituted for the current index once complete: cancelling,
-    /// failing or quitting during a reindexing leaves the previous index intact.
+    /// failing or quitting during a reindexing leaves the previous index intact. A ready
+    /// mailbox is queued for AI search once the job lock is released: the embedding worker
+    /// gives up a job whose mailbox it finds locked.
     fn run_job(&self, job: &Job<'_>) {
+        if self.run_job_locked(job) {
+            self.semantic_after_ready(job.id);
+        }
+    }
+
+    /// [`AppState::run_job`] under the job lock of the mailbox; `true` when it ends ready.
+    fn run_job_locked(&self, job: &Job<'_>) -> bool {
         let Job {
             id,
             path,
@@ -3026,7 +3371,7 @@ impl AppState {
                         drop(promotions);
                         discard_staging(&staging_dir);
                         remove_file_if_exists(&staging_import);
-                        return; // mailbox removed or job replaced in the meantime
+                        return false; // mailbox removed or job replaced in the meantime
                     };
                     if entry.index.take().is_some() {
                         entry.info.status = MailboxStatus::Indexing;
@@ -3088,7 +3433,7 @@ impl AppState {
             drop(promotion);
             discard_staging(&staging_dir);
             remove_file_if_exists(&staging_import);
-            return; // mailbox removed or job replaced in the meantime
+            return false; // mailbox removed or job replaced in the meantime
         };
         entry.cancel = None;
         entry.info.progress = None;
@@ -3100,8 +3445,7 @@ impl AppState {
             drop(map);
             drop(promotion);
             emitter.emit_mailbox(&info);
-            self.semantic_after_ready(id);
-            return;
+            return true;
         }
         match promoted {
             Ok((_, Ok(index), Some(info))) => {
@@ -3142,9 +3486,7 @@ impl AppState {
         drop(map);
         drop(promotion);
         emitter.emit_mailbox(&info);
-        if info.status == MailboxStatus::Ready {
-            self.semantic_after_ready(id);
-        }
+        info.status == MailboxStatus::Ready
     }
 
     /// Indexing of an imported source: the mail files are listed again (signature taken before
@@ -3519,42 +3861,6 @@ fn export_too_many(max: usize) -> AppError {
     AppError::coded(ErrorCode::ExportTooMany, [("max", max.to_string())])
 }
 
-/// `folder_cap` if `query` (its `tag:` / `folder:` terms resolved with `store`) matches more
-/// than `cap` messages of `index`.
-fn check_folder_cap(
-    store: &AnnotationStore,
-    index: &MailboxIndex,
-    query: &str,
-    cap: usize,
-) -> Result<()> {
-    let mut parsed = crate::query::parse(query);
-    store.resolve_query(&mut parsed.root);
-    let opts = SearchOptions {
-        offset: 0,
-        limit: 0,
-        sort: SortOrder::default(),
-        with_snippets: false,
-    };
-    let total = index.search(&parsed, &opts)?.total;
-    if total > cap as u64 {
-        return Err(AppError::coded(
-            ErrorCode::FolderCap,
-            [("count", total.to_string()), ("max", cap.to_string())],
-        ));
-    }
-    Ok(())
-}
-
-/// The folder `folder_id` as the view shows it.
-fn folder_info(store: &AnnotationStore, mailbox_id: &str, folder_id: &str) -> Result<FolderInfo> {
-    store
-        .view(mailbox_id)
-        .folders
-        .into_iter()
-        .find(|f| f.id == folder_id)
-        .ok_or_else(|| crate::annotations::folder_not_found(folder_id))
-}
-
 fn lock_slot(slot: &Mutex<AnnotationSlot>) -> MutexGuard<'_, AnnotationSlot> {
     slot.lock().unwrap_or_else(PoisonError::into_inner)
 }
@@ -3640,15 +3946,6 @@ fn resolve_new_keys(
             Err(e)
         }
     }
-}
-
-/// Distinct keys of `(id, key)`, in order of appearance.
-fn unique_keys(pairs: Vec<(u64, String)>) -> Vec<String> {
-    let mut seen = HashSet::new();
-    pairs
-        .into_iter()
-        .filter_map(|(_, key)| seen.insert(key.clone()).then_some(key))
-        .collect()
 }
 
 /// Does the query contain a `tag:` or a `folder:`?
@@ -3986,27 +4283,6 @@ fn panic_message(panic: &(dyn std::any::Any + Send)) -> String {
 /// Well-formed mailbox identifier: 16 lowercase hexadecimal digits.
 pub fn is_valid_mailbox_id(id: &str) -> bool {
     id.len() == 16 && id.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
-}
-
-/// Takes the exclusive lock of the data directory (`INSTANCE_LOCK_FILE`). The lock is released
-/// when the returned `File` is closed (end of the process included, even an abrupt one).
-/// Error if another instance already holds it.
-pub fn acquire_instance_lock(data_dir: &Path) -> Result<std::fs::File> {
-    std::fs::create_dir_all(data_dir)?;
-    let path = data_dir.join(INSTANCE_LOCK_FILE);
-    let file = std::fs::OpenOptions::new()
-        .create(true)
-        .truncate(false)
-        .write(true)
-        .open(&path)?;
-    match file.try_lock() {
-        Ok(()) => Ok(file),
-        Err(std::fs::TryLockError::WouldBlock) => Err(AppError::Other(format!(
-            "{} is already used by another instance of Mbox Viewer",
-            data_dir.display()
-        ))),
-        Err(std::fs::TryLockError::Error(e)) => Err(e.into()),
-    }
 }
 
 /// Moves the data from a former location (`legacy`, in order of preference) to `data_dir` if
@@ -8042,15 +8318,6 @@ mod tests {
         assert!(resolved.is_absolute());
         assert!(resolved.is_file());
         assert!(canonical_path_with(&env.work.join("absent.mbox"), failing).is_err());
-    }
-
-    #[test]
-    fn instance_lock_is_exclusive_until_released() {
-        let env = env();
-        let first = acquire_instance_lock(&env.data).expect("first lock");
-        assert!(acquire_instance_lock(&env.data).is_err());
-        drop(first);
-        assert!(acquire_instance_lock(&env.data).is_ok());
     }
 
     #[test]

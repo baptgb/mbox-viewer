@@ -38,8 +38,8 @@
   "headline": "What the MCP server does",
   "description": "Mbox Viewer includes a local MCP server that lets Claude Desktop, Claude Code, Cursor or another AI agent search the mailboxes you choose.",
   "inLanguage": "en",
-  "datePublished": "2026-12-02",
-  "dateModified": "2026-12-02",
+  "datePublished": "2026-12-06",
+  "dateModified": "2026-12-06",
   "url": "https://baptgb.github.io/mbox-viewer/docs/mcp/overview.html",
   "mainEntityOfPage": "https://baptgb.github.io/mbox-viewer/docs/mcp/overview.html",
   "image": "https://baptgb.github.io/mbox-viewer/docs/img/settings-mcp.png",
@@ -169,6 +169,14 @@
         "@type": "Answer",
         "text": "Yes. Every request is recorded in mcp-audit.jsonl in the logs folder of the app, and the log never contains message content. Click Show audit log in Settings to show the file in Finder or Explorer."
       }
+    },
+    {
+      "@type": "Question",
+      "name": "Can I set up the MCP server from a terminal?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Yes. Close the app, then run mbox-viewer --set-settings --mcp on and mbox-viewer --share \"All mail\". The command mbox-viewer --mcp-config prints the setup of each client with the token, so keep its output private."
+      }
     }
   ]
 }
@@ -269,6 +277,18 @@
         <li><a href="../../docs/mcp/permissions.html">Permissions and the security model</a></li>
         <li><a href="../../docs/mcp/tools.html">Tools reference</a></li>
         <li><a href="../../docs/mcp/audit-log.html">Audit log</a></li>
+      </ul>
+    </div>
+    <div class="doc-nav-section">
+      <p class="doc-nav-title" id="nav-command-line">Command line</p>
+      <ul aria-labelledby="nav-command-line">
+        <li><a href="../../docs/command-line/overview.html">Use Mbox Viewer from a terminal</a></li>
+        <li><a href="../../docs/command-line/search-and-read.html">Search and read mail from a terminal</a></li>
+        <li><a href="../../docs/command-line/index-mailboxes.html">Index and update mailboxes from a terminal</a></li>
+        <li><a href="../../docs/command-line/extract-from-an-archive.html">Extract the messages that match a search</a></li>
+        <li><a href="../../docs/command-line/tags-and-folders.html">Tag and file messages from a script</a></li>
+        <li><a href="../../docs/command-line/settings-and-ai-model.html">Change settings and the AI model from a terminal</a></li>
+        <li><a href="../../docs/command-line/reference.html">Command line reference</a></li>
       </ul>
     </div>
     <div class="doc-nav-section">
@@ -464,6 +484,10 @@ extension, and export the extension again after each update.</p>
         <summary>Can I see what the agent did?</summary>
         <div class="faq-answer"><p>Yes. Every request is recorded in <code>mcp-audit.jsonl</code> in the logs folder of the app, and the log never contains message content. Click <strong>Show audit log</strong> in Settings to show the file in Finder or Explorer.</p></div>
       </details>
+      <details>
+        <summary>Can I set up the MCP server from a terminal?</summary>
+        <div class="faq-answer"><p>Yes. Close the app, then run <code>mbox-viewer --set-settings --mcp on</code> and <code>mbox-viewer --share &quot;All mail&quot;</code>. The command <code>mbox-viewer --mcp-config</code> prints the setup of each client with the token, so keep its output private.</p></div>
+      </details>
       </div>
     </section>
     <section class="doc-related" aria-labelledby="related">
@@ -472,10 +496,11 @@ extension, and export the extension again after each update.</p>
         <li><a href="../../docs/mcp/claude-desktop.html">Set up Claude Desktop</a><span>Connect Claude Desktop to Mbox Viewer in three steps. Export the .mcpb extension from Settings, install it with a double-click and paste the token.</span></li>
         <li><a href="../../docs/mcp/permissions.html">Permissions and the security model</a><span>The MCP server shares only the mailboxes you tick, stays read-only unless you allow changes and writes files only into one folder you choose.</span></li>
         <li><a href="../../docs/mcp/tools.html">Tools reference</a><span>The Mbox Viewer MCP server provides 18 tools, 3 prompts and resources. This page gives their parameters, answers, limits and error codes.</span></li>
+        <li><a href="../../docs/command-line/settings-and-ai-model.html">Change settings and the AI model from a terminal</a><span>Read and change the settings of Mbox Viewer, share mailboxes with AI assistants, print the MCP configuration and install the AI search model from a terminal.</span></li>
       </ul>
     </section>
     <footer class="doc-meta">
-      <p>Last updated: <time datetime="2026-12-02">2 December 2026</time></p>
+      <p>Last updated: <time datetime="2026-12-06">6 December 2026</time></p>
       <p><a href="https://github.com/baptgb/mbox-viewer/blob/main/site-src/docs/en/mcp/overview.md">Edit this page on GitHub</a></p>
     </footer>
     </article>
@@ -491,7 +516,7 @@ extension, and export the extension again after each update.</p>
       <li><a href="https://github.com/baptgb/mbox-viewer/blob/main/LICENSE">MIT license</a></li>
       <li><a href="../../fr/docs/mcp/overview.html" hreflang="fr" lang="fr">Version française</a></li>
     </ul>
-    <p>Mbox Viewer <span data-version>0.9.1</span> is free and open source.</p>
+    <p>Mbox Viewer <span data-version>0.10.0</span> is free and open source.</p>
   </div>
 </footer>
 <script src="../../docs/docs.js" defer></script>

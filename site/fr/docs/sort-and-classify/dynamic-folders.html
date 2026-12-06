@@ -39,7 +39,7 @@
   "description": "Un dossier dynamique de Mbox Viewer est une recherche enregistrée. Il suit sa requête et se met à jour après une réindexation ou un changement de ses tags.",
   "inLanguage": "fr",
   "datePublished": "2026-12-03",
-  "dateModified": "2026-12-03",
+  "dateModified": "2026-12-06",
   "url": "https://baptgb.github.io/mbox-viewer/fr/docs/sort-and-classify/dynamic-folders.html",
   "mainEntityOfPage": "https://baptgb.github.io/mbox-viewer/fr/docs/sort-and-classify/dynamic-folders.html",
   "image": "https://baptgb.github.io/mbox-viewer/docs/img/edit-query-dialog.png",
@@ -175,7 +175,15 @@
       "name": "Un agent IA ou la ligne de commande voient-ils les dossiers dynamiques ?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Oui. L'outil MCP list_tags_and_folders, la ressource mbox://<id de la boîte>/folders et la commande --tags-and-folders donnent le type et la requête de chaque dossier. Ils lisent les messages enregistrés lors de la dernière actualisation et n'actualisent jamais un dossier eux-mêmes."
+        "text": "Oui. L'outil MCP list_tags_and_folders, la ressource mbox://<id de la boîte>/folders et la commande --tags-and-folders donnent le type et la requête de chaque dossier. Ils lisent les messages enregistrés lors de la dernière actualisation. Le serveur MCP n'actualise jamais un dossier, et la ligne de commande n'en actualise un que si vous lancez --refresh-folders ou si vous modifiez ce dossier avec elle."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Puis-je créer un dossier dynamique en ligne de commande ?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Oui. Lancez mbox-viewer --create-dynamic-folder \"All mail\" Factures --query 'subject:facture'. La commande --set-folder-query change la requête, et --refresh-folders actualise les dossiers périmés. Ces commandes fonctionnent pendant que l'application est ouverte."
       }
     }
   ]
@@ -277,6 +285,18 @@
         <li><a href="../../../fr/docs/mcp/permissions.html">Autorisations et modèle de sécurité</a></li>
         <li><a href="../../../fr/docs/mcp/tools.html">Référence des outils</a></li>
         <li><a href="../../../fr/docs/mcp/audit-log.html">Journal d'audit</a></li>
+      </ul>
+    </div>
+    <div class="doc-nav-section">
+      <p class="doc-nav-title" id="nav-command-line">Ligne de commande</p>
+      <ul aria-labelledby="nav-command-line">
+        <li><a href="../../../fr/docs/command-line/overview.html">Utiliser Mbox Viewer depuis un terminal</a></li>
+        <li><a href="../../../fr/docs/command-line/search-and-read.html">Chercher et lire vos messages en ligne de commande</a></li>
+        <li><a href="../../../fr/docs/command-line/index-mailboxes.html">Indexer des boîtes mail en ligne de commande</a></li>
+        <li><a href="../../../fr/docs/command-line/extract-from-an-archive.html">Extraire les messages qui correspondent à une recherche</a></li>
+        <li><a href="../../../fr/docs/command-line/tags-and-folders.html">Étiqueter et classer des messages par script</a></li>
+        <li><a href="../../../fr/docs/command-line/settings-and-ai-model.html">Gérer les réglages et le modèle IA depuis un terminal</a></li>
+        <li><a href="../../../fr/docs/command-line/reference.html">Référence de la ligne de commande</a></li>
       </ul>
     </div>
     <div class="doc-nav-section">
@@ -598,7 +618,11 @@ dans ce fichier.</p>
       </details>
       <details>
         <summary>Un agent IA ou la ligne de commande voient-ils les dossiers dynamiques ?</summary>
-        <div class="faq-answer"><p>Oui. L&#39;outil MCP <code>list_tags_and_folders</code>, la ressource <code>mbox://&lt;id de la boîte&gt;/folders</code> et la commande <code>--tags-and-folders</code> donnent le type et la requête de chaque dossier. Ils lisent les messages enregistrés lors de la dernière actualisation et n&#39;actualisent jamais un dossier eux-mêmes.</p></div>
+        <div class="faq-answer"><p>Oui. L&#39;outil MCP <code>list_tags_and_folders</code>, la ressource <code>mbox://&lt;id de la boîte&gt;/folders</code> et la commande <code>--tags-and-folders</code> donnent le type et la requête de chaque dossier. Ils lisent les messages enregistrés lors de la dernière actualisation. Le serveur MCP n&#39;actualise jamais un dossier, et la ligne de commande n&#39;en actualise un que si vous lancez <code>--refresh-folders</code> ou si vous modifiez ce dossier avec elle.</p></div>
+      </details>
+      <details>
+        <summary>Puis-je créer un dossier dynamique en ligne de commande ?</summary>
+        <div class="faq-answer"><p>Oui. Lancez <code>mbox-viewer --create-dynamic-folder &quot;All mail&quot; Factures --query &#39;subject:facture&#39;</code>. La commande <code>--set-folder-query</code> change la requête, et <code>--refresh-folders</code> actualise les dossiers périmés. Ces commandes fonctionnent pendant que l&#39;application est ouverte.</p></div>
       </details>
       </div>
     </section>
@@ -609,10 +633,11 @@ dans ce fichier.</p>
         <li><a href="../../../fr/docs/search/save-a-search-as-a-folder.html">Enregistrer une recherche dans un dossier</a><span>Enregistrez les résultats d'une recherche dans un dossier virtuel. Une recherche ajoute jusqu'à 500 000 messages et le dossier garde sa requête.</span></li>
         <li><a href="../../../fr/docs/sort-and-classify/export-messages.html">Exporter des messages</a><span>Exportez un dossier ou des messages sélectionnés de Mbox Viewer en fichier .mbox ou en zip de fichiers .eml. Un export contient 10 000 messages et 2 Gio.</span></li>
         <li><a href="../../../fr/docs/search/operators.html">Référence des opérateurs</a><span>Cette page liste chaque opérateur de recherche de Mbox Viewer avec un exemple et explique comment OR, le signe moins et les parenthèses les associent.</span></li>
+        <li><a href="../../../fr/docs/command-line/tags-and-folders.html">Étiqueter et classer des messages par script</a><span>Créez des tags et des dossiers, classez des messages par requête ou par identifiant et actualisez les dossiers dynamiques, l'application restant ouverte.</span></li>
       </ul>
     </section>
     <footer class="doc-meta">
-      <p>Dernière mise à jour : <time datetime="2026-12-03">3 décembre 2026</time></p>
+      <p>Dernière mise à jour : <time datetime="2026-12-06">6 décembre 2026</time></p>
       <p><a href="https://github.com/baptgb/mbox-viewer/blob/main/site-src/docs/fr/sort-and-classify/dynamic-folders.md">Modifier cette page sur GitHub</a></p>
     </footer>
     </article>
@@ -628,7 +653,7 @@ dans ce fichier.</p>
       <li><a href="https://github.com/baptgb/mbox-viewer/blob/main/LICENSE">Licence MIT</a></li>
       <li><a href="../../../docs/sort-and-classify/dynamic-folders.html" hreflang="en" lang="en">English version</a></li>
     </ul>
-    <p>Mbox Viewer <span data-version>0.9.1</span> est gratuit et open source.</p>
+    <p>Mbox Viewer <span data-version>0.10.0</span> est gratuit et open source.</p>
   </div>
 </footer>
 <script src="../../../docs/docs.js" defer></script>

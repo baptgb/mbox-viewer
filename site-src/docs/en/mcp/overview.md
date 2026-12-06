@@ -3,11 +3,12 @@ title: What the MCP server does
 description: Mbox Viewer includes a local MCP server that lets Claude Desktop, Claude Code, Cursor or another AI agent search the mailboxes you choose.
 section: mcp
 order: 1
-updated: 2026-12-02
+updated: 2026-12-06
 related:
   - mcp/claude-desktop
   - mcp/permissions
   - mcp/tools
+  - command-line/settings-and-ai-model
 screenshots:
   - file: settings-mcp.png
     alt: Mbox Viewer Settings dialog showing the MCP server (AI agents) section with the server enabled and the All mail mailbox ticked
@@ -53,6 +54,11 @@ faq:
       Yes. Every request is recorded in `mcp-audit.jsonl` in the logs folder of the app, and the log
       never contains message content. Click **Show audit log** in Settings to show the file in Finder or
       Explorer.
+  - q: Can I set up the MCP server from a terminal?
+    a: >-
+      Yes. Close the app, then run `mbox-viewer --set-settings --mcp on` and `mbox-viewer --share
+      "All mail"`. The command `mbox-viewer --mcp-config` prints the setup of each client with the
+      token, so keep its output private.
 ---
 
 The MCP server of Mbox Viewer lets an AI agent on your computer search and read the mailboxes you

@@ -16,6 +16,10 @@ use std::path::{Path, PathBuf};
 /// equal, so that the app and the MCP server always share the same data directory.
 pub const IDENTIFIER: &str = "com.mboxviewer.viewer";
 
+/// Bundle identifier of the versions before the rename: its data folder is migrated once into the
+/// current one ([`legacy_data_dirs`], `state::migrate_data_dir`).
+pub const LEGACY_IDENTIFIER: &str = "com.mboxviewer.app";
+
 /// File name of the audit log of the MCP server, in the logs directory.
 pub const AUDIT_FILE: &str = "mcp-audit.jsonl";
 /// File name of the diagnostic log of the MCP server (separate from the app log and rotation).
@@ -101,6 +105,21 @@ impl Dirs {
     }
 }
 
+/// Former data folders, in order of preference, that app setup passes to
+/// `state::migrate_data_dir`: the roaming app data folder of the current identifier
+/// (`app_data_dir` of Tauri, `dirs::data_dir()/<identifier>`), then the data folder of
+/// [`LEGACY_IDENTIFIER`] (`dirs::data_dir()/<legacy identifier>`). Empty when the system has no
+/// data folder.
+pub fn legacy_data_dirs() -> Vec<PathBuf> {
+    legacy_data_dirs_in(dirs::data_dir())
+}
+
+/// [`legacy_data_dirs`] inside the base folder `data` (`dirs::data_dir()`).
+pub fn legacy_data_dirs_in(data: Option<PathBuf>) -> Vec<PathBuf> {
+    data.map(|dir| vec![dir.join(IDENTIFIER), dir.join(LEGACY_IDENTIFIER)])
+        .unwrap_or_default()
+}
+
 /// Path of the audit log the app reveals in Finder / Explorer (`reveal_mcp_audit_log`).
 pub fn default_audit_file() -> Option<PathBuf> {
     default_logs_dir().map(|dir| dir.join(AUDIT_FILE))
@@ -138,6 +157,23 @@ mod tests {
         assert_eq!(
             overridden.audit_file(),
             Path::new("/tmp/x").join("logs").join(AUDIT_FILE)
+        );
+    }
+
+    /// The folders app setup gives to `migrate_data_dir`: `app_data_dir()` of the current
+    /// identifier, then `data_dir()/com.mboxviewer.app`.
+    #[test]
+    fn legacy_data_dirs_follow_the_app_setup() {
+        let base = PathBuf::from("/Users/ana/Library/Application Support");
+        assert_eq!(
+            legacy_data_dirs_in(Some(base.clone())),
+            vec![base.join(IDENTIFIER), base.join("com.mboxviewer.app")]
+        );
+        assert!(legacy_data_dirs_in(None).is_empty());
+        let system = dirs::data_dir().expect("data dir");
+        assert_eq!(
+            legacy_data_dirs(),
+            vec![system.join(IDENTIFIER), system.join(LEGACY_IDENTIFIER)]
         );
     }
 

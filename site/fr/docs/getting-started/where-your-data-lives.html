@@ -38,8 +38,8 @@
   "headline": "Où sont stockées vos données",
   "description": "Mbox Viewer range ses index, ses imports et ses tags dans un dossier et ses journaux dans un autre. Cette page dit où ils sont sur macOS, Windows et Linux.",
   "inLanguage": "fr",
-  "datePublished": "2026-12-03",
-  "dateModified": "2026-12-03",
+  "datePublished": "2026-12-06",
+  "dateModified": "2026-12-06",
   "url": "https://baptgb.github.io/mbox-viewer/fr/docs/getting-started/where-your-data-lives.html",
   "mainEntityOfPage": "https://baptgb.github.io/mbox-viewer/fr/docs/getting-started/where-your-data-lives.html",
   "image": "https://baptgb.github.io/mbox-viewer/screenshots/main.png",
@@ -185,6 +185,14 @@
         "@type": "Answer",
         "text": "Non. Mbox Viewer utilise toujours les emplacements indiqués dans les tableaux de cette page. Vos fichiers mbox peuvent en revanche se trouver sur n'importe quel disque, car seuls les index et les annotations vivent dans le dossier de données."
       }
+    },
+    {
+      "@type": "Question",
+      "name": "À quoi sert le fichier .lock-owner.json ?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "C'est une courte note qui désigne le processus qui utilise le dossier de données. L'application et les commandes qui exigent qu'elle soit fermée l'écrivent quand elles prennent .lock et la suppriment à la fin. Mbox Viewer ne la lit que pour vous dire qui occupe le dossier. Une note restée après un plantage ne cause donc aucun problème."
+      }
     }
   ]
 }
@@ -285,6 +293,18 @@
         <li><a href="../../../fr/docs/mcp/permissions.html">Autorisations et modèle de sécurité</a></li>
         <li><a href="../../../fr/docs/mcp/tools.html">Référence des outils</a></li>
         <li><a href="../../../fr/docs/mcp/audit-log.html">Journal d'audit</a></li>
+      </ul>
+    </div>
+    <div class="doc-nav-section">
+      <p class="doc-nav-title" id="nav-command-line">Ligne de commande</p>
+      <ul aria-labelledby="nav-command-line">
+        <li><a href="../../../fr/docs/command-line/overview.html">Utiliser Mbox Viewer depuis un terminal</a></li>
+        <li><a href="../../../fr/docs/command-line/search-and-read.html">Chercher et lire vos messages en ligne de commande</a></li>
+        <li><a href="../../../fr/docs/command-line/index-mailboxes.html">Indexer des boîtes mail en ligne de commande</a></li>
+        <li><a href="../../../fr/docs/command-line/extract-from-an-archive.html">Extraire les messages qui correspondent à une recherche</a></li>
+        <li><a href="../../../fr/docs/command-line/tags-and-folders.html">Étiqueter et classer des messages par script</a></li>
+        <li><a href="../../../fr/docs/command-line/settings-and-ai-model.html">Gérer les réglages et le modèle IA depuis un terminal</a></li>
+        <li><a href="../../../fr/docs/command-line/reference.html">Référence de la ligne de commande</a></li>
       </ul>
     </div>
     <div class="doc-nav-section">
@@ -430,8 +450,13 @@ dossiers.</p>
 </tr>
 <tr>
 <td><code>.lock</code></td>
-<td>Le verrou qui empêche deux exemplaires de l&#39;application d&#39;utiliser le dossier en même temps</td>
+<td>Le verrou qui empêche deux exemplaires de l&#39;application, ou l&#39;application et une <a href="../../../fr/docs/command-line/overview.html">commande</a> qui modifie la liste des boîtes mail, d&#39;utiliser le dossier en même temps</td>
 <td>Oui</td>
+</tr>
+<tr>
+<td><code>.lock-owner.json</code></td>
+<td>La note qui désigne le processus qui tient <code>.lock</code> (l&#39;application, ou une commande avec son numéro de processus et son heure de départ)</td>
+<td>Oui, elle est réécrite au démarrage suivant</td>
 </tr>
 </tbody></table>
 </div>
@@ -569,6 +594,10 @@ l&#39;extension Mbox Viewer de Claude Desktop. Aucune de ces étapes ne touche �
         <summary>Puis-je déplacer le dossier de données sur un autre disque ?</summary>
         <div class="faq-answer"><p>Non. Mbox Viewer utilise toujours les emplacements indiqués dans les tableaux de cette page. Vos fichiers mbox peuvent en revanche se trouver sur n&#39;importe quel disque, car seuls les index et les annotations vivent dans le dossier de données.</p></div>
       </details>
+      <details>
+        <summary>À quoi sert le fichier .lock-owner.json ?</summary>
+        <div class="faq-answer"><p>C&#39;est une courte note qui désigne le processus qui utilise le dossier de données. L&#39;application et les commandes qui exigent qu&#39;elle soit fermée l&#39;écrivent quand elles prennent <code>.lock</code> et la suppriment à la fin. Mbox Viewer ne la lit que pour vous dire qui occupe le dossier. Une note restée après un plantage ne cause donc aucun problème.</p></div>
+      </details>
       </div>
     </section>
     <section class="doc-related" aria-labelledby="related">
@@ -581,10 +610,11 @@ l&#39;extension Mbox Viewer de Claude Desktop. Aucune de ces étapes ne touche �
         <li><a href="../../../fr/docs/getting-started/open-eml-files-and-folders.html">Ouvrir des fichiers .eml, des dossiers et des Maildir</a><span>Ouvrez un fichier .eml ou .emlx, tout un dossier ou un dossier Maildir. Mbox Viewer importe les messages dans une copie mbox et l'indexe.</span></li>
         <li><a href="../../../fr/docs/sort-and-classify/tags.html">Classer les messages avec des tags</a><span>Classez vos messages dans Mbox Viewer avec des tags de 16 couleurs, puis retrouvez-les d'un clic ou avec l'opérateur tag. Le fichier mbox reste intact.</span></li>
         <li><a href="../../../fr/docs/mcp/overview.html">À quoi sert le serveur MCP</a><span>Le serveur MCP local de Mbox Viewer permet à Claude Desktop, Claude Code, Cursor ou un autre agent IA de chercher dans les boîtes mail que vous choisissez.</span></li>
+        <li><a href="../../../fr/docs/command-line/overview.html">Utiliser Mbox Viewer depuis un terminal</a><span>Lancez Mbox Viewer depuis un terminal. Cette page indique où est l'exécutable, ce qui marche avec l'application ouverte et le sens des codes de sortie.</span></li>
       </ul>
     </section>
     <footer class="doc-meta">
-      <p>Dernière mise à jour : <time datetime="2026-12-03">3 décembre 2026</time></p>
+      <p>Dernière mise à jour : <time datetime="2026-12-06">6 décembre 2026</time></p>
       <p><a href="https://github.com/baptgb/mbox-viewer/blob/main/site-src/docs/fr/getting-started/where-your-data-lives.md">Modifier cette page sur GitHub</a></p>
     </footer>
     </article>
@@ -600,7 +630,7 @@ l&#39;extension Mbox Viewer de Claude Desktop. Aucune de ces étapes ne touche �
       <li><a href="https://github.com/baptgb/mbox-viewer/blob/main/LICENSE">Licence MIT</a></li>
       <li><a href="../../../docs/getting-started/where-your-data-lives.html" hreflang="en" lang="en">English version</a></li>
     </ul>
-    <p>Mbox Viewer <span data-version>0.9.1</span> est gratuit et open source.</p>
+    <p>Mbox Viewer <span data-version>0.10.0</span> est gratuit et open source.</p>
   </div>
 </footer>
 <script src="../../../docs/docs.js" defer></script>

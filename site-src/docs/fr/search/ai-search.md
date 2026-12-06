@@ -3,7 +3,7 @@ title: Recherche IA
 description: La recherche IA retrouve les messages sur un sujet sans les mots exacts, en français et en anglais, avec un modèle local facultatif de 149 Mo.
 section: search
 order: 8
-updated: 2026-12-03
+updated: 2026-12-06
 published: 2026-12-03
 related:
   - search/search-basics
@@ -12,6 +12,7 @@ related:
   - settings/reference
   - mcp/tools
   - about/command-line
+  - command-line/settings-and-ai-model
 screenshots:
   - file: ai-search-dialog.png
     alt: >-
@@ -81,6 +82,13 @@ faq:
       intitulé « March invoice » et un autre intitulé « Votre règlement du 03/2026 », alors
       qu'aucun des deux ne contient les mots tapés. La section [Exemples](#exemples) en donne
       quatre autres.
+  - q: Puis-je installer le modèle depuis un terminal ?
+    a: >-
+      Oui. Fermez l'application, puis lancez `mbox-viewer --install-model`. L'option
+      `--allow-fallback` accepte d'avance le téléchargement plus lourd depuis le serveur de secours,
+      `--model-status` indique si le modèle est installé et `--uninstall-model --yes` le supprime.
+      La page [Gérer les réglages et le modèle IA depuis un
+      terminal](/docs/command-line/settings-and-ai-model) donne les détails.
 ---
 
 La recherche IA retrouve les messages qui parlent d'un sujet, même quand ils ne contiennent pas

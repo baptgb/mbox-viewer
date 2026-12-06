@@ -38,8 +38,8 @@
   "headline": "Problèmes d'indexation",
   "description": "Débloquez une boîte mail restée En attente, marquée Fichier modifié, Fichier introuvable ou Index à reconstruire, ou indexée avec trop peu de messages.",
   "inLanguage": "fr",
-  "datePublished": "2026-12-02",
-  "dateModified": "2026-12-02",
+  "datePublished": "2026-12-06",
+  "dateModified": "2026-12-06",
   "url": "https://baptgb.github.io/mbox-viewer/fr/docs/troubleshooting/indexing.html",
   "mainEntityOfPage": "https://baptgb.github.io/mbox-viewer/fr/docs/troubleshooting/indexing.html",
   "image": "https://baptgb.github.io/mbox-viewer/docs/img/sidebar.png",
@@ -185,6 +185,14 @@
         "@type": "Answer",
         "text": "Le dossier ne contient aucun fichier .eml ou .emlx, ou il en contient plus de 500 000. Dans un dossier, Mbox Viewer ne lit que ces deux extensions et il ignore les fichiers cachés."
       }
+    },
+    {
+      "@type": "Question",
+      "name": "Pourquoi mbox-viewer --index se termine-t-il avec le code 5 ou 6 ?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Le code 5 signifie que l'application ou une autre commande utilisait le dossier de données : la commande n'a donc rien changé. Quittez l'application et relancez la commande, ou ajoutez --wait 6h pour qu'elle attende. Le code 6 signifie que l'indexation, ou la préparation à la recherche IA qui la suit, a échoué pour au moins une boîte mail, que le résultat et les lignes d'erreur désignent. Une fois la cause corrigée, mbox-viewer --update réindexe seulement les boîtes mail dont la source a changé ou dont la dernière indexation a échoué."
+      }
     }
   ]
 }
@@ -285,6 +293,18 @@
         <li><a href="../../../fr/docs/mcp/permissions.html">Autorisations et modèle de sécurité</a></li>
         <li><a href="../../../fr/docs/mcp/tools.html">Référence des outils</a></li>
         <li><a href="../../../fr/docs/mcp/audit-log.html">Journal d'audit</a></li>
+      </ul>
+    </div>
+    <div class="doc-nav-section">
+      <p class="doc-nav-title" id="nav-command-line">Ligne de commande</p>
+      <ul aria-labelledby="nav-command-line">
+        <li><a href="../../../fr/docs/command-line/overview.html">Utiliser Mbox Viewer depuis un terminal</a></li>
+        <li><a href="../../../fr/docs/command-line/search-and-read.html">Chercher et lire vos messages en ligne de commande</a></li>
+        <li><a href="../../../fr/docs/command-line/index-mailboxes.html">Indexer des boîtes mail en ligne de commande</a></li>
+        <li><a href="../../../fr/docs/command-line/extract-from-an-archive.html">Extraire les messages qui correspondent à une recherche</a></li>
+        <li><a href="../../../fr/docs/command-line/tags-and-folders.html">Étiqueter et classer des messages par script</a></li>
+        <li><a href="../../../fr/docs/command-line/settings-and-ai-model.html">Gérer les réglages et le modèle IA depuis un terminal</a></li>
+        <li><a href="../../../fr/docs/command-line/reference.html">Référence de la ligne de commande</a></li>
       </ul>
     </div>
     <div class="doc-nav-section">
@@ -602,6 +622,10 @@ ce qu&#39;il faut joindre.</p>
         <summary>Pourquoi un dossier est-il refusé quand je le dépose ?</summary>
         <div class="faq-answer"><p>Le dossier ne contient aucun fichier <code>.eml</code> ou <code>.emlx</code>, ou il en contient plus de 500 000. Dans un dossier, Mbox Viewer ne lit que ces deux extensions et il ignore les fichiers cachés.</p></div>
       </details>
+      <details>
+        <summary>Pourquoi mbox-viewer --index se termine-t-il avec le code 5 ou 6 ?</summary>
+        <div class="faq-answer"><p>Le code 5 signifie que l&#39;application ou une autre commande utilisait le dossier de données : la commande n&#39;a donc rien changé. Quittez l&#39;application et relancez la commande, ou ajoutez <code>--wait 6h</code> pour qu&#39;elle attende. Le code 6 signifie que l&#39;indexation, ou la préparation à la recherche IA qui la suit, a échoué pour au moins une boîte mail, que le résultat et les lignes d&#39;erreur désignent. Une fois la cause corrigée, <code>mbox-viewer --update</code> réindexe seulement les boîtes mail dont la source a changé ou dont la dernière indexation a échoué.</p></div>
+      </details>
       </div>
     </section>
     <section class="doc-related" aria-labelledby="related">
@@ -610,12 +634,13 @@ ce qu&#39;il faut joindre.</p>
         <li><a href="../../../fr/docs/getting-started/open-your-first-mbox.html">Ouvrir votre premier fichier mbox</a><span>Ouvrez un fichier .mbox, .mbox.gz ou un zip Takeout dans Mbox Viewer, suivez l'indexation unique et découvrez ce que montre la barre latérale.</span></li>
         <li><a href="../../../fr/docs/getting-started/open-eml-files-and-folders.html">Ouvrir des fichiers .eml, des dossiers et des Maildir</a><span>Ouvrez un fichier .eml ou .emlx, tout un dossier ou un dossier Maildir. Mbox Viewer importe les messages dans une copie mbox et l'indexe.</span></li>
         <li><a href="../../../fr/docs/troubleshooting/search-finds-nothing.html">La recherche ne trouve rien</a><span>Comprenez pourquoi une recherche dans Mbox Viewer ne renvoie rien ou trop peu, et corrigez la requête, les dates, les formes des mots ou la boîte mail choisie.</span></li>
-        <li><a href="../../../fr/docs/about/limits.html">Limites et problèmes connus</a><span>Cette page réunit les limites de taille de Mbox Viewer 0.9.1 et les problèmes connus sur macOS, sur Windows et avec les agents IA.</span></li>
+        <li><a href="../../../fr/docs/about/limits.html">Limites et problèmes connus</a><span>Cette page réunit les limites de taille de Mbox Viewer 0.10.0 et les problèmes connus sur macOS, sur Windows et avec les agents IA.</span></li>
         <li><a href="../../../fr/docs/sort-and-classify/tags.html">Classer les messages avec des tags</a><span>Classez vos messages dans Mbox Viewer avec des tags de 16 couleurs, puis retrouvez-les d'un clic ou avec l'opérateur tag. Le fichier mbox reste intact.</span></li>
+        <li><a href="../../../fr/docs/command-line/index-mailboxes.html">Indexer des boîtes mail en ligne de commande</a><span>Ajoutez des fichiers mail, des dossiers et des archives Google Takeout à Mbox Viewer depuis un terminal, tenez-les à jour et planifiez une mise à jour nocturne.</span></li>
       </ul>
     </section>
     <footer class="doc-meta">
-      <p>Dernière mise à jour : <time datetime="2026-12-02">2 décembre 2026</time></p>
+      <p>Dernière mise à jour : <time datetime="2026-12-06">6 décembre 2026</time></p>
       <p><a href="https://github.com/baptgb/mbox-viewer/blob/main/site-src/docs/fr/troubleshooting/indexing.md">Modifier cette page sur GitHub</a></p>
     </footer>
     </article>
@@ -631,7 +656,7 @@ ce qu&#39;il faut joindre.</p>
       <li><a href="https://github.com/baptgb/mbox-viewer/blob/main/LICENSE">Licence MIT</a></li>
       <li><a href="../../../docs/troubleshooting/indexing.html" hreflang="en" lang="en">English version</a></li>
     </ul>
-    <p>Mbox Viewer <span data-version>0.9.1</span> est gratuit et open source.</p>
+    <p>Mbox Viewer <span data-version>0.10.0</span> est gratuit et open source.</p>
   </div>
 </footer>
 <script src="../../../docs/docs.js" defer></script>

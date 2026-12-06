@@ -38,8 +38,8 @@
   "headline": "The app does not open",
   "description": "Mbox Viewer is unsigned, so macOS and Windows block its first launch, and the Linux AppImage needs FUSE. This page gives the fix for each symptom.",
   "inLanguage": "en",
-  "datePublished": "2026-12-02",
-  "dateModified": "2026-12-02",
+  "datePublished": "2026-12-06",
+  "dateModified": "2026-12-06",
   "url": "https://baptgb.github.io/mbox-viewer/docs/troubleshooting/app-does-not-open.html",
   "mainEntityOfPage": "https://baptgb.github.io/mbox-viewer/docs/troubleshooting/app-does-not-open.html",
   "image": "https://baptgb.github.io/mbox-viewer/screenshots/main.png",
@@ -185,6 +185,14 @@
         "@type": "Answer",
         "text": "Open an issue on GitHub with your app version, your system version, the steps you took and the last lines of the log file. Report a problem gives the full list of details to include."
       }
+    },
+    {
+      "@type": "Question",
+      "name": "Why does Mbox Viewer say that a command is using its data folder?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "A command of the command line, such as mbox-viewer --index or mbox-viewer --update, holds the data folder, and the app cannot use it at the same time. The message names the command, its process number and its start time. Wait for the command to finish or stop it with Ctrl-C, then open Mbox Viewer again."
+      }
     }
   ]
 }
@@ -285,6 +293,18 @@
         <li><a href="../../docs/mcp/permissions.html">Permissions and the security model</a></li>
         <li><a href="../../docs/mcp/tools.html">Tools reference</a></li>
         <li><a href="../../docs/mcp/audit-log.html">Audit log</a></li>
+      </ul>
+    </div>
+    <div class="doc-nav-section">
+      <p class="doc-nav-title" id="nav-command-line">Command line</p>
+      <ul aria-labelledby="nav-command-line">
+        <li><a href="../../docs/command-line/overview.html">Use Mbox Viewer from a terminal</a></li>
+        <li><a href="../../docs/command-line/search-and-read.html">Search and read mail from a terminal</a></li>
+        <li><a href="../../docs/command-line/index-mailboxes.html">Index and update mailboxes from a terminal</a></li>
+        <li><a href="../../docs/command-line/extract-from-an-archive.html">Extract the messages that match a search</a></li>
+        <li><a href="../../docs/command-line/tags-and-folders.html">Tag and file messages from a script</a></li>
+        <li><a href="../../docs/command-line/settings-and-ai-model.html">Change settings and the AI model from a terminal</a></li>
+        <li><a href="../../docs/command-line/reference.html">Command line reference</a></li>
       </ul>
     </div>
     <div class="doc-nav-section">
@@ -472,10 +492,13 @@ brings the existing window to the front, passes it any <code>.mbox</code> file y
 Check the windows behind the active one. You can also click the app icon in the Dock on macOS, in
 the taskbar on Windows or in the dock or panel of your Linux desktop.</p>
 <p>A second safeguard protects the data folder. The app takes a lock on the <code>.lock</code> file of its data
-folder at startup. If another Mbox Viewer process still holds that lock, the app stops before it
-reads anything, and the log contains &quot;is already used by another instance of Mbox Viewer&quot;. Quit
-every Mbox Viewer process in Activity Monitor, Task Manager or the system monitor of Linux, then
-start the app again.</p>
+folder at startup and writes the note <code>.lock-owner.json</code> that names it. If another process holds
+that lock, the app opens no window and shows a message instead. When that process is a
+<a href="../../docs/command-line/overview.html">command line</a> command that changes the mailbox list, such as
+<code>mbox-viewer --index</code>, the message names the command, its process number and its start time. Wait
+for the command to finish or stop it, then open Mbox Viewer again. When the message says that
+another Mbox Viewer process uses the folder, quit every Mbox Viewer process in Activity Monitor,
+Task Manager or the system monitor of Linux, then start the app again.</p>
 <h2 id="which-files-does-the-app-open">Which files does the app open?</h2>
 <p>The app opens files with the <code>.mbox</code> or <code>.mbx</code> extension. A double-click works for <code>.mbox</code> files
 on both systems because the installer associates that extension with Mbox Viewer. The app also
@@ -488,7 +511,7 @@ contains a file named <code>mbox</code>. Copy such a file and add <code>.mbox</c
 and <a href="../../docs/getting-started/open-your-first-mbox.html">Open your first mbox</a> give the details.</p>
 <h2 id="where-do-i-find-the-log-file">Where do I find the log file?</h2>
 <p>The app writes <code>Mbox Viewer.log</code> in its logs folder. The first line of each session gives the app
-version and the data folder. It reads like <code>Mbox Viewer 0.9.1, data: …</code>.</p>
+version and the data folder. It reads like <code>Mbox Viewer 0.10.0, data: …</code>.</p>
 <div class="table-scroll doc-table" tabindex="0" role="region" aria-label="What, macOS, Windows, Linux">
 <table>
 <thead>
@@ -570,6 +593,10 @@ as described in <a href="../../docs/troubleshooting/report-a-problem.html">Repor
         <summary>What do I do if none of these fixes work?</summary>
         <div class="faq-answer"><p>Open an issue on GitHub with your app version, your system version, the steps you took and the last lines of the log file. <a href="../../docs/troubleshooting/report-a-problem.html">Report a problem</a> gives the full list of details to include.</p></div>
       </details>
+      <details>
+        <summary>Why does Mbox Viewer say that a command is using its data folder?</summary>
+        <div class="faq-answer"><p>A command of the command line, such as <code>mbox-viewer --index</code> or <code>mbox-viewer --update</code>, holds the data folder, and the app cannot use it at the same time. The message names the command, its process number and its start time. Wait for the command to finish or stop it with Ctrl-C, then open Mbox Viewer again.</p></div>
+      </details>
       </div>
     </section>
     <section class="doc-related" aria-labelledby="related">
@@ -580,10 +607,11 @@ as described in <a href="../../docs/troubleshooting/report-a-problem.html">Repor
         <li><a href="../../docs/getting-started/install-linux.html">Install Mbox Viewer on Linux</a><span>Install Mbox Viewer on Linux (x86_64) from the AppImage or the .deb package, make the AppImage executable and find where the app keeps its data.</span></li>
         <li><a href="../../docs/getting-started/open-your-first-mbox.html">Open your first mbox</a><span>Open an .mbox, .mbox.gz or Takeout .zip file in Mbox Viewer, follow the one-time indexing and see what the sidebar shows once it is ready.</span></li>
         <li><a href="../../docs/troubleshooting/report-a-problem.html">Report a problem</a><span>Report a bug in Mbox Viewer on GitHub with the version, the system, the steps and the right log lines. Ask questions in GitHub Discussions.</span></li>
+        <li><a href="../../docs/command-line/overview.html">Use Mbox Viewer from a terminal</a><span>Run Mbox Viewer from a terminal or a script. This page shows where the executable is, what works while the app is open and what each exit code means.</span></li>
       </ul>
     </section>
     <footer class="doc-meta">
-      <p>Last updated: <time datetime="2026-12-02">2 December 2026</time></p>
+      <p>Last updated: <time datetime="2026-12-06">6 December 2026</time></p>
       <p><a href="https://github.com/baptgb/mbox-viewer/blob/main/site-src/docs/en/troubleshooting/app-does-not-open.md">Edit this page on GitHub</a></p>
     </footer>
     </article>
@@ -599,7 +627,7 @@ as described in <a href="../../docs/troubleshooting/report-a-problem.html">Repor
       <li><a href="https://github.com/baptgb/mbox-viewer/blob/main/LICENSE">MIT license</a></li>
       <li><a href="../../fr/docs/troubleshooting/app-does-not-open.html" hreflang="fr" lang="fr">Version française</a></li>
     </ul>
-    <p>Mbox Viewer <span data-version>0.9.1</span> is free and open source.</p>
+    <p>Mbox Viewer <span data-version>0.10.0</span> is free and open source.</p>
   </div>
 </footer>
 <script src="../../docs/docs.js" defer></script>

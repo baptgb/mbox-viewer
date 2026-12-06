@@ -3,12 +3,13 @@ title: Référence des paramètres
 description: Cette page liste toutes les options de la fenêtre Paramètres avec leur valeur par défaut, les champs de settings.json et leur emplacement.
 section: settings
 order: 2
-updated: 2026-12-03
+updated: 2026-12-06
 related:
   - settings/language
   - mcp/overview
   - mcp/claude-desktop
   - search/ai-search
+  - command-line/settings-and-ai-model
 screenshots:
   - file: settings-mcp-fr.png
     alt: Section Serveur MCP (agents IA) des Paramètres avec Activer le serveur MCP coché, une boîte mail partagée et le bouton Exporter l'extension Claude Desktop
@@ -67,6 +68,12 @@ faq:
       Tous s'appliquent aussitôt dans Mbox Viewer. Un client MCP prend en compte les changements de
       règles à sa requête suivante, mais il doit être redémarré après la première installation ou
       un changement de jeton.
+  - q: Puis-je modifier les réglages en ligne de commande ?
+    a: >-
+      Oui. La commande `mbox-viewer --settings` les affiche pendant que l'application est ouverte.
+      Elle n'affiche jamais le jeton MCP. La commande `--set-settings` change la langue, les options
+      MCP et la proposition du modèle. Elle ne s'exécute que lorsque l'application est fermée, car
+      l'application réécrit `settings.json` depuis sa mémoire.
 ---
 
 Cette page décrit chaque option de la fenêtre **Paramètres** de Mbox Viewer avec son libellé

@@ -26,7 +26,7 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use unicode_normalization::UnicodeNormalization;
 
 use crate::error::{AppError, Result};
-use crate::index::{MatchingKeys, MessageSummary};
+use crate::index::{MailboxIndex, MatchingKeys, MessageSummary, SearchOptions, SortOrder};
 use crate::mbox::ParsedMessage;
 use crate::messages::{ErrorCode, WarningCode};
 use crate::query::{
@@ -577,6 +577,55 @@ pub fn tag_not_found(tag_id: &str) -> AppError {
 /// `folder_not_found` error.
 pub fn folder_not_found(folder_id: &str) -> AppError {
     AppError::coded(ErrorCode::FolderNotFound, [("id", folder_id.to_string())])
+}
+
+/// `folder_cap` if `query` (its `tag:` / `folder:` terms resolved with `store`) matches more
+/// than `cap` messages of `index`.
+pub fn check_folder_cap(
+    store: &AnnotationStore,
+    index: &MailboxIndex,
+    query: &str,
+    cap: usize,
+) -> Result<()> {
+    let mut parsed = crate::query::parse(query);
+    store.resolve_query(&mut parsed.root);
+    let opts = SearchOptions {
+        offset: 0,
+        limit: 0,
+        sort: SortOrder::default(),
+        with_snippets: false,
+    };
+    let total = index.search(&parsed, &opts)?.total;
+    if total > cap as u64 {
+        return Err(AppError::coded(
+            ErrorCode::FolderCap,
+            [("count", total.to_string()), ("max", cap.to_string())],
+        ));
+    }
+    Ok(())
+}
+
+/// The folder `folder_id` as the view shows it.
+pub fn folder_info(
+    store: &AnnotationStore,
+    mailbox_id: &str,
+    folder_id: &str,
+) -> Result<FolderInfo> {
+    store
+        .view(mailbox_id)
+        .folders
+        .into_iter()
+        .find(|f| f.id == folder_id)
+        .ok_or_else(|| folder_not_found(folder_id))
+}
+
+/// Distinct keys of `(id, key)`, in order of appearance.
+pub fn unique_keys(pairs: Vec<(u64, String)>) -> Vec<String> {
+    let mut seen = HashSet::new();
+    pairs
+        .into_iter()
+        .filter_map(|(_, key)| seen.insert(key.clone()).then_some(key))
+        .collect()
 }
 
 /// Comparison form of the names (uniqueness and lookup): NFC (a terminal and a file name may

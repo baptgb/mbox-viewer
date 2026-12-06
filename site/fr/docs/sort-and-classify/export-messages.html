@@ -39,7 +39,7 @@
   "description": "Exportez un dossier ou des messages sélectionnés de Mbox Viewer en fichier .mbox ou en zip de fichiers .eml. Un export contient 10 000 messages et 2 Gio.",
   "inLanguage": "fr",
   "datePublished": "2026-12-03",
-  "dateModified": "2026-12-03",
+  "dateModified": "2026-12-06",
   "url": "https://baptgb.github.io/mbox-viewer/fr/docs/sort-and-classify/export-messages.html",
   "mainEntityOfPage": "https://baptgb.github.io/mbox-viewer/fr/docs/sort-and-classify/export-messages.html",
   "image": "https://baptgb.github.io/mbox-viewer/docs/img/folder-context-menu.png",
@@ -177,6 +177,14 @@
         "@type": "Answer",
         "text": "Non. Chaque message garde ses octets d'origine, ses en-têtes et ses pièces jointes. Le format .mbox ajoute la ligne From qui sépare les messages, et les fichiers .eml contiennent chaque message sans elle."
       }
+    },
+    {
+      "@type": "Question",
+      "name": "Puis-je exporter les messages d'une archive sans l'ajouter à l'application ?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Oui. La commande mbox-viewer --extract takeout.zip --query 'from:bank' --out ~/Exports indexe l'archive dans un dossier temporaire privé, écrit l'export puis supprime ce dossier. Elle fonctionne pendant que l'application est ouverte et ne laisse rien dans la liste des boîtes mail. La page Extraire les messages qui correspondent à une recherche détaille les options."
+      }
     }
   ]
 }
@@ -277,6 +285,18 @@
         <li><a href="../../../fr/docs/mcp/permissions.html">Autorisations et modèle de sécurité</a></li>
         <li><a href="../../../fr/docs/mcp/tools.html">Référence des outils</a></li>
         <li><a href="../../../fr/docs/mcp/audit-log.html">Journal d'audit</a></li>
+      </ul>
+    </div>
+    <div class="doc-nav-section">
+      <p class="doc-nav-title" id="nav-command-line">Ligne de commande</p>
+      <ul aria-labelledby="nav-command-line">
+        <li><a href="../../../fr/docs/command-line/overview.html">Utiliser Mbox Viewer depuis un terminal</a></li>
+        <li><a href="../../../fr/docs/command-line/search-and-read.html">Chercher et lire vos messages en ligne de commande</a></li>
+        <li><a href="../../../fr/docs/command-line/index-mailboxes.html">Indexer des boîtes mail en ligne de commande</a></li>
+        <li><a href="../../../fr/docs/command-line/extract-from-an-archive.html">Extraire les messages qui correspondent à une recherche</a></li>
+        <li><a href="../../../fr/docs/command-line/tags-and-folders.html">Étiqueter et classer des messages par script</a></li>
+        <li><a href="../../../fr/docs/command-line/settings-and-ai-model.html">Gérer les réglages et le modèle IA depuis un terminal</a></li>
+        <li><a href="../../../fr/docs/command-line/reference.html">Référence de la ligne de commande</a></li>
       </ul>
     </div>
     <div class="doc-nav-section">
@@ -501,6 +521,10 @@ les mêmes limites que l&#39;application.</p>
         <summary>Les messages sont-ils modifiés pendant l'export ?</summary>
         <div class="faq-answer"><p>Non. Chaque message garde ses octets d&#39;origine, ses en-têtes et ses pièces jointes. Le format <code>.mbox</code> ajoute la ligne <code>From </code> qui sépare les messages, et les fichiers <code>.eml</code> contiennent chaque message sans elle.</p></div>
       </details>
+      <details>
+        <summary>Puis-je exporter les messages d'une archive sans l'ajouter à l'application ?</summary>
+        <div class="faq-answer"><p>Oui. La commande <code>mbox-viewer --extract takeout.zip --query &#39;from:bank&#39; --out ~/Exports</code> indexe l&#39;archive dans un dossier temporaire privé, écrit l&#39;export puis supprime ce dossier. Elle fonctionne pendant que l&#39;application est ouverte et ne laisse rien dans la liste des boîtes mail. La page <a href="../../../fr/docs/command-line/extract-from-an-archive.html">Extraire les messages qui correspondent à une recherche</a> détaille les options.</p></div>
+      </details>
       </div>
     </section>
     <section class="doc-related" aria-labelledby="related">
@@ -510,11 +534,12 @@ les mêmes limites que l&#39;application.</p>
         <li><a href="../../../fr/docs/sort-and-classify/dynamic-folders.html">Dossiers dynamiques</a><span>Un dossier dynamique de Mbox Viewer est une recherche enregistrée. Il suit sa requête et se met à jour après une réindexation ou un changement de ses tags.</span></li>
         <li><a href="../../../fr/docs/sort-and-classify/multiple-selection.html">Sélectionner plusieurs messages et glisser-déposer</a><span>Sélectionnez plusieurs messages dans Mbox Viewer avec Cmd ou Ctrl, Maj ou Cmd+A, puis étiquetez-les ou déposez-les sur un dossier ou un tag.</span></li>
         <li><a href="../../../fr/docs/getting-started/open-eml-files-and-folders.html">Ouvrir des fichiers .eml, des dossiers et des Maildir</a><span>Ouvrez un fichier .eml ou .emlx, tout un dossier ou un dossier Maildir. Mbox Viewer importe les messages dans une copie mbox et l'indexe.</span></li>
-        <li><a href="../../../fr/docs/about/command-line.html">Ligne de commande</a><span>Cherchez, comptez et exportez les messages des boîtes mail indexées par Mbox Viewer depuis un terminal. Cette page décrit chaque option.</span></li>
+        <li><a href="../../../fr/docs/about/command-line.html">Ligne de commande</a><span>Mbox Viewer a une ligne de commande qui indexe, cherche, étiquette, exporte et extrait des messages. Cette page renvoie au guide de chaque tâche.</span></li>
+        <li><a href="../../../fr/docs/command-line/extract-from-an-archive.html">Extraire les messages qui correspondent à une recherche</a><span>Exportez les résultats d'une requête depuis un fichier mbox ou une archive Takeout. L'archive n'entre pas dans l'application, qui peut rester ouverte.</span></li>
       </ul>
     </section>
     <footer class="doc-meta">
-      <p>Dernière mise à jour : <time datetime="2026-12-03">3 décembre 2026</time></p>
+      <p>Dernière mise à jour : <time datetime="2026-12-06">6 décembre 2026</time></p>
       <p><a href="https://github.com/baptgb/mbox-viewer/blob/main/site-src/docs/fr/sort-and-classify/export-messages.md">Modifier cette page sur GitHub</a></p>
     </footer>
     </article>
@@ -530,7 +555,7 @@ les mêmes limites que l&#39;application.</p>
       <li><a href="https://github.com/baptgb/mbox-viewer/blob/main/LICENSE">Licence MIT</a></li>
       <li><a href="../../../docs/sort-and-classify/export-messages.html" hreflang="en" lang="en">English version</a></li>
     </ul>
-    <p>Mbox Viewer <span data-version>0.9.1</span> est gratuit et open source.</p>
+    <p>Mbox Viewer <span data-version>0.10.0</span> est gratuit et open source.</p>
   </div>
 </footer>
 <script src="../../../docs/docs.js" defer></script>

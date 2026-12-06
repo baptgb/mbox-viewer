@@ -50,7 +50,7 @@
   "url": "https://baptgb.github.io/mbox-viewer/fr/",
   "operatingSystem": "macOS, Windows, Linux",
   "applicationCategory": "UtilitiesApplication",
-  "softwareVersion": "0.9.1",
+  "softwareVersion": "0.10.0",
   "downloadUrl": "https://github.com/baptgb/mbox-viewer/releases/latest",
   "license": "https://github.com/baptgb/mbox-viewer/blob/main/LICENSE",
   "inLanguage": ["en", "fr"],
@@ -81,7 +81,7 @@
     {"@type": "Question", "name": "Quelles langues sont disponibles ?", "acceptedAnswer": {"@type": "Answer", "text": "Mbox Viewer est disponible en anglais et en français. L'application suit la langue du système par défaut. Si vous choisissez English ou Français dans les Paramètres, le changement s'applique aussitôt à toute l'interface et touche aussi les menus et les boîtes de dialogue."}},
     {"@type": "Question", "name": "Cherche-t-il dans les pièces jointes ?", "acceptedAnswer": {"@type": "Answer", "text": "Oui. Depuis la version 0.6.0, Mbox Viewer indexe sur votre ordinateur le texte des pièces jointes PDF, Word, PowerPoint, Excel, OpenDocument, RTF, texte brut, CSV, Markdown, HTML et .eml. Un mot de recherche ordinaire trouve aussi ce texte, et attachment: cherche seulement dans celui-ci. Les pages scannées et les images n'apportent aucun texte, car l'application ne fait pas de reconnaissance de caractères."}},
     {"@type": "Question", "name": "Qu'est-ce qu'un dossier dynamique ?", "acceptedAnswer": {"@type": "Answer", "text": "Un dossier dynamique est une recherche enregistrée qui garde ses résultats à jour. Depuis la version 0.7.0, vous pouvez transformer n'importe quelle recherche en dossier dynamique depuis le menu Enregistrer dans un dossier. L'application relance sa requête après une réindexation ou une modification des tags ou des dossiers. Elle n'utilise pas de minuterie, et le bouton d'actualisation du dossier relance la requête quand vous le voulez. Comme tout dossier, il fonctionne dans les recherches folder: et s'exporte en fichier .mbox ou en zip de fichiers .eml."}},
-    {"@type": "Question", "name": "Existe-t-il une ligne de commande ?", "acceptedAnswer": {"@type": "Answer", "text": "Oui. Depuis la version 0.5.1, l'exécutable de l'application liste vos boîtes mail indexées avec --list-mailboxes, cherche dans l'une d'elles avec --search et affiche un message avec --message ou un fil avec --thread. La version 0.6.0 ajoute --search-all, --stats, --similar, --attachment-text et --export. Ajoutez --json pour les scripts. La ligne de commande lit les index construits par l'application : ouvrez et indexez donc d'abord chaque boîte mail dans l'application. Seule --export écrit un fichier, et elle le crée dans le dossier que vous indiquez."}},
+    {"@type": "Question", "name": "Existe-t-il une ligne de commande ?", "acceptedAnswer": {"@type": "Answer", "text": "Oui. L'exécutable de l'application fonctionne aussi depuis un terminal. Il indexe et réindexe des boîtes mail, extrait d'une archive les messages qui correspondent à une recherche, cherche, étiquette et classe des messages, installe le modèle de recherche IA et modifie les réglages. Ajoutez --json pour les scripts. Les commandes qui modifient la liste des boîtes mail ne s'exécutent que lorsque l'application est fermée, et --wait les fait attendre qu'elle se ferme."}},
     {"@type": "Question", "name": "Un agent IA peut-il l'utiliser ?", "acceptedAnswer": {"@type": "Answer", "text": "Oui. Depuis la version 0.4.0, Mbox Viewer inclut un serveur MCP local pour Claude Desktop, Claude Code, Cursor ou tout client MCP. Il est désactivé par défaut. Activez-le dans la section Serveur MCP (agents IA) des Paramètres et cochez les boîtes que l'agent peut voir. Pour Claude Desktop, cliquez sur Exporter l'extension Claude Desktop (ou téléchargez le paquet .mcpb de votre plateforme sur la page des versions), double-cliquez sur le fichier et collez le jeton d'accès donné par Copier le jeton. Les autres clients utilisent une configuration copiée depuis la même section. L'agent peut chercher et lire dans ces boîtes, et poser des tags ou classer des messages seulement si vous autorisez les modifications. Chaque appel est journalisé. Ce que l'agent lit part chez son fournisseur de modèle : ne partagez que ce que vous acceptez d'envoyer."}},
     {"@type": "Question", "name": "Utilise-t-il l'IA, et que sort de mon ordinateur ?", "acceptedAnswer": {"@type": "Answer", "text": "Deux fonctions facultatives utilisent l'IA. La recherche IA utilise un modèle local de 149 Mo téléchargé une fois, qui tourne ensuite sur votre ordinateur et fonctionne hors connexion : votre courrier y reste. Le serveur MCP permet à un agent IA externe de lire les boîtes mail que vous partagez, et ce que cet agent lit part chez son fournisseur de modèle (Anthropic pour Claude, ou un autre). Les deux restent désactivés tant que vous ne les activez pas."}}
   ]
@@ -128,7 +128,7 @@
           <small>.AppImage, Linux x86_64</small>
         </a>
       </div>
-      <p class="release-note">La version <span id="version" data-version>0.9.1</span> est distribuée sous licence MIT. Sous Debian ou Ubuntu, vous pouvez installer le <a id="dl-deb" href="https://github.com/baptgb/mbox-viewer/releases/latest">paquet .deb</a> à la place. <a href="https://github.com/baptgb/mbox-viewer/releases">Toutes les versions et sommes de contrôle</a></p>
+      <p class="release-note">La version <span id="version" data-version>0.10.0</span> est distribuée sous licence MIT. Sous Debian ou Ubuntu, vous pouvez installer le <a id="dl-deb" href="https://github.com/baptgb/mbox-viewer/releases/latest">paquet .deb</a> à la place. <a href="https://github.com/baptgb/mbox-viewer/releases">Toutes les versions et sommes de contrôle</a></p>
     </div>
   </section>
 
@@ -514,7 +514,7 @@
         </details>
         <details>
           <summary>Existe-t-il une ligne de commande&nbsp;?</summary>
-          <p>Oui. Depuis la version 0.5.1, l'exécutable de l'application liste vos boîtes mail indexées avec <code>--list-mailboxes</code>, cherche dans l'une d'elles avec <code>--search</code> et affiche un message avec <code>--message</code> ou un fil avec <code>--thread</code>. La version 0.6.0 ajoute <code>--search-all</code>, <code>--stats</code>, <code>--similar</code>, <code>--attachment-text</code> et <code>--export</code>. Ajoutez <code>--json</code> pour les scripts. La ligne de commande lit les index construits par l'application&nbsp;: ouvrez et indexez donc d'abord chaque boîte mail dans l'application. Seule <code>--export</code> écrit un fichier, et elle le crée dans le dossier que vous indiquez. <a href="docs/about/command-line.html">Référence de la ligne de commande</a></p>
+          <p>Oui. L'exécutable de l'application fonctionne aussi depuis un terminal. Il indexe et réindexe des boîtes mail, extrait d'une archive les messages qui correspondent à une recherche, cherche, étiquette et classe des messages, installe le modèle de recherche IA et modifie les réglages. Ajoutez <code>--json</code> pour les scripts. Les commandes qui modifient la liste des boîtes mail ne s'exécutent que lorsque l'application est fermée, et <code>--wait</code> les fait attendre qu'elle se ferme. <a href="docs/about/command-line.html">Documentation de la ligne de commande</a></p>
         </details>
         <details>
           <summary>Un agent IA peut-il l'utiliser&nbsp;?</summary>
@@ -554,7 +554,7 @@
       <li><a href="https://github.com/baptgb/mbox-viewer/blob/main/LICENSE">Licence MIT</a></li>
       <li><a href="../" hreflang="en" lang="en">English version</a></li>
     </ul>
-    <p>Mbox Viewer <span data-version>0.9.1</span> est gratuit et open source.</p>
+    <p>Mbox Viewer <span data-version>0.10.0</span> est gratuit et open source.</p>
   </div>
 </footer>
 <script src="../main.js" defer></script>

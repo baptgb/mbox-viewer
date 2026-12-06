@@ -39,7 +39,7 @@
   "description": "La recherche IA retrouve les messages sur un sujet sans les mots exacts, en français et en anglais, avec un modèle local facultatif de 149 Mo.",
   "inLanguage": "fr",
   "datePublished": "2026-12-03",
-  "dateModified": "2026-12-03",
+  "dateModified": "2026-12-06",
   "url": "https://baptgb.github.io/mbox-viewer/fr/docs/search/ai-search.html",
   "mainEntityOfPage": "https://baptgb.github.io/mbox-viewer/fr/docs/search/ai-search.html",
   "image": "https://baptgb.github.io/mbox-viewer/docs/img/ai-search-dialog.png",
@@ -193,6 +193,14 @@
         "@type": "Answer",
         "text": "Oui. Avec Recherche IA activé, la requête facture de mars trouve aussi un message intitulé « March invoice » et un autre intitulé « Votre règlement du 03/2026 », alors qu'aucun des deux ne contient les mots tapés. La section Exemples en donne quatre autres."
       }
+    },
+    {
+      "@type": "Question",
+      "name": "Puis-je installer le modèle depuis un terminal ?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Oui. Fermez l'application, puis lancez mbox-viewer --install-model. L'option --allow-fallback accepte d'avance le téléchargement plus lourd depuis le serveur de secours, --model-status indique si le modèle est installé et --uninstall-model --yes le supprime. La page Gérer les réglages et le modèle IA depuis un terminal donne les détails."
+      }
     }
   ]
 }
@@ -296,6 +304,18 @@
       </ul>
     </div>
     <div class="doc-nav-section">
+      <p class="doc-nav-title" id="nav-command-line">Ligne de commande</p>
+      <ul aria-labelledby="nav-command-line">
+        <li><a href="../../../fr/docs/command-line/overview.html">Utiliser Mbox Viewer depuis un terminal</a></li>
+        <li><a href="../../../fr/docs/command-line/search-and-read.html">Chercher et lire vos messages en ligne de commande</a></li>
+        <li><a href="../../../fr/docs/command-line/index-mailboxes.html">Indexer des boîtes mail en ligne de commande</a></li>
+        <li><a href="../../../fr/docs/command-line/extract-from-an-archive.html">Extraire les messages qui correspondent à une recherche</a></li>
+        <li><a href="../../../fr/docs/command-line/tags-and-folders.html">Étiqueter et classer des messages par script</a></li>
+        <li><a href="../../../fr/docs/command-line/settings-and-ai-model.html">Gérer les réglages et le modèle IA depuis un terminal</a></li>
+        <li><a href="../../../fr/docs/command-line/reference.html">Référence de la ligne de commande</a></li>
+      </ul>
+    </div>
+    <div class="doc-nav-section">
       <p class="doc-nav-title" id="nav-settings">Paramètres</p>
       <ul aria-labelledby="nav-settings">
         <li><a href="../../../fr/docs/settings/language.html">Langue et préférences</a></li>
@@ -337,7 +357,7 @@ les mots que vous tapez. Elle cherche par le sens et fonctionne en français com
 recherche sur <code>vol annulé</code> peut trouver « Votre voyage à Lisbonne n&#39;aura pas lieu », et une
 requête en français comme <code>facture impayée</code> peut trouver une relance en anglais au sujet d&#39;une
 facture non réglée. Elle demande un petit modèle de langue, téléchargé une seule fois à votre
-demande, qui tourne sur votre ordinateur. Dans Mbox Viewer 0.9.1, ce modèle est facultatif :
+demande, qui tourne sur votre ordinateur. Dans Mbox Viewer 0.10.0, ce modèle est facultatif :
 l&#39;application fonctionne exactement comme avant tant que vous ne l&#39;installez pas.</p>
 <h2 id="qu-apporte-la-recherche-ia">Qu&#39;apporte la recherche IA ?</h2>
 <p>La recherche par mots-clés trouve les messages qui contiennent vos mots. La recherche IA
@@ -816,6 +836,10 @@ uniquement du modèle.</p>
         <summary>Pouvez-vous donner un exemple ?</summary>
         <div class="faq-answer"><p>Oui. Avec <strong>Recherche IA</strong> activé, la requête <code>facture de mars</code> trouve aussi un message intitulé « March invoice » et un autre intitulé « Votre règlement du 03/2026 », alors qu&#39;aucun des deux ne contient les mots tapés. La section <a href="#exemples">Exemples</a> en donne quatre autres.</p></div>
       </details>
+      <details>
+        <summary>Puis-je installer le modèle depuis un terminal ?</summary>
+        <div class="faq-answer"><p>Oui. Fermez l&#39;application, puis lancez <code>mbox-viewer --install-model</code>. L&#39;option <code>--allow-fallback</code> accepte d&#39;avance le téléchargement plus lourd depuis le serveur de secours, <code>--model-status</code> indique si le modèle est installé et <code>--uninstall-model --yes</code> le supprime. La page <a href="../../../fr/docs/command-line/settings-and-ai-model.html">Gérer les réglages et le modèle IA depuis un terminal</a> donne les détails.</p></div>
+      </details>
       </div>
     </section>
     <section class="doc-related" aria-labelledby="related">
@@ -826,11 +850,12 @@ uniquement du modèle.</p>
         <li><a href="../../../fr/docs/about/privacy.html">Confidentialité</a><span>Mbox Viewer fonctionne hors ligne et garde votre courrier sur votre ordinateur. Voyez ce qu'il stocke, ce qu'il bloque et ce qu'un agent IA peut lire.</span></li>
         <li><a href="../../../fr/docs/settings/reference.html">Référence des paramètres</a><span>Cette page liste toutes les options de la fenêtre Paramètres avec leur valeur par défaut, les champs de settings.json et leur emplacement.</span></li>
         <li><a href="../../../fr/docs/mcp/tools.html">Référence des outils</a><span>Le serveur MCP de Mbox Viewer propose 18 outils, 3 prompts et des ressources. Cette page donne leurs paramètres, leurs limites et leurs codes d'erreur.</span></li>
-        <li><a href="../../../fr/docs/about/command-line.html">Ligne de commande</a><span>Cherchez, comptez et exportez les messages des boîtes mail indexées par Mbox Viewer depuis un terminal. Cette page décrit chaque option.</span></li>
+        <li><a href="../../../fr/docs/about/command-line.html">Ligne de commande</a><span>Mbox Viewer a une ligne de commande qui indexe, cherche, étiquette, exporte et extrait des messages. Cette page renvoie au guide de chaque tâche.</span></li>
+        <li><a href="../../../fr/docs/command-line/settings-and-ai-model.html">Gérer les réglages et le modèle IA depuis un terminal</a><span>Lisez et modifiez les réglages de Mbox Viewer, partagez des boîtes mail avec les agents IA, affichez la configuration MCP et installez le modèle IA.</span></li>
       </ul>
     </section>
     <footer class="doc-meta">
-      <p>Dernière mise à jour : <time datetime="2026-12-03">3 décembre 2026</time></p>
+      <p>Dernière mise à jour : <time datetime="2026-12-06">6 décembre 2026</time></p>
       <p><a href="https://github.com/baptgb/mbox-viewer/blob/main/site-src/docs/fr/search/ai-search.md">Modifier cette page sur GitHub</a></p>
     </footer>
     </article>
@@ -846,7 +871,7 @@ uniquement du modèle.</p>
       <li><a href="https://github.com/baptgb/mbox-viewer/blob/main/LICENSE">Licence MIT</a></li>
       <li><a href="../../../docs/search/ai-search.html" hreflang="en" lang="en">English version</a></li>
     </ul>
-    <p>Mbox Viewer <span data-version>0.9.1</span> est gratuit et open source.</p>
+    <p>Mbox Viewer <span data-version>0.10.0</span> est gratuit et open source.</p>
   </div>
 </footer>
 <script src="../../../docs/docs.js" defer></script>

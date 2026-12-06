@@ -3,7 +3,7 @@ title: Exporter des messages
 description: Exportez un dossier ou des messages sélectionnés de Mbox Viewer en fichier .mbox ou en zip de fichiers .eml. Un export contient 10 000 messages et 2 Gio.
 section: sort-and-classify
 order: 4
-updated: 2026-12-03
+updated: 2026-12-06
 published: 2026-12-03
 related:
   - sort-and-classify/virtual-folders
@@ -11,6 +11,7 @@ related:
   - sort-and-classify/multiple-selection
   - getting-started/open-eml-files-and-folders
   - about/command-line
+  - command-line/extract-from-an-archive
 screenshots:
   - file: folder-context-menu.png
     alt: >-
@@ -79,6 +80,13 @@ faq:
       Non. Chaque message garde ses octets d'origine, ses en-têtes et ses pièces jointes. Le format
       `.mbox` ajoute la ligne `From ` qui sépare les messages, et les fichiers `.eml` contiennent
       chaque message sans elle.
+  - q: Puis-je exporter les messages d'une archive sans l'ajouter à l'application ?
+    a: >-
+      Oui. La commande `mbox-viewer --extract takeout.zip --query 'from:bank' --out ~/Exports`
+      indexe l'archive dans un dossier temporaire privé, écrit l'export puis supprime ce dossier.
+      Elle fonctionne pendant que l'application est ouverte et ne laisse rien dans la liste des
+      boîtes mail. La page [Extraire les messages qui correspondent à une
+      recherche](/docs/command-line/extract-from-an-archive) détaille les options.
 ---
 
 Mbox Viewer sait écrire les messages d'un dossier virtuel dans un nouveau fichier, et il fait de

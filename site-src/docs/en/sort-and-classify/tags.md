@@ -3,12 +3,13 @@ title: Tag messages
 description: Tag messages in Mbox Viewer with a name and one of 16 colors, then find them with tag:"Name". The mbox file is never modified.
 section: sort-and-classify
 order: 1
-updated: 2026-12-03
+updated: 2026-12-06
 related:
   - sort-and-classify/virtual-folders
   - sort-and-classify/multiple-selection
   - sort-and-classify/keyboard-shortcuts
   - mcp/claude-desktop
+  - command-line/tags-and-folders
 screenshots:
   - file: tag-picker.png
     alt: The tag picker opens under a selected message and shows a filter field and the tags Client Atlas and To review.
@@ -63,6 +64,12 @@ faq:
       Yes, if you allow it. In **Settings**, the **MCP server (AI agents)** section has an option
       named **Allow changes to tags and folders**. The agent can tag messages only while that
       option is on.
+  - q: Can I tag messages from a script?
+    a: >-
+      Yes. The command `--create-tag` creates a tag, and `--add-tag` puts it on the messages that
+      match `--query`, on a list of `--ids` or on the messages of a `--folder`. Add `--dry-run`
+      first to see how many messages match. These commands work while the app is open, and the app
+      shows the change at its next read.
 ---
 
 A tag is a colored label that you add to messages to classify them without touching the mbox

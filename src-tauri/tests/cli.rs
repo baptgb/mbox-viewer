@@ -3,158 +3,16 @@
 //! (`AppState`), for every subcommand in text and JSON, with the exit codes, the mailbox
 //! resolution by name prefix and the absence of side effects on the data directory.
 
-use std::collections::BTreeMap;
-use std::path::{Path, PathBuf};
-use std::process::Output;
-use std::sync::{Arc, Condvar, Mutex};
-use std::time::{Duration, SystemTime};
+mod common;
 
-use mbox_viewer_lib::index::indexer::IndexingProgress;
-use mbox_viewer_lib::state::{AppState, Emitter, MailboxInfo, MailboxStatus};
+use std::path::Path;
+
+use common::{
+    env, generated_mbox, hold_lock, open_indexed, snapshot, spawn, wait_for_progress_event,
+};
+use mbox_viewer_lib::state::AppState;
+use mbox_viewer_lib::state::instance::{OWNER_FILE, OwnerKind, read_owner};
 use serde_json::Value;
-
-#[derive(Default)]
-struct Ready {
-    done: Mutex<Vec<MailboxInfo>>,
-    changed: Condvar,
-}
-
-impl Emitter for Ready {
-    fn emit_progress(&self, _progress: &IndexingProgress) {}
-    fn emit_mailbox(&self, mailbox: &MailboxInfo) {
-        self.done.lock().expect("lock").push(mailbox.clone());
-        self.changed.notify_all();
-    }
-}
-
-/// Temporary data directory with copies of the fixture opened and indexed by the app engine:
-/// `gmail-takeout-sample` (tagged and filed) and `gmail-takeout-sample-copy` (same messages).
-struct Env {
-    _tmp: tempfile::TempDir,
-    data: PathBuf,
-    mbox: PathBuf,
-    id: String,
-    copy_id: String,
-}
-
-fn open_indexed(state: &AppState, path: &Path) -> String {
-    let ready = Arc::new(Ready::default());
-    let info = state.open_mailbox(path, ready.clone()).expect("open");
-    if info.status != MailboxStatus::Ready {
-        let guard = ready.done.lock().expect("lock");
-        let (guard, timeout) = ready
-            .changed
-            .wait_timeout_while(guard, Duration::from_secs(60), |done| {
-                !done
-                    .iter()
-                    .any(|m| m.id == info.id && m.status != MailboxStatus::Indexing)
-            })
-            .expect("wait");
-        assert!(!timeout.timed_out(), "indexing not finished");
-        drop(guard);
-    }
-    info.id
-}
-
-fn env() -> Env {
-    let tmp = tempfile::tempdir().expect("tmp");
-    let data = tmp.path().join("data");
-    let fixture =
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/gmail-takeout-sample.mbox");
-    let mbox = tmp.path().join("gmail-takeout-sample.mbox");
-    let copy = tmp.path().join("gmail-takeout-sample-copy.mbox");
-    std::fs::copy(&fixture, &mbox).expect("copy fixture");
-    std::fs::copy(&fixture, &copy).expect("copy fixture");
-    let state = AppState::new(data.clone());
-    let id = open_indexed(&state, &mbox);
-    let copy_id = open_indexed(&state, &copy);
-    let view = state.create_tag(&id, "urgent", 0).expect("tag");
-    let tag_id = view.tags.first().map(|t| t.id.clone()).expect("tag id");
-    state
-        .set_message_tags(&id, &[0, 1], &[tag_id], &[])
-        .expect("tag messages");
-    state
-        .create_folder(&id, "Invoices", Some("subject:invoice"))
-        .expect("folder");
-    // v0.7: a dynamic folder (saved search) refreshed by the app.
-    state
-        .create_dynamic_folder(&id, "Urgent ones", "tag:urgent")
-        .expect("dynamic folder");
-    drop(state);
-    Env {
-        _tmp: tmp,
-        data,
-        mbox,
-        id,
-        copy_id,
-    }
-}
-
-impl Env {
-    fn run(&self, args: &[&str]) -> Output {
-        std::process::Command::new(env!("CARGO_BIN_EXE_mbox-viewer"))
-            .args(args)
-            .arg("--data-dir")
-            .arg(&self.data)
-            .output()
-            .expect("run mbox-viewer")
-    }
-
-    /// Successful run: its stdout.
-    fn ok(&self, args: &[&str]) -> String {
-        let output = self.run(args);
-        assert_eq!(
-            output.status.code(),
-            Some(0),
-            "{args:?}: {}",
-            String::from_utf8_lossy(&output.stderr)
-        );
-        String::from_utf8(output.stdout).expect("UTF-8 stdout")
-    }
-
-    /// Successful run with `--json`: the parsed document.
-    fn json(&self, args: &[&str]) -> Value {
-        let mut with_json = args.to_vec();
-        with_json.push("--json");
-        serde_json::from_str(&self.ok(&with_json)).expect("JSON stdout")
-    }
-
-    /// Failed run: its exit code and stderr; stdout stays empty.
-    fn fails(&self, args: &[&str]) -> (i32, String) {
-        let output = self.run(args);
-        assert!(
-            output.stdout.is_empty(),
-            "{args:?}: stdout {:?}",
-            String::from_utf8_lossy(&output.stdout)
-        );
-        (
-            output.status.code().unwrap_or(-1),
-            String::from_utf8_lossy(&output.stderr).into_owned(),
-        )
-    }
-}
-
-/// Every file of the data directory with its size and mtime (tantivy reader lock files apart).
-fn snapshot(dir: &Path) -> BTreeMap<PathBuf, (u64, SystemTime)> {
-    fn walk(root: &Path, dir: &Path, out: &mut BTreeMap<PathBuf, (u64, SystemTime)>) {
-        for entry in std::fs::read_dir(dir)
-            .expect("read_dir")
-            .filter_map(Result::ok)
-        {
-            let path = entry.path();
-            let meta = entry.metadata().expect("metadata");
-            if meta.is_dir() {
-                walk(root, &path, out);
-            } else if !path.to_string_lossy().ends_with(".lock") {
-                let rel = path.strip_prefix(root).expect("prefix").to_path_buf();
-                out.insert(rel, (meta.len(), meta.modified().expect("mtime")));
-            }
-        }
-    }
-    let mut out = BTreeMap::new();
-    walk(dir, dir, &mut out);
-    out
-}
 
 #[test]
 fn every_subcommand_in_text_and_json_without_side_effects() {
@@ -842,4 +700,110 @@ fn a_missing_data_directory_lists_no_mailbox() {
         .output()
         .expect("run");
     assert_eq!(output.status.code(), Some(1));
+}
+
+/// The shared harness: a generated mailbox, the lock held as the app holds it (read commands
+/// neither need nor touch it), a run with a standard input and a spawned process.
+#[test]
+fn the_harness_generates_mailboxes_and_holds_the_lock_like_the_app() {
+    let env = env();
+    let generated = env._tmp.path().join("generated.mbox");
+    generated_mbox(&generated, 7);
+    let state = AppState::load(env.data.clone());
+    let id = open_indexed(&state, &generated);
+    let info = state
+        .list()
+        .into_iter()
+        .find(|m| m.id == id)
+        .expect("generated mailbox");
+    assert_eq!(info.message_count, 7);
+    let subjects = state
+        .search(&id, "subject:generated", 0, 50, None)
+        .expect("search");
+    assert_eq!(subjects.total, 7);
+    drop(state);
+
+    let guard = hold_lock(&env.data, OwnerKind::App);
+    assert_eq!(read_owner(&env.data).map(|o| o.kind), Some(OwnerKind::App));
+    let before = snapshot(&env.data);
+    let list = env.json(&["--list-mailboxes"]);
+    assert_eq!(list["mailboxes"].as_array().map(Vec::len), Some(3));
+    let output = env.run_with_stdin(&["--search", &id, "", "--json"], b"ignored input");
+    assert_eq!(
+        output.status.code(),
+        Some(0),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let found: Value = serde_json::from_slice(&output.stdout).expect("JSON stdout");
+    assert_eq!(found["total"], 7);
+    let child = env.spawn(&["--list-mailboxes"]);
+    let output = child.wait_with_output().expect("wait");
+    assert_eq!(output.status.code(), Some(0));
+    assert!(String::from_utf8_lossy(&output.stdout).contains("generated"));
+    assert_eq!(snapshot(&env.data), before);
+    drop(guard);
+    assert!(!env.data.join(OWNER_FILE).exists());
+}
+
+/// A `mailboxes.json` that cannot be parsed is refused before anything is written: taken for an
+/// empty list, it would be rewritten with the new mailbox only, and the next exclusive command
+/// would delete the indexes and annotations of every other mailbox as orphans.
+#[test]
+fn an_unreadable_registry_refuses_an_exclusive_command_and_changes_nothing() {
+    let env = env();
+    let registry = env.data.join("mailboxes.json");
+    std::fs::write(&registry, b"garbage{").expect("corrupt registry");
+    let other = env._tmp.path().join("other.mbox");
+    generated_mbox(&other, 3);
+    let before = snapshot(&env.data);
+    for args in [
+        &["--index", other.to_str().expect("path")][..],
+        &["--update"][..],
+    ] {
+        let (code, stderr) = env.fails(args);
+        assert_eq!(code, 3, "{args:?}: {stderr}");
+        assert!(
+            stderr.contains("the list of mailboxes cannot be read"),
+            "{stderr}"
+        );
+        assert_eq!(std::fs::read(&registry).expect("registry"), b"garbage{");
+        assert_eq!(snapshot(&env.data), before, "{args:?}: nothing written");
+        assert!(env.data.join("indexes").join(&env.id).is_dir());
+        assert!(!env.data.join(OWNER_FILE).exists(), "the lock is released");
+    }
+    drop(hold_lock(&env.data, OwnerKind::App));
+}
+
+/// `common::wait_for_progress_event` follows the NDJSON progress of a running command.
+#[test]
+fn the_progress_of_a_command_can_be_followed_event_by_event() {
+    let tmp = tempfile::tempdir().expect("tmp");
+    let data = tmp.path().join("data");
+    let mbox = tmp.path().join("one.mbox");
+    generated_mbox(&mbox, 1);
+    let mut child = spawn(
+        &data,
+        &[
+            "--index",
+            mbox.to_str().expect("path"),
+            "--progress",
+            "json",
+        ],
+    );
+    let mut stderr = std::io::BufReader::new(child.stderr.take().expect("stderr"));
+    let progress = wait_for_progress_event(&mut stderr, "indexing-progress");
+    let id = progress["mailbox_id"]
+        .as_str()
+        .expect("mailbox id")
+        .to_string();
+    loop {
+        let mailbox = wait_for_progress_event(&mut stderr, "mailbox-updated");
+        if mailbox["id"] == id.as_str() && mailbox["status"] == "ready" {
+            assert_eq!(mailbox["message_count"], 1);
+            break;
+        }
+    }
+    let output = child.wait_with_output().expect("wait");
+    assert_eq!(output.status.code(), Some(0));
 }

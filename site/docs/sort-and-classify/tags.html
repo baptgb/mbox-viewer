@@ -38,8 +38,8 @@
   "headline": "Tag messages",
   "description": "Tag messages in Mbox Viewer with a name and one of 16 colors, then find them with tag:\"Name\". The mbox file is never modified.",
   "inLanguage": "en",
-  "datePublished": "2026-12-03",
-  "dateModified": "2026-12-03",
+  "datePublished": "2026-12-06",
+  "dateModified": "2026-12-06",
   "url": "https://baptgb.github.io/mbox-viewer/docs/sort-and-classify/tags.html",
   "mainEntityOfPage": "https://baptgb.github.io/mbox-viewer/docs/sort-and-classify/tags.html",
   "image": "https://baptgb.github.io/mbox-viewer/docs/img/tag-picker.png",
@@ -177,6 +177,14 @@
         "@type": "Answer",
         "text": "Yes, if you allow it. In Settings, the MCP server (AI agents) section has an option named Allow changes to tags and folders. The agent can tag messages only while that option is on."
       }
+    },
+    {
+      "@type": "Question",
+      "name": "Can I tag messages from a script?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Yes. The command --create-tag creates a tag, and --add-tag puts it on the messages that match --query, on a list of --ids or on the messages of a --folder. Add --dry-run first to see how many messages match. These commands work while the app is open, and the app shows the change at its next read."
+      }
     }
   ]
 }
@@ -277,6 +285,18 @@
         <li><a href="../../docs/mcp/permissions.html">Permissions and the security model</a></li>
         <li><a href="../../docs/mcp/tools.html">Tools reference</a></li>
         <li><a href="../../docs/mcp/audit-log.html">Audit log</a></li>
+      </ul>
+    </div>
+    <div class="doc-nav-section">
+      <p class="doc-nav-title" id="nav-command-line">Command line</p>
+      <ul aria-labelledby="nav-command-line">
+        <li><a href="../../docs/command-line/overview.html">Use Mbox Viewer from a terminal</a></li>
+        <li><a href="../../docs/command-line/search-and-read.html">Search and read mail from a terminal</a></li>
+        <li><a href="../../docs/command-line/index-mailboxes.html">Index and update mailboxes from a terminal</a></li>
+        <li><a href="../../docs/command-line/extract-from-an-archive.html">Extract the messages that match a search</a></li>
+        <li><a href="../../docs/command-line/tags-and-folders.html">Tag and file messages from a script</a></li>
+        <li><a href="../../docs/command-line/settings-and-ai-model.html">Change settings and the AI model from a terminal</a></li>
+        <li><a href="../../docs/command-line/reference.html">Command line reference</a></li>
       </ul>
     </div>
     <div class="doc-nav-section">
@@ -528,6 +548,10 @@ your tags matter to you.</p>
         <summary>Can an AI agent add tags?</summary>
         <div class="faq-answer"><p>Yes, if you allow it. In <strong>Settings</strong>, the <strong>MCP server (AI agents)</strong> section has an option named <strong>Allow changes to tags and folders</strong>. The agent can tag messages only while that option is on.</p></div>
       </details>
+      <details>
+        <summary>Can I tag messages from a script?</summary>
+        <div class="faq-answer"><p>Yes. The command <code>--create-tag</code> creates a tag, and <code>--add-tag</code> puts it on the messages that match <code>--query</code>, on a list of <code>--ids</code> or on the messages of a <code>--folder</code>. Add <code>--dry-run</code> first to see how many messages match. These commands work while the app is open, and the app shows the change at its next read.</p></div>
+      </details>
       </div>
     </section>
     <section class="doc-related" aria-labelledby="related">
@@ -537,10 +561,11 @@ your tags matter to you.</p>
         <li><a href="../../docs/sort-and-classify/multiple-selection.html">Select several messages and drag and drop</a><span>Select several messages in Mbox Viewer with Cmd or Ctrl click, Shift click or Cmd+A, then tag them or drag them onto a folder or a tag in the sidebar.</span></li>
         <li><a href="../../docs/sort-and-classify/keyboard-shortcuts.html">Keyboard shortcuts</a><span>This page lists every keyboard shortcut of Mbox Viewer on macOS and Windows for search, the list, selection, tags, menus and dialogs.</span></li>
         <li><a href="../../docs/mcp/claude-desktop.html">Set up Claude Desktop</a><span>Connect Claude Desktop to Mbox Viewer in three steps. Export the .mcpb extension from Settings, install it with a double-click and paste the token.</span></li>
+        <li><a href="../../docs/command-line/tags-and-folders.html">Tag and file messages from a script</a><span>Create tags and folders, tag and file messages by query or by id and refresh dynamic folders from a terminal, while the app stays open.</span></li>
       </ul>
     </section>
     <footer class="doc-meta">
-      <p>Last updated: <time datetime="2026-12-03">3 December 2026</time></p>
+      <p>Last updated: <time datetime="2026-12-06">6 December 2026</time></p>
       <p><a href="https://github.com/baptgb/mbox-viewer/blob/main/site-src/docs/en/sort-and-classify/tags.md">Edit this page on GitHub</a></p>
     </footer>
     </article>
@@ -556,7 +581,7 @@ your tags matter to you.</p>
       <li><a href="https://github.com/baptgb/mbox-viewer/blob/main/LICENSE">MIT license</a></li>
       <li><a href="../../fr/docs/sort-and-classify/tags.html" hreflang="fr" lang="fr">Version française</a></li>
     </ul>
-    <p>Mbox Viewer <span data-version>0.9.1</span> is free and open source.</p>
+    <p>Mbox Viewer <span data-version>0.10.0</span> is free and open source.</p>
   </div>
 </footer>
 <script src="../../docs/docs.js" defer></script>

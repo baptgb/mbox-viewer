@@ -1,6 +1,7 @@
 //! Tauri assembly point: plugins, state, native menu, system events, commands.
 
 pub mod annotations;
+pub mod busy;
 pub mod cli;
 pub mod commands;
 pub mod error;
@@ -19,19 +20,21 @@ pub mod state;
 
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 use tauri::{AppHandle, Manager, RunEvent};
 
 use crate::commands::{PendingOpenFiles, queue_open_files};
+use crate::state::instance::{self, InstanceGuard, LockError, LockOwner};
 use crate::state::{AppState, Emitter};
 
-/// Former identifier of the application (data directory of the previous versions).
-const LEGACY_IDENTIFIER: &str = "com.mboxviewer.app";
-
-/// Exclusive lock of the data directory, kept for the whole life of the process.
+/// Exclusive lock of the data directory and its owner note, kept for the whole life of the
+/// process. Tauri never drops its managed state (the process ends with `std::process::exit`), so
+/// [`RunEvent::Exit`] takes the guard out and drops it: the note is removed, then the lock is
+/// released. A crash releases the lock too (OS file lock) and leaves a stale note, which is
+/// informational only.
 struct InstanceLock {
-    _file: std::fs::File,
+    guard: Mutex<Option<InstanceGuard>>,
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -65,15 +68,24 @@ pub fn run() {
             // Local data (large regenerable indexes: not in the Windows `Roaming` profile).
             let data_dir = app.path().app_local_data_dir()?;
             // Safeguard independent of the single-instance plugin: two processes on the same
-            // data directory would overwrite each other's registry and indexes. Failure → the
-            // application stops without touching the registry or the temporary directory.
-            let lock = state::acquire_instance_lock(&data_dir)?;
-            app.manage(InstanceLock { _file: lock });
-            let mut legacy = vec![app.path().app_data_dir()?];
-            if let Ok(dir) = app.path().data_dir() {
-                legacy.push(dir.join(LEGACY_IDENTIFIER));
-            }
-            state::migrate_data_dir(&legacy, &data_dir);
+            // data directory (the app, an exclusive command line session) would overwrite each
+            // other's registry and indexes. The lock also writes the owner note.
+            let guard = match instance::try_acquire(&data_dir, &LockOwner::app()) {
+                Ok(guard) => guard,
+                // Held by another process: no window, nothing migrated, loaded or cleaned; a
+                // native message says who holds the folder, then the app exits with code 1.
+                Err(LockError::Busy(owner)) => {
+                    busy::show_and_exit(app.handle(), &data_dir, owner.as_ref());
+                    return Ok(());
+                }
+                Err(LockError::Io(e)) => return Err(e.into()),
+            };
+            app.manage(InstanceLock {
+                guard: Mutex::new(Some(guard)),
+            });
+            // `dirs::data_dir()/<identifier>` (tauri `app_data_dir`, no directory override in
+            // `tauri.conf.json`) and `dirs::data_dir()/com.mboxviewer.app`.
+            state::migrate_data_dir(&mcp::paths::legacy_data_dirs(), &data_dir);
             log::info!(
                 "Mbox Viewer {}, data: {}",
                 state::APP_VERSION,
@@ -244,10 +256,48 @@ fn on_run_event(app: &AppHandle, event: RunEvent) {
             log::info!("opening requested by the system: {paths:?}");
             open_in_background(app, paths);
         }
-        RunEvent::Exit => log::info!("application exiting"),
+        RunEvent::Exit => {
+            log::info!("application exiting");
+            let stopped = app
+                .try_state::<AppState>()
+                .is_none_or(|state| stop_work_before_exit(&state, EXIT_JOBS_DEADLINE));
+            if stopped {
+                release_instance_lock(app);
+            } else {
+                // A command line run waiting for the folder must not start while this process
+                // still writes: the lock goes with the process, a moment later.
+                log::warn!(
+                    "jobs still running after {EXIT_JOBS_DEADLINE:?}: the data folder stays \
+                     locked until the process ends"
+                );
+            }
+        }
         _ => {
             let _ = app;
         }
+    }
+}
+
+/// Longest wait for the jobs to stop when the app quits (see [`stop_work_before_exit`]).
+const EXIT_JOBS_DEADLINE: std::time::Duration = std::time::Duration::from_secs(5);
+
+/// Quitting: cancels the work of `state` (indexing, source checks, embedding, model install;
+/// work started meanwhile starts cancelled) and waits for it to stop, at most `deadline`.
+/// `true` when it all stopped: the data folder can then be released while the process ends.
+fn stop_work_before_exit(state: &AppState, deadline: std::time::Duration) -> bool {
+    state.cancel_all();
+    state.wait_idle(Some(std::time::Instant::now() + deadline))
+}
+
+/// Drops the instance guard of the data directory (owner note removed, lock released). Nothing
+/// to do when the app never held it (busy message).
+fn release_instance_lock(app: &AppHandle) {
+    if let Some(lock) = app.try_state::<InstanceLock>() {
+        let guard = match lock.guard.lock() {
+            Ok(mut guard) => guard.take(),
+            Err(poisoned) => poisoned.into_inner().take(),
+        };
+        drop(guard);
     }
 }
 
@@ -818,6 +868,67 @@ pub(crate) mod menu {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn fixture_copy(work: &Path, name: &str) -> PathBuf {
+        let dest = work.join(name);
+        std::fs::copy(
+            PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+                .join("tests/fixtures")
+                .join(name),
+            &dest,
+        )
+        .expect("copy");
+        dest
+    }
+
+    /// Quitting cancels the running work and waits for it before the data folder is released;
+    /// work started meanwhile starts cancelled.
+    #[test]
+    fn quitting_cancels_the_jobs_and_waits_for_them() {
+        let tmp = tempfile::tempdir().expect("tempdir");
+        let work = tmp.path().join("work");
+        std::fs::create_dir_all(&work).expect("mkdir");
+        let state = AppState::new(tmp.path().join("data"));
+        let path = fixture_copy(&work, "gmail-takeout-sample.mbox");
+        state
+            .open_mailbox(&path, Arc::new(state::NoopEmitter))
+            .expect("open");
+        assert!(stop_work_before_exit(
+            &state,
+            std::time::Duration::from_secs(180)
+        ));
+        assert!(state.wait_idle(Some(std::time::Instant::now())));
+
+        let late = fixture_copy(&work, "gmail-labels.mbox");
+        let opened = state
+            .open_mailbox(&late, Arc::new(state::NoopEmitter))
+            .expect("open");
+        assert!(stop_work_before_exit(
+            &state,
+            std::time::Duration::from_secs(180)
+        ));
+        let after = state
+            .list()
+            .into_iter()
+            .find(|m| m.id == opened.id)
+            .expect("registered");
+        assert_eq!(
+            after.status_reason,
+            Some(state::StatusReason::Cancelled),
+            "{after:?}"
+        );
+    }
+
+    /// A job that does not stop does not hold the quit: the deadline wins.
+    #[test]
+    fn quitting_gives_up_waiting_at_the_deadline() {
+        let tmp = tempfile::tempdir().expect("tempdir");
+        let state = AppState::new(tmp.path().join("data"));
+        let stuck = state.begin_activity();
+        assert!(!stop_work_before_exit(&state, std::time::Duration::ZERO));
+        drop(stuck);
+        assert!(stop_work_before_exit(&state, std::time::Duration::ZERO));
+    }
 
     #[test]
     fn mbox_args_keeps_archives_and_gzip_files() {

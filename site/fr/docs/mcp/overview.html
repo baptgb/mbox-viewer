@@ -38,8 +38,8 @@
   "headline": "À quoi sert le serveur MCP",
   "description": "Le serveur MCP local de Mbox Viewer permet à Claude Desktop, Claude Code, Cursor ou un autre agent IA de chercher dans les boîtes mail que vous choisissez.",
   "inLanguage": "fr",
-  "datePublished": "2026-12-02",
-  "dateModified": "2026-12-02",
+  "datePublished": "2026-12-06",
+  "dateModified": "2026-12-06",
   "url": "https://baptgb.github.io/mbox-viewer/fr/docs/mcp/overview.html",
   "mainEntityOfPage": "https://baptgb.github.io/mbox-viewer/fr/docs/mcp/overview.html",
   "image": "https://baptgb.github.io/mbox-viewer/docs/img/settings-mcp-fr.png",
@@ -169,6 +169,14 @@
         "@type": "Answer",
         "text": "Oui. Chaque requête est consignée dans le fichier mcp-audit.jsonl du dossier de journaux de l'application, et ce journal ne contient jamais le contenu des messages. Le bouton Afficher le journal d'audit des Paramètres montre le fichier dans le Finder ou l'Explorateur."
       }
+    },
+    {
+      "@type": "Question",
+      "name": "Puis-je configurer le serveur MCP depuis un terminal ?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Oui. Fermez l'application, puis lancez mbox-viewer --set-settings --mcp on et mbox-viewer --share \"All mail\". La commande mbox-viewer --mcp-config affiche la configuration de chaque client avec le jeton, alors gardez sa sortie pour vous."
+      }
     }
   ]
 }
@@ -269,6 +277,18 @@
         <li><a href="../../../fr/docs/mcp/permissions.html">Autorisations et modèle de sécurité</a></li>
         <li><a href="../../../fr/docs/mcp/tools.html">Référence des outils</a></li>
         <li><a href="../../../fr/docs/mcp/audit-log.html">Journal d'audit</a></li>
+      </ul>
+    </div>
+    <div class="doc-nav-section">
+      <p class="doc-nav-title" id="nav-command-line">Ligne de commande</p>
+      <ul aria-labelledby="nav-command-line">
+        <li><a href="../../../fr/docs/command-line/overview.html">Utiliser Mbox Viewer depuis un terminal</a></li>
+        <li><a href="../../../fr/docs/command-line/search-and-read.html">Chercher et lire vos messages en ligne de commande</a></li>
+        <li><a href="../../../fr/docs/command-line/index-mailboxes.html">Indexer des boîtes mail en ligne de commande</a></li>
+        <li><a href="../../../fr/docs/command-line/extract-from-an-archive.html">Extraire les messages qui correspondent à une recherche</a></li>
+        <li><a href="../../../fr/docs/command-line/tags-and-folders.html">Étiqueter et classer des messages par script</a></li>
+        <li><a href="../../../fr/docs/command-line/settings-and-ai-model.html">Gérer les réglages et le modèle IA depuis un terminal</a></li>
+        <li><a href="../../../fr/docs/command-line/reference.html">Référence de la ligne de commande</a></li>
       </ul>
     </div>
     <div class="doc-nav-section">
@@ -471,6 +491,10 @@ jour.</p>
         <summary>Puis-je voir ce que l'agent a fait ?</summary>
         <div class="faq-answer"><p>Oui. Chaque requête est consignée dans le fichier <code>mcp-audit.jsonl</code> du dossier de journaux de l&#39;application, et ce journal ne contient jamais le contenu des messages. Le bouton <strong>Afficher le journal d&#39;audit</strong> des Paramètres montre le fichier dans le Finder ou l&#39;Explorateur.</p></div>
       </details>
+      <details>
+        <summary>Puis-je configurer le serveur MCP depuis un terminal ?</summary>
+        <div class="faq-answer"><p>Oui. Fermez l&#39;application, puis lancez <code>mbox-viewer --set-settings --mcp on</code> et <code>mbox-viewer --share &quot;All mail&quot;</code>. La commande <code>mbox-viewer --mcp-config</code> affiche la configuration de chaque client avec le jeton, alors gardez sa sortie pour vous.</p></div>
+      </details>
       </div>
     </section>
     <section class="doc-related" aria-labelledby="related">
@@ -479,10 +503,11 @@ jour.</p>
         <li><a href="../../../fr/docs/mcp/claude-desktop.html">Configurer Claude Desktop avec Mbox Viewer</a><span>Branchez Claude Desktop sur Mbox Viewer en trois étapes. Exportez l'extension .mcpb, installez-la d'un double-clic et collez le jeton d'accès.</span></li>
         <li><a href="../../../fr/docs/mcp/permissions.html">Autorisations et modèle de sécurité</a><span>Le serveur MCP ne partage que les boîtes mail cochées, reste en lecture seule sauf autorisation et n'écrit de fichiers que dans un dossier choisi.</span></li>
         <li><a href="../../../fr/docs/mcp/tools.html">Référence des outils</a><span>Le serveur MCP de Mbox Viewer propose 18 outils, 3 prompts et des ressources. Cette page donne leurs paramètres, leurs limites et leurs codes d'erreur.</span></li>
+        <li><a href="../../../fr/docs/command-line/settings-and-ai-model.html">Gérer les réglages et le modèle IA depuis un terminal</a><span>Lisez et modifiez les réglages de Mbox Viewer, partagez des boîtes mail avec les agents IA, affichez la configuration MCP et installez le modèle IA.</span></li>
       </ul>
     </section>
     <footer class="doc-meta">
-      <p>Dernière mise à jour : <time datetime="2026-12-02">2 décembre 2026</time></p>
+      <p>Dernière mise à jour : <time datetime="2026-12-06">6 décembre 2026</time></p>
       <p><a href="https://github.com/baptgb/mbox-viewer/blob/main/site-src/docs/fr/mcp/overview.md">Modifier cette page sur GitHub</a></p>
     </footer>
     </article>
@@ -498,7 +523,7 @@ jour.</p>
       <li><a href="https://github.com/baptgb/mbox-viewer/blob/main/LICENSE">Licence MIT</a></li>
       <li><a href="../../../docs/mcp/overview.html" hreflang="en" lang="en">English version</a></li>
     </ul>
-    <p>Mbox Viewer <span data-version>0.9.1</span> est gratuit et open source.</p>
+    <p>Mbox Viewer <span data-version>0.10.0</span> est gratuit et open source.</p>
   </div>
 </footer>
 <script src="../../../docs/docs.js" defer></script>

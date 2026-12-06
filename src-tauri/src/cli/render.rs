@@ -24,7 +24,7 @@ impl Rendered {
 }
 
 /// Widest cell of the bounded columns (names, senders): longer values end with `…`.
-const MAX_CELL_CHARS: usize = 40;
+pub const MAX_CELL_CHARS: usize = 40;
 
 fn str_of<'v>(value: &'v Value, key: &str) -> &'v str {
     value.get(key).and_then(Value::as_str).unwrap_or_default()
@@ -80,21 +80,99 @@ fn fit(text: &str, max: usize) -> String {
     out
 }
 
-fn human_size(bytes: u64) -> String {
+/// Size for the text output, in binary units with one decimal (`512 B`, `12.5 KB`, `3.1 MB`,
+/// `4.7 GB`): the scheme of every table and sentence of the command line.
+pub(crate) fn size(bytes: u64) -> String {
     const KB: f64 = 1024.0;
     let b = bytes as f64;
     if b < KB {
         format!("{bytes} B")
     } else if b < KB * KB {
         format!("{:.1} KB", b / KB)
-    } else {
+    } else if b < KB * KB * KB {
         format!("{:.1} MB", b / (KB * KB))
+    } else {
+        format!("{:.1} GB", b / (KB * KB * KB))
     }
+}
+
+/// A count with its thousands grouped by commas (`1204` as `1,204`), the grouping of the
+/// command line texts. `--json` and `--count` keep plain numbers.
+pub(crate) fn thousands(n: u64) -> String {
+    let digits = n.to_string();
+    let mut out = String::with_capacity(digits.len() + digits.len() / 3);
+    for (i, c) in digits.chars().enumerate() {
+        if i > 0 && (digits.len() - i).is_multiple_of(3) {
+            out.push(',');
+        }
+        out.push(c);
+    }
+    out
+}
+
+/// The name of a serialised enum value (`not_installed`), empty for a value that does not
+/// serialise as a string.
+pub(crate) fn enum_name<T: serde::Serialize>(value: &T) -> String {
+    serde_json::to_value(value)
+        .ok()
+        .and_then(|v| v.as_str().map(str::to_string))
+        .unwrap_or_default()
+}
+
+/// A bounded table cell: one line (control characters become spaces), at most
+/// [`MAX_CELL_CHARS`] characters, a longer text ending with `…`.
+pub fn cell(text: &str) -> String {
+    let line: String = text
+        .chars()
+        .map(|c| if c.is_control() { ' ' } else { c })
+        .collect();
+    fit(&line, MAX_CELL_CHARS)
+}
+
+/// Is `cell` a number as the tables print them (`482113`, `482,113`, `12.5`)?
+fn is_number(cell: &str) -> bool {
+    cell.starts_with(|c: char| c.is_ascii_digit())
+        && cell
+            .chars()
+            .all(|c| c.is_ascii_digit() || c == ',' || c == '.')
+}
+
+/// Table of the house rules: a header line, then one line per row, columns separated by two
+/// spaces, no trailing spaces. A column whose cells are all numbers (empty cells aside) is
+/// right-aligned. Cells are written as given: bound mail-derived text with [`cell`].
+pub fn table(header: &[&str], rows: &[Vec<String>]) -> String {
+    let right: Vec<bool> = (0..header.len())
+        .map(|i| {
+            let mut cells = rows
+                .iter()
+                .filter_map(|row| row.get(i))
+                .filter(|c| !c.is_empty())
+                .peekable();
+            cells.peek().is_some() && cells.all(|c| is_number(c))
+        })
+        .collect();
+    aligned(header, rows, &right)
+}
+
+/// `key  value` lines, the values aligned after the widest key.
+pub fn key_values(rows: &[(&str, String)]) -> String {
+    let width = rows
+        .iter()
+        .map(|(key, _)| key.chars().count())
+        .max()
+        .unwrap_or(0);
+    let mut out = String::new();
+    for (key, value) in rows {
+        let line = format!("{key:<width$}  {value}");
+        out.push_str(line.trim_end());
+        out.push('\n');
+    }
+    out
 }
 
 /// Aligned table: header line then one line per row; `right[i]` right-aligns column `i`. The
 /// last column is not padded (no trailing spaces).
-fn table(headers: &[&str], rows: &[Vec<String>], right: &[bool]) -> String {
+fn aligned(headers: &[&str], rows: &[Vec<String>], right: &[bool]) -> String {
     let columns = headers.len();
     let mut widths: Vec<usize> = headers.iter().map(|h| h.chars().count()).collect();
     for row in rows {
@@ -147,14 +225,14 @@ pub fn mailboxes(value: &Value) -> Rendered {
                 fit(str_of(m, "name"), MAX_CELL_CHARS),
                 str_of(m, "kind").to_string(),
                 str_of(m, "status").to_string(),
-                u64_of(m, "message_count").to_string(),
+                thousands(u64_of(m, "message_count")),
                 day(str_of(m, "date_min")),
                 day(str_of(m, "date_max")),
                 str_of(m, "path").to_string(),
             ]
         })
         .collect();
-    Rendered::out(table(
+    Rendered::out(aligned(
         &[
             "ID", "NAME", "KIND", "STATUS", "MESSAGES", "FIRST", "LAST", "PATH",
         ],
@@ -179,7 +257,7 @@ pub fn search(value: &Value) -> Rendered {
         }
     } else {
         let rows = message_rows(list);
-        stdout.push_str(&table(
+        stdout.push_str(&aligned(
             &["ID", "DATE", "FROM", "SUBJECT"],
             &rows,
             &[true, false, false, false],
@@ -294,10 +372,10 @@ pub fn stats(value: &Value) -> Rendered {
                 ("weekday", Ok(day @ 1..=7)) => format!("{key} {}", WEEKDAYS[day - 1]),
                 _ => key.to_string(),
             };
-            vec![key, u64_of(b, "count").to_string()]
+            vec![key, thousands(u64_of(b, "count"))]
         })
         .collect();
-    let mut out = table(
+    let mut out = aligned(
         &[&group.to_ascii_uppercase(), "COUNT"],
         &rows,
         &[false, true],
@@ -305,7 +383,7 @@ pub fn stats(value: &Value) -> Rendered {
     let messages = if total == 1 {
         "1 message matches".to_string()
     } else {
-        format!("{total} messages match")
+        format!("{} messages match", thousands(total))
     };
     out.push_str(&format!("{messages} the query."));
     let distinct = u64_of(value, "distinct");
@@ -342,7 +420,7 @@ pub fn similar(value: &Value) -> Rendered {
     if list.is_empty() {
         return Rendered::out("No similar message was found.\n".to_string());
     }
-    Rendered::out(table(
+    Rendered::out(aligned(
         &["ID", "DATE", "FROM", "SUBJECT"],
         &message_rows(list),
         &[true, false, false, false],
@@ -360,7 +438,7 @@ pub fn attachment_text(value: &Value) -> Rendered {
     );
     header(&mut out, "File", str_of(value, "filename"));
     header(&mut out, "Type", str_of(value, "mime"));
-    header(&mut out, "Size", &human_size(u64_of(value, "size")));
+    header(&mut out, "Size", &size(u64_of(value, "size")));
     header(&mut out, "Format", str_of(value, "format"));
     header(&mut out, "Flags", &strings(value, "flags").join(", "));
     out.push('\n');
@@ -414,7 +492,7 @@ pub fn search_all(value: &Value) -> Rendered {
                     .collect()
             })
             .collect();
-        stdout.push_str(&table(
+        stdout.push_str(&aligned(
             &["MAILBOX", "ID", "DATE", "FROM", "SUBJECT"],
             &rows,
             &[false, true, false, false, false],
@@ -433,13 +511,13 @@ pub fn export(value: &Value) -> Rendered {
     let what = if messages == 1 {
         "1 message".to_string()
     } else {
-        format!("{messages} messages")
+        format!("{} messages", thousands(messages))
     };
     Rendered {
         stdout: format!(
             "Exported {what} to {} ({}).\n",
             str_of(value, "path"),
-            human_size(u64_of(value, "size"))
+            size(u64_of(value, "size"))
         ),
         stderr: notes(value),
     }
@@ -482,7 +560,7 @@ pub fn message(value: &Value) -> Rendered {
                 "  {}. {name} ({}, {})\n",
                 u64_of(a, "index"),
                 str_of(a, "mime"),
-                human_size(u64_of(a, "size"))
+                size(u64_of(a, "size"))
             ));
         }
         let more = u64_of(value, "attachments_more");
@@ -561,14 +639,9 @@ pub fn labels(value: &Value) -> Rendered {
     }
     let rows: Vec<Vec<String>> = list
         .iter()
-        .map(|l| {
-            vec![
-                str_of(l, "name").to_string(),
-                u64_of(l, "count").to_string(),
-            ]
-        })
+        .map(|l| vec![str_of(l, "name").to_string(), thousands(u64_of(l, "count"))])
         .collect();
-    let mut out = table(&["LABEL", "COUNT"], &rows, &[false, true]);
+    let mut out = aligned(&["LABEL", "COUNT"], &rows, &[false, true]);
     let more = u64_of(value, "labels_more");
     if more > 0 {
         out.push_str(&format!("{more} more labels are not shown.\n"));
@@ -590,7 +663,7 @@ pub fn tags_and_folders(value: &Value) -> Rendered {
         rows.push(vec![
             "tag".to_string(),
             fit(str_of(t, "name"), MAX_CELL_CHARS),
-            u64_of(t, "count").to_string(),
+            thousands(u64_of(t, "count")),
             format!("color {color}"),
         ]);
     }
@@ -604,7 +677,7 @@ pub fn tags_and_folders(value: &Value) -> Rendered {
         rows.push(vec![
             kind.to_string(),
             fit(str_of(f, "name"), MAX_CELL_CHARS),
-            u64_of(f, "count").to_string(),
+            thousands(u64_of(f, "count")),
             if query.is_empty() {
                 String::new()
             } else {
@@ -615,7 +688,7 @@ pub fn tags_and_folders(value: &Value) -> Rendered {
     if rows.is_empty() {
         return Rendered::out("This mailbox has no tag and no folder.\n".to_string());
     }
-    Rendered::out(table(
+    Rendered::out(aligned(
         &["KIND", "NAME", "COUNT", "DETAIL"],
         &rows,
         &[false, false, true, false],
@@ -628,8 +701,42 @@ mod tests {
     use serde_json::json;
 
     #[test]
-    fn tables_align_columns_without_trailing_spaces() {
+    fn generic_tables_key_values_and_cells() {
         let out = table(
+            &["ACTION", "NAME", "MESSAGES", "PATH"],
+            &[
+                vec![
+                    "indexed".into(),
+                    "All mail".into(),
+                    "482,113".into(),
+                    "/a".into(),
+                ],
+                vec!["failed".into(), "Work".into(), String::new(), "/b/c".into()],
+            ],
+        );
+        assert_eq!(
+            out,
+            "ACTION   NAME      MESSAGES  PATH\nindexed  All mail   482,113  /a\nfailed   Work                /b/c\n"
+        );
+        assert_eq!(table(&["A", "B"], &[]), "A  B\n");
+        assert_eq!(
+            key_values(&[
+                ("language", "fr".into()),
+                ("mcp.token", "set".into()),
+                ("empty", String::new())
+            ]),
+            "language   fr\nmcp.token  set\nempty\n"
+        );
+        assert_eq!(cell("a\tb\nc"), "a b c");
+        let long = cell(&"x".repeat(100));
+        assert_eq!(long.chars().count(), MAX_CELL_CHARS);
+        assert!(long.ends_with('…'));
+        assert_eq!(cell("short"), "short");
+    }
+
+    #[test]
+    fn tables_align_columns_without_trailing_spaces() {
+        let out = aligned(
             &["ID", "NAME", "N"],
             &[
                 vec!["1".into(), "é long name".into(), "3".into()],
@@ -698,6 +805,63 @@ mod tests {
         assert_eq!(empty.stdout, "No message matches the query.\n");
         let beyond = search(&json!({ "total": 3, "offset": 10, "items": [] }));
         assert!(beyond.stdout.contains("matches 3 messages"));
+    }
+
+    #[test]
+    fn counts_are_grouped_by_thousands() {
+        assert_eq!(thousands(0), "0");
+        assert_eq!(thousands(999), "999");
+        assert_eq!(thousands(1000), "1,000");
+        assert_eq!(thousands(1204), "1,204");
+        assert_eq!(thousands(482_113), "482,113");
+        assert_eq!(thousands(1_234_567), "1,234,567");
+        assert_eq!(thousands(u64::MAX), "18,446,744,073,709,551,615");
+    }
+
+    #[test]
+    fn sizes_use_binary_units_up_to_gigabytes() {
+        assert_eq!(size(0), "0 B");
+        assert_eq!(size(512), "512 B");
+        assert_eq!(size(1023), "1023 B");
+        assert_eq!(size(2048), "2.0 KB");
+        assert_eq!(size(3 * 1024 * 1024), "3.0 MB");
+        assert_eq!(size(5_000_000_000), "4.7 GB");
+        assert_eq!(size(2 * 1024 * 1024 * 1024), "2.0 GB");
+    }
+
+    #[test]
+    fn enum_names_are_the_serialised_names() {
+        assert_eq!(
+            enum_name(&crate::model::ModelState::NotInstalled),
+            "not_installed"
+        );
+        assert_eq!(enum_name(&crate::settings::Language::Fr), "fr");
+        // Not a string: empty.
+        assert_eq!(enum_name(&3), "");
+    }
+
+    #[test]
+    fn older_tables_group_their_counts() {
+        let value = json!({ "mailboxes": [{
+            "id": "0123456789abcdef", "name": "archive", "path": "/a.mbox", "kind": "mbox",
+            "status": "ready", "message_count": 482_113
+        }]});
+        assert!(mailboxes(&value).stdout.contains("  482,113  "));
+        let out = labels(&json!({ "labels": [{ "name": "Inbox", "count": 12_345 }] })).stdout;
+        assert_eq!(out, "LABEL   COUNT\nInbox  12,345\n");
+        let out = stats(&json!({
+            "group_by": "year", "total": 12_000, "distinct": 1,
+            "buckets": [{ "key": "2024", "count": 12_000 }]
+        }))
+        .stdout;
+        assert_eq!(
+            out,
+            "YEAR   COUNT\n2024  12,000\n12,000 messages match the query.\n"
+        );
+        let out =
+            export(&json!({ "messages": 1204, "path": "/x/a.mbox", "size": 5_000_000_000u64 }))
+                .stdout;
+        assert_eq!(out, "Exported 1,204 messages to /x/a.mbox (4.7 GB).\n");
     }
 
     #[test]

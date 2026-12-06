@@ -3,13 +3,14 @@ title: Dossiers dynamiques
 description: Un dossier dynamique de Mbox Viewer est une recherche enregistrée. Il suit sa requête et se met à jour après une réindexation ou un changement de ses tags.
 section: sort-and-classify
 order: 3
-updated: 2026-12-03
+updated: 2026-12-06
 published: 2026-12-03
 related:
   - sort-and-classify/virtual-folders
   - search/save-a-search-as-a-folder
   - sort-and-classify/export-messages
   - search/operators
+  - command-line/tags-and-folders
 screenshots:
   - file: edit-query-dialog.png
     alt: >-
@@ -84,8 +85,15 @@ faq:
     a: >-
       Oui. L'outil MCP `list_tags_and_folders`, la ressource `mbox://<id de la boîte>/folders` et la
       commande `--tags-and-folders` donnent le type et la requête de chaque dossier. Ils lisent les
-      messages enregistrés lors de la dernière actualisation et n'actualisent jamais un dossier
-      eux-mêmes.
+      messages enregistrés lors de la dernière actualisation. Le serveur MCP n'actualise jamais un
+      dossier, et la ligne de commande n'en actualise un que si vous lancez `--refresh-folders` ou
+      si vous modifiez ce dossier avec elle.
+  - q: Puis-je créer un dossier dynamique en ligne de commande ?
+    a: >-
+      Oui. Lancez `mbox-viewer --create-dynamic-folder "All mail" Factures --query
+      'subject:facture'`. La commande `--set-folder-query` change la requête, et `--refresh-folders`
+      actualise les dossiers périmés. Ces commandes fonctionnent pendant que
+      l'application est ouverte.
 ---
 
 Un dossier dynamique est un dossier virtuel dont le contenu vient d'une recherche enregistrée.

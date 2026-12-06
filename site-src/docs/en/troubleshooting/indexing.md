@@ -3,13 +3,14 @@ title: Indexing problems
 description: Fix a mailbox stuck in Queued, marked File changed, File not found or Index needs rebuilding, or indexed with fewer messages than expected.
 section: troubleshooting
 order: 2
-updated: 2026-12-02
+updated: 2026-12-06
 related:
   - getting-started/open-your-first-mbox
   - getting-started/open-eml-files-and-folders
   - troubleshooting/search-finds-nothing
   - about/limits
   - sort-and-classify/tags
+  - command-line/index-mailboxes
 screenshots:
   - file: sidebar.png
     alt: The sidebar of Mbox Viewer lists the mailboxes, the labels, the tags and the virtual folders.
@@ -66,6 +67,13 @@ faq:
     a: >-
       The folder holds no `.eml` or `.emlx` file, or it holds more than 500,000 of them. Mbox Viewer
       reads only these two extensions inside a folder, and it skips hidden files.
+  - q: Why does mbox-viewer --index exit with code 5 or 6?
+    a: >-
+      Code 5 means that the app or another command was using the data folder, so the command changed
+      nothing. Quit the app and run the command again, or add `--wait 6h` to wait for it. Code 6
+      means that indexing, or the AI search preparation that follows it, failed for at least one
+      mailbox, and the result and the error lines name it. After you fix the cause, `mbox-viewer --update` indexes again only the mailboxes whose
+      source changed or whose last indexing failed.
 ---
 
 Mbox Viewer reads an `.mbox` file once and builds a search index in its data folder. While it
