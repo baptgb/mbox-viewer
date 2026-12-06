@@ -286,14 +286,23 @@ fn indexing_line(name: &str, progress: &IndexingProgress) -> Line {
                 percent = Some(done);
             }
             if progress.messages > 0 {
-                text.push_str(&format!(", {} messages", count(progress.messages)));
+                text.push_str(&format!(
+                    ", {}",
+                    counted(progress.messages, "message", "messages")
+                ));
             }
             (phase, text, percent)
         }
         IndexingPhase::Done => {
-            let mut text = format!("Indexed \"{name}\": {} messages", count(progress.messages));
+            let mut text = format!(
+                "Indexed \"{name}\": {}",
+                counted(progress.messages, "message", "messages")
+            );
             if progress.errors > 0 {
-                text.push_str(&format!(", {} errors", count(progress.errors)));
+                text.push_str(&format!(
+                    ", {}",
+                    counted(progress.errors, "error", "errors")
+                ));
             }
             ("done", text, None)
         }
@@ -370,17 +379,17 @@ fn embedding_line(name: &str, progress: &EmbeddingProgress) -> Line {
         EmbeddingPhase::Embedding => (
             "embedding",
             format!(
-                "Preparing \"{name}\" for AI search: {} of {} messages",
+                "Preparing \"{name}\" for AI search: {} of {}",
                 count(progress.done),
-                count(progress.total)
+                counted(progress.total, "message", "messages")
             ),
             (progress.total > 0).then(|| percent_of(progress.done, progress.total)),
         ),
         EmbeddingPhase::Done => (
             "done",
             format!(
-                "Prepared \"{name}\" for AI search: {} messages",
-                count(progress.done)
+                "Prepared \"{name}\" for AI search: {}",
+                counted(progress.done, "message", "messages")
             ),
             None,
         ),
@@ -436,6 +445,11 @@ fn count(n: u64) -> String {
         out.push(c);
     }
     out
+}
+
+/// `n` followed by `one` or `many`, `n` with thousands separators: `1 message`, `480,000 messages`.
+fn counted(n: u64, one: &str, many: &str) -> String {
+    format!("{} {}", count(n), if n == 1 { one } else { many })
 }
 
 fn lowercase_first(text: &str) -> String {
@@ -746,6 +760,40 @@ mod tests {
             "mbox-viewer: waiting\n",
             "notes are written in every mode"
         );
+    }
+
+    #[test]
+    fn counts_of_one_are_singular() {
+        let (reporter, out, _clock) = reporter(Progress::Text, false);
+        reporter.emit_mailbox(&mailbox("a1", "note"));
+        let mut scanning = indexing("a1", IndexingPhase::Scanning, 10, 20);
+        scanning.messages = 1;
+        reporter.emit_progress(&scanning);
+        let mut done = indexing("a1", IndexingPhase::Done, 20, 20);
+        done.messages = 1;
+        done.errors = 1;
+        reporter.emit_progress(&done);
+        reporter.emit_embedding(&embedding("a1", EmbeddingPhase::Embedding, 0, 1));
+        reporter.emit_embedding(&embedding("a1", EmbeddingPhase::Done, 1, 1));
+        assert_eq!(
+            out.take(),
+            "mbox-viewer: indexing \"note\" (scanning): 10 bytes of 20 bytes, 50%, 1 message\n\
+             mbox-viewer: indexed \"note\": 1 message, 1 error\n\
+             mbox-viewer: preparing \"note\" for AI search: 0 of 1 message\n\
+             mbox-viewer: prepared \"note\" for AI search: 1 message\n"
+        );
+        let mut many = indexing("a1", IndexingPhase::Done, 20, 20);
+        many.messages = 2;
+        many.errors = 3;
+        reporter.emit_progress(&indexing("a1", IndexingPhase::Queued, 0, 0));
+        reporter.emit_progress(&many);
+        assert!(
+            out.take()
+                .ends_with("mbox-viewer: indexed \"note\": 2 messages, 3 errors\n")
+        );
+        assert_eq!(counted(0, "message", "messages"), "0 messages");
+        assert_eq!(counted(1, "error", "errors"), "1 error");
+        assert_eq!(counted(1_000, "message", "messages"), "1,000 messages");
     }
 
     #[test]

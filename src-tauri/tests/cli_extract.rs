@@ -331,8 +331,10 @@ fn dead_work_folders_are_swept_and_live_ones_kept() {
     let dirs = dirs(&env);
     let dead = dirs.work.join(format!("{WORK_PREFIX}dead"));
     let live = dirs.work.join(format!("{WORK_PREFIX}live"));
-    // A folder whose owner died: its lock file exists, nobody holds it.
+    // A folder whose owner died: its lock file and owner note exist (a killed process leaves
+    // its note), nobody holds the lock.
     drop(instance::try_acquire(&dead, &LockOwner::command_line("--extract")).expect("dead"));
+    std::fs::write(dead.join(instance::OWNER_FILE), b"{}").expect("note of a killed owner");
     std::fs::write(dead.join("leftover"), b"x").expect("leftover");
     let _live = instance::try_acquire(&live, &LockOwner::command_line("--extract")).expect("live");
     let source = dirs.src.join("fresh.mbox");
