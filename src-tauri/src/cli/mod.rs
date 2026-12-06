@@ -1,33 +1,52 @@
-//! Command line (`mbox-viewer --list-mailboxes`, `--search`, `--message`, `--thread`, `--labels`,
-//! `--tags-and-folders`, and since v0.6 `--stats`, `--similar`, `--attachment-text`,
-//! `--search-all`, `--export`, plus `--help` and `--version`).
+//! Command line of Mbox Viewer (spec `docs/superpowers/specs/2026-12-06-cli-complete-design.md`;
+//! contract `docs/contracts.md`, "Command line (v0.5.1)", "Surfaces (v0.6)" and "Command line,
+//! complete (v0.10)"). `main` dispatches here before anything of Tauri, like `--mcp`. The command
+//! table of [`spec`] drives the parser ([`args`]) and the help.
 //!
-//! Contract: `docs/contracts.md`, "Command line (v0.5.1)" and "Surfaces (v0.6)". `main`
-//! dispatches here before anything of Tauri, like `--mcp`, so it works while the app runs. The
-//! data come from the same data directory as the app, through the read-only catalog of the MCP
-//! server ([`crate::mcp::catalog`]), and the results are the JSON of the MCP tools
-//! ([`crate::mcp::tools`], [`crate::mcp::insight`], [`crate::mcp::export_tool`]). There is no
-//! token (the local user runs it) and no side effect on the app data: no indexing, no write to
-//! the registry, the settings, the annotations or the logs, no instance lock and no audit line.
-//! `--export` is the only command that writes: one file into the folder given by `--out`
-//! (outside the data directory), never replacing a file without `--overwrite`.
+//! Every command belongs to one class ([`spec::Class`]), which decides what it may touch and what
+//! happens while the app runs:
+//! - info (`--help`, `--version`, `--paths`) and read commands (`--search`, `--export`, ...) read
+//!   the data folder through the read-only catalog of the MCP server ([`crate::mcp::catalog`]),
+//!   never take, probe or create the instance lock and never write app data; the results are the
+//!   JSON of the MCP tools ([`crate::mcp::tools`], [`crate::mcp::insight`],
+//!   [`crate::mcp::export_tool`]). `--export` writes one file into `--out` (outside the data
+//!   directory), never replacing a file without `--overwrite`.
+//! - annotation commands (`--add-tag`, ...) write only `annotations/<id>.json`, through the
+//!   transaction protocol of the annotations store, without the instance lock.
+//! - exclusive commands (`--index`, `--set-settings`, ...) take the instance lock for the whole
+//!   process and refuse with [`EXIT_BUSY`] while the app or another such command holds it.
+//! - the private command `--extract` works in its own locked work folder.
 //!
-//! Exit codes: [`EXIT_OK`], [`EXIT_NOT_FOUND`] (mailbox or message not found, mailbox not
-//! ready or unreadable), [`EXIT_USAGE`], [`EXIT_DATA_DIR`], [`EXIT_OUTPUT`].
+//! There is no token (the local user runs it) and no audit line. A command returns a [`Reply`]:
+//! notes for stderr, then JSON (`--json`), text or bytes for stdout, and its exit code.
+//!
+//! Exit codes: [`EXIT_OK`], [`EXIT_NOT_FOUND`] (not found, not ready, unreadable, refused),
+//! [`EXIT_USAGE`], [`EXIT_DATA_DIR`], [`EXIT_OUTPUT`], [`EXIT_BUSY`], [`EXIT_JOB_FAILED`].
 
+mod admin;
+mod annotate;
 pub mod args;
+mod extract;
+mod mailboxes;
+mod read;
 pub mod render;
+pub mod spec;
 
-use std::io::Write;
+use std::io::{Read, Write};
+use std::path::{Path, PathBuf};
 
 use serde_json::{Value, json};
 use unicode_normalization::UnicodeNormalization;
 
-pub use args::{Command, Invocation, ProcessArgs, UsageError, parse_args, process_args};
+pub use args::{
+    AdminCmd, AnnotateCmd, BulkSelection, Command, ExtractCmd, Invocation, MailboxesCmd, OutTarget,
+    ProcessArgs, Progress, ReadCmd, SettingsChange, UsageError, parse_args, process_args,
+};
 
 use crate::error::AppError;
+use crate::export::ExportFormat;
 use crate::mcp::catalog::{ReadyMailbox, Registry, RegistryError, name_of, status_of};
-use crate::mcp::export_tool::{self, ExportProblem};
+use crate::mcp::export_tool::{self, ExportProblem, Selection};
 use crate::mcp::insight;
 use crate::mcp::paths::Dirs;
 use crate::mcp::policy::{Code, ToolError};
@@ -45,12 +64,72 @@ pub const EXIT_USAGE: i32 = 2;
 pub const EXIT_DATA_DIR: i32 = 3;
 /// The output cannot be written (disk full, for example), apart from a reader that went away.
 pub const EXIT_OUTPUT: i32 = 4;
+/// The app or another command holds the data folder (exclusive commands). Nothing was changed.
+pub const EXIT_BUSY: i32 = 5;
+/// A job ran and failed for at least one target; the JSON result is still printed on stdout.
+pub const EXIT_JOB_FAILED: i32 = 6;
+/// Most bytes `--ids -` reads from standard input.
+pub(crate) const MAX_STDIN_BYTES: u64 = 16 * 1024 * 1024;
+
+/// Standard output of a [`Reply`] in text mode.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Stdout {
+    Text(String),
+    /// Exact bytes (`--raw`, `--save-attachment --out -`).
+    Bytes(Vec<u8>),
+}
+
+/// Result of a command: `notes` go to stderr (`mbox-viewer: <line>`) in both modes, then `json`
+/// (with `--json`, pretty, with a trailing newline) or `text` to stdout, and `exit` is the exit
+/// code ([`EXIT_OK`], or [`EXIT_JOB_FAILED`] with the result still printed).
+#[derive(Debug, Clone, PartialEq)]
+pub struct Reply {
+    pub json: Value,
+    pub text: Stdout,
+    pub notes: Vec<String>,
+    pub exit: i32,
+}
+
+impl Reply {
+    /// Exit 0, no notes.
+    pub fn text(json: Value, text: String) -> Reply {
+        Reply {
+            json,
+            text: Stdout::Text(text),
+            notes: Vec::new(),
+            exit: EXIT_OK,
+        }
+    }
+
+    /// Exit 0, no notes; `bytes` are written as they are in text mode.
+    pub fn bytes(json: Value, bytes: Vec<u8>) -> Reply {
+        Reply {
+            json,
+            text: Stdout::Bytes(bytes),
+            notes: Vec::new(),
+            exit: EXIT_OK,
+        }
+    }
+
+    /// Adds a line for stderr, written in both modes.
+    pub fn note(mut self, line: impl Into<String>) -> Reply {
+        self.notes.push(line.into());
+        self
+    }
+
+    /// Exit [`EXIT_JOB_FAILED`]: a job failed, the result is still printed.
+    pub fn failed(mut self) -> Reply {
+        self.exit = EXIT_JOB_FAILED;
+        self
+    }
+}
 
 /// Program name in the messages.
 const PROGRAM: &str = "mbox-viewer";
 
-/// Error of a command, written to stderr as `mbox-viewer: <text>`.
-#[derive(Debug, Clone, PartialEq, Eq)]
+/// Error of a command, written to stderr as `mbox-viewer: <text>`. Two errors are equal when
+/// they are the same variant with the same text and exit code.
+#[derive(Debug)]
 pub enum CliError {
     Usage(String),
     /// Several mailboxes match a name prefix: `(id, name, kind, path)` of each.
@@ -77,12 +156,55 @@ pub enum CliError {
     DataDir(String),
     /// Meaning search without a usable model (local model).
     Model(ErrorCode),
+    /// An error of the engine: `<code>: <message>` with the text of `docs/messages.md` for a
+    /// coded error (exit 2 for the validation codes, 1 otherwise).
+    App(AppError),
+    /// A destructive command without `--yes`: what would be lost and how to confirm (exit 2).
+    NeedsYes(String),
+}
+
+impl PartialEq for CliError {
+    fn eq(&self, other: &Self) -> bool {
+        std::mem::discriminant(self) == std::mem::discriminant(other)
+            && self.exit_code() == other.exit_code()
+            && self.text() == other.text()
+    }
+}
+
+impl Eq for CliError {}
+
+impl From<AppError> for CliError {
+    fn from(error: AppError) -> Self {
+        CliError::App(error)
+    }
+}
+
+/// Codes of `docs/messages.md` that reject an argument (exit 2 rather than 1).
+fn is_validation_code(code: ErrorCode) -> bool {
+    matches!(
+        code,
+        ErrorCode::NameEmpty
+            | ErrorCode::NameTooLong
+            | ErrorCode::NameControlChars
+            | ErrorCode::NameQuotes
+            | ErrorCode::NameReserved
+            | ErrorCode::InvalidColor
+            | ErrorCode::DynamicFolderQueryEmpty
+            | ErrorCode::DynamicFolderQueryTooLong
+            | ErrorCode::DynamicFolderSelfReference
+            | ErrorCode::DynamicFolderCycle
+            | ErrorCode::InvalidExportDir
+    )
 }
 
 impl CliError {
     pub fn exit_code(&self) -> i32 {
         match self {
-            CliError::Usage(_) | CliError::Ambiguous { .. } => EXIT_USAGE,
+            CliError::Usage(_) | CliError::Ambiguous { .. } | CliError::NeedsYes(_) => EXIT_USAGE,
+            CliError::App(error) => match error.code() {
+                Some(code) if is_validation_code(code) => EXIT_USAGE,
+                _ => EXIT_NOT_FOUND,
+            },
             CliError::MailboxNotFound(_)
             | CliError::MailboxNotReady { .. }
             | CliError::MessageNotFound(_)
@@ -145,15 +267,20 @@ impl CliError {
                  indexes.",
                 AppError::AttachmentNotFound(*index)
             ),
-            CliError::Refused(message) | CliError::Output(message) | CliError::DataDir(message) => {
-                message.clone()
-            }
+            CliError::Refused(message)
+            | CliError::Output(message)
+            | CliError::DataDir(message)
+            | CliError::NeedsYes(message) => message.clone(),
+            CliError::App(error) => match error.code() {
+                Some(code) => format!("{}: {error}", code.as_str()),
+                None => error.to_string(),
+            },
         }
     }
 }
 
 /// Bounded single-line form of a user or mail string in a message.
-fn clean(text: &str) -> String {
+pub(crate) fn clean(text: &str) -> String {
     Hygiene::default().line(text, 200)
 }
 
@@ -189,29 +316,47 @@ fn report(error: &CliError) -> i32 {
 /// Runs a parsed command line and returns the process exit code.
 pub fn run(invocation: &Invocation) -> i32 {
     crate::mcp::attach_parent_console();
-    let rendered = match execute(invocation) {
-        Ok(rendered) => rendered,
+    let reply = match execute(invocation) {
+        Ok(reply) => reply,
         Err(error) => return report(&error),
     };
     finish(
-        &rendered,
+        &reply,
+        invocation.json,
         &mut std::io::stdout().lock(),
         &mut std::io::stderr().lock(),
     )
 }
 
-/// Writes a result (stderr lines first, then stdout) and returns the exit code.
-fn finish(rendered: &render::Rendered, out: &mut dyn Write, err: &mut dyn Write) -> i32 {
-    for line in &rendered.stderr {
+/// Writes a reply (stderr notes first, then the JSON with `--json`, else the text or the bytes)
+/// and returns its exit code, or [`EXIT_OUTPUT`] when stdout cannot be written.
+fn finish(reply: &Reply, json: bool, out: &mut dyn Write, err: &mut dyn Write) -> i32 {
+    for line in &reply.notes {
         say(err, line);
     }
-    match out
-        .write_all(rendered.stdout.as_bytes())
-        .and_then(|()| out.flush())
-    {
-        Ok(()) => EXIT_OK,
+    let pretty;
+    let bytes: &[u8] = if json {
+        pretty = match serde_json::to_string_pretty(&reply.json) {
+            Ok(mut text) => {
+                text.push('\n');
+                text
+            }
+            Err(e) => {
+                say(err, &format!("cannot write the output: {e}"));
+                return EXIT_OUTPUT;
+            }
+        };
+        pretty.as_bytes()
+    } else {
+        match &reply.text {
+            Stdout::Text(text) => text.as_bytes(),
+            Stdout::Bytes(bytes) => bytes,
+        }
+    };
+    match out.write_all(bytes).and_then(|()| out.flush()) {
+        Ok(()) => reply.exit,
         // `mbox-viewer --search … | head`: the reader went away, which is not an error.
-        Err(e) if e.kind() == std::io::ErrorKind::BrokenPipe => EXIT_OK,
+        Err(e) if e.kind() == std::io::ErrorKind::BrokenPipe => reply.exit,
         Err(e) => {
             say(err, &format!("cannot write the output: {e}"));
             EXIT_OUTPUT
@@ -219,8 +364,60 @@ fn finish(rendered: &render::Rendered, out: &mut dyn Write, err: &mut dyn Write)
     }
 }
 
+/// `--ids -`: message ids read from standard input ([`read_ids`]).
+pub(crate) fn stdin_ids(max: usize) -> Result<Vec<u64>, CliError> {
+    read_ids(&mut std::io::stdin().lock(), max)
+}
+
+/// 1 to `max` distinct message ids separated by commas, spaces or new lines, from at most
+/// [`MAX_STDIN_BYTES`] of `reader`, in the order given.
+fn read_ids(reader: &mut dyn Read, max: usize) -> Result<Vec<u64>, CliError> {
+    let mut bytes = Vec::new();
+    reader
+        .take(MAX_STDIN_BYTES + 1)
+        .read_to_end(&mut bytes)
+        .map_err(|e| CliError::Usage(format!("--ids -: standard input cannot be read: {e}")))?;
+    if bytes.len() as u64 > MAX_STDIN_BYTES {
+        return Err(CliError::Usage(format!(
+            "--ids - reads at most {} MiB of message ids from standard input",
+            MAX_STDIN_BYTES / (1024 * 1024)
+        )));
+    }
+    let text = String::from_utf8_lossy(&bytes);
+    let mut ids: Vec<u64> = Vec::new();
+    let mut seen = std::collections::HashSet::new();
+    for token in text
+        .split(|c: char| c == ',' || c.is_whitespace())
+        .filter(|t| !t.is_empty())
+    {
+        let id = match token.parse::<u64>() {
+            Ok(id) if token.bytes().all(|b| b.is_ascii_digit()) => id,
+            _ => {
+                return Err(CliError::Usage(format!(
+                    "--ids - reads message ids separated by commas, spaces or new lines (got {})",
+                    clean(&token.chars().take(60).collect::<String>())
+                )));
+            }
+        };
+        if seen.insert(id) {
+            ids.push(id);
+        }
+        if ids.len() > max {
+            return Err(CliError::Usage(format!(
+                "--ids takes at most {max} message ids"
+            )));
+        }
+    }
+    if ids.is_empty() {
+        return Err(CliError::Usage(
+            "--ids - read no message id from standard input".to_string(),
+        ));
+    }
+    Ok(ids)
+}
+
 /// Data directory and registry of a data command.
-fn load(invocation: &Invocation) -> Result<(Ctx, Registry), CliError> {
+pub(crate) fn load(invocation: &Invocation) -> Result<(Ctx, Registry), CliError> {
     let dirs = Dirs::resolve(invocation.data_dir.as_deref())
         .ok_or_else(|| CliError::DataDir("cannot locate the user data directory".to_string()))?;
     let registry = Registry::try_load(&dirs.data).map_err(|e| match e {
@@ -241,22 +438,28 @@ fn load(invocation: &Invocation) -> Result<(Ctx, Registry), CliError> {
     ))
 }
 
-/// Runs a command and renders its result (text or JSON). Help and version read nothing.
-pub fn execute(invocation: &Invocation) -> Result<render::Rendered, CliError> {
+/// Runs a command and returns its reply. Help and version read nothing.
+pub fn execute(invocation: &Invocation) -> Result<Reply, CliError> {
     let command = &invocation.command;
     let (value, renderer): (Value, fn(&Value) -> render::Rendered) = match command {
-        Command::Help => {
-            return Ok(render::Rendered {
-                stdout: help_text(),
-                stderr: Vec::new(),
-            });
+        Command::Help { topic } => {
+            let text = topic
+                .as_deref()
+                .and_then(spec::command_help)
+                .unwrap_or_else(help_text);
+            return Ok(Reply::text(Value::Null, text));
         }
         Command::Version => {
-            return Ok(render::Rendered {
-                stdout: format!("{PROGRAM} {}\n", env!("CARGO_PKG_VERSION")),
-                stderr: Vec::new(),
-            });
+            return Ok(Reply::text(
+                Value::Null,
+                format!("{PROGRAM} {}\n", env!("CARGO_PKG_VERSION")),
+            ));
         }
+        Command::Read(command) => return read::run(invocation, command),
+        Command::Mailboxes(command) => return mailboxes::run(invocation, command),
+        Command::Extract(command) => return extract::run(invocation, command),
+        Command::Annotate(command) => return annotate::run(invocation, command),
+        Command::Admin(command) => return admin::run(invocation, command),
         Command::ListMailboxes => {
             let (ctx, registry) = load(invocation)?;
             let items: Vec<Value> = registry
@@ -384,47 +587,96 @@ pub fn execute(invocation: &Invocation) -> Result<render::Rendered, CliError> {
             overwrite,
         } => {
             let (ctx, registry) = load(invocation)?;
-            let dir = export_dir(&ctx, out)?;
+            export_dir(&ctx, out)?;
             let mailbox = open(&ctx, &registry, mailbox)?;
-            let name = export_tool::export_name(file_name.as_deref(), *format, &mailbox.name)
-                .map_err(|sentence| CliError::Usage(format!("--file-name: {sentence}")))?;
-            let dest = dir.join(&name);
-            if dest.is_dir() {
-                return Err(CliError::Output(format!(
-                    "{} is a folder: choose another --file-name",
-                    dest.display()
-                )));
-            }
-            let plan = export_tool::plan(&mailbox, selection)
-                .map_err(|p| export_error(&ctx, &mailbox, p, &dest))?;
-            refuse_mailbox_source(&ctx, &registry, &dest)?;
-            let outcome = export_tool::write(
-                &mailbox,
-                &plan.ids,
-                *format,
-                &dest,
-                *overwrite,
-                crate::export::MAX_EXPORT_BYTES,
-            )
-            .map_err(|p| export_error(&ctx, &mailbox, p, &dest))?;
+            let selection = match selection {
+                BulkSelection::Query(query) => Selection::Query(query.clone()),
+                BulkSelection::Ids(ids) => Selection::Ids(ids.clone()),
+                BulkSelection::IdsFromStdin => {
+                    Selection::Ids(stdin_ids(crate::export::MAX_EXPORT_MESSAGES)?)
+                }
+                BulkSelection::Folder(folder) => Selection::Folder(folder.clone()),
+            };
+            let request = ExportRequest {
+                selection,
+                format: *format,
+                out: out.clone(),
+                file_name: file_name.clone(),
+                overwrite: *overwrite,
+            };
             (
-                export_tool::result_json(&outcome, &name, *format, &plan),
+                export_mailbox(&ctx, &[&registry], &mailbox, &request)?,
                 render::export,
             )
         }
     };
-    if invocation.json {
-        let mut stdout = serde_json::to_string_pretty(&value)
-            .map_err(|e| CliError::Unreadable(format!("JSON output failed: {e}")))?;
-        stdout.push('\n');
-        // Search warnings (and skipped mailboxes, unknown ids) reach stderr in both modes; the
-        // document also lists them.
-        return Ok(render::Rendered {
-            stdout,
-            stderr: render::notes(&value),
-        });
+    let rendered = renderer(&value);
+    // Search warnings (and skipped mailboxes, unknown ids) reach stderr in both modes; the
+    // document also lists them.
+    let notes = if invocation.json {
+        render::notes(&value)
+    } else {
+        rendered.stderr
+    };
+    Ok(Reply {
+        json: value,
+        text: Stdout::Text(rendered.stdout),
+        notes,
+        exit: EXIT_OK,
+    })
+}
+
+/// An export of `--export` and `--extract`: the messages, the format and the destination.
+pub(crate) struct ExportRequest {
+    pub selection: Selection,
+    pub format: ExportFormat,
+    /// Existing folder outside the data directory of the app.
+    pub out: PathBuf,
+    /// `None`: `<mailbox name> export`.
+    pub file_name: Option<String>,
+    pub overwrite: bool,
+}
+
+/// Exports the messages of `request` from `mailbox` into one file of `request.out` and returns
+/// the result of the MCP tool `export_messages`. The file never replaces the mail of a mailbox
+/// registered in one of the `protect` registries, whatever `overwrite` says.
+pub(crate) fn export_mailbox(
+    ctx: &Ctx,
+    protect: &[&Registry],
+    mailbox: &ReadyMailbox,
+    request: &ExportRequest,
+) -> Result<Value, CliError> {
+    let dir = export_dir(ctx, &request.out)?;
+    let name =
+        export_tool::export_name(request.file_name.as_deref(), request.format, &mailbox.name)
+            .map_err(|sentence| CliError::Usage(format!("--file-name: {sentence}")))?;
+    let dest = dir.join(&name);
+    if dest.is_dir() {
+        return Err(CliError::Output(format!(
+            "{} is a folder: choose another --file-name",
+            dest.display()
+        )));
     }
-    Ok(renderer(&value))
+    let plan = export_tool::plan(mailbox, &request.selection)
+        .map_err(|p| export_error(ctx, mailbox, p, &dest))?;
+    for registry in protect {
+        refuse_mailbox_source(ctx, registry, &dest)?;
+    }
+    let outcome = export_tool::write(
+        mailbox,
+        &plan.ids,
+        request.format,
+        &dest,
+        request.overwrite,
+        crate::export::MAX_EXPORT_BYTES,
+    )
+    .map_err(|p| export_error(ctx, mailbox, p, &dest))?;
+    Ok(export_tool::result_json(
+        &outcome,
+        &name,
+        request.format,
+        &plan,
+    ))
 }
 
 /// Comparable form of a mailbox name: NFC (file names are often decomposed, terminals send
@@ -433,8 +685,11 @@ fn comparable(name: &str) -> String {
     name.nfc().collect::<String>().to_lowercase()
 }
 
-/// Mailbox of `arg`: an exact id, else the unique mailbox whose name equals `arg`
-/// (case-insensitive, Unicode normalized), else the unique mailbox whose name starts with `arg`.
+/// Mailbox of `arg` (spec 5.1, rule 5): an exact id; else the mailboxes whose name equals `arg`
+/// (case-insensitive, Unicode normalized); else, when `arg` names an existing file or folder, the
+/// mailboxes whose source path or one of whose archive parts is that path; else the mailboxes
+/// whose name starts with `arg`. Several matches at one step are ambiguous (exit 2, the
+/// candidates listed), such as a zip that holds several mailboxes.
 pub fn resolve_mailbox<'r>(registry: &'r Registry, arg: &str) -> Result<&'r MailboxMeta, CliError> {
     if let Some(meta) = registry.get(arg) {
         return Ok(meta);
@@ -450,14 +705,19 @@ pub fn resolve_mailbox<'r>(registry: &'r Registry, arg: &str) -> Result<&'r Mail
         .filter(|(_, n)| *n == wanted)
         .map(|(m, _)| *m)
         .collect();
-    let matches = if exact.is_empty() {
-        named
-            .iter()
-            .filter(|(_, n)| n.starts_with(&wanted))
-            .map(|(m, _)| *m)
-            .collect()
-    } else {
+    let matches = if !exact.is_empty() {
         exact
+    } else {
+        let sourced = by_source_path(registry, arg);
+        if !sourced.is_empty() {
+            sourced
+        } else {
+            named
+                .iter()
+                .filter(|(_, n)| n.starts_with(&wanted))
+                .map(|(m, _)| *m)
+                .collect()
+        }
     };
     match matches.as_slice() {
         [] => Err(CliError::MailboxNotFound(clean(arg))),
@@ -478,8 +738,31 @@ pub fn resolve_mailbox<'r>(registry: &'r Registry, arg: &str) -> Result<&'r Mail
     }
 }
 
+/// Mailboxes whose canonical source path, or the path of one of whose archive parts, is the
+/// existing file or folder `arg` (none when `arg` names nothing on disk).
+fn by_source_path<'r>(registry: &'r Registry, arg: &str) -> Vec<&'r MailboxMeta> {
+    let Ok(wanted) = std::fs::canonicalize(arg) else {
+        return Vec::new();
+    };
+    let same = |path: &str| match std::fs::canonicalize(path) {
+        Ok(canonical) => canonical == wanted,
+        Err(_) => Path::new(path) == wanted,
+    };
+    registry
+        .entries()
+        .iter()
+        .filter(|meta| {
+            same(&meta.path)
+                || meta
+                    .archive
+                    .as_ref()
+                    .is_some_and(|archive| archive.parts.iter().any(|part| same(&part.path)))
+        })
+        .collect()
+}
+
 /// Opens a ready mailbox for one command.
-fn open(ctx: &Ctx, registry: &Registry, arg: &str) -> Result<ReadyMailbox, CliError> {
+pub(crate) fn open(ctx: &Ctx, registry: &Registry, arg: &str) -> Result<ReadyMailbox, CliError> {
     let meta = resolve_mailbox(registry, arg)?;
     let not_ready = |status: &str| CliError::MailboxNotReady {
         name: clean(&name_of(meta)),
@@ -514,7 +797,13 @@ fn model_error(error: &ToolError) -> Option<CliError> {
     }
 }
 
-fn from_tool(ctx: &Ctx, mailbox: &ReadyMailbox, error: ToolError, id: Option<u64>) -> CliError {
+/// Error of a read of the catalog (`id`: the message read, if any).
+pub(crate) fn from_tool(
+    ctx: &Ctx,
+    mailbox: &ReadyMailbox,
+    error: ToolError,
+    id: Option<u64>,
+) -> CliError {
     if let Some(e) = model_error(&error) {
         return e;
     }
@@ -552,7 +841,7 @@ fn attachment_error(
 }
 
 /// Canonical `--out` folder: an existing folder outside the data directory of the app.
-fn export_dir(ctx: &Ctx, out: &std::path::Path) -> Result<std::path::PathBuf, CliError> {
+fn export_dir(ctx: &Ctx, out: &Path) -> Result<PathBuf, CliError> {
     let shown = clean(&out.to_string_lossy());
     let dir = std::fs::canonicalize(out)
         .ok()
@@ -575,11 +864,7 @@ fn export_dir(ctx: &Ctx, out: &std::path::Path) -> Result<std::path::PathBuf, Cl
 /// Refuses an export file that would replace the mail of a registered mailbox, or that lies
 /// inside the source folder of a folder mailbox, whatever `--overwrite` says
 /// ([`crate::export::destination_conflict`]).
-fn refuse_mailbox_source(
-    ctx: &Ctx,
-    registry: &Registry,
-    dest: &std::path::Path,
-) -> Result<(), CliError> {
+fn refuse_mailbox_source(ctx: &Ctx, registry: &Registry, dest: &Path) -> Result<(), CliError> {
     let sources = tools::protected_sources(&ctx.dirs.data, registry);
     match crate::export::destination_conflict(dest, &sources) {
         None => Ok(()),
@@ -605,7 +890,7 @@ fn export_error(
     ctx: &Ctx,
     mailbox: &ReadyMailbox,
     problem: ExportProblem,
-    dest: &std::path::Path,
+    dest: &Path,
 ) -> CliError {
     let max = crate::export::MAX_EXPORT_MESSAGES;
     match problem {
@@ -650,97 +935,9 @@ fn export_error(
     }
 }
 
-/// `--help`.
+/// `--help`: the commands in groups, generated from [`spec::COMMANDS`].
 pub fn help_text() -> String {
-    let data_dir = if cfg!(debug_assertions) {
-        "\nThis debug build also accepts --data-dir <path> to read another data directory.\n"
-    } else {
-        ""
-    };
-    format!(
-        "Mbox Viewer {version} command line
-
-Usage:
-  {PROGRAM} --list-mailboxes [--json]
-  {PROGRAM} --search <mailbox> [<query>] [--limit N] [--offset N] [--sort ORDER]
-            [--mode MODE] [--json]
-  {PROGRAM} --search-all [<query>] [--limit N] [--offset N] [--sort ORDER] [--mode MODE]
-            [--json]
-  {PROGRAM} --message <mailbox> <id> [--max-chars N] [--json]
-  {PROGRAM} --thread <mailbox> <id> [--json]
-  {PROGRAM} --attachment-text <mailbox> <id> <index> [--max-chars N] [--json]
-  {PROGRAM} --similar <mailbox> <id> [--limit N] [--json]
-  {PROGRAM} --stats <mailbox> [<query>] --group-by GROUP [--limit N] [--json]
-  {PROGRAM} --labels <mailbox> [--json]
-  {PROGRAM} --tags-and-folders <mailbox> [--json]
-  {PROGRAM} --export <mailbox> (--query <query> | --ids <id,id,...> | --folder <folder>)
-            --out <folder>
-            [--format FORMAT] [--file-name NAME] [--overwrite] [--json]
-  {PROGRAM} --help
-  {PROGRAM} --version
-
-Arguments:
-  <mailbox>    Use the id shown by --list-mailboxes or the start of the mailbox name.
-               Case does not matter.
-  <query>      Use the syntax of the app search box, such as
-               'from:alice has:attachment after:2024/01/01'. An empty query matches
-               every message. Several words are joined with spaces.
-  <id>         Use a message id shown by --search.
-  <index>      Use an attachment index shown by --message.
-
-Options:
-  --limit N        Sets how many results are shown: 1 to {max_limit} for --search and
-                   --search-all (default {default_limit}), 1 to {max_similar} for --similar (default
-                   {default_similar}), 1 to {max_stats} for --stats (default {default_stats}).
-  --offset N       Skips this many results first (0 to {max_offset}, default 0).
-  --sort ORDER     Orders the results by date_desc (the default), date_asc or relevance.
-  --mode MODE      Matches the query by keyword (the default), semantic (by meaning, in any
-                   language) or hybrid (keywords, then meaning). The semantic and hybrid
-                   modes need the AI search model installed in the app.
-  --max-chars N    Limits the text to N characters: {min_chars} to {max_chars} for --message
-                   (default {max_chars}), {min_att} to {max_att} for --attachment-text
-                   (default {default_att}).
-  --group-by GROUP Counts the messages by sender, domain, month, label or weekday
-                   (months and weekdays in local time, weekdays from 1 for Monday to 7 for Sunday).
-  --query QUERY    Exports every message matching the query (an empty query selects all).
-  --ids LIST       Exports the messages with these ids, separated by commas.
-  --folder FOLDER  Exports the messages of this folder, given by id or name.
-  --out FOLDER     Writes the export into this existing folder.
-  --format FORMAT  Exports one mbox file (mbox, the default) or a zip of .eml files (eml_zip).
-  --file-name NAME Names the export file. The default is '<mailbox name> export'.
-  --overwrite      Replaces an export file of the same name.
-  --json           Prints the result as JSON with the shapes of the MCP tools.
-  --               Ends the options, so that a query word can start with --.
-{data_dir}
-The command line reads the mailboxes indexed by the app and never changes them. Only --export
-writes, one file into the --out folder. It works while the app is open. A mailbox must be
-indexed by the app before it can be searched. An export holds at most {max_export} messages.
-
-Exit codes:
-  0  The command succeeded.
-  1  The mailbox, the message or the attachment was not found, the mailbox is not
-     ready, its index or its tags and folders cannot be read, nothing matches
-     the export, or the AI search model is not installed.
-  2  The arguments are wrong, or a name matches several mailboxes.
-  3  The data directory of the app cannot be read.
-  4  The output or the export file cannot be written, for example because the
-     disk is full or the file exists.
-",
-        version = env!("CARGO_PKG_VERSION"),
-        max_limit = args::SEARCH_MAX_LIMIT,
-        default_limit = args::SEARCH_DEFAULT_LIMIT,
-        max_offset = tools::SEARCH_MAX_OFFSET,
-        min_chars = tools::MESSAGE_MIN_CHARS,
-        max_chars = tools::MESSAGE_MAX_CHARS,
-        max_similar = crate::index::MAX_SIMILAR_LIMIT,
-        default_similar = insight::SIMILAR_DEFAULT_LIMIT,
-        max_stats = crate::index::MAX_STATS_LIMIT,
-        default_stats = crate::index::DEFAULT_STATS_LIMIT,
-        min_att = insight::ATTACHMENT_MIN_CHARS,
-        max_att = insight::ATTACHMENT_MAX_CHARS,
-        default_att = insight::ATTACHMENT_DEFAULT_CHARS,
-        max_export = crate::export::MAX_EXPORT_MESSAGES,
-    )
+    spec::help_text()
 }
 
 #[cfg(test)]
@@ -818,19 +1015,21 @@ mod tests {
 
     #[test]
     fn output_failures_have_their_own_exit_code_and_never_panic() {
-        let rendered = || render::Rendered {
-            stdout: "x\n".into(),
-            stderr: vec!["warning: w: m".into()],
-        };
+        let rendered = || Reply::text(json!({}), "x\n".into()).note("warning: w: m");
         let mut out = Vec::new();
         let mut err = Vec::new();
-        assert_eq!(finish(&rendered(), &mut out, &mut err), EXIT_OK);
+        assert_eq!(finish(&rendered(), false, &mut out, &mut err), EXIT_OK);
         assert_eq!(out, b"x\n");
         assert_eq!(err, b"mbox-viewer: warning: w: m\n");
         // A reader that went away: success. A closed stderr: no panic.
         let broken = std::io::ErrorKind::BrokenPipe;
         assert_eq!(
-            finish(&rendered(), &mut Failing(broken), &mut Failing(broken)),
+            finish(
+                &rendered(),
+                false,
+                &mut Failing(broken),
+                &mut Failing(broken)
+            ),
             EXIT_OK
         );
         // Another write failure (disk full): its own code, not the data directory one.
@@ -838,6 +1037,7 @@ mod tests {
         assert_eq!(
             finish(
                 &rendered(),
+                false,
                 &mut Failing(std::io::ErrorKind::Other),
                 &mut err
             ),
@@ -847,6 +1047,7 @@ mod tests {
         assert_eq!(
             finish(
                 &rendered(),
+                false,
                 &mut Failing(std::io::ErrorKind::Other),
                 &mut Failing(broken)
             ),
@@ -909,16 +1110,27 @@ mod tests {
         assert!(help_text().contains("--mode MODE"));
     }
 
+    fn invocation(command: Command, json: bool, data_dir: Option<PathBuf>) -> Invocation {
+        Invocation {
+            command,
+            json,
+            data_dir,
+            progress: Progress::Text,
+            wait: None,
+        }
+    }
+
+    fn stdout_text(reply: &Reply) -> String {
+        match &reply.text {
+            Stdout::Text(text) => text.clone(),
+            Stdout::Bytes(bytes) => String::from_utf8_lossy(bytes).into_owned(),
+        }
+    }
+
     #[test]
     fn help_and_version_need_no_data_directory() {
-        let run = |command| {
-            execute(&Invocation {
-                command,
-                json: false,
-                data_dir: None,
-            })
-        };
-        let help = run(Command::Help).expect("help").stdout;
+        let run = |command| execute(&invocation(command, false, None));
+        let help = stdout_text(&run(Command::Help { topic: None }).expect("help"));
         for flag in [
             "--list-mailboxes",
             "--search",
@@ -939,31 +1151,321 @@ mod tests {
         }
         assert!(!help.contains('\u{2014}'));
         assert_eq!(
-            run(Command::Version).expect("version").stdout,
+            stdout_text(&run(Command::Version).expect("version")),
             format!("mbox-viewer {}\n", env!("CARGO_PKG_VERSION"))
         );
+        let index = stdout_text(
+            &run(Command::Help {
+                topic: Some("--index".into()),
+            })
+            .expect("help"),
+        );
+        assert!(
+            index.starts_with("Usage:\n  mbox-viewer --index <path>..."),
+            "{index}"
+        );
+        let flat = index.split_whitespace().collect::<Vec<_>>().join(" ");
+        assert!(flat.contains("needs the app to be closed"), "{index}");
     }
 
     #[test]
     fn a_corrupt_registry_is_a_data_directory_error() {
         let tmp = tempfile::tempdir().expect("tmp");
         std::fs::write(tmp.path().join(crate::state::REGISTRY_FILE), "[{").expect("write");
-        let result = execute(&Invocation {
-            command: Command::ListMailboxes,
-            json: true,
-            data_dir: Some(tmp.path().to_path_buf()),
-        });
+        let result = execute(&invocation(
+            Command::ListMailboxes,
+            true,
+            Some(tmp.path().to_path_buf()),
+        ));
         assert_eq!(result.map_err(|e| e.exit_code()), Err(EXIT_DATA_DIR));
         // No data directory at all (app never started): no mailbox, no error, nothing created.
         let missing = tmp.path().join("missing");
-        let listed = execute(&Invocation {
-            command: Command::ListMailboxes,
-            json: true,
-            data_dir: Some(missing.clone()),
-        })
+        let listed = execute(&invocation(
+            Command::ListMailboxes,
+            true,
+            Some(missing.clone()),
+        ))
         .expect("list");
-        let value: Value = serde_json::from_str(&listed.stdout).expect("json");
-        assert_eq!(value, json!({ "mailboxes": [] }));
+        assert_eq!(listed.json, json!({ "mailboxes": [] }));
+        let mut out = Vec::new();
+        assert_eq!(finish(&listed, true, &mut out, &mut Vec::new()), EXIT_OK);
+        assert_eq!(out, b"{\n  \"mailboxes\": []\n}\n");
         assert!(!missing.exists());
+    }
+
+    /// A registry of `entries` (JSON objects with at least `id` and `path`) in a new data folder.
+    fn registry_of(dir: &Path, entries: Vec<Value>) -> Registry {
+        let list: Vec<Value> = entries
+            .into_iter()
+            .map(|mut entry| {
+                let defaults = json!({ "size_bytes": 1, "modified_at": 1, "message_count": 1,
+                    "error_count": 0, "indexed_at": 1, "app_version": "0.10.0" });
+                if let (Some(object), Some(defaults)) =
+                    (entry.as_object_mut(), defaults.as_object())
+                {
+                    for (key, value) in defaults {
+                        object.entry(key.clone()).or_insert(value.clone());
+                    }
+                }
+                entry
+            })
+            .collect();
+        std::fs::write(
+            dir.join(crate::state::REGISTRY_FILE),
+            Value::Array(list).to_string(),
+        )
+        .expect("write");
+        Registry::try_load(dir).expect("registry")
+    }
+
+    #[test]
+    fn mailboxes_resolve_by_source_path_and_archive_part() {
+        let tmp = tempfile::tempdir().expect("tmp");
+        let files = tmp.path().join("mail");
+        std::fs::create_dir_all(files.join("Maildir")).expect("dir");
+        for name in [
+            "Work.mbox",
+            "takeout-001.zip",
+            "takeout-002.zip",
+            "single.zip",
+            "loose.mbox",
+        ] {
+            std::fs::write(files.join(name), b"x").expect("file");
+        }
+        let at = |name: &str| files.join(name).to_string_lossy().into_owned();
+        let part = |zip: &str, entry: &str| json!({ "path": at(zip), "entry": entry });
+        let data = tmp.path().join("data");
+        std::fs::create_dir_all(&data).expect("data");
+        let reg = registry_of(
+            &data,
+            vec![
+                json!({ "id": "0000000000000001", "path": at("Work.mbox") }),
+                json!({ "id": "0000000000000002", "path": at("Maildir"), "kind": "maildir" }),
+                // A split Takeout export: two parts of one mailbox.
+                json!({ "id": "0000000000000003", "path": at("takeout-001.zip"), "kind": "archive_zip",
+                        "archive": { "name": "All mail", "parts": [
+                            part("takeout-001.zip", "Takeout/Mail/All mail-001.mbox"),
+                            part("takeout-002.zip", "Takeout/Mail/All mail-002.mbox") ] } }),
+                // A zip that holds two mailboxes.
+                json!({ "id": "0000000000000004", "path": at("single.zip"), "kind": "archive_zip",
+                        "archive": { "name": "Inbox", "parts": [ part("single.zip", "Inbox.mbox") ] } }),
+                json!({ "id": "0000000000000005", "path": at("single.zip"), "kind": "archive_zip",
+                        "archive": { "name": "Sent", "parts": [ part("single.zip", "Sent.mbox") ] } }),
+                // A mailbox whose name contains a slash, like a relative path.
+                json!({ "id": "0000000000000006", "path": "/elsewhere/x.zip", "kind": "archive_zip",
+                        "archive": { "name": "mail/Work.mbox", "parts": [] } }),
+            ],
+        );
+        let id = |arg: &str| resolve_mailbox(&reg, arg).map(|m| m.id.clone());
+        assert_eq!(id(&at("Work.mbox")), Ok("0000000000000001".into()));
+        assert_eq!(id(&at("Maildir")), Ok("0000000000000002".into()));
+        // A path that is not canonical resolves too.
+        let dotted = files.join("Maildir").join("..").join("Work.mbox");
+        assert_eq!(id(&dotted.to_string_lossy()), Ok("0000000000000001".into()));
+        // Either part of a split export names its mailbox.
+        assert_eq!(id(&at("takeout-001.zip")), Ok("0000000000000003".into()));
+        assert_eq!(id(&at("takeout-002.zip")), Ok("0000000000000003".into()));
+        // A zip with several mailboxes is ambiguous: the candidates are listed.
+        let Err(CliError::Ambiguous { candidates, .. }) = resolve_mailbox(&reg, &at("single.zip"))
+        else {
+            panic!("ambiguous expected");
+        };
+        let ids: Vec<&str> = candidates.iter().map(|c| c.0.as_str()).collect();
+        assert_eq!(ids, ["0000000000000004", "0000000000000005"]);
+        assert_eq!(
+            CliError::Ambiguous {
+                prefix: "x".into(),
+                candidates
+            }
+            .exit_code(),
+            EXIT_USAGE
+        );
+        // An existing file that no mailbox uses falls back to the name prefix, then not found.
+        assert_eq!(
+            id(&at("loose.mbox")),
+            Err(CliError::MailboxNotFound(clean(&at("loose.mbox"))))
+        );
+        // A name containing a slash resolves by name first, even when that path exists.
+        let cwd_relative = "mail/Work.mbox";
+        assert_eq!(id(cwd_relative), Ok("0000000000000006".into()));
+        // Ids and names still come first.
+        assert_eq!(id("0000000000000002"), Ok("0000000000000002".into()));
+        assert_eq!(id("all mail"), Ok("0000000000000003".into()));
+    }
+
+    #[test]
+    fn replies_print_notes_then_json_text_or_bytes_and_keep_their_exit_code() {
+        let reply = Reply::text(json!({ "a": 1 }), "one\n".into())
+            .note("first")
+            .note(String::from("second"));
+        assert_eq!(reply.exit, EXIT_OK);
+        let (mut out, mut err) = (Vec::new(), Vec::new());
+        assert_eq!(finish(&reply, false, &mut out, &mut err), EXIT_OK);
+        assert_eq!(out, b"one\n");
+        assert_eq!(err, b"mbox-viewer: first\nmbox-viewer: second\n");
+        let (mut out, mut err) = (Vec::new(), Vec::new());
+        assert_eq!(finish(&reply, true, &mut out, &mut err), EXIT_OK);
+        assert_eq!(out, b"{\n  \"a\": 1\n}\n");
+        assert_eq!(err, b"mbox-viewer: first\nmbox-viewer: second\n");
+        // Bytes are written as they are in text mode, the JSON in JSON mode.
+        let raw = Reply::bytes(json!({ "size": 3 }), vec![0, 0xff, b'\n']);
+        let mut out = Vec::new();
+        assert_eq!(finish(&raw, false, &mut out, &mut Vec::new()), EXIT_OK);
+        assert_eq!(out, [0, 0xff, b'\n']);
+        let mut out = Vec::new();
+        finish(&raw, true, &mut out, &mut Vec::new());
+        assert_eq!(out, b"{\n  \"size\": 3\n}\n");
+        // A failed job: exit 6 with the result still printed, also to a reader that went away.
+        let failed = Reply::text(json!({ "results": [] }), "Indexed 0 mailboxes.\n".into())
+            .failed()
+            .note("indexing of \"x\" failed");
+        let (mut out, mut err) = (Vec::new(), Vec::new());
+        assert_eq!(finish(&failed, true, &mut out, &mut err), EXIT_JOB_FAILED);
+        assert_eq!(out, b"{\n  \"results\": []\n}\n");
+        assert!(String::from_utf8_lossy(&err).contains("failed"));
+        let broken = std::io::ErrorKind::BrokenPipe;
+        assert_eq!(
+            finish(&failed, false, &mut Failing(broken), &mut Vec::new()),
+            EXIT_JOB_FAILED
+        );
+        assert_eq!(
+            finish(
+                &failed,
+                false,
+                &mut Failing(std::io::ErrorKind::Other),
+                &mut Vec::new()
+            ),
+            EXIT_OUTPUT
+        );
+    }
+
+    #[test]
+    fn engine_errors_print_their_code_and_map_validation_codes_to_exit_2() {
+        use crate::messages::params;
+        let invalid = CliError::App(AppError::coded(ErrorCode::NameEmpty, []));
+        assert_eq!(invalid.exit_code(), EXIT_USAGE);
+        assert!(
+            invalid.text().starts_with("name_empty: "),
+            "{}",
+            invalid.text()
+        );
+        for code in [
+            ErrorCode::NameTooLong,
+            ErrorCode::NameControlChars,
+            ErrorCode::NameQuotes,
+            ErrorCode::NameReserved,
+            ErrorCode::InvalidColor,
+            ErrorCode::DynamicFolderQueryEmpty,
+            ErrorCode::DynamicFolderQueryTooLong,
+            ErrorCode::DynamicFolderSelfReference,
+            ErrorCode::DynamicFolderCycle,
+            ErrorCode::InvalidExportDir,
+        ] {
+            assert_eq!(
+                CliError::App(AppError::Coded {
+                    code,
+                    params: params([])
+                })
+                .exit_code(),
+                EXIT_USAGE,
+                "{code:?}"
+            );
+        }
+        for code in [
+            ErrorCode::TagNotFound,
+            ErrorCode::FolderCap,
+            ErrorCode::DynamicFolderNotEditable,
+            ErrorCode::ExportTooMany,
+            ErrorCode::ModelNotInstalled,
+            ErrorCode::FolderExists,
+        ] {
+            assert_eq!(
+                CliError::App(AppError::Coded {
+                    code,
+                    params: params([])
+                })
+                .exit_code(),
+                EXIT_NOT_FOUND,
+                "{code:?}"
+            );
+        }
+        let missing = CliError::from(AppError::coded(
+            ErrorCode::TagNotFound,
+            [("name", "urgent".to_string())],
+        ));
+        assert_eq!(
+            missing.text(),
+            format!(
+                "tag_not_found: {}",
+                ErrorCode::TagNotFound.render(&params([("name", "urgent".to_string())]))
+            )
+        );
+        let other = CliError::App(AppError::Other("disk gone".into()));
+        assert_eq!(
+            (other.exit_code(), other.text()),
+            (EXIT_NOT_FOUND, "disk gone".into())
+        );
+        let yes = CliError::NeedsYes(
+            "--delete-tag would remove the tag \"urgent\" from 3 messages. Run the command again \
+             with --yes to confirm."
+                .into(),
+        );
+        assert_eq!(yes.exit_code(), EXIT_USAGE);
+        assert!(yes.text().ends_with("with --yes to confirm."));
+        assert_eq!(
+            CliError::NeedsYes("a".into()),
+            CliError::NeedsYes("a".into())
+        );
+        assert_ne!(
+            CliError::NeedsYes("a".into()),
+            CliError::Refused("a".into())
+        );
+        assert_ne!(EXIT_BUSY, EXIT_JOB_FAILED);
+        assert_eq!((EXIT_BUSY, EXIT_JOB_FAILED), (5, 6));
+    }
+
+    #[test]
+    fn ids_from_standard_input() {
+        let read = |text: &str, max: usize| read_ids(&mut text.as_bytes(), max);
+        assert_eq!(
+            read("3,7 12\n7\r\n\t1834217,", 10),
+            Ok(vec![3, 7, 12, 1_834_217])
+        );
+        assert!(matches!(read("", 10), Err(CliError::Usage(m)) if m.contains("no message id")));
+        assert!(matches!(read(" \n,", 10), Err(CliError::Usage(_))));
+        assert!(matches!(read("1,x", 10), Err(CliError::Usage(m)) if m.contains("(got x)")));
+        assert!(matches!(read("1 -2", 10), Err(CliError::Usage(_))));
+        assert!(matches!(read("1 2 3", 2), Err(CliError::Usage(m)) if m.contains("at most 2")));
+        assert_eq!(read("1 1 1 2", 2), Ok(vec![1, 2]));
+        let mut big = std::io::repeat(b' ').take(MAX_STDIN_BYTES + 10);
+        assert!(matches!(
+            read_ids(&mut big, 10),
+            Err(CliError::Usage(m)) if m.contains("16 MiB")
+        ));
+    }
+
+    #[test]
+    fn the_new_commands_answer_until_their_package_implements_them() {
+        for flag in ["--count", "--index", "--extract", "--add-tag", "--paths"] {
+            let argv: Vec<String> = match flag {
+                "--count" => vec!["--count", "inbox"],
+                "--index" => vec!["--index", "a.mbox"],
+                "--extract" => vec!["--extract", "a.zip", "--out", "/tmp"],
+                "--add-tag" => vec!["--add-tag", "inbox", "t", "--ids", "1"],
+                _ => vec!["--paths"],
+            }
+            .into_iter()
+            .map(String::from)
+            .collect();
+            let mut full = vec!["mbox-viewer".to_string()];
+            full.extend(argv);
+            let parsed = parse_args(&full).expect("command").expect("valid");
+            match execute(&parsed) {
+                Err(CliError::Refused(message)) => {
+                    assert_eq!(message, format!("{flag} is not implemented yet"));
+                }
+                other => panic!("{flag}: {other:?}"),
+            }
+        }
     }
 }

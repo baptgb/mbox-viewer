@@ -24,7 +24,7 @@ impl Rendered {
 }
 
 /// Widest cell of the bounded columns (names, senders): longer values end with `…`.
-const MAX_CELL_CHARS: usize = 40;
+pub const MAX_CELL_CHARS: usize = 40;
 
 fn str_of<'v>(value: &'v Value, key: &str) -> &'v str {
     value.get(key).and_then(Value::as_str).unwrap_or_default()
@@ -92,9 +92,60 @@ fn human_size(bytes: u64) -> String {
     }
 }
 
+/// A bounded table cell: one line (control characters become spaces), at most
+/// [`MAX_CELL_CHARS`] characters, a longer text ending with `…`.
+pub fn cell(text: &str) -> String {
+    let line: String = text
+        .chars()
+        .map(|c| if c.is_control() { ' ' } else { c })
+        .collect();
+    fit(&line, MAX_CELL_CHARS)
+}
+
+/// Is `cell` a number as the tables print them (`482113`, `482,113`, `12.5`)?
+fn is_number(cell: &str) -> bool {
+    cell.starts_with(|c: char| c.is_ascii_digit())
+        && cell
+            .chars()
+            .all(|c| c.is_ascii_digit() || c == ',' || c == '.')
+}
+
+/// Table of the house rules: a header line, then one line per row, columns separated by two
+/// spaces, no trailing spaces. A column whose cells are all numbers (empty cells aside) is
+/// right-aligned. Cells are written as given: bound mail-derived text with [`cell`].
+pub fn table(header: &[&str], rows: &[Vec<String>]) -> String {
+    let right: Vec<bool> = (0..header.len())
+        .map(|i| {
+            let mut cells = rows
+                .iter()
+                .filter_map(|row| row.get(i))
+                .filter(|c| !c.is_empty())
+                .peekable();
+            cells.peek().is_some() && cells.all(|c| is_number(c))
+        })
+        .collect();
+    aligned(header, rows, &right)
+}
+
+/// `key  value` lines, the values aligned after the widest key.
+pub fn key_values(rows: &[(&str, String)]) -> String {
+    let width = rows
+        .iter()
+        .map(|(key, _)| key.chars().count())
+        .max()
+        .unwrap_or(0);
+    let mut out = String::new();
+    for (key, value) in rows {
+        let line = format!("{key:<width$}  {value}");
+        out.push_str(line.trim_end());
+        out.push('\n');
+    }
+    out
+}
+
 /// Aligned table: header line then one line per row; `right[i]` right-aligns column `i`. The
 /// last column is not padded (no trailing spaces).
-fn table(headers: &[&str], rows: &[Vec<String>], right: &[bool]) -> String {
+fn aligned(headers: &[&str], rows: &[Vec<String>], right: &[bool]) -> String {
     let columns = headers.len();
     let mut widths: Vec<usize> = headers.iter().map(|h| h.chars().count()).collect();
     for row in rows {
@@ -154,7 +205,7 @@ pub fn mailboxes(value: &Value) -> Rendered {
             ]
         })
         .collect();
-    Rendered::out(table(
+    Rendered::out(aligned(
         &[
             "ID", "NAME", "KIND", "STATUS", "MESSAGES", "FIRST", "LAST", "PATH",
         ],
@@ -179,7 +230,7 @@ pub fn search(value: &Value) -> Rendered {
         }
     } else {
         let rows = message_rows(list);
-        stdout.push_str(&table(
+        stdout.push_str(&aligned(
             &["ID", "DATE", "FROM", "SUBJECT"],
             &rows,
             &[true, false, false, false],
@@ -297,7 +348,7 @@ pub fn stats(value: &Value) -> Rendered {
             vec![key, u64_of(b, "count").to_string()]
         })
         .collect();
-    let mut out = table(
+    let mut out = aligned(
         &[&group.to_ascii_uppercase(), "COUNT"],
         &rows,
         &[false, true],
@@ -342,7 +393,7 @@ pub fn similar(value: &Value) -> Rendered {
     if list.is_empty() {
         return Rendered::out("No similar message was found.\n".to_string());
     }
-    Rendered::out(table(
+    Rendered::out(aligned(
         &["ID", "DATE", "FROM", "SUBJECT"],
         &message_rows(list),
         &[true, false, false, false],
@@ -414,7 +465,7 @@ pub fn search_all(value: &Value) -> Rendered {
                     .collect()
             })
             .collect();
-        stdout.push_str(&table(
+        stdout.push_str(&aligned(
             &["MAILBOX", "ID", "DATE", "FROM", "SUBJECT"],
             &rows,
             &[false, true, false, false, false],
@@ -568,7 +619,7 @@ pub fn labels(value: &Value) -> Rendered {
             ]
         })
         .collect();
-    let mut out = table(&["LABEL", "COUNT"], &rows, &[false, true]);
+    let mut out = aligned(&["LABEL", "COUNT"], &rows, &[false, true]);
     let more = u64_of(value, "labels_more");
     if more > 0 {
         out.push_str(&format!("{more} more labels are not shown.\n"));
@@ -615,7 +666,7 @@ pub fn tags_and_folders(value: &Value) -> Rendered {
     if rows.is_empty() {
         return Rendered::out("This mailbox has no tag and no folder.\n".to_string());
     }
-    Rendered::out(table(
+    Rendered::out(aligned(
         &["KIND", "NAME", "COUNT", "DETAIL"],
         &rows,
         &[false, false, true, false],
@@ -628,8 +679,42 @@ mod tests {
     use serde_json::json;
 
     #[test]
-    fn tables_align_columns_without_trailing_spaces() {
+    fn generic_tables_key_values_and_cells() {
         let out = table(
+            &["ACTION", "NAME", "MESSAGES", "PATH"],
+            &[
+                vec![
+                    "indexed".into(),
+                    "All mail".into(),
+                    "482,113".into(),
+                    "/a".into(),
+                ],
+                vec!["failed".into(), "Work".into(), String::new(), "/b/c".into()],
+            ],
+        );
+        assert_eq!(
+            out,
+            "ACTION   NAME      MESSAGES  PATH\nindexed  All mail   482,113  /a\nfailed   Work                /b/c\n"
+        );
+        assert_eq!(table(&["A", "B"], &[]), "A  B\n");
+        assert_eq!(
+            key_values(&[
+                ("language", "fr".into()),
+                ("mcp.token", "set".into()),
+                ("empty", String::new())
+            ]),
+            "language   fr\nmcp.token  set\nempty\n"
+        );
+        assert_eq!(cell("a\tb\nc"), "a b c");
+        let long = cell(&"x".repeat(100));
+        assert_eq!(long.chars().count(), MAX_CELL_CHARS);
+        assert!(long.ends_with('…'));
+        assert_eq!(cell("short"), "short");
+    }
+
+    #[test]
+    fn tables_align_columns_without_trailing_spaces() {
+        let out = aligned(
             &["ID", "NAME", "N"],
             &[
                 vec!["1".into(), "é long name".into(), "3".into()],
