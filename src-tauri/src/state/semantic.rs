@@ -1004,16 +1004,20 @@ mod tests {
             self.changed.notify_all();
         }
 
-        /// Waits (without polling) for an event satisfying `pred`.
+        /// Waits (without polling) for an event satisfying `pred`. The timeout is a safety net
+        /// against a hang, generous enough for a loaded CI runner.
         fn wait(&self, what: &str, pred: impl Fn(&Event) -> bool) -> Event {
             let guard = self.list.lock().expect("lock");
             let (guard, timeout) = self
                 .changed
-                .wait_timeout_while(guard, Duration::from_secs(60), |list| {
+                .wait_timeout_while(guard, Duration::from_secs(180), |list| {
                     !list.iter().any(&pred)
                 })
                 .expect("wait");
-            assert!(!timeout.timed_out(), "{what} not received: {guard:?}");
+            assert!(
+                !timeout.timed_out(),
+                "{what} not received after 180 s: {guard:?}"
+            );
             guard.iter().find(|e| pred(e)).cloned().expect("event")
         }
 
@@ -1176,10 +1180,10 @@ mod tests {
             (info.message_count, info.message_count)
         );
         assert!(store_path(&env.state.index_dir(&info.id)).is_file());
-        assert!(env.events.list.lock().expect("lock").iter().any(|e| matches!(
-            e,
-            Event::Embedding(p) if p.mailbox_id == info.id && p.phase == EmbeddingPhase::Done
-        )));
+        // The Done progress event is emitted after the Ready mailbox event: wait for it.
+        env.events.wait("embedding done", |e| {
+            matches!(e, Event::Embedding(p) if p.mailbox_id == info.id && p.phase == EmbeddingPhase::Done)
+        });
         let hybrid = env
             .state
             .search_mode(&info.id, "release", 0, 50, None, Some(SearchMode::Hybrid))

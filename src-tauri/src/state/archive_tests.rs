@@ -8,6 +8,10 @@ use super::*;
 use crate::import::disk::FreeSpaceProbe;
 use crate::import::{MailboxKind, import_path, staging_import_path};
 
+/// Longest wait for a mailbox event: a safety net against a hang, generous enough for a loaded CI
+/// runner where the whole suite competes for a few cores.
+const EVENT_TIMEOUT: Duration = Duration::from_secs(180);
+
 #[derive(Default)]
 struct Events {
     mailboxes: Mutex<Vec<MailboxInfo>>,
@@ -19,13 +23,11 @@ impl Events {
         let guard = self.mailboxes.lock().expect("lock");
         let (guard, timeout) = self
             .changed
-            .wait_timeout_while(guard, Duration::from_secs(60), |events| {
-                !events.iter().any(&pred)
-            })
+            .wait_timeout_while(guard, EVENT_TIMEOUT, |events| !events.iter().any(&pred))
             .expect("wait");
         assert!(
             !timeout.timed_out(),
-            "expected event not received: {guard:?}"
+            "expected event not received after {EVENT_TIMEOUT:?}: {guard:?}"
         );
         guard
             .iter()
