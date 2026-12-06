@@ -27,6 +27,8 @@
  *   --only <text>          keep only the URLs containing this text
  *   --limit <n>            send at most n URLs
  *   --concurrency <n>      parallel requests (default 4)
+ *   --delay <ms>           pause after each request, per worker (default 0; the metadata endpoint
+ *                          has a small per-minute read quota: use --concurrency 1 --delay 1500)
  *   --token <token>        OAuth access token (also GOOGLE_ACCESS_TOKEN)
  *   --quota-project <id>   Cloud project charged for the calls (x-goog-user-project header)
  *
@@ -60,7 +62,7 @@ const TOKEN_URI = "https://oauth2.googleapis.com/token";
 const USAGE = `usage: node scripts/submit-indexing.cjs <urls|publish|status|sitemaps|submit-sitemap> [options]
        node scripts/submit-indexing.cjs --self-test
 options: --sitemap <path|url> --property <url> --only <text> --limit <n> --concurrency <n>
-         --token <token> --quota-project <id>
+         --delay <ms> --token <token> --quota-project <id>
 Read the header of the script for the credential setup.`;
 
 const NO_CREDENTIALS = `no Google credentials found. Either:
@@ -240,7 +242,11 @@ function describeError(result) {
 function hintFor(result) {
   const message = (result.json && result.json.error && result.json.error.message) || "";
   if (result.status === 401) return "\n      hint: token expired or missing the indexing/webmasters scopes";
-  if (result.status === 429) return "\n      hint: daily quota reached (200 publish calls per project by default)";
+  if (result.status === 429) {
+    return /per minute/i.test(message)
+      ? "\n      hint: per-minute quota reached; wait a minute, then retry with --concurrency 1 --delay 1500"
+      : "\n      hint: daily quota reached (200 publish calls per project by default)";
+  }
   if (result.status === 403 && /has not been used|is disabled|enable it/i.test(message)) {
     return "\n      hint: enable the API: gcloud services enable indexing.googleapis.com searchconsole.googleapis.com --project=<id>";
   }
@@ -254,7 +260,7 @@ function hintFor(result) {
 }
 
 /** Runs fn over items with a bounded number of parallel calls; stops early when fn returns false. */
-async function forEachLimited(items, concurrency, fn) {
+async function forEachLimited(items, concurrency, delayMs, fn) {
   let index = 0;
   let stop = false;
   async function worker() {
@@ -262,6 +268,7 @@ async function forEachLimited(items, concurrency, fn) {
       const item = items[index++];
       const keepGoing = await fn(item);
       if (keepGoing === false) stop = true;
+      else if (delayMs > 0) await new Promise((resolve) => setTimeout(resolve, delayMs));
     }
   }
   const workers = Array.from({ length: Math.max(1, Math.min(concurrency, items.length)) }, worker);
@@ -271,10 +278,10 @@ async function forEachLimited(items, concurrency, fn) {
 
 // ---------- commands ----------
 
-async function runPublish(urls, creds, concurrency) {
+async function runPublish(urls, creds, pace) {
   const sent = [];
   const failed = [];
-  const stopped = await forEachLimited(urls, concurrency, async (url) => {
+  const stopped = await forEachLimited(urls, pace.concurrency, pace.delayMs, async (url) => {
     const result = await callApi(creds, "POST", `${INDEXING}/urlNotifications:publish`, {
       url,
       type: "URL_UPDATED",
@@ -295,9 +302,9 @@ async function runPublish(urls, creds, concurrency) {
   if (failed.length || skipped) process.exitCode = 1;
 }
 
-async function runStatus(urls, creds, concurrency) {
+async function runStatus(urls, creds, pace) {
   const rows = new Map();
-  await forEachLimited(urls, concurrency, async (url) => {
+  await forEachLimited(urls, pace.concurrency, pace.delayMs, async (url) => {
     const result = await callApi(
       creds,
       "GET",
@@ -410,7 +417,7 @@ async function main() {
   const property = flags.property || defaultProperty();
   const source = flags.sitemap || "site/sitemap.xml";
   const sitemapUrl = /^https?:\/\//.test(source) ? source : property + path.basename(source);
-  const concurrency = Number(flags.concurrency || 4);
+  const pace = { concurrency: Number(flags.concurrency || 4), delayMs: Number(flags.delay || 0) };
 
   let urls = [];
   if (["urls", "publish", "status"].includes(command)) {
@@ -434,9 +441,9 @@ async function main() {
 
   switch (command) {
     case "publish":
-      return runPublish(urls, creds, concurrency);
+      return runPublish(urls, creds, pace);
     case "status":
-      return runStatus(urls, creds, concurrency);
+      return runStatus(urls, creds, pace);
     case "sitemaps":
       return runSitemaps(creds, property);
     case "submit-sitemap":
