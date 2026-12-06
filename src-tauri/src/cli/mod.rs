@@ -908,7 +908,11 @@ fn export_dir(ctx: &Ctx, out: &Path) -> Result<PathBuf, CliError> {
 /// Refuses an export file that would replace the mail of a registered mailbox, or that lies
 /// inside the source folder of a folder mailbox, whatever `--overwrite` says
 /// ([`crate::export::destination_conflict`]).
-fn refuse_mailbox_source(ctx: &Ctx, registry: &Registry, dest: &Path) -> Result<(), CliError> {
+pub(crate) fn refuse_mailbox_source(
+    ctx: &Ctx,
+    registry: &Registry,
+    dest: &Path,
+) -> Result<(), CliError> {
     let sources = tools::protected_sources(&ctx.dirs.data, registry);
     match crate::export::destination_conflict(dest, &sources) {
         None => Ok(()),

@@ -494,6 +494,131 @@ fn a_query_that_matches_nothing_exports_nothing() {
     assert!(work_folders(&dirs.work).is_empty());
 }
 
+/// Arguments of an extraction of `paths` into `out`, matching `QUERY`, in the work folder
+/// `work`, without progress lines.
+fn extract_args<'a>(paths: &[&'a str], out: &'a str, work: &'a str) -> Vec<&'a str> {
+    let mut args = vec!["--extract"];
+    args.extend_from_slice(paths);
+    args.extend([
+        "--query",
+        QUERY,
+        "--out",
+        out,
+        "--work-dir",
+        work,
+        "--progress",
+        "none",
+    ]);
+    args
+}
+
+#[test]
+fn an_existing_destination_of_the_second_mailbox_writes_nothing() {
+    let env = env();
+    let dirs = dirs(&env);
+    let zip = dirs.src.join("export.zip");
+    two_entry_zip(&zip);
+    // A first extraction into another folder gives the names of both export files.
+    let first_out = dirs.src.join("first");
+    std::fs::create_dir(&first_out).expect("mkdir");
+    let first = env.json(&extract_args(&[s(&zip)], s(&first_out), s(&dirs.work)));
+    let exports = first["exports"].as_array().expect("exports");
+    assert_eq!(exports.len(), 2, "{first}");
+    let second = exports[1]["file_name"].as_str().expect("file name");
+    std::fs::write(dirs.out.join(second), b"keep me").expect("existing file");
+
+    let (code, stderr) = env.fails(&extract_args(&[s(&zip)], s(&dirs.out), s(&dirs.work)));
+
+    assert_eq!(code, 4, "{stderr}");
+    assert!(stderr.contains(second), "{stderr}");
+    assert!(stderr.contains("already exists"), "{stderr}");
+    assert!(stderr.contains("nothing was exported"), "{stderr}");
+    assert_eq!(
+        entries(&dirs.out),
+        [second],
+        "the first file is not written"
+    );
+    assert_eq!(
+        std::fs::read(dirs.out.join(second)).expect("existing"),
+        b"keep me"
+    );
+    assert!(work_folders(&dirs.work).is_empty());
+}
+
+#[test]
+fn two_mailboxes_with_one_export_name_write_nothing() {
+    let env = env();
+    let dirs = dirs(&env);
+    // Two zips with the same file name hold mailboxes with the same names.
+    let (a, b) = (dirs.src.join("a"), dirs.src.join("b"));
+    std::fs::create_dir(&a).expect("mkdir a");
+    std::fs::create_dir(&b).expect("mkdir b");
+    two_entry_zip(&a.join("export.zip"));
+    two_entry_zip(&b.join("export.zip"));
+    let (zip_a, zip_b) = (a.join("export.zip"), b.join("export.zip"));
+
+    let (code, stderr) = env.fails(&extract_args(
+        &[s(&zip_a), s(&zip_b)],
+        s(&dirs.out),
+        s(&dirs.work),
+    ));
+
+    assert_eq!(code, 4, "{stderr}");
+    assert!(stderr.contains("would both be exported to"), "{stderr}");
+    assert!(entries(&dirs.out).is_empty(), "{:?}", entries(&dirs.out));
+    assert!(work_folders(&dirs.work).is_empty());
+
+    // --overwrite does not let the second file replace the first one either.
+    let mut args = extract_args(&[s(&zip_a), s(&zip_b)], s(&dirs.out), s(&dirs.work));
+    args.push("--overwrite");
+    let (code, stderr) = env.fails(&args);
+    assert_eq!(code, 4, "{stderr}");
+    assert!(entries(&dirs.out).is_empty(), "{:?}", entries(&dirs.out));
+}
+
+/// A failure found only while writing (the second source cannot be read) after a file was
+/// written: exit 6, the written file listed on stdout and on stderr with the failing mailbox.
+#[cfg(unix)]
+#[test]
+fn a_failed_export_after_a_written_file_exits_6_and_lists_the_written_file() {
+    use std::os::unix::fs::PermissionsExt as _;
+
+    let env = env();
+    let dirs = dirs(&env);
+    let copy = env._tmp.path().join("gmail-takeout-sample-copy.mbox");
+    let mode = std::fs::metadata(&copy).expect("copy").permissions().mode();
+    std::fs::set_permissions(&copy, std::fs::Permissions::from_mode(0o000)).expect("chmod");
+    if std::fs::File::open(&copy).is_ok() {
+        // Running as root: the file stays readable, the failure cannot be simulated.
+        std::fs::set_permissions(&copy, std::fs::Permissions::from_mode(mode)).expect("chmod");
+        eprintln!("skipped: an unreadable file can still be read by this user");
+        return;
+    }
+    let mut args = extract_args(&[s(&env.mbox), s(&copy)], s(&dirs.out), s(&dirs.work));
+    args.push("--json");
+
+    let output = env.run(&args);
+    std::fs::set_permissions(&copy, std::fs::Permissions::from_mode(mode)).expect("chmod");
+
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert_eq!(output.status.code(), Some(6), "{stderr}");
+    let result: Value = serde_json::from_slice(&output.stdout).expect("JSON stdout");
+    assert_eq!(result["indexed"], false);
+    let exports = result["exports"].as_array().expect("exports");
+    assert_eq!(exports.len(), 1, "{result}");
+    assert_eq!(exports[0]["file_name"], "gmail-takeout-sample export.mbox");
+    let written = exports[0]["path"].as_str().expect("path");
+    assert!(
+        stderr.contains("\"gmail-takeout-sample-copy\" was not exported"),
+        "{stderr}"
+    );
+    assert!(
+        stderr.contains(&format!("already written: {written}.")),
+        "{stderr}"
+    );
+    assert_eq!(entries(&dirs.out), ["gmail-takeout-sample export.mbox"]);
+}
+
 /// Ctrl-C during the indexing: exit 130, nothing on stdout, nothing exported, the work folder
 /// deleted. The signal is sent once the first progress event shows the job running.
 #[cfg(unix)]
