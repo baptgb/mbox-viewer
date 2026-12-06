@@ -3,12 +3,13 @@ title: Classer les messages avec des tags
 description: Classez vos messages dans Mbox Viewer avec des tags de 16 couleurs, puis retrouvez-les d'un clic ou avec l'opérateur tag. Le fichier mbox reste intact.
 section: sort-and-classify
 order: 1
-updated: 2026-12-03
+updated: 2026-12-06
 related:
   - sort-and-classify/virtual-folders
   - sort-and-classify/multiple-selection
   - sort-and-classify/keyboard-shortcuts
   - mcp/claude-desktop
+  - command-line/tags-and-folders
 screenshots:
   - file: tag-picker.png
     alt: Le sélecteur de tags est ouvert sous un message sélectionné et affiche un champ de filtre ainsi que les tags Client Atlas et To review.
@@ -68,6 +69,13 @@ faq:
       Oui, si vous l'y autorisez. Dans les **Paramètres**, la section **Serveur MCP (agents IA)**
       contient l'option **Autoriser les modifications des tags et des dossiers**. L'agent ne peut
       étiqueter des messages que lorsque cette option est cochée.
+  - q: Puis-je poser des tags depuis un script ?
+    a: >-
+      Oui. La commande `--create-tag` crée un tag, et `--add-tag` le pose sur les messages qui
+      correspondent à `--query`, sur une liste d'identifiants `--ids` ou sur les messages d'un
+      dossier `--folder`. Lancez d'abord la commande avec `--dry-run` pour voir combien de messages
+      correspondent. Ces commandes fonctionnent pendant que l'application est ouverte, qui affiche
+      le changement à sa lecture suivante.
 ---
 
 Un tag est une étiquette de couleur que vous posez sur des messages pour les classer sans toucher

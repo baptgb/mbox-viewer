@@ -3,7 +3,7 @@ title: Export messages
 description: Export a folder or selected messages from Mbox Viewer as one .mbox file or as a zip of .eml files. One export holds 10,000 messages and 2 GiB.
 section: sort-and-classify
 order: 4
-updated: 2026-12-03
+updated: 2026-12-06
 published: 2026-12-03
 related:
   - sort-and-classify/virtual-folders
@@ -11,6 +11,7 @@ related:
   - sort-and-classify/multiple-selection
   - getting-started/open-eml-files-and-folders
   - about/command-line
+  - command-line/extract-from-an-archive
 screenshots:
   - file: folder-context-menu.png
     alt: >-
@@ -70,6 +71,13 @@ faq:
     a: >-
       No. Each message keeps its original bytes, headers and attachments. The `.mbox` format adds
       the `From ` line that separates messages, and the `.eml` files hold each message without it.
+  - q: Can I export the messages of an archive without adding it to the app?
+    a: >-
+      Yes. The command `mbox-viewer --extract takeout.zip --query 'from:bank' --out ~/Exports`
+      indexes the archive in a private temporary folder, writes the export and deletes that folder.
+      It works while the app is open and leaves nothing in the list of mailboxes. [Extract the
+      messages that match a search](/docs/command-line/extract-from-an-archive) explains the
+      options.
 ---
 
 Mbox Viewer can write the messages of a virtual folder into a new file, and it can do the same

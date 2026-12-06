@@ -3,7 +3,7 @@ title: Où sont stockées vos données
 description: Mbox Viewer range ses index, ses imports et ses tags dans un dossier et ses journaux dans un autre. Cette page dit où ils sont sur macOS, Windows et Linux.
 section: getting-started
 order: 8
-updated: 2026-12-03
+updated: 2026-12-06
 related:
   - getting-started/install-macos
   - getting-started/install-windows
@@ -12,6 +12,7 @@ related:
   - getting-started/open-eml-files-and-folders
   - sort-and-classify/tags
   - mcp/overview
+  - command-line/overview
 faq:
   - q: Mbox Viewer modifie-t-il mes fichiers mbox ?
     a: >-
@@ -74,6 +75,12 @@ faq:
       Non. Mbox Viewer utilise toujours les emplacements indiqués dans les tableaux de cette page.
       Vos fichiers mbox peuvent en revanche se trouver sur n'importe quel disque, car seuls les
       index et les annotations vivent dans le dossier de données.
+  - q: À quoi sert le fichier .lock-owner.json ?
+    a: >-
+      C'est une courte note qui désigne le processus qui utilise le dossier de données.
+      L'application et les commandes qui exigent qu'elle soit fermée l'écrivent quand elles prennent
+      `.lock` et la suppriment à la fin. Mbox Viewer ne la lit que pour vous dire qui occupe le
+      dossier. Une note restée après un plantage ne cause donc aucun problème.
 ---
 
 Mbox Viewer range ses index, ses copies importées, ses tags, ses dossiers virtuels et ses réglages
@@ -117,7 +124,8 @@ dossiers.
 | `indexes/<identifiant de boîte>/vectors.bin` | Les données préparées de la [recherche IA](/docs/search/ai-search), environ 28 Mo pour 100 000 messages | Oui, l'application les prépare de nouveau en arrière-plan |
 | `models/` | Le modèle de recherche IA (149 Mo), si vous l'avez installé | Oui, en installant de nouveau le modèle dans les Paramètres |
 | `settings.json` | La langue, les préférences de lecture et les réglages du serveur MCP, jeton compris | En partie |
-| `.lock` | Le verrou qui empêche deux exemplaires de l'application d'utiliser le dossier en même temps | Oui |
+| `.lock` | Le verrou qui empêche deux exemplaires de l'application, ou l'application et une [commande](/docs/command-line/overview) qui modifie la liste des boîtes mail, d'utiliser le dossier en même temps | Oui |
+| `.lock-owner.json` | La note qui désigne le processus qui tient `.lock` (l'application, ou une commande avec son numéro de processus et son heure de départ) | Oui, elle est réécrite au démarrage suivant |
 
 L'identifiant de boîte est calculé à partir du chemin complet du fichier mbox, ou du fichier
 `.eml`, du fichier `.emlx` ou du dossier importé. C'est pourquoi un

@@ -3,13 +3,14 @@ title: Problèmes d'indexation
 description: Débloquez une boîte mail restée En attente, marquée Fichier modifié, Fichier introuvable ou Index à reconstruire, ou indexée avec trop peu de messages.
 section: troubleshooting
 order: 2
-updated: 2026-12-02
+updated: 2026-12-06
 related:
   - getting-started/open-your-first-mbox
   - getting-started/open-eml-files-and-folders
   - troubleshooting/search-finds-nothing
   - about/limits
   - sort-and-classify/tags
+  - command-line/index-mailboxes
 screenshots:
   - file: sidebar.png
     alt: La barre latérale de Mbox Viewer liste les boîtes mail, les libellés, les tags et les dossiers virtuels.
@@ -69,6 +70,14 @@ faq:
     a: >-
       Le dossier ne contient aucun fichier `.eml` ou `.emlx`, ou il en contient plus de 500 000. Dans
       un dossier, Mbox Viewer ne lit que ces deux extensions et il ignore les fichiers cachés.
+  - q: Pourquoi mbox-viewer --index se termine-t-il avec le code 5 ou 6 ?
+    a: >-
+      Le code 5 signifie que l'application ou une autre commande utilisait le dossier de données :
+      la commande n'a donc rien changé. Quittez l'application et relancez la commande, ou ajoutez
+      `--wait 6h` pour qu'elle attende. Le code 6 signifie que l'indexation a échoué pour au moins
+      une boîte mail, que le résultat et les lignes d'erreur désignent. Une fois la cause corrigée,
+      `mbox-viewer --update` réindexe seulement les boîtes mail dont la source a changé ou dont la
+      dernière indexation a échoué.
 ---
 
 Mbox Viewer lit un fichier `.mbox` une fois et construit un index de recherche dans son dossier

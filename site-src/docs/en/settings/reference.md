@@ -3,12 +3,13 @@ title: Settings reference
 description: The Settings dialog has four sections. This page gives the label and default value of each option, the fields of settings.json and where they are stored.
 section: settings
 order: 2
-updated: 2026-12-03
+updated: 2026-12-06
 related:
   - settings/language
   - mcp/overview
   - mcp/claude-desktop
   - search/ai-search
+  - command-line/settings-and-ai-model
 screenshots:
   - file: settings-mcp.png
     alt: MCP server (AI agents) section of the Settings dialog with Enable the MCP server ticked, the All mail mailbox ticked and the Export the Claude Desktop extension button
@@ -61,6 +62,12 @@ faq:
     a: >-
       All of them take effect in Mbox Viewer at once. An MCP client picks up policy changes on its
       next request, but it needs a restart after the first setup or a token change.
+  - q: Can I change the settings from the command line?
+    a: >-
+      Yes. The command `mbox-viewer --settings` shows them while the app is open and never prints
+      the MCP token. The command `--set-settings` changes the language, the MCP options and the
+      model prompt. It runs only while the app is closed, because the app rewrites `settings.json`
+      from its memory.
 ---
 
 This page lists every option of the Mbox Viewer **Settings** dialog with its exact label, its

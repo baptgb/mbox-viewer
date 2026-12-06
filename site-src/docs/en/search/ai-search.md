@@ -3,7 +3,7 @@ title: AI search
 description: AI search uses an optional 149 MB local model to find messages about a topic without the exact words, in French and English. See examples and limits.
 section: search
 order: 8
-updated: 2026-12-03
+updated: 2026-12-06
 published: 2026-12-03
 related:
   - search/search-basics
@@ -12,6 +12,7 @@ related:
   - settings/reference
   - mcp/tools
   - about/command-line
+  - command-line/settings-and-ai-model
 screenshots:
   - file: ai-search-dialog.png
     alt: >-
@@ -76,6 +77,12 @@ faq:
       Yes. With **AI search** on, the query `March invoice` also finds a message titled "Facture de
       mars" and another titled "Your payment of 03/2026", although neither contains the words you
       typed. The [Examples](#examples) section lists four more.
+  - q: Can I install the model from a terminal?
+    a: >-
+      Yes. Close the app, then run `mbox-viewer --install-model`. The option `--allow-fallback`
+      accepts the larger download from the fallback server in advance, `--model-status` shows
+      whether the model is installed, and `--uninstall-model --yes` removes it. [Settings and the AI
+      model from a terminal](/docs/command-line/settings-and-ai-model) gives the details.
 ---
 
 AI search finds the messages that talk about a topic, even when they do not contain the words you

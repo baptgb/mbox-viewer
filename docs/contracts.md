@@ -12,7 +12,7 @@
 | Engine (v0.6) | `src-tauri/src/mbox/extract/`, `index/stats.rs`, `index/similar.rs`, `index/multi.rs`, `export.rs` | `attachment_text`, `MailboxIndex::statistics`, `MailboxIndex::similar`, `search_many`, `write_mbox` / `write_eml_zip` ("Engine additions (v0.6)") |
 | State | `src-tauri/src/state.rs` | `AppState`, `MailboxInfo`, `MailboxMeta`, `MailboxStatus` |
 | Commands | `src-tauri/src/commands/mod.rs` | Tauri commands + `MessageDetail` |
-| Command line | `src-tauri/src/cli/` | `parse_args`, `Invocation`, `Command`, `run`, `execute`, exit codes (v0.5.1, "Command line"; v0.6, "Surfaces (v0.6)") |
+| Command line | `src-tauri/src/cli/` (`args.rs`, `spec.rs`, `mod.rs`, `render.rs`, `session.rs`, `progress.rs`, `signals.rs`, `read.rs`, `mailboxes.rs`, `extract.rs`, `annotate.rs`, `admin.rs`), `src-tauri/src/state/instance.rs` | `parse_args`, `Invocation`, `Command`, `run`, `execute`, exit codes (v0.5.1, "Command line"; v0.6, "Surfaces (v0.6)"); v0.10: the command table `spec::COMMANDS`, `GUI_COVERAGE`, `Reply`, `Session`, `Reporter`, `Signal`, the instance lock and its owner note ("Command line, complete (v0.10)") |
 | MCP (v0.6) | `src-tauri/src/mcp/insight.rs`, `export_tool.rs`, `prompts.rs` | the v0.6 tools, prompts and their `*_view` functions shared with the command line ("Surfaces (v0.6)") |
 | Front | `src/api/types.ts`, `src/api/index.ts` | TS mirror of the DTOs + `Api` interface |
 
@@ -332,6 +332,13 @@ Spec: `docs/superpowers/specs/2026-12-02-mcp-server-design.md`. Backend: `src-ta
   `isError` (`mcp_disabled: …` / `invalid_token: …`), `resources/list` and
   `resources/templates/list` return `[]`, `resources/read` a JSON-RPC error; unreadable or corrupt
   `settings.json` → defaults, i.e. disabled (fail closed).
+- (v0.10) The app takes the instance lock with `state::instance::try_acquire` and an `app` owner,
+  which writes `<data_dir>/.lock-owner.json` (removed at a clean exit). When the lock is held by
+  another process, the app shows a native busy message in English or French and exits with code 1
+  instead of exiting silently. The exclusive commands of the command line take the same lock
+  with a `command_line` owner, then run the legacy data folder migration and the orphan index
+  cleanup like app setup ("Command line, complete (v0.10)", "Lock protocol and owner note"). The
+  MCP server and the read and annotation commands never touch the lock.
 
 ### Tools
 
@@ -437,7 +444,11 @@ withheld (`internal`).
   never deleted. Every write, in the app and in the server, is a transaction: lock, reread the
   file, compare its BLAKE3 hash with the one recorded at the last load or write, reparse if it
   changed, (server) recheck the policy and that the mailbox is still in `mailboxes.json`, apply,
-  write atomically, record the new hash, unlock. This covers every mutation of the app store
+  write atomically, record the new hash, unlock. Since v0.10 the command line is a third writer
+  (the annotation commands, "Command line, complete (v0.10)"): it follows the same transaction and
+  rechecks under the annotations lock that the mailbox is still in `mailboxes.json`, so it never
+  recreates the annotations of a removed mailbox; it has no policy check (the local user runs it).
+  It opens the file like the server (missing → empty, corrupt or unknown version → refused). This covers every mutation of the app store
   (tags, folders, assignments, legacy key migration, setting a corrupt file aside, deletion) and
   `remove_mailbox` / the adoption of a moved file's annotations.
 - Reads reload the file when its size or full-precision mtime changed (staleness is acceptable
@@ -459,6 +470,12 @@ withheld (`internal`).
 - App side: when swapping a rebuilt index into place fails after the previous index was detached
   (Windows: files open in another process), the intact previous index is reopened and the mailbox
   stays `ready` (warning in the log) instead of an error.
+- (v0.10) Only the holder of the instance lock (the app, or an exclusive command of the command
+  line) builds, swaps or deletes indexes. An exclusive command runs `cleanup_orphan_indexes()`
+  after loading the registry, like app startup, so staging folders left by a killed job are
+  removed by the next app start or exclusive command; until then a read command may report such
+  a mailbox as `indexing`. The owner note `.lock-owner.json` names the holder; the app shows a
+  native message when a command holds the folder.
 
 ## MCP bundles (v0.4.1)
 
@@ -652,6 +669,8 @@ CLI commands give a usage error), never a panic.
   resolves to the only mailbox whose name starts with it. Names and the argument are compared in
   NFC, then lowercase (a decomposed file name matches a composed argument). Several matches give a
   usage error that lists the id, name, kind and path of each candidate.
+  Since v0.10 an argument that names an existing file or folder resolves, after the exact id and
+  name and before the prefix, to the registered mailbox with that source path or archive part.
 - The command line reads the data directory of the app (`mcp::paths`) through the read-only
   catalog of the MCP server (`mcp::catalog`). The results are built by the MCP read tools
   (`mcp::tools::search_view`, `message_json`, `thread_view`, `labels_view`,
@@ -659,6 +678,8 @@ CLI commands give a usage error), never a panic.
   except the token-budget caps named in the table (`labels_view` takes its cap as a parameter).
   There is no token. The command line never indexes. It never writes the registry, the settings,
   the annotations or the logs, never takes the instance lock and never appends to the audit log.
+  Since v0.10 this sentence holds for the read and info classes only: the annotation, exclusive
+  and private commands are described in "Command line, complete (v0.10)".
   A missing data directory or registry means no mailbox. A registry that cannot be read or
   parsed is an error (`mcp::catalog::Registry::try_load`; `Registry::load` keeps failing closed).
 - Text output is UTF-8 without colours. Tables have a header line, one record per line, columns
@@ -690,6 +711,13 @@ a closed pipe).
 | 2 | Usage error, including an ambiguous mailbox name prefix. |
 | 3 | The data directory cannot be located or read, or `mailboxes.json` is corrupt. |
 | 4 | The output cannot be written (other than a closed pipe, which is 0). |
+| 5 | (v0.10) Busy: the app or another command holds the data folder (exclusive commands, after `--wait` if given). Nothing was changed. |
+| 6 | (v0.10) A job ran and failed for at least one target; the JSON result is still printed on stdout. |
+| 129, 130, 143 | (v0.10) Interrupted by SIGHUP, SIGINT (Ctrl-C) or SIGTERM; the jobs were cancelled cleanly and stdout is empty. |
+
+Since v0.10 exit 1 also covers tags, folders, attachments, the model and coded refusals of the
+engine, and exit 2 also covers validation codes and a missing `--yes`: see "Command line,
+complete (v0.10)", "Exit codes and texts".
 
 - Windows release builds use the GUI subsystem. Like `--mcp`, the command line attaches to the
   console of its parent before writing. An interactive cmd.exe neither waits for a GUI program nor
@@ -999,7 +1027,8 @@ the MCP tools (`insight::statistics_view`, `similar_view`, `attachment_text_view
 - `--attachment-text` prints `Message`, `Attachment`, `File`, `Type`, `Size`, `Format` and
   `Flags` lines, a blank line and the text (or the hint). An unknown attachment of an existing
   message gives `attachment not found: <index>` (exit 1).
-- `--export` is the only command that writes. `--out` must be an existing folder outside the
+- `--export` is the only command of v0.6 that writes (v0.10 adds `--raw --out`,
+  `--save-attachment` and `--extract` as file writers). `--out` must be an existing folder outside the
   data and logs directories of the app (usage error otherwise). The file name follows
   `export_tool::export_name` (a bad `--file-name` is a usage error). Unknown ids are reported on
   stderr as `mbox-viewer: warning: message_not_found: these ids were not found: <ids>`. Exit codes:
@@ -1088,8 +1117,8 @@ Backend: `src-tauri/src/annotations.rs` (kinds, refresh bookkeeping, revision co
 ### Staleness and refresh (never on a timer)
 
 - The annotations store keeps a revision counter (`AnnotationsFile.revision`), incremented by
-  every write that changes tags, folders, queries or memberships (static or dynamic), in the app
-  and in the MCP server. A write that only records refresh bookkeeping does not increment it.
+  every write that changes tags, folders, queries or memberships (static or dynamic), in the app,
+  in the MCP server and in the command line (v0.10). A write that only records refresh bookkeeping does not increment it.
   Each tag and folder records in `changed` the revision of the write that created it or last
   changed which messages it holds.
 - The index exposes its generation (`MailboxIndex::generation() -> u64`, a hash of the ids of
@@ -1160,8 +1189,11 @@ and the reveal run on the Rust side, like `save_attachment` and `reveal_mcp_audi
 
 - `list_tags_and_folders` and the `mbox://<id>/folders` resource: each folder is `{ id, name,
   count, kind, query?, refreshed_at? (RFC 3339), stale? (only when true), refresh_error? (code) }`.
-  The MCP server never refreshes a dynamic folder: it reads the membership of the last refresh
-  made by the app.
+  Dynamic folders are never refreshed by the MCP server: it reads the membership of the last
+  refresh. Since v0.10 the command line refreshes them (`--refresh-folders`, and the annotation
+  commands that change a folder's query or create one), with the catalog index as `QueryRunner`
+  and the generation of the index it opened; if the app later swaps a new index in, the folder
+  becomes stale and is refreshed again.
 - `add_to_folder` / `remove_from_folder` on a dynamic folder: `invalid_argument` ("dynamic
   folder, its messages come from its query"), nothing changes. `create_folder` keeps creating
   static folders.
@@ -1502,7 +1534,7 @@ interface EmbeddingProgress {           // event "embedding-progress"
 | `get_model_status` | (none) | `ModelStatus` | no disk hashing (sizes of the installed files only) |
 | `install_model` | `fallback?` | `ModelStatus` | starts the download in the background and returns at once (`downloading`); `model_install_running` when an install runs; `fallback: true` only after the user confirmed `FALLBACK_DOWNLOAD_BYTES`, refused (uncoded `other` error) unless `fallback_available` is true |
 | `cancel_model_install` | (none) | `ModelStatus` | idempotent; keeps the `.part` files so that the next install resumes (an install deletes the `.part` files of the other kind of install, and only `model.safetensors`, `tokenizer.json` and `manifest.json` reach the model folder); the cancel is checked between redirects and after every read |
-| `reinstall_model` | (none) | `ModelStatus` | "Download again": deletes the installed model folder (vectors kept, same model id), then `install_model()` |
+| `reinstall_model` | (none) | `ModelStatus` | "Download again": deletes the installed model folder (vectors kept, same model id), then `install_model()`. v0.10: the folder is first renamed to `models.removing-<16 hex>`, then deleted |
 | `uninstall_model` | (none) | `ModelStatus` | `model_install_running` while an install runs (cancel it first); otherwise cancels the embedding jobs, drops the loaded model, deletes `models/` and every `vectors.bin`, and sets `Settings.model.prompt` to `never` (`snoozed_until` null); state `not_installed` |
 | `set_model_prompt` | `prompt, snoozedUntil?` | `ModelStatus` | persists `Settings.model.prompt` (`"ask"` or `"never"`) and `snoozed_until` (Unix seconds; omitted or `null` clears it) |
 | `cancel_embedding` | `mailboxId` | (none) | idempotent; the mailbox becomes `cancelled` until its next job (the vectors written so far are kept) |
@@ -1572,3 +1604,542 @@ Errors `model_not_installed`, `model_install_running`, `model_download_failed` (
 `model_checksum_mismatch` (`file`), `model_not_enough_disk_space` (`needed`, `available`),
 `model_unreadable`; search warnings `semantic_index_incomplete` (`done`, `total`) and
 `semantic_query_empty` (`docs/messages.md`, section "Local model (v0.9)").
+
+### Headless use (v0.10)
+
+- Rename-first removal: `model::install::remove_all` (the `models/` folder, `uninstall_model`)
+  and `remove_installed` (the model folder, `reinstall_model`) first rename the folder to
+  `<data_dir>/models.removing-<16 hex>` (`REMOVING_PREFIX`), then delete it. A failed rename
+  returns the error and changes nothing; a delete that fails after the rename is logged, and the
+  next removal sweeps the leftovers. On Windows a model mapped by another process (an MCP server,
+  a read command) therefore never leaves a half-deleted model folder.
+- `AppState::load_headless(data_dir)` restores the settings and the registry like `load`, then
+  reconciles the recorded model state with the disk (`semantic_reconcile`, the first half of
+  `semantic_startup`) and queues no embedding job. `AppState::load` keeps calling both halves.
+- `AppState::set_auto_embedding(bool)` (default true) gates `semantic_after_ready` and the
+  queueing that ends a model install; `--no-embed` sets it to false. `queue_embedding(id)` and
+  `queue_missing_embeddings()` serve `--embed` and are not gated (`model_not_installed` without
+  the model).
+- `state::semantic::model_status_readonly(data_dir)` serves `--model-status`: it reads
+  `settings.json` and the model manifest only, never creates the data folder and never reports a
+  download of another process (`installed` when the files are present, `failed` when the settings
+  say installed but the files are gone, `not_installed` otherwise).
+- The install thread, the embedding worker and the indexing jobs each hold an activity guard
+  (`AppState::wait_idle`, `cancel_all`, `shutdown`, `shutdown_interrupted`), handed over so that
+  the count never reaches zero between an indexing job and the embedding that follows it.
+
+## Command line, complete (v0.10)
+
+Released in v0.10.0. Spec: `docs/superpowers/specs/2026-12-06-cli-complete-design.md` (this
+section is authoritative where they differ). Code: `src-tauri/src/cli/` (`spec.rs` command table,
+`args.rs` grammar, `mod.rs` dispatch, `CliError` and `Reply`, `session.rs`, `progress.rs`,
+`signals.rs`, `render.rs`, and one module per command group: `read.rs`, `mailboxes.rs`,
+`extract.rs`, `annotate.rs`, `admin.rs`), `src-tauri/src/state/instance.rs` (instance lock and
+owner note) and `src-tauri/src/busy.rs` (the app's busy message). The parser, `--help` and
+`--help <command>` are generated from `cli::spec::COMMANDS` and `cli::spec::OPTIONS`; the test
+`src-tauri/tests/cli_docs.rs` checks that every command flag and every option of that table
+appears in this section and in the `command-line/reference` pages of the site, and a unit test of
+`spec.rs` checks `GUI_COVERAGE` against `generate_handler!` in `lib.rs`. `docs/messages.md` is
+unchanged: the busy, confirmation and interruption texts are plain command line texts, like the
+other `CliError` texts. Output stays English.
+
+### Classes
+
+Every command belongs to exactly one class (`cli::spec::Class`). The class, not the command,
+decides what the command may touch and what happens while the app runs.
+
+| Class | `Class` | Writes | Instance lock | App open |
+|---|---|---|---|---|
+| info | `Info` | nothing, reads no mailbox data | never touched | works |
+| read | `Read` | nothing in the data folder; at most one file outside it (`--out`) | never opened, probed or created | works; a mailbox being indexed answers `mailbox_not_ready` |
+| annotations | `Annotate` | only `annotations/<id>.json`, through the transaction protocol | never touched | works; the app shows the change at its next read |
+| exclusive | `Exclusive` | registry, indexes, imports, settings, model folder, vector stores | taken for the whole process | refused with exit 5, nothing changed; `--wait` waits |
+| private | `Private` | its own work folder, plus the export files | the work folder's own `.lock` | works |
+
+| Path | Writer | Rule |
+|---|---|---|
+| `.lock` | the holder (app or exclusive command) | exclusive commands take it; info, read and annotation commands never open it (a probe could make an app that starts at that instant fail its own `try_lock`) |
+| `.lock-owner.json` | the holder | written after locking, removed at a clean exit, informational only |
+| `mailboxes.json` | the holder, from its in-memory map | exclusive only (a foreign entry would vanish at the holder's next write and its index would become an orphan) |
+| `indexes/<id>/`, `<id>.staging`, `imports/` | indexing jobs of the holder | exclusive only |
+| `settings.json` | the holder, whole-file writes from memory | exclusive only (lost update otherwise, MCP policy included) |
+| `models/`, `indexes/<id>/vectors.bin` | install thread and embedding worker of the holder | exclusive only |
+| `annotations/<id>.json` | app, MCP server, command line | annotations and exclusive commands, through `AnnotationStore::transact` |
+
+After a killed exclusive command, `status_of` may report `indexing` (a staging folder exists) to
+read and annotation commands until the next exclusive command or app start removes it.
+
+### Lock protocol and owner note
+
+An exclusive session (`cli::session::Session::exclusive`):
+
+1. Resolves the folders (`mcp::paths::Dirs`, debug `--data-dir`) and installs the signal handling.
+2. Calls `state::instance::try_acquire(data_dir, &LockOwner::command_line(<flag>))`. On
+   `LockError::Busy(owner)` it returns `CliError::Busy` (exit 5, stdout empty) with the note read
+   after the failed `try_lock`. With `--wait <duration>` it prints `mbox-viewer: waiting for
+   <holder> to release the data folder…` on stderr; a helper thread blocks on
+   `instance::acquire_blocking` (`File::lock`) and the main thread waits on a channel with the
+   deadline (no polling). An expired wait is exit 5 with the wait-expired text. A signal during
+   the wait ends it at once with exit 130, 143 or 129 and `interrupted: the data folder was still
+   in use, so nothing was changed.`: nothing was started.
+3. The guard writes `<data_dir>/.lock-owner.json` atomically (`write_json_atomic`); a failed
+   write is only logged and the lock is still held.
+4. Unless `--data-dir` is given, runs `state::migrate_data_dir(&mcp::paths::legacy_data_dirs(),
+   data_dir)`, exactly like app setup (`migrate_data_dir` returns as soon as `mailboxes.json`
+   exists, so a first `--index` that skipped it would hide the legacy data for good).
+5. Builds `AppState::load_headless(data_dir)`, installs the `cli::progress::Reporter` as status
+   and semantic emitter, then runs `cleanup_orphan_indexes()` (the lock is held and no job runs).
+   It never runs `cleanup_temp` (the attachment folder of the app) or `check_folder_sources`.
+6. Does the work, waits for idle (`Session::wait`), then `Session::finish`: `AppState::shutdown()`
+   (or `shutdown_interrupted()` after a signal), drop the state, remove the owner note, close the
+   lock file. `run()` writes stdout only after that, so a slow pipe reader never keeps the app
+   from starting. Dropping an unfinished session (early return) does the same cleanup.
+
+Owner note (`state::instance::LockOwner`, serde):
+
+```json
+{ "kind": "command_line", "pid": 5151, "command": "--index", "started_at": 1796565720, "version": "0.10.0" }
+```
+
+`kind` is `"app"` (with `command: null`) or `"command_line"`; `started_at` is in Unix seconds.
+The note is read only after a failed `try_lock` (on Windows `LockFileEx` makes the locked `.lock`
+unreadable) and only to tell the user who holds the folder; no decision depends on it, because a
+killed holder leaves it behind. A missing or unparseable note reads as no owner
+(`instance::read_owner` → `None`). `InstanceGuard` removes the note on drop, then closes the lock
+file, which releases the OS lock (a crash releases it too). `state::acquire_instance_lock` and
+`instance::try_acquire` take the same OS lock.
+
+### App side
+
+- Setup takes the lock through `instance::try_acquire(data_dir, &LockOwner::app())`, which writes
+  the note, and keeps the guard for the whole life of the app.
+- When the lock is held, the app creates no main window, migrates, loads and cleans nothing, and
+  shows a native message (`busy::show_and_exit`, non-blocking `dialog().message(..).show(..)`;
+  the callback exits with code 1). The text is in English or French (`locale::resolve` on the
+  stored language setting), in Rust and not in `docs/messages.md`, because no frontend ever
+  renders it. With a command line owner it reads "Mbox Viewer cannot open its data folder because
+  the command `mbox-viewer --index` (process 5151, started at 14:02) is using it. Wait for it to
+  finish or stop it, then open Mbox Viewer again."; with an app owner or no note, "Another Mbox
+  Viewer process is using the data folder <path>. Close it, then open Mbox Viewer again."
+
+### Private workspace (`--extract`)
+
+`Session::private` creates `mbox-viewer-extract-<random>` (`session::WORK_DIR_PREFIX`) under the
+system temporary folder or under `--work-dir` (which must be an existing folder, usage error
+otherwise), with mode 0700 on Unix, and takes that folder's own `.lock`. Before that it sweeps the
+sibling `mbox-viewer-extract-*` folders that hold a `.lock` it can take (their owner is dead); a
+folder without a lock file is left alone. The state is `AppState::new(work_dir)` (never `load`)
+with its attachment folder inside the work folder. The user's data folder is never opened for
+writing. At the end, after the state and every index handle are dropped (Windows cannot delete
+mapped files), the folder is deleted; a folder that cannot be deleted is reported on stderr
+(`the work folder <path> cannot be deleted (<error>); delete it by hand`) and is not an error.
+An early return or an interruption cancels the jobs and deletes the folder too. A failure to
+create or lock the folder is exit 4.
+
+### Grammar
+
+1. The command flag is `argv[1]`. Positionals and options follow in any order, `--` ends the
+   options, `--name value` and `--name=value` are both accepted (`--name=value` on an option
+   without a value is a usage error, `--yes takes no value`). An option given twice, an option of
+   another command (`--x only applies to --a, --b and --c`, the list taken from the table) and two
+   commands are usage errors. Numbers outside their range are refused, not clamped.
+2. A noun shows (`--settings`, `--model-status`, `--count`); a verb changes, verb first
+   (`--index`, `--create-tag`). `delete` destroys an object; `remove` takes something off
+   something else (`--remove-tag`, `--remove-from-folder`) or forgets a mailbox (`--remove`).
+3. `<mailbox>` comes first, then the objects (tag, folder, id, index). Free query text is
+   positional only for `--search`, `--search-all`, `--stats` and `--count`; elsewhere it is
+   `--query`.
+4. Selection of `--export` and of the bulk commands (`--add-tag`, `--remove-tag`,
+   `--add-to-folder`, `--remove-from-folder`): exactly one of `--query <q>`, `--ids <id,id,...>`,
+   `--ids -` (ids read from stdin, separated by commas, spaces or newlines, at most 16 MiB,
+   `cli::stdin_ids`) and `--folder <id or name>`. `--export` accepts at most 10,000 ids, the bulk
+   commands 500,000 (`args::MAX_BULK_IDS` = `FOLDER_ADD_CAP`).
+5. Mailbox resolution (`cli::resolve_mailbox`): exact id, then exact name (NFC, lowercase), then,
+   when the argument names an existing file or folder, the registered mailbox whose canonical
+   source path or one of whose `archive_parts` matches it, then a unique name prefix. Several
+   matches are exit 2 with the candidates listed (a zip that holds several mailboxes is such a
+   case). A name containing `/` resolves by name before the path step.
+6. Tags and folders resolve by id or by name, case-insensitive. `--color` takes 0 to 15 or a
+   palette name, any case (`mcp::params::COLOR_NAMES`); without `--color` a new tag gets the
+   colour `tag count modulo 16`. Blank tag and folder references are usage errors; blank new
+   names reach the engine (`name_empty`, exit 2).
+7. Global options: `--json` on every command but `--help` and `--version`;
+   `--progress text|json|none` (default `text`) on `--index`, `--update`, `--reindex`, `--embed`,
+   `--install-model`, `--reinstall-model` and `--extract`; `--wait <duration>` (`30s`, `90m`,
+   `8h`, `7d`; 1 s to 7 days, `args::MIN_WAIT` and `MAX_WAIT`) on every exclusive command;
+   `--no-embed` on `--index`, `--update`, `--reindex`, `--install-model` and `--reinstall-model`;
+   `--dry-run` on the four bulk commands; `--yes` on `--remove`, `--delete-tag`,
+   `--delete-folder`, `--uninstall-model`, `--regenerate-mcp-token` (required) and on
+   `--set-settings` (to replace an unreadable `settings.json`). `--data-dir` stays debug-only.
+8. `--entry` needs exactly one `.zip` path. `--out -` exists only for `--save-attachment`, which
+   then refuses `--json`, `--file-name` and `--overwrite`. `--raw --overwrite` needs `--out`.
+   `--file-name` is checked with `export_tool::export_name` (`--export`, `--extract`) or the
+   plain file name rules (`--save-attachment`). `--set-settings` needs at least one change and
+   `--update-tag` at least one of `--name` and `--color`. `--mcp-export-dir none` clears the
+   folder.
+9. `--help` lists the commands in the groups Read, Mailboxes, Extract, Tags and folders, Settings
+   and MCP, AI search model and Info (`spec::GROUPS`), each exclusive command marked "Needs the
+   app to be closed" and `--extract` "Works on a private copy". `--help <command>`, with or
+   without the leading `--`, prints the usage, the class sentence, the options, the JSON shape
+   and the exit codes of the class. An unknown topic or any option after `--help <command>` is a
+   usage error.
+
+### Commands
+
+The 48 commands of `cli::spec::COMMANDS`, in help order. `R` read, `I` info, `A` annotations,
+`X` exclusive, `P` private. The existing commands keep the rows of "Command line (v0.5.1)",
+"Surfaces (v0.6)" and "Dynamic folders and export (v0.7)"; mailbox objects in results are always
+the `list_mailboxes` item (`tools::mailbox_item`), rebuilt from the registry after the work.
+
+| Command | Positionals | Options | Class | `--json` |
+|---|---|---|---|---|
+| `--list-mailboxes` | | `--json` | R | `{ mailboxes: [list_mailboxes item] }` |
+| `--search` | `<mailbox> [<query>...]` | `--limit`, `--offset`, `--sort`, `--mode`, `--json` | R | the `search_messages` result |
+| `--search-all` | `[<query>...]` | `--limit`, `--offset`, `--sort`, `--mode`, `--json` | R | the `search_all_mailboxes` result |
+| `--count` | `<mailbox> [<query>...]` | `--json` | R | `QueryCount { total, warnings? }` |
+| `--message` | `<mailbox> <id>` | `--max-chars`, `--json` | R | the `get_message` result |
+| `--thread` | `<mailbox> <id>` | `--json` | R | the `get_thread` result |
+| `--raw` | `<mailbox> <id>` | `--out <file>`, `--overwrite` (needs `--out`), `--json` | R | `{ id, size, raw }` (lossy UTF-8, like `get_raw_message`) |
+| `--attachment-text` | `<mailbox> <id> <index>` | `--max-chars`, `--json` | R | the `get_attachment_text` result |
+| `--save-attachment` | `<mailbox> <id> <index>` | `--out <folder>` or `--out -` (required), `--file-name`, `--overwrite`, `--json` | R | the MCP `save_attachment` result; with `--out -` the bytes go to stdout and `--json` is refused |
+| `--similar` | `<mailbox> <id>` | `--limit`, `--json` | R | the `search_similar` result |
+| `--stats` | `<mailbox> [<query>...]` | `--group-by` (required), `--limit`, `--json` | R | the `get_statistics` result |
+| `--labels` | `<mailbox>` | `--json` | R | the `list_labels` result |
+| `--suggest-senders` | `<mailbox> <prefix>` | `--json` | R | `{ suggestions: [Suggestion] }` |
+| `--list-archive` | `<zip>` | `--json` | R (no data folder) | `ArchiveListing { entries }` |
+| `--index` | `<path>...` | `--entry <name>` (one zip only), `--no-embed`, `--wait`, `--progress`, `--json` | X | results (below) |
+| `--update` | `[<mailbox>...]` (none: every mailbox) | `--no-embed`, `--wait`, `--progress`, `--json` | X | results |
+| `--reindex` | `<mailbox>...` | `--no-embed`, `--wait`, `--progress`, `--json` | X | results |
+| `--remove` | `<mailbox>...` | `--yes` (required), `--wait`, `--json` | X | results |
+| `--embed` | `[<mailbox>...]` (none: every ready mailbox) | `--wait`, `--progress`, `--json` | X | results |
+| `--export` | `<mailbox>` | selection (required), `--out <folder>` (required), `--format`, `--file-name`, `--overwrite`, `--json` | R | the `export_messages` result |
+| `--extract` | `<path>...` | `--out <folder>` (required), `--query <q>` (default: every message), `--entry`, `--format`, `--file-name` (one resulting mailbox only), `--overwrite`, `--work-dir <folder>`, `--progress`, `--json` | P | `{ indexed, sources: [list_mailboxes item], exports: [export_messages result] }` |
+| `--tags-and-folders` | `<mailbox>` | `--json` | R | the `list_tags_and_folders` result |
+| `--create-tag` | `<mailbox> <name>` | `--color`, `--json` | A | `{ tag, created }` |
+| `--update-tag` | `<mailbox> <tag>` | `--name`, `--color` (at least one), `--json` | A | `{ tag }` |
+| `--delete-tag` | `<mailbox> <tag>` | `--yes` (required), `--json` | A | `{ tag, deleted: true }` |
+| `--add-tag` | `<mailbox> <tag>...` | selection (required), `--dry-run`, `--json` | A | `{ updated, unknown_ids, matched }`; dry run `{ matched, unknown_ids, dry_run: true }` |
+| `--remove-tag` | `<mailbox> <tag>...` | selection (required), `--dry-run`, `--json` | A | same as `--add-tag` |
+| `--create-folder` | `<mailbox> <name>` | `--query <q>` (records the query and files its current matches), `--json` | A | `{ folder, created, added? }` |
+| `--create-dynamic-folder` | `<mailbox> <name>` | `--query <q>` (required), `--json` | A | `{ folder }` |
+| `--rename-folder` | `<mailbox> <folder> <new name>` | `--json` | A | `{ folder }` |
+| `--delete-folder` | `<mailbox> <folder>` | `--yes` (required), `--json` | A | `{ folder, deleted: true }` |
+| `--add-to-folder` | `<mailbox> <folder>` | selection (required), `--dry-run`, `--json` | A | same as `--add-tag` |
+| `--remove-from-folder` | `<mailbox> <folder>` | selection (required), `--dry-run`, `--json` | A | same as `--add-tag` |
+| `--set-folder-query` | `<mailbox> <folder>` | `--query <q>` (required), `--json` | A | `{ folder }` |
+| `--refresh-folders` | `<mailbox> [<folder>...]` (none: the stale ones) | `--json` | A | `{ folders: [folder item] }` |
+| `--settings` | | `--json` | R | `Settings`, `mcp.token` always `null`, plus `mcp.token_set` |
+| `--set-settings` | | `--language system\|en\|fr`, `--mcp on\|off`, `--mcp-writes on\|off`, `--mcp-export-dir <folder>\|none`, `--model-prompt ask\|never` (at least one), `--yes`, `--wait`, `--json` | X | same as `--settings` |
+| `--share` | `<mailbox>...` | `--wait`, `--json` | X | same as `--settings` |
+| `--unshare` | `<mailbox>...` | `--wait`, `--json` | X | same as `--settings` |
+| `--regenerate-mcp-token` | | `--yes` (required), `--wait`, `--json` | X | same as `--settings` |
+| `--mcp-config` | | `--json` | R | `McpConfigSnippets` (it holds the token: that is its purpose) |
+| `--model-status` | | `--json` | R | `ModelStatus` |
+| `--install-model` | | `--allow-fallback`, `--no-embed`, `--wait`, `--progress`, `--json` | X | `ModelStatus` |
+| `--reinstall-model` | | `--no-embed`, `--wait`, `--progress`, `--json` | X | `ModelStatus` |
+| `--uninstall-model` | | `--yes` (required), `--wait`, `--json` | X | `ModelStatus` |
+| `--paths` | | `--json` | I | `{ data_dir, logs_dir, audit_log, settings_file, model_dir, executable }` |
+| `--help` | `[<command>]` | | I | (text only) |
+| `--version` | | | I | (text only: `mbox-viewer <version>`) |
+
+"selection" is exactly one of `--query`, `--ids`, `--ids -` and `--folder` (grammar rule 4).
+"results" is `{ results: [ { input, action, mailbox: <list_mailboxes item> | null, messages?,
+errors?, status_reason?, error?: { code, message, params } } ] }`, one item per target, where
+`action` is `indexed`, `reindexed`, `unchanged`, `prepared`, `removed`, `failed`, `missing` or
+`cancelled`. Tag and folder items are the `list_tags_and_folders` items. A command with an MCP
+twin prints the MCP tool's JSON; otherwise it prints the Tauri return type of this file and
+`src/api/types.ts`, wrapped in an object when it is a list.
+
+### GUI coverage (`cli::spec::GUI_COVERAGE`)
+
+One entry per Tauri command of `generate_handler!`: `Coverage::Cli(<flag>)` or
+`Coverage::Excluded(<reason>)`. The unit test fails when a Tauri command has no entry or an entry
+names a flag that is neither a command of the table nor an early flag (`--mcp`, `--export-mcpb`).
+
+| Tauri command | Command line |
+|---|---|
+| `open_mailbox`, `open_messages`, `open_archives` | `--index` (`--entry` for one zip entry) |
+| `list_archive` | `--list-archive` |
+| `list_mailboxes` | `--list-mailboxes` |
+| `remove_mailbox`, `reindex_mailbox` | `--remove`, `--reindex` (and `--update` for what changed) |
+| `search`, `get_statistics`, `search_similar`, `get_message` | `--search`, `--stats`, `--similar`, `--message` |
+| `get_raw_message`, `suggest_senders`, `preview_query_count` | `--raw`, `--suggest-senders`, `--count` |
+| `save_attachment` | `--save-attachment` |
+| `get_annotations` | `--tags-and-folders` |
+| `create_tag`, `update_tag`, `delete_tag`, `set_message_tags` | `--create-tag`, `--update-tag`, `--delete-tag`, `--add-tag` (and `--remove-tag`) |
+| `create_folder`, `rename_folder`, `delete_folder` | `--create-folder`, `--rename-folder`, `--delete-folder` |
+| `add_to_folder`, `add_search_to_folder`, `remove_from_folder` | `--add-to-folder` (`--ids` or `--query`), `--remove-from-folder` |
+| `create_dynamic_folder`, `set_folder_query` | `--create-dynamic-folder`, `--set-folder-query` |
+| `refresh_dynamic_folder`, `sync_dynamic_folders` | `--refresh-folders` with and without folders |
+| `export_messages_to_file` | `--export` |
+| `get_settings`, `set_settings`, `set_model_prompt` | `--settings`, `--set-settings` (`--model-prompt`; the "Not now" snooze is window-only); `--share` and `--unshare` change the shared mailboxes |
+| `regenerate_mcp_token`, `mcp_config_snippets` | `--regenerate-mcp-token`, `--mcp-config` |
+| `export_mcp_bundle` | the early flag `--export-mcpb <path>` |
+| `get_model_status`, `install_model`, `reinstall_model`, `uninstall_model` | `--model-status`, `--install-model`, `--reinstall-model`, `--uninstall-model` |
+| `cancel_indexing`, `cancel_model_install`, `cancel_embedding` | excluded: Ctrl-C or SIGTERM of the command that runs the job, and `--no-embed`; a job of the app cannot be cancelled from outside |
+| `open_attachment` | excluded (window only, default application): `--save-attachment`, then `open`, `xdg-open` or `start` |
+| `pick_export_path`, `reveal_exported_file` | excluded (window only): `--out` and `--file-name` choose the file, and the path is printed |
+| `reveal_mcp_audit_log` | excluded (window only): `--paths` prints the audit log path |
+
+### Progress (`--progress`)
+
+`cli::progress::Reporter` implements `Emitter` and `SemanticEmitter`, keeps the latest
+`MailboxInfo` per mailbox and the latest `ModelStatus`, and writes to stderr only:
+
+- `text` (default) with stderr on a terminal (`std::io::IsTerminal`): one line rewritten with
+  `\r` and padding, at most 10 times a second (a new phase is always drawn), for example
+  `Indexing "Takeout" (extracting): 1.2 GB of 5.0 GB, 24%`, `Downloading the AI search model:
+  52 MB of 149 MB (34%)`, `Preparing "Takeout" for AI search: 120,000 of 480,000 messages`.
+  Sizes are decimal and rounded, percentages are floored. The line is erased before any note and
+  at the end.
+- `text` otherwise: one line `mbox-viewer: <text>` per phase change and per 10 percent step.
+- `json`: one NDJSON line per event, `{"event":"indexing-progress"|"mailbox-updated"|
+  "model-status"|"embedding-progress","payload":<the Tauri event payload>}`.
+- `none`: nothing.
+
+Mailbox names come from the events or from the registry of the state (read with `try_lock`, so the
+reporter never blocks); an unknown mailbox is named by its id and names are bounded
+(`render::cell`). Throttling happens inside the callbacks with an injectable clock: there is no
+timer thread. Notes during the work (`Reporter::say`) are printed in every mode. Completion is
+never inferred from events: the command waits for idle and reads `state.list()`.
+
+### Signals
+
+Installed by exclusive and private sessions only; read, annotation and info commands keep the
+default behaviour (their writes are atomic). The thread `cli-signals` runs a current-thread tokio
+runtime (the `signal` feature of the existing `tokio` dependency) on SIGINT, SIGTERM and SIGHUP
+(Unix) or Ctrl-C, Ctrl-Break and Ctrl-Close (Windows; Ctrl-C and Ctrl-Break map to SIGINT,
+Ctrl-Close to SIGHUP).
+
+- During `--wait`, a signal ends the command at once with its code: nothing was started.
+- After the lock is taken, the first signal is recorded, `AppState::cancel_all()` runs and stderr
+  says `mbox-viewer: cancelling, press Ctrl-C again to stop at once`. The session waits for idle,
+  finishes cleanly and exits with 130 (SIGINT), 143 (SIGTERM) or 129 (SIGHUP): stdout is empty
+  and stderr says `mbox-viewer: interrupted: <detail>`, for example `indexing of "Takeout" was
+  cancelled. Its previous index is kept.` or `... It is marked cancelled: run --reindex to index
+  it again.` Work started after the signal is not cancelled by it, so commands check
+  `Session::interrupted()` before each target.
+- A second signal, or a signal while no session is attached, calls `std::process::exit` with the
+  same code. Staging folders are removed by the next exclusive session or app start, a partial
+  model download is resumed later, and the vector store is append-only.
+
+Correctness never depends on this path: a SIGKILL, a power loss or a Task Scheduler stop leaves a
+state that the next lock holder repairs.
+
+### Mailbox commands
+
+- `--index`: paths are grouped like `AppState::open_paths`, except that every `.zip` goes to
+  `open_archives` together (every mailbox entry, split parts joined) unless `--entry` names one
+  entry of exactly one zip (`open_mailbox_entry`). Two or more `.eml` or `.emlx` files become one
+  mailbox (`open_messages`); every other path goes to `open_mailbox`. A registered, unchanged path
+  is `unchanged`; a changed file is reindexed by `open_source`; a folder source is checked with
+  `check_source_now` instead of the background check. A path that cannot be opened does not stop
+  the others. The command always waits for idle.
+- The action of each target is computed from `state.list()` before and after: new id →
+  `indexed`; `indexed_at` changed → `reindexed`; unchanged → `unchanged`; final status `error` →
+  `failed` (`status_reason` `cancelled` → `cancelled`), `missing` → `missing`.
+- `--update` calls `check_source_now` on every target (none given: every registered mailbox),
+  waits and reports `unchanged`, `reindexed`, `missing` or `failed`. `--reindex` calls `reindex`
+  on every target. When a rebuilt index could not replace the previous one (Windows, files in
+  use by another process), `indexed_at` does not change, the action is `unchanged` and stderr
+  says `the rebuilt index of "<name>" could not replace the previous one because another program
+  uses its files; run --reindex again later`.
+- `--remove --yes` calls `remove` on every target (`removed`); the annotations are set aside as
+  in the app. `--embed` queues the given mailboxes (`queue_embedding`) or every ready mailbox
+  (`queue_missing_embeddings`; a mailbox whose vectors already cover its index is only marked
+  ready), whatever `set_auto_embedding` says, and reports `prepared`; `model_not_installed`
+  without a model.
+- `--no-embed` calls `set_auto_embedding(false)`: no embedding after indexing or after a model
+  install.
+
+### Model commands
+
+- `--install-model` calls `install_model(false)` and waits. If it ends `failed` with
+  `fallback_available` and `--allow-fallback` was given, it calls `install_model(true)` in the
+  same process (the fallback consent lives in memory only) and waits again; without
+  `--allow-fallback` the error text names the option. Ready mailboxes are then prepared for AI
+  search unless `--no-embed`.
+- `--reinstall-model` and `--uninstall-model --yes` call the state methods. Removal is
+  rename-first (see "Local model (v0.9)"). `--uninstall-model` without a model exits 0.
+- `--model-status` (read class) uses `state::semantic::model_status_readonly(data_dir)`:
+  `installed` when the model files are present, `failed` when the settings say installed but the
+  files are gone, `not_installed` otherwise. It never creates the data folder and never reports a
+  download of another process.
+
+### `--extract`
+
+1. When every path resolves (grammar rule 5) to a registered mailbox that is `ready` in the
+   user's data folder, it exports from those indexes through the read-only catalog and indexes
+   nothing (`indexed: false`).
+2. Otherwise it opens a private session (see "Private workspace"), opens the paths with the rules
+   of `--index`, waits, and exports every resulting mailbox through the `--export` code path
+   (`cli::export_mailbox`): one file per mailbox, named `<mailbox name> export` unless
+   `--file-name` is given (a usage error when there are several mailboxes). The destination is
+   also checked against the user's registry (`protect`), so `--out` can never overwrite a
+   registered mailbox file.
+3. The caps stay at 10,000 messages and 2 GiB per file: `export_too_many` tells the user to
+   narrow the query. `not_enough_disk_space` adds `use --work-dir to extract on another disk`.
+   Meaning search is not available in the private workspace (it has no model).
+4. Finish: drop every index handle and the state, release the private lock, delete the folder,
+   then print. On a failure or an interruption the folder is deleted too.
+
+### Annotation commands
+
+Class A commands never build an `AppState`. They use the MCP write path:
+`catalog::ReadyMailbox::open` for the index (also for tag and folder definitions alone: the
+mailbox must be ready, as in the app), `AnnotationStore::load_read_only` (a missing file reads
+as empty, a corrupt or unknown-version file is refused with exit 1 and never set aside, legacy
+keys are not migrated), and a `WriteCheck` that rereads `mailboxes.json` under the annotations
+lock and refuses when the mailbox is gone. There is no MCP policy check and no audit line: the
+local user runs the command. Bulk keys are computed from the index outside the lock
+(`keys_for_ids`, `keys_matching`) and written in one transaction; keys derive from message
+content, so they stay valid if the app swaps a rebuilt index in between. Dynamic folders are
+refreshed by the command line (`refresh_dynamic_folders` with the catalog index as
+`QueryRunner`), recording the generation of the index it opened. Names follow the app rules
+(`annotations::validate_name`); there is no MCP list cap. `--add-tag` refuses a tag that does not
+exist (exit 1): only `--create-tag` creates tags.
+
+### Text output
+
+- Tables keep the rules of "Command line (v0.5.1)" (`render::table`: header, two spaces, fixed
+  columns, number columns right-aligned, cells bounded by `render::cell`). `--index`, `--update`,
+  `--reindex` and `--embed` print `ACTION NAME STATUS MESSAGES ERRORS PATH`, then a sentence such
+  as `Indexed 2 mailboxes (482,113 messages, 12 errors).`
+- `--count` prints only the number, so `n=$(mbox-viewer --count ...)` works.
+- `--raw` without `--out` writes the exact bytes to stdout. When stdout is a terminal, control
+  characters other than tab and newline become `?` and stderr says so.
+- A write prints one sentence, for example `Tagged 42 messages with "urgent".` or `42 messages
+  match; nothing was changed (--dry-run).`
+- Settings print `key  value` lines (`render::key_values`); the token line reads
+  `mcp.token  set` or `not set`. Only `--mcp-config` prints the token.
+
+### Idempotency
+
+- Creating a tag or folder that exists returns `created: false` and exit 0. A dynamic folder with
+  the same name and another query is a conflict (`folder_exists`, exit 1).
+- Membership changes are idempotent. A query that matches nothing is a no-op with exit 0. When
+  every given id is unknown, the command exits 1, as `--export` does.
+- Deleting a missing tag or folder exits 1. `--uninstall-model` without a model exits 0.
+- `--index` of an unchanged registered path is `unchanged`, exit 0.
+
+### Exit codes and texts
+
+| Code | Meaning |
+|---|---|
+| 0 | Success (also when the reader closes stdout early). |
+| 1 | Not found or not ready (mailbox, message, attachment, tag, folder, model), an unreadable index or annotations file, or a coded refusal of the engine (`folder_cap`, `dynamic_folder_not_editable`, `export_too_many`, `model_not_installed`). Nothing was changed. |
+| 2 | Usage error, ambiguous name, a validation code (`name_*`, `invalid_color`, `dynamic_folder_query_*`, `dynamic_folder_self_reference`, `dynamic_folder_cycle`, `invalid_export_dir`), or a missing `--yes`. |
+| 3 | The data folder or `mailboxes.json` cannot be read. |
+| 4 | The output cannot be written. |
+| 5 | Busy (`cli::EXIT_BUSY`): the app or another command holds the data folder (after `--wait`, if given). Nothing was changed. |
+| 6 | A job ran and failed for at least one target (`cli::EXIT_JOB_FAILED`; indexing `error`, `missing`, extraction, disk full, download, embedding). The JSON result is still printed on stdout and stderr has one line per failed target. |
+| 129, 130, 143 | Interrupted by SIGHUP, SIGINT (Ctrl-C, also on Windows) or SIGTERM (128 + the signal number, `Signal::exit_code`). Jobs were cancelled cleanly; stdout is empty. |
+
+Exit 6 is the only exception to "stdout stays empty on error" (`Reply::failed`). Coded engine
+errors print `<code>: <message>` with the text of `docs/messages.md` (`CliError::App`). Texts
+after `mbox-viewer: ` on stderr:
+
+- App busy: `the data folder <path> is in use by Mbox Viewer (process 4242). --reindex changes
+  the mailbox list and the indexes, so it runs only while the app is closed. Quit Mbox Viewer and
+  run the command again, or add --wait <duration> to start as soon as it quits.` What the command
+  changes is `the mailbox list and the indexes` (`--index`, `--update`, `--reindex`, `--remove`),
+  `the AI search data of the mailboxes` (`--embed`), `the settings` (`--set-settings`, `--share`,
+  `--unshare`, `--regenerate-mcp-token`) or `the AI search model` (the three model commands).
+  For `--index` with paths a second line follows: `To open the file in the running app instead,
+  run: mbox-viewer "<path>" ...`.
+- Command busy: `the data folder <path> is in use by the command "mbox-viewer --index" (process
+  5151, started at 14:02). Wait for it to end, or add --wait <duration>.` The time is `HH:MM`
+  local time today, `YYYY-MM-DD HH:MM` on another day.
+- Unknown holder (no note): `the data folder <path> is in use by another Mbox Viewer process,
+  probably the app. Quit it and run the command again, or add --wait <duration>.`
+- Wait expired: `the data folder is still in use after waiting 6h, so nothing was changed.` (the
+  duration in its largest exact unit: `2d`, `6h`, `90m`, `45s`).
+- Missing `--yes` (`CliError::NeedsYes`, exit 2): `--delete-tag would remove the tag "urgent"
+  from 1,204 messages. Run the command again with --yes to confirm.`
+- Interrupted (`CliError::Interrupted`): `interrupted: <detail>` (see "Signals").
+
+### Signatures (Rust, as implemented)
+
+```rust
+// state/instance.rs (state::instance)
+pub const OWNER_FILE: &str = ".lock-owner.json";
+pub enum OwnerKind { App, CommandLine }               // serde "app", "command_line"
+pub struct LockOwner { pub kind: OwnerKind, pub pid: u32, pub command: Option<String>,
+                       pub started_at: i64, pub version: String }
+impl LockOwner { pub fn app() -> LockOwner; pub fn command_line(command: &str) -> LockOwner; }
+pub struct InstanceGuard { /* locked .lock file, note path */ }  // Drop: remove note, then unlock
+pub enum LockError { Busy(Option<LockOwner>), Io(AppError) }      // + Display
+pub fn try_acquire(data_dir: &Path, owner: &LockOwner) -> Result<InstanceGuard, LockError>;
+pub fn acquire_blocking(data_dir: &Path, owner: &LockOwner) -> Result<InstanceGuard, AppError>;
+pub fn read_owner(data_dir: &Path) -> Option<LockOwner>;
+
+// state.rs
+pub enum SourceCheck { Unchanged, Reindexing, Missing }
+impl AppState {
+    pub fn load_headless(data_dir: PathBuf) -> Self;     // load + semantic_reconcile, no queueing
+    pub fn set_auto_embedding(&self, on: bool);          // default true
+    pub fn wait_idle(&self, deadline: Option<std::time::Instant>) -> bool;
+    pub fn cancel_all(&self);
+    pub fn shutdown(&self);                              // finished session: wait_idle(None)
+    pub fn shutdown_interrupted(&self);                  // cancel_all, then wait_idle(None)
+    pub fn check_source_now(&self, mailbox_id: &str, emitter: Arc<dyn Emitter>) -> Result<SourceCheck>;
+}
+// state/semantic.rs (state::semantic)
+impl AppState {
+    pub fn queue_embedding(&self, mailbox_id: &str) -> Result<()>;   // model_not_installed without model
+    pub fn queue_missing_embeddings(&self) -> Result<()>;
+}
+pub fn model_status_readonly(data_dir: &Path) -> ModelStatus;
+
+// cli/mod.rs
+pub const EXIT_BUSY: i32 = 5;
+pub const EXIT_JOB_FAILED: i32 = 6;
+pub enum Stdout { Text(String), Bytes(Vec<u8>) }
+pub struct Reply { pub json: Value, pub text: Stdout, pub notes: Vec<String>, pub exit: i32 }
+impl Reply {
+    pub fn text(json: Value, text: String) -> Reply;
+    pub fn bytes(json: Value, bytes: Vec<u8>) -> Reply;
+    pub fn note(self, line: impl Into<String>) -> Reply;   // stderr line, both modes
+    pub fn failed(self) -> Reply;                          // exit EXIT_JOB_FAILED
+}
+pub enum CliError {
+    /* v0.5.1 variants */
+    Busy { command: &'static str, data_dir: PathBuf, owner: Option<Box<LockOwner>>,
+           hint: Option<String>, waited: Option<std::time::Duration> },   // exit 5
+    Interrupted { signal: Signal, detail: String },                      // exit 128 + n
+    App(AppError),                                   // `<code>: <message>`, exit 2 or 1
+    NeedsYes(String),                                // exit 2
+}
+
+// cli/spec.rs
+pub enum Class { Info, Read, Annotate, Exclusive, Private }
+pub struct CommandSpec { pub flag: &'static str, pub class: Class, pub group: &'static str,
+    pub usage: &'static str, pub summary: &'static str, pub options: &'static [&'static str] }
+pub static COMMANDS: &[CommandSpec];            // the 48 commands, help order
+pub static OPTIONS: &[OptionSpec];              // every option, --data-dir excluded
+pub enum Coverage { Cli(&'static str), Excluded(&'static str) }
+pub static GUI_COVERAGE: &[(&str, Coverage)];   // one entry per Tauri command
+
+// cli/signals.rs
+pub enum Signal { Interrupt, Terminate, Hangup }
+impl Signal { pub fn exit_code(self) -> i32; }  // 130, 143, 129
+
+// cli/session.rs
+pub const WORK_DIR_PREFIX: &str = "mbox-viewer-extract-";
+pub enum Waited { Idle, Interrupted(Signal) }
+impl Session {
+    pub fn exclusive(invocation: &Invocation, command: &'static str) -> Result<Session, CliError>;
+    pub fn private(invocation: &Invocation, command: &'static str, work_root: Option<&Path>)
+        -> Result<Session, CliError>;
+    pub fn state(&self) -> &AppState;
+    pub fn data_dir(&self) -> &Path;             // the work folder of a private session
+    pub fn ctx(&self) -> Ctx;                    // empty token, for the catalog and mailbox_item
+    pub fn emitter(&self) -> Arc<dyn Emitter>;   // the reporter
+    pub fn reporter(&self) -> &Reporter;
+    pub fn set_auto_embedding(&self, on: bool);
+    pub fn interrupted(&self) -> Option<Signal>;
+    pub fn wait(&self) -> Waited;
+    pub fn last_model_status(&self) -> Option<ModelStatus>;
+    pub fn finish(self) -> Result<(), CliError>; // shutdown, drop state, note, unlock, delete private dir
+}
+```

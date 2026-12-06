@@ -3,7 +3,7 @@ title: Where your data lives
 description: Mbox Viewer writes its indexes, imports, tags and logs to two folders. This page gives their paths on macOS, Windows and Linux and says what to back up.
 section: getting-started
 order: 8
-updated: 2026-12-03
+updated: 2026-12-06
 related:
   - getting-started/install-macos
   - getting-started/install-windows
@@ -12,6 +12,7 @@ related:
   - getting-started/open-eml-files-and-folders
   - sort-and-classify/tags
   - mcp/overview
+  - command-line/overview
 faq:
   - q: Does Mbox Viewer modify my mbox files?
     a: >-
@@ -65,6 +66,12 @@ faq:
     a: >-
       No. Mbox Viewer always uses the location shown in the tables on this page. You can keep your
       mbox files on any disk, since only the indexes and annotations live in the app data folder.
+  - q: What is the .lock-owner.json file?
+    a: >-
+      It is a short note that names the process using the data folder. The app and the commands that
+      need the app to be closed write it when they take `.lock` and delete it when they end. Mbox
+      Viewer reads it only to tell you who holds the folder, so a note left behind after a crash
+      does no harm.
 ---
 
 Mbox Viewer keeps its indexes, imported copies, tags, virtual folders and settings in one app data
@@ -106,7 +113,8 @@ draws the interface. The AppImage and the `.deb` package share the same folders.
 | `indexes/<mailbox id>/vectors.bin` | The prepared data of [AI search](/docs/search/ai-search), about 28 MB per 100,000 messages | Yes, the app prepares it again in the background |
 | `models/` | The AI search model (149 MB), when you installed it | Yes, by installing the model again in Settings |
 | `settings.json` | Language, reading preferences and MCP server settings, token included | Partly |
-| `.lock` | Prevents two copies of the app from using the folder at once | Yes |
+| `.lock` | Prevents two copies of the app, or the app and a [command](/docs/command-line/overview) that changes the mailbox list, from using the folder at once | Yes |
+| `.lock-owner.json` | Names the process that holds `.lock` (the app, or a command with its process number and start time) | Yes, it is written again at the next start |
 
 The mailbox id is derived from the full path of the mbox file, or of the `.eml` file, `.emlx` file
 or folder that was imported. That is why a file opened at a new location gets a new index. Its tags and folders follow it when the size and modification date

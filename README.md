@@ -607,47 +607,113 @@ after **Mbox Viewer** in the same folder). Claude Code shows them under
 ## Command line
 
 Version 0.5.1 and later can list, search and read the mailboxes indexed by the app from a
-terminal. The command line is the app executable started with a command flag: it opens no window,
-needs no token, works while the app is open and only reads, except `--export`, which writes one new
-file into the folder you name (it never indexes, so open and index each mailbox in the app first).
+terminal. Version 0.10.0 makes the command line complete: it also indexes and reindexes
+mailboxes, extracts the messages that match a search straight from an archive, tags and files
+messages, changes the settings and installs the AI search model. The command line is the app
+executable started with a command flag: it opens no window and needs no token. `--json` prints a
+stable JSON result for scripts, and `--help <command>` prints the usage, options, JSON shape and
+exit codes of one command.
+
+**Read** (works while the app is open, never changes the data of the app):
 
 ```sh
 mbox-viewer --list-mailboxes
 mbox-viewer --search "All mail" 'from:olivia has:attachment' --limit 10 --json
+mbox-viewer --count "All mail" 'from:bank after:2024/01/01'
 mbox-viewer --message "All mail" 1834217
 mbox-viewer --thread "All mail" 1834217
-mbox-viewer --labels "All mail"
-mbox-viewer --tags-and-folders "All mail"
-mbox-viewer --search-all 'subject:"annual report"'
+mbox-viewer --raw "All mail" 1834217 --out message.eml
+mbox-viewer --save-attachment "All mail" 1834217 0 --out ~/Downloads
+mbox-viewer --search-all 'subject:"annual report"' --mode hybrid
 mbox-viewer --stats "All mail" 'after:2024/01/01' --group-by sender
 mbox-viewer --similar "All mail" 1834217
 mbox-viewer --attachment-text "All mail" 1834217 0
+mbox-viewer --labels "All mail"
+mbox-viewer --suggest-senders "All mail" oli
+```
+
+**Index** (`--list-archive` works at any time; the other commands need the app to be closed):
+
+```sh
+mbox-viewer --list-archive ~/Downloads/takeout-001.zip
+mbox-viewer --index ~/Downloads/takeout-001.zip ~/Downloads/takeout-002.zip
+mbox-viewer --index ~/Mail/Archive.mbox --no-embed
+mbox-viewer --update --progress none --wait 6h --json > update.json
+mbox-viewer --reindex "All mail"
+mbox-viewer --remove "Old archive" --yes
+mbox-viewer --embed
+```
+
+**Extract and export** (works while the app is open):
+
+```sh
+mbox-viewer --extract takeout-001.zip takeout-002.zip --query 'from:bank after:2024/01/01' \
+  --out ~/Exports --format eml_zip
 mbox-viewer --export "All mail" --query 'label:Projects/Atlas' --format mbox --out ~/Exports
 mbox-viewer --export "All mail" --ids 1834217,1790544 --format eml_zip --out ~/Exports
 mbox-viewer --export "All mail" --folder Invoices --out ~/Exports
 ```
 
-`<mailbox>` is the id printed by `--list-mailboxes`, the mailbox name or the start of it (case
-does not matter). `--search` takes `--limit` (1 to 1000, default 50), `--offset` and `--sort`
-(`date_desc`, `date_asc` or `relevance`), and `--message` takes `--max-chars`. `--stats` takes
-`--group-by` (`sender`, `domain`, `month`, `label` or `weekday`); `--export` takes `--query`,
-`--ids` (comma-separated) or `--folder` (a folder name or id; a dynamic folder exports the messages
-of its last refresh), `--format` (`mbox` or `eml_zip`) and `--out` (an existing folder), and
-writes at most 10,000 messages and 2 GiB. `--search-all` searches every ready mailbox of the app, and `--tags-and-folders` shows whether
-each folder is static or dynamic. `--json` prints
-the same JSON as the matching [MCP tool](#tools), without the token budget caps of MCP for
-`--search` pages and `--labels`. Exit codes: 0 success, 1 mailbox or message not found, mailbox
-not ready or unreadable, 2 wrong arguments, 3 unreadable data folder, 4 output that cannot be
-written. `--help` prints the usage and `--version` the version. On Windows the executable is a
-windowed program: in `cmd.exe`, run it with
+**Tags and folders** (works while the app is open):
+
+```sh
+mbox-viewer --tags-and-folders "All mail"
+mbox-viewer --create-tag "All mail" urgent --color red
+mbox-viewer --add-tag "All mail" urgent --query 'from:boss has:attachment' --dry-run
+mbox-viewer --add-tag "All mail" urgent --query 'from:boss has:attachment'
+mbox-viewer --create-dynamic-folder "All mail" Invoices --query 'subject:invoice has:attachment'
+mbox-viewer --similar "All mail" 1834217 --json | jq -r '.items[].id' \
+  | mbox-viewer --add-to-folder "All mail" Related --ids -
+mbox-viewer --refresh-folders "All mail"
+mbox-viewer --delete-tag "All mail" urgent --yes
+```
+
+**Settings and AI search model** (`--settings`, `--mcp-config`, `--model-status` and `--paths`
+work while the app is open; the others need it closed):
+
+```sh
+mbox-viewer --settings
+mbox-viewer --set-settings --mcp on --mcp-writes on
+mbox-viewer --share "All mail" Work
+mbox-viewer --mcp-config
+mbox-viewer --install-model --allow-fallback
+mbox-viewer --model-status
+mbox-viewer --paths
+```
+
+`<mailbox>` is the id printed by `--list-mailboxes`, the mailbox name, the path of its mail file
+or archive, or the start of its name (case does not matter). Read commands and the commands that
+change tags and folders work while the app is open: tag and folder changes go through the same
+locked transaction as the app, which shows them at its next read. The commands that change the
+mailbox list, the indexes, the settings or the AI search model (`--index`, `--update`,
+`--reindex`, `--remove`, `--embed`, `--set-settings`, `--share`, `--unshare`,
+`--regenerate-mcp-token`, `--install-model`, `--reinstall-model`, `--uninstall-model`) need the
+app to be closed: while it runs, they exit with code 5 and change nothing, unless `--wait
+<duration>` (`30s` to `7d`) makes them wait for the app to quit. `--extract` works on a private
+copy in a temporary folder, so it works with the app open and leaves nothing in the library.
+Commands that lose data or break connected AI clients (`--remove`, `--delete-tag`,
+`--delete-folder`, `--uninstall-model`, `--regenerate-mcp-token`) need `--yes`, and the bulk tag
+and folder commands accept `--dry-run`. An export holds at most 10,000 messages and 2 GiB.
+`--settings` never prints the MCP token; only `--mcp-config` does.
+
+Exit codes: 0 success, 1 not found or not ready (mailbox, message, tag, folder, model) or a
+refusal of the app, 2 wrong arguments or a missing `--yes`, 3 unreadable data folder, 4 output
+that cannot be written, 5 the app or another command uses the data folder (nothing changed), 6 a
+job ran and failed for at least one target (the JSON result is still printed), 130, 143 and 129
+interrupted by Ctrl-C, SIGTERM or SIGHUP (the jobs are cancelled cleanly; a second Ctrl-C stops
+at once). Long commands write their progress to stderr (`--progress text`, `json` or `none`).
+On Windows the executable is a windowed program: in `cmd.exe`, run it with
 `start "" /wait "%LOCALAPPDATA%\Mbox Viewer\mbox-viewer.exe" ...` to wait for it and get
 `%ERRORLEVEL%`, and in PowerShell use `Start-Process -Wait -PassThru -NoNewWindow
--RedirectStandardOutput` (the reference page gives both forms).
+-RedirectStandardOutput` (the documentation gives both forms).
 
 The executable is `/Applications/Mbox Viewer.app/Contents/MacOS/mbox-viewer` on macOS,
 `%LOCALAPPDATA%\Mbox Viewer\mbox-viewer.exe` on Windows (default installation folder), and
-`/usr/bin/mbox-viewer` or the AppImage file on Linux. Every flag, the JSON shapes and the exit codes are listed in the
-[command line reference](https://baptgb.github.io/mbox-viewer/docs/about/command-line.html).
+`/usr/bin/mbox-viewer` or the AppImage file on Linux. The
+[command line guide](https://baptgb.github.io/mbox-viewer/docs/about/command-line.html) links a
+page per task, and the [command line
+reference](https://baptgb.github.io/mbox-viewer/docs/command-line/reference.html) lists every
+command, option, JSON shape and exit code.
 
 ## Settings and language
 

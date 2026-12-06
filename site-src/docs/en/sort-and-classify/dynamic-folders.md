@@ -3,13 +3,14 @@ title: Dynamic folders
 description: A dynamic folder in Mbox Viewer is a saved search. Its messages follow the query, and the app refreshes it after a reindex or a change of the tags it names.
 section: sort-and-classify
 order: 3
-updated: 2026-12-03
+updated: 2026-12-06
 published: 2026-12-03
 related:
   - sort-and-classify/virtual-folders
   - search/save-a-search-as-a-folder
   - sort-and-classify/export-messages
   - search/operators
+  - command-line/tags-and-folders
 screenshots:
   - file: edit-query-dialog.png
     alt: >-
@@ -75,8 +76,14 @@ faq:
   - q: Can an AI agent or the command line see dynamic folders?
     a: >-
       Yes. The MCP tool `list_tags_and_folders`, the resource `mbox://<mailbox id>/folders` and the
-      command `--tags-and-folders` all give the kind and the query of each folder. They read the messages stored
-      at the last refresh and do not refresh a folder themselves.
+      command `--tags-and-folders` all give the kind and the query of each folder. They read the
+      messages stored at the last refresh. The MCP server never refreshes a folder, and the command
+      line refreshes one only when you run `--refresh-folders` or change a folder with it.
+  - q: Can I create a dynamic folder from the command line?
+    a: >-
+      Yes. Run `mbox-viewer --create-dynamic-folder "All mail" Invoices --query 'subject:invoice'`.
+      The command `--set-folder-query` changes the query, and `--refresh-folders` brings the
+      out-of-date folders up to date. These commands work while the app is open.
 ---
 
 A dynamic folder is a virtual folder whose content comes from a saved search. You give it a name
