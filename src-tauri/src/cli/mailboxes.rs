@@ -1026,7 +1026,7 @@ fn reply(
             let status = item["status"]
                 .as_str()
                 .map(str::to_string)
-                .or_else(|| row.info.as_ref().map(|i| status_label(i.status)))
+                .or_else(|| row.info.as_ref().map(|i| render::enum_name(&i.status)))
                 .unwrap_or_default();
             let path = row
                 .info
@@ -1034,7 +1034,12 @@ fn reply(
                 .map_or_else(|| row.input.clone(), |i| i.path.clone());
             let (messages, errors) = row.info.as_ref().map_or_else(
                 || (String::new(), String::new()),
-                |i| (thousands(i.message_count), thousands(i.error_count)),
+                |i| {
+                    (
+                        render::thousands(i.message_count),
+                        render::thousands(i.error_count),
+                    )
+                },
             );
             vec![
                 row.action.as_str().to_string(),
@@ -1091,13 +1096,6 @@ fn reply(
     if failed { reply.failed() } else { reply }
 }
 
-fn status_label(status: MailboxStatus) -> String {
-    serde_json::to_value(status)
-        .ok()
-        .and_then(|v| v.as_str().map(str::to_string))
-        .unwrap_or_default()
-}
-
 /// Closing sentence of the table, for example `Indexed 2 mailboxes, 1 failed (482,113
 /// messages, 12 errors).`
 fn summary(flag: &str, rows: &[Row]) -> String {
@@ -1146,20 +1144,11 @@ fn noun(n: u64) -> &'static str {
 }
 
 fn plural(n: u64, one: &str, many: &str) -> String {
-    format!("{} {}", thousands(n), if n == 1 { one } else { many })
-}
-
-/// `482113` as `482,113`.
-fn thousands(n: u64) -> String {
-    let digits = n.to_string();
-    let mut out = String::with_capacity(digits.len() + digits.len() / 3);
-    for (i, c) in digits.chars().enumerate() {
-        if i > 0 && (digits.len() - i).is_multiple_of(3) {
-            out.push(',');
-        }
-        out.push(c);
-    }
-    out
+    format!(
+        "{} {}",
+        render::thousands(n),
+        if n == 1 { one } else { many }
+    )
 }
 
 #[cfg(test)]
@@ -1395,8 +1384,7 @@ mod tests {
     #[test]
     fn summaries_and_confirmation_texts() {
         assert_eq!(summary("--update", &[]), "No mailbox to process.");
-        assert_eq!(thousands(482_113), "482,113");
-        assert_eq!(thousands(12), "12");
+        assert_eq!(plural(482_113, "message", "messages"), "482,113 messages");
         let one = needs_yes_text("--remove", &["\"inbox\" (30 messages)".to_string()], &[]);
         assert!(one.starts_with("--remove would remove the mailbox \"inbox\" (30 messages)"));
         assert!(one.contains("Its tags and folders are set aside"));

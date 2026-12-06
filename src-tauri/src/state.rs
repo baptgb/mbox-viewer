@@ -680,8 +680,12 @@ pub struct AppState {
     /// Called by [`AppState::remove`] just before it takes the cross-process lock of the
     /// annotations of the mailbox (tests).
     #[cfg(test)]
-    annotations_lock_hook: Option<Arc<dyn Fn(&str) + Send + Sync>>,
+    annotations_lock_hook: Option<AnnotationsLockHook>,
 }
+
+/// See `AppState::annotations_lock_hook` (tests): called with the id of the mailbox.
+#[cfg(test)]
+type AnnotationsLockHook = Arc<dyn Fn(&str) + Send + Sync>;
 
 /// See [`AppState::remember_export_destination`].
 #[derive(Debug, Default)]
@@ -940,7 +944,7 @@ impl AppState {
 
     /// See `annotations_lock_hook` (tests).
     #[cfg(test)]
-    fn with_annotations_lock_hook(mut self, hook: Arc<dyn Fn(&str) + Send + Sync>) -> Self {
+    fn with_annotations_lock_hook(mut self, hook: AnnotationsLockHook) -> Self {
         self.annotations_lock_hook = Some(hook);
         self
     }

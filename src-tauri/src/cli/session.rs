@@ -576,7 +576,7 @@ pub(crate) fn holder_text(owner: Option<&LockOwner>) -> String {
             format!(
                 "the command \"{command}\" (process {}, started at {})",
                 owner.pid,
-                clock_time(owner.started_at)
+                clock_time(owner.started_at, chrono::Local::now())
             )
         }
     }
@@ -640,13 +640,11 @@ fn what_changes(command: &str) -> &'static str {
     }
 }
 
-/// `14:02` today, `2026-12-05 14:02` another day (local time).
-fn clock_time(unix: i64) -> String {
+/// `14:02` when `unix` is on the day of `now`, `2026-12-05 14:02` another day (local time).
+fn clock_time(unix: i64, now: chrono::DateTime<chrono::Local>) -> String {
     use chrono::TimeZone;
     match chrono::Local.timestamp_opt(unix, 0).single() {
-        Some(time) if time.date_naive() == chrono::Local::now().date_naive() => {
-            time.format("%H:%M").to_string()
-        }
+        Some(time) if time.date_naive() == now.date_naive() => time.format("%H:%M").to_string(),
         Some(time) => time.format("%Y-%m-%d %H:%M").to_string(),
         None => "an unknown time".to_string(),
     }
@@ -899,19 +897,26 @@ mod tests {
         let data = tmp.path().join("data");
         let holder = try_acquire(&data, &LockOwner::command_line("--index")).expect("lock");
         let note = read_owner(&data).expect("note");
+        let before = chrono::Local::now();
         let Err(error) = Session::exclusive(&reindex(&data), "--reindex") else {
             panic!("busy expected");
         };
+        let after = chrono::Local::now();
         assert_eq!(error.exit_code(), 5);
-        assert_eq!(
-            error.text(),
+        // The text read the clock between `before` and `after`: one of them gives its day.
+        let expected = |now| {
             format!(
                 "the data folder {} is in use by the command \"mbox-viewer --index\" (process {}, \
                  started at {}). Wait for it to end, or add --wait <duration>.",
                 data.display(),
                 std::process::id(),
-                clock_time(note.started_at)
+                clock_time(note.started_at, now)
             )
+        };
+        assert!(
+            [expected(before), expected(after)].contains(&error.text()),
+            "{}",
+            error.text()
         );
 
         std::fs::remove_file(data.join(OWNER_FILE)).expect("remove note");
@@ -1039,8 +1044,16 @@ mod tests {
         assert_eq!(duration_text(Duration::from_secs(45)), "45s");
         assert_eq!(duration_text(Duration::from_millis(1500)), "1500ms");
         let now = chrono::Local::now();
-        assert_eq!(clock_time(now.timestamp()), now.format("%H:%M").to_string());
-        assert_eq!(clock_time(0).len(), "1970-01-01 00:00".len());
+        assert_eq!(
+            clock_time(now.timestamp(), now),
+            now.format("%H:%M").to_string()
+        );
+        let next_day = now + chrono::Duration::days(1);
+        assert_eq!(
+            clock_time(now.timestamp(), next_day),
+            now.format("%Y-%m-%d %H:%M").to_string()
+        );
+        assert_eq!(clock_time(0, now).len(), "1970-01-01 00:00".len());
         assert_eq!(holder_text(None), "another Mbox Viewer process");
     }
 
@@ -1350,10 +1363,9 @@ mod tests {
         }
     }
 
-    /// Needs the engine change of F21 (`shutdown` stops and joins the embedding worker): until
-    /// it is merged, the worker keeps a clone of the state for the life of the process.
+    /// `AppState::shutdown` stops and joins the embedding worker, so no engine thread keeps a
+    /// clone of the state once the session is finished.
     #[test]
-    #[ignore = "needs AppState::shutdown to join the embedding worker (engine package, F21)"]
     fn finish_drops_the_state_clone_of_the_embedding_worker() {
         use crate::state::semantic::tests::fake_semantic;
         let tmp = tempfile::tempdir().expect("tmp");

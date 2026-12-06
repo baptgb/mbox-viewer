@@ -10,6 +10,7 @@ use chrono::{DateTime, Local, TimeZone};
 use tauri::{AppHandle, Runtime};
 use tauri_plugin_dialog::{DialogExt, MessageDialogKind};
 
+use crate::cli::PROGRAM;
 use crate::locale::{self, Lang};
 use crate::settings;
 use crate::state::instance::{LockOwner, OwnerKind};
@@ -56,8 +57,8 @@ fn busy_text_at(
 /// Body for a command line owner: the command, its process and its start time.
 fn command_line_text(lang: Lang, owner: &LockOwner, now: DateTime<Local>) -> String {
     let command = match owner.command.as_deref() {
-        Some(flag) if !flag.is_empty() => format!("mbox-viewer {flag}"),
-        _ => "mbox-viewer".to_string(),
+        Some(flag) if !flag.is_empty() => format!("{PROGRAM} {flag}"),
+        _ => PROGRAM.to_string(),
     };
     let started = Local.timestamp_opt(owner.started_at, 0).single();
     let pid = owner.pid;

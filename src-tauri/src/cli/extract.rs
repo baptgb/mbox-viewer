@@ -23,7 +23,8 @@ use unicode_normalization::UnicodeNormalization as _;
 use super::args::ExtractCmd;
 use super::{
     CliError, ExportRequest, Invocation, Reply, Session, Signal, Waited, clean, export_mailbox,
-    load, refuse_mailbox_source, render, resolve_mailbox,
+    export_too_large, export_too_many, load, out_folder, outside_app_folders,
+    refuse_mailbox_source, render, resolve_mailbox,
 };
 use crate::error::AppError;
 use crate::mcp::catalog::{ReadyMailbox, Registry, name_of, status_of};
@@ -37,7 +38,7 @@ const WORK_DIR_HINT: &str = "use --work-dir to extract on another disk";
 
 pub fn run(invocation: &Invocation, command: &ExtractCmd) -> Result<Reply, CliError> {
     let (user_ctx, user_registry) = load(invocation)?;
-    check_out(&user_ctx, &command.out)?;
+    out_folder(&user_ctx, &command.out, "--out")?;
     if let Some(mailboxes) = registered(&user_ctx, &user_registry, command) {
         let sources: Vec<Value> = mailboxes
             .iter()
@@ -368,10 +369,12 @@ fn plan_exports<'m>(
                     ));
                 }
             }
-            Err(ExportProblem::TooMany(count)) => return Err(too_many(mailbox, count)),
+            Err(ExportProblem::TooMany(count)) => {
+                return Err(export_too_many(&mailbox.name, count));
+            }
             Ok(plan) => {
                 if selection_bytes(mailbox, &plan.ids).is_some_and(|bytes| bytes > max_bytes) {
-                    return Err(too_large(mailbox));
+                    return Err(export_too_large(&mailbox.name));
                 }
                 chosen.push(mailbox);
             }
@@ -379,7 +382,7 @@ fn plan_exports<'m>(
             Err(_) => chosen.push(mailbox),
         }
     }
-    let dir = check_out(ctx, &command.out)?;
+    let dir = out_folder(ctx, &command.out, "--out")?;
     let other = if chosen.len() == 1 {
         "another --file-name or --out folder"
     } else {
@@ -486,24 +489,6 @@ fn paths(written: &[Value]) -> Vec<String> {
         .collect()
 }
 
-/// `--out`: an existing folder outside the data and logs folders of `ctx` (checked against the
-/// user's folders first, then against the private work folder); its canonical path.
-fn check_out(ctx: &Ctx, out: &Path) -> Result<PathBuf, CliError> {
-    let shown = clean(&out.to_string_lossy());
-    let dir = std::fs::canonicalize(out)
-        .ok()
-        .filter(|d| d.is_dir())
-        .ok_or_else(|| {
-            CliError::Usage(format!("--out must be an existing folder (got {shown})"))
-        })?;
-    if inside_app_folders(ctx, &dir) {
-        return Err(CliError::Usage(format!(
-            "--out cannot be inside the data folder of Mbox Viewer (got {shown})"
-        )));
-    }
-    Ok(dir)
-}
-
 /// `--work-dir` never lies inside the user's data or logs folders: the extraction writes
 /// nothing there.
 fn check_work_dir(ctx: &Ctx, work_dir: Option<&Path>) -> Result<(), CliError> {
@@ -511,19 +496,10 @@ fn check_work_dir(ctx: &Ctx, work_dir: Option<&Path>) -> Result<(), CliError> {
         return Ok(());
     };
     match std::fs::canonicalize(work_dir) {
-        Ok(dir) if inside_app_folders(ctx, &dir) => Err(CliError::Usage(format!(
-            "--work-dir cannot be inside the data folder of Mbox Viewer (got {})",
-            clean(&work_dir.to_string_lossy())
-        ))),
+        Ok(dir) => outside_app_folders(ctx, &dir, "--work-dir", work_dir),
         // A missing folder is reported by the session.
-        _ => Ok(()),
+        Err(_) => Ok(()),
     }
-}
-
-fn inside_app_folders(ctx: &Ctx, dir: &Path) -> bool {
-    [&ctx.dirs.data, &ctx.dirs.logs]
-        .into_iter()
-        .any(|app_dir| std::fs::canonicalize(app_dir).is_ok_and(|app_dir| dir.starts_with(app_dir)))
 }
 
 /// Note of a path that could not be opened.
@@ -544,13 +520,7 @@ fn open_failure(input: &Path, error: AppError) -> String {
 fn index_failure(meta: &MailboxMeta, status: &str, info: Option<&MailboxInfo>) -> String {
     let reason = info.and_then(|i| i.status_reason);
     let detail = match (reason, info.and_then(|i| i.status_message.as_deref())) {
-        (Some(reason), _) => {
-            let code = serde_json::to_value(reason)
-                .ok()
-                .and_then(|v| v.as_str().map(str::to_string))
-                .unwrap_or_default();
-            format!("{code}: {}", reason.message())
-        }
+        (Some(reason), _) => format!("{}: {}", render::enum_name(&reason), reason.message()),
         (None, Some(message)) => clean(message),
         (None, None) => status.to_string(),
     };
@@ -562,34 +532,6 @@ fn index_failure(meta: &MailboxMeta, status: &str, info: Option<&MailboxInfo>) -
         note.push_str(&format!("; {WORK_DIR_HINT}"));
     }
     note
-}
-
-/// `export_too_large` (exit 1, like `export_too_many`): the query must be narrowed.
-fn too_large(mailbox: &ReadyMailbox) -> CliError {
-    let code = ErrorCode::ExportTooLarge;
-    let gib = crate::export::MAX_EXPORT_BYTES / (1024 * 1024 * 1024);
-    CliError::Refused(format!(
-        "{}: {} in \"{}\". Narrow the query, for example with after: and before:, so that each \
-         mailbox holds at most {gib} GiB of matching messages; nothing was exported.",
-        code.as_str(),
-        code.render(&crate::messages::Params::new()),
-        clean(&mailbox.name)
-    ))
-}
-
-/// `export_too_many` (exit 1): the query must be narrowed.
-fn too_many(mailbox: &ReadyMailbox, count: Option<u64>) -> CliError {
-    let code = ErrorCode::ExportTooMany;
-    let max = crate::export::MAX_EXPORT_MESSAGES;
-    let params = crate::messages::params([("max", max.to_string())]);
-    let matched = count.map_or_else(String::new, |n| format!(" ({n} messages match)"));
-    CliError::Refused(format!(
-        "{}: {} in \"{}\"{matched}. Narrow the query, for example with after: and before:, so \
-         that each mailbox holds at most {max} matching messages; nothing was exported.",
-        code.as_str(),
-        code.render(&params),
-        clean(&mailbox.name)
-    ))
 }
 
 /// A signal stopped the extraction: the work folder is deleted by `finish`.

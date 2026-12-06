@@ -579,7 +579,10 @@ impl AppState {
         if self.semantic.hold_after_queueing.load(Ordering::SeqCst) {
             let mut jobs = self.semantic.lock_jobs();
             while jobs.queue.iter().any(|id| id == mailbox_id)
-                || jobs.running.as_ref().is_some_and(|(id, _)| id == mailbox_id)
+                || jobs
+                    .running
+                    .as_ref()
+                    .is_some_and(|(id, _)| id == mailbox_id)
             {
                 jobs = self
                     .semantic

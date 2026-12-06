@@ -21,17 +21,14 @@ use std::time::{Duration, Instant};
 use serde::Serialize;
 use serde_json::json;
 
-use super::Progress;
-use super::render::cell;
+use super::render::{cell, size, thousands};
+use super::{PROGRAM, Progress};
 use crate::index::indexer::{IndexingPhase, IndexingProgress};
 use crate::model::{EmbeddingPhase, EmbeddingProgress, ModelState, ModelStatus};
 use crate::state::{AppState, Emitter, MailboxEntry, MailboxInfo, SemanticEmitter};
 
 /// Shortest time between two drawings of the terminal line (10 a second).
 const REDRAW_EVERY: Duration = Duration::from_millis(100);
-
-/// Program name in the lines.
-const PROGRAM: &str = "mbox-viewer";
 
 /// Current time (`Instant::now`; tests inject their own clock).
 pub(crate) type Clock = Box<dyn Fn() -> Instant + Send + Sync>;
@@ -380,7 +377,7 @@ fn embedding_line(name: &str, progress: &EmbeddingProgress) -> Line {
             "embedding",
             format!(
                 "Preparing \"{name}\" for AI search: {} of {}",
-                count(progress.done),
+                thousands(progress.done),
                 counted(progress.total, "message", "messages")
             ),
             (progress.total > 0).then(|| percent_of(progress.done, progress.total)),
@@ -420,36 +417,9 @@ fn percent_of(done: u64, total: u64) -> u64 {
     (u128::from(done) * 100 / u128::from(total)).min(100) as u64
 }
 
-/// Decimal size, rounded: `512 bytes`, `52 KB`, `149 MB`, `1.2 GB`.
-fn size(bytes: u64) -> String {
-    const K: u64 = 1000;
-    if bytes >= K * K * K {
-        format!("{:.1} GB", bytes as f64 / (K * K * K) as f64)
-    } else if bytes >= K * K {
-        format!("{} MB", (bytes + K * K / 2) / (K * K))
-    } else if bytes >= K {
-        format!("{} KB", (bytes + K / 2) / K)
-    } else {
-        format!("{bytes} bytes")
-    }
-}
-
-/// `480000` as `480,000`.
-fn count(n: u64) -> String {
-    let digits = n.to_string();
-    let mut out = String::with_capacity(digits.len() + digits.len() / 3);
-    for (i, c) in digits.chars().enumerate() {
-        if i > 0 && (digits.len() - i).is_multiple_of(3) {
-            out.push(',');
-        }
-        out.push(c);
-    }
-    out
-}
-
 /// `n` followed by `one` or `many`, `n` with thousands separators: `1 message`, `480,000 messages`.
 fn counted(n: u64, one: &str, many: &str) -> String {
-    format!("{} {}", count(n), if n == 1 { one } else { many })
+    format!("{} {}", thousands(n), if n == 1 { one } else { many })
 }
 
 fn lowercase_first(text: &str) -> String {
@@ -586,7 +556,7 @@ mod tests {
         ));
         assert_eq!(
             out.take(),
-            "\rIndexing \"Takeout\" (extracting): 1.2 GB of 5.0 GB, 24%"
+            "\rIndexing \"Takeout\" (extracting): 1.1 GB of 4.7 GB, 24%"
         );
 
         clock.advance(50);
@@ -607,7 +577,7 @@ mod tests {
         ));
         assert_eq!(
             out.take(),
-            "\rIndexing \"Takeout\" (extracting): 1.4 GB of 5.0 GB, 28%"
+            "\rIndexing \"Takeout\" (extracting): 1.3 GB of 4.7 GB, 28%"
         );
 
         // A new phase is drawn at once; a shorter line is padded over the previous one.
@@ -615,7 +585,7 @@ mod tests {
         let mut done = indexing("a1", IndexingPhase::Done, total, total);
         done.messages = 480_000;
         reporter.emit_progress(&done);
-        let previous = "Indexing \"Takeout\" (extracting): 1.4 GB of 5.0 GB, 28%".len();
+        let previous = "Indexing \"Takeout\" (extracting): 1.3 GB of 4.7 GB, 28%".len();
         let text = "Indexed \"Takeout\": 480,000 messages";
         assert_eq!(
             out.take(),
@@ -634,7 +604,7 @@ mod tests {
         reporter.clear();
         assert_eq!(out.take(), "", "nothing left to erase");
         reporter.emit_model_status(&model(ModelState::Downloading, 52_000_000, 149_000_000));
-        let download = "Downloading the AI search model: 52 MB of 149 MB (34%)";
+        let download = "Downloading the AI search model: 49.6 MB of 142.1 MB (34%)";
         assert_eq!(out.take(), format!("\r{download}"));
         reporter.clear();
         assert_eq!(out.take(), format!("\r{}\r", " ".repeat(download.len())));
@@ -666,8 +636,8 @@ mod tests {
         reporter.emit_model_status(&model(ModelState::Installed, 0, 149_000_000));
         assert_eq!(
             out.take(),
-            "mbox-viewer: downloading the AI search model: 0 bytes of 149 MB (0%)\n\
-             mbox-viewer: downloading the AI search model: 20 MB of 149 MB (13%)\n\
+            "mbox-viewer: downloading the AI search model: 0 B of 142.1 MB (0%)\n\
+             mbox-viewer: downloading the AI search model: 19.1 MB of 142.1 MB (13%)\n\
              mbox-viewer: verifying the AI search model\n\
              mbox-viewer: the AI search model is installed\n"
         );
@@ -777,7 +747,7 @@ mod tests {
         reporter.emit_embedding(&embedding("a1", EmbeddingPhase::Done, 1, 1));
         assert_eq!(
             out.take(),
-            "mbox-viewer: indexing \"note\" (scanning): 10 bytes of 20 bytes, 50%, 1 message\n\
+            "mbox-viewer: indexing \"note\" (scanning): 10 B of 20 B, 50%, 1 message\n\
              mbox-viewer: indexed \"note\": 1 message, 1 error\n\
              mbox-viewer: preparing \"note\" for AI search: 0 of 1 message\n\
              mbox-viewer: prepared \"note\" for AI search: 1 message\n"
@@ -798,16 +768,10 @@ mod tests {
 
     #[test]
     fn sizes_counts_and_percentages() {
-        assert_eq!(size(512), "512 bytes");
-        assert_eq!(size(52_400), "52 KB");
-        assert_eq!(size(149_000_000), "149 MB");
-        assert_eq!(size(148_708_079), "149 MB", "the model download");
-        assert_eq!(size(1_240_000_000), "1.2 GB");
-        assert_eq!(count(0), "0");
-        assert_eq!(count(999), "999");
-        assert_eq!(count(1_000), "1,000");
-        assert_eq!(count(482_113), "482,113");
-        assert_eq!(count(12_345_678), "12,345,678");
+        assert_eq!(size(512), "512 B");
+        assert_eq!(size(148_708_079), "141.8 MB", "the model download");
+        assert_eq!(size(5_000_000_000), "4.7 GB");
+        assert_eq!(counted(482_113, "message", "messages"), "482,113 messages");
         assert_eq!(percent_of(5, 0), 0);
         assert_eq!(percent_of(30, 20), 100);
         assert_eq!(percent_of(u64::MAX, u64::MAX), 100);

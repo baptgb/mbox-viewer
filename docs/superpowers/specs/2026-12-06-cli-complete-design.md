@@ -26,7 +26,7 @@ and `SemanticEmitter` traits and runs its jobs on threads.
 Three facts of the code decide the design.
 
 - The app holds an exclusive lock on `<data_dir>/.lock` for its whole life
-  (`state::acquire_instance_lock`, `File::try_lock`). The registry (`mailboxes.json`) and the
+  (`state::instance::try_acquire`, `File::try_lock`). The registry (`mailboxes.json`) and the
   settings (`settings.json`) live in its memory and are rewritten from there (`persist`,
   `lock_settings`). A second process that wrote them would lose updates or see its entries
   vanish. Indexes, imports and the model folder are written by jobs of that same process.
@@ -353,7 +353,9 @@ thread queues the mailboxes before it ends.
 - `wait_idle(deadline: Option<Instant>) -> bool` blocks until the counter is zero (`false` when
   the deadline passed; the command line passes `None`, tests pass a deadline).
 - `cancel_all()` signals every cancel token: indexing jobs, source checks,
-  `cancel_all_embedding`, `cancel_model_install`.
+  `cancel_all_embedding`, `cancel_model_install`. It is sticky and non-blocking: it returns
+  without waiting (the signal thread can call it), and work registered after it starts already
+  cancelled (a model install is refused).
 - `shutdown()` is `cancel_all` then `wait_idle(None)` for an interrupted session, and
   `wait_idle(None)` alone for a finished one (nothing left to cancel).
 
@@ -371,8 +373,8 @@ its targets and decides the result; it never infers completion from events.
 `MailboxInfo` per mailbox and the latest `ModelStatus`, and writes progress to stderr:
 
 - `text` with stderr on a terminal (`std::io::IsTerminal`): one line rewritten with `\r` and
-  padding, at most 10 times a second, for example `Indexing "Takeout" (extracting): 1.2 GB of
-  5.0 GB, 24%`, `Downloading the AI search model: 52 MB of 149 MB (35%)`, `Preparing "Takeout"
+  padding, at most 10 times a second, for example `Indexing "Takeout" (extracting): 1.1 GB of
+  4.7 GB, 24%`, `Downloading the AI search model: 49.6 MB of 142.1 MB (34%)` (binary units), `Preparing "Takeout"
   for AI search: 120,000 of 480,000 messages`.
 - `text` otherwise: one line per phase change and per 10 percent step, prefixed `mbox-viewer: `.
 - `json`: one line per event, `{"event":"indexing-progress"|"mailbox-updated"|"model-status"|
@@ -706,7 +708,9 @@ impl LockOwner { pub fn app() -> LockOwner; pub fn command_line(command: &str) -
 pub struct InstanceGuard { /* lock file, note path */ }     // Drop: remove note, then unlock
 pub enum LockError { Busy(Option<LockOwner>), Io(AppError) }
 pub fn try_acquire(data_dir: &Path, owner: &LockOwner) -> Result<InstanceGuard, LockError>;
-pub fn acquire_blocking(data_dir: &Path, owner: &LockOwner) -> Result<InstanceGuard, AppError>;
+pub struct HeldLock { /* lock file, no note yet */ }  // Drop: unlock, nothing written
+impl HeldLock { pub fn into_guard(self, owner: &LockOwner) -> InstanceGuard; }  // writes the note
+pub fn lock_blocking(data_dir: &Path) -> Result<HeldLock, AppError>;
 pub fn read_owner(data_dir: &Path) -> Option<LockOwner>;
 
 // state.rs
@@ -732,8 +736,9 @@ pub const LEGACY_IDENTIFIER: &str = "com.mboxviewer.app";
 pub fn legacy_data_dirs() -> Vec<PathBuf>;   // what lib.rs setup passes to migrate_data_dir
 ```
 
-`state::acquire_instance_lock` stays as it is until the app-busy package moves `lib.rs` to
-`instance::try_acquire`; it is then removed by the orchestrator if unused.
+The app takes its lock through `instance::try_acquire`; `--wait` waits in
+`instance::lock_blocking` (no note written) and writes the note with `HeldLock::into_guard` only
+if it still wants the lock. `state::acquire_instance_lock` and `acquire_blocking` are removed.
 
 ## 10. Contract additions (`docs/contracts.md`)
 
@@ -772,7 +777,7 @@ Foundation:
 - Spec invariants: each kind once, each option used by a command, each command in the help, no
   duplicate flag. `GUI_COVERAGE` against `generate_handler!` in `lib.rs`.
 - `instance`: note written, second `try_acquire` busy with the owner, busy without a note, a
-  garbage note reads as no owner, drop removes the note and frees the lock, `acquire_blocking`
+  garbage note reads as no owner, drop removes the note and frees the lock, `lock_blocking`
   returns after another thread drops the guard (channel, no sleep).
 - `AppState`: `load_headless` queues no embedding with the fake model; `wait_idle` returns after
   indexing and after the embedding that follows it; `cancel_all` during an extraction leaves no

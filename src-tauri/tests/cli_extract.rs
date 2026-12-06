@@ -614,6 +614,16 @@ fn a_failed_export_after_a_written_file_exits_6_and_lists_the_written_file() {
         stderr.contains("\"gmail-takeout-sample-copy\" was not exported"),
         "{stderr}"
     );
+    // The mailbox is ready: the text names the unreadable file, not an indexing.
+    assert!(
+        stderr.contains("mailbox \"gmail-takeout-sample-copy\" is ready, but its mail file "),
+        "{stderr}"
+    );
+    assert!(
+        stderr.contains("gmail-takeout-sample-copy.mbox cannot be read: "),
+        "{stderr}"
+    );
+    assert!(!stderr.contains("(indexing)"), "{stderr}");
     assert!(
         stderr.contains(&format!("already written: {written}.")),
         "{stderr}"
@@ -626,11 +636,13 @@ fn a_failed_export_after_a_written_file_exits_6_and_lists_the_written_file() {
 #[cfg(unix)]
 #[test]
 fn an_interrupted_extraction_deletes_its_work_folder() {
-    use std::io::BufRead as _;
+    use std::io::Read as _;
 
     let env = env();
     let dirs = dirs(&env);
     let source = dirs.src.join("large.mbox");
+    // Large enough that the indexing has seconds left after its first progress event (about
+    // 0.8 s for 20,000 messages in a debug build), so the signal always lands while it runs.
     common::generated_mbox(&source, 150_000);
 
     let mut child = env.spawn(&[
@@ -643,27 +655,20 @@ fn an_interrupted_extraction_deletes_its_work_folder() {
         "--progress",
         "json",
     ]);
-    let stderr = child.stderr.take().expect("stderr");
-    let mut lines = std::io::BufReader::new(stderr).lines();
-    let started = lines
-        .by_ref()
-        .map_while(Result::ok)
-        .any(|line| line.contains("\"event\":\"indexing-progress\""));
-    assert!(started, "a progress event");
-    let killed = std::process::Command::new("kill")
-        .args(["-INT", &child.id().to_string()])
-        .status()
-        .expect("kill");
-    assert!(killed.success());
-    let rest: Vec<String> = lines.map_while(Result::ok).collect();
+    let mut stderr = std::io::BufReader::new(child.stderr.take().expect("stderr"));
+    common::wait_for_progress_event(&mut stderr, "indexing-progress");
+    let pid = libc::pid_t::try_from(child.id()).expect("pid");
+    // SAFETY: sends SIGINT to the child process started above, which is still running (its
+    // stderr is open).
+    let sent = unsafe { libc::kill(pid, libc::SIGINT) };
+    assert_eq!(sent, 0, "kill");
+    let mut rest = String::new();
+    stderr.read_to_string(&mut rest).expect("stderr");
     let output = child.wait_with_output().expect("wait");
 
-    assert_eq!(output.status.code(), Some(130), "{rest:?}");
+    assert_eq!(output.status.code(), Some(130), "{rest}");
     assert!(output.stdout.is_empty());
-    assert!(
-        rest.iter().any(|line| line.contains("interrupted:")),
-        "{rest:?}"
-    );
+    assert!(rest.contains("interrupted:"), "{rest}");
     assert!(entries(&dirs.out).is_empty());
     assert!(work_folders(&dirs.work).is_empty());
 }

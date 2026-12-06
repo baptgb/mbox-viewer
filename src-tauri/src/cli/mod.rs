@@ -152,6 +152,13 @@ pub enum CliError {
     MessageNotFound(u64),
     /// The index of a ready mailbox cannot be read (being swapped, corrupt).
     Unreadable(String),
+    /// The registry says a mailbox is ready, but the file its messages are read from cannot be
+    /// opened (`error`: the system error).
+    SourceUnreadable {
+        name: String,
+        path: String,
+        error: String,
+    },
     /// The annotations file (tags and folders) of a mailbox cannot be read.
     AnnotationsUnreadable(String),
     /// The message has no attachment with this index.
@@ -232,6 +239,7 @@ impl CliError {
             | CliError::MailboxNotReady { .. }
             | CliError::MessageNotFound(_)
             | CliError::Unreadable(_)
+            | CliError::SourceUnreadable { .. }
             | CliError::AnnotationsUnreadable(_)
             | CliError::AttachmentNotFound(_)
             | CliError::Model(_)
@@ -282,6 +290,10 @@ impl CliError {
             CliError::Unreadable(name) => format!(
                 "the index of mailbox \"{name}\" cannot be read right now. Retry in a moment, or \
                  open Mbox Viewer so that it can index the mailbox again."
+            ),
+            CliError::SourceUnreadable { name, path, error } => format!(
+                "mailbox \"{name}\" is ready, but its mail file {path} cannot be read: {error}. \
+                 Check that the file can be read, then retry."
             ),
             CliError::AnnotationsUnreadable(name) => format!(
                 "the tags and folders of mailbox \"{name}\" cannot be read. Open the mailbox in \
@@ -850,11 +862,27 @@ pub(crate) fn from_tool(
     }
     match (error.code, id) {
         (Code::NotFound, Some(id)) => CliError::MessageNotFound(id),
-        (Code::MailboxNotReady, _) => CliError::MailboxNotReady {
-            name: clean(&mailbox.name),
-            status: current_status(ctx, &mailbox.meta).to_string(),
-        },
+        (Code::MailboxNotReady, _) => not_ready_now(ctx, mailbox),
         _ => CliError::Unreadable(clean(&mailbox.name)),
+    }
+}
+
+/// Error of an open mailbox found not ready while reading it. When the catalog still says
+/// `ready`, the file of its messages is opened to tell an unreadable file (its system error)
+/// from an index being swapped into place (`indexing`).
+fn not_ready_now(ctx: &Ctx, mailbox: &ReadyMailbox) -> CliError {
+    if status_of(&ctx.dirs.data, &mailbox.meta) == "ready"
+        && let Err(error) = std::fs::File::open(&mailbox.path)
+    {
+        return CliError::SourceUnreadable {
+            name: clean(&mailbox.name),
+            path: clean(&mailbox.path.to_string_lossy()),
+            error: clean(&error.to_string()),
+        };
+    }
+    CliError::MailboxNotReady {
+        name: clean(&mailbox.name),
+        status: current_status(ctx, &mailbox.meta).to_string(),
     }
 }
 
@@ -1182,6 +1210,17 @@ mod tests {
             EXIT_USAGE
         );
         assert_eq!(CliError::DataDir("x".into()).exit_code(), EXIT_DATA_DIR);
+        let unreadable = CliError::SourceUnreadable {
+            name: "Work".into(),
+            path: "/m/work.mbox".into(),
+            error: "Permission denied (os error 13)".into(),
+        };
+        assert_eq!(unreadable.exit_code(), EXIT_NOT_FOUND);
+        assert_eq!(
+            unreadable.text(),
+            "mailbox \"Work\" is ready, but its mail file /m/work.mbox cannot be read: \
+             Permission denied (os error 13). Check that the file can be read, then retry."
+        );
     }
 
     /// A data folder with the Gmail Takeout fixture indexed: (tmp, data folder, mailbox id).
