@@ -27,9 +27,11 @@ fn main() {
         Some(Err(message)) => std::process::exit(mbox_viewer_lib::mcp::startup_error(&message)),
         None => {}
     }
-    // `mbox-viewer --list-mailboxes`, `--search`, `--message`, …: read-only command line on the
-    // data of the app, usable while the app runs; no window either. Any other `--` flag in
-    // `argv[1]` is a usage error rather than an app start.
+    // `mbox-viewer --list-mailboxes`, `--search`, `--index`, `--add-tag`, …: the command line
+    // (`cli::spec::COMMANDS`), with no window either. Read and tag commands work while the app
+    // runs; the commands that change the mailbox list, the indexes, the settings or the model
+    // take the data folder lock and exit with code 5 while the app holds it. Any other `--`
+    // flag in `argv[1]` is a usage error rather than an app start.
     match mbox_viewer_lib::cli::parse_args(&args) {
         Some(Ok(invocation)) => std::process::exit(mbox_viewer_lib::cli::run(&invocation)),
         Some(Err(error)) => std::process::exit(mbox_viewer_lib::cli::usage_error(&error)),
