@@ -4,6 +4,7 @@
 [![Latest release](https://img.shields.io/github/v/release/baptgb/mbox-viewer?include_prereleases)](https://github.com/baptgb/mbox-viewer/releases)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![MCP server built in](https://img.shields.io/badge/MCP%20server-built%20in-8b5cf6)](#use-it-from-an-ai-agent-mcp)
+[![M8ven Score](https://m8ven.ai/badge/mcp/baptgb-mbox-viewer-z4pfww)](https://m8ven.ai/mcp/baptgb-mbox-viewer-z4pfww?s=readme)
 
 **Mbox Viewer does one thing well, and only one: open, search and sort an mbox file.**
 Everything else is out of scope on purpose: no sending, no accounts, no sync, no cloud.
