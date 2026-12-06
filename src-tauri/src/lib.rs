@@ -1,6 +1,7 @@
 //! Tauri assembly point: plugins, state, native menu, system events, commands.
 
 pub mod annotations;
+pub mod busy;
 pub mod cli;
 pub mod commands;
 pub mod error;
@@ -19,19 +20,21 @@ pub mod state;
 
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 use tauri::{AppHandle, Manager, RunEvent};
 
 use crate::commands::{PendingOpenFiles, queue_open_files};
+use crate::state::instance::{self, InstanceGuard, LockError, LockOwner};
 use crate::state::{AppState, Emitter};
 
-/// Former identifier of the application (data directory of the previous versions).
-const LEGACY_IDENTIFIER: &str = "com.mboxviewer.app";
-
-/// Exclusive lock of the data directory, kept for the whole life of the process.
+/// Exclusive lock of the data directory and its owner note, kept for the whole life of the
+/// process. Tauri never drops its managed state (the process ends with `std::process::exit`), so
+/// [`RunEvent::Exit`] takes the guard out and drops it: the note is removed, then the lock is
+/// released. A crash releases the lock too (OS file lock) and leaves a stale note, which is
+/// informational only.
 struct InstanceLock {
-    _file: std::fs::File,
+    guard: Mutex<Option<InstanceGuard>>,
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -65,15 +68,24 @@ pub fn run() {
             // Local data (large regenerable indexes: not in the Windows `Roaming` profile).
             let data_dir = app.path().app_local_data_dir()?;
             // Safeguard independent of the single-instance plugin: two processes on the same
-            // data directory would overwrite each other's registry and indexes. Failure → the
-            // application stops without touching the registry or the temporary directory.
-            let lock = state::acquire_instance_lock(&data_dir)?;
-            app.manage(InstanceLock { _file: lock });
-            let mut legacy = vec![app.path().app_data_dir()?];
-            if let Ok(dir) = app.path().data_dir() {
-                legacy.push(dir.join(LEGACY_IDENTIFIER));
-            }
-            state::migrate_data_dir(&legacy, &data_dir);
+            // data directory (the app, an exclusive command line session) would overwrite each
+            // other's registry and indexes. The lock also writes the owner note.
+            let guard = match instance::try_acquire(&data_dir, &LockOwner::app()) {
+                Ok(guard) => guard,
+                // Held by another process: no window, nothing migrated, loaded or cleaned; a
+                // native message says who holds the folder, then the app exits with code 1.
+                Err(LockError::Busy(owner)) => {
+                    busy::show_and_exit(app.handle(), &data_dir, owner.as_ref());
+                    return Ok(());
+                }
+                Err(LockError::Io(e)) => return Err(e.into()),
+            };
+            app.manage(InstanceLock {
+                guard: Mutex::new(Some(guard)),
+            });
+            // `dirs::data_dir()/<identifier>` (tauri `app_data_dir`, no directory override in
+            // `tauri.conf.json`) and `dirs::data_dir()/com.mboxviewer.app`.
+            state::migrate_data_dir(&mcp::paths::legacy_data_dirs(), &data_dir);
             log::info!(
                 "Mbox Viewer {}, data: {}",
                 state::APP_VERSION,
@@ -244,10 +256,25 @@ fn on_run_event(app: &AppHandle, event: RunEvent) {
             log::info!("opening requested by the system: {paths:?}");
             open_in_background(app, paths);
         }
-        RunEvent::Exit => log::info!("application exiting"),
+        RunEvent::Exit => {
+            log::info!("application exiting");
+            release_instance_lock(app);
+        }
         _ => {
             let _ = app;
         }
+    }
+}
+
+/// Drops the instance guard of the data directory (owner note removed, lock released). Nothing
+/// to do when the app never held it (busy message).
+fn release_instance_lock(app: &AppHandle) {
+    if let Some(lock) = app.try_state::<InstanceLock>() {
+        let guard = match lock.guard.lock() {
+            Ok(mut guard) => guard.take(),
+            Err(poisoned) => poisoned.into_inner().take(),
+        };
+        drop(guard);
     }
 }
 
