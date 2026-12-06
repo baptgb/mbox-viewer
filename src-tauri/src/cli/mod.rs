@@ -28,8 +28,11 @@ mod annotate;
 pub mod args;
 mod extract;
 mod mailboxes;
+pub mod progress;
 mod read;
 pub mod render;
+pub mod session;
+pub mod signals;
 pub mod spec;
 
 use std::io::{Read, Write};
@@ -42,6 +45,9 @@ pub use args::{
     AdminCmd, AnnotateCmd, BulkSelection, Command, ExtractCmd, Invocation, MailboxesCmd, OutTarget,
     ProcessArgs, Progress, ReadCmd, SettingsChange, UsageError, parse_args, process_args,
 };
+pub use progress::Reporter;
+pub use session::{Session, Waited};
+pub use signals::Signal;
 
 use crate::error::AppError;
 use crate::export::ExportFormat;
@@ -54,6 +60,7 @@ use crate::mcp::sanitize::Hygiene;
 use crate::mcp::tools::{self, Ctx, THREAD_MAX_LIMIT};
 use crate::messages::ErrorCode;
 use crate::state::MailboxMeta;
+use crate::state::instance::LockOwner;
 
 pub const EXIT_OK: i32 = 0;
 /// A mailbox or a message was not found, or the mailbox is not ready or cannot be read.
@@ -161,6 +168,22 @@ pub enum CliError {
     App(AppError),
     /// A destructive command without `--yes`: what would be lost and how to confirm (exit 2).
     NeedsYes(String),
+    /// The app or another command holds the data folder of an exclusive `command` (exit 5):
+    /// the holder's note when one could be read, a hint for `--index`, and the `--wait`
+    /// duration that expired.
+    Busy {
+        command: &'static str,
+        data_dir: PathBuf,
+        /// Boxed: keeps `CliError` small (clippy `result_large_err`).
+        owner: Option<Box<LockOwner>>,
+        hint: Option<String>,
+        waited: Option<std::time::Duration>,
+    },
+    /// A signal stopped the session (exit 128 + the signal number): `interrupted: <detail>`.
+    Interrupted {
+        signal: Signal,
+        detail: String,
+    },
 }
 
 impl PartialEq for CliError {
@@ -215,6 +238,8 @@ impl CliError {
             | CliError::Refused(_) => EXIT_NOT_FOUND,
             CliError::Output(_) => EXIT_OUTPUT,
             CliError::DataDir(_) => EXIT_DATA_DIR,
+            CliError::Busy { .. } => EXIT_BUSY,
+            CliError::Interrupted { signal, .. } => signal.exit_code(),
         }
     }
 
@@ -275,6 +300,20 @@ impl CliError {
                 Some(code) => format!("{}: {error}", code.as_str()),
                 None => error.to_string(),
             },
+            CliError::Busy {
+                command,
+                data_dir,
+                owner,
+                hint,
+                waited,
+            } => session::busy_text(
+                command,
+                data_dir,
+                owner.as_deref(),
+                hint.as_deref(),
+                *waited,
+            ),
+            CliError::Interrupted { detail, .. } => format!("interrupted: {detail}"),
         }
     }
 }
@@ -309,7 +348,12 @@ pub fn not_unicode(flag: &str) -> i32 {
 
 fn report(error: &CliError) -> i32 {
     crate::mcp::attach_parent_console();
-    say(&mut std::io::stderr().lock(), &error.text());
+    report_to(error, &mut std::io::stderr().lock())
+}
+
+/// Writes an error to `err` (stdout stays empty) and returns its exit code.
+fn report_to(error: &CliError, err: &mut dyn Write) -> i32 {
+    say(err, &error.text());
     error.exit_code()
 }
 
@@ -1336,6 +1380,66 @@ mod tests {
                 &mut Vec::new()
             ),
             EXIT_OUTPUT
+        );
+    }
+
+    #[test]
+    fn busy_and_interrupted_errors_write_stderr_only_with_their_exit_codes() {
+        let tmp = tempfile::tempdir().expect("tmp");
+        let data = tmp.path().join("data");
+        let _app = crate::state::instance::try_acquire(&data, &LockOwner::app()).expect("lock");
+        let invocation = Invocation {
+            command: Command::Mailboxes(MailboxesCmd::Embed {
+                mailboxes: Vec::new(),
+            }),
+            json: true,
+            data_dir: Some(data.clone()),
+            progress: Progress::None,
+            wait: None,
+        };
+        let Err(busy) = Session::exclusive(&invocation, "--embed") else {
+            panic!("busy expected");
+        };
+        let mut err = Vec::new();
+        assert_eq!(report_to(&busy, &mut err), EXIT_BUSY);
+        let text = String::from_utf8(err).expect("utf-8");
+        assert!(text.starts_with(&format!(
+            "mbox-viewer: the data folder {} is in use by Mbox Viewer (process {}). --embed \
+             changes the AI search data of the mailboxes",
+            data.display(),
+            std::process::id()
+        )));
+        assert!(text.ends_with("to start as soon as it quits.\n"));
+
+        for (signal, code) in [
+            (Signal::Interrupt, 130),
+            (Signal::Terminate, 143),
+            (Signal::Hangup, 129),
+        ] {
+            let error = CliError::Interrupted {
+                signal,
+                detail: "indexing of \"Takeout\" was cancelled. Its previous index is kept."
+                    .to_string(),
+            };
+            let mut err = Vec::new();
+            assert_eq!(report_to(&error, &mut err), code);
+            assert_eq!(
+                String::from_utf8(err).expect("utf-8"),
+                "mbox-viewer: interrupted: indexing of \"Takeout\" was cancelled. Its previous \
+                 index is kept.\n"
+            );
+        }
+        let expired = CliError::Busy {
+            command: "--embed",
+            data_dir: data,
+            owner: None,
+            hint: None,
+            waited: Some(std::time::Duration::from_secs(6 * 3600)),
+        };
+        assert_eq!(expired.exit_code(), EXIT_BUSY);
+        assert_eq!(
+            expired.text(),
+            "the data folder is still in use after waiting 6h, so nothing was changed."
         );
     }
 
