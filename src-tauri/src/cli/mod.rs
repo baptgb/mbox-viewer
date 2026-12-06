@@ -1547,29 +1547,4 @@ mod tests {
             Err(CliError::Usage(m)) if m.contains("16 MiB")
         ));
     }
-
-    #[test]
-    fn the_new_commands_answer_until_their_package_implements_them() {
-        for flag in ["--count", "--index", "--extract", "--add-tag", "--paths"] {
-            let argv: Vec<String> = match flag {
-                "--count" => vec!["--count", "inbox"],
-                "--index" => vec!["--index", "a.mbox"],
-                "--extract" => vec!["--extract", "a.zip", "--out", "/tmp"],
-                "--add-tag" => vec!["--add-tag", "inbox", "t", "--ids", "1"],
-                _ => vec!["--paths"],
-            }
-            .into_iter()
-            .map(String::from)
-            .collect();
-            let mut full = vec!["mbox-viewer".to_string()];
-            full.extend(argv);
-            let parsed = parse_args(&full).expect("command").expect("valid");
-            match execute(&parsed) {
-                Err(CliError::Refused(message)) => {
-                    assert_eq!(message, format!("{flag} is not implemented yet"));
-                }
-                other => panic!("{flag}: {other:?}"),
-            }
-        }
-    }
 }
