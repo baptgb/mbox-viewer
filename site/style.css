@@ -396,6 +396,8 @@ pre.clicks { white-space: pre-wrap; }
 .btn-secondary { background: var(--sheet); color: var(--plum-deep); border-color: var(--line); }
 .btn-secondary small { color: var(--muted); }
 .btn-secondary:hover { background: var(--sheet); border-color: var(--plum); color: var(--plum-deep); }
+/* the generic link rules square the corners on hover and focus: keep the pill */
+.btn:hover, .btn:focus-visible { border-radius: 22px; }
 
 .release-note {
   margin: 16px 0 0;

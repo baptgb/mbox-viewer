@@ -38,6 +38,27 @@
     .catch(function () { /* the buttons keep pointing to the releases page */ });
 })();
 
+// Puts the download of the visitor's system first and makes it the main button. Without
+// JavaScript, or on a phone, the macOS button stays first.
+(function () {
+  var box = document.querySelector(".downloads");
+  if (!box) return;
+  var ua = navigator.userAgent || "";
+  var p = (navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || "";
+  if (/Android|iPhone|iPad|iPod/i.test(ua)) return;
+  var id = /Win/i.test(p) ? "dl-win" : /Linux|X11|CrOS/i.test(p) ? "dl-linux" : null;
+  var el = id && document.getElementById(id);
+  if (!el) return;
+  var all = box.querySelectorAll(".btn");
+  for (var i = 0; i < all.length; i++) {
+    all[i].classList.remove("btn-primary");
+    all[i].classList.add("btn-secondary");
+  }
+  el.classList.remove("btn-secondary");
+  el.classList.add("btn-primary");
+  box.insertBefore(el, box.firstChild);
+})();
+
 // Plays the terminal of the command line section once, when it scrolls into view. Without
 // JavaScript, without IntersectionObserver or with reduced motion, the lines show at once.
 (function () {
