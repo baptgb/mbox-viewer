@@ -345,12 +345,42 @@ fn a_synchronous_check_is_registered_and_released() {
     std::fs::create_dir_all(&folder).expect("mkdir");
     copy(&folder, &fixture("eml/simple.eml"));
     let ready = open_idle(&env.state, &folder);
-    let cancel = env.state.begin_sync_check(&ready.id);
+    let cancel = env.state.begin_superseding_check(&ready.id);
     assert!(env.state.begin_source_check(&ready.id, true).is_none());
     env.state.cancel_all();
     assert!(cancel.load(Ordering::SeqCst));
     env.state.end_source_check(&ready.id, &cancel);
     assert!(env.state.begin_source_check(&ready.id, true).is_some());
+}
+
+/// Opening a folder again on purpose supersedes a background check still walking it (one is
+/// started by every new search): the folder is imported again at once instead of being skipped
+/// in silence. The race showed in CI on a loaded runner, where the check thread spawned by a
+/// search was still running when the test opened the Maildir again.
+#[test]
+fn opening_a_folder_again_supersedes_a_running_background_check() {
+    let env = env();
+    let folder = env.work.join("letters");
+    std::fs::create_dir_all(&folder).expect("mkdir");
+    copy(&folder, &fixture("eml/simple.eml"));
+    let ready = open_idle(&env.state, &folder);
+    assert_eq!(ready.message_count, 1);
+    // A background check registered as running (as the thread of a search-triggered check is
+    // while it walks the folder).
+    let background = env
+        .state
+        .begin_source_check(&ready.id, false)
+        .expect("background check");
+    copy(&folder, &fixture("eml/crlf-bom.eml"));
+    env.state.open_mailbox(&folder, noop()).expect("open again");
+    assert!(
+        background.load(Ordering::SeqCst),
+        "the background check is cancelled by the opening on purpose"
+    );
+    idle(&env.state);
+    let after = info(&env.state, &ready.id);
+    assert_eq!(after.status, MailboxStatus::Ready, "{after:?}");
+    assert_eq!(after.message_count, 2);
 }
 
 // ---------------------------------------------------------------- embeddings

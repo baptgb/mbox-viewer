@@ -1831,10 +1831,12 @@ impl AppState {
     // ---------------------------------------------------------- folder sources
 
     /// Walks the folder source of a ready mailbox again in a background thread and applies the
-    /// result ([`AppState::check_source`]). Never while a check of the mailbox is running and,
-    /// unless `force`, at most once per [`SOURCE_CHECK_INTERVAL`]. `reimport`: a changed folder
-    /// is imported again at once (reindex) instead of becoming `stale`. Other kinds: no effect
-    /// (a file is checked on each read).
+    /// result ([`AppState::check_source`]). Without `reimport`: never while a check of the
+    /// mailbox is running and, unless `force`, at most once per [`SOURCE_CHECK_INTERVAL`]. With
+    /// `reimport` (the mailbox is opened again on purpose): a changed folder is imported again
+    /// at once (reindex) instead of becoming `stale`, and a check still running (the walk
+    /// started by a search, typically) is cancelled and superseded, so that the opening is never
+    /// skipped in silence. Other kinds: no effect (a file is checked on each read).
     pub fn schedule_source_check(
         &self,
         mailbox_id: &str,
@@ -1848,8 +1850,13 @@ impl AppState {
         if !is_folder {
             return;
         }
-        let Some(cancel) = self.begin_source_check(mailbox_id, force) else {
-            return;
+        let cancel = if reimport.is_some() {
+            self.begin_superseding_check(mailbox_id)
+        } else {
+            match self.begin_source_check(mailbox_id, force) {
+                Some(cancel) => cancel,
+                None => return,
+            }
         };
         let state = self.clone();
         let id = mailbox_id.to_string();
@@ -2028,7 +2035,7 @@ impl AppState {
         if running || status == MailboxStatus::Indexing {
             return Ok(SourceCheck::Reindexing);
         }
-        let cancel = self.begin_sync_check(mailbox_id);
+        let cancel = self.begin_superseding_check(mailbox_id);
         let current = current_signature(&path, &source, &cancel);
         self.end_source_check(mailbox_id, &cancel);
         match current {
@@ -2052,10 +2059,12 @@ impl AppState {
         }
     }
 
-    /// Registers a synchronous check of `mailbox_id` (so that [`AppState::cancel_all`] reaches
-    /// it and no background check starts meanwhile); a background check still walking is
-    /// cancelled, superseded by this one. Released by [`AppState::end_source_check`].
-    fn begin_sync_check(&self, mailbox_id: &str) -> Arc<AtomicBool> {
+    /// Registers a check of `mailbox_id` that takes precedence (the synchronous check of
+    /// [`AppState::check_source_now`], or the check of a folder opened again on purpose), so
+    /// that [`AppState::cancel_all`] reaches it and no background check starts meanwhile; a
+    /// check still walking is cancelled, superseded by this one. Released by
+    /// [`AppState::end_source_check`].
+    fn begin_superseding_check(&self, mailbox_id: &str) -> Arc<AtomicBool> {
         let mut checks = self.lock_source_checks();
         let cancel = self.cancel_token();
         let previous = checks.insert(

@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- Opening a folder or Maildir mailbox again on purpose, right after a search, could be skipped in
+  silence: the search starts a background walk of the folder, and the opening was refused while
+  that walk ran. The opening now cancels and supersedes the walk, so a changed folder is always
+  imported again. The same race made the Maildir test of the CI fail now and then on a loaded
+  runner.
+
 ## 0.11.0 (2026-12-07)
 
 Design: `docs/superpowers/specs/2026-12-07-headless-build-and-docker-design.md`.
