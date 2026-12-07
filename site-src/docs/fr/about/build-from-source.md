@@ -3,13 +3,14 @@ title: Compiler depuis les sources
 description: Compilez Mbox Viewer depuis son code source avec Node 22, Rust et Tauri 2, lancez les tests et produisez les installateurs macOS, Windows et Linux.
 section: about
 order: 4
-updated: 2026-12-02
+updated: 2026-12-07
 related:
   - troubleshooting/report-a-problem
   - about/limits
   - getting-started/install-macos
   - getting-started/install-windows
   - getting-started/install-linux
+  - command-line/docker
 faq:
   - q: De quoi ai-je besoin pour compiler Mbox Viewer ?
     a: >-
@@ -164,14 +165,41 @@ Sur un Mac, `scripts/package.sh [mac|win|all]` produit les installateurs, les co
 > [Installer sur macOS](/docs/getting-started/install-macos) explique comment autoriser
 > l'application une fois.
 
+## Comment compiler la version sans fenêtre ?
+
+L'application de bureau est une fonctionnalité Cargo nommée `gui`, active par défaut.
+Désactivez-la pour compiler le même exécutable `mbox-viewer` avec seulement la ligne de commande
+et le serveur MCP :
+
+```sh
+cd src-tauri
+cargo build --release --no-default-features
+./target/release/mbox-viewer --version
+```
+
+La dernière commande affiche la version suivie de `(headless)`. Cette compilation demande Rust et
+un compilateur C. Elle ne demande aucun paquet GTK ou WebKit ni aucune compilation de
+l'interface : Node n'est donc pas nécessaire. `cargo test --no-default-features` lance les tests
+de cette version.
+
+Pour construire plutôt l'image Docker, lancez cette commande depuis la racine du dépôt :
+
+```sh
+docker build -t mbox-viewer .
+```
+
+Le `Dockerfile` compile la version sans fenêtre dans Docker : l'ordinateur n'a donc besoin ni de
+Rust ni de Node. [Utiliser Mbox Viewer dans Docker](/docs/command-line/docker) explique comment
+utiliser l'image.
+
 ## Comment sont construites les versions officielles ?
 
 Deux workflows GitHub Actions construisent le projet :
 
 | Workflow | Déclencheur | Ce qu'il fait |
 |---|---|---|
-| `ci.yml` | Chaque push sur `main` et chaque pull request | Il compile l'interface, puis exécute `cargo test`, `cargo clippy`, `tsc` et `vitest` sur macOS. Une seconde tâche exécute les tests Rust et `cargo clippy` sur Ubuntu 22.04. |
-| `release.yml` | Un tag `vX.Y.Z` | Il construit le `.dmg`, le `.exe`, l'AppImage et le paquet `.deb` sur des machines natives et les joint à la version GitHub avec les trois paquets `.mcpb`. Une dernière tâche écrit ensuite `SHA256SUMS.txt` pour tous les fichiers de la version et le joint aussi. |
+| `ci.yml` | Chaque push sur `main` et chaque pull request | Il compile l'interface, puis exécute `cargo test`, `cargo clippy`, `tsc` et `vitest` sur macOS. Une seconde tâche exécute les tests Rust et `cargo clippy` sur Ubuntu 22.04. Une troisième tâche teste la version sans fenêtre, vérifie qu'elle n'utilise aucune bibliothèque GTK ou WebKit, puis construit l'image Docker et lui fait passer un test rapide. |
+| `release.yml` | Un tag `vX.Y.Z` | Il construit le `.dmg`, le `.exe`, l'AppImage et le paquet `.deb` sur des machines natives et les joint à la version GitHub avec les trois paquets `.mcpb`. Une dernière tâche écrit ensuite `SHA256SUMS.txt` pour tous les fichiers de la version et le joint aussi. Deux autres tâches construisent l'image Docker sur des machines amd64 et arm64, la testent et la publient sous `ghcr.io/baptgb/mbox-viewer`. |
 
 Les paquets Linux sont construits sur Ubuntu 22.04, la plus ancienne machine proposée : ils
 demandent donc la glibc 2.35 ou plus récente et fonctionnent sur les distributions de cette

@@ -3,7 +3,7 @@ title: Use Mbox Viewer from a terminal
 description: Run Mbox Viewer from a terminal or a script. This page shows where the executable is, what works while the app is open and what each exit code means.
 section: command-line
 order: 1
-updated: 2026-12-06
+updated: 2026-12-07
 published: 2026-12-06
 related:
   - command-line/search-and-read
@@ -12,6 +12,8 @@ related:
   - command-line/tags-and-folders
   - command-line/settings-and-ai-model
   - command-line/reference
+  - command-line/docker
+  - command-line/automation
   - getting-started/where-your-data-lives
   - troubleshooting/app-does-not-open
 faq:
@@ -79,6 +81,7 @@ The command line is the app executable started with a command flag. It opens no 
 | Windows | `%LOCALAPPDATA%\Mbox Viewer\mbox-viewer.exe` in a default installation |
 | Linux, `.deb` package | `/usr/bin/mbox-viewer` |
 | Linux, AppImage | The `.AppImage` file itself, for example `~/Applications/mbox-viewer.AppImage` |
+| Docker image, headless build | `docker run --rm -v mbox-viewer-state:/state ghcr.io/baptgb/mbox-viewer:{{version}}`, as [Run Mbox Viewer in Docker](/docs/command-line/docker) explains |
 
 The examples of this section write `mbox-viewer`. On macOS, an alias saves typing:
 
@@ -88,6 +91,18 @@ alias mbox-viewer='/Applications/Mbox\ Viewer.app/Contents/MacOS/mbox-viewer'
 
 `mbox-viewer --paths` prints the path of the executable that runs, next to the data folder, the
 logs and the model folder.
+
+## Is there a build without a window?
+
+Yes. The same executable can be built without the desktop app, with `cargo build --release
+--no-default-features` in the `src-tauri` folder of the source code. That build keeps every
+command and the MCP server, and it needs no graphics library, so it runs on servers. The official
+[Docker image](/docs/command-line/docker) ships it.
+
+- `mbox-viewer --version` prints `mbox-viewer {{version}} (headless)` in that build.
+- When it starts without a command, or with only a file path, it stops with exit code 2 and points
+  to `--help`.
+- Every other command behaves as in the desktop app.
 
 ## How is a command line built?
 
@@ -104,7 +119,8 @@ mbox-viewer --add-tag "All mail" urgent --query 'from:boss has:attachment' --dry
   stop the command with exit code 2.
 - `--` ends the options, so that a query word can start with `--`.
 - A first argument that does not start with `--` opens the app as usual, so
-  `mbox-viewer Inbox.mbox` still opens a file in the window.
+  `mbox-viewer Inbox.mbox` still opens a file in the window. The headless build stops with exit
+  code 2 instead.
 
 `mbox-viewer --help` lists every command by group. `mbox-viewer --help add-tag` prints the usage,
 the options, the JSON shape and the exit codes of one command, with or without the leading `--`.

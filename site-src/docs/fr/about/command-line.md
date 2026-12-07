@@ -3,7 +3,7 @@ title: Ligne de commande
 description: Mbox Viewer a une ligne de commande qui indexe, cherche, étiquette, exporte et extrait des messages. Cette page renvoie au guide de chaque tâche.
 section: about
 order: 5
-updated: 2026-12-06
+updated: 2026-12-07
 published: 2026-12-02
 related:
   - command-line/overview
@@ -65,7 +65,9 @@ un seul document JSON avec `--json`. Vous pouvez donc l'utiliser dans des script
 tâches planifiées et d'autres programmes. La version 0.5.1 ou une version ultérieure sait chercher et lire. La
 version 0.10.0 ou une version ultérieure sait aussi indexer des boîtes mail, extraire des messages
 d'archives, ajouter des tags et ranger des messages dans des dossiers, modifier les réglages et
-installer le modèle de recherche IA.
+installer le modèle de recherche IA. Une version sans fenêtre la fait tourner sur les serveurs
+grâce à l'[image Docker](/docs/command-line/docker), et des
+[tâches planifiées](/docs/command-line/automation) la lancent chaque nuit.
 
 ```sh
 mbox-viewer --index ~/Downloads/takeout-001.zip ~/Downloads/takeout-002.zip
@@ -84,6 +86,8 @@ mbox-viewer --extract takeout-001.zip --query 'from:bank after:2024/01/01' --out
 | [Extraire les messages qui correspondent à une recherche](/docs/command-line/extract-from-an-archive) | Elle traite de `--extract` sur une archive qui reste hors de la liste des boîtes mail, et de `--export` depuis une boîte mail de la liste. |
 | [Étiqueter et classer des messages par script](/docs/command-line/tags-and-folders) | Elle explique les tags, les dossiers statiques, les dossiers dynamiques, les options de sélection et `--dry-run`. |
 | [Gérer les réglages et le modèle IA depuis un terminal](/docs/command-line/settings-and-ai-model) | Elle traite des réglages, du partage avec les agents IA, de la configuration MCP et du modèle de recherche IA. |
+| [Utiliser Mbox Viewer dans Docker](/docs/command-line/docker) | Elle traite de l'image officielle, du volume `/state`, des montages, du serveur MCP dans un conteneur et des sauvegardes. |
+| [Automatiser Mbox Viewer avec des tâches planifiées](/docs/command-line/automation) | Elle montre des tâches pour cron, systemd, launchd et GitHub Actions, des extractions RGPD, des comptages de conservation et des traitements `jq`. |
 | [Référence de la ligne de commande](/docs/command-line/reference) | Elle liste chaque commande avec ses options, son JSON et ses codes de sortie. |
 
 ## À quoi la ligne de commande n'est-elle pas destinée ?

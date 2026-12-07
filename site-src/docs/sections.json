@@ -49,8 +49,8 @@
     "order": 6,
     "title": { "en": "Command line", "fr": "Ligne de commande" },
     "description": {
-      "en": "These pages explain how to search, read, index and annotate your mailboxes from a terminal or a script. They also cover private extraction from an archive, the settings, the AI model and the reference of every command.",
-      "fr": "Ces pages expliquent comment chercher, lire, indexer et annoter vos boîtes mail depuis un terminal ou un script. Elles traitent aussi de l'extraction privée depuis une archive, des réglages, du modèle d'IA et de la référence de chaque commande."
+      "en": "These pages explain how to search, read, index and annotate your mailboxes from a terminal or a script. They also cover private extraction, the settings, the AI model, the Docker image, scheduled jobs and the reference of every command.",
+      "fr": "Ces pages expliquent comment chercher, lire, indexer et annoter vos boîtes mail depuis un terminal ou un script. Elles traitent aussi de l'extraction privée, des réglages, du modèle d'IA, de l'image Docker, des tâches planifiées et de la référence de chaque commande."
     }
   },
   {

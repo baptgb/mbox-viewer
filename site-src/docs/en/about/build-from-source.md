@@ -3,13 +3,14 @@ title: Build from source
 description: Build Mbox Viewer from its source code with Node 22, Rust and Tauri 2, run the tests, and produce the macOS, Windows and Linux installers.
 section: about
 order: 4
-updated: 2026-12-02
+updated: 2026-12-07
 related:
   - troubleshooting/report-a-problem
   - about/limits
   - getting-started/install-macos
   - getting-started/install-windows
   - getting-started/install-linux
+  - command-line/docker
 faq:
   - q: What do I need to build Mbox Viewer?
     a: >-
@@ -159,14 +160,38 @@ writes a `SHA256SUMS.txt` file for the local files. Each target works as follows
 > the official releases, and [Install on macOS](/docs/getting-started/install-macos) explains how to
 > allow the app once.
 
+## How do I build the version without a window?
+
+The desktop app is a Cargo feature named `gui`, which is on by default. Turn it off to build the same
+`mbox-viewer` executable with the command line and the MCP server only:
+
+```sh
+cd src-tauri
+cargo build --release --no-default-features
+./target/release/mbox-viewer --version
+```
+
+The last command prints the version followed by `(headless)`. This build needs Rust and a C
+compiler. It needs no GTK or WebKit package and no build of the interface, so Node is not
+required. `cargo test --no-default-features` runs the tests of that build.
+
+To build the Docker image instead, run this command from the repository root:
+
+```sh
+docker build -t mbox-viewer .
+```
+
+The `Dockerfile` compiles the headless build inside Docker, so the computer needs neither Rust nor
+Node. [Run Mbox Viewer in Docker](/docs/command-line/docker) explains how to use the image.
+
 ## How are the official releases built?
 
 Two GitHub Actions workflows build the project:
 
 | Workflow | Trigger | What it does |
 |---|---|---|
-| `ci.yml` | Every push to `main` and every pull request | It builds the interface and runs `cargo test`, `cargo clippy`, `tsc` and `vitest` on macOS. A second job runs the Rust tests and `cargo clippy` on Ubuntu 22.04. |
-| `release.yml` | A `vX.Y.Z` tag | It builds the `.dmg`, the `.exe`, the AppImage and the `.deb` package on native runners and attaches them to the GitHub release with the three `.mcpb` bundles. A last job then writes `SHA256SUMS.txt` over every file of the release and attaches it too. |
+| `ci.yml` | Every push to `main` and every pull request | It builds the interface and runs `cargo test`, `cargo clippy`, `tsc` and `vitest` on macOS. A second job runs the Rust tests and `cargo clippy` on Ubuntu 22.04. A third job tests the build without a window, checks that it links no GTK or WebKit library, then builds the Docker image and runs a smoke test on it. |
+| `release.yml` | A `vX.Y.Z` tag | It builds the `.dmg`, the `.exe`, the AppImage and the `.deb` package on native runners and attaches them to the GitHub release with the three `.mcpb` bundles. A last job then writes `SHA256SUMS.txt` over every file of the release and attaches it too. Two other jobs build the Docker image on amd64 and arm64 runners, test it and publish it as `ghcr.io/baptgb/mbox-viewer`. |
 
 The Linux packages are built on Ubuntu 22.04, the oldest supported runner, so they need glibc 2.35
 or later and run on distributions from that generation onward. Each release also carries a `SHA256SUMS.txt` file, so you can compare your download with the

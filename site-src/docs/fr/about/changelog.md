@@ -3,7 +3,7 @@ title: Journal des modifications et versions
 description: Trouvez le journal des modifications et les installateurs de Mbox Viewer, puis mettez l'application à jour sans perdre vos tags.
 section: about
 order: 3
-updated: 2026-12-03
+updated: 2026-12-07
 related:
   - getting-started/install-macos
   - getting-started/install-windows
@@ -18,9 +18,9 @@ faq:
       Changes, Fixes et Good to know. Le fichier est rédigé en anglais.
   - q: Quelle est la dernière version de Mbox Viewer ?
     a: >-
-      La dernière version est la 0.9.0. Elle a été publiée le 3 décembre 2026. Elle ajoute la
-      recherche IA, qui retrouve les messages sur un sujet avec un modèle local facultatif de
-      149 Mo. Cette documentation la décrit.
+      La dernière version est la 0.11.0. Elle a été publiée le 7 décembre 2026. Elle ajoute une
+      version sans fenêtre et une image Docker officielle pour les serveurs. Cette documentation
+      la décrit.
   - q: Quelle version a ajouté la recherche IA ?
     a: >-
       La version 0.9.0 l'a ajoutée. La recherche IA retrouve les messages sur un sujet même sans
@@ -99,12 +99,14 @@ suivre et installer les suivantes. La documentation décrit la version {{version
 | Ressource | Adresse | Contenu |
 |---|---|---|
 | Journal des modifications | [CHANGELOG.md](https://github.com/baptgb/mbox-viewer/blob/main/CHANGELOG.md) | Il décrit chaque changement depuis la 0.2.0 sous les titres New, Changes, Fixes et Good to know. |
-| Versions | [github.com/baptgb/mbox-viewer/releases](https://github.com/baptgb/mbox-viewer/releases) | Chaque version propose le `.dmg` pour macOS et le `-setup.exe` pour Windows. Depuis la 0.4.1, elle propose aussi un paquet `.mcpb` pour macOS et un autre pour Windows. Depuis la 0.5.1, elle ajoute l'`.AppImage` et le paquet `.deb` pour Linux, ainsi qu'un paquet `.mcpb` pour Linux. |
+| Versions | [github.com/baptgb/mbox-viewer/releases](https://github.com/baptgb/mbox-viewer/releases) | Chaque version propose le `.dmg` pour macOS et le `-setup.exe` pour Windows. Depuis la 0.4.1, elle propose aussi un paquet `.mcpb` pour macOS et un autre pour Windows. Depuis la 0.5.1, elle ajoute l'`.AppImage` et le paquet `.deb` pour Linux, ainsi qu'un paquet `.mcpb` pour Linux. Depuis la 0.11.0, l'[image Docker](/docs/command-line/docker) est publiée sur le GitHub Container Registry à chaque version. |
 
 ## Qu'est-ce qui a changé dans chaque version ?
 
 | Version | Date | Principaux changements |
 |---|---|---|
+| 0.11.0 | 7 décembre 2026 | Une version sans fenêtre fait tourner la ligne de commande et le serveur MCP sur les serveurs qui n'ont pas de bureau. L'image Docker officielle `ghcr.io/baptgb/mbox-viewer` la contient pour amd64 et arm64 et garde ses données dans un volume `/state`. Deux nouvelles pages expliquent [l'image Docker](/docs/command-line/docker) et [les tâches planifiées](/docs/command-line/automation). |
+| 0.10.0 | 6 décembre 2026 | La [ligne de commande](/docs/about/command-line) a 48 commandes et fait presque tout ce que fait la fenêtre. Elle indexe des fichiers et des archives, extrait d'une archive les messages qui correspondent à une recherche, étiquette et classe des messages, modifie les réglages et installe le modèle de recherche IA. Les commandes qui modifient la bibliothèque attendent la fermeture de l'application, ou s'arrêtent avec le code 5 tant qu'elle tourne. |
 | 0.9.0 | 3 décembre 2026 | La [recherche IA](/docs/search/ai-search) retrouve les messages sur un sujet même quand ils ne contiennent pas les mots tapés, en français et en anglais. Elle utilise un modèle local facultatif de 149 Mo, que l'application propose dès que la première boîte mail est prête, télécharge une fois et fait tourner hors connexion. Le bouton **Recherche IA** de la barre de recherche fusionne les résultats par mots-clés et les messages trouvés par le sens, en gardant les correspondances exactes en tête. Les messages similaires, les outils MCP et la ligne de commande peuvent aussi utiliser le modèle. |
 | 0.8.0 | 3 décembre 2026 | L'application ouvre les [dossiers Maildir](/docs/getting-started/open-eml-files-and-folders) et transforme chaque sous-dossier en libellé. Elle ouvre directement les archives `.zip` de Google Takeout et réunit les parties d'un export scindé ouvertes ensemble. Elle ouvre aussi les fichiers `.mbox.gz` et `.mbx.gz`. Elle vérifie l'espace disque libre avant d'extraire une archive. De nouveaux guides expliquent [comment exporter depuis chaque client de messagerie](/docs/getting-started/choose-your-export-path). |
 | 0.7.0 | 3 décembre 2026 | Les [dossiers dynamiques](/docs/sort-and-classify/dynamic-folders) suivent une recherche enregistrée et s'actualisent après une réindexation ou une modification des tags ou des dossiers que nomme leur requête. Ils ne s'actualisent jamais à intervalles réguliers. Un clic droit sur un dossier ou une sélection [exporte les messages](/docs/sort-and-classify/export-messages) en un fichier `.mbox` ou en un zip de fichiers `.eml`. `export_messages` et `--export` acceptent un dossier, et les listes de dossiers du serveur MCP et de la ligne de commande donnent le type de chaque dossier. |

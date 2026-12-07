@@ -11,7 +11,8 @@
 | Index | `src-tauri/src/index/mod.rs`, `indexer.rs` | `MailboxIndex`, `IndexWriterHandle`, `SearchOptions`, `MessageSummary`, `SearchResponse`, `index_mailbox`, `IndexingProgress` |
 | Engine (v0.6) | `src-tauri/src/mbox/extract/`, `index/stats.rs`, `index/similar.rs`, `index/multi.rs`, `export.rs` | `attachment_text`, `MailboxIndex::statistics`, `MailboxIndex::similar`, `search_many`, `write_mbox` / `write_eml_zip` ("Engine additions (v0.6)") |
 | State | `src-tauri/src/state.rs` | `AppState`, `MailboxInfo`, `MailboxMeta`, `MailboxStatus` |
-| Commands | `src-tauri/src/commands/mod.rs` | Tauri commands + `MessageDetail` |
+| Commands | `src-tauri/src/commands/mod.rs` | Tauri commands (desktop build only); `MessageDetail` is defined in `state.rs` |
+| App (desktop build) | `src-tauri/src/gui.rs` | `run`, setup, menu, window, system events (v0.11, "Headless build and Docker image (v0.11)") |
 | Command line | `src-tauri/src/cli/` (`args.rs`, `spec.rs`, `mod.rs`, `render.rs`, `session.rs`, `progress.rs`, `signals.rs`, `read.rs`, `mailboxes.rs`, `extract.rs`, `annotate.rs`, `admin.rs`), `src-tauri/src/state/instance.rs` | `parse_args`, `Invocation`, `Command`, `run`, `execute`, exit codes (v0.5.1, "Command line"; v0.6, "Surfaces (v0.6)"); v0.10: the command table `spec::COMMANDS`, `GUI_COVERAGE`, `Reply`, `Session`, `Reporter`, `Signal`, the instance lock and its owner note ("Command line, complete (v0.10)") |
 | MCP (v0.6) | `src-tauri/src/mcp/insight.rs`, `export_tool.rs`, `prompts.rs` | the v0.6 tools, prompts and their `*_view` functions shared with the command line ("Surfaces (v0.6)") |
 | Front | `src/api/types.ts`, `src/api/index.ts` | TS mirror of the DTOs + `Api` interface |
@@ -163,7 +164,7 @@ annotated keys; assignments (`set_message_tags`, `*_folder`) require a ready mai
 
 ### Events and links
 
-- `main` window: `"create": false` in `tauri.conf.json`; created in `setup` (`lib.rs::create_main_window`,
+- `main` window: `"create": false` in `tauri.conf.json`; created in `setup` (`gui.rs::create_main_window`,
   `WebviewWindowBuilder::from_config`, after `app.manage(AppState)`) to attach the `on_new_window` handler
   (`links::classify_new_window`). Every window option is still declared in `tauri.conf.json`.
 - `mailto-requested` `{ address }`: emitted by the backend when the webview requests a new window to
@@ -609,7 +610,7 @@ Spec: `src-tauri/src/import/mod.rs` (module doc). Codes: `docs/messages.md`, "Op
   giving `stale` / `modified` or `missing` at once.
 - Staleness of a folder source: never walked on the startup path nor on each read. At startup the
   folder only has to exist (otherwise `missing`) and its recorded signature is trusted; a
-  background thread (`AppState::check_folder_sources`, started by `lib.rs`) then walks every
+  background thread (`AppState::check_folder_sources`, started by `gui.rs`) then walks every
   folder mailbox. A new search (`offset` 0) walks it again in the background, at most once a
   minute. A change gives `stale` / `modified` through `mailbox-updated`; a folder without any mail
   file left, or above the cap, gives `error` with reason `no_mail_files` or `too_many_files`.
@@ -1392,7 +1393,7 @@ same `kind` string, with no other change of shape.
 ### Opening paths, menus and drag and drop
 
 - File > "Open…" filters on `mbox`, `mbx`, `eml`, `emlx`, `zip`, `gz` (same list for the
-  command-line arguments, `lib.rs` `MAIL_FILE_EXTENSIONS`); File > "Open Folder…" also opens a
+  command-line arguments, `gui.rs` `MAIL_FILE_EXTENSIONS`); File > "Open Folder…" also opens a
   Maildir folder. Drag and drop accepts the same files and folders (frontend).
 - `AppState::open_paths` (argv, Finder, second instance) follows the frontend grouping rule of
   `planOpen`: two or more `.zip` files form one `open_archives` call at the place of the first one;
@@ -1657,7 +1658,7 @@ owner note) and `src-tauri/src/busy.rs` (the app's busy message). The parser, `-
 `--help <command>` are generated from `cli::spec::COMMANDS` and `cli::spec::OPTIONS`; the test
 `src-tauri/tests/cli_docs.rs` checks that every command flag and every option of that table
 appears in this section and in the `command-line/reference` pages of the site, and a unit test of
-`spec.rs` checks `GUI_COVERAGE` against `generate_handler!` in `lib.rs`. `docs/messages.md` is
+`spec.rs` checks `GUI_COVERAGE` against `generate_handler!` in `gui.rs`. `docs/messages.md` is
 unchanged: the busy, confirmation and interruption texts are plain command line texts, like the
 other `CliError` texts. Output stays English.
 
@@ -1898,7 +1899,7 @@ the `list_mailboxes` item (`tools::mailbox_item`), rebuilt from the registry aft
 | `--uninstall-model` | | `--yes` (required), `--wait`, `--json` | X (no lock without a model) | `ModelStatus` |
 | `--paths` | | `--json` | I | `{ data_dir, logs_dir, audit_log, settings_file, model_dir, executable }` |
 | `--help` | `[<command>]` | | I | (text only) |
-| `--version` | | | I | (text only: `mbox-viewer <version>`) |
+| `--version` | | | I | (text only: `mbox-viewer <version>`; the headless build adds ` (headless)`) |
 
 "selection" is exactly one of `--query`, `--ids`, `--ids -` and `--folder` (grammar rule 4).
 "results" is `{ results: [ { input, action, mailbox: <list_mailboxes item> | null, messages?,
@@ -2188,7 +2189,7 @@ exist (exit 1): only `--create-tag` creates tags.
 |---|---|
 | 0 | Success (also when the reader closes stdout early). |
 | 1 | Not found or not ready (mailbox, message, attachment, tag, folder, model), an unreadable index, annotations file or mail file of a ready mailbox (`mailbox "<name>" is ready, but its mail file <path> cannot be read: <error>. Check that the file can be read, then retry.`), or a coded refusal of the engine (`folder_cap`, `dynamic_folder_not_editable`, `export_too_many`, `export_too_large`, `model_not_installed`). Nothing was changed. |
-| 2 | Usage error, ambiguous name, a validation code (`name_*`, `invalid_color`, `dynamic_folder_query_*`, `dynamic_folder_self_reference`, `dynamic_folder_cycle`, `invalid_export_dir`), or a missing `--yes` (`--set-settings` on an unreadable `settings.json` included). |
+| 2 | Usage error, ambiguous name, a validation code (`name_*`, `invalid_color`, `dynamic_folder_query_*`, `dynamic_folder_self_reference`, `dynamic_folder_cycle`, `invalid_export_dir`), or a missing `--yes` (`--set-settings` on an unreadable `settings.json` included), or a start without a command in the headless build (v0.11). |
 | 3 | The data folder or `mailboxes.json` cannot be read. An exclusive command refuses such a registry once it holds the lock, and writes nothing. |
 | 4 | The output cannot be written. |
 | 5 | Busy (`cli::EXIT_BUSY`): the app or another command holds the data folder (after `--wait`, if given). Nothing was changed. |
@@ -2264,7 +2265,7 @@ impl AppState {
     pub fn shutdown_interrupted(&self);                  // cancel_all, then shutdown
     pub fn check_source_now(&self, mailbox_id: &str, emitter: Arc<dyn Emitter>) -> Result<SourceCheck>;
 }
-// lib.rs: on RunEvent::Exit, stop_work_before_exit(state, EXIT_JOBS_DEADLINE = 5 s)
+// gui.rs (lib.rs before v0.11): on RunEvent::Exit, stop_work_before_exit(state, EXIT_JOBS_DEADLINE = 5 s)
 // (cancel_all + wait_idle with a deadline); the instance guard is dropped only when it
 // returns true.
 // state/semantic.rs (state::semantic)
@@ -2361,3 +2362,146 @@ section and the code are authoritative:
   result is printed); exit 4 stays for output refusals where nothing was written.
 - A signal during `--wait` returns `CliError::Interrupted` (exit 130, 143 or 129) rather than
   calling `std::process::exit`.
+
+## Headless build and Docker image (v0.11)
+
+Released in v0.11.0. Spec: `docs/superpowers/specs/2026-12-07-headless-build-and-docker-design.md`
+(this section is authoritative where they differ). One crate, one binary (`mbox-viewer`), one
+Cargo feature. No change to the command table (`cli::spec::COMMANDS`), the grammar, the JSON
+outputs, `--help`, `docs/messages.md` or the MCP tools.
+
+### Build
+
+- Cargo feature `gui`, in `default`. It enables the optional dependencies `tauri`,
+  `tauri-build` (build-dependency), `tauri-plugin-opener`, `tauri-plugin-dialog`,
+  `tauri-plugin-window-state`, `tauri-plugin-log`, `tauri-plugin-clipboard-manager`,
+  `tauri-plugin-single-instance` (target-specific, desktop targets) and `sys-locale`.
+  `cargo build --release --no-default-features` (in `src-tauri/`) builds the headless binary: same
+  48 commands, same `--mcp` server, same `--export-mcpb`, no window, no GTK, WebKitGTK, libsoup or
+  JavaScriptCore library. It needs neither `tauri.conf.json` nor the built frontend (`dist/`).
+  `Cargo.lock` is the same for both builds (it lists optional dependencies whatever the features).
+- `[lib] crate-type = ["rlib"]`: the `staticlib` and `cdylib` types of the Tauri mobile template are
+  gone (each cost a full extra fat-LTO link in release builds).
+- `build.rs` calls `tauri_build::build()` only under `#[cfg(feature = "gui")]`.
+- The Tauri assembly lives in `src-tauri/src/gui.rs` (moved from `lib.rs`): `InstanceLock`, `run`,
+  `MAIN_WINDOW`, `create_main_window`, `on_second_instance`, `on_run_event`,
+  `EXIT_JOBS_DEADLINE`, `stop_work_before_exit`, `release_instance_lock`, `open_in_background`,
+  `MAIL_FILE_EXTENSIONS`, `mbox_args`, `open_paths_now`, the `menu` module and their tests.
+  `lib.rs` keeps the module list and re-exports `gui::run` under the feature; without it, a
+  headless `run()` writes `cli::NO_WINDOW` as a usage error and exits 2.
+- `MessageDetail` and `InlineImage` are defined in `state.rs` (unchanged derives, serde names and
+  JSON); `commands` re-exports them (`pub use crate::state::{InlineImage, MessageDetail};`), so
+  `commands::MessageDetail` and the TypeScript types do not change.
+- `main.rs`: `windows_subsystem = "windows"` only with `gui` in release builds (the headless build
+  is a console program); the dispatch order is unchanged (`process_args`, `--export-mcpb`,
+  `--mcp`, command line, then `run()`).
+
+| File | Default build (`gui`) | Headless build (`--no-default-features`) |
+|---|---|---|
+| `src/gui.rs` | compiled | not compiled |
+| `src/commands/mod.rs` (Tauri commands, `impl Emitter for AppHandle`, `impl SemanticEmitter for AppHandle`, `PendingOpenFiles`, `queue_open_files`, `EVENT_*`) | compiled | not compiled |
+| `src/links.rs` | compiled | not compiled |
+| `src/busy.rs` (the app's busy dialog) | compiled | not compiled |
+| `src/locale.rs` | compiled | compiled without `current(&AppHandle)` (`Lang`, `resolve`, `is_french_locale` stay) |
+| `AppState::begin_activity` (`#[cfg(all(test, feature = "gui"))]`) | tests only | not compiled |
+| everything else (`cli`, `mcp`, `state`, `index`, `mbox`, `import`, `model`, `query`, `annotations`, `export`, `settings`, `messages`, `error`) | compiled | compiled |
+
+Tests: the unit tests of `gui.rs`, `commands`, `links` and `busy` run in the default build only;
+every other unit and integration test runs in both builds. The `cli::spec` test of
+`GUI_COVERAGE` reads the text of `src/gui.rs` in both builds. `cargo test --no-default-features`
+and `cargo clippy --no-default-features --all-targets -- -D warnings` pass.
+
+### Runtime without a window
+
+```rust
+// cli/mod.rs (always compiled)
+pub const HEADLESS: bool = cfg!(not(feature = "gui"));
+pub const HEADLESS_SUFFIX: &str = " (headless)";
+pub fn version_text() -> String;            // "mbox-viewer <version>\n", + " (headless)" when HEADLESS
+pub const NO_WINDOW: &str = "this build of Mbox Viewer has no window (headless): give it a \
+     command, for example --index <path> or --search <mailbox> <query>";
+pub fn no_window() -> i32;                  // NO_WINDOW as CliError::Usage on stderr, returns 2
+pub fn no_window_to(err: &mut dyn Write) -> i32;   // same, into `err` (tests)
+```
+
+| Situation | Build | stdout | stderr | Exit |
+|---|---|---|---|---|
+| `mbox-viewer` (no argument), `mbox-viewer Inbox.mbox`, a non-Unicode first argument | default | (window) | (window) | unchanged |
+| same | headless | empty | `mbox-viewer: this build of Mbox Viewer has no window (headless): give it a command, for example --index <path> or --search <mailbox> <query>` then `Run "mbox-viewer --help" for the usage.` | 2 |
+| `mbox-viewer --version` | default | `mbox-viewer <version>` | empty | 0 |
+| `mbox-viewer --version` | headless | `mbox-viewer <version> (headless)` | empty | 0 |
+| `mbox-viewer --version --json` | both | empty | unchanged usage error (`--json` is not accepted) | 2 |
+| every other command, `--mcp`, `--export-mcpb` | headless | identical to the default build | identical | identical |
+
+The headless text is a plain command line text (`CliError::Usage`, `EXIT_USAGE` = 2), not a coded
+message. Unchanged in both builds: `--help` (header `Mbox Viewer <version> command line`), the MCP
+`serverInfo.version`, the owner note `version` (`.lock-owner.json`), `--paths`. A script detects
+the headless build with `mbox-viewer --version | grep -q '(headless)'`.
+
+### Docker image
+
+- Name: `ghcr.io/baptgb/mbox-viewer`, platforms `linux/amd64` and `linux/arm64`, tags `X.Y.Z`,
+  `X.Y` and `latest` (every `vX.Y.Z` tag moves `latest`).
+- Built from `Dockerfile` at the repository root (multi-stage: `rust:1.100-bookworm` builder running
+  `cargo build --release --locked --no-default-features`, `debian:bookworm-slim` runtime with
+  `ca-certificates` and `tzdata` only). `.dockerignore` keeps `LICENSE`,
+  `src-tauri/{Cargo.toml,Cargo.lock,build.rs}`, `src-tauri/src` and
+  `src-tauri/icons/128x128@2x.png` in the context. `docker build [--build-arg VERSION=<v>] -t
+  <tag> .` builds it.
+- Binary `/usr/local/bin/mbox-viewer`; `ENTRYPOINT ["mbox-viewer"]`, `CMD ["--help"]`.
+- User `1000:1000` (numeric), home `/state`.
+- Environment: `HOME=/state`, `XDG_DATA_HOME=/state`, `XDG_CONFIG_HOME=/state/config`,
+  `XDG_CACHE_HOME=/state/cache`. `VOLUME /state` (created with mode 0700, owner 1000),
+  `WORKDIR /data`.
+- Labels: `org.opencontainers.image.title` (`Mbox Viewer (headless)`), `description`, `source`
+  (`https://github.com/baptgb/mbox-viewer`), `url`, `documentation`
+  (`https://baptgb.github.io/mbox-viewer/docs/command-line/docker.html`), `licenses` (`MIT`),
+  `version` (`ARG VERSION=dev`).
+- Release builds accept no `--data-dir`, so one `/state` volume holds one library.
+
+| What | Code | Path in the image |
+|---|---|---|
+| Data folder | `mcp::paths::default_data_dir` | `/state/com.mboxviewer.viewer` |
+| Mailbox list, lock, owner note | `mailboxes.json`, `.lock`, `.lock-owner.json` | `/state/com.mboxviewer.viewer/...` |
+| Indexes, staging, imports, annotations, vectors | `indexes/`, `imports/`, `annotations/` | `/state/com.mboxviewer.viewer/...` |
+| Settings and MCP token | `settings::SETTINGS_FILE` | `/state/com.mboxviewer.viewer/settings.json` |
+| Logs, MCP server log, audit log | `default_logs_dir` (Linux: `<data>/logs`) | `/state/com.mboxviewer.viewer/logs/` |
+| AI search model | `model::manifest::model_dir` | `/state/com.mboxviewer.viewer/models/...` |
+| Legacy folders to migrate | `mcp::paths::legacy_data_dirs` | the data folder itself (no-op) and `/state/com.mboxviewer.app` (absent) |
+| Attachments opened with the default app | `state::default_attachments_root` | `/state/cache/com.mboxviewer.viewer/attachments`, never created (window only) |
+| Window state | `config_dir()` | none in the headless build |
+| Home folder for the export folder rules | `dirs::home_dir()` | `/state` |
+
+Paths that are not under `/state`: the `--extract` work folder (`std::env::temp_dir()`, so
+`/tmp/mbox-viewer-extract-<random>` in the container layer, deleted at the end; `--work-dir`
+moves it); the files of `--out` (`--raw`, `--save-attachment`, `--export`, `--extract`) and the
+MCP `export_dir`, which must be on a mounted folder that exists and is writable by uid 1000; the
+mail sources, read in place under `/data` and recorded with their container path, so every later
+run (MCP server included) needs the same mount at the same path. `--mcp-config` in the container
+prints snippets for `/usr/local/bin/mbox-viewer`; host clients use the `docker run -i --rm --init
+... --mcp` form documented in `command-line/docker`.
+
+### CI and release checks
+
+- `.github/workflows/ci.yml`, job `headless` (`ubuntu-22.04`, no GTK or WebKit package):
+  `cargo test --no-default-features`, `cargo clippy --no-default-features --all-targets -- -D
+  warnings`, `cargo build --no-default-features` then `ldd target/debug/mbox-viewer` must not list
+  `libgtk-3`, `libwebkit2gtk`, `libsoup` or `libjavascriptcore`, `docker build --build-arg
+  VERSION=<package.json version> -t mbox-viewer:ci .`, then `scripts/docker-smoke.sh mbox-viewer:ci
+  <version>`.
+- `.github/workflows/release.yml`, job `docker` (matrix `ubuntu-24.04` / `linux/amd64` and
+  `ubuntu-24.04-arm` / `linux/arm64`): builds and loads the image, runs the smoke test, and on a
+  tag run only logs in to GHCR and pushes the image by digest (layer cache `type=gha`, one scope
+  per architecture). Job `docker-manifest` (tag runs only): joins the two digests with `docker
+  buildx imagetools create` under the tags `X.Y.Z`, `X.Y` and `latest` (from
+  `docker/metadata-action`), with index annotations, then checks that the published image lists
+  both architectures. A manual run builds and tests both images and pushes nothing.
+- `scripts/docker-smoke.sh <image> <version>` (exit 0, or 1 with a `docker-smoke:` line) asserts:
+  `--version` prints `mbox-viewer <version> (headless)`; `--help` and the default command print a
+  line starting with `Usage:` and exit 0; the binary without a command exits 2 with `--help` in
+  stderr; the container runs as uid 1000; `--paths --json` puts `data_dir`, `logs_dir`,
+  `settings_file`, `audit_log` and `model_dir` under `/state/com.mboxviewer.viewer` and
+  `executable` at `/usr/local/bin/mbox-viewer`; `--index` of
+  `src-tauri/tests/fixtures/gmail-takeout-sample.mbox` into a fresh volume gives the action
+  `indexed`, `--count` prints a positive number and `--list-mailboxes --json` lists one `ready`
+  mailbox.

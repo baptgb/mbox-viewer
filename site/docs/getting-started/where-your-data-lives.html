@@ -38,8 +38,8 @@
   "headline": "Where your data lives",
   "description": "Mbox Viewer writes its indexes, imports, tags and logs to two folders. This page gives their paths on macOS, Windows and Linux and says what to back up.",
   "inLanguage": "en",
-  "datePublished": "2026-12-06",
-  "dateModified": "2026-12-06",
+  "datePublished": "2026-12-07",
+  "dateModified": "2026-12-07",
   "url": "https://baptgb.github.io/mbox-viewer/docs/getting-started/where-your-data-lives.html",
   "mainEntityOfPage": "https://baptgb.github.io/mbox-viewer/docs/getting-started/where-your-data-lives.html",
   "image": "https://baptgb.github.io/mbox-viewer/screenshots/main.png",
@@ -304,6 +304,8 @@
         <li><a href="../../docs/command-line/extract-from-an-archive.html">Extract the messages that match a search</a></li>
         <li><a href="../../docs/command-line/tags-and-folders.html">Tag and file messages from a script</a></li>
         <li><a href="../../docs/command-line/settings-and-ai-model.html">Change settings and the AI model from a terminal</a></li>
+        <li><a href="../../docs/command-line/docker.html">Run Mbox Viewer in Docker</a></li>
+        <li><a href="../../docs/command-line/automation.html">Automate Mbox Viewer with scheduled jobs</a></li>
         <li><a href="../../docs/command-line/reference.html">Command line reference</a></li>
       </ul>
     </div>
@@ -391,6 +393,9 @@ read, and the system empties it when you log out. Without it, opened attachments
 <code>~/.cache/com.mboxviewer.viewer/attachments/</code>. Other accounts on the computer cannot read the
 attachments you open. On Linux the app data folder also holds the storage of the web view that
 draws the interface. The AppImage and the <code>.deb</code> package share the same folders.</p>
+<p>In the <a href="../../docs/command-line/docker.html">Docker image</a>, the data folder is
+<code>/state/com.mboxviewer.viewer/</code> and the logs are in its <code>logs/</code> folder. Mount a volume on <code>/state</code>
+to keep them between two runs.</p>
 <h2 id="what-is-inside-the-app-data-folder">What is inside the app data folder?</h2>
 <div class="table-scroll doc-table" tabindex="0" role="region" aria-label="File or folder, Contents, Can be rebuilt?">
 <table>
@@ -605,7 +610,7 @@ Mbox Viewer extension from Claude Desktop. Your <code>.mbox</code> files are not
       </ul>
     </section>
     <footer class="doc-meta">
-      <p>Last updated: <time datetime="2026-12-06">6 December 2026</time></p>
+      <p>Last updated: <time datetime="2026-12-07">7 December 2026</time></p>
       <p><a href="https://github.com/baptgb/mbox-viewer/blob/main/site-src/docs/en/getting-started/where-your-data-lives.md">Edit this page on GitHub</a></p>
     </footer>
     </article>
@@ -621,7 +626,7 @@ Mbox Viewer extension from Claude Desktop. Your <code>.mbox</code> files are not
       <li><a href="https://github.com/baptgb/mbox-viewer/blob/main/LICENSE">MIT license</a></li>
       <li><a href="../../fr/docs/getting-started/where-your-data-lives.html" hreflang="fr" lang="fr">Version française</a></li>
     </ul>
-    <p>Mbox Viewer <span data-version>0.10.0</span> is free and open source.</p>
+    <p>Mbox Viewer <span data-version>0.11.0</span> is free and open source.</p>
   </div>
 </footer>
 <script src="../../docs/docs.js" defer></script>

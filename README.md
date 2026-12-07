@@ -136,6 +136,26 @@ gives the details.
 On macOS and Windows, and on Linux with the `.deb` package, `.mbox` files are associated with the
 app: double-click one to open it.
 
+### Docker (servers, no window)
+
+The headless build (the command line and the MCP server, no window) is published as a
+multi-architecture image for `linux/amd64` and `linux/arm64`:
+
+```sh
+docker pull ghcr.io/baptgb/mbox-viewer:0.11.0
+docker volume create mbox-viewer-state
+docker run --rm -v mbox-viewer-state:/state -v "$HOME/Mail:/data:ro" \
+  ghcr.io/baptgb/mbox-viewer:0.11.0 --index /data/Takeout/takeout-001.zip
+```
+
+Every persistent file (mailbox list, indexes, settings, MCP token, logs, AI search model) lives in
+the `/state` volume; mail is mounted read-only under `/data`, always at the same path. The image
+runs as uid 1000, and the tags `0.11`, the minor version, and `latest` follow new releases.
+[Run Mbox Viewer in Docker](https://baptgb.github.io/mbox-viewer/docs/command-line/docker.html)
+covers search, extraction, the MCP configuration for `docker run -i`, the AI model and backups, and
+[Automate Mbox Viewer with scheduled jobs](https://baptgb.github.io/mbox-viewer/docs/command-line/automation.html)
+shows cron, systemd, launchd and GitHub Actions jobs.
+
 ## Open an mbox
 
 Use the **Open** button, **File › Open…** (`⌘O` / `Ctrl+O`), drag and drop onto the window, or
@@ -722,6 +742,11 @@ page per task, and the [command line
 reference](https://baptgb.github.io/mbox-viewer/docs/command-line/reference.html) lists every
 command, option, JSON shape and exit code.
 
+The same executable can be built without the window: `cargo build --release --no-default-features`
+in `src-tauri/`. That build prints `mbox-viewer 0.11.0 (headless)` for `--version`, exits with code
+2 when started without a command, and runs everything else the same way. It is what the Docker
+image ships.
+
 ## Settings and language
 
 Open **Settings** with the gear button in the top bar, **Mbox Viewer › Preferences…** (`⌘,`) on
@@ -782,6 +807,9 @@ the native menus and dialogs, and is remembered in `settings.json`.
 | MCP audit log | logs folder, `mcp-audit.jsonl` | logs folder, `mcp-audit.jsonl` | logs folder, `mcp-audit.jsonl` |
 | Window size and position | app data folder, `.window-state.json` | `%APPDATA%\com.mboxviewer.viewer\.window-state.json` | `~/.config/com.mboxviewer.viewer/.window-state.json` (`$XDG_CONFIG_HOME` when set) |
 | Opened attachments (temporary) | system temporary folder, `mbox-viewer-attachments/` | `%TEMP%\mbox-viewer-attachments\` | `$XDG_RUNTIME_DIR/com.mboxviewer.viewer/attachments/`, private to your account (`~/.cache/com.mboxviewer.viewer/attachments/` without `XDG_RUNTIME_DIR`) |
+
+Docker image: everything is under `/state/com.mboxviewer.viewer` (volume `/state`; logs in its
+`logs/` folder).
 
 `.mbox`, `.eml` and `.emlx` files are never modified. Indexes can always be rebuilt (a new version
 of the app may rebuild them on first launch), and imported copies too, as long as their source
@@ -852,7 +880,10 @@ workflow over every platform):
 
 - [`ci.yml`](.github/workflows/ci.yml): on every push to `main` and every pull request, on
   macOS: frontend build, `cargo test`, `cargo clippy -D warnings`, `tsc` and `vitest`. A second
-  job runs `cargo test` and `cargo clippy -D warnings` on Ubuntu 22.04.
+  job runs `cargo test` and `cargo clippy -D warnings` on Ubuntu 22.04. A third job, `headless`,
+  runs `cargo test` and `cargo clippy` with `--no-default-features` without any GTK or WebKit
+  package, checks with `ldd` that the binary links none of their libraries, builds the Docker image
+  and runs `scripts/docker-smoke.sh` on it.
 - [`release.yml`](.github/workflows/release.yml): on a `vX.Y.Z` tag, builds the universal macOS
   `.dmg`, the Windows NSIS `.exe` and the Linux `.AppImage` and `.deb` (on Ubuntu 22.04, so that
   they run on distributions of that generation and later) on native runners and attaches them to
@@ -862,7 +893,10 @@ workflow over every platform):
   `--export-mcpb`). A last job writes `SHA256SUMS.txt` over every release asset and attaches it to
   the release. Started by hand, it only uploads the installers, bundles and checksums as workflow
   artifacts. `scripts/package.sh` builds the macOS and Windows installers on a Mac; the Linux packages are
-  built by this workflow only.
+  built by this workflow only. The `docker` jobs build the headless image on native amd64 and arm64
+  runners and smoke-test it; on a tag run they push it by digest, and `docker-manifest` publishes
+  the multi-architecture image `ghcr.io/baptgb/mbox-viewer` as `X.Y.Z`, `X.Y` and `latest`.
+  Started by hand, the images are built and tested, never pushed.
 
 ## License
 

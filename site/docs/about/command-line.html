@@ -39,7 +39,7 @@
   "description": "Mbox Viewer has a command line that indexes, searches, tags, exports and extracts mail from scripts. This page links the guide for each task.",
   "inLanguage": "en",
   "datePublished": "2026-12-02",
-  "dateModified": "2026-12-06",
+  "dateModified": "2026-12-07",
   "url": "https://baptgb.github.io/mbox-viewer/docs/about/command-line.html",
   "mainEntityOfPage": "https://baptgb.github.io/mbox-viewer/docs/about/command-line.html",
   "image": "https://baptgb.github.io/mbox-viewer/screenshots/main.png",
@@ -272,6 +272,8 @@
         <li><a href="../../docs/command-line/extract-from-an-archive.html">Extract the messages that match a search</a></li>
         <li><a href="../../docs/command-line/tags-and-folders.html">Tag and file messages from a script</a></li>
         <li><a href="../../docs/command-line/settings-and-ai-model.html">Change settings and the AI model from a terminal</a></li>
+        <li><a href="../../docs/command-line/docker.html">Run Mbox Viewer in Docker</a></li>
+        <li><a href="../../docs/command-line/automation.html">Automate Mbox Viewer with scheduled jobs</a></li>
         <li><a href="../../docs/command-line/reference.html">Command line reference</a></li>
       </ul>
     </div>
@@ -317,7 +319,9 @@ executable started with a command flag, such as <code>mbox-viewer --search</code
 Each command prints readable text, or one JSON document with <code>--json</code>, so it fits shell scripts,
 scheduled jobs and other programs. Version 0.5.1 or later can search and read. Version 0.10.0 or
 later also indexes mailboxes, extracts messages from archives, tags and files messages, changes the
-settings and installs the AI search model.</p>
+settings and installs the AI search model. A build without a window runs it on servers through
+the <a href="../../docs/command-line/docker.html">Docker image</a>, and <a href="../../docs/command-line/automation.html">scheduled jobs</a>
+run it every night.</p>
 <pre tabindex="0"><code class="language-sh">mbox-viewer --index ~/Downloads/takeout-001.zip ~/Downloads/takeout-002.zip
 mbox-viewer --search &quot;All mail&quot; &#39;from:olivia has:attachment&#39; --limit 10
 mbox-viewer --add-tag &quot;All mail&quot; urgent --query &#39;from:boss has:attachment&#39;
@@ -355,6 +359,14 @@ mbox-viewer --extract takeout-001.zip --query &#39;from:bank after:2024/01/01&#3
 <tr>
 <td><a href="../../docs/command-line/settings-and-ai-model.html">Change settings and the AI model from a terminal</a></td>
 <td>It covers the settings, sharing with AI assistants, the MCP configuration and the AI search model.</td>
+</tr>
+<tr>
+<td><a href="../../docs/command-line/docker.html">Run Mbox Viewer in Docker</a></td>
+<td>It covers the official image, the <code>/state</code> volume, the mounts, the MCP server in a container and the backups.</td>
+</tr>
+<tr>
+<td><a href="../../docs/command-line/automation.html">Automate Mbox Viewer with scheduled jobs</a></td>
+<td>It shows jobs for cron, systemd, launchd and GitHub Actions, GDPR extracts, retention counts and <code>jq</code> pipelines.</td>
 </tr>
 <tr>
 <td><a href="../../docs/command-line/reference.html">Command line reference</a></td>
@@ -420,7 +432,7 @@ an attachment with <code>--save-attachment</code> and opening it with <code>open
       </ul>
     </section>
     <footer class="doc-meta">
-      <p>Last updated: <time datetime="2026-12-06">6 December 2026</time></p>
+      <p>Last updated: <time datetime="2026-12-07">7 December 2026</time></p>
       <p><a href="https://github.com/baptgb/mbox-viewer/blob/main/site-src/docs/en/about/command-line.md">Edit this page on GitHub</a></p>
     </footer>
     </article>
@@ -436,7 +448,7 @@ an attachment with <code>--save-attachment</code> and opening it with <code>open
       <li><a href="https://github.com/baptgb/mbox-viewer/blob/main/LICENSE">MIT license</a></li>
       <li><a href="../../fr/docs/about/command-line.html" hreflang="fr" lang="fr">Version française</a></li>
     </ul>
-    <p>Mbox Viewer <span data-version>0.10.0</span> is free and open source.</p>
+    <p>Mbox Viewer <span data-version>0.11.0</span> is free and open source.</p>
   </div>
 </footer>
 <script src="../../docs/docs.js" defer></script>

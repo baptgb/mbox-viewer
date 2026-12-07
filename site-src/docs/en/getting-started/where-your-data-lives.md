@@ -3,7 +3,7 @@ title: Where your data lives
 description: Mbox Viewer writes its indexes, imports, tags and logs to two folders. This page gives their paths on macOS, Windows and Linux and says what to back up.
 section: getting-started
 order: 8
-updated: 2026-12-06
+updated: 2026-12-07
 related:
   - getting-started/install-macos
   - getting-started/install-windows
@@ -99,6 +99,10 @@ read, and the system empties it when you log out. Without it, opened attachments
 `~/.cache/com.mboxviewer.viewer/attachments/`. Other accounts on the computer cannot read the
 attachments you open. On Linux the app data folder also holds the storage of the web view that
 draws the interface. The AppImage and the `.deb` package share the same folders.
+
+In the [Docker image](/docs/command-line/docker), the data folder is
+`/state/com.mboxviewer.viewer/` and the logs are in its `logs/` folder. Mount a volume on `/state`
+to keep them between two runs.
 
 ## What is inside the app data folder?
 

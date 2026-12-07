@@ -39,7 +39,7 @@
   "description": "Lancez Mbox Viewer depuis un terminal. Cette page indique où est l'exécutable, ce qui marche avec l'application ouverte et le sens des codes de sortie.",
   "inLanguage": "fr",
   "datePublished": "2026-12-06",
-  "dateModified": "2026-12-06",
+  "dateModified": "2026-12-07",
   "url": "https://baptgb.github.io/mbox-viewer/fr/docs/command-line/overview.html",
   "mainEntityOfPage": "https://baptgb.github.io/mbox-viewer/fr/docs/command-line/overview.html",
   "image": "https://baptgb.github.io/mbox-viewer/screenshots/main.png",
@@ -280,6 +280,8 @@
         <li><a href="../../../fr/docs/command-line/extract-from-an-archive.html">Extraire les messages qui correspondent à une recherche</a></li>
         <li><a href="../../../fr/docs/command-line/tags-and-folders.html">Étiqueter et classer des messages par script</a></li>
         <li><a href="../../../fr/docs/command-line/settings-and-ai-model.html">Gérer les réglages et le modèle IA depuis un terminal</a></li>
+        <li><a href="../../../fr/docs/command-line/docker.html">Utiliser Mbox Viewer dans Docker</a></li>
+        <li><a href="../../../fr/docs/command-line/automation.html">Automatiser Mbox Viewer avec des tâches planifiées</a></li>
         <li><a href="../../../fr/docs/command-line/reference.html">Référence de la ligne de commande</a></li>
       </ul>
     </div>
@@ -317,10 +319,10 @@
       <h1>Utiliser Mbox Viewer depuis un terminal</h1>
       <nav class="doc-toc" aria-labelledby="toc-title">
         <p class="doc-toc-title" id="toc-title">Sur cette page</p>
-        <ol><li><a href="#ou-se-trouve-l-executable">Où se trouve l'exécutable ?</a></li><li><a href="#comment-une-ligne-de-commande-est-elle-construite">Comment une ligne de commande est-elle construite ?</a></li><li><a href="#quelles-commandes-fonctionnent-avec-l-application-ouverte">Quelles commandes fonctionnent avec l'application ouverte ?</a></li><li><a href="#quels-codes-de-sortie-renvoie-t-elle">Quels codes de sortie renvoie-t-elle ?</a></li><li><a href="#comment-la-progression-s-affiche-t-elle">Comment la progression s'affiche-t-elle ?</a></li><li><a href="#que-se-passe-t-il-quand-j-appuie-sur-ctrl-c">Que se passe-t-il quand j'appuie sur Ctrl-C ?</a></li><li><a href="#comment-la-lancer-depuis-cmd-exe-ou-powershell">Comment la lancer depuis cmd.exe ou PowerShell ?</a></li><li><a href="#la-ligne-de-commande-applique-t-elle-les-autorisations-mcp">La ligne de commande applique-t-elle les autorisations MCP ?</a></li><li><a href="#faq">Questions fréquentes</a></li><li><a href="#related">Pages liées</a></li></ol>
+        <ol><li><a href="#ou-se-trouve-l-executable">Où se trouve l'exécutable ?</a></li><li><a href="#existe-t-il-une-version-sans-fenetre">Existe-t-il une version sans fenêtre ?</a></li><li><a href="#comment-une-ligne-de-commande-est-elle-construite">Comment une ligne de commande est-elle construite ?</a></li><li><a href="#quelles-commandes-fonctionnent-avec-l-application-ouverte">Quelles commandes fonctionnent avec l'application ouverte ?</a></li><li><a href="#quels-codes-de-sortie-renvoie-t-elle">Quels codes de sortie renvoie-t-elle ?</a></li><li><a href="#comment-la-progression-s-affiche-t-elle">Comment la progression s'affiche-t-elle ?</a></li><li><a href="#que-se-passe-t-il-quand-j-appuie-sur-ctrl-c">Que se passe-t-il quand j'appuie sur Ctrl-C ?</a></li><li><a href="#comment-la-lancer-depuis-cmd-exe-ou-powershell">Comment la lancer depuis cmd.exe ou PowerShell ?</a></li><li><a href="#la-ligne-de-commande-applique-t-elle-les-autorisations-mcp">La ligne de commande applique-t-elle les autorisations MCP ?</a></li><li><a href="#faq">Questions fréquentes</a></li><li><a href="#related">Pages liées</a></li></ol>
       </nav>
       <div class="doc-content">
-<p>Mbox Viewer 0.10.0 dispose d&#39;une ligne de commande qui fait presque tout ce que fait la
+<p>Mbox Viewer 0.11.0 dispose d&#39;une ligne de commande qui fait presque tout ce que fait la
 fenêtre. Elle indexe des fichiers de messagerie et des archives, cherche et lit des messages, leur
 ajoute des tags et les range dans des dossiers, exporte et extrait des messages, modifie les
 réglages et installe le modèle de recherche IA. Chaque commande écrit par défaut un texte lisible,
@@ -356,6 +358,10 @@ commande. Elle n&#39;ouvre aucune fenêtre.</p>
 <td>Linux, AppImage</td>
 <td>Le fichier <code>.AppImage</code> lui-même, par exemple <code>~/Applications/mbox-viewer.AppImage</code></td>
 </tr>
+<tr>
+<td>Image Docker, version sans fenêtre</td>
+<td><code>docker run --rm -v mbox-viewer-state:/state ghcr.io/baptgb/mbox-viewer:0.11.0</code>, comme l&#39;explique <a href="../../../fr/docs/command-line/docker.html">Utiliser Mbox Viewer dans Docker</a></td>
+</tr>
 </tbody></table>
 </div>
 <p>Les exemples de cette section écrivent <code>mbox-viewer</code>. Sur macOS, un alias évite de taper le chemin
@@ -364,6 +370,16 @@ complet :</p>
 </code></pre>
 <p><code>mbox-viewer --paths</code> affiche le chemin de l&#39;exécutable lancé, à côté du dossier de données, des
 journaux et du dossier du modèle.</p>
+<h2 id="existe-t-il-une-version-sans-fenetre">Existe-t-il une version sans fenêtre ?</h2>
+<p>Oui. Le même exécutable peut être compilé sans l&#39;application de bureau, avec <code>cargo build --release --no-default-features</code> dans le dossier <code>src-tauri</code> du code source. Cette version garde
+toutes les commandes et le serveur MCP, et elle n&#39;a besoin d&#39;aucune bibliothèque graphique : elle
+tourne donc sur les serveurs. L&#39;<a href="../../../fr/docs/command-line/docker.html">image Docker</a> officielle la contient.</p>
+<ul>
+<li><code>mbox-viewer --version</code> affiche <code>mbox-viewer 0.11.0 (headless)</code> dans cette version.</li>
+<li>Lancée sans commande, ou avec un simple chemin de fichier, elle s&#39;arrête avec le code 2 et
+renvoie vers <code>--help</code>.</li>
+<li>Toutes les autres commandes se comportent comme dans l&#39;application de bureau.</li>
+</ul>
 <h2 id="comment-une-ligne-de-commande-est-elle-construite">Comment une ligne de commande est-elle construite ?</h2>
 <p>Le premier argument est la commande. La boîte mail vient ensuite, puis les objets sur lesquels la
 commande travaille (un tag, un dossier, un identifiant de message ou un numéro de pièce jointe). Les
@@ -377,7 +393,8 @@ options suivent, dans n&#39;importe quel ordre.</p>
 en trop arrêtent la commande avec le code de sortie 2.</li>
 <li><code>--</code> termine les options, pour qu&#39;un mot de la requête puisse commencer par <code>--</code>.</li>
 <li>Un premier argument qui ne commence pas par <code>--</code> ouvre l&#39;application comme d&#39;habitude : ainsi,
-<code>mbox-viewer Inbox.mbox</code> ouvre toujours un fichier dans la fenêtre.</li>
+<code>mbox-viewer Inbox.mbox</code> ouvre toujours un fichier dans la fenêtre. La version sans fenêtre
+s&#39;arrête plutôt avec le code 2.</li>
 </ul>
 <p><code>mbox-viewer --help</code> liste toutes les commandes par groupe. <code>mbox-viewer --help add-tag</code> affiche
 l&#39;usage, les options, la forme du JSON et les codes de sortie d&#39;une commande, avec ou sans le <code>--</code>
@@ -668,12 +685,14 @@ boîtes mail partagées et l&#39;autorisation d&#39;écriture, ne s&#39;applique
         <li><a href="../../../fr/docs/command-line/tags-and-folders.html">Étiqueter et classer des messages par script</a><span>Créez des tags et des dossiers, classez des messages par requête ou par identifiant et actualisez les dossiers dynamiques, l'application restant ouverte.</span></li>
         <li><a href="../../../fr/docs/command-line/settings-and-ai-model.html">Gérer les réglages et le modèle IA depuis un terminal</a><span>Lisez et modifiez les réglages de Mbox Viewer, partagez des boîtes mail avec les agents IA, affichez la configuration MCP et installez le modèle IA.</span></li>
         <li><a href="../../../fr/docs/command-line/reference.html">Référence de la ligne de commande</a><span>Cette page liste chaque commande de la ligne de commande de Mbox Viewer avec ses arguments, ses options, sa classe, sa sortie JSON et ses codes de sortie.</span></li>
+        <li><a href="../../../fr/docs/command-line/docker.html">Utiliser Mbox Viewer dans Docker</a><span>Lancez la ligne de commande et le serveur MCP de Mbox Viewer dans Docker. Cette page traite des tags, du volume /state, de l'indexation et des sauvegardes.</span></li>
+        <li><a href="../../../fr/docs/command-line/automation.html">Automatiser Mbox Viewer avec des tâches planifiées</a><span>Lancez Mbox Viewer à heure fixe avec cron, systemd, launchd ou GitHub Actions. Les exemples vérifient une archive, traitent une demande RGPD et utilisent jq.</span></li>
         <li><a href="../../../fr/docs/getting-started/where-your-data-lives.html">Où sont stockées vos données</a><span>Mbox Viewer range ses index, ses imports et ses tags dans un dossier et ses journaux dans un autre. Cette page dit où ils sont sur macOS, Windows et Linux.</span></li>
         <li><a href="../../../fr/docs/troubleshooting/app-does-not-open.html">L'application ne s'ouvre pas</a><span>Mbox Viewer n'est pas signé, macOS et Windows bloquent son premier lancement, et l'AppImage Linux demande FUSE. Voici la correction de chaque symptôme.</span></li>
       </ul>
     </section>
     <footer class="doc-meta">
-      <p>Dernière mise à jour : <time datetime="2026-12-06">6 décembre 2026</time></p>
+      <p>Dernière mise à jour : <time datetime="2026-12-07">7 décembre 2026</time></p>
       <p><a href="https://github.com/baptgb/mbox-viewer/blob/main/site-src/docs/fr/command-line/overview.md">Modifier cette page sur GitHub</a></p>
     </footer>
     </article>
@@ -689,7 +708,7 @@ boîtes mail partagées et l&#39;autorisation d&#39;écriture, ne s&#39;applique
       <li><a href="https://github.com/baptgb/mbox-viewer/blob/main/LICENSE">Licence MIT</a></li>
       <li><a href="../../../docs/command-line/overview.html" hreflang="en" lang="en">English version</a></li>
     </ul>
-    <p>Mbox Viewer <span data-version>0.10.0</span> est gratuit et open source.</p>
+    <p>Mbox Viewer <span data-version>0.11.0</span> est gratuit et open source.</p>
   </div>
 </footer>
 <script src="../../../docs/docs.js" defer></script>

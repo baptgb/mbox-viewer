@@ -39,7 +39,7 @@
   "description": "Install Mbox Viewer on Linux (x86_64) from the AppImage or the .deb package, make the AppImage executable and find where the app keeps its data.",
   "inLanguage": "en",
   "datePublished": "2026-12-02",
-  "dateModified": "2026-12-02",
+  "dateModified": "2026-12-07",
   "url": "https://baptgb.github.io/mbox-viewer/docs/getting-started/install-linux.html",
   "mainEntityOfPage": "https://baptgb.github.io/mbox-viewer/docs/getting-started/install-linux.html",
   "image": "https://baptgb.github.io/mbox-viewer/screenshots/main.png",
@@ -288,6 +288,8 @@
         <li><a href="../../docs/command-line/extract-from-an-archive.html">Extract the messages that match a search</a></li>
         <li><a href="../../docs/command-line/tags-and-folders.html">Tag and file messages from a script</a></li>
         <li><a href="../../docs/command-line/settings-and-ai-model.html">Change settings and the AI model from a terminal</a></li>
+        <li><a href="../../docs/command-line/docker.html">Run Mbox Viewer in Docker</a></li>
+        <li><a href="../../docs/command-line/automation.html">Automate Mbox Viewer with scheduled jobs</a></li>
         <li><a href="../../docs/command-line/reference.html">Command line reference</a></li>
       </ul>
     </div>
@@ -325,7 +327,7 @@
       <h1>Install Mbox Viewer on Linux</h1>
       <nav class="doc-toc" aria-labelledby="toc-title">
         <p class="doc-toc-title" id="toc-title">On this page</p>
-        <ol><li><a href="#what-do-i-download">What do I download?</a></li><li><a href="#how-do-i-install-the-deb-package">How do I install the .deb package?</a></li><li><a href="#how-do-i-make-the-appimage-executable">How do I make the AppImage executable?</a></li><li><a href="#what-if-the-appimage-needs-fuse">What if the AppImage needs FUSE?</a></li><li><a href="#what-if-the-appimage-says-that-glibc-2-35-is-not-found">What if the AppImage says that GLIBC_2.35 is not found?</a></li><li><a href="#how-do-i-check-the-download">How do I check the download?</a></li><li><a href="#which-files-does-the-app-open">Which files does the app open?</a></li><li><a href="#where-does-the-app-keep-its-data-on-linux">Where does the app keep its data on Linux?</a></li><li><a href="#how-do-i-update-or-uninstall-the-app">How do I update or uninstall the app?</a></li><li><a href="#can-i-use-the-command-line-and-ai-agents-on-linux">Can I use the command line and AI agents on Linux?</a></li><li><a href="#what-do-i-do-next">What do I do next?</a></li><li><a href="#faq">Frequently asked questions</a></li><li><a href="#related">Related pages</a></li></ol>
+        <ol><li><a href="#what-do-i-download">What do I download?</a></li><li><a href="#how-do-i-install-the-deb-package">How do I install the .deb package?</a></li><li><a href="#how-do-i-make-the-appimage-executable">How do I make the AppImage executable?</a></li><li><a href="#what-if-the-appimage-needs-fuse">What if the AppImage needs FUSE?</a></li><li><a href="#what-if-the-appimage-says-that-glibc-2-35-is-not-found">What if the AppImage says that GLIBC_2.35 is not found?</a></li><li><a href="#how-do-i-check-the-download">How do I check the download?</a></li><li><a href="#which-files-does-the-app-open">Which files does the app open?</a></li><li><a href="#where-does-the-app-keep-its-data-on-linux">Where does the app keep its data on Linux?</a></li><li><a href="#how-do-i-update-or-uninstall-the-app">How do I update or uninstall the app?</a></li><li><a href="#can-i-use-the-command-line-and-ai-agents-on-linux">Can I use the command line and AI agents on Linux?</a></li><li><a href="#can-i-run-it-on-a-server-or-in-a-container">Can I run it on a server or in a container?</a></li><li><a href="#what-do-i-do-next">What do I do next?</a></li><li><a href="#faq">Frequently asked questions</a></li><li><a href="#related">Related pages</a></li></ol>
       </nav>
       <div class="doc-content">
 <p>Mbox Viewer runs on 64-bit Linux (x86_64) with glibc 2.35 or later. Each release offers two files.
@@ -564,6 +566,10 @@ afterwards to remove it, and <code>~/.cache/com.mboxviewer.viewer/</code> if it 
 <p>The <a href="../../docs/about/command-line.html">command line</a> lists and searches your indexed mailboxes from a
 terminal. <a href="../../docs/mcp/other-clients.html">Set up Cursor and other clients</a> shows how to connect an MCP
 client, and <a href="../../docs/mcp/claude-code.html">Set up Claude Code</a> works the same way on Linux.</p>
+<h2 id="can-i-run-it-on-a-server-or-in-a-container">Can I run it on a server or in a container?</h2>
+<p>Yes. A build of Mbox Viewer without a window runs on servers that have no desktop, and it needs
+neither GTK nor WebKitGTK. The official Docker image <code>ghcr.io/baptgb/mbox-viewer</code> ships that build
+for x86_64 and ARM64. <a href="../../docs/command-line/docker.html">Run Mbox Viewer in Docker</a> shows how to use it.</p>
 <h2 id="what-do-i-do-next">What do I do next?</h2>
 <p>Open <strong>Settings</strong> with <strong>File › Settings…</strong> (<code>Ctrl+,</code>) to pick the language, or open your first
 archive with <code>Ctrl+O</code>. The guide <a href="../../docs/getting-started/open-your-first-mbox.html">Open your first mbox</a>
@@ -625,7 +631,7 @@ continues from here.</p>
       </ul>
     </section>
     <footer class="doc-meta">
-      <p>Last updated: <time datetime="2026-12-02">2 December 2026</time></p>
+      <p>Last updated: <time datetime="2026-12-07">7 December 2026</time></p>
       <p><a href="https://github.com/baptgb/mbox-viewer/blob/main/site-src/docs/en/getting-started/install-linux.md">Edit this page on GitHub</a></p>
     </footer>
     </article>
@@ -641,7 +647,7 @@ continues from here.</p>
       <li><a href="https://github.com/baptgb/mbox-viewer/blob/main/LICENSE">MIT license</a></li>
       <li><a href="../../fr/docs/getting-started/install-linux.html" hreflang="fr" lang="fr">Version française</a></li>
     </ul>
-    <p>Mbox Viewer <span data-version>0.10.0</span> is free and open source.</p>
+    <p>Mbox Viewer <span data-version>0.11.0</span> is free and open source.</p>
   </div>
 </footer>
 <script src="../../docs/docs.js" defer></script>

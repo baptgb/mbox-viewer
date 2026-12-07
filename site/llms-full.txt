@@ -294,7 +294,7 @@ Yes. The installer is available in English and French. The app itself follows th
 # Install Mbox Viewer on Linux
 
 URL: https://baptgb.github.io/mbox-viewer/docs/getting-started/install-linux.html
-Last updated: 2026-12-02
+Last updated: 2026-12-07
 
 Install Mbox Viewer on Linux (x86_64) from the AppImage or the .deb package, make the AppImage executable and find where the app keeps its data.
 
@@ -458,6 +458,12 @@ Yes. The executable path depends on the file you installed:
 The [command line](https://baptgb.github.io/mbox-viewer/docs/about/command-line.html) lists and searches your indexed mailboxes from a
 terminal. [Set up Cursor and other clients](https://baptgb.github.io/mbox-viewer/docs/mcp/other-clients.html) shows how to connect an MCP
 client, and [Set up Claude Code](https://baptgb.github.io/mbox-viewer/docs/mcp/claude-code.html) works the same way on Linux.
+
+## Can I run it on a server or in a container?
+
+Yes. A build of Mbox Viewer without a window runs on servers that have no desktop, and it needs
+neither GTK nor WebKitGTK. The official Docker image `ghcr.io/baptgb/mbox-viewer` ships that build
+for x86_64 and ARM64. [Run Mbox Viewer in Docker](https://baptgb.github.io/mbox-viewer/docs/command-line/docker.html) shows how to use it.
 
 ## What do I do next?
 
@@ -712,7 +718,7 @@ Each mail client exports in its own way, and Mbox Viewer opens the most common r
 Find your client or service in the table below, follow the linked guide, and open the result with
 the **Open** button or by dropping it onto the window. The app never connects to your account, so
 every route ends with a file or a folder on your computer. This page describes Mbox Viewer
-0.10.0. Mbox Viewer 0.8.0 or later opens `.zip` archives, `.mbox.gz` files and Maildir folders
+0.11.0. Mbox Viewer 0.8.0 or later opens `.zip` archives, `.mbox.gz` files and Maildir folders
 directly, and an older version refuses them.
 
 ## Which route fits my mail client?
@@ -828,7 +834,7 @@ download the archive when Google emails you the link. Open the `.zip` file in Mb
 You do not need to extract it. The labels, the read state, the stars and the conversations come with it.
 When Google splits a large export into several zip files, open them all together. Opening the
 `.zip` file directly needs Mbox Viewer 0.8.0 or later, and this guide describes version
-0.10.0.
+0.11.0.
 
 ## How do I create the export?
 
@@ -1012,7 +1018,7 @@ Thunderbird already stores each mail folder as an mbox file in your profile. Qui
 find the folder file in the profile, copy it elsewhere, add `.mbox` to the name of the copy, and
 open the copy in Mbox Viewer. The `.msf` file next to it is not needed. A Thunderbird account that
 stores its folders as Maildir opens as a folder in Mbox Viewer 0.8.0 or later, and this guide
-describes version 0.10.0.
+describes version 0.11.0.
 
 ## Where is the Thunderbird profile?
 
@@ -1341,7 +1347,7 @@ Save Outlook messages as .eml files from the new Outlook or Outlook on the web, 
 Mbox Viewer reads `.eml` files and mbox files, not the `.pst`, `.ost`, `.olm` or `.msg` files of
 Outlook. For a few messages, save them as `.eml` files, put them in one folder and open that
 folder. For a whole account, add it to Thunderbird and export each folder as an mbox file. The
-route depends on the Outlook you use. This guide describes Mbox Viewer 0.10.0.
+route depends on the Outlook you use. This guide describes Mbox Viewer 0.11.0.
 
 ## Which Outlook do I have?
 
@@ -1483,7 +1489,7 @@ Outlook.com has no export to a standard file format. For a whole mailbox, turn o
 Outlook.com, add the account to Thunderbird and export each folder as an mbox file with the
 ImportExportTools NG add-on. For a few messages, download them from Outlook on the web as `.eml`
 files and open the folder that holds them. The same routes work for Hotmail and Live addresses.
-This guide describes Mbox Viewer 0.10.0.
+This guide describes Mbox Viewer 0.11.0.
 
 ## Which route should I take?
 
@@ -1597,7 +1603,7 @@ Export iCloud Mail with Apple Mail on a Mac or with Thunderbird over IMAP, then 
 Apple's help pages describe no export of a whole mailbox from iCloud.com. On a Mac, Apple Mail exports an iCloud mailbox
 with **Mailbox › Export Mailbox**, and Mbox Viewer opens the exported package directly. On Windows
 or Linux, add the iCloud account to Thunderbird over IMAP with an app-specific password and export
-its folders as mbox files. Both routes keep every message and its attachments. This guide describes Mbox Viewer 0.10.0.
+its folders as mbox files. Both routes keep every message and its attachments. This guide describes Mbox Viewer 0.11.0.
 
 ## How do I export with Apple Mail on a Mac?
 
@@ -1708,7 +1714,7 @@ Export Proton Mail with the official Proton Mail Export Tool, which writes .eml 
 Proton Mail offers an official export tool that saves every email as an `.eml` file, and Mbox
 Viewer opens that folder directly. Run the Proton Mail Export Tool, choose the backup, wait for the
 export to finish, then drop the folder it wrote onto the Mbox Viewer window. On a paid plan,
-Proton Mail Bridge with Thunderbird is a second route that gives mbox files. This guide describes Mbox Viewer 0.10.0.
+Proton Mail Bridge with Thunderbird is a second route that gives mbox files. This guide describes Mbox Viewer 0.11.0.
 
 ## How do I export with the Proton Mail Export Tool?
 
@@ -1820,7 +1826,7 @@ Export a Fastmail folder with its mail export under Settings › Migration, or a
 Fastmail exports mail folder by folder from **Settings › Migration**, and you download each export
 as a `.zip` file. Extract the zip and open what it holds in Mbox Viewer. For a whole account,
 Thunderbird over IMAP is quicker. It downloads every folder, and the ImportExportTools NG add-on
-exports each one as an mbox file. This guide describes Mbox Viewer 0.10.0.
+exports each one as an mbox file. This guide describes Mbox Viewer 0.11.0.
 
 ## How do I use the Fastmail export?
 
@@ -1929,7 +1935,7 @@ The Yahoo help pages describe no export of a mailbox to a standard mail file, so
 route goes through Thunderbird.
 Create a Yahoo app password, add the account to Thunderbird over IMAP, let it download the folders
 and export each folder as an mbox file with the ImportExportTools NG add-on. Then open the mbox
-files in Mbox Viewer. This guide describes Mbox Viewer 0.10.0.
+files in Mbox Viewer. This guide describes Mbox Viewer 0.11.0.
 
 ## How do I export Yahoo Mail through Thunderbird?
 
@@ -2024,7 +2030,7 @@ Work mail on Microsoft 365, Exchange or Zimbra stays on the server of your organ
 Viewer needs it as files. On Microsoft 365 and Exchange, download messages as `.eml` files from
 Outlook on the web, or export whole folders through Thunderbird when IMAP is allowed. On Zimbra,
 the web client exports the account as a `.tgz` archive of `.eml` files. Extract it and open the
-folder. This guide describes Mbox Viewer 0.10.0.
+folder. This guide describes Mbox Viewer 0.11.0.
 
 > Warning: Work mail is often covered by retention and privacy policies. Check what your
 > organization allows before you copy it to your computer.
@@ -2146,7 +2152,7 @@ Mbox Viewer opens single `.eml` files, Apple Mail `.emlx` files, whole folders o
 folders, as well as `.mbox` files. It imports the messages into an mbox file of its own, then indexes that copy
 like any mbox file. Search, tags, virtual folders and the MCP server then work on the imported
 mailbox exactly as on an mbox file. Maildir folders, `.zip` archives and `.mbox.gz` files need Mbox
-Viewer 0.8.0 or later, and this page describes version 0.10.0.
+Viewer 0.8.0 or later, and this page describes version 0.11.0.
 
 ## Which sources can I open?
 
@@ -2365,7 +2371,7 @@ No. **Remove from list** deletes the index and the imported copy in `imports`. T
 # Where your data lives
 
 URL: https://baptgb.github.io/mbox-viewer/docs/getting-started/where-your-data-lives.html
-Last updated: 2026-12-06
+Last updated: 2026-12-07
 
 Mbox Viewer writes its indexes, imports, tags and logs to two folders. This page gives their paths on macOS, Windows and Linux and says what to back up.
 
@@ -2394,6 +2400,10 @@ read, and the system empties it when you log out. Without it, opened attachments
 `~/.cache/com.mboxviewer.viewer/attachments/`. Other accounts on the computer cannot read the
 attachments you open. On Linux the app data folder also holds the storage of the web view that
 draws the interface. The AppImage and the `.deb` package share the same folders.
+
+In the [Docker image](https://baptgb.github.io/mbox-viewer/docs/command-line/docker.html), the data folder is
+`/state/com.mboxviewer.viewer/` and the logs are in its `logs/` folder. Mount a volume on `/state`
+to keep them between two runs.
 
 ## What is inside the app data folder?
 
@@ -3290,7 +3300,7 @@ Yes. A query with `tag:` or `folder:` is saved like any other. `folder:Invoices 
 URL: https://baptgb.github.io/mbox-viewer/docs/search/attachments-content.html
 Last updated: 2026-12-02
 
-Mbox Viewer 0.10.0 indexes the text found in PDF, Office, OpenDocument, RTF, text and HTML attachments, and the attachment operator searches it.
+Mbox Viewer 0.11.0 indexes the text found in PDF, Office, OpenDocument, RTF, text and HTML attachments, and the attachment operator searches it.
 
 Since version 0.6.0, Mbox Viewer searches the text inside attachments as well as the messages
 themselves. When it indexes a mailbox, the app opens each PDF, Office, OpenDocument, RTF, text and
@@ -3556,7 +3566,7 @@ AI search finds the messages that talk about a topic, even when they do not cont
 type: it searches by meaning, in French and in English. A search for `flight cancelled` can find
 "Your trip to Lisbon will not take place", and a French query such as `facture impayée` can find
 an English reminder about an unpaid invoice. It needs a small language model that you download
-once, on request, and that runs on your computer. In Mbox Viewer 0.10.0 the model is
+once, on request, and that runs on your computer. In Mbox Viewer 0.11.0 the model is
 optional, so the app works exactly as before until you install it.
 
 ## What does AI search add?
@@ -6834,11 +6844,11 @@ It is the diagnostic log of the server process, kept in the same logs folder. It
 # Use Mbox Viewer from a terminal
 
 URL: https://baptgb.github.io/mbox-viewer/docs/command-line/overview.html
-Last updated: 2026-12-06
+Last updated: 2026-12-07
 
 Run Mbox Viewer from a terminal or a script. This page shows where the executable is, what works while the app is open and what each exit code means.
 
-Mbox Viewer 0.10.0 has a command line that does almost everything the window does. It
+Mbox Viewer 0.11.0 has a command line that does almost everything the window does. It
 indexes mail files and archives, searches and reads messages, tags and files them, exports and
 extracts messages, changes the settings and installs the AI search model. Every command prints
 readable text by default and one JSON document with `--json`, so you can use it in shell scripts,
@@ -6856,6 +6866,7 @@ The command line is the app executable started with a command flag. It opens no 
 | Windows | `%LOCALAPPDATA%\Mbox Viewer\mbox-viewer.exe` in a default installation |
 | Linux, `.deb` package | `/usr/bin/mbox-viewer` |
 | Linux, AppImage | The `.AppImage` file itself, for example `~/Applications/mbox-viewer.AppImage` |
+| Docker image, headless build | `docker run --rm -v mbox-viewer-state:/state ghcr.io/baptgb/mbox-viewer:0.11.0`, as [Run Mbox Viewer in Docker](https://baptgb.github.io/mbox-viewer/docs/command-line/docker.html) explains |
 
 The examples of this section write `mbox-viewer`. On macOS, an alias saves typing:
 
@@ -6865,6 +6876,18 @@ alias mbox-viewer='/Applications/Mbox\ Viewer.app/Contents/MacOS/mbox-viewer'
 
 `mbox-viewer --paths` prints the path of the executable that runs, next to the data folder, the
 logs and the model folder.
+
+## Is there a build without a window?
+
+Yes. The same executable can be built without the desktop app, with `cargo build --release
+--no-default-features` in the `src-tauri` folder of the source code. That build keeps every
+command and the MCP server, and it needs no graphics library, so it runs on servers. The official
+[Docker image](https://baptgb.github.io/mbox-viewer/docs/command-line/docker.html) ships it.
+
+- `mbox-viewer --version` prints `mbox-viewer 0.11.0 (headless)` in that build.
+- When it starts without a command, or with only a file path, it stops with exit code 2 and points
+  to `--help`.
+- Every other command behaves as in the desktop app.
 
 ## How is a command line built?
 
@@ -6881,7 +6904,8 @@ mbox-viewer --add-tag "All mail" urgent --query 'from:boss has:attachment' --dry
   stop the command with exit code 2.
 - `--` ends the options, so that a query word can start with `--`.
 - A first argument that does not start with `--` opens the app as usual, so
-  `mbox-viewer Inbox.mbox` still opens a file in the window.
+  `mbox-viewer Inbox.mbox` still opens a file in the window. The headless build stops with exit
+  code 2 instead.
 
 `mbox-viewer --help` lists every command by group. `mbox-viewer --help add-tag` prints the usage,
 the options, the JSON shape and the exit codes of one command, with or without the leading `--`.
@@ -8424,14 +8448,626 @@ Run `mbox-viewer --paths`. It prints the data folder, the logs folder, the MCP a
 
 ---
 
+# Run Mbox Viewer in Docker
+
+URL: https://baptgb.github.io/mbox-viewer/docs/command-line/docker.html
+Last updated: 2026-12-07
+
+Run the Mbox Viewer command line and MCP server in Docker. This page covers the image tags, the /state volume, indexing, search, the AI model and backups.
+
+The official image `ghcr.io/baptgb/mbox-viewer` runs the build of Mbox Viewer 0.11.0 that has
+no window. It holds the same commands and the same MCP server as the desktop app, for `linux/amd64`
+and `linux/arm64`. It suits servers, NAS boxes and scheduled jobs, where no desktop is available.
+This page shows how to keep its data in a volume, index and search your mail, connect an AI
+assistant and back up the library. The [overview](https://baptgb.github.io/mbox-viewer/docs/command-line/overview.html) explains the
+command line itself.
+
+## Which image do I pull?
+
+The image is published on the GitHub Container Registry with three kinds of tags:
+
+| Tag | What it points to |
+|---|---|
+| `0.11.0` | This release. It never changes, so use it in scripts and MCP configurations. |
+| `X.Y`, the minor version | The latest patch release of that minor version. |
+| `latest` | The latest release. |
+
+```sh
+docker pull ghcr.io/baptgb/mbox-viewer:0.11.0
+docker run --rm ghcr.io/baptgb/mbox-viewer:0.11.0 --version
+```
+
+The second command prints `mbox-viewer 0.11.0 (headless)`. The `(headless)` suffix tells a
+script that it runs the build without a window.
+
+## Where does the container keep its data?
+
+Everything the container keeps lives under `/state`. Mount a named volume there, and create it
+once:
+
+```sh
+docker volume create mbox-viewer-state
+```
+
+| What | Path in the container |
+|---|---|
+| Data folder (mailbox list, indexes, imports, tags and folders) | `/state/com.mboxviewer.viewer/` |
+| Settings and MCP token | `/state/com.mboxviewer.viewer/settings.json` |
+| Logs, MCP server log and audit log | `/state/com.mboxviewer.viewer/logs/` (`mcp-server.log`, `mcp-audit.jsonl`) |
+| AI search model | `/state/com.mboxviewer.viewer/models/` |
+
+`docker run --rm -v mbox-viewer-state:/state ghcr.io/baptgb/mbox-viewer:0.11.0 --paths`
+prints these folders. Two things are not kept in the volume:
+
+- `--extract` works in a temporary folder under `/tmp` in the container, and deletes it at the end.
+- The files written by `--out` go where you point them. Without a mounted folder, `--rm` deletes
+  them with the container.
+
+## How do I index my first mailbox?
+
+Mount the folder that holds your mail at `/data`, read-only, and give the path inside the container:
+
+```sh
+docker run --rm -v mbox-viewer-state:/state -v "$HOME/Mail:/data:ro" \
+  ghcr.io/baptgb/mbox-viewer:0.11.0 --index /data/Takeout/takeout-001.zip
+```
+
+The library records the path that the container sees. Here it is `/data/Takeout/takeout-001.zip`.
+Reading a message later reads that file again, so always mount the mail at the same path, for every
+later command and for the MCP server. A Google Takeout zip or a `.gz` file is extracted into the
+volume before it is indexed, so `/state` needs room for the uncompressed mail plus its index.
+
+A mailbox indexed from a zip archive takes the name of its entry instead of the name of the archive.
+A Takeout zip that holds one mailbox gives `All mail Including Spam and Trash`. It never gives
+`Takeout`. The JSON of
+`--index --json` gives the name in `mailbox.name`, and `--list-mailboxes` lists every mailbox.
+The path of the source also names its mailbox, as long as the same `/data` mount is present. The
+examples of this page use it.
+
+[Index and update mailboxes from a terminal](https://baptgb.github.io/mbox-viewer/docs/command-line/index-mailboxes.html) describes every
+kind of source and the result of `--index`.
+
+## How do I search, read and export?
+
+Name the mailbox by its source path or by its name:
+
+```sh
+docker run --rm -v mbox-viewer-state:/state -v "$HOME/Mail:/data:ro" \
+  ghcr.io/baptgb/mbox-viewer:0.11.0 \
+  --search /data/Takeout/takeout-001.zip 'from:alice has:attachment' --json
+
+docker run --rm -v mbox-viewer-state:/state -v "$HOME/Mail:/data:ro" \
+  ghcr.io/baptgb/mbox-viewer:0.11.0 \
+  --message "All mail Including Spam and Trash" 1834217
+```
+
+An export writes a file, so it needs a writable folder mounted in the container. Create the folder
+first, because a folder that Docker creates for a bind mount belongs to root and the container
+cannot write to it:
+
+```sh
+mkdir -p out
+docker run --rm -v mbox-viewer-state:/state -v "$HOME/Mail:/data:ro" -v "$PWD/out:/out" \
+  ghcr.io/baptgb/mbox-viewer:0.11.0 \
+  --export /data/Takeout/takeout-001.zip --query 'label:Invoices' --out /out
+```
+
+The container writes as the user with id 1000, so the folder must be writable by that user. The
+section on users below gives the other options. With `-t`, `docker run` shows the progress line of a
+long command updated in place, as a terminal does.
+
+## How do I extract the messages of an archive?
+
+`--extract` exports the matches of a query straight from an archive, without adding it to the
+library:
+
+```sh
+mkdir -p out
+docker run --rm --init -v mbox-viewer-state:/state -v "$HOME/Mail:/data:ro" -v "$PWD/out:/out" \
+  ghcr.io/baptgb/mbox-viewer:0.11.0 --extract /data/Takeout/takeout-001.zip \
+  --query 'from:alice@example.com OR to:alice@example.com' --out /out
+```
+
+The private copy of the archive and its index go to `/tmp` inside the container. For a large
+archive, mount a folder with enough space and pass it to `--work-dir`. For example, add
+`-v /srv/scratch:/work` and `--work-dir /work`. `--tmpfs /tmp` keeps the copy in memory instead.
+[Extract the messages that match a search](https://baptgb.github.io/mbox-viewer/docs/command-line/extract-from-an-archive.html) explains the
+options and the limits.
+
+## How do I connect an AI assistant to the container?
+
+The MCP server runs in the container and talks to the assistant over standard input and output.
+First turn it on, share a mailbox and read the token:
+
+```sh
+docker run --rm -v mbox-viewer-state:/state ghcr.io/baptgb/mbox-viewer:0.11.0 --set-settings --mcp on
+docker run --rm -v mbox-viewer-state:/state -v "$HOME/Mail:/data:ro" \
+  ghcr.io/baptgb/mbox-viewer:0.11.0 --share /data/Takeout/takeout-001.zip
+docker run --rm -v mbox-viewer-state:/state ghcr.io/baptgb/mbox-viewer:0.11.0 --mcp-config --json \
+  | jq -r '.claude_desktop_json | fromjson | .mcpServers["mbox-viewer"].env.MBOX_VIEWER_MCP_TOKEN'
+```
+
+`--share` mounts `/data` too, because the path must exist in the container to name the mailbox.
+`--mcp-config` prints snippets that start `/usr/local/bin/mbox-viewer`, which your assistant cannot
+run on the host. Write the `docker run` form instead. For Claude Desktop, the configuration reads:
+
+```json
+{
+  "mcpServers": {
+    "mbox-viewer": {
+      "command": "docker",
+      "args": ["run", "-i", "--rm", "--init",
+               "-v", "mbox-viewer-state:/state",
+               "-v", "/home/alex/Mail:/data:ro",
+               "-e", "MBOX_VIEWER_MCP_TOKEN",
+               "ghcr.io/baptgb/mbox-viewer:0.11.0", "--mcp"],
+      "env": { "MBOX_VIEWER_MCP_TOKEN": "<token>" }
+    }
+  }
+}
+```
+
+For Claude Code, the same server is added with one command:
+
+```sh
+claude mcp add --scope user mbox-viewer -e MBOX_VIEWER_MCP_TOKEN=<token> -- \
+  docker run -i --rm --init -v mbox-viewer-state:/state -v /home/alex/Mail:/data:ro \
+  -e MBOX_VIEWER_MCP_TOKEN ghcr.io/baptgb/mbox-viewer:0.11.0 --mcp
+```
+
+- `-i` keeps standard input open for the messages of the assistant. Leave out `-t`, because a
+  terminal would alter the protocol.
+- `-e MBOX_VIEWER_MCP_TOKEN` without a value passes the token from the environment of the
+  assistant, so the token never appears in the arguments.
+- `--init` lets the assistant stop the server when it quits.
+- The mail mount must be the same as the one used by `--index`.
+
+When you let the assistant export messages, choose a mounted folder as its export folder. Run
+`--set-settings --mcp-export-dir /exports` with `-v "$HOME/Exports:/exports"`, because the folder
+must exist in the container. Then add the same mount to the `args` of the configuration.
+[Set up Cursor and other clients](https://baptgb.github.io/mbox-viewer/docs/mcp/other-clients.html) shows where each client keeps its
+configuration.
+
+## How do I install the AI search model?
+
+Run `--install-model` once. The model goes into the volume, and every later container finds it
+there:
+
+```sh
+docker run --rm --init -v mbox-viewer-state:/state ghcr.io/baptgb/mbox-viewer:0.11.0 --install-model
+```
+
+The download weighs 149 MB. Behind a proxy, pass `-e HTTPS_PROXY=http://proxy.example.com:3128`,
+and `-e NO_PROXY` for the hosts to reach directly. Once the model is installed, `--index` prepares
+each new mailbox for AI search.
+[Change settings and the AI model from a terminal](https://baptgb.github.io/mbox-viewer/docs/command-line/settings-and-ai-model.html)
+describes the model commands.
+
+## How do I back up and restore the data?
+
+Copy the whole volume into an archive while no indexing or other command that needs the library
+for itself is running:
+
+```sh
+docker run --rm -v mbox-viewer-state:/state:ro -v "$PWD:/backup" debian:bookworm-slim \
+  tar -C /state -czf /backup/mbox-viewer-state.tgz .
+```
+
+To restore it into an empty volume, run:
+
+```sh
+docker run --rm -v mbox-viewer-state:/state -v "$PWD:/backup:ro" debian:bookworm-slim \
+  tar -C /state -xzf /backup/mbox-viewer-state.tgz
+```
+
+The archive holds the indexes, the tags and folders, the settings and the token. Keep it as
+private as the mail itself. The tags and folders are the only part that cannot be rebuilt from the
+mail.
+
+## Which user does the container run as?
+
+The container runs as the user with id 1000 and group id 1000. A named volume works as it is,
+because Docker gives it the owner of the `/state` folder of the image.
+
+- A bind mount for `/state` must belong to id 1000. Run `sudo chown 1000:1000` on the folder first.
+- Mail mounts only need to be readable.
+- Every folder the container writes to must exist before the run and be writable by id 1000. That
+  covers `--out`, `--work-dir` and the export folder of the MCP server.
+
+On a host where your user has another id, such as a GitHub runner, run the container with your own
+id instead:
+
+```sh
+mkdir -p state out
+docker run --rm --user "$(id -u):$(id -g)" -v "$PWD/state:/state" -v "$PWD/out:/out" \
+  ghcr.io/baptgb/mbox-viewer:0.11.0 --paths
+```
+
+With `--user`, mount `/state` from a folder that this user owns. A named volume belongs to id 1000
+and only that user can open it.
+
+## What are the limits?
+
+- The image has no window. `mbox-viewer` started without a command exits with code 2.
+- One volume holds one library. The data folder is always `/state/com.mboxviewer.viewer`, so two
+  libraries need two volumes that you mount in turn.
+- Never mount the data folder of the desktop app into the container, as the FAQ below explains.
+- Mail must stay mounted at the path that it had when it was indexed.
+- `--mcp-config` prints paths of the container. Write the `docker run` form of this page in the
+  configuration of the assistant.
+- The container runs in UTC. Pass `-e TZ=Europe/Paris` to print local times in the text output and
+  to count `--stats` months in your time zone.
+- Without `--init`, Ctrl-C and `docker stop` wait 10 seconds before Docker kills a read command or
+  the MCP server. The commands that need the library for themselves handle the signal and cancel
+  their jobs cleanly.
+- Two containers that share a volume on one host take turns like two commands on a computer. On a
+  network file system, the file lock is not guaranteed, so keep `/state` on a local volume.
+
+## Frequently asked questions
+
+### Is the image the same program as the desktop app?
+
+Yes, but it has no window. The image holds the same `mbox-viewer` executable built without the desktop app, so the 48 commands, the MCP server and `--export-mcpb` behave as they do on your computer. `--version` adds `(headless)` to the version number.
+
+### Which architectures are there?
+
+The image exists for `linux/amd64` and `linux/arm64`. Docker pulls the one that matches the host, so the same tag works on an x86 server, a Raspberry Pi 4 or 5 with a 64-bit system and a Mac with Apple Silicon.
+
+### Why does docker run without a command print the help?
+
+The default command of the image is `--help`. A container has no window to open, so the image shows the usage instead. When you start the executable itself without any argument, it exits with code 2 and points to `--help`.
+
+### Can the container and the desktop app share one library?
+
+No. Keep the data folder of the app out of the container. The app records host paths that the container cannot read, the container records `/data` paths that the app cannot read, and the file lock that keeps them apart does not reliably cross the virtual machine of Docker Desktop.
+
+### Where is the MCP token?
+
+It is in `settings.json` inside the `/state` volume. `--mcp-config --json` prints it, and the `jq` command of this page extracts it. `--regenerate-mcp-token --yes` replaces it.
+
+### Why add --init?
+
+It makes Ctrl-C and `docker stop` end the command at once. Without it, the command runs as process 1 of the container, and a read command or the MCP server then ignores those signals until Docker kills it after 10 seconds.
+
+### How do I update to a new version?
+
+Pull the new tag and use it in your commands. The `/state` volume stays as it is. When a new version changes the index format, `--list-mailboxes` shows the mailbox as `stale`, and `--reindex` rebuilds its index, as the app does when you open it.
+
+### Can I build the image myself?
+
+Yes. Clone the repository and run `docker build -t mbox-viewer .` from its root. The build compiles the executable inside Docker, so it needs no Rust or Node on your computer.
+
+### Does the container need network access?
+
+Only `--install-model` and `--reinstall-model` use the network, to download the AI search model once. Every other command reads the mounted mail and the volume, so `--network none` works for them.
+
+---
+
+# Automate Mbox Viewer with scheduled jobs
+
+URL: https://baptgb.github.io/mbox-viewer/docs/command-line/automation.html
+Last updated: 2026-12-07
+
+Run Mbox Viewer on a schedule with cron, systemd, launchd or GitHub Actions, with examples for archive checks, GDPR extracts and jq pipelines.
+
+Every command of Mbox Viewer prints one JSON document with `--json`, writes its progress to
+standard error and returns an exit code that a scheduler can test. That makes it fit for nightly
+jobs. A job can keep the library up to date, check an exported archive, extract the mail of one
+person or count old messages. This page shows how to write such a job, then how to run it with
+cron, systemd, launchd and GitHub Actions. The examples write `mbox-viewer`. The
+[overview](https://baptgb.github.io/mbox-viewer/docs/command-line/overview.html) gives the full path of the executable on each system.
+
+## What should a scheduled command look like?
+
+A job has no terminal, so it should print no progress, keep the result and report failures by its
+exit code:
+
+```sh
+mbox-viewer --update --wait 6h --json --progress none > update.json
+status=$?
+```
+
+- `--json` prints the result as one JSON document on standard output.
+- `--progress none` keeps standard error for the errors and the notes.
+- `--wait 6h` lets a command that needs the app to be closed start as soon as you quit the app. It
+  exits with code 5 after six hours if the app is still open.
+- `$?` holds the exit code. Test it before you read the JSON file.
+
+| Code | Meaning for a job |
+|---|---|
+| 0 | The command succeeded. |
+| 1 to 4 | Nothing was done. Something was not found, the command line is wrong, or a file cannot be read or written. |
+| 5 | The app or another command held the data folder, and nothing was changed. |
+| 6 | A job ran and failed for at least one mailbox. The JSON result is still printed. |
+| 129, 130, 143 | A signal stopped the command, and its jobs were cancelled cleanly. |
+
+[Which exit codes does it return?](https://baptgb.github.io/mbox-viewer/docs/command-line/overview.html#which-exit-codes-does-it-return)
+gives every case.
+
+## How do I run it with cron?
+
+Run `crontab -e` and add a line. This one updates the library at 02:00 every night:
+
+```sh
+0 2 * * * /usr/bin/mbox-viewer --update --wait 6h --json --progress none > "$HOME/mbox-update.json" 2>> "$HOME/mbox-update.log"
+```
+
+cron starts jobs with a short `PATH`, so write the full path of the executable. With the AppImage,
+write the path of the `.AppImage` file instead of `/usr/bin/mbox-viewer`. With the Docker image,
+the same job reads:
+
+```sh
+0 2 * * * /usr/bin/docker run --rm --init -v mbox-viewer-state:/state -v /home/alex/Mail:/data:ro ghcr.io/baptgb/mbox-viewer:0.11.0 --update --wait 1h --json --progress none > "$HOME/mbox-update.json" 2>> "$HOME/mbox-update.log"
+```
+
+In the container, `--wait` covers another container that uses the same volume.
+[Run Mbox Viewer in Docker](https://baptgb.github.io/mbox-viewer/docs/command-line/docker.html) explains the volume and the mounts.
+
+## How do I use a systemd timer?
+
+A user timer runs the job under your account. Save this service as
+`~/.config/systemd/user/mbox-viewer-update.service`:
+
+```ini
+[Unit]
+Description=Update the Mbox Viewer mailboxes
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/mbox-viewer --update --wait 6h --json --progress none
+```
+
+Save the timer next to it as `~/.config/systemd/user/mbox-viewer-update.timer`:
+
+```ini
+[Unit]
+Description=Update the Mbox Viewer mailboxes every day
+
+[Timer]
+OnCalendar=daily
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+```
+
+Then turn the timer on:
+
+```sh
+systemctl --user daemon-reload
+systemctl --user enable --now mbox-viewer-update.timer
+journalctl --user -u mbox-viewer-update
+```
+
+`Persistent=true` runs a missed job at the next start of the computer. The JSON result and the
+errors go to the journal, and the last command shows them. A user timer runs only while you are
+logged in, unless `loginctl enable-linger` allows it to run without a session.
+
+## How do I schedule it on macOS?
+
+launchd runs the job with the executable of the app. Save this file as
+`~/Library/LaunchAgents/com.example.mbox-viewer-update.plist` and replace `alex` with your user
+name:
+
+```xml
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>com.example.mbox-viewer-update</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/Applications/Mbox Viewer.app/Contents/MacOS/mbox-viewer</string>
+    <string>--update</string>
+    <string>--wait</string>
+    <string>6h</string>
+    <string>--json</string>
+    <string>--progress</string>
+    <string>none</string>
+  </array>
+  <key>StandardOutPath</key>
+  <string>/Users/alex/mbox-update.json</string>
+  <key>StandardErrorPath</key>
+  <string>/Users/alex/mbox-update.log</string>
+  <key>StartCalendarInterval</key>
+  <dict>
+    <key>Hour</key>
+    <integer>2</integer>
+    <key>Minute</key>
+    <integer>0</integer>
+  </dict>
+</dict>
+</plist>
+```
+
+Load it once:
+
+```sh
+launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.example.mbox-viewer-update.plist
+```
+
+launchd runs the job at 02:00, or at the next wake if the Mac was asleep. The Windows Task
+Scheduler works too, and
+[Index and update mailboxes from a terminal](https://baptgb.github.io/mbox-viewer/docs/command-line/index-mailboxes.html#how-do-i-schedule-a-nightly-update)
+shows the batch file and the `schtasks` command.
+
+## How do I check an exported archive in GitHub Actions?
+
+A workflow can index an mbox file with the Docker image and fail when the file is damaged or
+incomplete. In this example, an earlier job named `export-archive` uploads the file as the
+artifact `mail-archive`. The check expects 12,000 messages:
+
+```yaml
+jobs:
+  # export-archive: the job that uploads the artifact mail-archive (not shown)
+  check-archive:
+    needs: export-archive
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: mail-archive
+          path: mail
+
+      - name: Index the archive
+        run: |
+          mkdir -p "$RUNNER_TEMP/state"
+          docker run --rm --user "$(id -u):$(id -g)" \
+            -v "$RUNNER_TEMP/state:/state" -v "$PWD/mail:/data:ro" \
+            ghcr.io/baptgb/mbox-viewer:0.11.0 \
+            --index /data/archive.mbox --json --progress none > index.json
+          jq -e '.results[0].action == "indexed"
+            and .results[0].mailbox.status == "ready"
+            and (.results[0].errors // 0) == 0' index.json
+
+      - name: Count the messages
+        run: |
+          total="$(docker run --rm --user "$(id -u):$(id -g)" \
+            -v "$RUNNER_TEMP/state:/state" -v "$PWD/mail:/data:ro" \
+            ghcr.io/baptgb/mbox-viewer:0.11.0 \
+            --count /data/archive.mbox --json | jq .total)"
+          test "$total" -eq 12000
+```
+
+- The runner user has the id 1001, and the image runs as 1000 by default. Every `docker run` of
+  the job therefore passes `--user "$(id -u):$(id -g)"`.
+- `/state` comes from a folder that the job creates with `mkdir -p`. A named volume would belong to
+  id 1000, and the runner user could not open it.
+- An output folder, such as the one of an `--export`, must also be created in the workspace before
+  the first run.
+- `--index` exits with code 6 when the file cannot be indexed, which fails the step at once.
+  `jq -e` fails it when messages could not be read.
+
+## How do I extract the mail of one person?
+
+A GDPR access request asks for every message that a person sent or received. `--extract` exports
+them straight from an archive, without adding it to the library:
+
+```sh
+mkdir -p requests/alice
+mbox-viewer --extract ~/Archives/takeout-001.zip \
+  --query 'from:alice@example.com OR to:alice@example.com OR cc:alice@example.com' \
+  --out requests/alice --format eml_zip
+```
+
+`--format` takes `mbox`, the default, or `eml_zip` for one `.eml` file per message in a zip file.
+On a mailbox that is already indexed, `--export "All mail" --query ...` does the same without the
+private copy. A loop handles a list of addresses, one per line in `addresses.txt`:
+
+```sh
+while read -r address; do
+  mkdir -p "requests/$address"
+  mbox-viewer --extract ~/Archives/takeout-001.zip \
+    --query "from:$address OR to:$address OR cc:$address" \
+    --out "requests/$address" --format eml_zip --progress none
+done < addresses.txt
+```
+
+With the Docker image, create `requests/` first, mount it as `-v "$PWD/requests:/out"` and write
+`--out /out/alice`. The folder must be writable by the user of the container, as
+[Which user does the container run as?](https://baptgb.github.io/mbox-viewer/docs/command-line/docker.html#which-user-does-the-container-run-as)
+explains. A query that matches nothing exits with code 1 and writes no file.
+
+## How do I count messages past a retention period?
+
+`--count` gives the number of messages older than a date, and `--stats` shows how they spread
+over the months:
+
+```sh
+mbox-viewer --count "All mail" 'before:2019-01-01'
+mbox-viewer --stats "All mail" 'before:2019-01-01' --group-by month --limit 100 --json
+```
+
+The date is an example of a retention limit. Mbox Viewer never deletes mail from a source file, so
+the count is a report for the person who cleans the mail server or the archive. Months are
+counted in the time zone of the computer.
+
+## How do I process the results with jq?
+
+The JSON output is stable, so `jq` can turn it into the input of another command or into a CSV
+file.
+
+Tag the 50 most recent messages of a search. `--add-tag` reads the ids from standard input with
+`--ids -`, and the tag must exist:
+
+```sh
+mbox-viewer --create-tag "All mail" review
+mbox-viewer --search "All mail" 'from:bank has:attachment' --limit 50 --json \
+  | jq -r '.items[].id' \
+  | mbox-viewer --add-tag "All mail" review --ids -
+```
+
+Write the senders of the last year into a CSV file:
+
+```sh
+mbox-viewer --stats "All mail" 'newer_than:1y' --group-by sender --limit 100 --json \
+  | jq -r '.buckets[] | [.key, .count] | @csv' > senders.csv
+```
+
+List the mailboxes that are ready, one name per line:
+
+```sh
+mbox-viewer --list-mailboxes --json | jq -r '.mailboxes[] | select(.status == "ready") | .name'
+```
+
+The [reference](https://baptgb.github.io/mbox-viewer/docs/command-line/reference.html) gives the JSON shape of every command.
+
+## What are the limits?
+
+- `--update` reads a changed source file again from the start and rebuilds its index. It does not
+  append new messages to an existing index.
+- The commands that need the app to be closed exit with code 5 while it is open, unless `--wait`
+  is given.
+- On Windows, the executable is a windowed program. A scheduled batch file waits for it, but an
+  interactive `cmd.exe` needs `start "" /wait`, and PowerShell needs `Start-Process -Wait`.
+- Mbox Viewer sends no notification of its own. Use the mail of cron, the journal of systemd or the
+  exit code to learn about a failure.
+
+## Frequently asked questions
+
+### Can a job run while the app is open?
+
+Yes, when it reads, searches, exports, extracts or tags messages. The commands that change the mailbox list, the indexes, the settings or the AI search model exit with code 5 while the app is open. Add `--wait 6h` so that they start as soon as you quit the app.
+
+### What happens if the job runs while the app indexes?
+
+A read command answers `mailbox_not_ready` for the mailbox that the app is indexing, and it exits with code 1. A command that needs the app to be closed waits with `--wait`, or exits with code 5 and changes nothing.
+
+### How do I know a job failed?
+
+Test its exit code. 0 means success, 5 means that the data folder was busy and 6 means that a job ran and failed for at least one mailbox. The error text goes to standard error, which the scheduler can keep in a log or send by mail.
+
+### Does --update reindex everything every night?
+
+No. It compares each mailbox with its source and indexes again only the ones that changed. A changed file is read again from the start, because the index is never updated in place.
+
+### Can I keep two libraries apart in jobs?
+
+Yes. With Docker, give each library its own volume for `/state`. On Linux, set `XDG_DATA_HOME` to a different folder for each job, because the data folder is `$XDG_DATA_HOME/com.mboxviewer.viewer`.
+
+### Does a scheduled extraction leave anything behind?
+
+No. `--extract` deletes its work folder when it ends, also after an error or a signal. Only the files in the `--out` folder stay.
+
+### How do I keep the logs of a job?
+
+Redirect standard output to a JSON file and standard error to a log file, as the examples of this page do. With systemd, both go to the journal, and `journalctl --user -u` shows them.
+
+### Can I run jobs in parallel?
+
+Yes, read commands, tag and folder commands and `--extract` run side by side. The commands that need the library for themselves take turns. The second one waits with `--wait`, or exits with code 5.
+
+---
+
 # Command line reference
 
 URL: https://baptgb.github.io/mbox-viewer/docs/command-line/reference.html
-Last updated: 2026-12-06
+Last updated: 2026-12-07
 
 This page lists every command of the Mbox Viewer command line with its arguments, options, class, JSON output and exit codes.
 
-This page lists the 48 commands of Mbox Viewer 0.10.0 in the order of `mbox-viewer --help`.
+This page lists the 48 commands of Mbox Viewer 0.11.0 in the order of `mbox-viewer --help`.
 [Use Mbox Viewer from a terminal](https://baptgb.github.io/mbox-viewer/docs/command-line/overview.html) explains how to start the
 executable, how to name a mailbox and what the classes mean. Each class appears in the tables as
 one of three phrases:
@@ -8577,11 +9213,15 @@ exits with code 0, even while the app is open.
 |---|---|---|---|---|
 | `--paths` | (none) | `--json` | Works while the app is open | `{ "data_dir", "logs_dir", "audit_log", "settings_file", "model_dir", "executable" }` |
 | `--help` | `[<command>]` | (none) | Works while the app is open | (text only) |
-| `--version` | (none) | (none) | Works while the app is open | (text only: `mbox-viewer 0.10.0`) |
+| `--version` | (none) | (none) | Works while the app is open | (text only: `mbox-viewer 0.11.0`, followed by ` (headless)` in the build without a window) |
 
 `--help add-tag` and `--help --add-tag` print the same help. Two flags start the app in another
 mode and are not commands of this list. `--mcp` runs the MCP server that AI assistants start, and
 `--export-mcpb <path>` writes the bundle that Claude Desktop installs.
+
+The headless build, compiled without the desktop app, accepts every command of this page and
+both modes. When it starts without a command, it stops with exit code 2 and points to `--help`. The
+[Docker image](https://baptgb.github.io/mbox-viewer/docs/command-line/docker.html) ships that build.
 
 ## Which options are there?
 
@@ -9213,7 +9853,7 @@ and [Open your first mbox](https://baptgb.github.io/mbox-viewer/docs/getting-sta
 ## Where do I find the log file?
 
 The app writes `Mbox Viewer.log` in its logs folder. The first line of each session gives the app
-version and the data folder. It reads like `Mbox Viewer 0.10.0, data: …`.
+version and the data folder. It reads like `Mbox Viewer 0.11.0, data: …`.
 
 | What | macOS | Windows | Linux |
 |---|---|---|---|
@@ -10153,11 +10793,11 @@ No. Mbox Viewer adds no encryption of its own. The index and the annotations are
 # Limits and known issues
 
 URL: https://baptgb.github.io/mbox-viewer/docs/about/limits.html
-Last updated: 2026-12-03
+Last updated: 2026-12-07
 
-Mbox Viewer 0.10.0 parses the first 64 MiB of a message and reads attachments up to 20 MiB. This page lists every limit and the known issues.
+Mbox Viewer 0.11.0 parses the first 64 MiB of a message and reads attachments up to 20 MiB. This page lists every limit and the known issues.
 
-Mbox Viewer 0.10.0 opens mbox files of any size, but it bounds single messages, some bulk actions and
+Mbox Viewer 0.11.0 opens mbox files of any size, but it bounds single messages, some bulk actions and
 the answers it gives to AI agents. These bounds keep the app responsive and the memory use low. The
 tables below list each limit with its value from the source code. The last sections list the known
 issues and their workarounds.
@@ -10170,6 +10810,8 @@ folders into an mbox file of its own, as described in
 [Open your first mbox](https://baptgb.github.io/mbox-viewer/docs/getting-started/open-your-first-mbox.html) and
 [Open .eml files, folders and Maildir](https://baptgb.github.io/mbox-viewer/docs/getting-started/open-eml-files-and-folders.html). It runs on macOS 10.15 Catalina or later,
 on Windows 10 and 11 in their x64 editions and on x86_64 Linux with WebKitGTK 4.1. The interface is available in English and French.
+The [Docker image](https://baptgb.github.io/mbox-viewer/docs/command-line/docker.html) has no window, so reading mail in the window needs
+the desktop app.
 
 Some features are out of scope on purpose. Mbox Viewer does not:
 
@@ -10357,7 +10999,7 @@ The builds have no Apple Developer ID and no Windows Authenticode certificate, a
 # Changelog and releases
 
 URL: https://baptgb.github.io/mbox-viewer/docs/about/changelog.html
-Last updated: 2026-12-03
+Last updated: 2026-12-07
 
 Find the changelog and the installers of Mbox Viewer, see what each version changed, and install a new version without losing your tags.
 
@@ -10365,19 +11007,21 @@ The changelog of Mbox Viewer is the file
 [CHANGELOG.md](https://github.com/baptgb/mbox-viewer/blob/main/CHANGELOG.md) in the GitHub
 repository. The [releases page](https://github.com/baptgb/mbox-viewer/releases) holds the
 installers of each version. This page summarises each release and explains how to follow and
-install new ones. The documentation describes version 0.10.0.
+install new ones. The documentation describes version 0.11.0.
 
 ## Where are the changelog and the downloads?
 
 | Resource | Address | What it contains |
 |---|---|---|
 | Changelog | [CHANGELOG.md](https://github.com/baptgb/mbox-viewer/blob/main/CHANGELOG.md) | It describes every change since 0.2.0 under the headings New, Changes, Fixes and Good to know. |
-| Releases | [github.com/baptgb/mbox-viewer/releases](https://github.com/baptgb/mbox-viewer/releases) | Each release offers the macOS `.dmg` and the Windows `-setup.exe`. From 0.4.1 it also offers a `.mcpb` bundle for macOS and one for Windows. From 0.5.1 it adds the Linux `.AppImage`, the `.deb` package and a Linux `.mcpb` bundle. |
+| Releases | [github.com/baptgb/mbox-viewer/releases](https://github.com/baptgb/mbox-viewer/releases) | Each release offers the macOS `.dmg` and the Windows `-setup.exe`. From 0.4.1 it also offers a `.mcpb` bundle for macOS and one for Windows. From 0.5.1 it adds the Linux `.AppImage`, the `.deb` package and a Linux `.mcpb` bundle. From 0.11.0 the [Docker image](https://baptgb.github.io/mbox-viewer/docs/command-line/docker.html) is published on the GitHub Container Registry with each release. |
 
 ## What changed in each version?
 
 | Version | Date | Main changes |
 |---|---|---|
+| 0.11.0 | 7 December 2026 | A build without a window runs the command line and the MCP server on servers that have no desktop. The official Docker image `ghcr.io/baptgb/mbox-viewer` ships it for amd64 and arm64 and keeps its data in a `/state` volume. Two new pages explain [the Docker image](https://baptgb.github.io/mbox-viewer/docs/command-line/docker.html) and [scheduled jobs](https://baptgb.github.io/mbox-viewer/docs/command-line/automation.html). |
+| 0.10.0 | 6 December 2026 | The [command line](https://baptgb.github.io/mbox-viewer/docs/about/command-line.html) has 48 commands and does almost everything the window does. It indexes files and archives, extracts the messages that match a search from an archive, tags and files messages, changes the settings and installs the AI search model. The commands that change the library wait for the app to close, or exit with code 5 while it runs. |
 | 0.9.0 | 3 December 2026 | [AI search](https://baptgb.github.io/mbox-viewer/docs/search/ai-search.html) finds messages about a topic even when they do not contain the words you type, in French and in English. It uses an optional local model of 149 MB that the app offers once the first mailbox is ready, downloads once and runs offline. The **AI search** button of the search bar merges keyword matches and messages found by meaning, with exact matches first. Similar messages, the MCP tools and the command line can use the model too. |
 | 0.8.0 | 3 December 2026 | The app opens [Maildir folders](https://baptgb.github.io/mbox-viewer/docs/getting-started/open-eml-files-and-folders.html) and turns each subfolder into a label. It opens Google Takeout `.zip` archives directly and joins the parts of a split export opened together. It also opens `.mbox.gz` and `.mbx.gz` files. It checks the free disk space before it extracts an archive. New guides explain [how to export from each mail client](https://baptgb.github.io/mbox-viewer/docs/getting-started/choose-your-export-path.html). |
 | 0.7.0 | 3 December 2026 | [Dynamic folders](https://baptgb.github.io/mbox-viewer/docs/sort-and-classify/dynamic-folders.html) follow a saved search and refresh after a reindex or a change of the tags or folders that their query names. They never refresh on a timer. A right-click on a folder or a selection [exports the messages](https://baptgb.github.io/mbox-viewer/docs/sort-and-classify/export-messages.html) to one `.mbox` file or a zip of `.eml` files. `export_messages` and `--export` accept a folder, and the folder lists of the MCP server and the command line give the kind of each folder. |
@@ -10437,7 +11081,7 @@ The changelog is the file `CHANGELOG.md` at the root of the GitHub repository. I
 
 ### What is the latest version of Mbox Viewer?
 
-The latest version is 0.9.0. It was released on 3 December 2026. It adds AI search, which finds messages about a topic with an optional local model of 149 MB. This documentation describes that version.
+The latest version is 0.11.0. It was released on 7 December 2026. It adds a build without a window and an official Docker image for servers. This documentation describes that version.
 
 ### Does Mbox Viewer tell me when an update is available?
 
@@ -10496,7 +11140,7 @@ Version 0.3.0 added the language setting with English and French. By default the
 # Build from source
 
 URL: https://baptgb.github.io/mbox-viewer/docs/about/build-from-source.html
-Last updated: 2026-12-02
+Last updated: 2026-12-07
 
 Build Mbox Viewer from its source code with Node 22, Rust and Tauri 2, run the tests, and produce the macOS, Windows and Linux installers.
 
@@ -10603,14 +11247,38 @@ writes a `SHA256SUMS.txt` file for the local files. Each target works as follows
 > the official releases, and [Install on macOS](https://baptgb.github.io/mbox-viewer/docs/getting-started/install-macos.html) explains how to
 > allow the app once.
 
+## How do I build the version without a window?
+
+The desktop app is a Cargo feature named `gui`, which is on by default. Turn it off to build the same
+`mbox-viewer` executable with the command line and the MCP server only:
+
+```sh
+cd src-tauri
+cargo build --release --no-default-features
+./target/release/mbox-viewer --version
+```
+
+The last command prints the version followed by `(headless)`. This build needs Rust and a C
+compiler. It needs no GTK or WebKit package and no build of the interface, so Node is not
+required. `cargo test --no-default-features` runs the tests of that build.
+
+To build the Docker image instead, run this command from the repository root:
+
+```sh
+docker build -t mbox-viewer .
+```
+
+The `Dockerfile` compiles the headless build inside Docker, so the computer needs neither Rust nor
+Node. [Run Mbox Viewer in Docker](https://baptgb.github.io/mbox-viewer/docs/command-line/docker.html) explains how to use the image.
+
 ## How are the official releases built?
 
 Two GitHub Actions workflows build the project:
 
 | Workflow | Trigger | What it does |
 |---|---|---|
-| `ci.yml` | Every push to `main` and every pull request | It builds the interface and runs `cargo test`, `cargo clippy`, `tsc` and `vitest` on macOS. A second job runs the Rust tests and `cargo clippy` on Ubuntu 22.04. |
-| `release.yml` | A `vX.Y.Z` tag | It builds the `.dmg`, the `.exe`, the AppImage and the `.deb` package on native runners and attaches them to the GitHub release with the three `.mcpb` bundles. A last job then writes `SHA256SUMS.txt` over every file of the release and attaches it too. |
+| `ci.yml` | Every push to `main` and every pull request | It builds the interface and runs `cargo test`, `cargo clippy`, `tsc` and `vitest` on macOS. A second job runs the Rust tests and `cargo clippy` on Ubuntu 22.04. A third job tests the build without a window, checks that it links no GTK or WebKit library, then builds the Docker image and runs a smoke test on it. |
+| `release.yml` | A `vX.Y.Z` tag | It builds the `.dmg`, the `.exe`, the AppImage and the `.deb` package on native runners and attaches them to the GitHub release with the three `.mcpb` bundles. A last job then writes `SHA256SUMS.txt` over every file of the release and attaches it too. Two other jobs build the Docker image on amd64 and arm64 runners, test it and publish it as `ghcr.io/baptgb/mbox-viewer`. |
 
 The Linux packages are built on Ubuntu 22.04, the oldest supported runner, so they need glibc 2.35
 or later and run on distributions from that generation onward. Each release also carries a `SHA256SUMS.txt` file, so you can compare your download with the
@@ -10679,7 +11347,7 @@ Run `npm run docs:build` from the repository root. The command checks the Markdo
 # Command line
 
 URL: https://baptgb.github.io/mbox-viewer/docs/about/command-line.html
-Last updated: 2026-12-06
+Last updated: 2026-12-07
 
 Mbox Viewer has a command line that indexes, searches, tags, exports and extracts mail from scripts. This page links the guide for each task.
 
@@ -10688,7 +11356,9 @@ executable started with a command flag, such as `mbox-viewer --search`, and it o
 Each command prints readable text, or one JSON document with `--json`, so it fits shell scripts,
 scheduled jobs and other programs. Version 0.5.1 or later can search and read. Version 0.10.0 or
 later also indexes mailboxes, extracts messages from archives, tags and files messages, changes the
-settings and installs the AI search model.
+settings and installs the AI search model. A build without a window runs it on servers through
+the [Docker image](https://baptgb.github.io/mbox-viewer/docs/command-line/docker.html), and [scheduled jobs](https://baptgb.github.io/mbox-viewer/docs/command-line/automation.html)
+run it every night.
 
 ```sh
 mbox-viewer --index ~/Downloads/takeout-001.zip ~/Downloads/takeout-002.zip
@@ -10707,6 +11377,8 @@ mbox-viewer --extract takeout-001.zip --query 'from:bank after:2024/01/01' --out
 | [Extract the messages that match a search](https://baptgb.github.io/mbox-viewer/docs/command-line/extract-from-an-archive.html) | It covers `--extract` on an archive that stays out of the library, and `--export` from a mailbox of the library. |
 | [Tag and file messages from a script](https://baptgb.github.io/mbox-viewer/docs/command-line/tags-and-folders.html) | It explains tags, static folders, dynamic folders, the selection options and `--dry-run`. |
 | [Change settings and the AI model from a terminal](https://baptgb.github.io/mbox-viewer/docs/command-line/settings-and-ai-model.html) | It covers the settings, sharing with AI assistants, the MCP configuration and the AI search model. |
+| [Run Mbox Viewer in Docker](https://baptgb.github.io/mbox-viewer/docs/command-line/docker.html) | It covers the official image, the `/state` volume, the mounts, the MCP server in a container and the backups. |
+| [Automate Mbox Viewer with scheduled jobs](https://baptgb.github.io/mbox-viewer/docs/command-line/automation.html) | It shows jobs for cron, systemd, launchd and GitHub Actions, GDPR extracts, retention counts and `jq` pipelines. |
 | [Command line reference](https://baptgb.github.io/mbox-viewer/docs/command-line/reference.html) | It lists every command with its options, its JSON and its exit codes. |
 
 ## What is the command line not meant for?

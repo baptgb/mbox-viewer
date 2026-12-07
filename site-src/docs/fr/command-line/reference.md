@@ -3,7 +3,7 @@ title: Référence de la ligne de commande
 description: Cette page liste chaque commande de la ligne de commande de Mbox Viewer avec ses arguments, ses options, sa classe, sa sortie JSON et ses codes de sortie.
 section: command-line
 order: 7
-updated: 2026-12-06
+updated: 2026-12-07
 published: 2026-12-06
 related:
   - command-line/overview
@@ -204,11 +204,15 @@ code 0, même quand l'application est ouverte.
 |---|---|---|---|---|
 | `--paths` | (aucun) | `--json` | Fonctionne avec l'application ouverte | `{ "data_dir", "logs_dir", "audit_log", "settings_file", "model_dir", "executable" }` |
 | `--help` | `[<command>]` | (aucune) | Fonctionne avec l'application ouverte | (texte seulement) |
-| `--version` | (aucun) | (aucune) | Fonctionne avec l'application ouverte | (texte seulement : `mbox-viewer {{version}}`) |
+| `--version` | (aucun) | (aucune) | Fonctionne avec l'application ouverte | (texte seulement : `mbox-viewer {{version}}`, suivi de ` (headless)` dans la version sans fenêtre) |
 
 `--help add-tag` et `--help --add-tag` affichent la même aide. Deux options démarrent l'application
 dans un autre mode et ne sont pas des commandes de cette liste. `--mcp` lance le serveur MCP que
 démarrent les agents IA, et `--export-mcpb <path>` écrit le paquet qu'installe Claude Desktop.
+
+La version sans fenêtre, compilée sans l'application de bureau, accepte toutes les commandes de
+cette page et les deux modes. Lancée sans commande, elle s'arrête avec le code 2 et renvoie vers
+`--help`. L'[image Docker](/docs/command-line/docker) contient cette version.
 
 ## Quelles sont les options ?
 

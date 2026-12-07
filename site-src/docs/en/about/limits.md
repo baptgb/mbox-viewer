@@ -3,7 +3,7 @@ title: Limits and known issues
 description: Mbox Viewer {{version}} parses the first 64 MiB of a message and reads attachments up to 20 MiB. This page lists every limit and the known issues.
 section: about
 order: 2
-updated: 2026-12-03
+updated: 2026-12-07
 related:
   - sort-and-classify/dynamic-folders
   - sort-and-classify/export-messages
@@ -87,6 +87,8 @@ folders into an mbox file of its own, as described in
 [Open your first mbox](/docs/getting-started/open-your-first-mbox) and
 [Open .eml files, folders and Maildir](/docs/getting-started/open-eml-files-and-folders). It runs on macOS 10.15 Catalina or later,
 on Windows 10 and 11 in their x64 editions and on x86_64 Linux with WebKitGTK 4.1. The interface is available in English and French.
+The [Docker image](/docs/command-line/docker) has no window, so reading mail in the window needs
+the desktop app.
 
 Some features are out of scope on purpose. Mbox Viewer does not:
 

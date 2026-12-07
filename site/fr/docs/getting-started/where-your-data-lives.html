@@ -38,8 +38,8 @@
   "headline": "Où sont stockées vos données",
   "description": "Mbox Viewer range ses index, ses imports et ses tags dans un dossier et ses journaux dans un autre. Cette page dit où ils sont sur macOS, Windows et Linux.",
   "inLanguage": "fr",
-  "datePublished": "2026-12-06",
-  "dateModified": "2026-12-06",
+  "datePublished": "2026-12-07",
+  "dateModified": "2026-12-07",
   "url": "https://baptgb.github.io/mbox-viewer/fr/docs/getting-started/where-your-data-lives.html",
   "mainEntityOfPage": "https://baptgb.github.io/mbox-viewer/fr/docs/getting-started/where-your-data-lives.html",
   "image": "https://baptgb.github.io/mbox-viewer/screenshots/main.png",
@@ -304,6 +304,8 @@
         <li><a href="../../../fr/docs/command-line/extract-from-an-archive.html">Extraire les messages qui correspondent à une recherche</a></li>
         <li><a href="../../../fr/docs/command-line/tags-and-folders.html">Étiqueter et classer des messages par script</a></li>
         <li><a href="../../../fr/docs/command-line/settings-and-ai-model.html">Gérer les réglages et le modèle IA depuis un terminal</a></li>
+        <li><a href="../../../fr/docs/command-line/docker.html">Utiliser Mbox Viewer dans Docker</a></li>
+        <li><a href="../../../fr/docs/command-line/automation.html">Automatiser Mbox Viewer avec des tâches planifiées</a></li>
         <li><a href="../../../fr/docs/command-line/reference.html">Référence de la ligne de commande</a></li>
       </ul>
     </div>
@@ -393,6 +395,9 @@ le vide à la fermeture de votre session. S&#39;il manque, les pièces jointes o
 lire les pièces jointes que vous ouvrez. Sous Linux, le dossier de données contient aussi le
 stockage de la vue web qui affiche l&#39;interface. L&#39;AppImage et le paquet <code>.deb</code> partagent les mêmes
 dossiers.</p>
+<p>Dans l&#39;<a href="../../../fr/docs/command-line/docker.html">image Docker</a>, le dossier de données est
+<code>/state/com.mboxviewer.viewer/</code> et les journaux sont dans son dossier <code>logs/</code>. Montez un volume sur
+<code>/state</code> pour les garder d&#39;un lancement à l&#39;autre.</p>
 <h2 id="que-contient-le-dossier-de-donnees">Que contient le dossier de données ?</h2>
 <div class="table-scroll doc-table" tabindex="0" role="region" aria-label="Fichier ou dossier, Contenu, Reconstructible ?">
 <table>
@@ -614,7 +619,7 @@ l&#39;extension Mbox Viewer de Claude Desktop. Aucune de ces étapes ne touche �
       </ul>
     </section>
     <footer class="doc-meta">
-      <p>Dernière mise à jour : <time datetime="2026-12-06">6 décembre 2026</time></p>
+      <p>Dernière mise à jour : <time datetime="2026-12-07">7 décembre 2026</time></p>
       <p><a href="https://github.com/baptgb/mbox-viewer/blob/main/site-src/docs/fr/getting-started/where-your-data-lives.md">Modifier cette page sur GitHub</a></p>
     </footer>
     </article>
@@ -630,7 +635,7 @@ l&#39;extension Mbox Viewer de Claude Desktop. Aucune de ces étapes ne touche �
       <li><a href="https://github.com/baptgb/mbox-viewer/blob/main/LICENSE">Licence MIT</a></li>
       <li><a href="../../../docs/getting-started/where-your-data-lives.html" hreflang="en" lang="en">English version</a></li>
     </ul>
-    <p>Mbox Viewer <span data-version>0.10.0</span> est gratuit et open source.</p>
+    <p>Mbox Viewer <span data-version>0.11.0</span> est gratuit et open source.</p>
   </div>
 </footer>
 <script src="../../../docs/docs.js" defer></script>

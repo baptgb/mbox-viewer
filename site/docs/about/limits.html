@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Limits and known issues | Mbox Viewer</title>
-<meta name="description" content="Mbox Viewer 0.10.0 parses the first 64 MiB of a message and reads attachments up to 20 MiB. This page lists every limit and the known issues.">
+<meta name="description" content="Mbox Viewer 0.11.0 parses the first 64 MiB of a message and reads attachments up to 20 MiB. This page lists every limit and the known issues.">
 <link rel="canonical" href="https://baptgb.github.io/mbox-viewer/docs/about/limits.html">
 <link rel="alternate" hreflang="en" href="https://baptgb.github.io/mbox-viewer/docs/about/limits.html">
 <link rel="alternate" hreflang="fr" href="https://baptgb.github.io/mbox-viewer/fr/docs/about/limits.html">
@@ -12,7 +12,7 @@
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Mbox Viewer">
 <meta property="og:title" content="Limits and known issues">
-<meta property="og:description" content="Mbox Viewer 0.10.0 parses the first 64 MiB of a message and reads attachments up to 20 MiB. This page lists every limit and the known issues.">
+<meta property="og:description" content="Mbox Viewer 0.11.0 parses the first 64 MiB of a message and reads attachments up to 20 MiB. This page lists every limit and the known issues.">
 <meta property="og:url" content="https://baptgb.github.io/mbox-viewer/docs/about/limits.html">
 <meta property="og:image" content="https://baptgb.github.io/mbox-viewer/screenshots/main.png">
 <meta property="og:image:width" content="2560">
@@ -22,7 +22,7 @@
 <meta property="og:locale:alternate" content="fr_FR">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Limits and known issues">
-<meta name="twitter:description" content="Mbox Viewer 0.10.0 parses the first 64 MiB of a message and reads attachments up to 20 MiB. This page lists every limit and the known issues.">
+<meta name="twitter:description" content="Mbox Viewer 0.11.0 parses the first 64 MiB of a message and reads attachments up to 20 MiB. This page lists every limit and the known issues.">
 <meta name="twitter:image" content="https://baptgb.github.io/mbox-viewer/screenshots/main.png">
 <meta name="twitter:image:alt" content="Mbox Viewer showing an inbox with a message open">
 <meta name="theme-color" content="#f4f7fb" media="(prefers-color-scheme: light)">
@@ -36,10 +36,10 @@
   "@context": "https://schema.org",
   "@type": "TechArticle",
   "headline": "Limits and known issues",
-  "description": "Mbox Viewer 0.10.0 parses the first 64 MiB of a message and reads attachments up to 20 MiB. This page lists every limit and the known issues.",
+  "description": "Mbox Viewer 0.11.0 parses the first 64 MiB of a message and reads attachments up to 20 MiB. This page lists every limit and the known issues.",
   "inLanguage": "en",
-  "datePublished": "2026-12-03",
-  "dateModified": "2026-12-03",
+  "datePublished": "2026-12-07",
+  "dateModified": "2026-12-07",
   "url": "https://baptgb.github.io/mbox-viewer/docs/about/limits.html",
   "mainEntityOfPage": "https://baptgb.github.io/mbox-viewer/docs/about/limits.html",
   "image": "https://baptgb.github.io/mbox-viewer/screenshots/main.png",
@@ -312,6 +312,8 @@
         <li><a href="../../docs/command-line/extract-from-an-archive.html">Extract the messages that match a search</a></li>
         <li><a href="../../docs/command-line/tags-and-folders.html">Tag and file messages from a script</a></li>
         <li><a href="../../docs/command-line/settings-and-ai-model.html">Change settings and the AI model from a terminal</a></li>
+        <li><a href="../../docs/command-line/docker.html">Run Mbox Viewer in Docker</a></li>
+        <li><a href="../../docs/command-line/automation.html">Automate Mbox Viewer with scheduled jobs</a></li>
         <li><a href="../../docs/command-line/reference.html">Command line reference</a></li>
       </ul>
     </div>
@@ -352,7 +354,7 @@
         <ol><li><a href="#what-can-mbox-viewer-do-and-what-is-out-of-scope">What can Mbox Viewer do, and what is out of scope?</a></li><li><a href="#which-limits-apply-to-files-and-messages">Which limits apply to files and messages?</a></li><li><a href="#which-limits-apply-to-search-tags-and-folders">Which limits apply to search, tags and folders?</a></li><li><a href="#which-limits-apply-to-ai-search">Which limits apply to AI search?</a></li><li><a href="#which-limits-apply-to-ai-agents">Which limits apply to AI agents?</a></li><li><a href="#what-are-the-known-issues">What are the known issues?</a></li><li><a href="#where-do-i-follow-changes">Where do I follow changes?</a></li><li><a href="#faq">Frequently asked questions</a></li><li><a href="#related">Related pages</a></li></ol>
       </nav>
       <div class="doc-content">
-<p>Mbox Viewer 0.10.0 opens mbox files of any size, but it bounds single messages, some bulk actions and
+<p>Mbox Viewer 0.11.0 opens mbox files of any size, but it bounds single messages, some bulk actions and
 the answers it gives to AI agents. These bounds keep the app responsive and the memory use low. The
 tables below list each limit with its value from the source code. The last sections list the known
 issues and their workarounds.</p>
@@ -362,7 +364,9 @@ files, <code>.zip</code> archives that hold mbox files, <code>.eml</code> and <c
 folders into an mbox file of its own, as described in
 <a href="../../docs/getting-started/open-your-first-mbox.html">Open your first mbox</a> and
 <a href="../../docs/getting-started/open-eml-files-and-folders.html">Open .eml files, folders and Maildir</a>. It runs on macOS 10.15 Catalina or later,
-on Windows 10 and 11 in their x64 editions and on x86_64 Linux with WebKitGTK 4.1. The interface is available in English and French.</p>
+on Windows 10 and 11 in their x64 editions and on x86_64 Linux with WebKitGTK 4.1. The interface is available in English and French.
+The <a href="../../docs/command-line/docker.html">Docker image</a> has no window, so reading mail in the window needs
+the desktop app.</p>
 <p>Some features are out of scope on purpose. Mbox Viewer does not:</p>
 <ul>
 <li>send, reply to or forward mail;</li>
@@ -795,7 +799,7 @@ limit that blocks your work, describe your case in a discussion.
       </ul>
     </section>
     <footer class="doc-meta">
-      <p>Last updated: <time datetime="2026-12-03">3 December 2026</time></p>
+      <p>Last updated: <time datetime="2026-12-07">7 December 2026</time></p>
       <p><a href="https://github.com/baptgb/mbox-viewer/blob/main/site-src/docs/en/about/limits.md">Edit this page on GitHub</a></p>
     </footer>
     </article>
@@ -811,7 +815,7 @@ limit that blocks your work, describe your case in a discussion.
       <li><a href="https://github.com/baptgb/mbox-viewer/blob/main/LICENSE">MIT license</a></li>
       <li><a href="../../fr/docs/about/limits.html" hreflang="fr" lang="fr">Version française</a></li>
     </ul>
-    <p>Mbox Viewer <span data-version>0.10.0</span> is free and open source.</p>
+    <p>Mbox Viewer <span data-version>0.11.0</span> is free and open source.</p>
   </div>
 </footer>
 <script src="../../docs/docs.js" defer></script>
