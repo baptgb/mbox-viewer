@@ -22,6 +22,7 @@ pub mod mbox;
 pub mod mcp;
 pub mod messages;
 pub mod model;
+mod net;
 pub mod query;
 pub mod settings;
 pub mod state;

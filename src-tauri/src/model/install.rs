@@ -1,10 +1,10 @@
-//! One-time download and installation of the model. **The only network code of the app**: the
-//! HTTP client (`ureq`) is used in this file only, and only through [`install`], which only the
-//! `install_model` / `reinstall_model` commands reach (a test checks that no other module names
-//! `ureq`).
+//! One-time download and installation of the model, through the shared HTTP client of
+//! [`crate::net`], reached only through [`install`], which only the `install_model` /
+//! `reinstall_model` commands and the command line reach.
 //!
-//! - HTTPS only, at most [`MAX_REDIRECTS`] redirects, each to `https://huggingface.co/...` or a
-//!   host ending in `.hf.co`; connect timeout 30 s, 60 s per read; proxy from the standard
+//! - HTTPS only, at most [`MAX_REDIRECTS`](crate::net::MAX_REDIRECTS) redirects, each to an
+//!   allowed host ([`crate::net::allowed_url`]: `https://huggingface.co/...` or a host ending in
+//!   `.hf.co` for the model); connect timeout 30 s, 60 s per read; proxy from the standard
 //!   environment variables; `User-Agent: Mbox-Viewer/<version>`; no cookie, no authentication.
 //! - Each file is streamed to `<name>.part` in `models/.staging/` with a running SHA-256; a byte
 //!   beyond the pinned size aborts at once. A `.part` left by an interrupted install is resumed
@@ -27,164 +27,21 @@ use super::manifest::{
 use super::{MODEL_ID, ModelState};
 use crate::error::{AppError, Result};
 use crate::messages::ErrorCode;
+use crate::net::{FetchError, Fetcher, HttpsFetcher};
 
-/// Most redirects followed for one file.
-pub const MAX_REDIRECTS: usize = 5;
 /// Margin of the free space check (5 percent).
 const DISK_MARGIN_PERCENT: u64 = 5;
 /// Sentence encoded before the install is declared complete.
 const TEST_SENTENCE: &str = "The invoice for March is attached.";
 
-/// Failure of a request.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum FetchError {
-    /// HTTP 404 or 410: the file is gone (the int8 copy may have disappeared).
-    Gone(u16),
-    /// Any other HTTP status outside 2xx.
-    Status(u16),
-    /// Redirect to a place outside the allowlist, or too many redirects.
-    Redirect(String),
-    /// Network, TLS or protocol failure.
-    Network(String),
-}
-
-impl std::fmt::Display for FetchError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            FetchError::Gone(code) | FetchError::Status(code) => write!(f, "HTTP {code}"),
-            FetchError::Redirect(why) => write!(f, "redirect refused: {why}"),
-            FetchError::Network(why) => f.write_str(why),
-        }
-    }
-}
-
-/// Body of a successful request.
-pub struct Fetched {
-    /// `true` for a `206 Partial Content` answer to a range request.
-    pub partial: bool,
-    pub body: Box<dyn Read + Send>,
-}
-
-/// HTTP GET of a pinned URL, from byte `from` (0 = whole file). `cancel` is checked between two
-/// redirects (a cancelled request ends with any error: the caller checks the flag). The real
-/// implementation is [`HttpsFetcher`]; tests use an in-memory one.
-pub trait Fetcher: Send + Sync {
-    fn get(
-        &self,
-        url: &str,
-        from: u64,
-        cancel: &AtomicBool,
-    ) -> std::result::Result<Fetched, FetchError>;
-}
-
-/// `true` for an HTTPS URL on `huggingface.co` or a host ending in `.hf.co`, without user
-/// information or explicit port.
-pub fn allowed_url(url: &str) -> bool {
-    let Some(rest) = url.strip_prefix("https://") else {
-        return false;
-    };
-    let authority = rest.split(['/', '?', '#']).next().unwrap_or("");
-    if authority.is_empty() || authority.contains(['@', ':']) {
-        return false;
-    }
-    let host = authority.to_ascii_lowercase();
-    host == "huggingface.co"
-        || (host.ends_with(".hf.co")
-            && host.len() > ".hf.co".len()
-            && host
-                .bytes()
-                .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'.'))
-}
-
-/// Target of a redirect from `current`: absolute, or a path on the same origin.
-fn redirect_target(current: &str, location: &str) -> Option<String> {
-    if location.starts_with("https://") || location.starts_with("http://") {
-        return Some(location.to_string());
-    }
-    if location.starts_with('/') && !location.starts_with("//") {
-        let rest = current.strip_prefix("https://")?;
-        let host = rest.split(['/', '?', '#']).next()?;
-        return Some(format!("https://{host}{location}"));
-    }
-    None
-}
-
-/// The real client: `ureq` over `rustls` with the Mozilla roots of `webpki-roots`.
-pub struct HttpsFetcher {
-    agent: ureq::Agent,
-}
-
-impl HttpsFetcher {
-    pub fn new() -> Self {
-        let config = ureq::Agent::config_builder()
-            .https_only(true)
-            .max_redirects(0)
-            .http_status_as_error(false)
-            .save_redirect_history(false)
-            .proxy(ureq::Proxy::try_from_env())
-            .timeout_connect(Some(Duration::from_secs(30)))
-            .timeout_recv_response(Some(Duration::from_secs(60)))
-            .timeout_per_read(Some(Duration::from_secs(60)))
-            .user_agent(format!("Mbox-Viewer/{}", crate::state::APP_VERSION))
-            .build();
-        HttpsFetcher {
-            agent: config.into(),
-        }
-    }
-}
-
-impl Default for HttpsFetcher {
-    fn default() -> Self {
-        Self::new()
-    }
-}
-
-impl Fetcher for HttpsFetcher {
-    fn get(
-        &self,
-        url: &str,
-        from: u64,
-        cancel: &AtomicBool,
-    ) -> std::result::Result<Fetched, FetchError> {
-        let mut current = url.to_string();
-        for _ in 0..=MAX_REDIRECTS {
-            if cancel.load(Ordering::SeqCst) {
-                return Err(FetchError::Network("cancelled".into()));
-            }
-            if !allowed_url(&current) {
-                return Err(FetchError::Redirect(current));
-            }
-            let mut request = self.agent.get(&current);
-            if from > 0 {
-                request = request.header("Range", format!("bytes={from}-"));
-            }
-            let response = request
-                .call()
-                .map_err(|e| FetchError::Network(e.to_string()))?;
-            let status = response.status().as_u16();
-            match status {
-                200 | 206 => {
-                    let body = response.into_body().into_with_config().reader();
-                    return Ok(Fetched {
-                        partial: status == 206,
-                        body: Box::new(body),
-                    });
-                }
-                301 | 302 | 303 | 307 | 308 => {
-                    let location = response
-                        .headers()
-                        .get("location")
-                        .and_then(|v| v.to_str().ok())
-                        .ok_or_else(|| FetchError::Redirect("no location".into()))?;
-                    current = redirect_target(&current, location)
-                        .ok_or_else(|| FetchError::Redirect(location.to_string()))?;
-                }
-                404 | 410 => return Err(FetchError::Gone(status)),
-                _ => return Err(FetchError::Status(status)),
-            }
-        }
-        Err(FetchError::Redirect("too many redirects".into()))
-    }
+/// The real client of the model download: `User-Agent: Mbox-Viewer/<version>`, connect timeout
+/// 30 s, 60 s per read.
+pub fn https_fetcher() -> HttpsFetcher {
+    HttpsFetcher::new(
+        &format!("Mbox-Viewer/{}", crate::state::APP_VERSION),
+        Duration::from_secs(30),
+        Duration::from_secs(60),
+    )
 }
 
 /// Progress of an install: phase and bytes downloaded so far.
@@ -606,78 +463,16 @@ fn sweep_removed(data_dir: &Path) {
 
 #[cfg(test)]
 mod tests {
-    use std::collections::HashMap;
-    use std::sync::Mutex;
-
     use super::*;
     use crate::model::test_support::{fake_spec, fixtures};
-
-    /// In-memory server: one body per URL, optional status, range support, and a log of the
-    /// requests.
-    #[derive(Default)]
-    struct MemoryFetcher {
-        files: HashMap<String, Vec<u8>>,
-        statuses: HashMap<String, FetchError>,
-        ignore_range: bool,
-        /// Bytes served before the body breaks (simulated network cut), per URL.
-        cut_after: Mutex<HashMap<String, usize>>,
-        requests: Mutex<Vec<(String, u64)>>,
-    }
-
-    struct Broken {
-        data: std::io::Cursor<Vec<u8>>,
-    }
-
-    impl Read for Broken {
-        fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
-            match self.data.read(buf)? {
-                0 => Err(std::io::Error::other("connection reset")),
-                n => Ok(n),
-            }
-        }
-    }
-
-    impl Fetcher for MemoryFetcher {
-        fn get(
-            &self,
-            url: &str,
-            from: u64,
-            _cancel: &AtomicBool,
-        ) -> std::result::Result<Fetched, FetchError> {
-            self.requests
-                .lock()
-                .expect("lock")
-                .push((url.to_string(), from));
-            if let Some(e) = self.statuses.get(url) {
-                return Err(e.clone());
-            }
-            let data = self.files.get(url).ok_or(FetchError::Status(500))?;
-            let (partial, body) = if from > 0 && !self.ignore_range {
-                (true, data[from as usize..].to_vec())
-            } else {
-                (false, data.clone())
-            };
-            if let Some(cut) = self.cut_after.lock().expect("lock").remove(url) {
-                return Ok(Fetched {
-                    partial,
-                    body: Box::new(Broken {
-                        data: std::io::Cursor::new(body[..cut].to_vec()),
-                    }),
-                });
-            }
-            Ok(Fetched {
-                partial,
-                body: Box::new(std::io::Cursor::new(body)),
-            })
-        }
-    }
+    use crate::net::FakeFetcher;
 
     fn sha(bytes: &[u8]) -> String {
         hex(&Sha256::digest(bytes))
     }
 
-    /// Catalog of the fake model served by a [`MemoryFetcher`].
-    fn setup() -> (Catalog, MemoryFetcher) {
+    /// Catalog of the fake model served by a [`FakeFetcher`].
+    fn setup() -> (Catalog, FakeFetcher) {
         let table = std::fs::read(fixtures().join("fake/model.safetensors")).expect("table");
         let tokenizer = std::fs::read(fixtures().join("fake/tokenizer.json")).expect("tok");
         let spec = fake_spec();
@@ -716,7 +511,7 @@ mod tests {
             ),
             spec,
         };
-        let mut fetcher = MemoryFetcher::default();
+        let mut fetcher = FakeFetcher::default();
         fetcher.files.insert(catalog.table.url.clone(), table);
         fetcher
             .files
@@ -730,7 +525,7 @@ mod tests {
     fn run(
         data_dir: &Path,
         catalog: &Catalog,
-        fetcher: &MemoryFetcher,
+        fetcher: &FakeFetcher,
         fallback: bool,
         free: Option<u64>,
         cancel: &AtomicBool,
@@ -910,7 +705,7 @@ mod tests {
         let dir = tempfile::tempdir().expect("tempdir");
         let (catalog, mut fetcher) = setup();
         fetcher
-            .statuses
+            .errors
             .insert(catalog.table.url.clone(), FetchError::Gone(404));
         let cancel = AtomicBool::new(false);
         let (result, _) = run(dir.path(), &catalog, &fetcher, false, None, &cancel);
@@ -1007,7 +802,7 @@ mod tests {
         let dir = tempfile::tempdir().expect("tempdir");
         let (catalog, mut fetcher) = setup();
         fetcher
-            .statuses
+            .errors
             .insert(catalog.table.url.clone(), FetchError::Status(503));
         let cancel = AtomicBool::new(false);
         let err = run(dir.path(), &catalog, &fetcher, false, None, &cancel)
@@ -1018,87 +813,6 @@ mod tests {
             err.error.to_string(),
             "The download of the AI search model failed: HTTP 503"
         );
-    }
-
-    #[test]
-    fn only_https_hugging_face_hosts_are_allowed() {
-        for ok in [
-            "https://huggingface.co/a/b",
-            "https://us.aws.cdn.hf.co/x?y=1",
-            "https://cas-bridge.xethub.hf.co/x",
-        ] {
-            assert!(allowed_url(ok), "{ok}");
-        }
-        for refused in [
-            "http://huggingface.co/a",
-            "https://huggingface.co.evil.example/a",
-            "https://evil.example/huggingface.co",
-            "https://user@huggingface.co/a",
-            "https://huggingface.co:8443/a",
-            "https://hf.co/a",
-            "https://evil_host.hf.co/a",
-            "ftp://huggingface.co/a",
-            "https:///a",
-        ] {
-            assert!(!allowed_url(refused), "{refused}");
-        }
-        assert_eq!(
-            redirect_target("https://huggingface.co/a/b", "/api/x").as_deref(),
-            Some("https://huggingface.co/api/x")
-        );
-        assert_eq!(
-            redirect_target("https://huggingface.co/a", "https://us.aws.cdn.hf.co/f").as_deref(),
-            Some("https://us.aws.cdn.hf.co/f")
-        );
-        assert_eq!(
-            redirect_target("https://huggingface.co/a", "//evil/x"),
-            None
-        );
-        assert_eq!(
-            redirect_target("https://huggingface.co/a", "relative"),
-            None
-        );
-    }
-
-    #[test]
-    fn the_real_client_refuses_plain_http_without_any_connection() {
-        let fetcher = HttpsFetcher::new();
-        let cancel = AtomicBool::new(false);
-        assert!(matches!(
-            fetcher.get("http://huggingface.co/x", 0, &cancel),
-            Err(FetchError::Redirect(_))
-        ));
-        assert!(matches!(
-            fetcher.get("https://example.com/x", 0, &cancel),
-            Err(FetchError::Redirect(_))
-        ));
-        // A cancelled request stops before any connection.
-        cancel.store(true, Ordering::SeqCst);
-        assert!(fetcher.get("https://huggingface.co/x", 0, &cancel).is_err());
-    }
-
-    /// The only network path: no module but this one names the HTTP client.
-    #[test]
-    fn no_other_module_uses_the_http_client() {
-        let src = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("src");
-        let mut stack = vec![src.clone()];
-        let mut offenders = Vec::new();
-        while let Some(dir) = stack.pop() {
-            for entry in std::fs::read_dir(&dir).expect("read_dir").flatten() {
-                let path = entry.path();
-                if path.is_dir() {
-                    stack.push(path);
-                } else if path.extension().is_some_and(|e| e == "rs")
-                    && path != src.join("model/install.rs")
-                    && std::fs::read_to_string(&path)
-                        .expect("read")
-                        .contains(concat!("ure", "q::"))
-                {
-                    offenders.push(path);
-                }
-            }
-        }
-        assert!(offenders.is_empty(), "{offenders:?}");
     }
 
     /// Fake model files: an installed model folder and a download in progress.
@@ -1191,7 +905,7 @@ mod tests {
     fn real_model_download() {
         let dir = tempfile::tempdir().expect("tempdir");
         let catalog = Catalog::potion();
-        let fetcher = HttpsFetcher::new();
+        let fetcher = https_fetcher();
         let cancel = AtomicBool::new(false);
         let free = |_: &Path| None;
         let req = InstallRequest {

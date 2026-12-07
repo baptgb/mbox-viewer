@@ -624,9 +624,9 @@ mod tests {
     use crate::cli::{EXIT_JOB_FAILED, Progress, Signal};
     use crate::model::ModelHost;
     use crate::model::SemanticState;
-    use crate::model::install::{FetchError, Fetched, Fetcher};
     use crate::model::manifest::{Catalog, PinnedFile, TABLE_FILE, TOKENIZER_FILE, hex};
     use crate::model::test_support::{fake_spec, fixtures};
+    use crate::net::{FetchError, Fetched, Fetcher};
     use crate::settings::{Language, ModelPrompt, Settings};
     use crate::state::{AppState, MailboxStatus};
 

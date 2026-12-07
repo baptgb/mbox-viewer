@@ -19,13 +19,14 @@ use super::{ActivityGuard, AppState, MailboxInfo, MailboxStatus, StatusReason, i
 use crate::error::{AppError, Result};
 use crate::index::{SearchMode, SearchOptions, SearchResponse, SemanticQuery, SortOrder};
 use crate::messages::ErrorCode;
-use crate::model::install::{Fetcher, HttpsFetcher, InstallRequest};
+use crate::model::install::{InstallRequest, https_fetcher};
 use crate::model::manifest::{Catalog, model_dir, read_installed};
 use crate::model::store::store_path;
 use crate::model::{
     EmbeddingPhase, EmbeddingProgress, ErrorInfo, ModelHost, ModelState, ModelStatus, SemanticInfo,
     SemanticState,
 };
+use crate::net::Fetcher;
 use crate::settings::{ModelInstallStatus, ModelPrompt, ModelSettings};
 
 /// Least time between two `model-status` events during a download.
@@ -326,7 +327,7 @@ impl AppState {
                 .fetcher
                 .lock()
                 .unwrap_or_else(PoisonError::into_inner)
-                .get_or_insert_with(|| Arc::new(HttpsFetcher::new())),
+                .get_or_insert_with(|| Arc::new(https_fetcher())),
         );
         let probe = self.free_space_probe();
         let reserved = self.disk_reservations.total();
@@ -1162,9 +1163,9 @@ pub(crate) mod tests {
     use std::path::PathBuf;
 
     use super::*;
-    use crate::model::install::{FetchError, Fetched};
     use crate::model::manifest::{PinnedFile, TABLE_FILE, TOKENIZER_FILE, hex};
     use crate::model::test_support::{fake_spec, fixtures};
+    use crate::net::{FetchError, Fetched};
     use crate::state::{Emitter, IndexingProgress};
 
     /// In-memory server of the fake model files.
