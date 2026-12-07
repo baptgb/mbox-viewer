@@ -150,7 +150,7 @@ docker run --rm -v mbox-viewer-state:/state -v "$HOME/Mail:/data:ro" \
 
 Every persistent file (mailbox list, indexes, settings, MCP token, logs, AI search model) lives in
 the `/state` volume; mail is mounted read-only under `/data`, always at the same path. The image
-runs as uid 1000, and the tags `0.11`, the minor version, and `latest` follow new releases.
+runs as uid 1000, and the tags `X.Y` (the minor version) and `latest` follow new releases.
 [Run Mbox Viewer in Docker](https://baptgb.github.io/mbox-viewer/docs/command-line/docker.html)
 covers search, extraction, the MCP configuration for `docker run -i`, the AI model and backups, and
 [Automate Mbox Viewer with scheduled jobs](https://baptgb.github.io/mbox-viewer/docs/command-line/automation.html)

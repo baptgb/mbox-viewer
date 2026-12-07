@@ -1,6 +1,6 @@
 ---
 title: Utiliser Mbox Viewer dans Docker
-description: Lancez la ligne de commande et le serveur MCP de Mbox Viewer dans Docker. Cette page traite des tags, du volume /state, de l'indexation et des sauvegardes.
+description: Mbox Viewer dans Docker : ligne de commande et serveur MCP. La page couvre tags, volume /state, indexation, recherche, modèle IA et sauvegardes.
 section: command-line
 order: 6.5
 updated: 2026-12-07
