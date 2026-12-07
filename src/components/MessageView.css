@@ -232,7 +232,6 @@
 }
 .thread-item.is-current {
   background: var(--selected);
-  box-shadow: inset 3px 0 0 var(--accent);
 }
 .thread-from {
   overflow: hidden;

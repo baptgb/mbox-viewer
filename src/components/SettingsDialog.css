@@ -51,9 +51,8 @@
 }
 .settings-tab[aria-selected="true"] {
   background: var(--selected);
-  box-shadow: inset 3px 0 0 var(--accent);
   font-weight: 600;
-  color: var(--text);
+  color: var(--accent);
 }
 .settings-tab:focus-visible {
   outline: 2px solid var(--accent);
@@ -91,9 +90,6 @@
   }
   .settings-tab {
     white-space: nowrap;
-  }
-  .settings-tab[aria-selected="true"] {
-    box-shadow: inset 0 -3px 0 var(--accent);
   }
 }
 .settings-group {

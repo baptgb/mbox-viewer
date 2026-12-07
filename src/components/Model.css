@@ -145,7 +145,6 @@
 .model-example-subject {
   padding: 1px 6px;
   border: 1px solid var(--border);
-  border-left: 2px solid var(--accent);
   border-radius: var(--radius-s);
   background: var(--surface);
   font-size: var(--fs-s);

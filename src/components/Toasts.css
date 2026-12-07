@@ -77,10 +77,6 @@
     animation: none;
   }
 }
-.toast-success {
-  box-shadow: inset 3px 0 0 #7fd3a0, var(--shadow-pop);
-}
-
 @media (prefers-color-scheme: dark) {
   .toast {
     background: #e6e8eb;
@@ -103,9 +99,6 @@
   .toast .toast-action:hover {
     background: rgba(0, 0, 0, 0.08);
     color: #10213f;
-  }
-  .toast-success {
-    box-shadow: inset 3px 0 0 #1d7a46, var(--shadow-pop);
   }
 }
 
