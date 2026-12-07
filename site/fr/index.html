@@ -10,8 +10,8 @@
 <link rel="alternate" hreflang="fr" href="https://baptgb.github.io/mbox-viewer/fr/">
 <link rel="alternate" hreflang="x-default" href="https://baptgb.github.io/mbox-viewer/">
 <meta name="google-site-verification" content="JOxIbISDjxdixZPZrXQukR2rGmHa24a05wQW4xYJvEo" />
-<meta name="theme-color" content="#f4f7fb" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#0c1322" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#efebec" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1d1520" media="(prefers-color-scheme: dark)">
 <link rel="icon" type="image/png" href="../favicon.png">
 <link rel="apple-touch-icon" href="../apple-touch-icon.png">
 <meta property="og:type" content="website">
@@ -31,16 +31,8 @@
 <meta name="twitter:image" content="https://baptgb.github.io/mbox-viewer/screenshots/main.png">
 <meta name="twitter:image:alt" content="Mbox Viewer affichant une boîte de réception avec un message ouvert">
 <link rel="stylesheet" href="../style.css">
-<style>
-/* Keeps the Docs link visible on phones, as on the docs pages (same rules as .docs in style.css). */
-.site-header .brand span { white-space: nowrap; }
-.site-nav a { white-space: nowrap; }
-@media (max-width: 859px) { .site-nav { gap: 14px; } }
-@media (max-width: 419px) { .site-header .wrap { gap: 12px; } .site-header .brand span { display: none; } }
-/* Three install cards (macOS, Windows, Linux) side by side on wide screens. */
-@media (min-width: 1100px) { .install { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-.install pre { white-space: pre-wrap; overflow-wrap: anywhere; }
-</style>
+<link rel="preload" href="../fonts/alegreya-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="../fonts/nunito-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
 <script type="application/ld+json" id="ld-app">
 {
   "@context": "https://schema.org",
@@ -100,8 +92,9 @@
     <nav class="site-nav" aria-label="Navigation principale">
       <a class="hide-sm" href="#features">Fonctions</a>
       <a class="hide-sm" href="#agent">Agents IA</a>
-      <a class="hide-sm" href="#install">Installation</a>
-      <a class="hide-sm" href="#faq">FAQ</a>
+      <a class="hide-sm hide-md-fr" href="#cli">Ligne de commande</a>
+      <a class="hide-sm hide-md" href="#install">Installation</a>
+      <a class="hide-sm hide-md" href="#faq">FAQ</a>
       <a href="docs/">Documentation</a>
       <a href="../" hreflang="en" lang="en">English</a>
       <a href="https://github.com/baptgb/mbox-viewer">GitHub</a>
@@ -112,23 +105,80 @@
 <main id="main">
   <section class="hero" aria-labelledby="title">
     <div class="wrap">
-      <h1 id="title">Ouvrez, cherchez et triez vos fichiers mbox.</h1>
-      <p class="lede">Mbox Viewer est une application de bureau gratuite, open source et compatible IA pour macOS, Windows et Linux. Elle ouvre, fouille et trie les fichiers mbox exportés de Google Takeout, de Thunderbird ou d'Apple Mail. Elle indexe chaque fichier une seule fois, ne demande aucun compte et garde votre courrier sur votre ordinateur. Votre agent IA peut aussi y chercher, sur votre propre machine.</p>
-      <div class="downloads">
-        <a class="btn btn-primary" id="dl-mac" href="https://github.com/baptgb/mbox-viewer/releases/latest">
-          Télécharger pour macOS
-          <small>.dmg, macOS 10.15+, Intel et Apple Silicon</small>
-        </a>
-        <a class="btn btn-secondary" id="dl-win" href="https://github.com/baptgb/mbox-viewer/releases/latest">
-          Télécharger pour Windows
-          <small>.exe, Windows 10 et 11 (x64)</small>
-        </a>
-        <a class="btn btn-secondary" id="dl-linux" href="https://github.com/baptgb/mbox-viewer/releases/latest">
-          Télécharger pour Linux
-          <small>.AppImage, Linux x86_64</small>
-        </a>
+      <div class="hero-text">
+        <h1 id="title">Ouvrez, cherchez et triez vos fichiers mbox.</h1>
+        <p class="lede">Mbox Viewer est une application de bureau gratuite, open source et compatible IA pour macOS, Windows et Linux. Elle ouvre, fouille et trie les fichiers mbox exportés de Google Takeout, de Thunderbird ou d'Apple Mail. Elle indexe chaque fichier une seule fois, ne demande aucun compte et garde votre courrier sur votre ordinateur. Votre agent IA peut aussi y chercher, sur votre propre machine.</p>
+        <div class="downloads">
+          <a class="btn btn-primary" id="dl-mac" href="https://github.com/baptgb/mbox-viewer/releases/latest">
+            Télécharger pour macOS
+            <small>.dmg, macOS 10.15+, Intel et Apple Silicon</small>
+          </a>
+          <a class="btn btn-secondary" id="dl-win" href="https://github.com/baptgb/mbox-viewer/releases/latest">
+            Télécharger pour Windows
+            <small>.exe, Windows 10 et 11 (x64)</small>
+          </a>
+          <a class="btn btn-secondary" id="dl-linux" href="https://github.com/baptgb/mbox-viewer/releases/latest">
+            Télécharger pour Linux
+            <small>.AppImage, Linux x86_64</small>
+          </a>
+        </div>
+        <p class="release-note">La version <span id="version" data-version>0.11.0</span> est distribuée sous licence MIT. Sous Debian ou Ubuntu, vous pouvez installer le <a id="dl-deb" href="https://github.com/baptgb/mbox-viewer/releases/latest">paquet .deb</a> à la place. <a href="https://github.com/baptgb/mbox-viewer/releases">Toutes les versions et sommes de contrôle</a></p>
       </div>
-      <p class="release-note">La version <span id="version" data-version>0.11.0</span> est distribuée sous licence MIT. Sous Debian ou Ubuntu, vous pouvez installer le <a id="dl-deb" href="https://github.com/baptgb/mbox-viewer/releases/latest">paquet .deb</a> à la place. <a href="https://github.com/baptgb/mbox-viewer/releases">Toutes les versions et sommes de contrôle</a></p>
+      <div class="hero-art" aria-hidden="true">
+        <svg viewBox="72 30 466 520" focusable="false" font-family="Nunito, ui-rounded, 'Segoe UI', system-ui, sans-serif">
+          <defs>
+            <clipPath id="letter-clip"><rect x="90" y="0" width="380" height="420"/></clipPath>
+            <path id="postmark-arc" d="M321 356 A31 31 0 0 1 383 356" fill="none"/>
+          </defs>
+          <circle class="sun" cx="300" cy="250" r="214"/>
+          <g transform="translate(0 120) rotate(-0.9 110 410)"><rect class="env env-4" x="90" y="200" width="380" height="220" rx="18"/><text class="year" x="114" y="412" font-size="15" font-weight="800">2006</text></g>
+          <g transform="translate(0 90) rotate(1.1 110 410)"><rect class="env env-3" x="90" y="200" width="380" height="220" rx="18"/><text class="year" x="114" y="412" font-size="15" font-weight="800">2011</text></g>
+          <g transform="translate(0 60) rotate(-0.7 110 410)"><rect class="env env-2" x="90" y="200" width="380" height="220" rx="18"/><text class="year" x="114" y="412" font-size="15" font-weight="800">2016</text></g>
+          <g transform="translate(0 30) rotate(0.6 110 410)"><rect class="env env-1" x="90" y="200" width="380" height="220" rx="18"/><text class="year" x="114" y="412" font-size="15" font-weight="800">2021</text></g>
+          <rect class="env env-back" x="90" y="200" width="380" height="220" rx="18"/>
+          <path class="env flap" d="M96 204 L280 92 L464 204 Z" stroke-linejoin="round"/>
+          <g clip-path="url(#letter-clip)">
+            <g class="letter">
+              <rect class="paper" x="128" y="64" width="304" height="262" rx="14" stroke-width="1.5"/>
+              <rect class="pill" x="148" y="86" width="264" height="38" rx="19" stroke-width="1.5"/>
+              <circle class="l-accent" cx="170" cy="104" r="6.5" fill="none" stroke-width="2.2"/>
+              <path class="l-accent" d="M175 109 L180.5 114.5" stroke-width="2.2" stroke-linecap="round"/>
+              <text class="l-ink" x="189" y="110" font-size="15" font-weight="600" textLength="78" lengthAdjust="spacingAndGlyphs">from:olivia</text>
+              <rect class="hl hl-1" x="273" y="93" width="70" height="23" rx="6"/>
+              <text class="l-ink" x="277" y="110" font-size="15" font-weight="600" textLength="62" lengthAdjust="spacingAndGlyphs">mockups</text>
+              <g class="l-ink" font-family="Alegreya, 'Iowan Old Style', Palatino, Georgia, serif" font-size="23" font-weight="800">
+                <text x="150" y="163" textLength="58" lengthAdjust="spacingAndGlyphs">Atlas:</text>
+                <rect class="hl hl-2" x="214" y="144" width="90" height="27" rx="6"/>
+                <text x="219" y="163" textLength="80" lengthAdjust="spacingAndGlyphs">mockups</text>
+                <text x="311" y="163" textLength="22" lengthAdjust="spacingAndGlyphs">v2</text>
+              </g>
+              <text class="l-muted" x="150" y="189" font-size="13" font-weight="700" textLength="92" lengthAdjust="spacingAndGlyphs">Olivia Bennett</text>
+              <rect class="l-line" x="150" y="204" width="248" height="9" rx="4.5"/>
+              <rect class="l-line" x="150" y="222" width="120" height="9" rx="4.5"/>
+              <rect class="hl hl-3" x="276" y="219" width="58" height="15" rx="4"/>
+              <rect class="l-line" x="340" y="222" width="58" height="9" rx="4.5"/>
+              <rect class="l-line" x="150" y="240" width="212" height="9" rx="4.5"/>
+            </g>
+          </g>
+          <path class="env pocket" d="M90 248 L280 346 L470 248 V402 Q470 420 452 420 H108 Q90 420 90 402 Z" stroke-linejoin="round"/>
+          <path class="fold" d="M94 416 L236 352 M466 416 L324 352" stroke-width="1.5" fill="none" stroke-linecap="round"/>
+          <g transform="translate(398 290)">
+            <rect class="stamp" x="0" y="0" width="52" height="62" rx="3"/>
+            <rect class="perf" x="0" y="0" width="52" height="62" rx="3" fill="none" stroke-width="5" stroke-dasharray="3 4"/>
+            <rect class="stamp-ink" x="13" y="21" width="26" height="19" rx="3" fill="none" stroke-width="2"/>
+            <path class="stamp-ink" d="M14 23 L26 32 L38 23" fill="none" stroke-width="2" stroke-linejoin="round"/>
+          </g>
+          <g class="cancel" fill="none" stroke-linecap="round" stroke-linejoin="round" opacity="0.9">
+            <path d="M196 352 q9 -6 18 0 t18 0 t18 0 t18 0 t18 0 t18 0" stroke-width="1.8"/>
+            <path d="M196 364 q9 -6 18 0 t18 0 t18 0 t18 0 t18 0 t18 0" stroke-width="1.8"/>
+            <path d="M196 376 q9 -6 18 0 t18 0 t18 0 t18 0 t18 0 t18 0" stroke-width="1.8"/>
+            <circle cx="352" cy="356" r="42" stroke-width="2"/>
+            <circle cx="352" cy="356" r="24" stroke-width="1.2"/>
+            <path d="M342 364 V355 L352 346.5 L362 355 V364 Z M349 364 V358 H355 V364" stroke-width="2"/>
+          </g>
+          <text class="postmark-text" font-size="10.5" font-weight="800"><textPath href="#postmark-arc" startOffset="21" textLength="56" lengthAdjust="spacingAndGlyphs">chez vous</textPath></text>
+        </svg>
+      </div>
     </div>
   </section>
 
@@ -395,6 +445,50 @@
     </div>
   </section>
 
+  <section class="block" id="cli" aria-labelledby="cli-title">
+    <div class="wrap">
+      <p class="eyebrow">Ligne de commande et automatisation</p>
+      <h2 id="cli-title">Fonctionne en ligne de commande</h2>
+      <p class="section-intro">L'exécutable de l'application est aussi une ligne de commande. Sans ouvrir de fenêtre, il indexe des boîtes mail, cherche et lit des messages, leur ajoute des tags et les range dans des dossiers, les exporte et les extrait d'une archive. Chaque commande écrit un texte lisible, ou un seul document JSON avec <code>--json</code>, et renvoie un code de sortie qu'un script peut tester. Les commandes qui modifient la liste des boîtes mail ou les index s'exécutent quand l'application est fermée, et <code>--wait 6h</code> les fait démarrer dès que vous la quittez.</p>
+
+      <div class="cli">
+        <figure class="cli-term">
+          <pre class="term" tabindex="0" role="region" aria-label="Une session de terminal dans laquelle mbox-viewer indexe une archive, y lance une recherche et affiche un décompte en JSON"><code><span class="blk"><span class="ln cmd rv" style="--d:150ms"><span class="ps">$</span> mbox-viewer <span class="fl">--index</span> ~/Mail/Archive.mbox</span><span class="rv" style="--d:750ms"><span class="ln out tbl hd">ACTION   NAME     STATUS  MESSAGES  ERRORS  PATH</span><span class="ln out tbl">indexed  Archive  ready     12,384       0  /Users/alex/Mail/Archive.mbox</span><span class="ln out say">Indexed 1 mailbox (12,384 messages).</span></span></span><span class="blk"><span class="ln cmd rv" style="--d:1450ms"><span class="ps">$</span> mbox-viewer <span class="fl">--search</span> Archive <span class="q">'from:olivia mockups'</span> <span class="fl">--limit</span> 3</span><span class="rv" style="--d:2000ms"><span class="ln out tbl hd">   ID  DATE              FROM                                 SUBJECT</span><span class="ln out tbl">12378  2026-11-27 17:05  Olivia Bennett &lt;olivia@example.com&gt;  Atlas: final <mark class="hit" style="--d:2250ms">mockups</mark></span><span class="ln out tbl">12376  2026-11-18 10:12  Olivia Bennett &lt;olivia@example.com&gt;  Atlas: <mark class="hit" style="--d:2400ms">mockups</mark> v2</span><span class="ln out tbl">12379  2026-10-02 16:30  Olivia Bennett &lt;olivia@example.com&gt;  Atlas: first <mark class="hit" style="--d:2550ms">mockups</mark></span><span class="ln out say">Messages 1 to 3 of 4. Use --offset 3 for the next page.</span></span></span><span class="blk"><span class="ln cmd rv" style="--d:3150ms"><span class="ps">$</span> mbox-viewer <span class="fl">--count</span> Archive <span class="q">'from:olivia has:attachment'</span> <span class="fl">--json</span></span><span class="rv" style="--d:3700ms"><span class="ln out">{</span><span class="ln out">  "total": 3</span><span class="ln out">}</span></span></span><span class="blk"><span class="ln cmd rv" style="--d:4200ms"><span class="ps">$</span> <span class="caret"></span></span></span></code></pre>
+          <figcaption>Mbox Viewer indexe une archive de 12&nbsp;384 messages, y lance une recherche, puis affiche un décompte en JSON. Le programme affiche ses résultats en anglais. <a href="docs/command-line/overview.html">Utiliser Mbox Viewer depuis un terminal</a></figcaption>
+        </figure>
+
+        <ul class="cli-uses">
+          <li>
+            <h3>Tâches planifiées</h3>
+            <p>Une tâche cron, un timer systemd ou launchd peut mettre la bibliothèque à jour chaque nuit, <a href="docs/command-line/extract-from-an-archive.html">extraire le courrier d'une personne</a> d'une sauvegarde pour une demande RGPD, ou compter les messages qui dépassent votre durée de conservation. Une tâche passe <code>--json --progress none</code>, garde le résultat dans un fichier et lit le code de sortie.</p>
+            <pre class="cli-oneline"><code>0 2 * * * <span class="nw">/usr/bin/mbox-viewer</span> <span class="nw">--update</span> <span class="nw">--wait 6h</span> <span class="nw">--json</span> <span class="nw">--progress none</span> &gt; <span class="nw">"$HOME/mbox-update.json"</span></code></pre>
+            <p class="cli-link"><a href="docs/command-line/automation.html">Automatiser Mbox Viewer avec des tâches planifiées</a></p>
+          </li>
+          <li>
+            <h3>Intégration continue</h3>
+            <p>Un workflow GitHub Actions peut indexer une archive exportée avec l'image Docker et échouer quand le fichier est abîmé ou incomplet. <code>jq</code> vérifie le résultat JSON et le nombre de messages, et le code de sortie dit à la tâche ce qui s'est passé.</p>
+            <dl class="cli-codes">
+              <div><dt>0</dt><dd>La commande a réussi.</dd></div>
+              <div><dt>5</dt><dd>L'application ou une autre commande occupait le dossier de données, et rien n'a changé.</dd></div>
+              <div><dt>6</dt><dd>Une tâche a tourné et a échoué pour au moins une boîte mail. Le résultat JSON est quand même écrit.</dd></div>
+            </dl>
+            <p class="cli-link"><a href="docs/command-line/automation.html#comment-verifier-une-archive-exportee-dans-github-actions">Vérifier une archive exportée dans GitHub Actions</a></p>
+          </li>
+          <li>
+            <h3>Serveurs et conteneurs</h3>
+            <p>Une version sans fenêtre garde toutes les commandes et le serveur MCP, et n'a besoin d'aucune bibliothèque graphique. L'image Docker officielle <code>ghcr.io/baptgb/mbox-viewer</code> la fournit pour <code>linux/amd64</code> et <code>linux/arm64</code>. La bibliothèque vit dans un volume <code>/state</code>, et votre courrier est monté en lecture seule.</p>
+            <pre class="cli-lines" tabindex="0" role="region" aria-label="Indexer une archive Takeout avec l'image Docker"><code>docker run <span class="nw">--rm</span> \
+  -v <span class="nw">mbox-viewer-state:/state</span> \
+  -v <span class="nw">"$HOME/Mail:/data:ro"</span> \
+  <span class="nw">ghcr.io/baptgb/mbox-viewer:<span data-version>0.11.0</span></span> \
+  <span class="nw">--index</span> <span class="nw">/data/Takeout/takeout-001.zip</span></code></pre>
+            <p class="cli-link"><a href="docs/command-line/docker.html">Utiliser Mbox Viewer dans Docker</a></p>
+          </li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
   <section class="band" id="privacy" aria-labelledby="privacy-title">
     <div class="wrap">
       <p class="eyebrow">Confidentialité</p>
@@ -453,9 +547,9 @@
           <p class="install-meta"><code>.AppImage</code> ou paquet <code>.deb</code>, x86_64</p>
           <ol>
             <li>Sur Debian, Ubuntu 22.04 ou plus récent et leurs dérivées, installez le paquet. apt ajoute WebKitGTK 4.1 s'il manque&nbsp;:
-              <pre><code>sudo apt install "./Mbox Viewer_&lt;version&gt;_amd64.deb"</code></pre></li>
+              <pre><code>sudo apt install "./Mbox Viewer_&lt;version&gt;_<wbr>amd64.deb"</code></pre></li>
             <li>Sur toute autre distribution, rendez l'AppImage exécutable, puis ouvrez-la&nbsp;:
-              <pre><code>chmod +x "Mbox Viewer_&lt;version&gt;_amd64.AppImage"</code></pre>
+              <pre><code>chmod +x "Mbox Viewer_&lt;version&gt;_<wbr>amd64.AppImage"</code></pre>
               Si elle réclame <code>libfuse.so.2</code>, installez le paquet FUSE 2 (<code>libfuse2</code>, ou <code>libfuse2t64</code> sur Ubuntu 24.04). La page <a href="docs/getting-started/install-linux.html">Installer sur Linux</a> donne les détails.</li>
           </ol>
         </article>

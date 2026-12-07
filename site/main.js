@@ -37,3 +37,40 @@
     })
     .catch(function () { /* the buttons keep pointing to the releases page */ });
 })();
+
+// Plays the terminal of the command line section once, when it scrolls into view. Without
+// JavaScript, without IntersectionObserver or with reduced motion, the lines show at once.
+(function () {
+  var term = document.querySelector(".term");
+  if (!term || !("IntersectionObserver" in window)) return;
+  if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  term.classList.add("is-armed");
+  var io = new IntersectionObserver(function (entries) {
+    for (var i = 0; i < entries.length; i++) {
+      if (!entries[i].isIntersecting) continue;
+      term.classList.add("is-playing");
+      io.disconnect();
+      return;
+    }
+  }, { rootMargin: "0px 0px -20% 0px" });
+  io.observe(term);
+})();
+
+// Printing: open every closed <details> (the FAQ answers) so the printed page is complete, and
+// close them again afterwards.
+(function () {
+  window.addEventListener("beforeprint", function () {
+    var all = document.querySelectorAll("details:not([open])");
+    for (var i = 0; i < all.length; i++) {
+      all[i].setAttribute("open", "");
+      all[i].setAttribute("data-print-opened", "");
+    }
+  });
+  window.addEventListener("afterprint", function () {
+    var all = document.querySelectorAll("details[data-print-opened]");
+    for (var i = 0; i < all.length; i++) {
+      all[i].removeAttribute("open");
+      all[i].removeAttribute("data-print-opened");
+    }
+  });
+})();

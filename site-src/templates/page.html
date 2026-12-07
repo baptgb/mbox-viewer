@@ -6,10 +6,12 @@
 <title>{{titleTag}}</title>
 <meta name="description" content="{{description}}">
 {{head}}
-<meta name="theme-color" content="#f4f7fb" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#0c1322" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#efebec" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1d1520" media="(prefers-color-scheme: dark)">
 <link rel="icon" type="image/png" href="{{root}}favicon.png">
 <link rel="apple-touch-icon" href="{{root}}apple-touch-icon.png">
+<link rel="preload" href="{{root}}fonts/alegreya-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="{{root}}fonts/nunito-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="{{root}}style.css">
 <script>document.documentElement.className = "js";</script>
 {{jsonld}}
@@ -27,8 +29,9 @@
     <nav class="site-nav" aria-label="{{s.navLabel}}">
       <a class="hide-sm" href="{{home}}#features">{{s.navFeatures}}</a>
       <a class="hide-sm" href="{{home}}#agent">{{s.navAgents}}</a>
-      <a class="hide-sm" href="{{home}}#install">{{s.navInstall}}</a>
-      <a class="hide-sm" href="{{home}}#faq">{{s.navFaq}}</a>
+      <a class="hide-sm hide-md-fr" href="{{home}}#cli">{{s.navCli}}</a>
+      <a class="hide-sm hide-md" href="{{home}}#install">{{s.navInstall}}</a>
+      <a class="hide-sm hide-md" href="{{home}}#faq">{{s.navFaq}}</a>
       <a class="is-current" href="{{hub}}"{{hubCurrent}}>{{s.navDocs}}</a>
       <a href="{{otherLangHref}}" hreflang="{{otherLang}}" lang="{{otherLang}}">{{s.otherLangName}}</a>
       <a href="{{repo}}">GitHub</a>
