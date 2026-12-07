@@ -44,8 +44,107 @@ describe("Settings panel", () => {
     const radios = within(group).getAllByRole("radio");
     expect(radios.map((r) => r.closest("label")?.textContent)).toEqual(["System default (English)", "English", "Français"]);
     expect(within(group).getByRole("radio", { name: "System default (English)" })).toBeChecked();
-    // the selected option takes the focus
-    expect(within(group).getByRole("radio", { name: "System default (English)" })).toHaveFocus();
+    // the selected tab takes the focus
+    expect(within(dialog).getByRole("tab", { name: "General" })).toHaveFocus();
+  });
+
+  it("opens on the General tab with four tabs, and keeps the fieldsets", async () => {
+    await renderApp();
+    const dialog = openPanel();
+    const list = within(dialog).getByRole("tablist", { name: "Settings" });
+    const tabs = within(list).getAllByRole("tab");
+    expect(tabs.map((tab) => tab.textContent)).toEqual(["General", "AI search", "MCP server", "Updates"]);
+    expect(tabs.map((tab) => tab.getAttribute("aria-selected"))).toEqual(["true", "false", "false", "false"]);
+    expect(tabs.map((tab) => tab.tabIndex)).toEqual([0, -1, -1, -1]);
+    const panel = within(dialog).getByTestId("settings-panel");
+    expect(panel).toHaveAttribute("role", "tabpanel");
+    expect(panel).toHaveAttribute("id", "settings-panel-general");
+    expect(panel).toHaveAccessibleName("General");
+    expect(tabs[0]).toHaveAttribute("aria-controls", "settings-panel-general");
+    expect(within(panel).getByText("Language")).toHaveAttribute("id", "settings-language");
+    expect(within(panel).getByText("Reading")).toBeInTheDocument();
+    expect(within(dialog).queryByTestId("model-section")).toBeNull();
+    expect(within(dialog).queryByTestId("mcp-section")).toBeNull();
+
+    const mcpTab = within(list).getByRole("tab", { name: "MCP server" });
+    fireEvent.click(mcpTab);
+    expect(mcpTab).toHaveAttribute("aria-selected", "true");
+    expect(within(dialog).getByTestId("settings-panel")).toHaveAttribute("id", "settings-panel-mcp");
+    expect(within(dialog).getByTestId("mcp-section")).toBeInTheDocument();
+    expect(within(dialog).queryByRole("radiogroup", { name: "Language" })).toBeNull();
+  });
+
+  it("the arrow keys move between tabs and the panel follows", async () => {
+    await renderApp();
+    const dialog = openPanel();
+    const tab = (name: string) => within(dialog).getByRole("tab", { name });
+    fireEvent.keyDown(tab("General"), { key: "ArrowDown" });
+    expect(tab("AI search")).toHaveAttribute("aria-selected", "true");
+    expect(tab("AI search")).toHaveFocus();
+    expect(tab("AI search").tabIndex).toBe(0);
+    expect(tab("General").tabIndex).toBe(-1);
+    expect(within(dialog).getByTestId("settings-panel")).toHaveAccessibleName("AI search");
+    expect(within(dialog).getByTestId("model-section")).toBeInTheDocument();
+    fireEvent.keyDown(tab("AI search"), { key: "ArrowRight" });
+    expect(tab("MCP server")).toHaveFocus();
+    expect(within(dialog).getByTestId("mcp-section")).toBeInTheDocument();
+    fireEvent.keyDown(tab("MCP server"), { key: "ArrowUp" });
+    expect(tab("AI search")).toHaveFocus();
+    fireEvent.keyDown(tab("AI search"), { key: "ArrowLeft" });
+    expect(tab("General")).toHaveFocus();
+    // wrapping at both ends
+    fireEvent.keyDown(tab("General"), { key: "ArrowUp" });
+    expect(tab("Updates")).toHaveFocus();
+    expect(tab("Updates")).toHaveAttribute("aria-selected", "true");
+    fireEvent.keyDown(tab("Updates"), { key: "ArrowDown" });
+    expect(tab("General")).toHaveFocus();
+    fireEvent.keyDown(tab("General"), { key: "End" });
+    expect(tab("Updates")).toHaveFocus();
+    expect(within(dialog).getByTestId("settings-panel")).toHaveAttribute("id", "settings-panel-updates");
+    fireEvent.keyDown(tab("Updates"), { key: "Home" });
+    expect(tab("General")).toHaveFocus();
+    expect(within(dialog).getByRole("radiogroup", { name: "Language" })).toBeInTheDocument();
+  });
+
+  it('setSettingsOpen(true, "mcp") opens the MCP tab with the Enable checkbox focused', async () => {
+    await renderApp();
+    act(() => useStore.getState().setSettingsOpen(true, "mcp"));
+    const dialog = screen.getByTestId("settings-dialog");
+    expect(within(dialog).getByRole("tab", { name: "MCP server" })).toHaveAttribute("aria-selected", "true");
+    const enable = within(within(dialog).getByTestId("mcp-enable")).getByRole("checkbox");
+    await waitFor(() => expect(enable).toHaveFocus());
+  });
+
+  it('setSettingsOpen(true, "general") focuses the selected language', async () => {
+    await renderApp();
+    act(() => useStore.getState().setSettingsOpen(true, "general"));
+    const dialog = screen.getByTestId("settings-dialog");
+    expect(within(dialog).getByRole("tab", { name: "General" })).toHaveAttribute("aria-selected", "true");
+    expect(within(dialog).getByRole("radio", { name: "System default (English)" })).toHaveFocus();
+  });
+
+  it("the last tab is remembered for the session", async () => {
+    await renderApp();
+    let dialog = openPanel();
+    fireEvent.click(within(dialog).getByRole("tab", { name: "Updates" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Close" }));
+    expect(screen.queryByTestId("settings-dialog")).toBeNull();
+    dialog = openPanel();
+    const updates = within(dialog).getByRole("tab", { name: "Updates" });
+    expect(updates).toHaveAttribute("aria-selected", "true");
+    expect(updates).toHaveFocus();
+    expect(within(dialog).getByTestId("settings-panel")).toHaveAttribute("id", "settings-panel-updates");
+  });
+
+  it("a tab chosen after opening on a section keeps the focus on the tabs", async () => {
+    await renderApp();
+    act(() => useStore.getState().setSettingsOpen(true, "mcp"));
+    const dialog = screen.getByTestId("settings-dialog");
+    const tab = (name: string) => within(dialog).getByRole("tab", { name });
+    tab("MCP server").focus();
+    fireEvent.keyDown(tab("MCP server"), { key: "ArrowUp" });
+    fireEvent.keyDown(tab("AI search"), { key: "ArrowDown" });
+    expect(tab("MCP server")).toHaveFocus();
   });
 
   it("the system option names the OS language", async () => {
@@ -137,7 +236,7 @@ describe("Settings panel", () => {
     await renderApp();
     const dialog = openPanel();
     const close = within(dialog).getByRole("button", { name: "Close" });
-    const last = within(dialog).getByRole("button", { name: "Show audit log" });
+    const last = within(dialog).getByRole("checkbox", { name: "Always show remote images" });
     last.focus();
     fireEvent.keyDown(last, { key: "Tab" });
     expect(close).toHaveFocus();
@@ -179,7 +278,9 @@ describe("Settings panel: MCP server section", () => {
   const HEX64 = /[0-9a-f]{64}/;
 
   function section() {
-    return within(openPanel()).getByTestId("mcp-section");
+    const dialog = openPanel();
+    fireEvent.click(within(dialog).getByRole("tab", { name: "MCP server" }));
+    return within(dialog).getByTestId("mcp-section");
   }
 
   async function enable(sec: HTMLElement) {
@@ -675,6 +776,14 @@ describe("Settings panel: MCP server section", () => {
     await renderApp();
     const dialog = openPanel();
     fireEvent.click(within(dialog).getByRole("radio", { name: "Français" }));
+    expect(within(dialog).getByRole("tablist", { name: "Paramètres" })).toBeInTheDocument();
+    expect(within(dialog).getAllByRole("tab").map((tab) => tab.textContent)).toEqual([
+      "Général",
+      "Recherche IA",
+      "Serveur MCP",
+      "Mises à jour",
+    ]);
+    fireEvent.click(within(dialog).getByRole("tab", { name: "Serveur MCP" }));
     const sec = within(dialog).getByTestId("mcp-section");
     expect(sec).toHaveAccessibleName("Serveur MCP (agents IA)");
     expect(within(sec).getByRole("checkbox", { name: "Activer le serveur MCP" })).toBeInTheDocument();

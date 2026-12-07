@@ -31,8 +31,10 @@ async function finishDownload() {
   });
 }
 
+/** Opens the Settings on the AI search tab. */
 function openSettings() {
   fireEvent.click(screen.getByTestId("settings-button"));
+  fireEvent.click(screen.getByTestId("settings-tab-ai"));
   return screen.getByTestId("model-section");
 }
 
@@ -282,12 +284,12 @@ describe("the other AI option in the proposal: the MCP server (local model)", ()
     expect(useStore.getState().settingsSection).toBe("mcp");
     // the proposal is closed for this start only: no answer was stored
     expect((await mockApi.getModelStatus()).prompt).toBe("ask");
-    // the gear button still opens the Settings at the top
+    // the gear button reopens the last tab, focused on the tab itself
     fireEvent.click(within(settings).getByRole("button", { name: "Close" }));
     fireEvent.click(screen.getByTestId("settings-button"));
     const again = await screen.findByTestId("settings-dialog");
-    expect(useStore.getState().settingsSection).toBeNull();
-    await waitFor(() => expect(within(again).getAllByRole("radio").find((r) => (r as HTMLInputElement).checked)).toHaveFocus());
+    expect(useStore.getState().settingsSection).toBe("mcp");
+    await waitFor(() => expect(within(again).getByRole("tab", { name: "MCP server" })).toHaveFocus());
   });
 
   it("stays in the dialog while the download runs, and Settings leaves the download running", async () => {
@@ -507,7 +509,9 @@ describe("settings section of the local model (local model)", () => {
     await renderApp();
     expect(screen.queryByTestId("semantic-toggle")).toBeNull();
     fireEvent.click(screen.getByTestId("settings-button"));
+    fireEvent.click(screen.getByTestId("settings-tab-ai"));
     expect(screen.queryByTestId("model-section")).toBeNull();
+    fireEvent.click(screen.getByTestId("settings-tab-mcp"));
     expect(screen.getByTestId("mcp-section")).toBeInTheDocument();
   });
 });

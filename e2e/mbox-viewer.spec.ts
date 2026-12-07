@@ -908,6 +908,7 @@ test.describe("MCP server settings", () => {
     await gotoApp(page);
     await page.getByTestId("settings-button").click();
     const dialog = page.getByTestId("settings-dialog");
+    await dialog.getByRole("tab", { name: "MCP server" }).click();
     const section = dialog.getByTestId("mcp-section");
     const enable = section.getByRole("checkbox", { name: "Enable the MCP server" });
     const copyDesktop = section.getByRole("button", { name: "Copy for Claude Desktop" });
@@ -959,6 +960,7 @@ test.describe("MCP server settings", () => {
     await page.reload();
     await expect(page.getByTestId("result-count")).toHaveText(`${TOTAL} messages`);
     await page.getByTestId("settings-button").click();
+    await page.getByTestId("settings-dialog").getByRole("tab", { name: "MCP server" }).click();
     const after = page.getByTestId("settings-dialog").getByTestId("mcp-section");
     await expect(after.getByRole("checkbox", { name: "Enable the MCP server" })).toBeChecked();
     await expect(after.getByRole("checkbox", { name: "All mail" })).toBeChecked();
@@ -967,6 +969,7 @@ test.describe("MCP server settings", () => {
   test("export the Claude Desktop extension: disabled while off, then a toast with the written .mcpb path", async ({ page }) => {
     await gotoApp(page);
     await page.getByTestId("settings-button").click();
+    await page.getByTestId("settings-dialog").getByRole("tab", { name: "MCP server" }).click();
     const section = page.getByTestId("settings-dialog").getByTestId("mcp-section");
     const exportButton = section.getByRole("button", { name: "Export the Claude Desktop extension" });
     await expect(exportButton).toBeDisabled();
@@ -983,6 +986,7 @@ test.describe("MCP server settings", () => {
     await gotoApp(page);
     await page.getByTestId("settings-button").click();
     const dialog = page.getByTestId("settings-dialog");
+    await dialog.getByRole("tab", { name: "MCP server" }).click();
     const section = dialog.getByTestId("mcp-section");
     await section.getByRole("checkbox", { name: "Enable the MCP server" }).check();
     const writes = section.getByRole("checkbox", { name: "Allow changes to tags and folders" });
@@ -1271,6 +1275,7 @@ test.describe("AI search and local model", () => {
     await expect(page.getByTestId("result-count")).toHaveText(/^45 messages$/);
     await expect(page.getByTestId("model-prompt")).toHaveCount(0);
     await page.getByTestId("settings-button").click();
+    await page.getByTestId("settings-dialog").getByRole("tab", { name: "AI search" }).click();
     const section = page.getByTestId("model-section");
     await expect(section.getByTestId("model-status-line")).toHaveText("Not installed. The download is 149 MB.");
     await expect(section.getByRole("checkbox", { name: "Suggest the installation at startup" })).not.toBeChecked();
@@ -1303,6 +1308,7 @@ test.describe("AI search and local model", () => {
   test("removing the model in Settings turns AI search back into an install entry", async ({ page }) => {
     await gotoModel(page, "installed");
     await page.getByTestId("settings-button").click();
+    await page.getByTestId("settings-dialog").getByRole("tab", { name: "AI search" }).click();
     const section = page.getByTestId("model-section");
     await expect(section.getByTestId("model-status-line")).toContainText("Installed on");
     await expect(section.getByTestId("model-folder")).toHaveText(`The model is stored in ${MODEL_DIR}.`);

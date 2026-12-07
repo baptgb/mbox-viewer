@@ -1,6 +1,7 @@
-// Settings panel: interface language (persisted through the API), the reading preferences, the
-// optional local model for meaning search (local model) and the policy of the local MCP server.
-// Opened by the gear button of the top bar or by the native menu (`open-settings` event).
+// Settings panel, one tab per section: General (interface language, persisted through the API, and
+// the reading preferences), AI search (the optional local model for meaning search), MCP server
+// (the policy of the local MCP server) and Updates. Opened by the gear button of the top bar or by
+// the native menu (`open-settings` event) on the last tab of the session, or by a caller on a tab.
 
 import type { Language } from "../api";
 import { systemLang, t, type MessageKey } from "../i18n";
@@ -9,6 +10,7 @@ import { CloseIcon } from "./Icons";
 import { McpSection } from "./McpSection";
 import { Modal } from "./Modal";
 import { SemanticSection } from "./SemanticSection";
+import { SettingsTabs, settingsPanelId, settingsTabId } from "./SettingsTabs";
 import "./SettingsDialog.css";
 
 const LANG_NAME: Record<"en" | "fr", MessageKey> = { en: "settings.lang.en", fr: "settings.lang.fr" };
@@ -22,20 +24,11 @@ export function SettingsDialog() {
 function SettingsPanel() {
   const setSettingsOpen = useStore((s) => s.setSettingsOpen);
   const close = () => setSettingsOpen(false);
-  const language = useStore((s) => s.settings.language);
-  const setLanguage = useStore((s) => s.setLanguage);
-  const readerVisible = useStore((s) => s.readerVisible);
-  const toggleReader = useStore((s) => s.toggleReader);
-  const showRemoteImages = useStore((s) => s.showRemoteImages);
-  const setShowRemoteImages = useStore((s) => s.setShowRemoteImages);
-  // opened on the MCP section (dialog of the local model): that section takes the first focus
   const section = useStore((s) => s.settingsSection);
-
-  const options: Array<{ value: Language; label: string }> = [
-    { value: "system", label: t("settings.languageSystem", { language: t(LANG_NAME[systemLang()]) }) },
-    { value: "en", label: t("settings.lang.en") },
-    { value: "fr", label: t("settings.lang.fr") },
-  ];
+  // opened on a tab by a caller (e.g. the dialog of the local model): that tab's first control
+  // takes the focus instead of the tab itself
+  const requested = useStore((s) => s.settingsSectionRequested);
+  const selectSection = useStore((s) => s.selectSettingsSection);
 
   return (
     <Modal
@@ -49,6 +42,42 @@ function SettingsPanel() {
         </button>
       }
     >
+      <div className="settings-body">
+        <SettingsTabs selected={section} autofocus={!requested} onSelect={selectSection} />
+        <div
+          role="tabpanel"
+          id={settingsPanelId(section)}
+          aria-labelledby={settingsTabId(section)}
+          className="settings-panel"
+          data-testid="settings-panel"
+          tabIndex={-1}
+        >
+          {section === "general" && <GeneralSection focusLanguage={requested} />}
+          {section === "ai" && <SemanticSection />}
+          {section === "mcp" && <McpSection initial={requested} />}
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
+/** `focusLanguage`: the selected language option takes the first focus of the dialog. */
+function GeneralSection({ focusLanguage }: { focusLanguage: boolean }) {
+  const language = useStore((s) => s.settings.language);
+  const setLanguage = useStore((s) => s.setLanguage);
+  const readerVisible = useStore((s) => s.readerVisible);
+  const toggleReader = useStore((s) => s.toggleReader);
+  const showRemoteImages = useStore((s) => s.showRemoteImages);
+  const setShowRemoteImages = useStore((s) => s.setShowRemoteImages);
+
+  const options: Array<{ value: Language; label: string }> = [
+    { value: "system", label: t("settings.languageSystem", { language: t(LANG_NAME[systemLang()]) }) },
+    { value: "en", label: t("settings.lang.en") },
+    { value: "fr", label: t("settings.lang.fr") },
+  ];
+
+  return (
+    <>
       <fieldset className="settings-group" role="radiogroup" aria-labelledby="settings-language" aria-describedby="settings-language-hint">
         <legend id="settings-language" className="settings-legend">
           {t("settings.language")}
@@ -61,7 +90,7 @@ function SettingsPanel() {
               value={o.value}
               checked={language === o.value}
               onChange={() => void setLanguage(o.value)}
-              data-autofocus={section === null && language === o.value ? "" : undefined}
+              data-autofocus={focusLanguage && language === o.value ? "" : undefined}
             />
             <span lang={o.value === "system" ? undefined : o.value}>{o.label}</span>
           </label>
@@ -90,10 +119,6 @@ function SettingsPanel() {
           {t("settings.remoteImagesHint")}
         </p>
       </fieldset>
-
-      <SemanticSection />
-
-      <McpSection initial={section === "mcp"} />
-    </Modal>
+    </>
   );
 }

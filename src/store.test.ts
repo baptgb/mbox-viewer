@@ -644,14 +644,18 @@ describe("store: settings and language", () => {
     setLang("en");
   });
 
-  it("setSettingsOpen opens on a section on request, closes the dialog of the model, and forgets the section on close", () => {
+  it("setSettingsOpen opens on a section on request, closes the dialog of the model, and keeps the last section", () => {
+    expect(s()).toMatchObject({ settingsOpen: false, settingsSection: "general", settingsSectionRequested: false });
     useStore.setState({ modelPromptOpen: true });
     s().setSettingsOpen(true, "mcp");
-    expect(s()).toMatchObject({ settingsOpen: true, settingsSection: "mcp", modelPromptOpen: false });
+    expect(s()).toMatchObject({ settingsOpen: true, settingsSection: "mcp", settingsSectionRequested: true, modelPromptOpen: false });
     s().setSettingsOpen(false);
-    expect(s()).toMatchObject({ settingsOpen: false, settingsSection: null });
+    expect(s()).toMatchObject({ settingsOpen: false, settingsSection: "mcp" });
     s().setSettingsOpen(true);
-    expect(s()).toMatchObject({ settingsOpen: true, settingsSection: null });
+    expect(s()).toMatchObject({ settingsOpen: true, settingsSection: "mcp", settingsSectionRequested: false });
+    s().setSettingsOpen(true, "ai");
+    s().selectSettingsSection("updates");
+    expect(s()).toMatchObject({ settingsSection: "updates", settingsSectionRequested: false });
   });
 
   it("loadSettings reads the stored setting and applies the language before the UI renders", async () => {

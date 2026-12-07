@@ -44,15 +44,17 @@ async function shot(p, name, options = {}) {
   console.log(`  ${name}`);
 }
 
-/** Opens Settings and waits for the panel. */
-async function openSettings(p) {
+/** Opens Settings on a tab (the dialog remembers the last one) and waits for the panel. */
+async function openSettings(p, tab = "general") {
   await p.getByTestId("settings-button").click();
   await p.getByTestId("settings-dialog").waitFor();
+  // by test id: the tab names are translated (the French captures use the same helpers)
+  await p.getByTestId(`settings-tab-${tab}`).click();
 }
 
-/** Settings scrolled to the MCP section, with the server on and the first mailbox shared. */
+/** Settings on the MCP server tab, with the server on and the first mailbox shared. */
 async function settingsMcp(p, name) {
-  await openSettings(p);
+  await openSettings(p, "mcp");
   const section = p.getByTestId("mcp-section");
   await section.getByTestId("mcp-enable").getByRole("checkbox").check();
   await section.getByTestId("mcp-mailbox").first().getByRole("checkbox").check();
@@ -61,13 +63,6 @@ async function settingsMcp(p, name) {
   await p.waitForFunction(() => {
     const b = document.querySelector('[data-testid="mcp-export-bundle"]');
     return b && !b.disabled;
-  });
-  await section.evaluate((el) => {
-    el.scrollIntoView({ block: "start" });
-    // leave room above the section so that its legend is not cut
-    let box = el.parentElement;
-    while (box && box.scrollHeight <= box.clientHeight) box = box.parentElement;
-    if (box) box.scrollTop -= 24;
   });
   await shot(p, name);
 }

@@ -135,8 +135,8 @@ export interface TagPickerRequest {
 export type SearchStatus = "idle" | "loading" | "ready" | "error";
 /** Answer to the startup proposal of the local model (`close`: dismissed for this start only). */
 export type ModelPromptAnswer = "later" | "never" | "close";
-/** Section of the settings panel brought into view (and focused) when the panel opens. */
-export type SettingsSection = "mcp";
+/** Tab of the settings panel. */
+export type SettingsSection = "general" | "ai" | "mcp" | "updates";
 export type DetailStatus = "idle" | "loading" | "ready" | "error";
 
 export interface AppState {
@@ -184,8 +184,10 @@ export interface AppState {
   /** Language the UI is rendered in (`settings.language` resolved); components re-render when it changes. */
   lang: Lang;
   settingsOpen: boolean;
-  /** Section the settings panel opens on (null: the top of the panel). */
-  settingsSection: SettingsSection | null;
+  /** Tab the settings panel shows: the last one of the session, General the first time. */
+  settingsSection: SettingsSection;
+  /** True when a caller opened the panel on `settingsSection`: its first control takes the focus, not the tab. */
+  settingsSectionRequested: boolean;
 
   /** Tags and folders of the active mailbox (null until they are loaded). */
   annotations: AnnotationsView | null;
@@ -339,8 +341,10 @@ export interface AppState {
   updateMcp(patch: McpPatch): Promise<AppError | null>;
   /** Asks the backend for a new MCP token; false (error reported) on failure. */
   regenerateMcpToken(): Promise<boolean>;
-  /** Opens or closes the settings panel; `section` brings that section into view and focuses it. */
+  /** Opens or closes the settings panel; `section` opens it on that tab, its first control focused. */
   setSettingsOpen(open: boolean, section?: SettingsSection): void;
+  /** Shows another tab of the open settings panel (chosen by the user). */
+  selectSettingsSection(section: SettingsSection): void;
   pushToast(kind: ToastKind, message: string, title?: string | null, action?: ToastAction): number;
   dismissToast(id: number): void;
   reportError(e: unknown): void;
@@ -530,7 +534,8 @@ function initialData() {
     settings: defaultSettings(),
     lang: getLang(),
     settingsOpen: false,
-    settingsSection: null,
+    settingsSection: "general" as SettingsSection,
+    settingsSectionRequested: false,
     annotations: null as AnnotationsView | null,
     dialog: null as DialogRequest | null,
     tagPicker: null as TagPickerRequest | null,
@@ -1304,8 +1309,22 @@ export const useStore = create<AppState>()((set, get) => ({
 
   setSettingsOpen(open, section) {
     // a single modal at a time: the panel replaces the help, the tag picker or another dialog
-    if (open) set({ settingsOpen: true, settingsSection: section ?? null, helpOpen: false, tagPicker: null, dialog: null, modelPromptOpen: false });
-    else set({ settingsOpen: false, settingsSection: null });
+    // without a section, the panel shows the last tab of the session
+    if (open)
+      set({
+        settingsOpen: true,
+        ...(section ? { settingsSection: section } : {}),
+        settingsSectionRequested: section !== undefined,
+        helpOpen: false,
+        tagPicker: null,
+        dialog: null,
+        modelPromptOpen: false,
+      });
+    else set({ settingsOpen: false });
+  },
+
+  selectSettingsSection(section) {
+    set({ settingsSection: section, settingsSectionRequested: false });
   },
 
   pushToast(kind, message, title = null, action) {
