@@ -297,6 +297,14 @@ pre.clicks { white-space: pre-wrap; }
   .site-nav a { padding: 6px 7px; }
 }
 @media (max-width: 359px) { .site-nav a { padding: 6px 5px; } }
+/* Narrow phones and large system fonts: the brand icon and the theme button never shrink; when
+   the links still do not fit, the nav scrolls sideways (no scrollbar shown) instead of squashing
+   them. The small vertical padding keeps the focus ring inside the scroll box. */
+.brand, .brand img { flex-shrink: 0; }
+@media (max-width: 719px) {
+  .site-nav { min-width: 0; overflow-x: auto; scrollbar-width: none; padding: 3px 0; margin: -3px 0; }
+  .site-nav::-webkit-scrollbar { display: none; }
+}
 
 /* Theme button: an action (switch to the other theme), so its icon shows the theme it leads to.
    The head script sets data-theme whenever JavaScript runs; without it the button would do
