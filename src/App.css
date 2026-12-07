@@ -166,9 +166,23 @@ mark {
   background: var(--accent);
   filter: brightness(1.08);
 }
-/* Split button: main action on the left, menu of the other actions on the right. */
+/* Split button: main action on the left, menu of the other actions on the right. In the toolbar
+   it is as quiet as the icon buttons around it: no border, a hover band per part. */
 .split-btn {
   display: inline-flex;
+}
+.toolbar-actions .split-btn .btn {
+  padding: 0 8px;
+  border-color: transparent;
+  background: transparent;
+  color: var(--text-2);
+}
+.toolbar-actions .split-btn .btn:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+.toolbar-actions .split-btn .split-toggle {
+  padding: 0 4px;
 }
 .split-btn .split-main {
   border-top-right-radius: 0;
