@@ -9,6 +9,7 @@ import { MessageList } from "./MessageList";
 import { HTML_AUTO_RENDER_LIMIT, MessageView } from "./MessageView";
 import type { Attachment, MessageDetail } from "../api";
 import { SearchBar } from "./SearchBar";
+import { UpdatePrompt } from "./UpdatePrompt";
 import { Welcome } from "./Welcome";
 
 async function initStore() {
@@ -803,5 +804,51 @@ describe("mail sources (v0.8)", () => {
     fireEvent.click(await screen.findByTestId("recent-file"));
     await waitFor(() => expect(screen.getAllByTestId("sidebar-mailbox")).toHaveLength(2));
     expect(list).toHaveBeenCalledWith(TAKEOUT);
+  });
+});
+
+describe("update prompt", () => {
+  const PROMPT = { version: "0.0.1", url: "https://github.com/baptgb/mbox-viewer/releases/tag/v0.0.1", current: "0.0.0-mock" };
+  afterEach(() => window.localStorage.removeItem("mbox-viewer.settings"));
+
+  it("update prompt: shows the versions, focuses See the release, Escape writes skipped", async () => {
+    const open = vi.spyOn(mockApi, "openExternal").mockResolvedValue();
+    useStore.setState({ updatePrompt: PROMPT });
+    render(<UpdatePrompt />);
+    const dialog = screen.getByTestId("update-prompt");
+    expect(within(dialog).getByText("Mbox Viewer 0.0.1 is out")).toBeTruthy();
+    expect(dialog.textContent).toContain(
+      "You have 0.0.0-mock. Download it from the release page, then install it as you did the first time; your mailboxes, tags and folders stay.",
+    );
+    expect(document.activeElement).toBe(screen.getByTestId("update-see"));
+    expect(screen.getByTestId("update-later").textContent).toBe("Later");
+    expect(screen.getByTestId("update-see").textContent).toBe("See the release");
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByTestId("update-prompt")).toBeNull());
+    await waitFor(async () => expect((await mockApi.getSettings()).updates.skipped).toBe("0.0.1"));
+    expect(useStore.getState().settings.updates.skipped).toBe("0.0.1");
+    expect(open).not.toHaveBeenCalled();
+  });
+
+  it("update prompt: See the release opens the url and writes skipped", async () => {
+    const open = vi.spyOn(mockApi, "openExternal").mockResolvedValue();
+    useStore.setState({ updatePrompt: PROMPT });
+    render(<UpdatePrompt />);
+    fireEvent.click(screen.getByTestId("update-see"));
+    await waitFor(() => expect(open).toHaveBeenCalledWith(PROMPT.url));
+    await waitFor(async () => expect((await mockApi.getSettings()).updates.skipped).toBe("0.0.1"));
+    expect(screen.queryByTestId("update-prompt")).toBeNull();
+  });
+
+  it("update prompt: Later writes skipped without opening anything, in French too", async () => {
+    setLang("fr");
+    const open = vi.spyOn(mockApi, "openExternal").mockResolvedValue();
+    useStore.setState({ updatePrompt: PROMPT });
+    render(<UpdatePrompt />);
+    expect(screen.getByText("Mbox Viewer 0.0.1 est disponible")).toBeTruthy();
+    fireEvent.click(screen.getByTestId("update-later"));
+    await waitFor(async () => expect((await mockApi.getSettings()).updates.skipped).toBe("0.0.1"));
+    expect(open).not.toHaveBeenCalled();
+    expect(screen.queryByTestId("update-prompt")).toBeNull();
   });
 });

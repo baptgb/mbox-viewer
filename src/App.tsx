@@ -14,6 +14,7 @@ import { SettingsDialog } from "./components/SettingsDialog";
 import { Sidebar } from "./components/Sidebar";
 import { TagPicker } from "./components/TagPicker";
 import { Toasts } from "./components/Toasts";
+import { UpdatePrompt } from "./components/UpdatePrompt";
 import { Welcome } from "./components/Welcome";
 import { t } from "./i18n";
 import { focusSearchInput, isEditableTarget } from "./lib/focus";
@@ -216,6 +217,7 @@ export default function App() {
       <HelpDialog />
       <SettingsDialog />
       <ModelPrompt />
+      <UpdatePrompt />
       <AnnotationDialogs />
       <TagPicker />
       <DragGhost />

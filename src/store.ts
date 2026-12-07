@@ -136,6 +136,14 @@ export interface TagPickerRequest {
 export type SearchStatus = "idle" | "loading" | "ready" | "error";
 /** Answer to the startup proposal of the local model (`close`: dismissed for this start only). */
 export type ModelPromptAnswer = "later" | "never" | "close";
+/** Answer to the update dialog (both store the version as `settings.updates.skipped`). */
+export type UpdatePromptAnswer = "see" | "later";
+/** A newer version announced by the startup check: its number, release page, and the running version. */
+export interface UpdateAnnouncement {
+  version: string;
+  url: string;
+  current: string;
+}
 /** Tab of the settings panel. */
 export type SettingsSection = "general" | "ai" | "mcp" | "updates";
 export type DetailStatus = "idle" | "loading" | "ready" | "error";
@@ -195,6 +203,10 @@ export interface AppState {
   updateCheck: UpdateCheck | "failed" | null;
   /** A "Check now" request is running. */
   updateChecking: boolean;
+  /** Update dialog shown: the newer version found by the startup check. */
+  updatePrompt: UpdateAnnouncement | null;
+  /** Announcement waiting for another modal to close (a single modal at a time). */
+  pendingUpdate: UpdateAnnouncement | null;
 
   /** Tags and folders of the active mailbox (null until they are loaded). */
   annotations: AnnotationsView | null;
@@ -358,6 +370,8 @@ export interface AppState {
   checkForUpdate(): Promise<void>;
   /** Reads the last successful check of the session and the app version (when the settings panel opens). */
   loadUpdateStatus(): Promise<void>;
+  /** Closes the update dialog and stores its version as skipped; `see` also opens the release page. */
+  answerUpdatePrompt(action: UpdatePromptAnswer): Promise<void>;
   pushToast(kind: ToastKind, message: string, title?: string | null, action?: ToastAction): number;
   dismissToast(id: number): void;
   reportError(e: unknown): void;
@@ -403,6 +417,14 @@ let folderSyncAgain = false;
 /** The dialog of the model was shown during this start (the proposal comes at most once per start). */
 let modelPromptShown = false;
 let modelSeq = 0;
+/** Delay between the end of `init()` and the startup update check (spec 6.3: about 5 s after load). */
+const STARTUP_UPDATE_DELAY_MS = 5_000;
+/** Timer of the scheduled startup update check, if any. */
+let startupUpdateTimer: ReturnType<typeof setTimeout> | null = null;
+/** The startup update check was sent during this start (it runs at most once). */
+let startupUpdateSent = false;
+/** A reset makes the answer of a startup check sent before it stale. */
+let startupUpdateSeq = 0;
 
 const LANGUAGES: readonly Language[] = ["system", "en", "fr"];
 const DEFAULT_SETTINGS: Settings = { language: "system", mcp: DEFAULT_MCP, updates: DEFAULT_UPDATES };
@@ -554,6 +576,8 @@ function initialData() {
     appVersion: null as string | null,
     updateCheck: null as UpdateCheck | "failed" | null,
     updateChecking: false,
+    updatePrompt: null as UpdateAnnouncement | null,
+    pendingUpdate: null as UpdateAnnouncement | null,
     annotations: null as AnnotationsView | null,
     dialog: null as DialogRequest | null,
     tagPicker: null as TagPickerRequest | null,
@@ -617,6 +641,8 @@ export const useStore = create<AppState>()((set, get) => ({
     } catch (e) {
       set({ initialized: true });
       get().reportError(e);
+    } finally {
+      scheduleStartupUpdateCheck();
     }
   },
 
@@ -1383,6 +1409,23 @@ export const useStore = create<AppState>()((set, get) => ({
     }
   },
 
+  async answerUpdatePrompt(action) {
+    const prompt = get().updatePrompt;
+    if (!prompt) return;
+    set({ updatePrompt: null });
+    if (action === "see") {
+      try {
+        await (await getApi()).openExternal(prompt.url);
+      } catch (e) {
+        get().reportError(e);
+      }
+    }
+    // announced once, whatever the answer: the Updates tab keeps showing the version
+    const current = get().settings;
+    const err = await persistSettings({ ...current, updates: { ...current.updates, skipped: prompt.version } });
+    if (err) get().reportError(err);
+  },
+
   pushToast(kind, message, title = null, action) {
     const id = ++toastSeq;
     set((s) => ({ toasts: [...s.toasts.slice(-4), { id, kind, title, message, ...(action ? { action } : {}) }] }));
@@ -1514,10 +1557,67 @@ function maybeProposeModel(hasMailboxes: boolean) {
   const status = s.modelStatus;
   if (!status || status.state !== "not_installed" || status.prompt === "never") return;
   if (status.snoozed_until !== null && status.snoozed_until > Date.now() / 1000) return;
-  if (s.modelPromptOpen || s.settingsOpen || s.helpOpen || s.dialog !== null || s.tagPicker !== null) return;
+  if (otherModalOpen(s) || s.updatePrompt !== null) return;
   modelPromptShown = true;
   useStore.setState({ modelPromptOpen: true });
 }
+
+/** A modal other than the update dialog is open (settings, help, model dialog, annotation dialog, tag picker). */
+function otherModalOpen(s: AppState): boolean {
+  return s.settingsOpen || s.modelPromptOpen || s.helpOpen || s.dialog !== null || s.tagPicker !== null;
+}
+
+/**
+ * Schedules the startup update check once per start, about 5 s after `init()` (spec 6.3). A second
+ * `init()` (React StrictMode) replaces the pending timer; once sent, the check is not sent again.
+ */
+function scheduleStartupUpdateCheck() {
+  if (startupUpdateSent) return;
+  if (startupUpdateTimer !== null) clearTimeout(startupUpdateTimer);
+  startupUpdateTimer = setTimeout(() => {
+    startupUpdateTimer = null;
+    startupUpdateSent = true;
+    void runStartupUpdateCheck();
+  }, STARTUP_UPDATE_DELAY_MS);
+}
+
+/**
+ * `startup_update_check`: null (off, checked less than 24 h ago, or failed) does nothing, silently.
+ * A result feeds the Updates tab; a newer version that was not skipped is announced (spec 7.2).
+ */
+async function runStartupUpdateCheck() {
+  const seq = startupUpdateSeq;
+  const statusSeq = updateSeq;
+  let result: UpdateCheck | null;
+  try {
+    result = await (await getApi()).startupUpdateCheck();
+  } catch (e) {
+    console.warn("startup update check failed", e);
+    return;
+  }
+  if (!result || seq !== startupUpdateSeq) return;
+  // a "Check now" started meanwhile is more recent
+  if (statusSeq === updateSeq) useStore.setState({ updateCheck: result });
+  if (!result.newer || result.latest === useStore.getState().settings.updates.skipped) return;
+  useStore.setState({ pendingUpdate: { version: result.latest, url: result.url, current: result.current } });
+}
+
+/**
+ * A single modal at a time (spec 7.2): the announcement waits in `pendingUpdate` while another
+ * modal is open and shows as soon as the last one closes; a modal opened over the dialog (the
+ * Settings through the app menu) hides it the same way, without writing `skipped`. Run on every
+ * store change, so every way a modal closes is covered.
+ */
+function maybeShowUpdatePrompt() {
+  const s = useStore.getState();
+  if (otherModalOpen(s)) {
+    if (s.updatePrompt) useStore.setState({ updatePrompt: null, pendingUpdate: s.updatePrompt });
+  } else if (s.pendingUpdate) {
+    useStore.setState({ updatePrompt: s.pendingUpdate, pendingUpdate: null });
+  }
+}
+
+useStore.subscribe(maybeShowUpdatePrompt);
 
 /** `install_model` or `reinstall_model`: false when refused, the error kept in `modelError`. */
 async function runInstall(call: (api: Awaited<ReturnType<typeof getApi>>) => Promise<ModelStatus>): Promise<boolean> {
@@ -1835,5 +1935,9 @@ export function resetStore() {
   detailSeq++;
   annotationsSeq++;
   updateSeq++;
+  if (startupUpdateTimer !== null) clearTimeout(startupUpdateTimer);
+  startupUpdateTimer = null;
+  startupUpdateSent = false;
+  startupUpdateSeq++;
   useStore.setState(initialData());
 }

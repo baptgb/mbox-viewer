@@ -1377,3 +1377,54 @@ test.describe("AI search and local model", () => {
     await expect(dialog).toHaveCount(0);
   });
 });
+
+test.describe("Update check", () => {
+  /**
+   * Turns the mock clock of the update check back: the mock writes `last_checked` on every check,
+   * like the backend, so the next start would wait 24 h before checking again.
+   */
+  async function forgetLastCheck(page: Page) {
+    await page.evaluate(() => {
+      const key = "mbox-viewer.settings";
+      const stored = JSON.parse(window.localStorage.getItem(key) ?? "{}");
+      window.localStorage.setItem(key, JSON.stringify({ ...stored, updates: { ...stored.updates, last_checked: null } }));
+    });
+  }
+
+  test("Update check: Check now and the startup dialog", async ({ page }) => {
+    await page.goto("/?update=newer");
+    await expect(page.getByTestId("result-count")).toHaveText(/^45 messages$/);
+    await page.getByTestId("settings-button").click();
+    const settings = page.getByTestId("settings-dialog");
+    await settings.getByTestId("settings-tab-updates").click();
+    await settings.getByTestId("updates-check").check();
+    await settings.getByTestId("updates-check-now").click();
+    await expect(settings.getByTestId("updates-see")).toBeVisible();
+    await expect(settings.getByTestId("updates-status")).toContainText("Version 0.0.1 is out");
+
+    // next start: the setting is kept and the startup check (about 5 s after load) shows the dialog
+    await forgetLastCheck(page);
+    await page.reload();
+    await expect(page.getByTestId("result-count")).toHaveText(/^45 messages$/);
+    const prompt = page.getByTestId("update-prompt");
+    await expect(prompt).toBeVisible({ timeout: 10_000 });
+    await expect(prompt.getByRole("heading")).toHaveText("Mbox Viewer 0.0.1 is out");
+    await expect(prompt).toContainText("You have 0.0.0-mock.");
+    await expect(prompt.getByTestId("update-see")).toBeFocused();
+    await prompt.getByTestId("update-later").click();
+    await expect(prompt).toHaveCount(0);
+
+    // the start after: the check runs again but the skipped version is not announced; its result
+    // reaches the Updates tab, and closing the Settings brings no dialog
+    await forgetLastCheck(page);
+    await page.reload();
+    await expect(page.getByTestId("result-count")).toHaveText(/^45 messages$/);
+    await page.getByTestId("settings-button").click();
+    await settings.getByTestId("settings-tab-updates").click();
+    await expect(settings.getByTestId("updates-check")).toBeChecked();
+    await expect(settings.getByTestId("updates-see")).toBeVisible({ timeout: 10_000 });
+    await page.keyboard.press("Escape");
+    await expect(settings).toHaveCount(0);
+    await expect(prompt).toHaveCount(0);
+  });
+});
