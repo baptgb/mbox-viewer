@@ -26,6 +26,8 @@ mod net;
 pub mod query;
 pub mod settings;
 pub mod state;
+#[cfg(feature = "gui")]
+pub mod update;
 
 /// Starts the desktop app (Tauri). `main` calls it when `argv[1]` is not a command flag.
 #[cfg(feature = "gui")]

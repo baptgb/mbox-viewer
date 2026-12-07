@@ -176,6 +176,16 @@ Search warnings of the meaning search (`SearchResponse.warnings`):
 | vectors missing for part of the mailbox | `semantic_index_incomplete` | `done`, `total` (plain digits) | `AI search covers {done} of {total} messages for now` |
 | no free text to compare (the query is only operators, or empty) | `semantic_query_empty` | | `AI search needs words to compare: the query was searched by keywords only` |
 
+## Update check (v0.12), `AppError::Coded` of kind `other`
+
+Optional update check (`src-tauri/src/update.rs`, spec
+`docs/superpowers/specs/2026-12-07-update-check-design.md`). `reason` is a short English text for
+the log; the UI shows its own sentence and never the reason.
+
+| Situation | code | params | Message |
+|---|---|---|---|
+| network failure, HTTP status other than 200, redirect outside the allowlist, body over 64 KiB, invalid `latest.json`, or a release `url` outside the repository | `update_check_failed` | `reason` | `The update check failed: {reason}` |
+
 ## Native menus
 
 Localised at runtime through `locale::current` (`src-tauri/src/locale.rs`, single resolution

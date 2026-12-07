@@ -590,6 +590,7 @@ const en = {
   "error.model_not_enough_disk_space":
     "There isn't enough disk space to install the AI search model: {needed} needed, {available} available. Free up some space and try again.",
   "error.model_unreadable": "The AI search model can't be read. Download it again in Settings.",
+  "error.update_check_failed": "The update check failed. Try again later.",
   "warning.semantic_index_incomplete": "AI search covers {done} of {total} messages for now",
   "warning.semantic_query_empty": "AI search needs words to compare: the query was searched by keywords only",
 
@@ -1182,6 +1183,7 @@ const fr: Record<MessageKey, string> = {
   "error.model_not_enough_disk_space":
     "Il n'y a pas assez d'espace disque pour installer le modèle de recherche IA : {needed} nécessaires, {available} disponibles. Libérez de l'espace et réessayez.",
   "error.model_unreadable": "Le modèle de recherche IA est illisible. Téléchargez-le de nouveau dans les Paramètres.",
+  "error.update_check_failed": "La vérification des mises à jour a échoué. Réessayez plus tard.",
   "warning.semantic_index_incomplete": "La recherche IA couvre {done} messages sur {total} pour l'instant",
   "warning.semantic_query_empty": "La recherche IA a besoin de mots à comparer : la requête a été cherchée par mots-clés uniquement",
 

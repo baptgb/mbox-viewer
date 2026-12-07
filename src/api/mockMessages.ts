@@ -80,9 +80,14 @@ export const MODEL_ERRORS = {
   model_unreadable: "The AI search model cannot be read: download it again in Settings",
 } as const;
 
-export type ErrorCode = keyof typeof ERRORS | keyof typeof MODEL_ERRORS;
+/** English templates of the update check errors (docs/messages.md, section "Update check", checked by mockMessages.test.ts). */
+export const UPDATE_ERRORS = {
+  update_check_failed: "The update check failed: {reason}",
+} as const;
 
-const ALL_ERRORS: Readonly<Record<ErrorCode, string>> = { ...ERRORS, ...MODEL_ERRORS };
+export type ErrorCode = keyof typeof ERRORS | keyof typeof MODEL_ERRORS | keyof typeof UPDATE_ERRORS;
+
+const ALL_ERRORS: Readonly<Record<ErrorCode, string>> = { ...ERRORS, ...MODEL_ERRORS, ...UPDATE_ERRORS };
 
 /** English templates per warning code (docs/messages.md, checked by mockMessages.test.ts). */
 export const WARNINGS = {

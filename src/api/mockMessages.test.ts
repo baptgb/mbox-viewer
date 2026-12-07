@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import messagesDoc from "../../docs/messages.md?raw";
-import { ERRORS, MODEL_ERRORS, SEMANTIC_WARNINGS, SOURCE_WARNINGS, WARNINGS } from "./mockMessages";
+import { ERRORS, MODEL_ERRORS, SEMANTIC_WARNINGS, SOURCE_WARNINGS, UPDATE_ERRORS, WARNINGS } from "./mockMessages";
 
 /** `[code, message]` of the rows of the docs/messages.md section starting at `heading`. */
 function rowsOf(heading: string): [string, string][] {
@@ -38,6 +38,12 @@ describe("mock message tables follow docs/messages.md", () => {
     ]);
     const documented = [...messagesDoc.matchAll(/^\|[^|]*\| `((?:model|semantic)_[a-z_]+)` \|[^|]*\| `(.+)` \|$/gm)];
     for (const [, code = "", message] of documented) expect([code, ours[code]]).toEqual([code, message]);
+  });
+
+  it("update check codes and English templates (v0.12)", () => {
+    const rows = rowsOf("## Update check");
+    expect(rows.length).toBeGreaterThanOrEqual(1);
+    expect(Object.entries(UPDATE_ERRORS).sort()).toEqual(rows.sort());
   });
 
   it("mailbox warning codes and English templates (v0.8)", () => {

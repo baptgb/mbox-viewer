@@ -67,10 +67,12 @@ pub enum ErrorCode {
     ModelChecksumMismatch,
     ModelNotEnoughDiskSpace,
     ModelUnreadable,
+    /// Update check: `latest.json` could not be read (any cause, in `reason`).
+    UpdateCheckFailed,
 }
 
 impl ErrorCode {
-    pub const ALL: [ErrorCode; 44] = [
+    pub const ALL: [ErrorCode; 45] = [
         ErrorCode::NameEmpty,
         ErrorCode::NameTooLong,
         ErrorCode::NameControlChars,
@@ -115,6 +117,7 @@ impl ErrorCode {
         ErrorCode::ModelChecksumMismatch,
         ErrorCode::ModelNotEnoughDiskSpace,
         ErrorCode::ModelUnreadable,
+        ErrorCode::UpdateCheckFailed,
     ];
 
     /// `(code, English template)`: the tables of `docs/messages.md`, sections "Annotations",
@@ -279,6 +282,9 @@ impl ErrorCode {
                 "model_unreadable",
                 "The AI search model cannot be read: download it again in Settings",
             ),
+            ErrorCode::UpdateCheckFailed => {
+                ("update_check_failed", "The update check failed: {reason}")
+            }
         }
     }
 
@@ -704,6 +710,7 @@ mod tests {
             "file",
             "done",
             "total",
+            "reason",
         ];
         for template in ErrorCode::ALL
             .iter()
