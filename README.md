@@ -142,10 +142,10 @@ The headless build (the command line and the MCP server, no window) is published
 multi-architecture image for `linux/amd64` and `linux/arm64`:
 
 ```sh
-docker pull ghcr.io/baptgb/mbox-viewer:0.11.0
+docker pull ghcr.io/baptgb/mbox-viewer:0.11.1
 docker volume create mbox-viewer-state
 docker run --rm -v mbox-viewer-state:/state -v "$HOME/Mail:/data:ro" \
-  ghcr.io/baptgb/mbox-viewer:0.11.0 --index /data/Takeout/takeout-001.zip
+  ghcr.io/baptgb/mbox-viewer:0.11.1 --index /data/Takeout/takeout-001.zip
 ```
 
 Every persistent file (mailbox list, indexes, settings, MCP token, logs, AI search model) lives in
@@ -743,7 +743,7 @@ reference](https://baptgb.github.io/mbox-viewer/docs/command-line/reference.html
 command, option, JSON shape and exit code.
 
 The same executable can be built without the window: `cargo build --release --no-default-features`
-in `src-tauri/`. That build prints `mbox-viewer 0.11.0 (headless)` for `--version`, exits with code
+in `src-tauri/`. That build prints `mbox-viewer 0.11.1 (headless)` for `--version`, exits with code
 2 when started without a command, and runs everything else the same way. It is what the Docker
 image ships.
 

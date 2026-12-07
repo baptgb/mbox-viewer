@@ -1,6 +1,17 @@
 # Changelog
 
-## Unreleased
+## 0.11.1 (2026-12-07)
+
+### Changed
+
+- **New application icon**: a pale lilac paper square holding a closed plum envelope over older,
+  paler envelopes, with the found word as a sunlit yellow pill, in the colours of the website.
+  The source is `assets/icon.svg`; the macOS, Windows and Linux icons, the Windows Store logos
+  and the icon of the `.mcpb` bundles are generated from it.
+- **Website**: the "warm archive" redesign (letter grey paper, plum ink, the yellow of search hits
+  kept for what is found, Alegreya and Nunito self-hosted), a light and dark theme button on
+  every page, and a command line and automation section on the home page with a terminal that
+  replays real output.
 
 ### Fixed
 
