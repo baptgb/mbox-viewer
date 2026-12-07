@@ -104,3 +104,48 @@ jobs:
       - name: Clippy
         working-directory: src-tauri
         run: cargo clippy --all-targets -- -D warnings
+
+  # Headless build (Cargo feature "gui" off): proves on every push that the command line and the
+  # MCP server compile, pass their tests and stay clippy clean without any GTK or WebKit package,
+  # that the binary links none of their libraries, and that the Docker image builds and passes its
+  # smoke test (scripts/docker-smoke.sh). No frontend build: the headless crate has no
+  # tauri::generate_context!.
+  headless:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: "./src-tauri -> target"
+          key: headless
+
+      - name: Rust tests (headless)
+        working-directory: src-tauri
+        run: cargo test --no-default-features
+
+      - name: Clippy (headless)
+        working-directory: src-tauri
+        run: cargo clippy --no-default-features --all-targets -- -D warnings
+
+      # ldd also lists a needed library that is missing on the runner ("not found"), so the
+      # check holds whatever the runner image has installed.
+      - name: The headless binary links no GUI library
+        working-directory: src-tauri
+        run: |
+          cargo build --no-default-features
+          ldd target/debug/mbox-viewer
+          if ldd target/debug/mbox-viewer | grep -E 'libgtk-3|libwebkit2gtk|libsoup|libjavascriptcore'; then
+            echo "the headless binary links a GTK or WebKit library" >&2
+            exit 1
+          fi
+
+      - name: Build the Docker image
+        run: docker build --build-arg VERSION="$(jq -r .version package.json)" -t mbox-viewer:ci .
+
+      - name: Smoke test the Docker image
+        run: scripts/docker-smoke.sh mbox-viewer:ci "$(jq -r .version package.json)"
