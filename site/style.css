@@ -1,7 +1,7 @@
 /* Mbox Viewer website: "warm archive".
    Letter-grey paper, plum ink, and a sunlit yellow taken from the search hit colour of the app.
    The only stylesheet of the site: home pages, documentation pages, documentation hubs, 404 page.
-   A "night archive" counterpart follows the system dark mode on screens. */
+   A "night archive" counterpart applies on screens when <html> carries data-theme="dark". */
 
 /* ------------------------------------------------------------------ */
 /* Fonts: self-hosted variable files (SIL OFL 1.1), nothing from third parties */
@@ -74,7 +74,11 @@
   --art-letter-pill: #f4eff3;
   --art-letter-edge: #d8ccd5;
   --art-letter-accent: #6b2a5e;
-  --art-stamp-ink: #4b1d43;
+  --ai-rose: #d48ac4;      /* AI entry: the middle of the gradient hairline */
+  --ai-icon-mid: #b85ea6;  /* AI entry: the icon disc between plum and sun */
+  --ai-icon-ink: #ffffff;
+  --ai-text-mid: #b3488f;  /* AI entry: the eyebrow gradient and the check marks */
+  --ai-text-end: #c08a00;
 
   --lift: 0 1px 0 rgba(var(--shade), 0.06), 0 30px 60px -34px rgba(var(--shade), 0.45);
   --lift-sm: 0 1px 0 rgba(var(--shade), 0.05), 0 14px 30px -22px rgba(var(--shade), 0.4);
@@ -89,13 +93,18 @@
   --sans: "Nunito", ui-rounded, "SF Pro Rounded", "Segoe UI", system-ui, -apple-system, sans-serif;
   --mono: ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
 
-  color-scheme: light dark;
+  color-scheme: light;
 }
 
-/* "Night archive": same token names, plum hue kept, lightness inverted. Screen only, so a page
-   printed from a dark system still prints dark ink on white paper. */
-@media screen and (prefers-color-scheme: dark) {
-  :root {
+/* "Night archive": same token names, plum hue kept, lightness inverted. This is the only copy of
+   the night tokens. The inline script in the <head> of every page sets data-theme on <html>: the
+   visitor's stored choice, or else the system preference (theme.js follows its changes). Without
+   JavaScript nothing sets it and the page stays light: a media query fallback would need a second
+   copy of these tokens. Screen only, so a page printed in the dark theme still prints dark ink on
+   white paper. */
+@media screen {
+  :root[data-theme="dark"] {
+    color-scheme: dark;
     --paper: #1d1520;
     --sheet: #271d2a;
     --ink: #f1e9ef;
@@ -126,6 +135,11 @@
     --art-letter: #fcfafa;
     --art-pocket: #2c2131;
     --art-fold: #46364b;
+    --ai-rose: #f0c9e7;
+    --ai-icon-mid: #f0c9e7;
+    --ai-icon-ink: #2b1a2a;
+    --ai-text-mid: #f3c3e8;
+    --ai-text-end: #ffd54a;
   }
 }
 
@@ -243,6 +257,7 @@ pre.clicks { white-space: pre-wrap; }
   color: var(--ink);
   text-decoration: none;
 }
+.brand { margin-right: auto; }
 .brand:hover { background: none; }
 .brand img { width: 34px; height: 34px; clip-path: inset(6.25% round 24%); }
 .brand span { white-space: nowrap; }
@@ -259,24 +274,54 @@ pre.clicks { white-space: pre-wrap; }
 .site-nav .hide-sm { display: none; }
 @media (min-width: 720px) { .site-nav .hide-sm { display: inline; } }
 /* five section links: tighter until the header has room. They come back in tiers as they fit
-   beside the brand: Install and FAQ last, and the longer French labels later */
+   beside the brand and the theme button, with about 17 px to spare (a classic scrollbar):
+   Command line first, Install and FAQ last, and the longer French labels later */
 @media (min-width: 720px) and (max-width: 1179px) {
   .site-nav { gap: 2px; font-size: 0.94rem; }
   .site-nav a { padding: 6px 8px; }
 }
-@media (min-width: 720px) and (max-width: 859px) {
-  .site-nav a { padding: 6px 6px; }
+@media (min-width: 720px) and (max-width: 859px) { .site-nav a { padding: 6px 6px; } }
+@media (min-width: 720px) and (max-width: 759px) { .site-nav:lang(fr) .hide-sm { display: none; } }
+@media (min-width: 720px) and (max-width: 779px) { .site-nav .hide-md-fr { display: none; } }
+@media (min-width: 720px) and (max-width: 919px) {
   .site-nav .hide-md, .site-nav:lang(fr) .hide-md-fr { display: none; }
 }
-@media (min-width: 860px) and (max-width: 999px) { .site-nav:lang(fr) .hide-md { display: none; } }
+@media (min-width: 920px) and (max-width: 1059px) { .site-nav:lang(fr) .hide-md { display: none; } }
 .site-nav .is-current { color: var(--hit-ink); background: var(--hit); }
 .site-nav .is-current:hover { background: var(--hit); }
+@media (max-width: 499px) { .brand span { display: none; } }
+@media (max-width: 559px) { .brand:lang(fr) span { display: none; } }
 @media (max-width: 419px) {
   .site-header .wrap { gap: 8px; padding-left: 16px; padding-right: 12px; }
-  .brand span { display: none; }
   .site-nav { gap: 0; font-size: 0.94rem; }
-  .site-nav a { padding: 6px 8px; }
+  .site-nav a { padding: 6px 7px; }
 }
+@media (max-width: 359px) { .site-nav a { padding: 6px 5px; } }
+
+/* Theme button: an action (switch to the other theme), so its icon shows the theme it leads to.
+   The head script sets data-theme whenever JavaScript runs; without it the button would do
+   nothing, so it stays hidden. */
+.theme-toggle {
+  display: none;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  margin-left: -12px;      /* 4 px from the nav, like the gap between its links */
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--plum);
+  cursor: pointer;
+}
+:root[data-theme] .theme-toggle { display: inline-flex; }
+@media (max-width: 419px) { .theme-toggle { margin-left: -8px; } }
+.theme-toggle:hover { background: var(--lilac); }
+.theme-toggle svg { display: block; }
+.theme-toggle .icon-sun, :root[data-theme="dark"] .theme-toggle .icon-moon { display: none; }
+:root[data-theme="dark"] .theme-toggle .icon-sun { display: block; }
 
 /* ------------------------------------------------------------------ */
 /* Hero: the stack of years                                            */
@@ -374,9 +419,7 @@ pre.clicks { white-space: pre-wrap; }
 .hero-art .l-muted { fill: var(--art-letter-muted); }
 .hero-art .l-line { fill: var(--art-letter-line); }
 .hero-art .l-accent { stroke: var(--art-letter-accent); }
-.hero-art .hl, .hero-art .stamp { fill: var(--hit); }
-.hero-art .perf { stroke: var(--art-pocket); }
-.hero-art .stamp-ink { stroke: var(--art-stamp-ink); }
+.hero-art .hl { fill: var(--hit); }
 .hero-art .cancel { stroke: var(--plum); }
 .hero-art .postmark-text { fill: var(--plum); }
 
@@ -602,18 +645,62 @@ h3 {
   transform: rotate(-45deg);
 }
 
-/* AI entry: the same entry, on a lilac slip */
+/* AI entry: the one entry allowed some sparkle. A slip washed with plum and sunlight, a
+   gradient hairline that slowly turns, a lit icon and a gradient eyebrow. */
+@property --ai-angle { syntax: "<angle>"; inherits: false; initial-value: 135deg; }
 .cards .card.card-ai {
+  position: relative;
+  isolation: isolate;
   margin: 8px -12px;
   padding: 32px 20px;
-  background: var(--lilac-2);
+  background:
+    radial-gradient(110% 80% at 100% 0%, color-mix(in srgb, var(--hit) 30%, transparent), transparent 58%),
+    radial-gradient(90% 90% at 0% 100%, color-mix(in srgb, var(--plum) 16%, transparent), transparent 62%),
+    var(--lilac-2);
   border-radius: var(--r-panel);
   border-top: 0;
-  box-shadow: inset 0 0 0 1px var(--line-soft);
+  box-shadow: 0 18px 40px -28px rgba(var(--shade), 0.55);
 }
-.card.card-ai .card-icon { background: var(--lilac); color: var(--plum); box-shadow: none; }
-.card.card-ai .card-eyebrow { color: var(--plum); }
+.cards .card.card-ai::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1.5px;
+  background: linear-gradient(var(--ai-angle), var(--plum), var(--ai-rose) 40%, var(--hit) 75%, var(--plum));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  pointer-events: none;
+  z-index: -1;
+}
+@keyframes ai-turn { to { --ai-angle: 495deg; } }
+@media (prefers-reduced-motion: no-preference) {
+  .cards .card.card-ai::before { animation: ai-turn 14s linear infinite; }
+}
+.card.card-ai .card-icon {
+  color: var(--ai-icon-ink);
+  background: linear-gradient(135deg, var(--plum) 0%, var(--ai-icon-mid) 55%, var(--hit) 125%);
+  box-shadow: 0 10px 24px -10px color-mix(in srgb, var(--plum) 70%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+.card.card-ai .card-eyebrow {
+  display: inline-block;
+  background: linear-gradient(90deg, var(--plum), var(--ai-text-mid) 60%, var(--ai-text-end));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.card.card-ai .checks li::before { border-color: var(--ai-text-mid); }
 @media (min-width: 720px) { .cards .card.card-ai { margin: 8px -28px 16px; padding: 44px 28px; } }
+@media screen {
+  :root[data-theme="dark"] .cards .card.card-ai {
+    background:
+      radial-gradient(110% 80% at 100% 0%, color-mix(in srgb, var(--hit) 22%, transparent), transparent 58%),
+      radial-gradient(90% 90% at 0% 100%, color-mix(in srgb, var(--plum) 26%, transparent), transparent 62%),
+      var(--lilac-2);
+  }
+}
 
 /* ------------------------------------------------------------------ */
 /* Search operators                                                    */
