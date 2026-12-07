@@ -746,8 +746,10 @@ describe("mail sources (v0.8)", () => {
       for (const info of st.mailboxes) if (info.status === "indexing") st.applyMailboxUpdate({ ...info, status: "ready", progress: null });
     });
     await waitFor(() => expect(within(maildir).getByText("Imported from a Maildir folder")).toBeInTheDocument());
-    expect(within(gzip).getByText("Extracted from a .gz file")).toBeInTheDocument();
-    expect(within(zips[0] as HTMLElement).getByText("Extracted from a zip archive")).toBeInTheDocument();
+    await waitFor(() => expect(within(gzip).getByText("Extracted from a .gz file")).toBeInTheDocument());
+    await waitFor(() =>
+      expect(within(zips[0] as HTMLElement).getByText("Extracted from a zip archive")).toBeInTheDocument(),
+    );
   });
 
   it("the indexing panel shows the extraction of an archive, which happens in the indexing job", async () => {
