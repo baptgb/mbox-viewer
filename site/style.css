@@ -259,7 +259,7 @@ pre.clicks { white-space: pre-wrap; }
 }
 .brand { margin-right: auto; }
 .brand:hover { background: none; }
-.brand img { width: 34px; height: 34px; clip-path: inset(6.25% round 24%); }
+.brand img { width: 34px; height: 34px; }   /* favicon.png is the icon body itself, corners already round */
 .brand span { white-space: nowrap; }
 
 .site-nav { display: flex; align-items: center; gap: 4px; font-size: 0.97rem; font-weight: 650; }
