@@ -342,7 +342,7 @@
         <ol><li><a href="#which-image-do-i-pull">Which image do I pull?</a></li><li><a href="#where-does-the-container-keep-its-data">Where does the container keep its data?</a></li><li><a href="#how-do-i-index-my-first-mailbox">How do I index my first mailbox?</a></li><li><a href="#how-do-i-search-read-and-export">How do I search, read and export?</a></li><li><a href="#how-do-i-extract-the-messages-of-an-archive">How do I extract the messages of an archive?</a></li><li><a href="#how-do-i-connect-an-ai-assistant-to-the-container">How do I connect an AI assistant to the container?</a></li><li><a href="#how-do-i-install-the-ai-search-model">How do I install the AI search model?</a></li><li><a href="#how-do-i-back-up-and-restore-the-data">How do I back up and restore the data?</a></li><li><a href="#which-user-does-the-container-run-as">Which user does the container run as?</a></li><li><a href="#what-are-the-limits">What are the limits?</a></li><li><a href="#faq">Frequently asked questions</a></li><li><a href="#related">Related pages</a></li></ol>
       </nav>
       <div class="doc-content">
-<p>The official image <code>ghcr.io/baptgb/mbox-viewer</code> runs the build of Mbox Viewer 0.11.1 that has
+<p>The official image <code>ghcr.io/baptgb/mbox-viewer</code> runs the build of Mbox Viewer 0.11.2 that has
 no window. It holds the same commands and the same MCP server as the desktop app, for <code>linux/amd64</code>
 and <code>linux/arm64</code>. It suits servers, NAS boxes and scheduled jobs, where no desktop is available.
 This page shows how to keep its data in a volume, index and search your mail, connect an AI
@@ -359,7 +359,7 @@ command line itself.</p>
 </tr>
 </thead>
 <tbody><tr>
-<td><code>0.11.1</code></td>
+<td><code>0.11.2</code></td>
 <td>This release. It never changes, so use it in scripts and MCP configurations.</td>
 </tr>
 <tr>
@@ -372,10 +372,10 @@ command line itself.</p>
 </tr>
 </tbody></table>
 </div>
-<pre tabindex="0"><code class="language-sh">docker pull ghcr.io/baptgb/mbox-viewer:0.11.1
-docker run --rm ghcr.io/baptgb/mbox-viewer:0.11.1 --version
+<pre tabindex="0"><code class="language-sh">docker pull ghcr.io/baptgb/mbox-viewer:0.11.2
+docker run --rm ghcr.io/baptgb/mbox-viewer:0.11.2 --version
 </code></pre>
-<p>The second command prints <code>mbox-viewer 0.11.1 (headless)</code>. The <code>(headless)</code> suffix tells a
+<p>The second command prints <code>mbox-viewer 0.11.2 (headless)</code>. The <code>(headless)</code> suffix tells a
 script that it runs the build without a window.</p>
 <h2 id="where-does-the-container-keep-its-data">Where does the container keep its data?</h2>
 <p>Everything the container keeps lives under <code>/state</code>. Mount a named volume there, and create it
@@ -408,7 +408,7 @@ once:</p>
 </tr>
 </tbody></table>
 </div>
-<p><code>docker run --rm -v mbox-viewer-state:/state ghcr.io/baptgb/mbox-viewer:0.11.1 --paths</code>
+<p><code>docker run --rm -v mbox-viewer-state:/state ghcr.io/baptgb/mbox-viewer:0.11.2 --paths</code>
 prints these folders. Two things are not kept in the volume:</p>
 <ul>
 <li><code>--extract</code> works in a temporary folder under <code>/tmp</code> in the container, and deletes it at the end.</li>
@@ -418,7 +418,7 @@ them with the container.</li>
 <h2 id="how-do-i-index-my-first-mailbox">How do I index my first mailbox?</h2>
 <p>Mount the folder that holds your mail at <code>/data</code>, read-only, and give the path inside the container:</p>
 <pre tabindex="0"><code class="language-sh">docker run --rm -v mbox-viewer-state:/state -v &quot;$HOME/Mail:/data:ro&quot; \
-  ghcr.io/baptgb/mbox-viewer:0.11.1 --index /data/Takeout/takeout-001.zip
+  ghcr.io/baptgb/mbox-viewer:0.11.2 --index /data/Takeout/takeout-001.zip
 </code></pre>
 <p>The library records the path that the container sees. Here it is <code>/data/Takeout/takeout-001.zip</code>.
 Reading a message later reads that file again, so always mount the mail at the same path, for every
@@ -435,11 +435,11 @@ kind of source and the result of <code>--index</code>.</p>
 <h2 id="how-do-i-search-read-and-export">How do I search, read and export?</h2>
 <p>Name the mailbox by its source path or by its name:</p>
 <pre tabindex="0"><code class="language-sh">docker run --rm -v mbox-viewer-state:/state -v &quot;$HOME/Mail:/data:ro&quot; \
-  ghcr.io/baptgb/mbox-viewer:0.11.1 \
+  ghcr.io/baptgb/mbox-viewer:0.11.2 \
   --search /data/Takeout/takeout-001.zip &#39;from:alice has:attachment&#39; --json
 
 docker run --rm -v mbox-viewer-state:/state -v &quot;$HOME/Mail:/data:ro&quot; \
-  ghcr.io/baptgb/mbox-viewer:0.11.1 \
+  ghcr.io/baptgb/mbox-viewer:0.11.2 \
   --message &quot;All mail Including Spam and Trash&quot; 1834217
 </code></pre>
 <p>An export writes a file, so it needs a writable folder mounted in the container. Create the folder
@@ -447,7 +447,7 @@ first, because a folder that Docker creates for a bind mount belongs to root and
 cannot write to it:</p>
 <pre tabindex="0"><code class="language-sh">mkdir -p out
 docker run --rm -v mbox-viewer-state:/state -v &quot;$HOME/Mail:/data:ro&quot; -v &quot;$PWD/out:/out&quot; \
-  ghcr.io/baptgb/mbox-viewer:0.11.1 \
+  ghcr.io/baptgb/mbox-viewer:0.11.2 \
   --export /data/Takeout/takeout-001.zip --query &#39;label:Invoices&#39; --out /out
 </code></pre>
 <p>The container writes as the user with id 1000, so the folder must be writable by that user. The
@@ -458,7 +458,7 @@ long command updated in place, as a terminal does.</p>
 library:</p>
 <pre tabindex="0"><code class="language-sh">mkdir -p out
 docker run --rm --init -v mbox-viewer-state:/state -v &quot;$HOME/Mail:/data:ro&quot; -v &quot;$PWD/out:/out&quot; \
-  ghcr.io/baptgb/mbox-viewer:0.11.1 --extract /data/Takeout/takeout-001.zip \
+  ghcr.io/baptgb/mbox-viewer:0.11.2 --extract /data/Takeout/takeout-001.zip \
   --query &#39;from:alice@example.com OR to:alice@example.com&#39; --out /out
 </code></pre>
 <p>The private copy of the archive and its index go to <code>/tmp</code> inside the container. For a large
@@ -469,10 +469,10 @@ options and the limits.</p>
 <h2 id="how-do-i-connect-an-ai-assistant-to-the-container">How do I connect an AI assistant to the container?</h2>
 <p>The MCP server runs in the container and talks to the assistant over standard input and output.
 First turn it on, share a mailbox and read the token:</p>
-<pre tabindex="0"><code class="language-sh">docker run --rm -v mbox-viewer-state:/state ghcr.io/baptgb/mbox-viewer:0.11.1 --set-settings --mcp on
+<pre tabindex="0"><code class="language-sh">docker run --rm -v mbox-viewer-state:/state ghcr.io/baptgb/mbox-viewer:0.11.2 --set-settings --mcp on
 docker run --rm -v mbox-viewer-state:/state -v &quot;$HOME/Mail:/data:ro&quot; \
-  ghcr.io/baptgb/mbox-viewer:0.11.1 --share /data/Takeout/takeout-001.zip
-docker run --rm -v mbox-viewer-state:/state ghcr.io/baptgb/mbox-viewer:0.11.1 --mcp-config --json \
+  ghcr.io/baptgb/mbox-viewer:0.11.2 --share /data/Takeout/takeout-001.zip
+docker run --rm -v mbox-viewer-state:/state ghcr.io/baptgb/mbox-viewer:0.11.2 --mcp-config --json \
   | jq -r &#39;.claude_desktop_json | fromjson | .mcpServers[&quot;mbox-viewer&quot;].env.MBOX_VIEWER_MCP_TOKEN&#39;
 </code></pre>
 <p><code>--share</code> mounts <code>/data</code> too, because the path must exist in the container to name the mailbox.
@@ -486,7 +486,7 @@ run on the host. Write the <code>docker run</code> form instead. For Claude Desk
                &quot;-v&quot;, &quot;mbox-viewer-state:/state&quot;,
                &quot;-v&quot;, &quot;/home/alex/Mail:/data:ro&quot;,
                &quot;-e&quot;, &quot;MBOX_VIEWER_MCP_TOKEN&quot;,
-               &quot;ghcr.io/baptgb/mbox-viewer:0.11.1&quot;, &quot;--mcp&quot;],
+               &quot;ghcr.io/baptgb/mbox-viewer:0.11.2&quot;, &quot;--mcp&quot;],
       &quot;env&quot;: { &quot;MBOX_VIEWER_MCP_TOKEN&quot;: &quot;&lt;token&gt;&quot; }
     }
   }
@@ -495,7 +495,7 @@ run on the host. Write the <code>docker run</code> form instead. For Claude Desk
 <p>For Claude Code, the same server is added with one command:</p>
 <pre tabindex="0"><code class="language-sh">claude mcp add --scope user mbox-viewer -e MBOX_VIEWER_MCP_TOKEN=&lt;token&gt; -- \
   docker run -i --rm --init -v mbox-viewer-state:/state -v /home/alex/Mail:/data:ro \
-  -e MBOX_VIEWER_MCP_TOKEN ghcr.io/baptgb/mbox-viewer:0.11.1 --mcp
+  -e MBOX_VIEWER_MCP_TOKEN ghcr.io/baptgb/mbox-viewer:0.11.2 --mcp
 </code></pre>
 <ul>
 <li><code>-i</code> keeps standard input open for the messages of the assistant. Leave out <code>-t</code>, because a
@@ -513,7 +513,7 @@ configuration.</p>
 <h2 id="how-do-i-install-the-ai-search-model">How do I install the AI search model?</h2>
 <p>Run <code>--install-model</code> once. The model goes into the volume, and every later container finds it
 there:</p>
-<pre tabindex="0"><code class="language-sh">docker run --rm --init -v mbox-viewer-state:/state ghcr.io/baptgb/mbox-viewer:0.11.1 --install-model
+<pre tabindex="0"><code class="language-sh">docker run --rm --init -v mbox-viewer-state:/state ghcr.io/baptgb/mbox-viewer:0.11.2 --install-model
 </code></pre>
 <p>The download weighs 149 MB. Behind a proxy, pass <code>-e HTTPS_PROXY=http://proxy.example.com:3128</code>,
 and <code>-e NO_PROXY</code> for the hosts to reach directly. Once the model is installed, <code>--index</code> prepares
@@ -546,7 +546,7 @@ covers <code>--out</code>, <code>--work-dir</code> and the export folder of the 
 id instead:</p>
 <pre tabindex="0"><code class="language-sh">mkdir -p state out
 docker run --rm --user &quot;$(id -u):$(id -g)&quot; -v &quot;$PWD/state:/state&quot; -v &quot;$PWD/out:/out&quot; \
-  ghcr.io/baptgb/mbox-viewer:0.11.1 --paths
+  ghcr.io/baptgb/mbox-viewer:0.11.2 --paths
 </code></pre>
 <p>With <code>--user</code>, mount <code>/state</code> from a folder that this user owns. A named volume belongs to id 1000
 and only that user can open it.</p>
@@ -638,7 +638,7 @@ network file system, the file lock is not guaranteed, so keep <code>/state</code
       <li><a href="https://github.com/baptgb/mbox-viewer/blob/main/LICENSE">MIT license</a></li>
       <li><a href="../../fr/docs/command-line/docker.html" hreflang="fr" lang="fr">Version française</a></li>
     </ul>
-    <p>Mbox Viewer <span data-version>0.11.1</span> is free and open source.</p>
+    <p>Mbox Viewer <span data-version>0.11.2</span> is free and open source.</p>
   </div>
 </footer>
 <script src="../../theme.js" defer></script>
