@@ -719,7 +719,7 @@ pub enum Coverage {
     Excluded(&'static str),
 }
 
-/// One entry per Tauri command of `generate_handler!` (`lib.rs`), spec 5.3. A unit test fails
+/// One entry per Tauri command of `generate_handler!` (`gui.rs`), spec 5.3. A unit test fails
 /// when a Tauri command has no entry or an entry names an unknown flag.
 pub static GUI_COVERAGE: &[(&str, Coverage)] = &[
     ("open_mailbox", Coverage::Cli("--index")),
@@ -1350,13 +1350,14 @@ mod tests {
         }
     }
 
-    /// Names of the Tauri commands of `generate_handler!` in `lib.rs`.
+    /// Names of the Tauri commands of `generate_handler!` in `gui.rs`. The file is read as text,
+    /// so the test also runs in the headless build, which does not compile `gui.rs`.
     fn tauri_commands() -> Vec<String> {
-        let lib = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/lib.rs");
-        let source = std::fs::read_to_string(lib).expect("lib.rs");
+        let gui = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/gui.rs");
+        let source = std::fs::read_to_string(gui).expect("gui.rs");
         let start = source
             .find("generate_handler![")
-            .expect("generate_handler! in lib.rs");
+            .expect("generate_handler! in gui.rs");
         let block = &source[start + "generate_handler![".len()..];
         let end = block.find(']').expect("end of generate_handler!");
         block[..end]
@@ -1383,7 +1384,7 @@ mod tests {
             assert!(seen.insert(*name), "{name} twice");
             assert!(
                 handlers.iter().any(|h| h == name),
-                "{name} is not a Tauri command of lib.rs"
+                "{name} is not a Tauri command of gui.rs"
             );
             match coverage {
                 Coverage::Cli(flag) => assert!(

@@ -134,6 +134,21 @@ impl Reply {
 /// Program name in the messages.
 pub(crate) const PROGRAM: &str = "mbox-viewer";
 
+/// Built without the desktop app (Cargo feature `gui` off, `--no-default-features`).
+pub const HEADLESS: bool = cfg!(not(feature = "gui"));
+/// Suffix of `--version` in the headless build.
+pub const HEADLESS_SUFFIX: &str = " (headless)";
+
+/// `--version`: `mbox-viewer <version>`, plus ` (headless)` in the headless build.
+pub fn version_text() -> String {
+    let suffix = if HEADLESS { HEADLESS_SUFFIX } else { "" };
+    format!("{PROGRAM} {}{suffix}\n", env!("CARGO_PKG_VERSION"))
+}
+
+/// Usage error of a headless build started without a command ([`ProcessArgs::App`]).
+pub const NO_WINDOW: &str = "this build of Mbox Viewer has no window (headless): give it a \
+     command, for example --index <path> or --search <mailbox> <query>";
+
 /// Error of a command, written to stderr as `mbox-viewer: <text>`. Two errors are equal when
 /// they are the same variant with the same text and exit code.
 #[derive(Debug)]
@@ -358,6 +373,16 @@ pub fn not_unicode(flag: &str) -> i32 {
     }
 }
 
+/// Writes [`NO_WINDOW`] as a usage error to stderr and returns [`EXIT_USAGE`].
+pub fn no_window() -> i32 {
+    report(&CliError::Usage(NO_WINDOW.to_string()))
+}
+
+/// [`no_window`] into `err` (tests).
+pub fn no_window_to(err: &mut dyn Write) -> i32 {
+    report_to(&CliError::Usage(NO_WINDOW.to_string()), err)
+}
+
 fn report(error: &CliError) -> i32 {
     crate::mcp::attach_parent_console();
     report_to(error, &mut std::io::stderr().lock())
@@ -506,10 +531,7 @@ pub fn execute(invocation: &Invocation) -> Result<Reply, CliError> {
             return Ok(Reply::text(Value::Null, text));
         }
         Command::Version => {
-            return Ok(Reply::text(
-                Value::Null,
-                format!("{PROGRAM} {}\n", env!("CARGO_PKG_VERSION")),
-            ));
+            return Ok(Reply::text(Value::Null, version_text()));
         }
         Command::Read(command) => return read::run(invocation, command),
         Command::Mailboxes(command) => return mailboxes::run(invocation, command),
@@ -1419,9 +1441,14 @@ mod tests {
             assert!(help.contains(flag), "{flag}");
         }
         assert!(!help.contains('\u{2014}'));
+        let suffix = if cfg!(feature = "gui") {
+            ""
+        } else {
+            " (headless)"
+        };
         assert_eq!(
             stdout_text(&run(Command::Version).expect("version")),
-            format!("mbox-viewer {}\n", env!("CARGO_PKG_VERSION"))
+            format!("mbox-viewer {}{suffix}\n", env!("CARGO_PKG_VERSION"))
         );
         let index = stdout_text(
             &run(Command::Help {
@@ -1435,6 +1462,36 @@ mod tests {
         );
         let flat = index.split_whitespace().collect::<Vec<_>>().join(" ");
         assert!(flat.contains("needs the app to be closed"), "{index}");
+    }
+
+    #[test]
+    fn version_names_the_headless_build() {
+        assert_eq!(HEADLESS, !cfg!(feature = "gui"));
+        assert_eq!(HEADLESS_SUFFIX, " (headless)");
+        let version = version_text();
+        let plain = format!("mbox-viewer {}\n", env!("CARGO_PKG_VERSION"));
+        if HEADLESS {
+            assert_eq!(
+                version,
+                format!("mbox-viewer {} (headless)\n", env!("CARGO_PKG_VERSION"))
+            );
+        } else {
+            assert_eq!(version, plain);
+        }
+    }
+
+    #[test]
+    fn a_start_without_a_command_is_a_usage_error_in_the_headless_build() {
+        let mut err = Vec::new();
+        assert_eq!(no_window_to(&mut err), EXIT_USAGE);
+        let text = String::from_utf8(err).expect("utf-8");
+        assert_eq!(
+            text,
+            "mbox-viewer: this build of Mbox Viewer has no window (headless): give it a command, \
+             for example --index <path> or --search <mailbox> <query>\n\
+             Run \"mbox-viewer --help\" for the usage.\n"
+        );
+        assert!(!NO_WINDOW.contains('\u{2014}'));
     }
 
     #[test]

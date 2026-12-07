@@ -618,9 +618,14 @@ fn mailbox_resolution_and_exit_codes() {
         .arg("--version")
         .output()
         .expect("run");
+    let suffix = if cfg!(feature = "gui") {
+        ""
+    } else {
+        " (headless)"
+    };
     assert_eq!(
         String::from_utf8_lossy(&output.stdout),
-        format!("mbox-viewer {}\n", env!("CARGO_PKG_VERSION"))
+        format!("mbox-viewer {}{suffix}\n", env!("CARGO_PKG_VERSION"))
     );
 
     // An error with a closed stderr keeps its exit code instead of panicking (101).
@@ -806,4 +811,26 @@ fn the_progress_of_a_command_can_be_followed_event_by_event() {
     }
     let output = child.wait_with_output().expect("wait");
     assert_eq!(output.status.code(), Some(0));
+}
+
+/// The headless build (`--no-default-features`) has no window: a start without a command, or
+/// with only a file path, is a usage error (exit 2, stdout empty, the text points to `--help`).
+#[cfg(not(feature = "gui"))]
+#[test]
+fn headless_build_without_a_command_is_a_usage_error() {
+    let no_args: &[&str] = &[];
+    for args in [no_args, &["Inbox.mbox"]] {
+        let output = std::process::Command::new(env!("CARGO_BIN_EXE_mbox-viewer"))
+            .args(args)
+            .output()
+            .expect("run");
+        assert_eq!(output.status.code(), Some(2), "{args:?}");
+        assert!(output.stdout.is_empty(), "{args:?}");
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(
+            stderr.starts_with("mbox-viewer: this build of Mbox Viewer has no window"),
+            "{stderr}"
+        );
+        assert!(stderr.contains("--help"), "{stderr}");
+    }
 }
