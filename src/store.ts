@@ -45,6 +45,7 @@ import { DEFAULT_MCP, normalizeMcp } from "./lib/mcp";
 import { pushHistory } from "./lib/query";
 import { planOpen, splitPart } from "./lib/sources";
 import { isStringArray, loadJson, saveJson } from "./lib/storage";
+import { DEFAULT_UPDATES, normalizeUpdates } from "./lib/updates";
 
 export const PAGE_SIZE = 50;
 /** Cap on `limit` applied by the `search` command (contract). */
@@ -385,18 +386,18 @@ let modelPromptShown = false;
 let modelSeq = 0;
 
 const LANGUAGES: readonly Language[] = ["system", "en", "fr"];
-const DEFAULT_SETTINGS: Settings = { language: "system", mcp: DEFAULT_MCP };
+const DEFAULT_SETTINGS: Settings = { language: "system", mcp: DEFAULT_MCP, updates: DEFAULT_UPDATES };
 
 function defaultSettings(): Settings {
-  return { language: DEFAULT_SETTINGS.language, mcp: { ...DEFAULT_MCP, allowed_mailboxes: [] } };
+  return { language: DEFAULT_SETTINGS.language, mcp: { ...DEFAULT_MCP, allowed_mailboxes: [] }, updates: { ...DEFAULT_UPDATES } };
 }
 
 /** Settings received from the backend, with any unknown value replaced by its default. */
 function normalizeSettings(v: unknown): Settings {
   if (typeof v !== "object" || v === null) return defaultSettings();
-  const o = v as { language?: unknown; mcp?: unknown };
+  const o = v as { language?: unknown; mcp?: unknown; updates?: unknown };
   const language = LANGUAGES.find((l) => l === o.language) ?? DEFAULT_SETTINGS.language;
-  return { language, mcp: normalizeMcp(o.mcp) };
+  return { language, mcp: normalizeMcp(o.mcp), updates: normalizeUpdates(o.updates) };
 }
 
 /** Switches `t`, the Intl locale and `<html lang>` to the language of `settings`; returns it. */

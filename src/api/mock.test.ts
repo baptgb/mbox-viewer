@@ -316,7 +316,12 @@ describe("mockApi archives, compressed files and Maildir (v0.8)", () => {
 describe("mockApi settings", () => {
   const KEY = "mbox-viewer.settings";
   const DEFAULT_MCP = { enabled: false, token: null, allowed_mailboxes: [], allow_writes: false, export_dir: null };
-  const settingsWith = (language: Language, mcp: Partial<McpSettings> = {}): Settings => ({ language, mcp: { ...DEFAULT_MCP, ...mcp } });
+  const DEFAULT_UPDATES = { check: false, skipped: null, last_checked: null };
+  const settingsWith = (language: Language, mcp: Partial<McpSettings> = {}): Settings => ({
+    language,
+    mcp: { ...DEFAULT_MCP, ...mcp },
+    updates: { ...DEFAULT_UPDATES },
+  });
 
   it("defaults to the system language and a disabled MCP server when nothing is stored", async () => {
     expect(await mockApi.getSettings()).toEqual(settingsWith("system"));
@@ -385,6 +390,7 @@ describe("mockApi MCP settings (mirror of the backend rules)", () => {
     const on = await mockApi.setSettings({
       language: "fr",
       mcp: { enabled: true, token: null, allowed_mailboxes: ["mock-1"], allow_writes: true, export_dir: "/Users/emma/Exports" },
+      updates: { check: false, skipped: null, last_checked: null },
     });
     const next = await mockApi.regenerateMcpToken();
     expect(next.mcp.token).toMatch(HEX64);

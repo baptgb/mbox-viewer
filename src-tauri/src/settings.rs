@@ -85,6 +85,23 @@ pub struct ModelSettings {
     pub snoozed_until: Option<i64>,
 }
 
+/// Update check settings (`Settings.updates`, spec:
+/// docs/superpowers/specs/2026-12-07-update-check-design.md). Read leniently like
+/// [`ModelSettings`]. `check` and `skipped` come from the frontend; `last_checked` is
+/// backend-owned (`set_settings` keeps the stored value).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
+pub struct UpdateSettings {
+    /// Read latest.json at startup and tell the user about a newer version. Off by default.
+    #[serde(default, deserialize_with = "lenient")]
+    pub check: bool,
+    /// The newest version the user dismissed in the startup dialog ("0.11.3"), or None.
+    #[serde(default, deserialize_with = "lenient")]
+    pub skipped: Option<String>,
+    /// Unix time (seconds) of the last request, successful or not, or None.
+    #[serde(default, deserialize_with = "lenient")]
+    pub last_checked: Option<i64>,
+}
+
 /// Deserialises a value, or gives its default (with a warning in the log) when it has another
 /// shape.
 fn lenient<'de, D, T>(deserializer: D) -> std::result::Result<T, D::Error>
@@ -94,7 +111,7 @@ where
 {
     let value = serde_json::Value::deserialize(deserializer)?;
     Ok(serde_json::from_value(value).unwrap_or_else(|e| {
-        log::warn!("unknown value in the model settings ({e}): default kept");
+        log::warn!("unknown value in the settings ({e}): default kept");
         T::default()
     }))
 }
@@ -108,6 +125,9 @@ pub struct Settings {
     /// Local model.
     #[serde(default, deserialize_with = "lenient")]
     pub model: ModelSettings,
+    /// Update check.
+    #[serde(default, deserialize_with = "lenient")]
+    pub updates: UpdateSettings,
 }
 
 pub const SETTINGS_FILE: &str = "settings.json";
@@ -320,7 +340,8 @@ pub fn validate_export_dir(raw: &str, rules: &ExportDirRules) -> Result<PathBuf>
 /// the backend-owned MCP rules: the incoming token is ignored; enabling with no valid stored
 /// token generates one; disabling keeps it; `allowed_mailboxes` keeps well-formed distinct ids;
 /// a changed `export_dir` is validated and stored in canonical form (an unchanged one is kept).
-/// The local model settings are backend-owned: the stored ones are kept.
+/// The local model settings are backend-owned: the stored ones are kept. The update check takes
+/// the incoming `check` and `skipped` and keeps the stored `last_checked`.
 pub fn merge_incoming(
     stored: &Settings,
     incoming: Settings,
@@ -355,6 +376,11 @@ pub fn merge_incoming(
             export_dir,
         },
         model: stored.model.clone(),
+        updates: UpdateSettings {
+            check: incoming.updates.check,
+            skipped: incoming.updates.skipped,
+            last_checked: stored.updates.last_checked,
+        },
     })
 }
 
@@ -384,6 +410,11 @@ mod tests {
                     "prompt": "ask",
                     "installed_at": null,
                     "snoozed_until": null
+                },
+                "updates": {
+                    "check": false,
+                    "skipped": null,
+                    "last_checked": null
                 }
             })
         );
@@ -680,5 +711,64 @@ mod tests {
         )
         .expect("write");
         assert!(!load(dir.path()).mcp.enabled);
+    }
+
+    #[test]
+    fn settings_without_updates_key_load_with_defaults() {
+        let dir = tempfile::tempdir().expect("tmp");
+        std::fs::write(dir.path().join(SETTINGS_FILE), br#"{"language":"en"}"#).expect("write");
+        let (settings, unparsed) = load_checked(dir.path());
+        assert!(!unparsed);
+        assert_eq!(settings.language, Language::En);
+        assert_eq!(settings.updates, UpdateSettings::default());
+        assert!(!settings.updates.check);
+        // A field of another shape gives its default and keeps the others.
+        std::fs::write(
+            dir.path().join(SETTINGS_FILE),
+            br#"{"updates":{"check":"yes","skipped":"0.12.0","last_checked":"soon"}}"#,
+        )
+        .expect("write");
+        let (settings, unparsed) = load_checked(dir.path());
+        assert!(!unparsed);
+        assert_eq!(
+            settings.updates,
+            UpdateSettings {
+                check: false,
+                skipped: Some("0.12.0".into()),
+                last_checked: None,
+            }
+        );
+    }
+
+    #[test]
+    fn updates_round_trip_and_last_checked_is_kept_by_merge() {
+        let stored = Settings {
+            updates: UpdateSettings {
+                check: false,
+                skipped: None,
+                last_checked: Some(1700),
+            },
+            ..Settings::default()
+        };
+        let incoming = Settings {
+            updates: UpdateSettings {
+                check: true,
+                skipped: Some("0.12.0".into()),
+                last_checked: Some(5),
+            },
+            ..Settings::default()
+        };
+        let merged = merge_incoming(&stored, incoming, &ExportDirRules::default()).expect("merge");
+        assert_eq!(
+            merged.updates,
+            UpdateSettings {
+                check: true,
+                skipped: Some("0.12.0".into()),
+                last_checked: Some(1700),
+            }
+        );
+        let dir = tempfile::tempdir().expect("tmp");
+        save(dir.path(), &merged).expect("save");
+        assert_eq!(load(dir.path()), merged);
     }
 }

@@ -23,6 +23,7 @@ import { safeFileName } from "../lib/attachments";
 import { fold } from "../lib/fold";
 import { DEFAULT_MCP, normalizeMcp } from "../lib/mcp";
 import { splitPart } from "../lib/sources";
+import { DEFAULT_UPDATES, normalizeUpdates } from "../lib/updates";
 import type { Api, Unsubscribe } from "./index";
 import { MockAnnotations, groupThousands } from "./mockAnnotations";
 import {
@@ -86,7 +87,11 @@ export const mockModel = new MockModel();
 /** Settings of the mock (`get_settings` / `set_settings`), persisted in localStorage. */
 const SETTINGS_KEY = "mbox-viewer.settings";
 const LANGUAGES: readonly Language[] = ["system", "en", "fr"];
-const DEFAULT_SETTINGS: Settings = { language: "system", mcp: { ...DEFAULT_MCP, allowed_mailboxes: [] } };
+const DEFAULT_SETTINGS: Settings = {
+  language: "system",
+  mcp: { ...DEFAULT_MCP, allowed_mailboxes: [] },
+  updates: { ...DEFAULT_UPDATES },
+};
 /** Plausible location of the installed app (macOS), used by `mcp_config_snippets`. */
 const MOCK_EXECUTABLE = "/Applications/Mbox Viewer.app/Contents/MacOS/mbox-viewer";
 /** Directory "chosen" by `pickDirectory`. */
@@ -111,8 +116,13 @@ function readSettings(): Settings {
     const raw = window.localStorage.getItem(SETTINGS_KEY);
     if (raw === null) return clone(DEFAULT_SETTINGS);
     const parsed: unknown = JSON.parse(raw);
-    const o = typeof parsed === "object" && parsed !== null ? (parsed as { language?: unknown; mcp?: unknown }) : {};
-    return { language: isLanguage(o.language) ? o.language : DEFAULT_SETTINGS.language, mcp: normalizeMcp(o.mcp) };
+    const o =
+      typeof parsed === "object" && parsed !== null ? (parsed as { language?: unknown; mcp?: unknown; updates?: unknown }) : {};
+    return {
+      language: isLanguage(o.language) ? o.language : DEFAULT_SETTINGS.language,
+      mcp: normalizeMcp(o.mcp),
+      updates: normalizeUpdates(o.updates),
+    };
   } catch {
     return clone(DEFAULT_SETTINGS);
   }
@@ -886,6 +896,8 @@ export const mockApi: Api = {
     const next: Settings = {
       language: isLanguage(settings.language) ? settings.language : DEFAULT_SETTINGS.language,
       mcp: nextMcp(stored.mcp, settings.mcp ?? DEFAULT_SETTINGS.mcp),
+      // like the backend: `check` and `skipped` come from the caller, `last_checked` stays the stored one
+      updates: { ...normalizeUpdates(settings.updates), last_checked: stored.updates.last_checked },
     };
     writeSettings(next);
     return clone(next);

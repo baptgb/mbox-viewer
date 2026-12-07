@@ -7,7 +7,8 @@ import { setLang } from "../i18n";
 import { resetStore, useStore } from "../store";
 
 const DEFAULT_MCP = { enabled: false, token: null, allowed_mailboxes: [], allow_writes: false, export_dir: null };
-const withLang = (language: Language): Settings => ({ language, mcp: { ...DEFAULT_MCP } });
+const DEFAULT_UPDATES = { check: false, skipped: null, last_checked: null };
+const withLang = (language: Language): Settings => ({ language, mcp: { ...DEFAULT_MCP }, updates: { ...DEFAULT_UPDATES } });
 
 beforeEach(() => {
   setLang("en");
@@ -237,7 +238,7 @@ describe("Settings panel: MCP server section", () => {
     const save = vi.spyOn(mockApi, "setSettings");
     const sec = section();
     await enable(sec);
-    expect(save).toHaveBeenCalledWith({ language: "system", mcp: { ...DEFAULT_MCP, enabled: true } });
+    expect(save).toHaveBeenCalledWith({ ...withLang("system"), mcp: { ...DEFAULT_MCP, enabled: true } });
     const token = useStore.getState().settings.mcp.token ?? "";
     expect(token).toMatch(HEX64);
     const shown = within(sec).getByTestId("mcp-token");

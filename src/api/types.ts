@@ -212,6 +212,18 @@ export interface Settings {
   mcp: McpSettings;
   /** Local model state, sent by the backend and ignored by `set_settings`; the UI reads `ModelStatus`. */
   model?: ModelSettings;
+  /** Update check: the UI writes `check` and `skipped`; `last_checked` is backend-owned. */
+  updates: UpdateSettings;
+}
+
+/** `Settings.updates`. `set_settings` keeps the stored `last_checked` and ignores the one it receives. */
+export interface UpdateSettings {
+  /** Read latest.json at startup and tell the user about a newer version. Off by default. */
+  check: boolean;
+  /** The newest version the user dismissed in the startup dialog ("0.11.3"), or null. */
+  skipped: string | null;
+  /** Unix time (seconds) of the last request, successful or not, or null. */
+  last_checked: number | null;
 }
 
 /**

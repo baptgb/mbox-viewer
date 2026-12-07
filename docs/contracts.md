@@ -207,7 +207,16 @@ UI translates. Codes are listed in `docs/messages.md`.
   `window-maximize` (toggles), with the same labels as the predefined items elsewhere.
 - Resolution of `"system"`: French when the OS locale starts with `fr`, English otherwise, on
   both sides (`sys-locale` in Rust, `navigator.language` in the webview).
-- Mock: stored in `localStorage`.
+- `Settings.updates` (`UpdateSettings` in Rust `settings.rs` and TS `types.ts`, v0.12; serde
+  `default`, each field read leniently like `Settings.model`: a missing object or a value of
+  another shape gives the default of that field):
+  `updates: { check: boolean (default false), skipped: string | null, last_checked: number | null
+  (Unix seconds, backend-owned, ignored by set_settings) }`. `check` turns the update check on;
+  `skipped` is the newest version the user dismissed in the startup dialog (`"0.11.3"`), `null`
+  by default; `last_checked` is the time of the last request, successful or not, `null` until
+  the first one. `set_settings` stores the incoming `check` and `skipped` and keeps the stored
+  `last_checked`. Spec: `docs/superpowers/specs/2026-12-07-update-check-design.md`.
+- Mock: stored in `localStorage` (the mock keeps its own `updates.last_checked` the same way).
 
 ### Structured errors
 
