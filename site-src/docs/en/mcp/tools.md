@@ -229,8 +229,8 @@ An error answer starts with a stable code, followed by one sentence and the next
 | `export_dir_not_set` | No usable export directory is set. | Choose an **Export directory for attachments**. |
 | `not_found` | The message, attachment, tag or folder does not exist. | Check the id or create the tag or folder first. |
 | `invalid_argument` | A parameter is missing, has the wrong type or is out of range. | The message names the parameter and the allowed range. |
-| `model_not_installed` | A search asked for `mode` `semantic` or `hybrid`, and the AI search model is not installed. | Install the model in **Settings › Local model**, or search with `mode` `keyword`. |
-| `model_unreadable` | A search asked for `mode` `semantic` or `hybrid`, and the files of the installed model fail their checks. | Click **Download again** in **Settings › Local model**, or search with `mode` `keyword`. |
+| `model_not_installed` | A search asked for `mode` `semantic` or `hybrid`, and the AI search model is not installed. | Install the model in **Settings › AI search**, or search with `mode` `keyword`. |
+| `model_unreadable` | A search asked for `mode` `semantic` or `hybrid`, and the files of the installed model fail their checks. | Click **Download again** in **Settings › AI search**, or search with `mode` `keyword`. |
 | `internal` | The server could not complete the call. | Retry once, then check the server log. |
 
 ## How do the tools work in detail?

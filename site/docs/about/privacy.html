@@ -425,18 +425,18 @@ every connection that Mbox Viewer can make, with when it happens, where it goes 
 <tbody><tr>
 <td>AI search model download</td>
 <td>When you click the button that installs the model in the dialog that offers it or in the <strong>AI search</strong> tab of Settings. The button reads <strong>Install</strong>, <strong>Try again</strong>, <strong>Download</strong> or <strong>Download again</strong>. The command <code>mbox-viewer --install-model</code> or <code>--reinstall-model</code> does the same.</td>
-<td><code>huggingface.co</code>, with redirects to the Hugging Face download hosts (<code>*.hf.co</code>) only</td>
+<td><code>huggingface.co</code>, with redirects only to the Hugging Face and GitHub download hosts listed below the table</td>
 <td>As with any download, Hugging Face sees the names of the files and the IP address of your computer. The request carries no cookie, no account and nothing about your mail.</td>
 </tr>
 <tr>
 <td>Update check</td>
 <td>At startup, at most once a day, only when <strong>Tell me when a new version is out</strong> is ticked in the <strong>Updates</strong> tab of Settings. It also runs each time you click <strong>Check now</strong> in that tab.</td>
-<td><code>github.com</code>, with redirects to the GitHub download hosts only</td>
+<td><code>github.com</code>, with redirects only to the Hugging Face and GitHub download hosts listed below the table</td>
 <td>Nothing about you or your mail is sent. The app asks for one fixed address, with no version number and no identifier. GitHub sees your IP address.</td>
 </tr>
 <tr>
 <td>Remote images of an email</td>
-<td>When you click <strong>Show images</strong> in a message, or for every message once <strong>Always show images</strong> is on. That button ticks <strong>Always show remote images</strong> in the <strong>General</strong> tab of Settings.</td>
+<td>When you click <strong>Show images</strong> in a message, or for every message once <strong>Always show remote images</strong> is ticked in the <strong>General</strong> tab of Settings (the <strong>Always show images</strong> button ticks it)</td>
 <td>The servers named in the email</td>
 <td>The usual image requests are sent. A sender can learn that you opened the message, which is why the app blocks them by default.</td>
 </tr>
@@ -459,9 +459,12 @@ agent reads goes to its model provider, as explained under
 <a href="#what-can-an-ai-agent-read">What can an AI agent read?</a>.</p>
 <p>A <code>mailto:</code> link copies the address instead of opening a mail program. Other kinds of links are
 ignored.</p>
+<p>The model download and the update check use HTTPS only and follow at most 5 redirects. Each
+redirect must lead to one of the Hugging Face and GitHub download hosts, and the app refuses any
+other address. These hosts are <code>huggingface.co</code>, any host whose name ends in <code>.hf.co</code>,
+<code>github.com</code>, <code>objects.githubusercontent.com</code> and <code>release-assets.githubusercontent.com</code>.</p>
 <p>The model download fetches two files with a total of 149 MB from <code>huggingface.co</code> over HTTPS. The
-app follows redirects only to the Hugging Face download servers, whose names end in <code>.hf.co</code>, and
-it checks each file against a SHA-256 checksum built into it. Hugging Face sees the IP address of
+app checks each file against a SHA-256 checksum built into it. Hugging Face sees the IP address of
 your computer and the names of the files. The request carries no cookie, no account and nothing
 about your mail. The model then runs on your computer. The MCP server never downloads it, and the
 command line downloads it only when you run <code>--install-model</code> or <code>--reinstall-model</code>.</p>
@@ -469,7 +472,7 @@ command line downloads it only when you run <code>--install-model</code> or <cod
 <code>latest.json</code>, at <code>https://github.com/baptgb/mbox-viewer/releases/latest/download/latest.json</code>,
 about 5 seconds after it opens and at most once every 24 hours. The request is a single HTTPS GET
 with the User-Agent <code>mbox-viewer-update-check</code>. It carries no cookie, no version number and no
-identifier, and the app follows redirects only to the GitHub download hosts. The command line,
+identifier. The command line,
 the MCP server and the Docker image never check for updates. The app never downloads or installs
 a new version. <strong>See the release</strong> opens the release page in your browser,
 and <a href="../../docs/about/changelog.html">Changelog and releases</a> explains how to install it.</p>

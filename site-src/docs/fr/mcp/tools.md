@@ -245,8 +245,8 @@ Une réponse d'erreur commence par un code stable, suivi d'une phrase et de l'é
 | `export_dir_not_set` | Aucun dossier d'export utilisable n'est défini. | Choisissez un **Dossier d'export des pièces jointes**. |
 | `not_found` | Le message, la pièce jointe, le tag ou le dossier n'existe pas. | Vérifiez l'identifiant, ou créez d'abord le tag ou le dossier. |
 | `invalid_argument` | Un paramètre manque, a le mauvais type ou sort de sa plage. | Le message nomme le paramètre et la plage autorisée. |
-| `model_not_installed` | Une recherche a demandé le `mode` `semantic` ou `hybrid` alors que le modèle de recherche IA n'est pas installé. | Installez le modèle dans **Paramètres › Modèle local**, ou cherchez avec le `mode` `keyword`. |
-| `model_unreadable` | Une recherche a demandé le `mode` `semantic` ou `hybrid` alors que les fichiers du modèle installé échouent à leurs vérifications. | Cliquez sur **Télécharger de nouveau** dans **Paramètres › Modèle local**, ou cherchez avec le `mode` `keyword`. |
+| `model_not_installed` | Une recherche a demandé le `mode` `semantic` ou `hybrid` alors que le modèle de recherche IA n'est pas installé. | Installez le modèle dans **Paramètres › Recherche IA**, ou cherchez avec le `mode` `keyword`. |
+| `model_unreadable` | Une recherche a demandé le `mode` `semantic` ou `hybrid` alors que les fichiers du modèle installé échouent à leurs vérifications. | Cliquez sur **Télécharger de nouveau** dans **Paramètres › Recherche IA**, ou cherchez avec le `mode` `keyword`. |
 | `internal` | Le serveur n'a pas pu terminer l'appel. | Réessayez une fois, puis consultez le journal du serveur. |
 
 ## Comment fonctionnent les outils en détail ?

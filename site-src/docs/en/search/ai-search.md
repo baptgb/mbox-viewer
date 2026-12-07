@@ -56,7 +56,7 @@ faq:
       plain words of the query are compared by meaning.
   - q: How do I remove the model?
     a: >-
-      Open **Settings**, go to **Local model** and click **Remove the model…**. The app deletes
+      Open **Settings**, go to the **AI search** tab and click **Remove the model…**. The app deletes
       the model and the prepared data of every mailbox, and the **AI search** button offers the
       installation again. The startup dialog no longer offers the model.
   - q: Why did the app not find a message that I know is there?
@@ -214,7 +214,7 @@ shows the progress, and a click opens the dialog with the progress and **Cancel*
 You can also install the model at any time from Settings.
 
 1. Click the gear button in the top bar to open **Settings**.
-2. In the **Local model** section, click **Install**.
+2. In the **AI search** tab, click **Install**.
 3. Wait until the status reads "Installed". The section shows the progress of the download, and
    **Cancel** stops it.
 
@@ -277,7 +277,7 @@ is not used.
   results come from keywords.
 
 Preparation is fast: in the tests of the developers, a mailbox of 50,000 short messages took
-about one second on an Apple M1 Pro. The **Local model** section of Settings shows how many
+about one second on an Apple M1 Pro. The **AI search** tab of Settings shows how many
 mailboxes are prepared and the progress of the mailbox being prepared. You can search while
 a mailbox is being prepared. A warning under the search bar then tells you how many messages AI
 search already covers. For instance, it can read "AI search covers 12,000 of 50,000 messages for
@@ -352,7 +352,7 @@ with the code `model_not_installed`. The [Tools reference](/docs/mcp/tools) and 
 
 ## How do I remove or reinstall the model?
 
-1. Open **Settings** and go to the **Local model** section.
+1. Open **Settings** and go to the **AI search** tab.
 2. Click **Remove the model…** and confirm.
 
 The app stops the preparations, deletes the `models` folder and deletes the `vectors.bin` file of

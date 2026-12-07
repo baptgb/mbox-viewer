@@ -429,18 +429,18 @@ lieu, sa destination et ce qu&#39;elle envoie.</p>
 <tbody><tr>
 <td>Téléchargement du modèle de recherche IA</td>
 <td>Quand vous cliquez sur le bouton qui installe le modèle, dans la fenêtre qui le propose ou dans l&#39;onglet <strong>Recherche IA</strong> des Paramètres. Ce bouton s&#39;appelle <strong>Installer</strong>, <strong>Réessayer</strong>, <strong>Télécharger</strong> ou <strong>Télécharger de nouveau</strong>. La commande <code>mbox-viewer --install-model</code> ou <code>--reinstall-model</code> fait de même.</td>
-<td><code>huggingface.co</code>, avec des redirections vers les serveurs de téléchargement de Hugging Face (<code>*.hf.co</code>) uniquement</td>
+<td><code>huggingface.co</code>, avec des redirections uniquement vers les serveurs de téléchargement de Hugging Face et de GitHub, listés sous le tableau</td>
 <td>Comme pour tout téléchargement, Hugging Face voit le nom des fichiers et l&#39;adresse IP de votre ordinateur. La requête ne porte ni cookie, ni compte, ni rien qui concerne votre courrier.</td>
 </tr>
 <tr>
 <td>Vérification des mises à jour</td>
 <td>Au démarrage, au plus une fois par jour, et seulement si <strong>Me prévenir quand une nouvelle version sort</strong> est coché dans l&#39;onglet <strong>Mises à jour</strong> des Paramètres. Elle a lieu aussi à chaque clic sur <strong>Vérifier maintenant</strong> dans cet onglet.</td>
-<td><code>github.com</code>, avec des redirections vers les serveurs de téléchargement de GitHub uniquement</td>
+<td><code>github.com</code>, avec des redirections uniquement vers les serveurs de téléchargement de Hugging Face et de GitHub, listés sous le tableau</td>
 <td>Rien ne part sur vous ni sur votre courrier. L&#39;application demande une adresse fixe, et la requête ne contient ni numéro de version ni identifiant. GitHub voit votre adresse IP.</td>
 </tr>
 <tr>
 <td>Images distantes d&#39;un e-mail</td>
-<td>Quand vous cliquez sur <strong>Afficher les images</strong> dans un message, ou pour tous les messages une fois <strong>Toujours afficher les images</strong> activé. Ce bouton coche <strong>Toujours afficher les images distantes</strong> dans l&#39;onglet <strong>Général</strong> des Paramètres.</td>
+<td>Quand vous cliquez sur <strong>Afficher les images</strong> dans un message, ou pour tous les messages une fois <strong>Toujours afficher les images distantes</strong> coché dans l&#39;onglet <strong>Général</strong> des Paramètres (le bouton <strong>Toujours afficher les images</strong> le coche)</td>
 <td>Les serveurs nommés dans l&#39;e-mail</td>
 <td>Les requêtes habituelles d&#39;images partent. Un expéditeur peut ainsi savoir que vous avez ouvert le message, et c&#39;est pourquoi l&#39;application les bloque par défaut.</td>
 </tr>
@@ -463,10 +463,14 @@ IA lit part chez le fournisseur de son modèle, comme l&#39;explique la section
 <a href="#que-peut-lire-un-agent-ia">Que peut lire un agent IA ?</a>.</p>
 <p>Un lien <code>mailto:</code> copie l&#39;adresse au lieu d&#39;ouvrir un logiciel de messagerie. Les autres types de
 liens sont ignorés.</p>
+<p>Le téléchargement du modèle et la vérification des mises à jour passent uniquement par HTTPS et
+suivent au plus 5 redirections. Chaque redirection doit mener à l&#39;un des serveurs de téléchargement
+de Hugging Face ou de GitHub, et l&#39;application refuse toute autre adresse. Ces serveurs sont
+<code>huggingface.co</code>, tout serveur dont le nom se termine par <code>.hf.co</code>, <code>github.com</code>,
+<code>objects.githubusercontent.com</code> et <code>release-assets.githubusercontent.com</code>.</p>
 <p>Le téléchargement du modèle récupère deux fichiers depuis <code>huggingface.co</code> en HTTPS. Ils pèsent
-149 Mo au total. L&#39;application ne suit une redirection que vers les serveurs de téléchargement de Hugging
-Face, dont le nom se termine par <code>.hf.co</code>, et elle vérifie chaque fichier avec une somme SHA-256
-inscrite dans son code. Hugging Face voit l&#39;adresse IP de votre ordinateur et le nom des fichiers.
+149 Mo au total. L&#39;application vérifie chaque fichier avec une somme SHA-256 inscrite dans son
+code. Hugging Face voit l&#39;adresse IP de votre ordinateur et le nom des fichiers.
 La requête ne porte ni cookie, ni compte, ni rien qui concerne votre courrier. Le modèle tourne
 ensuite sur votre ordinateur. Le serveur MCP ne le télécharge jamais, et la ligne de commande ne le
 télécharge que si vous lancez <code>--install-model</code> ou <code>--reinstall-model</code>.</p>
@@ -475,8 +479,7 @@ l&#39;application lit un petit fichier, <code>latest.json</code>, à l&#39;adres
 <code>https://github.com/baptgb/mbox-viewer/releases/latest/download/latest.json</code>, environ 5 secondes
 après son ouverture et au plus une fois toutes les 24 heures. La requête est un unique GET en
 HTTPS qui porte le User-Agent <code>mbox-viewer-update-check</code>. Elle ne porte ni cookie, ni numéro de
-version, ni identifiant, et l&#39;application ne suit une redirection que vers les serveurs de
-téléchargement de GitHub. La ligne de commande, le serveur MCP et l&#39;image Docker ne vérifient
+version, ni identifiant. La ligne de commande, le serveur MCP et l&#39;image Docker ne vérifient
 jamais les mises à jour. L&#39;application ne télécharge ni n&#39;installe jamais une nouvelle version.
 <strong>Voir la release</strong> ouvre la page de la version dans votre navigateur, et la page
 <a href="../../../fr/docs/about/changelog.html">Journal des modifications et versions</a> explique comment l&#39;installer.</p>

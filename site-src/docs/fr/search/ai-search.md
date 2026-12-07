@@ -59,7 +59,7 @@ faq:
       les résultats. Seuls les mots libres de la requête sont comparés par le sens.
   - q: Comment supprimer le modèle ?
     a: >-
-      Ouvrez les **Paramètres**, allez dans **Modèle local** et cliquez sur **Supprimer le
+      Ouvrez les **Paramètres**, allez dans l'onglet **Recherche IA** et cliquez sur **Supprimer le
       modèle…**. L'application efface le modèle et les données préparées de chaque boîte, et le
       bouton **Recherche IA** propose de nouveau l'installation. La fenêtre du démarrage ne propose plus le
       modèle.
@@ -236,7 +236,7 @@ avec la progression et **Annuler**.
 Vous pouvez aussi installer le modèle à tout moment depuis les Paramètres.
 
 1. Cliquez sur le bouton en forme d'engrenage de la barre du haut pour ouvrir les **Paramètres**.
-2. Dans la section **Modèle local**, cliquez sur **Installer**.
+2. Dans l'onglet **Recherche IA**, cliquez sur **Installer**.
 3. Attendez que l'état indique « Installé ». La section affiche la progression du
    téléchargement, et **Annuler** l'arrête.
 
@@ -303,7 +303,7 @@ des pièces jointes n'est pas utilisé.
   affiche son avertissement de couverture et les résultats viennent des mots-clés.
 
 La préparation est rapide : dans les tests des développeurs, une boîte de 50 000 messages courts a
-pris environ une seconde sur un Apple M1 Pro. La section **Modèle local** des Paramètres indique
+pris environ une seconde sur un Apple M1 Pro. L'onglet **Recherche IA** des Paramètres indique
 combien de boîtes sont prêtes et où en est la boîte en cours de préparation. Vous
 pouvez chercher pendant la préparation d'une boîte. Un avertissement sous la barre de recherche
 indique alors combien de messages la recherche IA couvre déjà. Il peut par exemple afficher
@@ -381,7 +381,7 @@ les détails.
 
 ## Comment supprimer ou réinstaller le modèle ?
 
-1. Ouvrez les **Paramètres** et allez dans la section **Modèle local**.
+1. Ouvrez les **Paramètres** et allez dans l'onglet **Recherche IA**.
 2. Cliquez sur **Supprimer le modèle…** et confirmez.
 
 L'application arrête les préparations, supprime le dossier `models` et supprime le fichier

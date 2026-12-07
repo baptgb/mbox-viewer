@@ -3691,7 +3691,7 @@ shows the progress, and a click opens the dialog with the progress and **Cancel*
 You can also install the model at any time from Settings.
 
 1. Click the gear button in the top bar to open **Settings**.
-2. In the **Local model** section, click **Install**.
+2. In the **AI search** tab, click **Install**.
 3. Wait until the status reads "Installed". The section shows the progress of the download, and
    **Cancel** stops it.
 
@@ -3754,7 +3754,7 @@ is not used.
   results come from keywords.
 
 Preparation is fast: in the tests of the developers, a mailbox of 50,000 short messages took
-about one second on an Apple M1 Pro. The **Local model** section of Settings shows how many
+about one second on an Apple M1 Pro. The **AI search** tab of Settings shows how many
 mailboxes are prepared and the progress of the mailbox being prepared. You can search while
 a mailbox is being prepared. A warning under the search bar then tells you how many messages AI
 search already covers. For instance, it can read "AI search covers 12,000 of 50,000 messages for
@@ -3829,7 +3829,7 @@ with the code `model_not_installed`. The [Tools reference](https://baptgb.github
 
 ## How do I remove or reinstall the model?
 
-1. Open **Settings** and go to the **Local model** section.
+1. Open **Settings** and go to the **AI search** tab.
 2. Click **Remove the model…** and confirm.
 
 The app stops the preparations, deletes the `models` folder and deletes the `vectors.bin` file of
@@ -3898,7 +3898,7 @@ Yes. Operators, negations and words under an operator keep filtering the results
 
 ### How do I remove the model?
 
-Open **Settings**, go to **Local model** and click **Remove the model…**. The app deletes the model and the prepared data of every mailbox, and the **AI search** button offers the installation again. The startup dialog no longer offers the model.
+Open **Settings**, go to the **AI search** tab and click **Remove the model…**. The app deletes the model and the prepared data of every mailbox, and the **AI search** button offers the installation again. The startup dialog no longer offers the model.
 
 ### Why did the app not find a message that I know is there?
 
@@ -6527,8 +6527,8 @@ An error answer starts with a stable code, followed by one sentence and the next
 | `export_dir_not_set` | No usable export directory is set. | Choose an **Export directory for attachments**. |
 | `not_found` | The message, attachment, tag or folder does not exist. | Check the id or create the tag or folder first. |
 | `invalid_argument` | A parameter is missing, has the wrong type or is out of range. | The message names the parameter and the allowed range. |
-| `model_not_installed` | A search asked for `mode` `semantic` or `hybrid`, and the AI search model is not installed. | Install the model in **Settings › Local model**, or search with `mode` `keyword`. |
-| `model_unreadable` | A search asked for `mode` `semantic` or `hybrid`, and the files of the installed model fail their checks. | Click **Download again** in **Settings › Local model**, or search with `mode` `keyword`. |
+| `model_not_installed` | A search asked for `mode` `semantic` or `hybrid`, and the AI search model is not installed. | Install the model in **Settings › AI search**, or search with `mode` `keyword`. |
+| `model_unreadable` | A search asked for `mode` `semantic` or `hybrid`, and the files of the installed model fail their checks. | Click **Download again** in **Settings › AI search**, or search with `mode` `keyword`. |
 | `internal` | The server could not complete the call. | Retry once, then check the server log. |
 
 ## How do the tools work in detail?
@@ -10727,9 +10727,9 @@ every connection that Mbox Viewer can make, with when it happens, where it goes 
 
 | Connection | When | Where | What is sent |
 |---|---|---|---|
-| AI search model download | When you click the button that installs the model in the dialog that offers it or in the **AI search** tab of Settings. The button reads **Install**, **Try again**, **Download** or **Download again**. The command `mbox-viewer --install-model` or `--reinstall-model` does the same. | `huggingface.co`, with redirects to the Hugging Face download hosts (`*.hf.co`) only | As with any download, Hugging Face sees the names of the files and the IP address of your computer. The request carries no cookie, no account and nothing about your mail. |
-| Update check | At startup, at most once a day, only when **Tell me when a new version is out** is ticked in the **Updates** tab of Settings. It also runs each time you click **Check now** in that tab. | `github.com`, with redirects to the GitHub download hosts only | Nothing about you or your mail is sent. The app asks for one fixed address, with no version number and no identifier. GitHub sees your IP address. |
-| Remote images of an email | When you click **Show images** in a message, or for every message once **Always show images** is on. That button ticks **Always show remote images** in the **General** tab of Settings. | The servers named in the email | The usual image requests are sent. A sender can learn that you opened the message, which is why the app blocks them by default. |
+| AI search model download | When you click the button that installs the model in the dialog that offers it or in the **AI search** tab of Settings. The button reads **Install**, **Try again**, **Download** or **Download again**. The command `mbox-viewer --install-model` or `--reinstall-model` does the same. | `huggingface.co`, with redirects only to the Hugging Face and GitHub download hosts listed below the table | As with any download, Hugging Face sees the names of the files and the IP address of your computer. The request carries no cookie, no account and nothing about your mail. |
+| Update check | At startup, at most once a day, only when **Tell me when a new version is out** is ticked in the **Updates** tab of Settings. It also runs each time you click **Check now** in that tab. | `github.com`, with redirects only to the Hugging Face and GitHub download hosts listed below the table | Nothing about you or your mail is sent. The app asks for one fixed address, with no version number and no identifier. GitHub sees your IP address. |
+| Remote images of an email | When you click **Show images** in a message, or for every message once **Always show remote images** is ticked in the **General** tab of Settings (the **Always show images** button ticks it) | The servers named in the email | The usual image requests are sent. A sender can learn that you opened the message, which is why the app blocks them by default. |
 | A link you click | When you click an `http` or `https` link | Your default browser opens it | The browser handles the request. The app sends nothing. |
 | WebView2 runtime | On Windows, when the installer finds that the computer lacks the runtime | Microsoft | The installer downloads it. The app itself plays no part. |
 
@@ -10740,9 +10740,13 @@ agent reads goes to its model provider, as explained under
 A `mailto:` link copies the address instead of opening a mail program. Other kinds of links are
 ignored.
 
+The model download and the update check use HTTPS only and follow at most 5 redirects. Each
+redirect must lead to one of the Hugging Face and GitHub download hosts, and the app refuses any
+other address. These hosts are `huggingface.co`, any host whose name ends in `.hf.co`,
+`github.com`, `objects.githubusercontent.com` and `release-assets.githubusercontent.com`.
+
 The model download fetches two files with a total of 149 MB from `huggingface.co` over HTTPS. The
-app follows redirects only to the Hugging Face download servers, whose names end in `.hf.co`, and
-it checks each file against a SHA-256 checksum built into it. Hugging Face sees the IP address of
+app checks each file against a SHA-256 checksum built into it. Hugging Face sees the IP address of
 your computer and the names of the files. The request carries no cookie, no account and nothing
 about your mail. The model then runs on your computer. The MCP server never downloads it, and the
 command line downloads it only when you run `--install-model` or `--reinstall-model`.
@@ -10751,7 +10755,7 @@ The update check is off on a new installation. When it is on, the app reads one 
 `latest.json`, at `https://github.com/baptgb/mbox-viewer/releases/latest/download/latest.json`,
 about 5 seconds after it opens and at most once every 24 hours. The request is a single HTTPS GET
 with the User-Agent `mbox-viewer-update-check`. It carries no cookie, no version number and no
-identifier, and the app follows redirects only to the GitHub download hosts. The command line,
+identifier. The command line,
 the MCP server and the Docker image never check for updates. The app never downloads or installs
 a new version. **See the release** opens the release page in your browser,
 and [Changelog and releases](https://baptgb.github.io/mbox-viewer/docs/about/changelog.html) explains how to install it.
@@ -11085,6 +11089,8 @@ install new ones. The documentation describes version 0.11.2.
 
 | Version | Date | Main changes |
 |---|---|---|
+| 0.11.2 | 7 December 2026 | The toolbar of the app shows the application icon next to its name. |
+| 0.11.1 | 7 December 2026 | The app has a new icon, and the website has a new design with a light and dark theme button. Opening a folder or a Maildir mailbox again right after a search now always imports it again. |
 | 0.11.0 | 7 December 2026 | A build without a window runs the command line and the MCP server on servers that have no desktop. The official Docker image `ghcr.io/baptgb/mbox-viewer` ships it for amd64 and arm64 and keeps its data in a `/state` volume. Two new pages explain [the Docker image](https://baptgb.github.io/mbox-viewer/docs/command-line/docker.html) and [scheduled jobs](https://baptgb.github.io/mbox-viewer/docs/command-line/automation.html). |
 | 0.10.0 | 6 December 2026 | The [command line](https://baptgb.github.io/mbox-viewer/docs/about/command-line.html) has 48 commands and does almost everything the window does. It indexes files and archives, extracts the messages that match a search from an archive, tags and files messages, changes the settings and installs the AI search model. The commands that change the library wait for the app to close, or exit with code 5 while it runs. |
 | 0.9.0 | 3 December 2026 | [AI search](https://baptgb.github.io/mbox-viewer/docs/search/ai-search.html) finds messages about a topic even when they do not contain the words you type, in French and in English. It uses an optional local model of 149 MB that the app offers once the first mailbox is ready, downloads once and runs offline. The **AI search** button of the search bar merges keyword matches and messages found by meaning, with exact matches first. Similar messages, the MCP tools and the command line can use the model too. |
@@ -11160,7 +11166,7 @@ The changelog is the file `CHANGELOG.md` at the root of the GitHub repository. I
 
 ### What is the latest version of Mbox Viewer?
 
-The latest version is 0.11.0. It was released on 7 December 2026. It adds a build without a window and an official Docker image for servers. This documentation describes that version.
+The latest version is 0.11.2. This documentation describes that version, and the table of this page gives the date and the main changes of each release.
 
 ### Does Mbox Viewer tell me when an update is available?
 

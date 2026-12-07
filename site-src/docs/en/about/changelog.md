@@ -18,8 +18,8 @@ faq:
       Good to know.
   - q: What is the latest version of Mbox Viewer?
     a: >-
-      The latest version is 0.11.0. It was released on 7 December 2026. It adds a build without a
-      window and an official Docker image for servers. This documentation describes that version.
+      The latest version is {{version}}. This documentation describes that version, and the table
+      of this page gives the date and the main changes of each release.
   - q: Does Mbox Viewer tell me when an update is available?
     a: >-
       Yes, if you turn it on. Tick **Tell me when a new version is out** in the **Updates** tab of
@@ -96,6 +96,8 @@ install new ones. The documentation describes version {{version}}.
 
 | Version | Date | Main changes |
 |---|---|---|
+| 0.11.2 | 7 December 2026 | The toolbar of the app shows the application icon next to its name. |
+| 0.11.1 | 7 December 2026 | The app has a new icon, and the website has a new design with a light and dark theme button. Opening a folder or a Maildir mailbox again right after a search now always imports it again. |
 | 0.11.0 | 7 December 2026 | A build without a window runs the command line and the MCP server on servers that have no desktop. The official Docker image `ghcr.io/baptgb/mbox-viewer` ships it for amd64 and arm64 and keeps its data in a `/state` volume. Two new pages explain [the Docker image](/docs/command-line/docker) and [scheduled jobs](/docs/command-line/automation). |
 | 0.10.0 | 6 December 2026 | The [command line](/docs/about/command-line) has 48 commands and does almost everything the window does. It indexes files and archives, extracts the messages that match a search from an archive, tags and files messages, changes the settings and installs the AI search model. The commands that change the library wait for the app to close, or exit with code 5 while it runs. |
 | 0.9.0 | 3 December 2026 | [AI search](/docs/search/ai-search) finds messages about a topic even when they do not contain the words you type, in French and in English. It uses an optional local model of 149 MB that the app offers once the first mailbox is ready, downloads once and runs offline. The **AI search** button of the search bar merges keyword matches and messages found by meaning, with exact matches first. Similar messages, the MCP tools and the command line can use the model too. |

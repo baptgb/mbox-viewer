@@ -98,9 +98,9 @@ lieu, sa destination et ce qu'elle envoie.
 
 | Connexion | Quand | Vers où | Ce qui est envoyé |
 |---|---|---|---|
-| Téléchargement du modèle de recherche IA | Quand vous cliquez sur le bouton qui installe le modèle, dans la fenêtre qui le propose ou dans l'onglet **Recherche IA** des Paramètres. Ce bouton s'appelle **Installer**, **Réessayer**, **Télécharger** ou **Télécharger de nouveau**. La commande `mbox-viewer --install-model` ou `--reinstall-model` fait de même. | `huggingface.co`, avec des redirections vers les serveurs de téléchargement de Hugging Face (`*.hf.co`) uniquement | Comme pour tout téléchargement, Hugging Face voit le nom des fichiers et l'adresse IP de votre ordinateur. La requête ne porte ni cookie, ni compte, ni rien qui concerne votre courrier. |
-| Vérification des mises à jour | Au démarrage, au plus une fois par jour, et seulement si **Me prévenir quand une nouvelle version sort** est coché dans l'onglet **Mises à jour** des Paramètres. Elle a lieu aussi à chaque clic sur **Vérifier maintenant** dans cet onglet. | `github.com`, avec des redirections vers les serveurs de téléchargement de GitHub uniquement | Rien ne part sur vous ni sur votre courrier. L'application demande une adresse fixe, et la requête ne contient ni numéro de version ni identifiant. GitHub voit votre adresse IP. |
-| Images distantes d'un e-mail | Quand vous cliquez sur **Afficher les images** dans un message, ou pour tous les messages une fois **Toujours afficher les images** activé. Ce bouton coche **Toujours afficher les images distantes** dans l'onglet **Général** des Paramètres. | Les serveurs nommés dans l'e-mail | Les requêtes habituelles d'images partent. Un expéditeur peut ainsi savoir que vous avez ouvert le message, et c'est pourquoi l'application les bloque par défaut. |
+| Téléchargement du modèle de recherche IA | Quand vous cliquez sur le bouton qui installe le modèle, dans la fenêtre qui le propose ou dans l'onglet **Recherche IA** des Paramètres. Ce bouton s'appelle **Installer**, **Réessayer**, **Télécharger** ou **Télécharger de nouveau**. La commande `mbox-viewer --install-model` ou `--reinstall-model` fait de même. | `huggingface.co`, avec des redirections uniquement vers les serveurs de téléchargement de Hugging Face et de GitHub, listés sous le tableau | Comme pour tout téléchargement, Hugging Face voit le nom des fichiers et l'adresse IP de votre ordinateur. La requête ne porte ni cookie, ni compte, ni rien qui concerne votre courrier. |
+| Vérification des mises à jour | Au démarrage, au plus une fois par jour, et seulement si **Me prévenir quand une nouvelle version sort** est coché dans l'onglet **Mises à jour** des Paramètres. Elle a lieu aussi à chaque clic sur **Vérifier maintenant** dans cet onglet. | `github.com`, avec des redirections uniquement vers les serveurs de téléchargement de Hugging Face et de GitHub, listés sous le tableau | Rien ne part sur vous ni sur votre courrier. L'application demande une adresse fixe, et la requête ne contient ni numéro de version ni identifiant. GitHub voit votre adresse IP. |
+| Images distantes d'un e-mail | Quand vous cliquez sur **Afficher les images** dans un message, ou pour tous les messages une fois **Toujours afficher les images distantes** coché dans l'onglet **Général** des Paramètres (le bouton **Toujours afficher les images** le coche) | Les serveurs nommés dans l'e-mail | Les requêtes habituelles d'images partent. Un expéditeur peut ainsi savoir que vous avez ouvert le message, et c'est pourquoi l'application les bloque par défaut. |
 | Un lien sur lequel vous cliquez | Quand vous cliquez sur un lien `http` ou `https` | Votre navigateur par défaut l'ouvre | Le navigateur traite la requête. L'application n'envoie rien. |
 | Composant WebView2 | Sur Windows, quand l'installateur constate que l'ordinateur n'a pas ce composant | Microsoft | L'installateur le télécharge. L'application elle-même n'y prend aucune part. |
 
@@ -111,10 +111,15 @@ IA lit part chez le fournisseur de son modèle, comme l'explique la section
 Un lien `mailto:` copie l'adresse au lieu d'ouvrir un logiciel de messagerie. Les autres types de
 liens sont ignorés.
 
+Le téléchargement du modèle et la vérification des mises à jour passent uniquement par HTTPS et
+suivent au plus 5 redirections. Chaque redirection doit mener à l'un des serveurs de téléchargement
+de Hugging Face ou de GitHub, et l'application refuse toute autre adresse. Ces serveurs sont
+`huggingface.co`, tout serveur dont le nom se termine par `.hf.co`, `github.com`,
+`objects.githubusercontent.com` et `release-assets.githubusercontent.com`.
+
 Le téléchargement du modèle récupère deux fichiers depuis `huggingface.co` en HTTPS. Ils pèsent
-149 Mo au total. L'application ne suit une redirection que vers les serveurs de téléchargement de Hugging
-Face, dont le nom se termine par `.hf.co`, et elle vérifie chaque fichier avec une somme SHA-256
-inscrite dans son code. Hugging Face voit l'adresse IP de votre ordinateur et le nom des fichiers.
+149 Mo au total. L'application vérifie chaque fichier avec une somme SHA-256 inscrite dans son
+code. Hugging Face voit l'adresse IP de votre ordinateur et le nom des fichiers.
 La requête ne porte ni cookie, ni compte, ni rien qui concerne votre courrier. Le modèle tourne
 ensuite sur votre ordinateur. Le serveur MCP ne le télécharge jamais, et la ligne de commande ne le
 télécharge que si vous lancez `--install-model` ou `--reinstall-model`.
@@ -124,8 +129,7 @@ l'application lit un petit fichier, `latest.json`, à l'adresse
 `https://github.com/baptgb/mbox-viewer/releases/latest/download/latest.json`, environ 5 secondes
 après son ouverture et au plus une fois toutes les 24 heures. La requête est un unique GET en
 HTTPS qui porte le User-Agent `mbox-viewer-update-check`. Elle ne porte ni cookie, ni numéro de
-version, ni identifiant, et l'application ne suit une redirection que vers les serveurs de
-téléchargement de GitHub. La ligne de commande, le serveur MCP et l'image Docker ne vérifient
+version, ni identifiant. La ligne de commande, le serveur MCP et l'image Docker ne vérifient
 jamais les mises à jour. L'application ne télécharge ni n'installe jamais une nouvelle version.
 **Voir la release** ouvre la page de la version dans votre navigateur, et la page
 [Journal des modifications et versions](/docs/about/changelog) explique comment l'installer.

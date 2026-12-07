@@ -18,9 +18,8 @@ faq:
       Changes, Fixes et Good to know. Le fichier est rédigé en anglais.
   - q: Quelle est la dernière version de Mbox Viewer ?
     a: >-
-      La dernière version est la 0.11.0. Elle a été publiée le 7 décembre 2026. Elle ajoute une
-      version sans fenêtre et une image Docker officielle pour les serveurs. Cette documentation
-      la décrit.
+      La dernière version est la {{version}}. Cette documentation la décrit, et le tableau de cette
+      page donne la date et les principaux changements de chaque version.
   - q: Quelle version a ajouté la recherche IA ?
     a: >-
       La version 0.9.0 l'a ajoutée. La recherche IA retrouve les messages sur un sujet même sans
@@ -40,8 +39,8 @@ faq:
     a: >-
       Oui, si vous l'activez. Cochez **Me prévenir quand une nouvelle version sort** dans l'onglet
       **Mises à jour** des Paramètres. L'application interroge alors GitHub à son démarrage, et elle
-      le fait au plus une fois par jour. Elle affiche une fenêtre une seule fois par nouvelle version, et
-      **Vérifier maintenant** dans le même onglet vérifie à tout moment.
+      le fait au plus une fois par jour. Elle affiche une fenêtre une seule fois par nouvelle
+      version, et **Vérifier maintenant** dans le même onglet vérifie à tout moment.
   - q: Comment mettre Mbox Viewer à jour ?
     a: >-
       Téléchargez l'installateur de la nouvelle version sur la page des versions et installez-le
@@ -105,6 +104,8 @@ suivre et installer les suivantes. La documentation décrit la version {{version
 
 | Version | Date | Principaux changements |
 |---|---|---|
+| 0.11.2 | 7 décembre 2026 | La barre d'outils de l'application affiche l'icône de l'application à côté de son nom. |
+| 0.11.1 | 7 décembre 2026 | L'application a une nouvelle icône, et le site a un nouveau design avec un bouton de thème clair et sombre. Rouvrir un dossier ou une boîte Maildir juste après une recherche l'importe désormais toujours de nouveau. |
 | 0.11.0 | 7 décembre 2026 | Une version sans fenêtre fait tourner la ligne de commande et le serveur MCP sur les serveurs qui n'ont pas de bureau. L'image Docker officielle `ghcr.io/baptgb/mbox-viewer` la contient pour amd64 et arm64 et garde ses données dans un volume `/state`. Deux nouvelles pages expliquent [l'image Docker](/docs/command-line/docker) et [les tâches planifiées](/docs/command-line/automation). |
 | 0.10.0 | 6 décembre 2026 | La [ligne de commande](/docs/about/command-line) a 48 commandes et fait presque tout ce que fait la fenêtre. Elle indexe des fichiers et des archives, extrait d'une archive les messages qui correspondent à une recherche, étiquette et classe des messages, modifie les réglages et installe le modèle de recherche IA. Les commandes qui modifient la bibliothèque attendent la fermeture de l'application, ou s'arrêtent avec le code 5 tant qu'elle tourne. |
 | 0.9.0 | 3 décembre 2026 | La [recherche IA](/docs/search/ai-search) retrouve les messages sur un sujet même quand ils ne contiennent pas les mots tapés, en français et en anglais. Elle utilise un modèle local facultatif de 149 Mo, que l'application propose dès que la première boîte mail est prête, télécharge une fois et fait tourner hors connexion. Le bouton **Recherche IA** de la barre de recherche fusionne les résultats par mots-clés et les messages trouvés par le sens, en gardant les correspondances exactes en tête. Les messages similaires, les outils MCP et la ligne de commande peuvent aussi utiliser le modèle. |
@@ -128,10 +129,10 @@ Mbox Viewer vous prévient si vous activez l'option. Ouvrez les **Paramètres**,
 sur une nouvelle installation.
 
 Une fois l'option activée, l'application vérifie environ 5 secondes après son ouverture, et elle
-ne le fait qu'une fois par jour au plus. Si une version plus récente existe, une fenêtre intitulée « Mbox Viewer X est
-disponible » propose **Plus tard** et **Voir la release**. Les deux boutons ferment la fenêtre pour
-cette version, si bien que chaque nouvelle version n'est annoncée qu'une fois. **Voir la release**
-ouvre la page de la version dans votre navigateur.
+ne le fait qu'une fois par jour au plus. Si une version plus récente existe, une fenêtre
+intitulée « Mbox Viewer X est disponible » propose **Plus tard** et **Voir la release**. Les deux
+boutons ferment la fenêtre pour cette version, si bien que chaque nouvelle version n'est annoncée
+qu'une fois. **Voir la release** ouvre la page de la version dans votre navigateur.
 
 **Vérifier maintenant**, dans le même onglet, vérifie à tout moment, même quand l'option est
 désactivée. La ligne à côté du bouton indique alors « À jour. » ou « La vérification a échoué.

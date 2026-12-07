@@ -91,9 +91,9 @@ every connection that Mbox Viewer can make, with when it happens, where it goes 
 
 | Connection | When | Where | What is sent |
 |---|---|---|---|
-| AI search model download | When you click the button that installs the model in the dialog that offers it or in the **AI search** tab of Settings. The button reads **Install**, **Try again**, **Download** or **Download again**. The command `mbox-viewer --install-model` or `--reinstall-model` does the same. | `huggingface.co`, with redirects to the Hugging Face download hosts (`*.hf.co`) only | As with any download, Hugging Face sees the names of the files and the IP address of your computer. The request carries no cookie, no account and nothing about your mail. |
-| Update check | At startup, at most once a day, only when **Tell me when a new version is out** is ticked in the **Updates** tab of Settings. It also runs each time you click **Check now** in that tab. | `github.com`, with redirects to the GitHub download hosts only | Nothing about you or your mail is sent. The app asks for one fixed address, with no version number and no identifier. GitHub sees your IP address. |
-| Remote images of an email | When you click **Show images** in a message, or for every message once **Always show images** is on. That button ticks **Always show remote images** in the **General** tab of Settings. | The servers named in the email | The usual image requests are sent. A sender can learn that you opened the message, which is why the app blocks them by default. |
+| AI search model download | When you click the button that installs the model in the dialog that offers it or in the **AI search** tab of Settings. The button reads **Install**, **Try again**, **Download** or **Download again**. The command `mbox-viewer --install-model` or `--reinstall-model` does the same. | `huggingface.co`, with redirects only to the Hugging Face and GitHub download hosts listed below the table | As with any download, Hugging Face sees the names of the files and the IP address of your computer. The request carries no cookie, no account and nothing about your mail. |
+| Update check | At startup, at most once a day, only when **Tell me when a new version is out** is ticked in the **Updates** tab of Settings. It also runs each time you click **Check now** in that tab. | `github.com`, with redirects only to the Hugging Face and GitHub download hosts listed below the table | Nothing about you or your mail is sent. The app asks for one fixed address, with no version number and no identifier. GitHub sees your IP address. |
+| Remote images of an email | When you click **Show images** in a message, or for every message once **Always show remote images** is ticked in the **General** tab of Settings (the **Always show images** button ticks it) | The servers named in the email | The usual image requests are sent. A sender can learn that you opened the message, which is why the app blocks them by default. |
 | A link you click | When you click an `http` or `https` link | Your default browser opens it | The browser handles the request. The app sends nothing. |
 | WebView2 runtime | On Windows, when the installer finds that the computer lacks the runtime | Microsoft | The installer downloads it. The app itself plays no part. |
 
@@ -104,9 +104,13 @@ agent reads goes to its model provider, as explained under
 A `mailto:` link copies the address instead of opening a mail program. Other kinds of links are
 ignored.
 
+The model download and the update check use HTTPS only and follow at most 5 redirects. Each
+redirect must lead to one of the Hugging Face and GitHub download hosts, and the app refuses any
+other address. These hosts are `huggingface.co`, any host whose name ends in `.hf.co`,
+`github.com`, `objects.githubusercontent.com` and `release-assets.githubusercontent.com`.
+
 The model download fetches two files with a total of 149 MB from `huggingface.co` over HTTPS. The
-app follows redirects only to the Hugging Face download servers, whose names end in `.hf.co`, and
-it checks each file against a SHA-256 checksum built into it. Hugging Face sees the IP address of
+app checks each file against a SHA-256 checksum built into it. Hugging Face sees the IP address of
 your computer and the names of the files. The request carries no cookie, no account and nothing
 about your mail. The model then runs on your computer. The MCP server never downloads it, and the
 command line downloads it only when you run `--install-model` or `--reinstall-model`.
@@ -115,7 +119,7 @@ The update check is off on a new installation. When it is on, the app reads one 
 `latest.json`, at `https://github.com/baptgb/mbox-viewer/releases/latest/download/latest.json`,
 about 5 seconds after it opens and at most once every 24 hours. The request is a single HTTPS GET
 with the User-Agent `mbox-viewer-update-check`. It carries no cookie, no version number and no
-identifier, and the app follows redirects only to the GitHub download hosts. The command line,
+identifier. The command line,
 the MCP server and the Docker image never check for updates. The app never downloads or installs
 a new version. **See the release** opens the release page in your browser,
 and [Changelog and releases](/docs/about/changelog) explains how to install it.
