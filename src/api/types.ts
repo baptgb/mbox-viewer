@@ -226,6 +226,20 @@ export interface UpdateSettings {
   last_checked: number | null;
 }
 
+/** Result of an update check (`check_for_update`, `startup_update_check`, `get_update_status`). */
+export interface UpdateCheck {
+  /** Version of the running app. */
+  current: string;
+  /** Version of the latest release. */
+  latest: string;
+  /** Page of the latest release (always under https://github.com/baptgb/mbox-viewer/). */
+  url: string;
+  /** `latest` is newer than `current`. */
+  newer: boolean;
+  /** Unix time (seconds) of the check. */
+  checked_at: number;
+}
+
 /**
  * Ready-to-copy client configurations for the MCP server. The token travels in the environment
  * variable `MBOX_VIEWER_MCP_TOKEN`, never in argv: `args` is `["--mcp"]`, `claude_desktop_json` has

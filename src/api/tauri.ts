@@ -31,6 +31,7 @@ import {
   type QueryCount,
   type Statistics,
   type Suggestion,
+  type UpdateCheck,
 } from "./types";
 
 export const tauriApi: Api = {
@@ -122,6 +123,11 @@ export const tauriApi: Api = {
   },
   revealMcpAuditLog: () => invoke<void>("reveal_mcp_audit_log"),
   exportMcpBundle: () => invoke<string | null>("export_mcp_bundle"),
+
+  checkForUpdate: () => invoke<UpdateCheck>("check_for_update"),
+  startupUpdateCheck: () => invoke<UpdateCheck | null>("startup_update_check"),
+  getUpdateStatus: () => invoke<UpdateCheck | null>("get_update_status"),
+  getAppVersion: () => invoke<string>("get_app_version"),
 
   createDynamicFolder: (mailboxId, name, query) => invoke<FolderInfo>("create_dynamic_folder", { mailboxId, name, query }),
   setFolderQuery: (mailboxId, folderId, query) => invoke<FolderInfo>("set_folder_query", { mailboxId, folderId, query }),

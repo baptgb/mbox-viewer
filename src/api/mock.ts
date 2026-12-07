@@ -17,7 +17,8 @@
 // `window.__mboxMock.reset({ empty: true })`, `window.__mboxMock.api` (mock API called without the
 // store, e.g. to play the MCP server). URL parameter `?mock=empty`: start without any mailbox.
 // Local model: see mockModel.ts (`?model=ask`, `?model=installed`, `__mboxMock.model`); the
-// `semantic` and `hybrid` search modes go through mockSemantic.ts.
+// `semantic` and `hybrid` search modes go through mockSemantic.ts. Update check: see mockUpdate.ts
+// (`?update=newer|none|failed`, `__mboxMock.update.set(kind)`).
 
 import { safeFileName } from "../lib/attachments";
 import { fold } from "../lib/fold";
@@ -40,6 +41,7 @@ import { codedError, plainError, sourceWarning } from "./mockMessages";
 import { MockModel, type MockModelPreset } from "./mockModel";
 import { mockSearch, mockSearchIds, mockSimilar, mockStatistics } from "./mockSearch";
 import { mockSemanticSearch } from "./mockSemantic";
+import { MOCK_APP_VERSION, MockUpdate, type MockUpdateKind } from "./mockUpdate";
 import type {
   AnnotationsView,
   ArchiveEntry,
@@ -135,6 +137,15 @@ function writeSettings(settings: Settings): void {
     // storage unavailable: the setting lasts for this session only
   }
 }
+
+/** Update check; `updates.last_checked` is written here only, like the backend. */
+export const mockUpdate = new MockUpdate({
+  read: () => readSettings().updates,
+  writeLastChecked(now) {
+    const stored = readSettings();
+    writeSettings({ ...stored, updates: { ...stored.updates, last_checked: now } });
+  },
+});
 
 /** 32 random bytes as lowercase hex, like the backend (`getrandom`). */
 function newMcpToken(): string {
@@ -548,6 +559,7 @@ export function resetMock(options: { empty?: boolean; model?: MockModelPreset } 
   for (const mb of mailboxes.values()) if (mb.timer) clearTimeout(mb.timer);
   mailboxes.clear();
   mockModel.reset(options.model);
+  mockUpdate.reset();
   if (!options.empty) addMailbox(MAIN_MAILBOX_PATH, buildMainMessages(Date.now()), true);
 }
 
@@ -903,6 +915,22 @@ export const mockApi: Api = {
     return clone(next);
   },
 
+  async checkForUpdate() {
+    return mockUpdate.check();
+  },
+
+  async startupUpdateCheck() {
+    return mockUpdate.startup();
+  },
+
+  async getUpdateStatus() {
+    return mockUpdate.status();
+  },
+
+  async getAppVersion() {
+    return MOCK_APP_VERSION;
+  },
+
   async regenerateMcpToken() {
     const stored = readSettings();
     const next: Settings = { ...stored, mcp: { ...stored.mcp, token: newMcpToken() } };
@@ -1158,6 +1186,8 @@ if (typeof window !== "undefined") {
     reset: resetMock,
     // local model: `model.failNext("model_download_failed", { error: "..." }, fallback?)`
     model: mockModel,
+    // update check: `update.set("newer" | "none" | "failed")`
+    update: { set: (kind: MockUpdateKind) => mockUpdate.set(kind) },
     // calls that bypass the store, like the MCP server writing the annotations file (E2E)
     api: mockApi,
   };

@@ -1958,6 +1958,8 @@ names a flag that is neither a command of the table nor an early flag (`--mcp`, 
 | `open_attachment` | excluded (window only, default application): `--save-attachment`, then `open`, `xdg-open` or `start` |
 | `pick_export_path`, `reveal_exported_file` | excluded (window only): `--out` and `--file-name` choose the file, and the path is printed |
 | `reveal_mcp_audit_log` | excluded (window only): `--paths` prints the audit log path |
+| `get_app_version` | `--version` |
+| `check_for_update`, `startup_update_check`, `get_update_status` | excluded (window only, v0.12): the command line and the Docker image never check for updates; compare `--version` with the releases page |
 
 ### Progress (`--progress`)
 
@@ -2514,3 +2516,59 @@ prints snippets for `/usr/local/bin/mbox-viewer`; host clients use the `docker r
   `src-tauri/tests/fixtures/gmail-takeout-sample.mbox` into a fresh volume gives the action
   `indexed`, `--count` prints a positive number and `--list-mailboxes --json` lists one `ready`
   mailbox.
+
+## Update check (v0.12)
+
+Spec: `docs/superpowers/specs/2026-12-07-update-check-design.md` (sections 6.3 and 6.4; this
+section is authoritative where they differ). Backend: `src-tauri/src/update.rs` (`gui` feature
+only: the headless build has no update check), `AppState` (`set_update_last_checked`,
+`run_update_check`, `startup_update_check`, `last_update_check`), commands in
+`src-tauri/src/commands/mod.rs`. Off by default (`Settings.updates.check`, see "Settings"); the
+only request is one GET of
+`https://github.com/baptgb/mbox-viewer/releases/latest/download/latest.json` (`User-Agent:
+mbox-viewer-update-check`) through `net.rs`.
+
+### Types (Rust `update::UpdateCheck`; TS `src/api/types.ts`)
+
+```ts
+interface UpdateCheck {                 // check_for_update, startup_update_check, get_update_status
+  current: string;                      // version of the running app (CARGO_PKG_VERSION)
+  latest: string;                       // version of the latest release ("0.12.0")
+  url: string;                          // page of the latest release, always under
+                                        // https://github.com/baptgb/mbox-viewer/
+  newer: boolean;                       // latest > current (MAJOR.MINOR.PATCH digits only;
+                                        // a version that does not parse is never newer)
+  checked_at: number;                   // Unix seconds of the check
+}
+```
+
+### Commands
+
+| Command | JS parameters | Returns | Notes |
+|---|---|---|---|
+| `check_for_update` | (none) | `UpdateCheck` | "Check now": one request, whatever the setting; writes `updates.last_checked` (even on a failure) and keeps a success for `get_update_status`. Error: `update_check_failed` (param `reason`, English, for the log; the UI shows its own sentence) |
+| `startup_update_check` | (none) | `UpdateCheck \| null` | `null` without any request when `updates.check` is false or `last_checked` is less than 24 hours old (a `last_checked` in the future counts as due); otherwise like `check_for_update`, but a failure is logged at `warn` and answers `null` (never an error) |
+| `get_update_status` | (none) | `UpdateCheck \| null` | the last successful result of either command in this session, `null` before the first one |
+| `get_app_version` | (none) | `string` | version of the running app (`CARGO_PKG_VERSION`) |
+
+- No event. The frontend calls `startup_update_check` once, about 5 seconds after it has loaded
+  (so nothing can be lost while the webview starts), and announces the result only when `newer`
+  is true and `updates.skipped` is not `latest`. The startup decision is the pure function
+  `update::should_check`, the announce decision `update::should_announce`.
+- `updates.last_checked` is written by the backend only (`AppState::set_update_last_checked`:
+  persisted, a write failure logged at `warn` and the value kept in memory; when
+  `settings.json` could not be read at startup it stays in memory only, like the model state).
+- Log lines (`info`): `update check skipped: off`, `update check skipped: checked less than 24
+  hours ago`, `update check: 0.11.2 is current`, `update check: 0.12.0 is out`.
+- Codes: `update_check_failed` (`docs/messages.md`, section "Update check (v0.12)").
+
+### Mock (`src/api/mockUpdate.ts`)
+
+- Current version `"0.0.0-mock"`. The URL parameter `?update=newer|none|failed` (default
+  `newer`) chooses the answer: `newer` gives latest `"0.0.1"`, url
+  `https://github.com/baptgb/mbox-viewer/releases/tag/v0.0.1`, `newer: true`; `none` gives latest
+  `"0.0.0-mock"`, `newer: false`; `failed` rejects with an `AppError` of code
+  `update_check_failed`. `window.__mboxMock.update.set(kind)` switches it at runtime.
+- Every check writes `updates.last_checked` in the mock settings; `startupUpdateCheck` applies
+  the backend rule on them and answers `null` on `failed` (with a `console.warn`);
+  `getUpdateStatus` returns the last result of the session.

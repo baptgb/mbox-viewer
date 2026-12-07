@@ -864,6 +864,49 @@ pub async fn set_settings(
 }
 
 // ---------------------------------------------------------------------------------------------
+// Update check: contract in docs/contracts.md, "Update check (v0.12)". No event: the frontend
+// calls `startup_update_check` once, about 5 seconds after it has loaded.
+
+/// "Check now": reads `latest.json`, stores `updates.last_checked` (even on a failure) and
+/// keeps the result for `get_update_status`. Error: `update_check_failed`.
+#[tauri::command]
+pub async fn check_for_update(state: State<'_, AppState>) -> Result<crate::update::UpdateCheck> {
+    let state = state.inner().clone();
+    blocking(move || {
+        state.run_update_check(&crate::update::https_fetcher(), crate::model::now_secs())
+    })
+    .await
+}
+
+/// Startup check: `null` without any request when the check is off or the last one is younger
+/// than 24 hours; otherwise like `check_for_update`, but a failure is logged and answers `null`.
+#[tauri::command]
+pub async fn startup_update_check(
+    state: State<'_, AppState>,
+) -> Result<Option<crate::update::UpdateCheck>> {
+    let state = state.inner().clone();
+    blocking(move || {
+        Ok(state.startup_update_check(&crate::update::https_fetcher(), crate::model::now_secs()))
+    })
+    .await
+}
+
+/// The last result of either check command in this session, `null` before the first one.
+#[tauri::command]
+pub async fn get_update_status(
+    state: State<'_, AppState>,
+) -> Result<Option<crate::update::UpdateCheck>> {
+    let state = state.inner().clone();
+    blocking(move || Ok(state.last_update_check())).await
+}
+
+/// Version of the running app (`CARGO_PKG_VERSION`).
+#[tauri::command]
+pub async fn get_app_version() -> Result<String> {
+    blocking(|| Ok(crate::state::APP_VERSION.to_string())).await
+}
+
+// ---------------------------------------------------------------------------------------------
 // MCP server configuration: contract in docs/contracts.md, "MCP server (v0.4)".
 
 /// Generates a new token (keeps the other settings), persists and returns the settings.

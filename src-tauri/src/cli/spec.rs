@@ -781,6 +781,22 @@ pub static GUI_COVERAGE: &[(&str, Coverage)] = &[
     ("get_settings", Coverage::Cli("--settings")),
     ("set_settings", Coverage::Cli("--set-settings")),
     (
+        "check_for_update",
+        Coverage::Excluded(
+            "window only: the command line and the Docker image never check for updates; \
+             compare --version with the releases page",
+        ),
+    ),
+    (
+        "startup_update_check",
+        Coverage::Excluded("window only: the startup update check of the app"),
+    ),
+    (
+        "get_update_status",
+        Coverage::Excluded("window only: the result of an update check of the app"),
+    ),
+    ("get_app_version", Coverage::Cli("--version")),
+    (
         "regenerate_mcp_token",
         Coverage::Cli("--regenerate-mcp-token"),
     ),

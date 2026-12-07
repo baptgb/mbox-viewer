@@ -24,6 +24,7 @@ import type {
   StatisticsGroupBy,
   QueryCount,
   Suggestion,
+  UpdateCheck,
 } from "./types";
 
 export type Unsubscribe = () => void;
@@ -110,6 +111,19 @@ export interface Api {
   revealMcpAuditLog(): Promise<void>;
   /** Copies text to the system clipboard. */
   copyText(text: string): Promise<void>;
+
+  // --- Update check (contracts: "Update check (v0.12)"); no event ---
+  /** "Check now": reads latest.json; rejects with code `update_check_failed`. Writes `updates.last_checked`. */
+  checkForUpdate(): Promise<UpdateCheck>;
+  /**
+   * Called once, about 5 s after the frontend loaded: null without any request when `updates.check`
+   * is off or the last check is younger than 24 hours; null on a failure (never an error).
+   */
+  startupUpdateCheck(): Promise<UpdateCheck | null>;
+  /** The last result of either check in this session, null before the first one. */
+  getUpdateStatus(): Promise<UpdateCheck | null>;
+  /** Version of the running app ("0.0.0-mock" in the mock). */
+  getAppVersion(): Promise<string>;
 
   // --- Local model for meaning search (contracts: "Local model (v0.9)") ---
   /** Current status of the optional local model (no network access). */

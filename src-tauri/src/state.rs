@@ -676,6 +676,10 @@ pub struct AppState {
     /// Set by [`AppState::cancel_all`] and never cleared: work registered afterwards starts
     /// already cancelled (see [`AppState::cancel_token`]).
     cancelled: Arc<AtomicBool>,
+    /// Result of the last successful update check of this session (`check_for_update` or
+    /// `startup_update_check`), `None` before the first one.
+    #[cfg(feature = "gui")]
+    last_update_check: Arc<Mutex<Option<crate::update::UpdateCheck>>>,
     /// Called by [`AppState::remove`] just before it takes the cross-process lock of the
     /// annotations of the mailbox (tests).
     #[cfg(test)]
@@ -767,6 +771,8 @@ impl AppState {
             activity: Arc::new(Activity::default()),
             no_auto_embedding: Arc::new(AtomicBool::new(false)),
             cancelled: Arc::new(AtomicBool::new(false)),
+            #[cfg(feature = "gui")]
+            last_update_check: Arc::new(Mutex::new(None)),
             #[cfg(test)]
             annotations_lock_hook: None,
             data_dir,
@@ -958,6 +964,88 @@ impl AppState {
         match crate::settings::save(&self.data_dir, &next) {
             Ok(()) => *current = next,
             Err(e) => log::error!("cannot stop sharing {mailbox_id} with the MCP server: {e}"),
+        }
+    }
+
+    /// Stores `updates.last_checked = now` (owned by the backend: `set_settings` keeps the
+    /// stored value) and persists it. The value is kept in memory even when the write fails
+    /// (logged), or is skipped because `settings.json` could not be read at startup (so the
+    /// defaults never replace the user's file).
+    #[cfg(feature = "gui")]
+    pub fn set_update_last_checked(&self, now: i64) {
+        let mut current = self.lock_settings();
+        let mut next = current.clone();
+        next.updates.last_checked = Some(now);
+        if self.settings_unparsed.load(Ordering::SeqCst) {
+            log::warn!(
+                "settings.json could not be read: the time of the update check is not saved"
+            );
+        } else if let Err(e) = crate::settings::save(&self.data_dir, &next) {
+            log::warn!("cannot save the time of the update check: {e}");
+        }
+        *current = next;
+    }
+
+    /// Result of the last successful update check of this session.
+    #[cfg(feature = "gui")]
+    pub fn last_update_check(&self) -> Option<crate::update::UpdateCheck> {
+        self.last_update_check
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone()
+    }
+
+    /// One update check through `fetcher` (`check_for_update`): `last_checked` is written
+    /// whatever the outcome (a failed request counts as a check), a success is kept as the
+    /// last result, an error is returned unchanged.
+    #[cfg(feature = "gui")]
+    pub(crate) fn run_update_check(
+        &self,
+        fetcher: &dyn crate::net::Fetcher,
+        now: i64,
+    ) -> Result<crate::update::UpdateCheck> {
+        let result = crate::update::run(fetcher, APP_VERSION, now);
+        self.set_update_last_checked(now);
+        if let Ok(check) = &result {
+            *self
+                .last_update_check
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner) = Some(check.clone());
+        }
+        result
+    }
+
+    /// The startup check (`startup_update_check`): `None` without any request when
+    /// [`crate::update::should_check`] says no; otherwise [`AppState::run_update_check`], whose
+    /// failure is logged and answers `None`.
+    #[cfg(feature = "gui")]
+    pub(crate) fn startup_update_check(
+        &self,
+        fetcher: &dyn crate::net::Fetcher,
+        now: i64,
+    ) -> Option<crate::update::UpdateCheck> {
+        let updates = self.settings().updates;
+        if !crate::update::should_check(&updates, now) {
+            if updates.check {
+                log::info!("update check skipped: checked less than 24 hours ago");
+            } else {
+                log::info!("update check skipped: off");
+            }
+            return None;
+        }
+        match self.run_update_check(fetcher, now) {
+            Ok(check) => {
+                if check.newer {
+                    log::info!("update check: {} is out", check.latest);
+                } else {
+                    log::info!("update check: {} is current", check.current);
+                }
+                Some(check)
+            }
+            Err(e) => {
+                log::warn!("update check failed: {e}");
+                None
+            }
         }
     }
 
@@ -5727,6 +5815,150 @@ mod tests {
         };
         assert!(state.set_settings(fr).is_err());
         assert_eq!(state.settings(), Settings::default());
+    }
+
+    /// `latest.json` of a release newer than any real version.
+    #[cfg(feature = "gui")]
+    const LATEST_BODY: &[u8] = br#"{"version":"99.0.0","date":"2026-12-09","url":"https://github.com/baptgb/mbox-viewer/releases/tag/v99.0.0"}"#;
+
+    #[cfg(feature = "gui")]
+    fn update_fetcher() -> crate::net::FakeFetcher {
+        crate::net::FakeFetcher::default().with_answer(
+            crate::update::LATEST_URL,
+            200,
+            &[],
+            LATEST_BODY,
+        )
+    }
+
+    #[cfg(feature = "gui")]
+    fn requests(fetcher: &crate::net::FakeFetcher) -> usize {
+        fetcher.requests.lock().expect("lock").len()
+    }
+
+    #[cfg(feature = "gui")]
+    #[test]
+    fn update_last_checked_is_persisted_with_the_other_settings_kept() {
+        use crate::settings::{Language, UpdateSettings};
+        let env = env();
+        let mut settings = Settings {
+            language: Language::Fr,
+            ..Settings::default()
+        };
+        settings.updates = UpdateSettings {
+            check: true,
+            skipped: Some("0.12.0".into()),
+            last_checked: None,
+        };
+        env.state.set_settings(settings.clone()).expect("set");
+
+        env.state.set_update_last_checked(1_700_000_000);
+        settings.updates.last_checked = Some(1_700_000_000);
+        assert_eq!(env.state.settings(), settings);
+        assert_eq!(AppState::load(env.data.clone()).settings(), settings);
+        // A later `set_settings` (frontend copy without the value) keeps it.
+        let mut frontend = settings.clone();
+        frontend.updates.last_checked = None;
+        let stored = env.state.set_settings(frontend).expect("set");
+        assert_eq!(stored.updates.last_checked, Some(1_700_000_000));
+    }
+
+    #[cfg(feature = "gui")]
+    #[test]
+    fn update_last_checked_never_replaces_an_unreadable_settings_file() {
+        let env = env();
+        std::fs::create_dir_all(&env.data).expect("mkdir");
+        let file = env.data.join(crate::settings::SETTINGS_FILE);
+        std::fs::write(&file, b"{oops").expect("write");
+        let state = AppState::load(env.data.clone());
+        state.set_update_last_checked(42);
+        assert_eq!(state.settings().updates.last_checked, Some(42));
+        assert_eq!(std::fs::read(&file).expect("read"), b"{oops");
+    }
+
+    #[cfg(feature = "gui")]
+    #[test]
+    fn update_last_checked_write_failure_is_not_an_error() {
+        let tmp = tempfile::tempdir().expect("tmp");
+        let data = tmp.path().join("data");
+        std::fs::write(&data, b"").expect("write");
+        let state = AppState::new(data);
+        state.set_update_last_checked(42);
+        assert_eq!(state.settings().updates.last_checked, Some(42));
+    }
+
+    #[cfg(feature = "gui")]
+    #[test]
+    fn an_update_check_records_its_time_and_keeps_the_last_result() {
+        let env = env();
+        assert!(env.state.last_update_check().is_none());
+        let fetcher = update_fetcher();
+        let check = env.state.run_update_check(&fetcher, 1_000).expect("check");
+        assert_eq!(check.current, APP_VERSION);
+        assert_eq!(check.latest, "99.0.0");
+        assert!(check.newer);
+        assert_eq!(check.checked_at, 1_000);
+        assert_eq!(env.state.settings().updates.last_checked, Some(1_000));
+        assert_eq!(
+            env.state.last_update_check().map(|c| c.latest),
+            Some("99.0.0".to_string())
+        );
+
+        // A failure passes through, counts as a check and keeps the previous result.
+        let failing = crate::net::FakeFetcher::default();
+        let err = env
+            .state
+            .run_update_check(&failing, 2_000)
+            .expect_err("404");
+        assert_eq!(err.code(), Some(ErrorCode::UpdateCheckFailed));
+        assert_eq!(env.state.settings().updates.last_checked, Some(2_000));
+        assert_eq!(
+            env.state.last_update_check().map(|c| c.checked_at),
+            Some(1_000)
+        );
+    }
+
+    #[cfg(feature = "gui")]
+    #[test]
+    fn startup_update_check_follows_the_setting_and_the_interval() {
+        use crate::update::CHECK_INTERVAL_SECS;
+        let env = env();
+        let fetcher = update_fetcher();
+        // Off (the default): no request, nothing written.
+        assert!(env.state.startup_update_check(&fetcher, 10_000).is_none());
+        assert_eq!(requests(&fetcher), 0);
+        assert_eq!(env.state.settings().updates.last_checked, None);
+
+        let mut settings = env.state.settings();
+        settings.updates.check = true;
+        env.state.set_settings(settings).expect("set");
+        let check = env
+            .state
+            .startup_update_check(&fetcher, 10_000)
+            .expect("checked");
+        assert_eq!(check.checked_at, 10_000);
+        assert_eq!(requests(&fetcher), 1);
+        assert_eq!(env.state.settings().updates.last_checked, Some(10_000));
+        assert_eq!(
+            env.state.last_update_check().map(|c| c.checked_at),
+            Some(10_000)
+        );
+
+        // Within 24 hours: no request.
+        let soon = 10_000 + CHECK_INTERVAL_SECS - 1;
+        assert!(env.state.startup_update_check(&fetcher, soon).is_none());
+        assert_eq!(requests(&fetcher), 1);
+
+        // Due again; a failure answers None but still counts as a check.
+        let due = 10_000 + CHECK_INTERVAL_SECS;
+        let failing = crate::net::FakeFetcher::default();
+        assert!(env.state.startup_update_check(&failing, due).is_none());
+        assert_eq!(requests(&failing), 1);
+        assert_eq!(env.state.settings().updates.last_checked, Some(due));
+        assert_eq!(
+            env.state.last_update_check().map(|c| c.checked_at),
+            Some(10_000)
+        );
     }
 
     #[test]
