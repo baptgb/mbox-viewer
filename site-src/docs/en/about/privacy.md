@@ -13,9 +13,9 @@ related:
 faq:
   - q: Does Mbox Viewer send my emails anywhere?
     a: >-
-      No. Mbox Viewer reads your `.mbox` files on your computer and never sends anything about you
-      or your mail. It has no account and no telemetry. It connects to the network only when you
-      click something or turn an option on, and this page lists each of these connections.
+      No. Your mail never leaves your computer, and the app sends no telemetry and no identifier.
+      It has no account and connects to the network only when you click something or turn an
+      option on. This page lists every connection the app can make, and when.
   - q: Does Mbox Viewer modify my mbox file?
     a: >-
       No. The app opens the file read-only. The index, the tags and the virtual folders live in the

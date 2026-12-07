@@ -1,6 +1,6 @@
 # Mbox Viewer documentation (English)
 
-> Mbox Viewer is a free, open source desktop app for macOS, Windows and Linux that opens, searches and sorts mbox files on your computer. It also opens Google Takeout .zip archives, split exports included, .mbox.gz files and Maildir folders, and imports .eml files, Apple Mail .emlx files and folders of them into an mbox copy. Search covers the text of PDF, Office, OpenDocument, RTF, text and HTML attachments, and a Filters panel counts the senders, months and labels of a search. Optional AI search finds messages about a topic even without the exact words, with a 149 MB local model downloaded once that runs offline. Dynamic folders keep a saved search up to date, and a folder or a selection of messages can be exported to one .mbox file or a zip of .eml files. It never modifies your mail files and never sends anything about you or your mail over the Internet. Its local MCP server gives AI agents 18 tools, including attachment text, statistics, similar messages, search across mailboxes and export to .mbox or .eml files. The same executable is a command line that indexes, searches, tags, exports and extracts mail from scripts and prints its results as JSON.
+> Mbox Viewer is a free, open source desktop app for macOS, Windows and Linux that opens, searches and sorts mbox files on your computer. It also opens Google Takeout .zip archives, split exports included, .mbox.gz files and Maildir folders, and imports .eml files, Apple Mail .emlx files and folders of them into an mbox copy. Search covers the text of PDF, Office, OpenDocument, RTF, text and HTML attachments, and a Filters panel counts the senders, months and labels of a search. Optional AI search finds messages about a topic even without the exact words, with a 149 MB local model downloaded once that runs offline. Dynamic folders keep a saved search up to date, and a folder or a selection of messages can be exported to one .mbox file or a zip of .eml files. It never modifies your mail files, your mail never leaves your computer, and it sends no telemetry and no identifier. Its local MCP server gives AI agents 18 tools, including attachment text, statistics, similar messages, search across mailboxes and export to .mbox or .eml files. The same executable is a command line that indexes, searches, tags, exports and extracts mail from scripts and prints its results as JSON.
 
 Source: https://baptgb.github.io/mbox-viewer/docs/
 
@@ -10819,7 +10819,7 @@ them.
 
 ### Does Mbox Viewer send my emails anywhere?
 
-No. Mbox Viewer reads your `.mbox` files on your computer and never sends anything about you or your mail. It has no account and no telemetry. It connects to the network only when you click something or turn an option on, and this page lists each of these connections.
+No. Your mail never leaves your computer, and the app sends no telemetry and no identifier. It has no account and connects to the network only when you click something or turn an option on. This page lists every connection the app can make, and when.
 
 ### Does Mbox Viewer modify my mbox file?
 

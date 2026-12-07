@@ -1450,9 +1450,9 @@ Released in v0.9.0. Spec:
 `docs/superpowers/specs/2026-12-03-local-model-design.md` (this section is authoritative where
 they differ). Backend: `src-tauri/src/model/` (manifest, installer, embedder, vector store,
 embedding jobs), `src-tauri/src/index/semantic.rs` (meaning and hybrid ranking). Without the
-model the app behaves exactly as v0.8. Apart from the remote images the user chooses to show, the
-only network access the app opens on its own is the download started by `install_model` (or
-`reinstall_model`).
+model the app behaves exactly as v0.8. The model download, started by `install_model` (or
+`reinstall_model`), is one of the app's network accesses; the others are the remote images the
+user chooses to show and the opt-in update check (section "Update check (v0.12)").
 
 ### Model
 

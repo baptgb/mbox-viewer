@@ -35,12 +35,13 @@ const DISK_MARGIN_PERCENT: u64 = 5;
 const TEST_SENTENCE: &str = "The invoice for March is attached.";
 
 /// The real client of the model download: `User-Agent: Mbox-Viewer/<version>`, connect timeout
-/// 30 s, 60 s per read.
+/// 30 s, 60 s per read, no total budget (a large download on a slow link may legitimately take long).
 pub fn https_fetcher() -> HttpsFetcher {
     HttpsFetcher::new(
         &format!("Mbox-Viewer/{}", crate::state::APP_VERSION),
         Duration::from_secs(30),
         Duration::from_secs(60),
+        None,
     )
 }
 

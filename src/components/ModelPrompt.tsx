@@ -4,7 +4,7 @@
 // enables (with examples of queries and the subjects they find), the size of the one-time download,
 // the network behaviour, and the other AI option (the MCP server, whose agent sends what it reads to
 // its model provider), with a link to that section of the Settings. Install starts the download
-// (the only connection the app opens on its own) and the dialog then shows its progress with a
+// (a connection the app opens only because the user clicked) and the dialog then shows its progress with a
 // Cancel button; it closes by itself when the model is installed. Not now postpones the proposal by
 // 7 days, Never stores `never`, Escape or Close dismisses it for this start only (a running download
 // goes on).

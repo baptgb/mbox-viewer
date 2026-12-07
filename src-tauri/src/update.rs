@@ -141,9 +141,18 @@ pub fn run(fetcher: &dyn Fetcher, current: &str, now: i64) -> Result<UpdateCheck
     })
 }
 
-/// The real client of the check: [`USER_AGENT`], 5 second connect and 10 second read timeouts.
+/// Total time allowed for one check: DNS, every redirect and the body read.
+pub const TOTAL_TIMEOUT: Duration = Duration::from_secs(10);
+
+/// The real client of the check: [`USER_AGENT`], 5 second connect (and DNS) timeout, 10 second
+/// read timeout, and [`TOTAL_TIMEOUT`] for the whole request.
 pub fn https_fetcher() -> HttpsFetcher {
-    HttpsFetcher::new(USER_AGENT, Duration::from_secs(5), Duration::from_secs(10))
+    HttpsFetcher::new(
+        USER_AGENT,
+        Duration::from_secs(5),
+        Duration::from_secs(10),
+        Some(TOTAL_TIMEOUT),
+    )
 }
 
 #[cfg(test)]
@@ -162,6 +171,14 @@ mod tests {
             }
             other => panic!("not coded: {other:?}"),
         }
+    }
+
+    #[test]
+    fn the_real_client_has_a_total_budget() {
+        assert_eq!(
+            https_fetcher().limits(),
+            (Some(TOTAL_TIMEOUT), Some(Duration::from_secs(5)))
+        );
     }
 
     #[test]

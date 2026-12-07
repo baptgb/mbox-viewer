@@ -120,7 +120,7 @@ export interface Api {
    * is off or the last check is younger than 24 hours; null on a failure (never an error).
    */
   startupUpdateCheck(): Promise<UpdateCheck | null>;
-  /** The last result of either check in this session, null before the first one. */
+  /** The last successful result of either check in this session, null before the first one. */
   getUpdateStatus(): Promise<UpdateCheck | null>;
   /** Version of the running app ("0.0.0-mock" in the mock). */
   getAppVersion(): Promise<string>;
@@ -129,8 +129,8 @@ export interface Api {
   /** Current status of the optional local model (no network access). */
   getModelStatus(): Promise<ModelStatus>;
   /**
-   * Starts the one-time download of the model in the background (the only network access of the
-   * app, only after the user asked for it); progress comes through `onModelStatus`. `fallback`:
+   * Starts the one-time download of the model in the background (a network access made only
+   * after the user asked for it); progress comes through `onModelStatus`. `fallback`:
    * the user confirmed the larger download of the original model.
    */
   installModel(fallback?: boolean): Promise<ModelStatus>;

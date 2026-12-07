@@ -788,8 +788,8 @@ pub async fn get_model_status(state: State<'_, AppState>) -> Result<crate::model
     blocking(move || Ok(state.model_status())).await
 }
 
-/// Starts the one-time download of the model in the background (the only network access of the
-/// app); `fallback`: the official file, after the user confirmed its size.
+/// Starts the one-time download of the model in the background (through `crate::net`, like the
+/// opt-in update check); `fallback`: the official file, after the user confirmed its size.
 #[tauri::command]
 pub async fn install_model(
     state: State<'_, AppState>,
@@ -868,7 +868,7 @@ pub async fn set_settings(
 // calls `startup_update_check` once, about 5 seconds after it has loaded.
 
 /// "Check now": reads `latest.json`, stores `updates.last_checked` (even on a failure) and
-/// keeps the result for `get_update_status`. Error: `update_check_failed`.
+/// keeps a success for `get_update_status`. Error: `update_check_failed`.
 #[tauri::command]
 pub async fn check_for_update(state: State<'_, AppState>) -> Result<crate::update::UpdateCheck> {
     let state = state.inner().clone();
@@ -891,7 +891,8 @@ pub async fn startup_update_check(
     .await
 }
 
-/// The last result of either check command in this session, `null` before the first one.
+/// The last successful result of either check command in this session, `null` before the
+/// first one.
 #[tauri::command]
 pub async fn get_update_status(
     state: State<'_, AppState>,

@@ -1,16 +1,17 @@
 //! The HTTP client of the app. **The only file that names the HTTP client (`ureq`)**: a test
 //! fails the build if any other module does. Used by the one-time model download
-//! (`model::install`) and, later, by the update check.
+//! (`model::install`) and by the optional update check (`update`).
 //!
 //! - HTTPS only, at most [`MAX_REDIRECTS`] redirects, each checked against [`allowed_url`]
 //!   (Hugging Face for the model, GitHub's release hosts for the update check).
 //! - Redirects are followed by hand (the agent follows none), so every hop is checked.
-//! - Proxy from the standard environment variables; the caller gives the `User-Agent` and the
-//!   timeouts; no cookie, no authentication.
+//! - Proxy from the standard environment variables; the caller gives the `User-Agent`, the
+//!   timeouts and an optional total budget for the whole request (every hop and the body
+//!   included); no cookie, no authentication.
 
 use std::io::Read;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 /// Most redirects followed for one request.
 pub const MAX_REDIRECTS: usize = 5;
@@ -18,7 +19,8 @@ pub const MAX_REDIRECTS: usize = 5;
 /// Failure of a request.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum FetchError {
-    /// HTTP 404 or 410: the file is gone (the int8 copy may have disappeared).
+    /// HTTP 404 or 410: the file is gone (for the model, the int8 copy may have disappeared;
+    /// for the update check, no release carries `latest.json`).
     Gone(u16),
     /// Any other HTTP status outside 2xx.
     Status(u16),
@@ -106,23 +108,32 @@ struct Answer {
     body: Box<dyn Read + Send>,
 }
 
-/// The redirect loop shared by [`HttpsFetcher`] and the test fetcher: checks the cancel flag
-/// and [`allowed_url`] before each hop, sends it with `send`, follows at most
-/// [`MAX_REDIRECTS`] redirects and maps the final status.
+/// The redirect loop shared by [`HttpsFetcher`] and the test fetcher: checks the cancel flag,
+/// the deadline and [`allowed_url`] before each hop, sends it with `send`, follows at most
+/// [`MAX_REDIRECTS`] redirects and maps the final status. With a `budget`, the deadline is
+/// `budget` after the first call of `now`; `send` receives the time left (`None` without a
+/// budget), which caps everything the hop does, the body read included.
 fn follow(
     url: &str,
     cancel: &AtomicBool,
-    mut send: impl FnMut(&str) -> std::result::Result<Answer, FetchError>,
+    budget: Option<Duration>,
+    now: impl Fn() -> Instant,
+    mut send: impl FnMut(&str, Option<Duration>) -> std::result::Result<Answer, FetchError>,
 ) -> std::result::Result<Fetched, FetchError> {
+    let deadline = budget.map(|budget| now() + budget);
     let mut current = url.to_string();
     for _ in 0..=MAX_REDIRECTS {
         if cancel.load(Ordering::SeqCst) {
             return Err(FetchError::Network("cancelled".into()));
         }
+        let left = deadline.map(|deadline| deadline.saturating_duration_since(now()));
+        if left == Some(Duration::ZERO) {
+            return Err(FetchError::Network("timed out".into()));
+        }
         if !allowed_url(&current) {
             return Err(FetchError::Redirect(current));
         }
-        let answer = send(&current)?;
+        let answer = send(&current, left)?;
         match answer.status {
             200 | 206 => {
                 return Ok(Fetched {
@@ -147,18 +158,29 @@ fn follow(
 /// The real client: `ureq` over `rustls` with the Mozilla roots of `webpki-roots`.
 pub struct HttpsFetcher {
     agent: ureq::Agent,
+    /// Total time allowed for one [`Fetcher::get`], every hop and the body read included.
+    budget: Option<Duration>,
 }
 
 impl HttpsFetcher {
     /// Client sending `user_agent`, with `connect` as the connect timeout and `read` as the
-    /// timeout of the response headers and of each read of the body.
-    pub fn new(user_agent: &str, connect: Duration, read: Duration) -> Self {
+    /// timeout of the response headers and of each read of the body. With a `total` budget,
+    /// one [`Fetcher::get`] (DNS, every hop and the body read) ends after `total` at the
+    /// latest, and the DNS lookup is also bounded by `connect`; without one (the model
+    /// download), only the per-phase timeouts apply.
+    pub fn new(
+        user_agent: &str,
+        connect: Duration,
+        read: Duration,
+        total: Option<Duration>,
+    ) -> Self {
         let config = ureq::Agent::config_builder()
             .https_only(true)
             .max_redirects(0)
             .http_status_as_error(false)
             .save_redirect_history(false)
             .proxy(ureq::Proxy::try_from_env())
+            .timeout_resolve(total.map(|_| connect))
             .timeout_connect(Some(connect))
             .timeout_recv_response(Some(read))
             .timeout_per_read(Some(read))
@@ -166,7 +188,14 @@ impl HttpsFetcher {
             .build();
         HttpsFetcher {
             agent: config.into(),
+            budget: total,
         }
+    }
+
+    /// The total budget and the DNS timeout, for the tests of the callers.
+    #[cfg(test)]
+    pub(crate) fn limits(&self) -> (Option<Duration>, Option<Duration>) {
+        (self.budget, self.agent.config().timeouts().resolve)
     }
 }
 
@@ -177,10 +206,15 @@ impl Fetcher for HttpsFetcher {
         from: u64,
         cancel: &AtomicBool,
     ) -> std::result::Result<Fetched, FetchError> {
-        follow(url, cancel, |current| {
+        follow(url, cancel, self.budget, Instant::now, |current, left| {
             let mut request = self.agent.get(current);
             if from > 0 {
                 request = request.header("Range", format!("bytes={from}-"));
+            }
+            if let Some(left) = left {
+                // Caps this hop end to end (DNS, connect, headers and body): what is left of
+                // the budget when the hop starts.
+                request = request.config().timeout_global(Some(left)).build();
             }
             let response = request
                 .call()
@@ -200,14 +234,14 @@ impl Fetcher for HttpsFetcher {
     }
 }
 
-/// In-memory server for the tests: per URL, a scripted answer (status, headers, body), or a
-/// file served with `200` (`206` from a range request), or an error returned instead of an
-/// answer. Requests go through the same redirect loop as [`HttpsFetcher`]. A URL with nothing
-/// configured answers `500`.
 /// A scripted answer of the [`FakeFetcher`]: status, headers (name, value), body.
 #[cfg(test)]
 pub(crate) type Scripted = (u16, Vec<(String, String)>, Vec<u8>);
 
+/// In-memory server for the tests: per URL, a scripted answer (status, headers, body), or a
+/// file served with `200` (`206` from a range request), or an error returned instead of an
+/// answer. Requests go through the same redirect loop as [`HttpsFetcher`], on a fake clock that
+/// moves by `hop_cost` per request. A URL with nothing configured answers `500`.
 #[cfg(test)]
 #[derive(Default)]
 pub(crate) struct FakeFetcher {
@@ -223,6 +257,14 @@ pub(crate) struct FakeFetcher {
     pub(crate) cut_after: std::sync::Mutex<std::collections::HashMap<String, usize>>,
     /// Every request sent (each redirect hop included): URL and `from`.
     pub(crate) requests: std::sync::Mutex<Vec<(String, u64)>>,
+    /// Total budget of one `get`, as [`HttpsFetcher`] has.
+    pub(crate) budget: Option<Duration>,
+    /// Fake time spent by each request.
+    pub(crate) hop_cost: Duration,
+    /// Fake time elapsed since the fetcher was made.
+    pub(crate) elapsed: std::sync::Mutex<Duration>,
+    /// Time left given to each request (`None` without a budget).
+    pub(crate) left: std::sync::Mutex<Vec<Option<Duration>>>,
 }
 
 #[cfg(test)]
@@ -292,7 +334,18 @@ impl Fetcher for FakeFetcher {
         from: u64,
         cancel: &AtomicBool,
     ) -> std::result::Result<Fetched, FetchError> {
-        follow(url, cancel, |current| self.answer(current, from))
+        let start = Instant::now();
+        follow(
+            url,
+            cancel,
+            self.budget,
+            || start + *self.elapsed.lock().expect("lock"),
+            |current, left| {
+                self.left.lock().expect("lock").push(left);
+                *self.elapsed.lock().expect("lock") += self.hop_cost;
+                self.answer(current, from)
+            },
+        )
     }
 }
 
@@ -388,6 +441,7 @@ mod tests {
             "Mbox-Viewer/test",
             Duration::from_secs(30),
             Duration::from_secs(60),
+            Some(Duration::from_secs(10)),
         );
         let cancel = AtomicBool::new(false);
         assert!(matches!(
@@ -464,6 +518,48 @@ mod tests {
     }
 
     #[test]
+    fn the_total_budget_spans_every_hop() {
+        let cancel = AtomicBool::new(false);
+        // Each hop takes 4 s of a 10 s budget: the third hop gets 2 s, the fourth never starts.
+        let looping = FakeFetcher {
+            budget: Some(Duration::from_secs(10)),
+            hop_cost: Duration::from_secs(4),
+            ..FakeFetcher::default()
+        }
+        .with_answer(LATEST, 302, &[("Location", LATEST)], b"");
+        assert_eq!(
+            looping.get(LATEST, 0, &cancel).err(),
+            Some(FetchError::Network("timed out".into()))
+        );
+        assert_eq!(
+            *looping.left.lock().expect("lock"),
+            [10, 6, 2].map(|s| Some(Duration::from_secs(s)))
+        );
+
+        // Without a budget, nothing is capped (the model download).
+        let unbounded = FakeFetcher {
+            hop_cost: Duration::from_secs(3600),
+            ..FakeFetcher::default()
+        }
+        .with_answer(LATEST, 302, &[("Location", ASSET)], b"")
+        .with_answer(ASSET, 200, &[], b"{}");
+        assert_eq!(
+            body(unbounded.get(LATEST, 0, &cancel).expect("fetched")),
+            b"{}"
+        );
+        assert_eq!(*unbounded.left.lock().expect("lock"), [None, None]);
+    }
+
+    #[test]
+    fn the_real_client_carries_its_limits() {
+        let second = Duration::from_secs(1);
+        let bounded = HttpsFetcher::new("t", 5 * second, 10 * second, Some(10 * second));
+        assert_eq!(bounded.limits(), (Some(10 * second), Some(5 * second)));
+        let unbounded = HttpsFetcher::new("t", 30 * second, 60 * second, None);
+        assert_eq!(unbounded.limits(), (None, None));
+    }
+
+    #[test]
     fn the_fake_maps_statuses_ranges_and_cuts() {
         let cancel = AtomicBool::new(false);
         let mut fetcher = FakeFetcher::default()
@@ -518,7 +614,7 @@ mod tests {
         assert_eq!(body(whole), b"abcdef");
     }
 
-    /// The only network path: no module but this one names the HTTP client.
+    /// The single HTTP client: no module but this one names it.
     #[test]
     fn no_other_module_uses_the_http_client() {
         let src = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("src");

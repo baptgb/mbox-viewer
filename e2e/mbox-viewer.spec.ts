@@ -1367,7 +1367,9 @@ test.describe("AI search and local model", () => {
     const dialog = page.getByTestId("model-prompt");
     await expect(dialog.getByRole("heading", { name: "Activer la recherche IA avec un modèle local ?" })).toBeVisible();
     await expect(dialog).toContainText("Il faut pour cela un téléchargement unique de 149 Mo.");
-    await expect(dialog).toContainText("Après ce téléchargement, le modèle fonctionne hors connexion.");
+    await expect(dialog).toContainText(
+      "Après ce téléchargement, le modèle fonctionne hors connexion, et la recherche IA n'envoie rien sur Internet.",
+    );
     const examples = dialog.getByTestId("model-prompt-examples");
     await expect(examples.getByRole("heading", { name: "Vous tapez / il trouve aussi" })).toBeVisible();
     await expect(examples.getByTestId("model-example-query")).toHaveText(["facture de mars", "problème de connexion wifi", "rendez-vous chez le dentiste"]);

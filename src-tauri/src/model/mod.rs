@@ -3,7 +3,7 @@
 //! Contract: `docs/contracts.md`, section "Local model (v0.9)"; design:
 //! `docs/superpowers/specs/2026-12-03-local-model-design.md`. The model is
 //! potion-multilingual-128M (static embeddings, 256 dimensions), downloaded once on request
-//! ([`install`], the only network code of the app), verified against pinned checksums
+//! ([`install`], through `crate::net`), verified against pinned checksums
 //! ([`manifest`]), loaded lazily ([`host`]) and used to embed messages into one vector file per
 //! mailbox ([`store`], filled by [`job`]).
 //!

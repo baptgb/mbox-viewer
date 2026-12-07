@@ -20,8 +20,7 @@ Design: `docs/superpowers/specs/2026-12-07-update-check-design.md`.
   `"updates": { "check": false, "skipped": null, "last_checked": null }`. The command line and the
   Docker image never check.
 - **Release**: the release workflow attaches `latest.json` (`version`, `date`, `url`) to each
-  release, next to `SHA256SUMS.txt`, and refuses a tag that differs from the version of
-  `package.json`.
+  release, next to `SHA256SUMS.txt`; the version written into it is checked against the tag.
 
 ### Changed
 

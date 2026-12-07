@@ -296,11 +296,11 @@ the reading pane. The app offers it once your first mailbox is ready, and in **S
 search**. The download is **149 MB** (potion-multilingual-128M by The Minish Lab, MIT licence),
 fetched over HTTPS from Hugging Face, checked against SHA-256 checksums built into the app and
 stored in the app data folder. The download sends nothing about your mail. The app then prepares
-each mailbox in the background (about 28 MB of disk per 100,000 messages). The **AI search** button of the search bar merges keyword matches with
-messages found by meaning, and operators keep filtering. The MCP tools `search_messages` and
-`search_all_mailboxes` take `mode`, and the command line takes `--mode`. Without the model,
-everything works exactly as before. **Remove the model…** in Settings deletes the model and the
-prepared data. Details are in the [AI search
+each mailbox in the background (about 28 MB of disk per 100,000 messages). The **AI search**
+button of the search bar merges keyword matches with messages found by meaning, and operators
+keep filtering. The MCP tools `search_messages` and `search_all_mailboxes` take `mode`, and the
+command line takes `--mode`. Without the model, everything works exactly as before. **Remove the
+model…** in Settings deletes the model and the prepared data. Details are in the [AI search
 page](https://baptgb.github.io/mbox-viewer/docs/search/ai-search.html).
 
 ## Sort and classify

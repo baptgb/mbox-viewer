@@ -230,7 +230,7 @@ impl SemanticEmitter for ModelEvents {
 }
 
 /// Real model, run on request only: it downloads the pinned model (149 MB) through
-/// `install_model`, the only network access of the app, unless the data folder already holds it.
+/// `install_model` (a real network access), unless the data folder already holds it.
 /// `MBOX_VIEWER_REAL_DATA_DIR=<empty or reused folder> [MBOX_VIEWER_REAL_MBOXES=a.mbox:b.mbox]
 /// cargo test --test end_to_end real_model -- --ignored --nocapture`. The folder keeps the
 /// model, the indexes and the registry, so the command line and the MCP server of a debug build

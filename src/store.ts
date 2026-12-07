@@ -1376,6 +1376,8 @@ export const useStore = create<AppState>()((set, get) => ({
   async setUpdateCheck(on) {
     const current = get().settings;
     if (current.updates.check === on) return;
+    // turning the check off drops an announcement not answered yet (skipped stays as it is)
+    if (!on) set({ pendingUpdate: null, updatePrompt: null });
     const err = await persistSettings({ ...current, updates: { ...current.updates, check: on } });
     if (err) get().reportError(err);
   },
@@ -1598,7 +1600,9 @@ async function runStartupUpdateCheck() {
   if (!result || seq !== startupUpdateSeq) return;
   // a "Check now" started meanwhile is more recent
   if (statusSeq === updateSeq) useStore.setState({ updateCheck: result });
-  if (!result.newer || result.latest === useStore.getState().settings.updates.skipped) return;
+  const updates = useStore.getState().settings.updates;
+  // the user may have turned the check off while the request was in flight
+  if (!updates.check || !result.newer || result.latest === updates.skipped) return;
   useStore.setState({ pendingUpdate: { version: result.latest, url: result.url, current: result.current } });
 }
 

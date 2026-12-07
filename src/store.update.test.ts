@@ -94,6 +94,50 @@ describe("store: startup update check", () => {
     expect(s().pendingUpdate).toBeNull();
   });
 
+  it("a check turned off while the request is in flight announces nothing", async () => {
+    await withUpdates({ check: true });
+    let release: () => void = () => {};
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const real = mockApi.startupUpdateCheck.bind(mockApi);
+    vi.spyOn(mockApi, "startupUpdateCheck").mockImplementation(async () => {
+      const result = await real();
+      await gate;
+      return result;
+    });
+    await s().init();
+    await vi.advanceTimersByTimeAsync(5_000);
+    await s().setUpdateCheck(false);
+    release();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(s().settings.updates.check).toBe(false);
+    // the request did find a newer version
+    expect(s().updateCheck).toMatchObject({ latest: MOCK_LATEST_VERSION, newer: true });
+    expect(s().updatePrompt).toBeNull();
+    expect(s().pendingUpdate).toBeNull();
+  });
+
+  it("turning the check off drops a pending or shown announcement without writing skipped", async () => {
+    await withUpdates({ check: true });
+    await s().init();
+    s().setSettingsOpen(true);
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(s().pendingUpdate).toEqual(PROMPT);
+    await s().setUpdateCheck(false);
+    expect(s().pendingUpdate).toBeNull();
+    s().setSettingsOpen(false);
+    expect(s().updatePrompt).toBeNull();
+
+    await s().setUpdateCheck(true);
+    useStore.setState({ updatePrompt: PROMPT });
+    await s().setUpdateCheck(false);
+    expect(s().updatePrompt).toBeNull();
+    expect(s().pendingUpdate).toBeNull();
+    expect(s().settings.updates.skipped).toBeNull();
+    expect((await mockApi.getSettings()).updates.skipped).toBeNull();
+  });
+
   it("resetStore cancels a scheduled check", async () => {
     await withUpdates({ check: true });
     const startup = vi.spyOn(mockApi, "startupUpdateCheck");

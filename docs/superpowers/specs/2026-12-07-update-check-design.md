@@ -96,7 +96,7 @@ pub struct UpdateSettings {
     /// The newest version the user dismissed in the startup dialog ("0.11.3"), or None.
     pub skipped: Option<String>,
     /// Unix time (seconds) of the last request, successful or not, or None.
-    pub last_checked: Option<u64>,
+    pub last_checked: Option<i64>,
 }
 ```
 
@@ -137,11 +137,11 @@ writes `last_checked` itself after each request. Contract section "Settings" is 
   `update_check_failed`.
 - `startup_update_check()` → `UpdateCheck | null`. Called by the frontend once, about 5 seconds
   after it has loaded (so no event can be lost while the webview starts). It returns `null`
-  without any request when `updates.check` is false or `last_checked` is younger than 24 hours;
-  otherwise it runs `check` and returns its result, or `null` on failure (logged at `warn`, never
+  without any request when `updates.check` is false or `last_checked` is younger than 24 hours
+  (a `last_checked` in the future counts as due: the clock was set back); otherwise it runs `check` and returns its result, or `null` on failure (logged at `warn`, never
   an error to the user). The frontend announces only when `newer` is true and `skipped` is not
   that version.
-- `get_update_status()` → `UpdateCheck | null`: the last result kept in `AppState` (from either
+- `get_update_status()` → `UpdateCheck | null`: the last successful result kept in `AppState` (from either
   command), so the Settings tab shows what the last check found, startup included.
 - No event. The current version is `UpdateCheck.current` (`env!("CARGO_PKG_VERSION")`); the
   Settings tab shows it from `get_update_status()` when there is a result and from a
@@ -238,7 +238,7 @@ You have 0.11.2.  [Check now]   Up to date.
 ### 7.2 Dialog `UpdatePrompt`
 
 Opened by the store when `startup_update_check` answers a version to announce (store
-`updatePrompt: { version, url } | null`), using the `Modal` component like `ModelPrompt`, never
+`updatePrompt: { version, url, current } | null`), using the `Modal` component like `ModelPrompt`, never
 on top of another modal: if one is open (settings, help, model prompt, a dialog), the store keeps
 the payload and opens the prompt as soon as the other closes (this differs from the model prompt,
 which waits for a mailbox). Opening the Settings over the prompt hides it without writing

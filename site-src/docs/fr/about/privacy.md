@@ -13,10 +13,10 @@ related:
 faq:
   - q: Mbox Viewer envoie-t-il mes e-mails quelque part ?
     a: >-
-      Non. Mbox Viewer lit vos fichiers `.mbox` sur votre ordinateur et n'envoie jamais rien sur
-      vous ni sur votre courrier. Il n'a ni compte ni télémétrie. Il ne se connecte
-      au réseau que si vous cliquez sur quelque chose ou activez une option, et cette page liste
-      chacune de ces connexions.
+      Non. Votre courrier ne quitte jamais votre ordinateur, et l'application n'envoie ni
+      télémétrie ni identifiant. Elle n'a pas de compte et ne se connecte au réseau que si vous
+      cliquez sur quelque chose ou activez une option. Cette page liste chaque connexion que
+      l'application peut ouvrir, et quand.
   - q: Mbox Viewer modifie-t-il mon fichier mbox ?
     a: >-
       Non. L'application ouvre le fichier en lecture seule. L'index, les tags et les dossiers
