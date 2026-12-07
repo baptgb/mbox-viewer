@@ -1208,9 +1208,13 @@ td:last-child { color: var(--muted); }
     position: sticky;
     top: 16px;
     align-self: start;
-    max-height: calc(100vh - 32px);
+    /* Short enough to end inside the viewport even before the page scrolls, when the sidebar
+       still sits under the header (about 102 px down), not only once it sticks at 16 px. */
+    max-height: calc(100vh - 118px);
     overflow-y: auto;
-    padding: 8px 8px 16px 14px;
+    /* The padding matches the fade of the mask below, so the first and last links are only
+       faded while they scroll under the edges, never at rest. */
+    padding: 20px 8px 28px 14px;
     margin-left: -14px;
     overscroll-behavior: contain;
     scrollbar-width: thin;
