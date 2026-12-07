@@ -96,6 +96,7 @@ install new ones. The documentation describes version {{version}}.
 
 | Version | Date | Main changes |
 |---|---|---|
+| 0.12.0 | 7 December 2026 | An optional [update check](/docs/settings/reference) tells you when a new version is out: off by default, one small file read from GitHub at startup, at most once a day, and a **Check now** button. The Settings dialog is wider and has four tabs. The [privacy page](/docs/about/privacy) lists every network connection the app can make. |
 | 0.11.2 | 7 December 2026 | The toolbar of the app shows the application icon next to its name. |
 | 0.11.1 | 7 December 2026 | The app has a new icon, and the website has a new design with a light and dark theme button. Opening a folder or a Maildir mailbox again right after a search now always imports it again. |
 | 0.11.0 | 7 December 2026 | A build without a window runs the command line and the MCP server on servers that have no desktop. The official Docker image `ghcr.io/baptgb/mbox-viewer` ships it for amd64 and arm64 and keeps its data in a `/state` volume. Two new pages explain [the Docker image](/docs/command-line/docker) and [scheduled jobs](/docs/command-line/automation). |

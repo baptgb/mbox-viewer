@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.12.0 (2026-12-07)
 
 Design: `docs/superpowers/specs/2026-12-07-update-check-design.md`.
 
@@ -26,6 +26,11 @@ Design: `docs/superpowers/specs/2026-12-07-update-check-design.md`.
 
 - **Settings dialog**: wider, with four tabs (**General**, **AI search**, **MCP server** and
   **Updates**) instead of one long page. During a session it opens again on the last tab used.
+- **Toolbar**: the **Open** button is as quiet as the icons next to it. The selected Settings tab,
+  the current message of a thread, the success toast and the example subjects of the AI search
+  dialog no longer carry a coloured left bar.
+- **Website**: the download buttons keep their rounded corners on hover and focus, and the button
+  of the visitor's system (Windows or Linux) comes first.
 
 ### Privacy
 

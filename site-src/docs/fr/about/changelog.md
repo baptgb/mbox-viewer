@@ -104,6 +104,7 @@ suivre et installer les suivantes. La documentation décrit la version {{version
 
 | Version | Date | Principaux changements |
 |---|---|---|
+| 0.12.0 | 7 décembre 2026 | Une [vérification des mises à jour](/docs/settings/reference) facultative vous prévient quand une nouvelle version sort : désactivée par défaut, un petit fichier lu sur GitHub au démarrage, au plus une fois par jour, et un bouton **Vérifier maintenant**. La fenêtre des paramètres est plus large et compte quatre onglets. La [page Confidentialité](/docs/about/privacy) liste chaque connexion que l'application peut ouvrir. |
 | 0.11.2 | 7 décembre 2026 | La barre d'outils de l'application affiche l'icône de l'application à côté de son nom. |
 | 0.11.1 | 7 décembre 2026 | L'application a une nouvelle icône, et le site a un nouveau design avec un bouton de thème clair et sombre. Rouvrir un dossier ou une boîte Maildir juste après une recherche l'importe désormais toujours de nouveau. |
 | 0.11.0 | 7 décembre 2026 | Une version sans fenêtre fait tourner la ligne de commande et le serveur MCP sur les serveurs qui n'ont pas de bureau. L'image Docker officielle `ghcr.io/baptgb/mbox-viewer` la contient pour amd64 et arm64 et garde ses données dans un volume `/state`. Deux nouvelles pages expliquent [l'image Docker](/docs/command-line/docker) et [les tâches planifiées](/docs/command-line/automation). |

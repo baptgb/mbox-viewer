@@ -392,7 +392,7 @@ gives every case.</p>
 <p>cron starts jobs with a short <code>PATH</code>, so write the full path of the executable. With the AppImage,
 write the path of the <code>.AppImage</code> file instead of <code>/usr/bin/mbox-viewer</code>. With the Docker image,
 the same job reads:</p>
-<pre tabindex="0"><code class="language-sh">0 2 * * * /usr/bin/docker run --rm --init -v mbox-viewer-state:/state -v /home/alex/Mail:/data:ro ghcr.io/baptgb/mbox-viewer:0.11.2 --update --wait 1h --json --progress none &gt; &quot;$HOME/mbox-update.json&quot; 2&gt;&gt; &quot;$HOME/mbox-update.log&quot;
+<pre tabindex="0"><code class="language-sh">0 2 * * * /usr/bin/docker run --rm --init -v mbox-viewer-state:/state -v /home/alex/Mail:/data:ro ghcr.io/baptgb/mbox-viewer:0.12.0 --update --wait 1h --json --progress none &gt; &quot;$HOME/mbox-update.json&quot; 2&gt;&gt; &quot;$HOME/mbox-update.log&quot;
 </code></pre>
 <p>In the container, <code>--wait</code> covers another container that uses the same volume.
 <a href="../../docs/command-line/docker.html">Run Mbox Viewer in Docker</a> explains the volume and the mounts.</p>
@@ -486,7 +486,7 @@ artifact <code>mail-archive</code>. The check expects 12,000 messages:</p>
           mkdir -p &quot;$RUNNER_TEMP/state&quot;
           docker run --rm --user &quot;$(id -u):$(id -g)&quot; \
             -v &quot;$RUNNER_TEMP/state:/state&quot; -v &quot;$PWD/mail:/data:ro&quot; \
-            ghcr.io/baptgb/mbox-viewer:0.11.2 \
+            ghcr.io/baptgb/mbox-viewer:0.12.0 \
             --index /data/archive.mbox --json --progress none &gt; index.json
           jq -e &#39;.results[0].action == &quot;indexed&quot;
             and .results[0].mailbox.status == &quot;ready&quot;
@@ -496,7 +496,7 @@ artifact <code>mail-archive</code>. The check expects 12,000 messages:</p>
         run: |
           total=&quot;$(docker run --rm --user &quot;$(id -u):$(id -g)&quot; \
             -v &quot;$RUNNER_TEMP/state:/state&quot; -v &quot;$PWD/mail:/data:ro&quot; \
-            ghcr.io/baptgb/mbox-viewer:0.11.2 \
+            ghcr.io/baptgb/mbox-viewer:0.12.0 \
             --count /data/archive.mbox --json | jq .total)&quot;
           test &quot;$total&quot; -eq 12000
 </code></pre>
@@ -636,7 +636,7 @@ exit code to learn about a failure.</li>
       <li><a href="https://github.com/baptgb/mbox-viewer/blob/main/LICENSE">MIT license</a></li>
       <li><a href="../../fr/docs/command-line/automation.html" hreflang="fr" lang="fr">Version française</a></li>
     </ul>
-    <p>Mbox Viewer <span data-version>0.11.2</span> is free and open source.</p>
+    <p>Mbox Viewer <span data-version>0.12.0</span> is free and open source.</p>
   </div>
 </footer>
 <script src="../../theme.js" defer></script>

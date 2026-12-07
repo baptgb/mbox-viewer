@@ -342,7 +342,7 @@
         <ol><li><a href="#ou-se-trouve-l-executable">Où se trouve l'exécutable ?</a></li><li><a href="#existe-t-il-une-version-sans-fenetre">Existe-t-il une version sans fenêtre ?</a></li><li><a href="#comment-une-ligne-de-commande-est-elle-construite">Comment une ligne de commande est-elle construite ?</a></li><li><a href="#quelles-commandes-fonctionnent-avec-l-application-ouverte">Quelles commandes fonctionnent avec l'application ouverte ?</a></li><li><a href="#quels-codes-de-sortie-renvoie-t-elle">Quels codes de sortie renvoie-t-elle ?</a></li><li><a href="#comment-la-progression-s-affiche-t-elle">Comment la progression s'affiche-t-elle ?</a></li><li><a href="#que-se-passe-t-il-quand-j-appuie-sur-ctrl-c">Que se passe-t-il quand j'appuie sur Ctrl-C ?</a></li><li><a href="#comment-la-lancer-depuis-cmd-exe-ou-powershell">Comment la lancer depuis cmd.exe ou PowerShell ?</a></li><li><a href="#la-ligne-de-commande-applique-t-elle-les-autorisations-mcp">La ligne de commande applique-t-elle les autorisations MCP ?</a></li><li><a href="#faq">Questions fréquentes</a></li><li><a href="#related">Pages liées</a></li></ol>
       </nav>
       <div class="doc-content">
-<p>Mbox Viewer 0.11.2 dispose d&#39;une ligne de commande qui fait presque tout ce que fait la
+<p>Mbox Viewer 0.12.0 dispose d&#39;une ligne de commande qui fait presque tout ce que fait la
 fenêtre. Elle indexe des fichiers de messagerie et des archives, cherche et lit des messages, leur
 ajoute des tags et les range dans des dossiers, exporte et extrait des messages, modifie les
 réglages et installe le modèle de recherche IA. Chaque commande écrit par défaut un texte lisible,
@@ -380,7 +380,7 @@ commande. Elle n&#39;ouvre aucune fenêtre.</p>
 </tr>
 <tr>
 <td>Image Docker, version sans fenêtre</td>
-<td><code>docker run --rm -v mbox-viewer-state:/state ghcr.io/baptgb/mbox-viewer:0.11.2</code>, comme l&#39;explique <a href="../../../fr/docs/command-line/docker.html">Utiliser Mbox Viewer dans Docker</a></td>
+<td><code>docker run --rm -v mbox-viewer-state:/state ghcr.io/baptgb/mbox-viewer:0.12.0</code>, comme l&#39;explique <a href="../../../fr/docs/command-line/docker.html">Utiliser Mbox Viewer dans Docker</a></td>
 </tr>
 </tbody></table>
 </div>
@@ -395,7 +395,7 @@ journaux et du dossier du modèle.</p>
 toutes les commandes et le serveur MCP, et elle n&#39;a besoin d&#39;aucune bibliothèque graphique : elle
 tourne donc sur les serveurs. L&#39;<a href="../../../fr/docs/command-line/docker.html">image Docker</a> officielle la contient.</p>
 <ul>
-<li><code>mbox-viewer --version</code> affiche <code>mbox-viewer 0.11.2 (headless)</code> dans cette version.</li>
+<li><code>mbox-viewer --version</code> affiche <code>mbox-viewer 0.12.0 (headless)</code> dans cette version.</li>
 <li>Lancée sans commande, ou avec un simple chemin de fichier, elle s&#39;arrête avec le code 2 et
 renvoie vers <code>--help</code>.</li>
 <li>Toutes les autres commandes se comportent comme dans l&#39;application de bureau.</li>
@@ -728,7 +728,7 @@ boîtes mail partagées et l&#39;autorisation d&#39;écriture, ne s&#39;applique
       <li><a href="https://github.com/baptgb/mbox-viewer/blob/main/LICENSE">Licence MIT</a></li>
       <li><a href="../../../docs/command-line/overview.html" hreflang="en" lang="en">English version</a></li>
     </ul>
-    <p>Mbox Viewer <span data-version>0.11.2</span> est gratuit et open source.</p>
+    <p>Mbox Viewer <span data-version>0.12.0</span> est gratuit et open source.</p>
   </div>
 </footer>
 <script src="../../../theme.js" defer></script>
