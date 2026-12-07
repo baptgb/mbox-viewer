@@ -952,6 +952,8 @@ td:last-child { color: var(--muted); }
 }
 .faq details + details { border-top: 1px solid var(--line-soft); }
 .faq details[open] { background: var(--lilac-2); border-radius: var(--r-panel); border-top-color: transparent; }
+/* Two open answers in a row stay two panels: a little air between them instead of one shared block. */
+.faq details[open] + details[open] { margin-top: 8px; }
 .faq details[open] + details { border-top-color: transparent; }
 .faq summary {
   cursor: pointer;
