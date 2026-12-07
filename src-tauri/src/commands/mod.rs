@@ -7,7 +7,6 @@
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
 
-use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager, Runtime, State, WebviewWindow};
 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
 use tauri_plugin_opener::OpenerExt;
@@ -18,7 +17,6 @@ use crate::export::{ExportFormat, ExportOutcome};
 use crate::index::indexer::IndexingProgress;
 use crate::index::{GroupBy, MessageSummary, SearchResponse, SortOrder, Stats, Suggestion};
 use crate::locale::Lang;
-use crate::mbox::{Address, Attachment, Header};
 use crate::mcp::McpConfigSnippets;
 use crate::settings::Settings;
 use crate::state::{AppState, Emitter, ExportSelection, MailboxInfo, QueryCount};
@@ -36,37 +34,9 @@ pub const EVENT_MODEL_STATUS: &str = "model-status";
 /// `embedding-progress` event (payload `EmbeddingProgress`, local model).
 pub const EVENT_EMBEDDING_PROGRESS: &str = "embedding-progress";
 
-/// Full message for the reading pane.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct MessageDetail {
-    pub summary: MessageSummary,
-    pub bcc: Vec<Address>,
-    pub reply_to: Vec<Address>,
-    pub in_reply_to: Option<String>,
-    pub references: Vec<String>,
-    pub date_raw: Option<String>,
-    pub headers: Vec<Header>,
-    pub text_body: Option<String>,
-    /// Raw HTML (not sanitised: the frontend goes through DOMPurify + sandboxed iframe).
-    pub html_body: Option<String>,
-    pub attachments: Vec<Attachment>,
-    /// Inline images (`cid:`) encoded as data URIs, limited to 2 MB each.
-    pub inline_images: Vec<InlineImage>,
-    /// Other messages of the same thread (ascending date), the current message included.
-    pub thread: Vec<MessageSummary>,
-    /// Message larger than `mbox::MAX_MESSAGE_BYTES` (64 MiB): headers, body and inline images
-    /// only come from its beginning (the UI reports it). `attachments` is read over the whole
-    /// message as long as it does not exceed `state::MAX_ATTACHMENT_SCAN_BYTES`.
-    #[serde(default)]
-    pub truncated: bool,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct InlineImage {
-    pub content_id: String,
-    pub mime_type: String,
-    pub data_url: String,
-}
+/// Defined in `state.rs` (the headless build has no `commands` module); re-exported so that
+/// the command signatures and the path `commands::MessageDetail` keep working.
+pub use crate::state::{InlineImage, MessageDetail};
 
 /// Events go to every window of the application.
 impl<R: Runtime> Emitter for AppHandle<R> {
@@ -887,7 +857,7 @@ pub async fn set_settings(
     let state = state.inner().clone();
     let stored = blocking(move || state.set_settings(settings)).await?;
     // The settings are stored: a menu that cannot be rebuilt is not a failure of the command.
-    if let Err(e) = crate::menu::refresh(&app) {
+    if let Err(e) = crate::gui::menu::refresh(&app) {
         log::warn!("cannot rebuild the native menu: {e}");
     }
     Ok(stored)

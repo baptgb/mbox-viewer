@@ -28,7 +28,6 @@ use crate::annotations::{
     ANNOTATIONS_DIR, AnnotationStore, AnnotationsView, FOLDER_ADD_CAP, FolderInfo,
     REMOVED_ANNOTATIONS_DIR, RefreshScope,
 };
-use crate::commands::{InlineImage, MessageDetail};
 use crate::error::{AppError, Result};
 use crate::export::{
     DestinationConflict, ExportError, ExportFormat, ExportItem, ExportOutcome, MAX_EXPORT_BYTES,
@@ -44,8 +43,8 @@ use crate::index::{
     SearchOptions, SearchResponse, SortOrder, Stats, Suggestion,
 };
 use crate::mbox::{
-    Attachment, MAX_MESSAGE_BYTES, attachment_bytes, attachments_bytes, list_attachments,
-    parse_message, read_message_at,
+    Address, Attachment, Header, MAX_MESSAGE_BYTES, attachment_bytes, attachments_bytes,
+    list_attachments, parse_message, read_message_at,
 };
 use crate::messages::{ErrorCode, WarningCode};
 use crate::query::Warning;
@@ -714,6 +713,38 @@ struct SourceCheckSlot {
     started: std::time::Instant,
 }
 
+/// Full message for the reading pane.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MessageDetail {
+    pub summary: MessageSummary,
+    pub bcc: Vec<Address>,
+    pub reply_to: Vec<Address>,
+    pub in_reply_to: Option<String>,
+    pub references: Vec<String>,
+    pub date_raw: Option<String>,
+    pub headers: Vec<Header>,
+    pub text_body: Option<String>,
+    /// Raw HTML (not sanitised: the frontend goes through DOMPurify + sandboxed iframe).
+    pub html_body: Option<String>,
+    pub attachments: Vec<Attachment>,
+    /// Inline images (`cid:`) encoded as data URIs, limited to 2 MB each.
+    pub inline_images: Vec<InlineImage>,
+    /// Other messages of the same thread (ascending date), the current message included.
+    pub thread: Vec<MessageSummary>,
+    /// Message larger than `mbox::MAX_MESSAGE_BYTES` (64 MiB): headers, body and inline images
+    /// only come from its beginning (the UI reports it). `attachments` is read over the whole
+    /// message as long as it does not exceed `state::MAX_ATTACHMENT_SCAN_BYTES`.
+    #[serde(default)]
+    pub truncated: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct InlineImage {
+    pub content_id: String,
+    pub mime_type: String,
+    pub data_url: String,
+}
+
 impl AppState {
     /// Empty state (no disk read). See [`AppState::load`] to restore the registry.
     pub fn new(data_dir: PathBuf) -> Self {
@@ -840,8 +871,8 @@ impl AppState {
     }
 
     /// One unit of activity held by the caller: a job that does not stop until it is dropped
-    /// (tests).
-    #[cfg(test)]
+    /// (tests of the desktop app build: its only caller is in `gui.rs`).
+    #[cfg(all(test, feature = "gui"))]
     pub(crate) fn begin_activity(&self) -> ActivityGuard {
         self.activity.begin()
     }

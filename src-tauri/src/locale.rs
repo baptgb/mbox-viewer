@@ -4,11 +4,14 @@
 //! rule as the frontend (`src/i18n.ts`): French if the preferred system language starts with
 //! "fr", English otherwise. `sys-locale` reads the system preference (Windows:
 //! `GetUserDefaultLocaleName`, macOS: `CFLocale`), unlike `LANG`, which is missing from
-//! applications launched from Explorer or the Finder.
+//! applications launched from Explorer or the Finder. `current` exists only in the desktop app
+//! build (Cargo feature `gui`).
 
+#[cfg(feature = "gui")]
 use tauri::{AppHandle, Manager, Runtime};
 
 use crate::settings::Language;
+#[cfg(feature = "gui")]
 use crate::state::AppState;
 
 /// Resolved language of the native texts.
@@ -40,6 +43,7 @@ pub fn is_french_locale(locale: Option<&str>) -> bool {
 
 /// Current language of the native texts: settings of the [`AppState`] once it is registered,
 /// system locale before that.
+#[cfg(feature = "gui")]
 pub fn current<R: Runtime>(app: &AppHandle<R>) -> Lang {
     let preference = app
         .try_state::<AppState>()

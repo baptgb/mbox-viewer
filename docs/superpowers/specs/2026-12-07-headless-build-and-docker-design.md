@@ -623,7 +623,7 @@ docker volume create "$VOLUME" >/dev/null
 trap 'docker volume rm -f "$VOLUME" >/dev/null' EXIT
 
 # --version names the version and the headless build.
-got="$(docker run --rm "$IMAGE" --version)"
+got="$(docker run --rm "$IMAGE" --version)" || fail "--version exited $?"
 [[ "$got" == "mbox-viewer $VERSION (headless)" ]] || fail "--version printed \"$got\""
 
 # --help and the default command (CMD ["--help"]) exit 0 and print the usage. The output is
@@ -645,7 +645,7 @@ set -e
 [[ "$(docker run --rm --entrypoint id "$IMAGE" -u)" == 1000 ]] || fail "not uid 1000"
 
 # Every folder of the app is under /state.
-paths="$(run --paths --json)"
+paths="$(run --paths --json)" || fail "--paths exited $?"
 jq -e --arg d "$DATA" '
   .data_dir == $d and .logs_dir == ($d + "/logs") and .settings_file == ($d + "/settings.json")
   and (.audit_log | startswith($d + "/logs/")) and (.model_dir | startswith($d + "/"))
@@ -655,7 +655,7 @@ jq -e --arg d "$DATA" '
 # Index a fixture into the volume as uid 1000, then read it back.
 run --index /data/gmail-takeout-sample.mbox --json --progress none \
   | jq -e '.results[0].action == "indexed"' >/dev/null || fail "--index"
-count="$(run --count /data/gmail-takeout-sample.mbox)"
+count="$(run --count /data/gmail-takeout-sample.mbox)" || fail "--count exited $?"
 [[ "$count" =~ ^[0-9]+$ && "$count" -gt 0 ]] || fail "--count printed \"$count\""
 run --list-mailboxes --json \
   | jq -e '(.mailboxes | length) == 1 and .mailboxes[0].status == "ready"' >/dev/null \
