@@ -263,13 +263,9 @@ kbd {
   user-select: none;
 }
 .brand-mark {
-  display: grid;
-  place-items: center;
+  display: block;
   width: 24px;
   height: 24px;
-  border-radius: 6px;
-  background: var(--accent);
-  color: var(--accent-text);
 }
 
 .toolbar-actions {

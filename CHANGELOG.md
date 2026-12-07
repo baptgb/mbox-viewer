@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- The toolbar of the app shows the application icon next to the name, instead of a generic
+  envelope on a blue square.
+
 ## 0.11.1 (2026-12-07)
 
 ### Changed

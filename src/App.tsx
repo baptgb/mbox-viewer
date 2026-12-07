@@ -2,7 +2,8 @@ import { useEffect } from "react";
 import { DragGhost } from "./components/AnnotationBits";
 import { AnnotationDialogs } from "./components/AnnotationDialogs";
 import { HelpDialog } from "./components/HelpDialog";
-import { GearIcon, MailboxIcon, PaneIcon } from "./components/Icons";
+import { GearIcon, PaneIcon } from "./components/Icons";
+import appIcon from "../assets/icon.svg";
 import { MailboxState } from "./components/MailboxState";
 import { MessageList } from "./components/MessageList";
 import { MessageView } from "./components/MessageView";
@@ -166,9 +167,7 @@ export default function App() {
     <div className="app">
       <header className="toolbar">
         <div className="brand">
-          <span className="brand-mark" aria-hidden="true">
-            <MailboxIcon size={15} />
-          </span>
+          <img className="brand-mark" src={appIcon} alt="" width={24} height={24} />
           {t("app.name")}
         </div>
         <div>{hasMailboxes && <SearchBar />}</div>
