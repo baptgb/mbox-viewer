@@ -1,8 +1,9 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "../App";
-import { MOCK_BUNDLE_PATH, MOCK_EXPORT_DIR, mockApi, resetMock } from "../api/mock";
-import type { Language, McpExecutableWarning, Settings } from "../api/types";
+import { MOCK_BUNDLE_PATH, MOCK_EXPORT_DIR, mockApi, mockUpdate, resetMock } from "../api/mock";
+import { MOCK_APP_VERSION, MOCK_LATEST_VERSION, MOCK_RELEASE_URL } from "../api/mockUpdate";
+import type { Language, McpExecutableWarning, Settings, UpdateCheck } from "../api/types";
 import { setLang } from "../i18n";
 import { resetStore, useStore } from "../store";
 
@@ -793,5 +794,172 @@ describe("Settings panel: MCP server section", () => {
     expect(within(sec).getByRole("button", { name: "Copier le jeton" })).toBeDisabled();
     expect(within(sec).getByTestId("mcp-other-ways").querySelector("summary")).toHaveTextContent("Autres façons de se connecter");
     expect(sec).toHaveTextContent("Settings > Desktop App > Extensions > Manage > Local MCP Server > Edit Config");
+  });
+});
+
+describe("Settings panel: Updates tab", () => {
+  function section() {
+    const dialog = openPanel();
+    fireEvent.click(within(dialog).getByRole("tab", { name: "Updates" }));
+    return within(dialog).getByTestId("updates-section");
+  }
+
+  const checkNow = (sec: HTMLElement) => within(sec).getByTestId("updates-check-now");
+  const status = (sec: HTMLElement) => within(sec).getByTestId("updates-status");
+
+  it("the checkbox persists updates.check through set_settings", async () => {
+    await renderApp();
+    const save = vi.spyOn(mockApi, "setSettings");
+    const sec = section();
+    expect(sec.tagName).toBe("FIELDSET");
+    expect(sec).toHaveAccessibleName("Updates");
+    const box = within(sec).getByTestId("updates-check");
+    expect(box).toHaveAccessibleName("Tell me when a new version is out");
+    expect(box).toHaveAccessibleDescription(
+      "When this is on, Mbox Viewer reads one small file on GitHub at startup, at most once a day. Nothing about you or your mail is sent.",
+    );
+    expect(box).not.toBeChecked();
+    fireEvent.click(box);
+    await waitFor(() => expect(save).toHaveBeenCalledWith({ ...withLang("system"), updates: { ...DEFAULT_UPDATES, check: true } }));
+    expect(box).toBeChecked();
+    expect((await mockApi.getSettings()).updates.check).toBe(true);
+    fireEvent.click(box);
+    await waitFor(() => expect(save).toHaveBeenLastCalledWith(expect.objectContaining({ updates: expect.objectContaining({ check: false }) })));
+    expect(box).not.toBeChecked();
+    expect((await mockApi.getSettings()).updates.check).toBe(false);
+    // the version line comes from get_app_version
+    expect(await within(sec).findByText(`You have ${MOCK_APP_VERSION}.`)).toBeInTheDocument();
+  });
+
+  it("Check now shows up to date, then a new version with a link, then a failure", async () => {
+    await renderApp();
+    const sec = section();
+    expect(status(sec)).toBeEmptyDOMElement();
+    // a manual check works with the setting off
+    expect(within(sec).getByTestId("updates-check")).not.toBeChecked();
+
+    mockUpdate.set("none");
+    fireEvent.click(checkNow(sec));
+    await waitFor(() => expect(status(sec)).toHaveTextContent("Up to date."));
+    expect(within(sec).queryByTestId("updates-see")).toBeNull();
+
+    mockUpdate.set("newer");
+    fireEvent.click(checkNow(sec));
+    await waitFor(() => expect(status(sec)).toHaveTextContent(`Version ${MOCK_LATEST_VERSION} is out:`));
+    expect(within(sec).getByTestId("updates-see")).toHaveTextContent("See the release");
+
+    mockUpdate.set("failed");
+    fireEvent.click(checkNow(sec));
+    await waitFor(() => expect(status(sec)).toHaveTextContent("The check failed. Try again later."));
+    expect(within(sec).queryByTestId("updates-see")).toBeNull();
+    // the status line shows the failure: no error toast
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(useStore.getState().toasts).toEqual([]);
+    expect(checkNow(sec)).toBeEnabled();
+  });
+
+  it("check_now_is_disabled_while_it_runs", async () => {
+    await renderApp();
+    let finish: (r: UpdateCheck) => void = () => {};
+    const check = vi.spyOn(mockApi, "checkForUpdate").mockImplementation(
+      () =>
+        new Promise<UpdateCheck>((resolve) => {
+          finish = resolve;
+        }),
+    );
+    const sec = section();
+    expect(checkNow(sec)).toHaveTextContent("Check now");
+    fireEvent.click(checkNow(sec));
+    await waitFor(() => expect(checkNow(sec)).toBeDisabled());
+    expect(checkNow(sec)).toHaveTextContent("Checking…");
+    expect(check).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      finish({ current: MOCK_APP_VERSION, latest: MOCK_APP_VERSION, url: MOCK_RELEASE_URL, newer: false, checked_at: 1 });
+    });
+    expect(checkNow(sec)).toBeEnabled();
+    expect(checkNow(sec)).toHaveTextContent("Check now");
+    expect(status(sec)).toHaveTextContent("Up to date.");
+  });
+
+  it("the button is enabled again after a failure", async () => {
+    await renderApp();
+    let fail: (e: unknown) => void = () => {};
+    vi.spyOn(mockApi, "checkForUpdate").mockImplementation(
+      () =>
+        new Promise<UpdateCheck>((_, reject) => {
+          fail = reject;
+        }),
+    );
+    const sec = section();
+    fireEvent.click(checkNow(sec));
+    await waitFor(() => expect(checkNow(sec)).toBeDisabled());
+    await act(async () => {
+      fail({ kind: "other", message: "Could not check for updates", code: "update_check_failed", params: { reason: "offline" } });
+    });
+    expect(checkNow(sec)).toBeEnabled();
+    expect(status(sec)).toHaveTextContent("The check failed. Try again later.");
+  });
+
+  it("See the release calls openExternal with the url", async () => {
+    await renderApp();
+    const open = vi.spyOn(mockApi, "openExternal").mockResolvedValue();
+    const sec = section();
+    mockUpdate.set("newer");
+    fireEvent.click(checkNow(sec));
+    fireEvent.click(await within(sec).findByTestId("updates-see"));
+    await waitFor(() => expect(open).toHaveBeenCalledWith(MOCK_RELEASE_URL));
+    expect(open).toHaveBeenCalledTimes(1);
+  });
+
+  it("the tab shows the result of the last check when reopened", async () => {
+    await renderApp();
+    // a check made before the panel opens (the startup check) is read from get_update_status
+    mockUpdate.set("newer");
+    await mockApi.checkForUpdate();
+    const statusCalls = vi.spyOn(mockApi, "getUpdateStatus");
+    let sec = section();
+    await waitFor(() => expect(status(sec)).toHaveTextContent(`Version ${MOCK_LATEST_VERSION} is out:`));
+    expect(statusCalls).toHaveBeenCalledTimes(1);
+
+    mockUpdate.set("none");
+    fireEvent.click(checkNow(sec));
+    await waitFor(() => expect(status(sec)).toHaveTextContent("Up to date."));
+    fireEvent.click(within(screen.getByTestId("settings-dialog")).getByRole("button", { name: "Close" }));
+    sec = within(openPanel()).getByTestId("updates-section");
+    expect(status(sec)).toHaveTextContent("Up to date.");
+    await waitFor(() => expect(statusCalls).toHaveBeenCalledTimes(2));
+    expect(status(sec)).toHaveTextContent("Up to date.");
+
+    // a failure stays shown: the older successful result of the backend does not replace it
+    mockUpdate.set("failed");
+    fireEvent.click(checkNow(sec));
+    await waitFor(() => expect(status(sec)).toHaveTextContent("The check failed. Try again later."));
+    fireEvent.click(within(screen.getByTestId("settings-dialog")).getByRole("button", { name: "Close" }));
+    sec = within(openPanel()).getByTestId("updates-section");
+    await waitFor(() => expect(statusCalls).toHaveBeenCalledTimes(3));
+    expect(status(sec)).toHaveTextContent("The check failed. Try again later.");
+  });
+
+  it('setSettingsOpen(true, "updates") opens the Updates tab with the checkbox focused', async () => {
+    await renderApp();
+    act(() => useStore.getState().setSettingsOpen(true, "updates"));
+    const dialog = screen.getByTestId("settings-dialog");
+    expect(within(dialog).getByRole("tab", { name: "Updates" })).toHaveAttribute("aria-selected", "true");
+    await waitFor(() => expect(within(dialog).getByTestId("updates-check")).toHaveFocus());
+  });
+
+  it("is translated into French", async () => {
+    await renderApp();
+    const dialog = openPanel();
+    fireEvent.click(within(dialog).getByRole("radio", { name: "Français" }));
+    fireEvent.click(within(dialog).getByRole("tab", { name: "Mises à jour" }));
+    const sec = within(dialog).getByTestId("updates-section");
+    expect(sec).toHaveAccessibleName("Mises à jour");
+    expect(within(sec).getByTestId("updates-check")).toHaveAccessibleName("Me prévenir quand une nouvelle version sort");
+    expect(await within(sec).findByText(`Vous avez la version ${MOCK_APP_VERSION}.`)).toBeInTheDocument();
+    expect(checkNow(sec)).toHaveTextContent("Vérifier maintenant");
+    fireEvent.click(checkNow(sec));
+    await waitFor(() => expect(status(sec)).toHaveTextContent(`La version ${MOCK_LATEST_VERSION} est disponible :`));
+    expect(within(sec).getByTestId("updates-see")).toHaveTextContent("Voir la release");
   });
 });

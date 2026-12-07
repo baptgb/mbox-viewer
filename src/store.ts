@@ -24,6 +24,7 @@ import {
   type Settings,
   type SortOrder,
   type TagInfo,
+  type UpdateCheck,
   type Warning,
 } from "./api";
 import { getLang, localeFor, resolveLanguage, setLang, t, tn, type Lang } from "./i18n";
@@ -188,6 +189,12 @@ export interface AppState {
   settingsSection: SettingsSection;
   /** True when a caller opened the panel on `settingsSection`: its first control takes the focus, not the tab. */
   settingsSectionRequested: boolean;
+  /** Version of the running app (`get_app_version`), loaded when the settings panel first opens. */
+  appVersion: string | null;
+  /** Last update check of the session: its result, "failed", or null before any check. */
+  updateCheck: UpdateCheck | "failed" | null;
+  /** A "Check now" request is running. */
+  updateChecking: boolean;
 
   /** Tags and folders of the active mailbox (null until they are loaded). */
   annotations: AnnotationsView | null;
@@ -345,6 +352,12 @@ export interface AppState {
   setSettingsOpen(open: boolean, section?: SettingsSection): void;
   /** Shows another tab of the open settings panel (chosen by the user). */
   selectSettingsSection(section: SettingsSection): void;
+  /** Turns the update check on or off through `set_settings` (error reported). */
+  setUpdateCheck(on: boolean): Promise<void>;
+  /** Checks for an update now; a failure is stored as "failed" (shown by the Updates tab), never reported. */
+  checkForUpdate(): Promise<void>;
+  /** Reads the last successful check of the session and the app version (when the settings panel opens). */
+  loadUpdateStatus(): Promise<void>;
   pushToast(kind: ToastKind, message: string, title?: string | null, action?: ToastAction): number;
   dismissToast(id: number): void;
   reportError(e: unknown): void;
@@ -380,6 +393,8 @@ let detailSeq = 0;
 let toastSeq = 0;
 let annotationsSeq = 0;
 let settingsSeq = 0;
+/** Update checks: a newer check (or a reset) makes the answers of older calls stale. */
+let updateSeq = 0;
 /** syncAnnotations in progress (focus and visibilitychange fire together). */
 let syncing: Promise<void> | null = null;
 /** syncDynamicFolders in progress, and whether another call was requested meanwhile. */
@@ -536,6 +551,9 @@ function initialData() {
     settingsOpen: false,
     settingsSection: "general" as SettingsSection,
     settingsSectionRequested: false,
+    appVersion: null as string | null,
+    updateCheck: null as UpdateCheck | "failed" | null,
+    updateChecking: false,
     annotations: null as AnnotationsView | null,
     dialog: null as DialogRequest | null,
     tagPicker: null as TagPickerRequest | null,
@@ -1310,7 +1328,8 @@ export const useStore = create<AppState>()((set, get) => ({
   setSettingsOpen(open, section) {
     // a single modal at a time: the panel replaces the help, the tag picker or another dialog
     // without a section, the panel shows the last tab of the session
-    if (open)
+    if (open) {
+      const wasOpen = get().settingsOpen;
       set({
         settingsOpen: true,
         ...(section ? { settingsSection: section } : {}),
@@ -1320,11 +1339,48 @@ export const useStore = create<AppState>()((set, get) => ({
         dialog: null,
         modelPromptOpen: false,
       });
-    else set({ settingsOpen: false });
+      if (!wasOpen) void get().loadUpdateStatus();
+    } else set({ settingsOpen: false });
   },
 
   selectSettingsSection(section) {
     set({ settingsSection: section, settingsSectionRequested: false });
+  },
+
+  async setUpdateCheck(on) {
+    const current = get().settings;
+    if (current.updates.check === on) return;
+    const err = await persistSettings({ ...current, updates: { ...current.updates, check: on } });
+    if (err) get().reportError(err);
+  },
+
+  async checkForUpdate() {
+    const seq = ++updateSeq;
+    set({ updateChecking: true });
+    try {
+      const result = await (await getApi()).checkForUpdate();
+      if (seq === updateSeq) set({ updateCheck: result });
+    } catch {
+      if (seq === updateSeq) set({ updateCheck: "failed" });
+    } finally {
+      if (seq === updateSeq) set({ updateChecking: false });
+    }
+  },
+
+  async loadUpdateStatus() {
+    const seq = updateSeq;
+    try {
+      const api = await getApi();
+      const [status, version] = await Promise.all([
+        api.getUpdateStatus(),
+        get().appVersion === null ? api.getAppVersion() : Promise.resolve(null),
+      ]);
+      if (version !== null) set({ appVersion: version });
+      // a check started meanwhile is more recent; so is a failure after the last success
+      if (status && seq === updateSeq && get().updateCheck !== "failed") set({ updateCheck: status });
+    } catch (e) {
+      get().reportError(e);
+    }
   },
 
   pushToast(kind, message, title = null, action) {
@@ -1778,5 +1834,6 @@ export function resetStore() {
   searchSeq++;
   detailSeq++;
   annotationsSeq++;
+  updateSeq++;
   useStore.setState(initialData());
 }

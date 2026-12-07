@@ -11,6 +11,7 @@ import { McpSection } from "./McpSection";
 import { Modal } from "./Modal";
 import { SemanticSection } from "./SemanticSection";
 import { SettingsTabs, settingsPanelId, settingsTabId } from "./SettingsTabs";
+import { UpdatesSection } from "./UpdatesSection";
 import "./SettingsDialog.css";
 
 const LANG_NAME: Record<"en" | "fr", MessageKey> = { en: "settings.lang.en", fr: "settings.lang.fr" };
@@ -55,6 +56,7 @@ function SettingsPanel() {
           {section === "general" && <GeneralSection focusLanguage={requested} />}
           {section === "ai" && <SemanticSection />}
           {section === "mcp" && <McpSection initial={requested} />}
+          {section === "updates" && <UpdatesSection initial={requested} />}
         </div>
       </div>
     </Modal>
