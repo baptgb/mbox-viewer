@@ -53,8 +53,8 @@
   "headline": "Référence des paramètres",
   "description": "Cette page liste toutes les options de la fenêtre Paramètres avec leur valeur par défaut, les champs de settings.json et leur emplacement.",
   "inLanguage": "fr",
-  "datePublished": "2026-12-06",
-  "dateModified": "2026-12-06",
+  "datePublished": "2026-12-07",
+  "dateModified": "2026-12-07",
   "url": "https://baptgb.github.io/mbox-viewer/fr/docs/settings/reference.html",
   "mainEntityOfPage": "https://baptgb.github.io/mbox-viewer/fr/docs/settings/reference.html",
   "image": "https://baptgb.github.io/mbox-viewer/docs/img/settings-mcp-fr.png",
@@ -182,7 +182,7 @@
       "name": "Mbox Viewer synchronise-t-il les réglages entre plusieurs ordinateurs ?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Non. Mbox Viewer n'a pas de compte. En dehors des images que vous choisissez d'afficher, la seule connexion qu'il établit de lui-même est le téléchargement du modèle de recherche IA quand vous le lancez. Pour retrouver vos réglages sur un autre ordinateur, copiez settings.json pendant que l'application est fermée sur les deux machines."
+        "text": "Non. Mbox Viewer n'a pas de compte et garde ses réglages sur votre ordinateur uniquement. Pour retrouver vos réglages sur un autre ordinateur, copiez settings.json pendant que l'application est fermée sur les deux machines."
       }
     },
     {
@@ -190,7 +190,15 @@
       "name": "Comment empêcher l'application de proposer le modèle de recherche IA ?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Décochez Proposer l'installation au démarrage dans la section Modèle local, ou cliquez sur Jamais dans la fenêtre du démarrage. Les deux règlent model.prompt sur \"never\" dans settings.json. La suppression du modèle fait de même."
+        "text": "Décochez Proposer l'installation au démarrage dans l'onglet Recherche IA, ou cliquez sur Jamais dans la fenêtre du démarrage. Les deux règlent model.prompt sur \"never\" dans settings.json. La suppression du modèle fait de même."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "La vérification des mises à jour est-elle active par défaut ?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Non. Me prévenir quand une nouvelle version sort est décoché sur une nouvelle installation, donc l'application ne vérifie jamais d'elle-même. Vérifier maintenant dans l'onglet Mises à jour vérifie une fois, quand vous cliquez dessus."
       }
     },
     {
@@ -363,15 +371,42 @@
       <h1>Référence des paramètres</h1>
       <nav class="doc-toc" aria-labelledby="toc-title">
         <p class="doc-toc-title" id="toc-title">Sur cette page</p>
-        <ol><li><a href="#comment-ouvrir-les-parametres">Comment ouvrir les Paramètres ?</a></li><li><a href="#options-de-langue">Options de langue</a></li><li><a href="#options-de-lecture">Options de lecture</a></li><li><a href="#options-du-modele-local">Options du modèle local</a></li><li><a href="#options-du-serveur-mcp">Options du serveur MCP</a></li><li><a href="#boutons-de-connecter-un-client">Boutons de Connecter un client</a></li><li><a href="#ou-sont-enregistres-les-parametres">Où sont enregistrés les paramètres ?</a></li><li><a href="#que-contient-settings-json">Que contient settings.json ?</a></li><li><a href="#quels-dossiers-peuvent-servir-de-dossier-d-export">Quels dossiers peuvent servir de dossier d'export ?</a></li><li><a href="#que-retient-encore-l-application">Que retient encore l'application ?</a></li><li><a href="#comment-reinitialiser-les-parametres">Comment réinitialiser les paramètres ?</a></li><li><a href="#faq">Questions fréquentes</a></li><li><a href="#related">Pages liées</a></li></ol>
+        <ol><li><a href="#comment-ouvrir-les-parametres">Comment ouvrir les Paramètres ?</a></li><li><a href="#options-de-langue">Options de langue</a></li><li><a href="#options-de-lecture">Options de lecture</a></li><li><a href="#options-du-modele-local">Options du modèle local</a></li><li><a href="#options-du-serveur-mcp">Options du serveur MCP</a></li><li><a href="#boutons-de-connecter-un-client">Boutons de Connecter un client</a></li><li><a href="#options-de-mise-a-jour">Options de mise à jour</a></li><li><a href="#ou-sont-enregistres-les-parametres">Où sont enregistrés les paramètres ?</a></li><li><a href="#que-contient-settings-json">Que contient settings.json ?</a></li><li><a href="#quels-dossiers-peuvent-servir-de-dossier-d-export">Quels dossiers peuvent servir de dossier d'export ?</a></li><li><a href="#que-retient-encore-l-application">Que retient encore l'application ?</a></li><li><a href="#comment-reinitialiser-les-parametres">Comment réinitialiser les paramètres ?</a></li><li><a href="#faq">Questions fréquentes</a></li><li><a href="#related">Pages liées</a></li></ol>
       </nav>
       <div class="doc-content">
 <p>Cette page décrit chaque option de la fenêtre <strong>Paramètres</strong> de Mbox Viewer avec son libellé
-exact, sa valeur par défaut et son effet. La fenêtre compte quatre sections, qui s&#39;appellent
-<strong>Langue</strong>, <strong>Lecture</strong>, <strong>Modèle local</strong> et <strong>Serveur MCP (agents IA)</strong>. L&#39;application enregistre
-chaque changement dès que vous le faites. La langue, la proposition du modèle de recherche IA
-au démarrage et les options du serveur MCP vont dans un fichier nommé <code>settings.json</code>. Les
-options de lecture restent dans le stockage local de la fenêtre.</p>
+exact, sa valeur par défaut et son effet. La fenêtre compte quatre onglets.</p>
+<div class="table-scroll doc-table" tabindex="0" role="region" aria-label="Onglet, Contenu">
+<table>
+<thead>
+<tr>
+<th>Onglet</th>
+<th>Contenu</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>Général</strong></td>
+<td>Les sections <strong>Langue</strong> et <strong>Lecture</strong></td>
+</tr>
+<tr>
+<td><strong>Recherche IA</strong></td>
+<td>La section <strong>Modèle local</strong>, qui installe le modèle de la recherche IA</td>
+</tr>
+<tr>
+<td><strong>Serveur MCP</strong></td>
+<td>La section <strong>Serveur MCP (agents IA)</strong> et les boutons qui connectent un client</td>
+</tr>
+<tr>
+<td><strong>Mises à jour</strong></td>
+<td>La vérification facultative des mises à jour et le bouton <strong>Vérifier maintenant</strong></td>
+</tr>
+</tbody></table>
+</div>
+<p>Au cours d&#39;une session, la fenêtre se rouvre sur le dernier onglet utilisé. L&#39;application
+enregistre chaque changement dès que vous le faites. La langue, la proposition du modèle de
+recherche IA au démarrage, les options du serveur MCP et la vérification des mises à jour vont dans
+un fichier nommé <code>settings.json</code>. Les options de lecture restent dans le stockage local de la
+fenêtre.</p>
 <h2 id="comment-ouvrir-les-parametres">Comment ouvrir les Paramètres ?</h2>
 <p>Cliquez sur le bouton en forme d&#39;engrenage de la barre du haut. Sur macOS, vous pouvez aussi
 choisir <strong>Mbox Viewer › Préférences…</strong> ou appuyer sur <code>⌘,</code>. Sur Windows, la commande se trouve
@@ -433,7 +468,8 @@ laisse tel quel.</p>
 bascule la première option. Le bouton <strong>Toujours afficher les images</strong> du volet de lecture coche
 la seconde.</p>
 <h2 id="options-du-modele-local">Options du modèle local</h2>
-<p>La section <strong>Modèle local</strong> installe et supprime le modèle facultatif qui permet la
+<p>La section <strong>Modèle local</strong> de l&#39;onglet <strong>Recherche IA</strong> installe et supprime le modèle facultatif
+qui permet la
 <a href="../../../fr/docs/search/ai-search.html">recherche IA</a>. Le téléchargement fait 149 Mo, et
 l&#39;application ne le lance jamais d&#39;elle-même.</p>
 <div class="table-scroll doc-table" tabindex="0" role="region" aria-label="Élément, Par défaut, Effet">
@@ -480,7 +516,8 @@ l&#39;application ne le lance jamais d&#39;elle-même.</p>
 <p>La section se termine par les crédits du modèle. Le modèle est potion-multilingual-128M de The
 Minish Lab, publié sous licence MIT, et son vocabulaire vient de BAAI/bge-m3.</p>
 <h2 id="options-du-serveur-mcp">Options du serveur MCP</h2>
-<p>La section <strong>Serveur MCP (agents IA)</strong> pilote le serveur local qui permet à des agents IA comme
+<p>La section <strong>Serveur MCP (agents IA)</strong> de l&#39;onglet <strong>Serveur MCP</strong> pilote le serveur local qui
+permet à des agents IA comme
 Claude Desktop, Claude Code ou Cursor de chercher dans votre courrier.</p>
 <figure class="doc-figure">
   <img src="../../../docs/img/settings-mcp-fr.png" width="2560" height="1640" alt="Section Serveur MCP (agents IA) des Paramètres avec Activer le serveur MCP coché, une boîte mail partagée et le bouton Exporter l'extension Claude Desktop" loading="lazy" decoding="async">
@@ -584,6 +621,70 @@ pas l&#39;extension et la méthode manuelle.</p>
 image disque ou un téléchargement en quarantaine. Déplacez Mbox Viewer dans le dossier
 Applications et ouvrez-le depuis cet endroit.</p>
 </aside>
+<h2 id="options-de-mise-a-jour">Options de mise à jour</h2>
+<p>L&#39;onglet <strong>Mises à jour</strong> vous prévient quand une nouvelle version de Mbox Viewer sort. Il ne
+télécharge et n&#39;installe jamais rien. La page
+<a href="../../../fr/docs/about/changelog.html#comment-installer-une-nouvelle-version">Journal des modifications et versions</a>
+explique comment installer une nouvelle version, et vos boîtes mail, vos tags et vos dossiers
+restent en place.</p>
+<div class="table-scroll doc-table" tabindex="0" role="region" aria-label="Élément, Par défaut, Effet">
+<table>
+<thead>
+<tr>
+<th>Élément</th>
+<th>Par défaut</th>
+<th>Effet</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>Me prévenir quand une nouvelle version sort</strong></td>
+<td>Décochée</td>
+<td>Une fois la case cochée, l&#39;application lit un petit fichier sur GitHub environ 5 secondes après son ouverture. Elle saute cette vérification quand la précédente date de moins de 24 heures. Une fenêtre annonce ensuite chaque nouvelle version que vous n&#39;avez pas écartée.</td>
+</tr>
+<tr>
+<td>Ligne de version</td>
+<td>Sans objet</td>
+<td>Elle indique la version en cours d&#39;exécution. Elle affiche par exemple « Vous avez la version 0.11.2. »</td>
+</tr>
+<tr>
+<td><strong>Vérifier maintenant</strong></td>
+<td>Sans objet</td>
+<td>Le bouton vérifie aussitôt, que la case soit cochée ou non. Il affiche « Vérification… » pendant la requête.</td>
+</tr>
+<tr>
+<td>Ligne d&#39;état</td>
+<td>Vide</td>
+<td>Elle donne le résultat de la dernière vérification depuis l&#39;ouverture de l&#39;application. Elle affiche « À jour. » ou « La vérification a échoué. Réessayez plus tard. ». Quand une version plus récente existe, elle affiche « La version X est disponible : » avec le numéro de cette version, suivi d&#39;un lien <strong>Voir la release</strong> qui ouvre la page de la version dans votre navigateur.</td>
+</tr>
+</tbody></table>
+</div>
+<p>La requête n&#39;envoie rien sur vous ni sur votre courrier. Comme pour toute page web, GitHub voit
+l&#39;adresse IP de votre ordinateur. La page
+<a href="../../../fr/docs/about/privacy.html#l-application-se-connecte-t-elle-a-internet">Confidentialité</a> liste cette
+connexion avec les autres.</p>
+<p>Quand la vérification du démarrage trouve une version plus récente, une fenêtre intitulée
+« Mbox Viewer X est disponible » rappelle la version que vous avez. Elle attend qu&#39;aucune autre
+fenêtre ne soit ouverte.</p>
+<div class="table-scroll doc-table" tabindex="0" role="region" aria-label="Bouton, Effet">
+<table>
+<thead>
+<tr>
+<th>Bouton</th>
+<th>Effet</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>Plus tard</strong></td>
+<td>Le bouton ferme la fenêtre. L&#39;application n&#39;annonce plus cette version. <code>Échap</code> fait de même.</td>
+</tr>
+<tr>
+<td><strong>Voir la release</strong></td>
+<td>Le bouton ouvre la page de la version dans votre navigateur et ferme la fenêtre. L&#39;application n&#39;annonce plus cette version.</td>
+</tr>
+</tbody></table>
+</div>
+<p>Une version ultérieure est annoncée une fois de la même manière. L&#39;onglet Mises à jour affiche
+toujours une version écartée quand vous cliquez sur <strong>Vérifier maintenant</strong>.</p>
 <h2 id="ou-sont-enregistres-les-parametres">Où sont enregistrés les paramètres ?</h2>
 <p>Mbox Viewer range ses données dans deux dossiers par système. Il ne modifie jamais vos fichiers
 <code>.mbox</code>.</p>
@@ -597,7 +698,7 @@ Applications et ouvrez-le depuis cet endroit.</p>
 </tr>
 </thead>
 <tbody><tr>
-<td><code>settings.json</code> (langue, proposition du modèle de recherche IA et serveur MCP)</td>
+<td><code>settings.json</code> (langue, proposition du modèle de recherche IA, serveur MCP et vérification des mises à jour)</td>
 <td><code>~/Library/Application Support/com.mboxviewer.viewer/</code></td>
 <td><code>%LOCALAPPDATA%\com.mboxviewer.viewer\</code></td>
 </tr>
@@ -632,8 +733,8 @@ Applications et ouvrez-le depuis cet endroit.</p>
 compte, parce que le fichier contient le jeton d&#39;accès. Chaque écriture passe par un fichier
 temporaire, et un plantage ne laisse donc jamais un fichier à moitié écrit.</p>
 <h2 id="que-contient-settings-json">Que contient settings.json ?</h2>
-<p>Le fichier contient la langue, la proposition du modèle de recherche IA au démarrage et
-les règles du serveur MCP. Un fichier absent équivaut aux
+<p>Le fichier contient la langue, la proposition du modèle de recherche IA au démarrage, les règles
+du serveur MCP et la vérification des mises à jour. Un fichier absent équivaut aux
 réglages par défaut. Un fichier corrompu donne aussi les réglages par défaut, et l&#39;application
 écrit alors un avertissement dans son journal.</p>
 <div class="table-scroll doc-table" tabindex="0" role="region" aria-label="Champ, Valeurs, Par défaut">
@@ -695,6 +796,21 @@ réglages par défaut. Un fichier corrompu donne aussi les réglages par défaut
 <td>Heure Unix en secondes de l&#39;installation, ou <code>null</code></td>
 <td><code>null</code></td>
 </tr>
+<tr>
+<td><code>updates.check</code></td>
+<td><code>true</code> ou <code>false</code>. C&#39;est la case <strong>Me prévenir quand une nouvelle version sort</strong>.</td>
+<td><code>false</code></td>
+</tr>
+<tr>
+<td><code>updates.skipped</code></td>
+<td>La version de la dernière fenêtre de mise à jour que vous avez fermée, ou <code>null</code></td>
+<td><code>null</code></td>
+</tr>
+<tr>
+<td><code>updates.last_checked</code></td>
+<td>Heure Unix en secondes de la dernière vérification, ou <code>null</code></td>
+<td><code>null</code></td>
+</tr>
 </tbody></table>
 </div>
 <p>Voici un fichier avec le serveur activé et une boîte mail partagée.</p>
@@ -712,13 +828,20 @@ réglages par défaut. Un fichier corrompu donne aussi les réglages par défaut
     &quot;prompt&quot;: &quot;ask&quot;,
     &quot;installed_at&quot;: null,
     &quot;snoozed_until&quot;: null
+  },
+  &quot;updates&quot;: {
+    &quot;check&quot;: false,
+    &quot;skipped&quot;: null,
+    &quot;last_checked&quot;: null
   }
 }
 </code></pre>
 <p>L&#39;application gère elle-même l&#39;objet <code>model</code>. Elle modifie <code>model.prompt</code> et
 <code>model.snoozed_until</code> à travers les boutons de la fenêtre du démarrage et la case de la section
 <strong>Modèle local</strong>, et elle conserve ses propres <code>model.status</code> et <code>model.installed_at</code> quand un
-réglage change.</p>
+réglage change. De même, l&#39;application écrit <code>updates.last_checked</code> après chaque vérification,
+réussie ou non, et le conserve quand un réglage change. <code>updates.skipped</code> change quand vous fermez
+la fenêtre de mise à jour.</p>
 <aside class="doc-callout doc-callout-warning" role="note">
 <p><strong>Attention :</strong> Un jeton qui ne compte pas exactement 64 caractères hexadécimaux en minuscules
 éteint le serveur. Ne modifiez le fichier que lorsque Mbox Viewer est fermé, et passez plutôt
@@ -821,11 +944,15 @@ vos index, vos tags et vos dossiers virtuels restent à leur place.</p>
       </details>
       <details>
         <summary>Mbox Viewer synchronise-t-il les réglages entre plusieurs ordinateurs ?</summary>
-        <div class="faq-answer"><p>Non. Mbox Viewer n&#39;a pas de compte. En dehors des images que vous choisissez d&#39;afficher, la seule connexion qu&#39;il établit de lui-même est le téléchargement du modèle de recherche IA quand vous le lancez. Pour retrouver vos réglages sur un autre ordinateur, copiez <code>settings.json</code> pendant que l&#39;application est fermée sur les deux machines.</p></div>
+        <div class="faq-answer"><p>Non. Mbox Viewer n&#39;a pas de compte et garde ses réglages sur votre ordinateur uniquement. Pour retrouver vos réglages sur un autre ordinateur, copiez <code>settings.json</code> pendant que l&#39;application est fermée sur les deux machines.</p></div>
       </details>
       <details>
         <summary>Comment empêcher l'application de proposer le modèle de recherche IA ?</summary>
-        <div class="faq-answer"><p>Décochez <strong>Proposer l&#39;installation au démarrage</strong> dans la section <strong>Modèle local</strong>, ou cliquez sur <strong>Jamais</strong> dans la fenêtre du démarrage. Les deux règlent <code>model.prompt</code> sur <code>&quot;never&quot;</code> dans <code>settings.json</code>. La suppression du modèle fait de même.</p></div>
+        <div class="faq-answer"><p>Décochez <strong>Proposer l&#39;installation au démarrage</strong> dans l&#39;onglet <strong>Recherche IA</strong>, ou cliquez sur <strong>Jamais</strong> dans la fenêtre du démarrage. Les deux règlent <code>model.prompt</code> sur <code>&quot;never&quot;</code> dans <code>settings.json</code>. La suppression du modèle fait de même.</p></div>
+      </details>
+      <details>
+        <summary>La vérification des mises à jour est-elle active par défaut ?</summary>
+        <div class="faq-answer"><p>Non. <strong>Me prévenir quand une nouvelle version sort</strong> est décoché sur une nouvelle installation, donc l&#39;application ne vérifie jamais d&#39;elle-même. <strong>Vérifier maintenant</strong> dans l&#39;onglet <strong>Mises à jour</strong> vérifie une fois, quand vous cliquez dessus.</p></div>
       </details>
       <details>
         <summary>Quels réglages s'appliquent sans redémarrage ?</summary>
@@ -848,7 +975,7 @@ vos index, vos tags et vos dossiers virtuels restent à leur place.</p>
       </ul>
     </section>
     <footer class="doc-meta">
-      <p>Dernière mise à jour : <time datetime="2026-12-06">6 décembre 2026</time></p>
+      <p>Dernière mise à jour : <time datetime="2026-12-07">7 décembre 2026</time></p>
       <p><a href="https://github.com/baptgb/mbox-viewer/blob/main/site-src/docs/fr/settings/reference.md">Modifier cette page sur GitHub</a></p>
     </footer>
     </article>

@@ -51,7 +51,7 @@ describe("startup proposal of the local model (local model)", () => {
       /^This needs a one-time download of 149 MB\. The model is stored in the app data folder on this computer, and you can remove it at any time in Settings\.$/,
     );
     expect(within(dialog).getByTestId("model-prompt-privacy")).toHaveTextContent(
-      /^After this download, the model works offline\. Apart from the images you choose to show, Mbox Viewer makes no other connection on its own\.$/,
+      /^After this download, the model works offline, and AI search sends nothing over the Internet\.$/,
     );
     expect(within(dialog).getAllByRole("button").map((b) => b.textContent)).toEqual(["Settings", "Never", "Not now", "Install"]);
     expect(within(dialog).getByTestId("model-install")).toHaveFocus();
@@ -95,15 +95,13 @@ describe("startup proposal of the local model (local model)", () => {
     expect(useStore.getState().modelStatus?.state).toBe("installed");
   });
 
-  it("never claims to be the only network connection without naming the images (en and fr)", async () => {
+  it("never claims to be the only network connection, nor that the app makes none of its own (en and fr)", async () => {
     for (const lang of ["en", "fr"] as const) {
       setLang(lang);
       const text = t("model.prompt.body3");
-      expect(text).not.toMatch(/only network connection|seule connexion réseau/);
+      expect(text).not.toMatch(/only network connection|seule connexion réseau|on its own|de lui-même/);
       expect(text).toMatch(
-        lang === "en"
-          ? /Apart from the images you choose to show, Mbox Viewer makes no other connection on its own\.$/
-          : /En dehors des images que vous choisissez d'afficher, Mbox Viewer n'établit aucune autre connexion de lui-même\.$/,
+        lang === "en" ? /AI search sends nothing over the Internet\.$/ : /la recherche IA n'envoie rien sur Internet\.$/,
       );
     }
   });
@@ -232,7 +230,7 @@ describe("startup proposal of the local model (local model)", () => {
       /^Il faut pour cela un téléchargement unique de 149 Mo\. Le modèle est enregistré dans le dossier de données de l'application sur cet ordinateur, et vous pouvez le supprimer à tout moment dans les Paramètres\.$/,
     );
     expect(within(dialog).getByTestId("model-prompt-privacy")).toHaveTextContent(
-      /^Après ce téléchargement, le modèle fonctionne hors connexion\. En dehors des images que vous choisissez d'afficher, Mbox Viewer n'établit aucune autre connexion de lui-même\.$/,
+      /^Après ce téléchargement, le modèle fonctionne hors connexion, et la recherche IA n'envoie rien sur Internet\.$/,
     );
     expect(within(dialog).getAllByRole("button").map((b) => b.textContent)).toEqual(["Paramètres", "Jamais", "Plus tard", "Installer"]);
   });

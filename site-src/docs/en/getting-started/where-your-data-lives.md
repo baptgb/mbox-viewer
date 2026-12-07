@@ -34,9 +34,9 @@ faq:
       keeps its tags and folders aside. Opening the file again rebuilds the index.
   - q: Does Mbox Viewer store anything online?
     a: >-
-      No. Everything stays on your computer. The app has no account, no telemetry and no update
-      check. Apart from the images you choose to show, the only connection it opens on its own is
-      the download of the AI search model when you start it.
+      No. Everything stays on your computer. The app has no account and no telemetry, and it
+      connects to the network only when you click something or turn an option on.
+      [Privacy and offline use](/docs/about/privacy) lists every connection.
   - q: Where are the imported copies of .eml files and folders stored?
     a: >-
       They are in the `imports` folder of the app data folder. Each imported source has its own

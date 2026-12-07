@@ -1223,7 +1223,7 @@ test.describe("AI search and local model", () => {
       "This needs a one-time download of 149 MB. The model is stored in the app data folder on this computer, and you can remove it at any time in Settings.",
     );
     await expect(dialog.getByTestId("model-prompt-privacy")).toHaveText(
-      "After this download, the model works offline. Apart from the images you choose to show, Mbox Viewer makes no other connection on its own.",
+      "After this download, the model works offline, and AI search sends nothing over the Internet.",
     );
     const examples = dialog.getByTestId("model-prompt-examples");
     await expect(examples).toBeVisible();

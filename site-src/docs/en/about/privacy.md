@@ -3,7 +3,7 @@ title: Privacy and offline use
 description: Mbox Viewer works offline and keeps your mail on your computer. See what it stores, what it blocks and what an AI agent can read.
 section: about
 order: 1
-updated: 2026-12-03
+updated: 2026-12-07
 related:
   - mcp/permissions
   - reading/attachments
@@ -13,9 +13,9 @@ related:
 faq:
   - q: Does Mbox Viewer send my emails anywhere?
     a: >-
-      No. Mbox Viewer makes no network connection of its own, except the download of the AI search
-      model when you start it. It has no account, no telemetry and no update check, and it
-      reads your `.mbox` files on your computer only.
+      No. Mbox Viewer reads your `.mbox` files on your computer and never sends anything about you
+      or your mail. It has no account and no telemetry. It connects to the network only when you
+      click something or turn an option on, and this page lists each of these connections.
   - q: Does Mbox Viewer modify my mbox file?
     a: >-
       No. The app opens the file read-only. The index, the tags and the virtual folders live in the
@@ -58,9 +58,10 @@ faq:
       encryption.
 ---
 
-Mbox Viewer keeps your mail on your computer. The app has no account, no telemetry and no update
-check. It makes no network connection of its own, except the download of the AI search
-when you start it. It reads `.mbox` files read-only and writes
+Mbox Viewer keeps your mail on your computer. The app has no account and no telemetry. It opens
+a network connection only when you click something or turn an option on, and the table under
+[Does the app connect to the Internet?](#does-the-app-connect-to-the-internet) lists every one of
+them. It reads `.mbox` files read-only and writes
 its index, settings, tags and virtual folders to a data folder in your user account. Remote images
 are blocked and scripts in emails never run. An AI agent can read your mail only after you turn on
 the MCP server and tick a mailbox.
@@ -85,17 +86,20 @@ account only.
 
 ## Does the app connect to the Internet?
 
-The app makes no connection on its own. Four actions can reach the network, and you start each of
-them:
+The app opens no connection unless you click something or turn an option on. The table lists
+every connection that Mbox Viewer can make, with when it happens, where it goes and what it sends.
 
-- **Install** downloads the [AI search model](/docs/search/ai-search). The button sits
-  in the dialog that offers the model, which the **AI search** button of the search bar also opens,
-  and in the **Local model** section of Settings.
-  This is the only connection that the app itself opens.
-- **Show images** loads the remote images of the message you read. **Always show images** in
-  Settings loads them for every message.
-- A click on an `http` or `https` link opens it in your default browser.
-- On Windows, the installer downloads the WebView2 runtime when the computer does not have it.
+| Connection | When | Where | What is sent |
+|---|---|---|---|
+| AI search model download | When you click the button that installs the model in the dialog that offers it or in the **AI search** tab of Settings. The button reads **Install**, **Try again**, **Download** or **Download again**. The command `mbox-viewer --install-model` or `--reinstall-model` does the same. | `huggingface.co`, with redirects to the Hugging Face download hosts (`*.hf.co`) only | As with any download, Hugging Face sees the names of the files and the IP address of your computer. The request carries no cookie, no account and nothing about your mail. |
+| Update check | At startup, at most once a day, only when **Tell me when a new version is out** is ticked in the **Updates** tab of Settings. It also runs each time you click **Check now** in that tab. | `github.com`, with redirects to the GitHub download hosts only | Nothing about you or your mail is sent. The app asks for one fixed address, with no version number and no identifier. GitHub sees your IP address. |
+| Remote images of an email | When you click **Show images** in a message, or for every message once **Always show images** is on. That button ticks **Always show remote images** in the **General** tab of Settings. | The servers named in the email | The usual image requests are sent. A sender can learn that you opened the message, which is why the app blocks them by default. |
+| A link you click | When you click an `http` or `https` link | Your default browser opens it | The browser handles the request. The app sends nothing. |
+| WebView2 runtime | On Windows, when the installer finds that the computer lacks the runtime | Microsoft | The installer downloads it. The app itself plays no part. |
+
+The MCP server opens no network port and sends nothing over the Internet by itself. What an AI
+agent reads goes to its model provider, as explained under
+[What can an AI agent read?](#what-can-an-ai-agent-read).
 
 A `mailto:` link copies the address instead of opening a mail program. Other kinds of links are
 ignored.
@@ -104,8 +108,17 @@ The model download fetches two files with a total of 149 MB from `huggingface.co
 app follows redirects only to the Hugging Face download servers, whose names end in `.hf.co`, and
 it checks each file against a SHA-256 checksum built into it. Hugging Face sees the IP address of
 your computer and the names of the files. The request carries no cookie, no account and nothing
-about your mail. The model then runs on your computer, and neither the MCP server nor the command
-line ever downloads it.
+about your mail. The model then runs on your computer. The MCP server never downloads it, and the
+command line downloads it only when you run `--install-model` or `--reinstall-model`.
+
+The update check is off on a new installation. When it is on, the app reads one small file,
+`latest.json`, at `https://github.com/baptgb/mbox-viewer/releases/latest/download/latest.json`,
+about 5 seconds after it opens and at most once every 24 hours. The request is a single HTTPS GET
+with the User-Agent `mbox-viewer-update-check`. It carries no cookie, no version number and no
+identifier, and the app follows redirects only to the GitHub download hosts. The command line,
+the MCP server and the Docker image never check for updates. The app never downloads or installs
+a new version. **See the release** opens the release page in your browser,
+and [Changelog and releases](/docs/about/changelog) explains how to install it.
 
 ## How does the app protect me from a malicious email?
 

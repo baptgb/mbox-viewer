@@ -39,10 +39,9 @@ faq:
       vous rouvrez le fichier.
   - q: Mbox Viewer stocke-t-il quelque chose en ligne ?
     a: >-
-      Non. Tout reste sur votre ordinateur. L'application n'a ni compte, ni télémétrie, ni
-      vérification des mises à jour. En dehors des images que vous choisissez d'afficher, la seule
-      connexion qu'elle établit d'elle-même est le téléchargement du modèle de recherche IA
-      quand vous le lancez.
+      Non. Tout reste sur votre ordinateur. L'application n'a ni compte ni télémétrie, et elle ne
+      se connecte au réseau que si vous cliquez sur quelque chose ou activez une option. La page
+      [Confidentialité](/docs/about/privacy) liste chaque connexion.
   - q: Où sont rangées les copies importées des fichiers .eml et des dossiers ?
     a: >-
       Elles se trouvent dans le dossier `imports` du dossier de données, à raison d'un fichier

@@ -78,7 +78,7 @@
     {"@type": "Question", "name": "Does it modify my mbox file?", "acceptedAnswer": {"@type": "Answer", "text": "No. The mbox file is opened read-only and is never modified. The search index, tags and virtual folders are stored separately. If the file changes, the app offers to reindex it."}},
     {"@type": "Question", "name": "Where is my data stored?", "acceptedAnswer": {"@type": "Answer", "text": "Your data stays on your computer. Mbox Viewer stores it in ~/Library/Application Support/com.mboxviewer.viewer/ on macOS, in %LOCALAPPDATA%\\com.mboxviewer.viewer\\ on Windows and in ~/.local/share/com.mboxviewer.viewer/ on Linux. Tags and folders are in the annotations subfolder. Back it up if you care about them, because indexes can be rebuilt but annotations cannot."}},
     {"@type": "Question", "name": "Does it run on Linux?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. Each release offers an AppImage and a .deb package for x86_64 Linux. The .deb package needs WebKitGTK 4.1, which apt installs on Ubuntu 22.04, Debian 12 or later. Make the AppImage executable with chmod +x before the first launch. The Linux files are not signed, so compare them with the SHA256SUMS.txt file of the release."}},
-    {"@type": "Question", "name": "Does it send anything over the Internet?", "acceptedAnswer": {"@type": "Answer", "text": "No. The app has no account, no telemetry and no update check, and makes no network connection of its own. Remote images in emails are blocked unless you choose to show them, and links open in your browser only when you click them."}},
+    {"@type": "Question", "name": "Does it send anything over the Internet?", "acceptedAnswer": {"@type": "Answer", "text": "Nothing about you or your mail is ever sent. The privacy page lists every connection the app can make and when it makes it."}},
     {"@type": "Question", "name": "Which formats can it open?", "acceptedAnswer": {"@type": "Answer", "text": "Mbox Viewer opens .mbox and .mbx files, .mbox.gz and .mbx.gz files, .zip archives that hold .mbox files, such as a Google Takeout export, and Maildir folders. It also opens single .eml and .emlx files and folders of them. Every source other than a plain mbox file is copied into an mbox file in the app data folder, and the original is only read. Outlook .pst, .ost, .olm and .msg files are not read, so the export guides go through .eml files or Thunderbird instead."}},
     {"@type": "Question", "name": "How do I open my Gmail archive?", "acceptedAnswer": {"@type": "Answer", "text": "Export your mail with Google Takeout, then open the .zip file as it is. Go to takeout.google.com, select only Mail and export as .zip. Open the downloaded zip with Mbox Viewer, which extracts the .mbox file it contains (for example All mail Including Spam and Trash.mbox). When Google splits the export into several zip files, select them all at once. Gmail labels are kept and searchable with label:, is: and in:."}},
     {"@type": "Question", "name": "Can it handle large files?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. Mbox Viewer indexes a multi-GB Gmail Takeout export once and shows a progress bar that you can cancel. The index is kept, so reopening an already indexed mbox is instant."}},
@@ -507,7 +507,7 @@
         <li>
           <span class="band-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="11" rx="1.5"/><path d="M2 19h20"/></svg></span>
           <h3>Local only</h3>
-          <p>The app needs no account, sends no telemetry, does not check for updates and makes no network connection of its own.</p>
+          <p>The app needs no account, sends no telemetry and keeps your mail on your computer. <a href="docs/about/privacy.html">Privacy and offline use</a></p>
         </li>
         <li>
           <span class="band-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m3 16 5-5 4 4 2-2"/><path d="m3 3 18 18"/></svg></span>
@@ -590,7 +590,7 @@
         </details>
         <details>
           <summary>Does it send anything over the Internet?</summary>
-          <p>No. The app has no account, no telemetry and no update check, and makes no network connection of its own. Remote images in emails are blocked unless you choose to show them, and links open in your browser only when you click them.</p>
+          <p>Nothing about you or your mail is ever sent. The privacy page lists every connection the app can make and when it makes it. <a href="docs/about/privacy.html">Privacy and offline use</a></p>
         </details>
         <details>
           <summary>Which formats can it open?</summary>

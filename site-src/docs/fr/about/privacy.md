@@ -3,7 +3,7 @@ title: Confidentialité
 description: Mbox Viewer fonctionne hors ligne et garde votre courrier sur votre ordinateur. Voyez ce qu'il stocke, ce qu'il bloque et ce qu'un agent IA peut lire.
 section: about
 order: 1
-updated: 2026-12-03
+updated: 2026-12-07
 related:
   - mcp/permissions
   - reading/attachments
@@ -13,10 +13,10 @@ related:
 faq:
   - q: Mbox Viewer envoie-t-il mes e-mails quelque part ?
     a: >-
-      Non. Mbox Viewer n'établit aucune connexion réseau de lui-même, hormis le téléchargement du
-      modèle de recherche IA quand vous le lancez. Il n'a ni compte, ni télémétrie, ni
-      vérification des mises à jour, et il lit vos fichiers `.mbox` sur votre ordinateur
-      uniquement.
+      Non. Mbox Viewer lit vos fichiers `.mbox` sur votre ordinateur et n'envoie jamais rien sur
+      vous ni sur votre courrier. Il n'a ni compte ni télémétrie. Il ne se connecte
+      au réseau que si vous cliquez sur quelque chose ou activez une option, et cette page liste
+      chacune de ces connexions.
   - q: Mbox Viewer modifie-t-il mon fichier mbox ?
     a: >-
       Non. L'application ouvre le fichier en lecture seule. L'index, les tags et les dossiers
@@ -61,9 +61,11 @@ faq:
       Windows pour chiffrer le disque.
 ---
 
-Mbox Viewer garde votre courrier sur votre ordinateur. L'application n'a ni compte, ni télémétrie,
-ni vérification des mises à jour. Elle n'établit aucune connexion réseau d'elle-même, hormis le
-téléchargement du modèle de recherche IA quand vous le lancez. Elle lit
+Mbox Viewer garde votre courrier sur votre ordinateur. L'application n'a ni compte ni télémétrie.
+Elle n'ouvre une connexion réseau que si vous cliquez sur quelque chose ou activez une option, et
+le tableau de la section
+[L'application se connecte-t-elle à Internet ?](#l-application-se-connecte-t-elle-a-internet)
+les liste toutes. Elle lit
 les fichiers `.mbox` en lecture seule et écrit son index, ses réglages, les tags et les dossiers
 virtuels dans un dossier de données de votre compte utilisateur. Les images distantes sont
 bloquées et les scripts contenus dans les e-mails ne s'exécutent jamais. Un agent IA ne peut lire
@@ -90,16 +92,21 @@ modifiable que par votre compte. La page
 
 ## L'application se connecte-t-elle à Internet ?
 
-L'application ne se connecte jamais d'elle-même. Quatre actions peuvent atteindre le réseau, et
-c'est vous qui lancez chacune d'elles :
+L'application n'ouvre aucune connexion tant que vous ne cliquez sur rien et n'activez aucune
+option. Le tableau liste chaque connexion que Mbox Viewer peut établir, avec le moment où elle a
+lieu, sa destination et ce qu'elle envoie.
 
-- **Installer** télécharge le [modèle de recherche IA](/docs/search/ai-search). Ce
-  bouton figure dans la fenêtre qui propose le modèle, que le bouton **Recherche IA** de la barre de
-  recherche ouvre aussi, et dans la section **Modèle local** des Paramètres. C'est la seule connexion que l'application ouvre elle-même.
-- **Afficher les images** charge les images distantes du message affiché. Le réglage **Toujours
-  afficher les images distantes** les charge pour tous les messages.
-- Un clic sur un lien `http` ou `https` l'ouvre dans votre navigateur par défaut.
-- Sur Windows, l'installateur télécharge le composant WebView2 quand l'ordinateur ne l'a pas.
+| Connexion | Quand | Vers où | Ce qui est envoyé |
+|---|---|---|---|
+| Téléchargement du modèle de recherche IA | Quand vous cliquez sur le bouton qui installe le modèle, dans la fenêtre qui le propose ou dans l'onglet **Recherche IA** des Paramètres. Ce bouton s'appelle **Installer**, **Réessayer**, **Télécharger** ou **Télécharger de nouveau**. La commande `mbox-viewer --install-model` ou `--reinstall-model` fait de même. | `huggingface.co`, avec des redirections vers les serveurs de téléchargement de Hugging Face (`*.hf.co`) uniquement | Comme pour tout téléchargement, Hugging Face voit le nom des fichiers et l'adresse IP de votre ordinateur. La requête ne porte ni cookie, ni compte, ni rien qui concerne votre courrier. |
+| Vérification des mises à jour | Au démarrage, au plus une fois par jour, et seulement si **Me prévenir quand une nouvelle version sort** est coché dans l'onglet **Mises à jour** des Paramètres. Elle a lieu aussi à chaque clic sur **Vérifier maintenant** dans cet onglet. | `github.com`, avec des redirections vers les serveurs de téléchargement de GitHub uniquement | Rien ne part sur vous ni sur votre courrier. L'application demande une adresse fixe, et la requête ne contient ni numéro de version ni identifiant. GitHub voit votre adresse IP. |
+| Images distantes d'un e-mail | Quand vous cliquez sur **Afficher les images** dans un message, ou pour tous les messages une fois **Toujours afficher les images** activé. Ce bouton coche **Toujours afficher les images distantes** dans l'onglet **Général** des Paramètres. | Les serveurs nommés dans l'e-mail | Les requêtes habituelles d'images partent. Un expéditeur peut ainsi savoir que vous avez ouvert le message, et c'est pourquoi l'application les bloque par défaut. |
+| Un lien sur lequel vous cliquez | Quand vous cliquez sur un lien `http` ou `https` | Votre navigateur par défaut l'ouvre | Le navigateur traite la requête. L'application n'envoie rien. |
+| Composant WebView2 | Sur Windows, quand l'installateur constate que l'ordinateur n'a pas ce composant | Microsoft | L'installateur le télécharge. L'application elle-même n'y prend aucune part. |
+
+Le serveur MCP n'ouvre aucun port réseau et n'envoie rien sur Internet de lui-même. Ce qu'un agent
+IA lit part chez le fournisseur de son modèle, comme l'explique la section
+[Que peut lire un agent IA ?](#que-peut-lire-un-agent-ia).
 
 Un lien `mailto:` copie l'adresse au lieu d'ouvrir un logiciel de messagerie. Les autres types de
 liens sont ignorés.
@@ -109,8 +116,19 @@ Le téléchargement du modèle récupère deux fichiers depuis `huggingface.co` 
 Face, dont le nom se termine par `.hf.co`, et elle vérifie chaque fichier avec une somme SHA-256
 inscrite dans son code. Hugging Face voit l'adresse IP de votre ordinateur et le nom des fichiers.
 La requête ne porte ni cookie, ni compte, ni rien qui concerne votre courrier. Le modèle tourne
-ensuite sur votre ordinateur, et ni le serveur MCP ni la ligne de commande ne le téléchargent
-jamais.
+ensuite sur votre ordinateur. Le serveur MCP ne le télécharge jamais, et la ligne de commande ne le
+télécharge que si vous lancez `--install-model` ou `--reinstall-model`.
+
+La vérification des mises à jour est désactivée sur une nouvelle installation. Une fois activée,
+l'application lit un petit fichier, `latest.json`, à l'adresse
+`https://github.com/baptgb/mbox-viewer/releases/latest/download/latest.json`, environ 5 secondes
+après son ouverture et au plus une fois toutes les 24 heures. La requête est un unique GET en
+HTTPS qui porte le User-Agent `mbox-viewer-update-check`. Elle ne porte ni cookie, ni numéro de
+version, ni identifiant, et l'application ne suit une redirection que vers les serveurs de
+téléchargement de GitHub. La ligne de commande, le serveur MCP et l'image Docker ne vérifient
+jamais les mises à jour. L'application ne télécharge ni n'installe jamais une nouvelle version.
+**Voir la release** ouvre la page de la version dans votre navigateur, et la page
+[Journal des modifications et versions](/docs/about/changelog) explique comment l'installer.
 
 ## Comment l'application vous protège-t-elle d'un e-mail malveillant ?
 

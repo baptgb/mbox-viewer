@@ -552,7 +552,7 @@ const en = {
   "model.prompt.body2":
     "This needs a one-time download of {size}. The model is stored in the app data folder on this computer, and you can remove it at any time in Settings.",
   "model.prompt.body3":
-    "After this download, the model works offline. Apart from the images you choose to show, Mbox Viewer makes no other connection on its own.",
+    "After this download, the model works offline, and AI search sends nothing over the Internet.",
   "model.prompt.mcp":
     "To let an external AI agent read your mail instead (Claude Desktop, Claude Code or another MCP client), enable the MCP server in {settings}. What that agent reads is sent to its model provider (Anthropic for Claude, or another), unlike AI search, which stays on this computer.",
   "model.prompt.mcpSettings": "Settings",
@@ -1163,7 +1163,7 @@ const fr: Record<MessageKey, string> = {
   "model.prompt.body2":
     "Il faut pour cela un téléchargement unique de {size}. Le modèle est enregistré dans le dossier de données de l'application sur cet ordinateur, et vous pouvez le supprimer à tout moment dans les Paramètres.",
   "model.prompt.body3":
-    "Après ce téléchargement, le modèle fonctionne hors connexion. En dehors des images que vous choisissez d'afficher, Mbox Viewer n'établit aucune autre connexion de lui-même.",
+    "Après ce téléchargement, le modèle fonctionne hors connexion, et la recherche IA n'envoie rien sur Internet.",
   "model.prompt.mcp":
     "Pour laisser un agent IA externe lire votre courrier (Claude Desktop, Claude Code ou un autre client MCP), activez le serveur MCP dans les {settings}. Ce que cet agent lit est transmis à son fournisseur de modèle (Anthropic pour Claude, ou un autre), contrairement à la recherche IA, qui reste sur cet ordinateur.",
   "model.prompt.mcpSettings": "Paramètres",

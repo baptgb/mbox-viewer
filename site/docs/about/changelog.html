@@ -134,7 +134,7 @@
       "name": "Does Mbox Viewer tell me when an update is available?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "No. The app has no update check. Apart from the images you choose to show, the only connection it opens on its own is the download of the AI search model when you start it. Watch the releases of the GitHub repository if you want GitHub to notify you."
+        "text": "Yes, if you turn it on. Tick Tell me when a new version is out in the Updates tab of Settings. The app then checks GitHub when it starts, and it does so at most once a day. It shows a dialog once per new version, and Check now in the same tab checks at any time."
       }
     },
     {
@@ -496,12 +496,22 @@ install new ones. The documentation describes version 0.11.2.</p>
 </div>
 <p>The changelog gives the details of each line, including the fixes that this table leaves out.</p>
 <h2 id="how-do-i-know-when-a-new-version-is-out">How do I know when a new version is out?</h2>
-<p>Mbox Viewer does not check for updates. Apart from the images you choose to show, the only
-connection it opens on its own is the download of the AI search model when you start it. To
-get
-a notification, open the <a href="https://github.com/baptgb/mbox-viewer">GitHub repository</a>, click
-<strong>Watch</strong>, choose <strong>Custom</strong> and tick <strong>Releases</strong>. GitHub then notifies you each time a version is
-published. You can also open the releases page from time to time.</p>
+<p>Mbox Viewer tells you when you turn the option on. Open <strong>Settings</strong>, choose the <strong>Updates</strong> tab
+and tick <strong>Tell me when a new version is out</strong>. The option is off on a new installation.</p>
+<p>When the option is on, the app checks about 5 seconds after it opens, and it checks at most once a
+day. If a newer version exists, a dialog titled &quot;Mbox Viewer X is out&quot; offers <strong>Later</strong> and <strong>See
+the release</strong>. Both buttons close the dialog for that version, so each new version is announced once.
+<strong>See the release</strong> opens the release page in your browser.</p>
+<p><strong>Check now</strong> in the same tab checks at any time, even when the option is off. The line next to the
+button then reads &quot;Up to date.&quot; or &quot;The check failed. Try again later.&quot;, or it names the new
+version with a <strong>See the release</strong> link. The tab also shows the version you have.</p>
+<p>The check reads one small file on GitHub and sends nothing about you or your mail.
+<a href="../../docs/about/privacy.html#does-the-app-connect-to-the-internet">Privacy and offline use</a> lists this
+connection with the others. The app never downloads or installs a new version by itself, so you
+install it as described in the next section.</p>
+<p>To get a notification from GitHub instead, open the
+<a href="https://github.com/baptgb/mbox-viewer">GitHub repository</a>, click <strong>Watch</strong>, choose <strong>Custom</strong> and
+tick <strong>Releases</strong>. GitHub then notifies you each time a version is published.</p>
 <h2 id="how-do-i-install-a-new-version">How do I install a new version?</h2>
 <ol>
 <li>Download the installer for your system from the releases page.</li>
@@ -540,7 +550,7 @@ earlier versions do not read, and an older extension reports them as unavailable
       </details>
       <details>
         <summary>Does Mbox Viewer tell me when an update is available?</summary>
-        <div class="faq-answer"><p>No. The app has no update check. Apart from the images you choose to show, the only connection it opens on its own is the download of the AI search model when you start it. Watch the releases of the GitHub repository if you want GitHub to notify you.</p></div>
+        <div class="faq-answer"><p>Yes, if you turn it on. Tick <strong>Tell me when a new version is out</strong> in the <strong>Updates</strong> tab of Settings. The app then checks GitHub when it starts, and it does so at most once a day. It shows a dialog once per new version, and <strong>Check now</strong> in the same tab checks at any time.</p></div>
       </details>
       <details>
         <summary>How do I update Mbox Viewer?</summary>

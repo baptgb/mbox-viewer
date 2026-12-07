@@ -1,9 +1,9 @@
 ---
 title: Settings reference
-description: The Settings dialog has four sections. This page gives the label and default value of each option, the fields of settings.json and where they are stored.
+description: The Settings dialog has four tabs. This page gives the label and default value of each option, the fields of settings.json and where they are stored.
 section: settings
 order: 2
-updated: 2026-12-06
+updated: 2026-12-07
 related:
   - settings/language
   - mcp/overview
@@ -49,15 +49,17 @@ faq:
       `settings.json`. Resetting the settings leaves them untouched.
   - q: Does Mbox Viewer sync settings between computers?
     a: >-
-      No. Mbox Viewer has no account. Apart from the images you choose to show, the only
-      connection it opens on its own is the download of the AI search model when you start
-      it. To reuse your settings on another computer, copy
-      `settings.json` while the app is closed on both.
+      No. Mbox Viewer has no account and keeps its settings on your computer only. To reuse your
+      settings on another computer, copy `settings.json` while the app is closed on both.
   - q: How do I stop the app from offering the AI search model?
     a: >-
-      Untick **Suggest the installation at startup** in the **Local model** section, or click
+      Untick **Suggest the installation at startup** in the **AI search** tab, or click
       **Never** in the startup dialog. Both set `model.prompt` to `"never"` in `settings.json`.
       Removing the model does the same.
+  - q: Is the update check on by default?
+    a: >-
+      No. **Tell me when a new version is out** is unticked on a new installation, so the app never
+      checks on its own. **Check now** in the **Updates** tab checks once when you click it.
   - q: Which settings take effect without a restart?
     a: >-
       All of them take effect in Mbox Viewer at once. An MCP client picks up policy changes on its
@@ -71,10 +73,19 @@ faq:
 ---
 
 This page lists every option of the Mbox Viewer **Settings** dialog with its exact label, its
-default value and its effect. The dialog has four sections, called **Language**, **Reading**,
-**Local model** and **MCP server (AI agents)**. The app saves each change as soon as you make
-it. The language, the startup suggestion of the AI search model and the MCP server options go
-into a file named `settings.json`. The reading options stay in the local storage of the app window.
+default value and its effect. The dialog has four tabs.
+
+| Tab | What it holds |
+|---|---|
+| **General** | The **Language** and **Reading** sections |
+| **AI search** | The **Local model** section, which installs the model of AI search |
+| **MCP server** | The **MCP server (AI agents)** section and the buttons that connect a client |
+| **Updates** | The optional update check and the **Check now** button |
+
+During a session, the dialog opens again on the tab you used last. The app saves each change as
+soon as you make it. The language, the startup suggestion of the AI search model, the MCP server
+options and the update check go into a file named `settings.json`. The reading options stay in
+the local storage of the app window.
 
 ## How do I open Settings?
 
@@ -105,7 +116,8 @@ The top bar button **Hide reading pane** or **Show reading pane** toggles the fi
 
 ## Local model options
 
-The **Local model** section installs and removes the optional model that enables
+The **Local model** section of the **AI search** tab installs and removes the optional model that
+enables
 [AI search](/docs/search/ai-search). The download is 149 MB, and the app never starts it
 on its own.
 
@@ -123,7 +135,8 @@ Lab, published under the MIT licence, and its vocabulary comes from BAAI/bge-m3.
 
 ## MCP server options
 
-The **MCP server (AI agents)** section controls the local server that AI agents such as Claude
+The **MCP server (AI agents)** section of the **MCP server** tab controls the local server that AI
+agents such as Claude
 Desktop, Claude Code or Cursor use to search your mail.
 
 <!-- screenshot: settings-mcp.png -->
@@ -169,13 +182,41 @@ method step by step.
 > Note: On macOS the export button stays disabled while the app runs from a disk image or a
 > quarantined download. Move Mbox Viewer to the Applications folder and open it from there.
 
+## Updates options
+
+The **Updates** tab tells you when a new version of Mbox Viewer is out. It never downloads or
+installs anything. [Changelog and releases](/docs/about/changelog#how-do-i-install-a-new-version)
+explains how to install a new version, and your mailboxes, tags and folders stay in place.
+
+| Item | Default | Effect |
+|---|---|---|
+| **Tell me when a new version is out** | Unticked | When ticked, the app reads one small file on GitHub about 5 seconds after it opens. It skips this check when the last one is less than 24 hours old. A dialog then shows each newer version that you have not dismissed. |
+| Version line | Not applicable | It shows the version that runs. For instance, it reads "You have {{version}}." |
+| **Check now** | Not applicable | It checks at once, whether the checkbox is ticked or not. The button reads "Checking…" during the request. |
+| Status line | Empty | It shows the result of the last check since the app opened. It reads "Up to date." or "The check failed. Try again later." When a newer version exists, it reads "Version X is out:" with the number of that version, followed by a **See the release** link that opens the release page in your browser. |
+
+The request sends nothing about you or your mail. As for any web page, GitHub sees the IP address
+of your computer. [Privacy and offline use](/docs/about/privacy#does-the-app-connect-to-the-internet)
+lists this connection with the others.
+
+When the startup check finds a newer version, a dialog titled "Mbox Viewer X is out" says which
+version you have. It waits until no other dialog is open.
+
+| Button | Effect |
+|---|---|
+| **Later** | It closes the dialog. The app does not announce this version again. `Esc` does the same. |
+| **See the release** | It opens the release page in your browser and closes the dialog. The app does not announce this version again. |
+
+A later version is announced once in the same way. The Updates tab still shows a version that you
+dismissed when you click **Check now**.
+
 ## Where are settings stored?
 
 Mbox Viewer keeps its data in two folders per platform. Your `.mbox` files are never modified.
 
 | What | macOS | Windows |
 |---|---|---|
-| `settings.json` (language, AI search suggestion and MCP server) | `~/Library/Application Support/com.mboxviewer.viewer/` | `%LOCALAPPDATA%\com.mboxviewer.viewer\` |
+| `settings.json` (language, AI search suggestion, MCP server and update check) | `~/Library/Application Support/com.mboxviewer.viewer/` | `%LOCALAPPDATA%\com.mboxviewer.viewer\` |
 | Mailbox registry and indexes | same folder | same folder |
 | Tags and virtual folders | same folder, `annotations/` | same folder, `annotations\` |
 | AI search model, when installed | same folder, `models/` | same folder, `models\` |
@@ -188,8 +229,8 @@ never leaves a half-written file.
 
 ## What does settings.json contain?
 
-The file holds the language, the startup suggestion of the AI search model and the MCP server
-policy. A missing file means default settings. A
+The file holds the language, the startup suggestion of the AI search model, the MCP server
+policy and the update check. A missing file means default settings. A
 corrupt file also means default settings, and the app writes a warning in its log.
 
 | Field | Values | Default |
@@ -204,6 +245,9 @@ corrupt file also means default settings, and the app writes a warning in its lo
 | `model.snoozed_until` | Unix time in seconds until which the startup dialog stays hidden, or `null` | `null` |
 | `model.status` | `"not_installed"`, `"installing"`, `"installed"` or `"failed"` | `"not_installed"` |
 | `model.installed_at` | Unix time in seconds of the installation, or `null` | `null` |
+| `updates.check` | `true` or `false`. It is the checkbox **Tell me when a new version is out**. | `false` |
+| `updates.skipped` | The version of the last update dialog you closed, or `null` | `null` |
+| `updates.last_checked` | Unix time in seconds of the last check, or `null` | `null` |
 
 Here is a file with the server enabled and one mailbox shared:
 
@@ -222,13 +266,20 @@ Here is a file with the server enabled and one mailbox shared:
     "prompt": "ask",
     "installed_at": null,
     "snoozed_until": null
+  },
+  "updates": {
+    "check": false,
+    "skipped": null,
+    "last_checked": null
   }
 }
 ```
 
 The app manages the `model` object itself. It changes `model.prompt` and `model.snoozed_until`
 through the buttons of the startup dialog and the checkbox of the **Local model** section, and it
-keeps its own `model.status` and `model.installed_at` when a setting changes.
+keeps its own `model.status` and `model.installed_at` when a setting changes. In the same way,
+the app writes `updates.last_checked` after each check, successful or not, and keeps it when a
+setting changes. `updates.skipped` changes when you close the update dialog.
 
 > Warning: A token that is not exactly 64 lowercase hexadecimal characters turns the server off.
 > Edit the file only while Mbox Viewer is closed, and prefer the Settings dialog when you can.

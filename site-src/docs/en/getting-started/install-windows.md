@@ -3,7 +3,7 @@ title: Install Mbox Viewer on Windows
 description: Install Mbox Viewer on Windows 10 or 11 (x64) without administrator rights, and get past the SmartScreen warning that the unsigned installer triggers.
 section: getting-started
 order: 2
-updated: 2026-12-03
+updated: 2026-12-07
 related:
   - getting-started/open-your-first-mbox
   - getting-started/where-your-data-lives
@@ -30,10 +30,9 @@ faq:
       only that step needs an Internet connection.
   - q: Does Mbox Viewer send my mail anywhere?
     a: >-
-      No. Mbox Viewer has no account, no telemetry and no update check. Apart from the images you
-      choose to show, the only connection it opens on its own is the download of the optional
-      AI search model when you start it. Your mailboxes and their indexes stay on your
-      computer.
+      No. Mbox Viewer has no account and no telemetry, and your mailboxes and their indexes stay on
+      your computer. It connects to the network only when you click something or turn an option
+      on. [Privacy and offline use](/docs/about/privacy) lists every connection.
   - q: How do I update Mbox Viewer on Windows?
     a: >-
       Download the installer of the new version and run it. Your mailboxes, tags, virtual folders

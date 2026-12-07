@@ -3,7 +3,7 @@ title: AI search
 description: AI search uses an optional 149 MB local model to find messages about a topic without the exact words, in French and English. See examples and limits.
 section: search
 order: 8
-updated: 2026-12-06
+updated: 2026-12-07
 published: 2026-12-03
 related:
   - search/search-basics
@@ -33,9 +33,9 @@ faq:
       per 100,000 messages, inside the index folder of each mailbox.
   - q: Does AI search send my mail to the Internet?
     a: >-
-      No. The model runs on your computer, and your messages never leave it. Apart from the images
-      you choose to show, the download of the model is the only connection the app opens on its
-      own, and it sends nothing about your mail.
+      No. The model runs on your computer, and your messages never leave it. The download of the
+      model sends nothing about your mail, and [Privacy and offline use](/docs/about/privacy)
+      lists every connection the app can make.
   - q: Where does the model come from?
     a: >-
       It comes from Hugging Face. The model is potion-multilingual-128M by The Minish Lab, published
@@ -186,8 +186,7 @@ follows.
 > This needs a one-time download of 149 MB. The model is stored in the app data folder on this
 > computer, and you can remove it at any time in Settings.
 >
-> After this download, the model works offline. Apart from the images you choose to show, Mbox
-> Viewer makes no other connection on its own.
+> After this download, the model works offline, and AI search sends nothing over the Internet.
 >
 > To let an external AI agent read your mail instead (Claude Desktop, Claude Code or another MCP
 > client), enable the MCP server in Settings. What that agent reads is sent to its model provider

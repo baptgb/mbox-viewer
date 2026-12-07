@@ -12,7 +12,9 @@ name: Build installers
 # release on tag runs and uploaded as a workflow artifact in both cases.
 # The checksums job then writes SHA256SUMS.txt over every file of the release (installers,
 # Linux packages and bundles, with the names of the release assets) and attaches it to the
-# release on tag runs; it is a workflow artifact in both cases.
+# release on tag runs; it is a workflow artifact in both cases. It also writes latest.json
+# (version, date and release page, read by the opt-in update check of the app) and handles it
+# the same way.
 # The prepare job refuses a tag whose version differs from package.json or whose documentation
 # names another version (scripts/check-versions.cjs), and the checksums job checks that every
 # built file carries that version, so a release never ships stale numbers.
@@ -413,6 +415,34 @@ jobs:
           sha256sum -- "${files[@]}" > ../SHA256SUMS.txt
           cat ../SHA256SUMS.txt
 
+      # latest.json is what the update check of the app reads, through
+      # https://github.com/baptgb/mbox-viewer/releases/latest/download/latest.json
+      # (docs/superpowers/specs/2026-12-07-update-check-design.md, section 5). Started by hand,
+      # the tag is taken as v<version> and the file is only a workflow artifact.
+      - name: Write latest.json
+        shell: bash
+        env:
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          VERSION="$(node -p "require('./package.json').version")"
+          if [[ "$REF_TYPE" == "tag" ]]; then
+            TAG="$REF_NAME"
+          else
+            TAG="v$VERSION"
+          fi
+          if [[ "${TAG#v}" != "$VERSION" ]]; then
+            echo "tag $TAG does not match the version $VERSION of package.json" >&2
+            exit 1
+          fi
+          VERSION="$VERSION" DATE="$(date -u +%F)" \
+            URL="https://github.com/baptgb/mbox-viewer/releases/tag/$TAG" \
+            node -e 'const e = process.env;
+              const body = { version: e.VERSION, date: e.DATE, url: e.URL };
+              require("fs").writeFileSync("latest.json", JSON.stringify(body) + "\n");'
+          cat latest.json
+
       - name: Upload SHA256SUMS.txt as a workflow artifact
         uses: actions/upload-artifact@v4
         with:
@@ -427,3 +457,18 @@ jobs:
           GH_REPO: ${{ github.repository }}
           TAG: ${{ github.ref_name }}
         run: gh release upload "$TAG" SHA256SUMS.txt --clobber
+
+      - name: Upload latest.json as a workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: latest-json
+          if-no-files-found: error
+          path: latest.json
+
+      - name: Attach latest.json to the release
+        if: github.ref_type == 'tag'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: gh release upload "$TAG" latest.json --clobber

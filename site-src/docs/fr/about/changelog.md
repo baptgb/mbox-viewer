@@ -38,10 +38,10 @@ faq:
       fichier `.mbox` ou en un zip de fichiers `.eml`.
   - q: Mbox Viewer me prévient-il quand une mise à jour sort ?
     a: >-
-      Non. L'application ne vérifie pas les mises à jour. En dehors des images que vous choisissez
-      d'afficher, la seule connexion qu'elle établit d'elle-même est le téléchargement du modèle
-      de recherche IA quand vous le lancez. Pour être averti, suivez les versions du
-      dépôt GitHub.
+      Oui, si vous l'activez. Cochez **Me prévenir quand une nouvelle version sort** dans l'onglet
+      **Mises à jour** des Paramètres. L'application interroge alors GitHub à son démarrage, et elle
+      le fait au plus une fois par jour. Elle affiche une fenêtre une seule fois par nouvelle version, et
+      **Vérifier maintenant** dans le même onglet vérifie à tout moment.
   - q: Comment mettre Mbox Viewer à jour ?
     a: >-
       Téléchargez l'installateur de la nouvelle version sur la page des versions et installez-le
@@ -123,12 +123,29 @@ Le journal des modifications détaille chaque ligne et liste aussi les correctio
 
 ## Comment savoir qu'une nouvelle version est sortie ?
 
-Mbox Viewer ne cherche pas de mises à jour. En dehors des images que vous choisissez d'afficher,
-la seule connexion qu'il établit de lui-même est le téléchargement du modèle de recherche IA
-quand vous le lancez.
-Pour recevoir une notification, ouvrez le [dépôt GitHub](https://github.com/baptgb/mbox-viewer),
-cliquez sur **Watch**, choisissez **Custom** et cochez **Releases**. GitHub vous avertit alors à
-chaque nouvelle version. Vous pouvez aussi consulter la page des versions de temps en temps.
+Mbox Viewer vous prévient si vous activez l'option. Ouvrez les **Paramètres**, choisissez l'onglet
+**Mises à jour** et cochez **Me prévenir quand une nouvelle version sort**. L'option est désactivée
+sur une nouvelle installation.
+
+Une fois l'option activée, l'application vérifie environ 5 secondes après son ouverture, et elle
+ne le fait qu'une fois par jour au plus. Si une version plus récente existe, une fenêtre intitulée « Mbox Viewer X est
+disponible » propose **Plus tard** et **Voir la release**. Les deux boutons ferment la fenêtre pour
+cette version, si bien que chaque nouvelle version n'est annoncée qu'une fois. **Voir la release**
+ouvre la page de la version dans votre navigateur.
+
+**Vérifier maintenant**, dans le même onglet, vérifie à tout moment, même quand l'option est
+désactivée. La ligne à côté du bouton indique alors « À jour. » ou « La vérification a échoué.
+Réessayez plus tard. », ou elle nomme la nouvelle version avec un lien **Voir la release**. L'onglet
+affiche aussi la version que vous avez.
+
+La vérification lit un petit fichier sur GitHub et n'envoie rien sur vous ni sur votre courrier.
+La page [Confidentialité](/docs/about/privacy#l-application-se-connecte-t-elle-a-internet) liste
+cette connexion avec les autres. L'application ne télécharge ni n'installe jamais une nouvelle
+version d'elle-même. Vous l'installez comme le décrit la section suivante.
+
+Pour être averti par GitHub à la place, ouvrez le
+[dépôt GitHub](https://github.com/baptgb/mbox-viewer), cliquez sur **Watch**, choisissez **Custom**
+et cochez **Releases**. GitHub vous avertit alors à chaque nouvelle version.
 
 ## Comment installer une nouvelle version ?
 

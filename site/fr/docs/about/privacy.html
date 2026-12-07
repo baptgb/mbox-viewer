@@ -53,8 +53,8 @@
   "headline": "Confidentialité",
   "description": "Mbox Viewer fonctionne hors ligne et garde votre courrier sur votre ordinateur. Voyez ce qu'il stocke, ce qu'il bloque et ce qu'un agent IA peut lire.",
   "inLanguage": "fr",
-  "datePublished": "2026-12-03",
-  "dateModified": "2026-12-03",
+  "datePublished": "2026-12-07",
+  "dateModified": "2026-12-07",
   "url": "https://baptgb.github.io/mbox-viewer/fr/docs/about/privacy.html",
   "mainEntityOfPage": "https://baptgb.github.io/mbox-viewer/fr/docs/about/privacy.html",
   "image": "https://baptgb.github.io/mbox-viewer/screenshots/main.png",
@@ -118,7 +118,7 @@
       "name": "Mbox Viewer envoie-t-il mes e-mails quelque part ?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Non. Mbox Viewer n'établit aucune connexion réseau de lui-même, hormis le téléchargement du modèle de recherche IA quand vous le lancez. Il n'a ni compte, ni télémétrie, ni vérification des mises à jour, et il lit vos fichiers .mbox sur votre ordinateur uniquement."
+        "text": "Non. Mbox Viewer lit vos fichiers .mbox sur votre ordinateur et n'envoie jamais rien sur vous ni sur votre courrier. Il n'a ni compte ni télémétrie. Il ne se connecte au réseau que si vous cliquez sur quelque chose ou activez une option, et cette page liste chacune de ces connexions."
       }
     },
     {
@@ -350,9 +350,11 @@
         <ol><li><a href="#que-stocke-l-application-et-ou">Que stocke l'application, et où ?</a></li><li><a href="#l-application-se-connecte-t-elle-a-internet">L'application se connecte-t-elle à Internet ?</a></li><li><a href="#comment-l-application-vous-protege-t-elle-d-un-e-mail-malveillant">Comment l'application vous protège-t-elle d'un e-mail malveillant ?</a></li><li><a href="#que-peut-lire-un-agent-ia">Que peut lire un agent IA ?</a></li><li><a href="#que-contiennent-les-journaux">Que contiennent les journaux ?</a></li><li><a href="#comment-supprimer-mes-donnees">Comment supprimer mes données ?</a></li><li><a href="#faq">Questions fréquentes</a></li><li><a href="#related">Pages liées</a></li></ol>
       </nav>
       <div class="doc-content">
-<p>Mbox Viewer garde votre courrier sur votre ordinateur. L&#39;application n&#39;a ni compte, ni télémétrie,
-ni vérification des mises à jour. Elle n&#39;établit aucune connexion réseau d&#39;elle-même, hormis le
-téléchargement du modèle de recherche IA quand vous le lancez. Elle lit
+<p>Mbox Viewer garde votre courrier sur votre ordinateur. L&#39;application n&#39;a ni compte ni télémétrie.
+Elle n&#39;ouvre une connexion réseau que si vous cliquez sur quelque chose ou activez une option, et
+le tableau de la section
+<a href="#l-application-se-connecte-t-elle-a-internet">L&#39;application se connecte-t-elle à Internet ?</a>
+les liste toutes. Elle lit
 les fichiers <code>.mbox</code> en lecture seule et écrit son index, ses réglages, les tags et les dossiers
 virtuels dans un dossier de données de votre compte utilisateur. Les images distantes sont
 bloquées et les scripts contenus dans les e-mails ne s&#39;exécutent jamais. Un agent IA ne peut lire
@@ -411,17 +413,54 @@ données avec le même soin que les fichiers <code>.mbox</code>. Sur macOS, <cod
 modifiable que par votre compte. La page
 <a href="../../../fr/docs/getting-started/where-your-data-lives.html">Où sont stockées vos données</a> décrit chaque fichier.</p>
 <h2 id="l-application-se-connecte-t-elle-a-internet">L&#39;application se connecte-t-elle à Internet ?</h2>
-<p>L&#39;application ne se connecte jamais d&#39;elle-même. Quatre actions peuvent atteindre le réseau, et
-c&#39;est vous qui lancez chacune d&#39;elles :</p>
-<ul>
-<li><strong>Installer</strong> télécharge le <a href="../../../fr/docs/search/ai-search.html">modèle de recherche IA</a>. Ce
-bouton figure dans la fenêtre qui propose le modèle, que le bouton <strong>Recherche IA</strong> de la barre de
-recherche ouvre aussi, et dans la section <strong>Modèle local</strong> des Paramètres. C&#39;est la seule connexion que l&#39;application ouvre elle-même.</li>
-<li><strong>Afficher les images</strong> charge les images distantes du message affiché. Le réglage <strong>Toujours
-afficher les images distantes</strong> les charge pour tous les messages.</li>
-<li>Un clic sur un lien <code>http</code> ou <code>https</code> l&#39;ouvre dans votre navigateur par défaut.</li>
-<li>Sur Windows, l&#39;installateur télécharge le composant WebView2 quand l&#39;ordinateur ne l&#39;a pas.</li>
-</ul>
+<p>L&#39;application n&#39;ouvre aucune connexion tant que vous ne cliquez sur rien et n&#39;activez aucune
+option. Le tableau liste chaque connexion que Mbox Viewer peut établir, avec le moment où elle a
+lieu, sa destination et ce qu&#39;elle envoie.</p>
+<div class="table-scroll doc-table" tabindex="0" role="region" aria-label="Connexion, Quand, Vers où, Ce qui est envoyé">
+<table>
+<thead>
+<tr>
+<th>Connexion</th>
+<th>Quand</th>
+<th>Vers où</th>
+<th>Ce qui est envoyé</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Téléchargement du modèle de recherche IA</td>
+<td>Quand vous cliquez sur le bouton qui installe le modèle, dans la fenêtre qui le propose ou dans l&#39;onglet <strong>Recherche IA</strong> des Paramètres. Ce bouton s&#39;appelle <strong>Installer</strong>, <strong>Réessayer</strong>, <strong>Télécharger</strong> ou <strong>Télécharger de nouveau</strong>. La commande <code>mbox-viewer --install-model</code> ou <code>--reinstall-model</code> fait de même.</td>
+<td><code>huggingface.co</code>, avec des redirections vers les serveurs de téléchargement de Hugging Face (<code>*.hf.co</code>) uniquement</td>
+<td>Comme pour tout téléchargement, Hugging Face voit le nom des fichiers et l&#39;adresse IP de votre ordinateur. La requête ne porte ni cookie, ni compte, ni rien qui concerne votre courrier.</td>
+</tr>
+<tr>
+<td>Vérification des mises à jour</td>
+<td>Au démarrage, au plus une fois par jour, et seulement si <strong>Me prévenir quand une nouvelle version sort</strong> est coché dans l&#39;onglet <strong>Mises à jour</strong> des Paramètres. Elle a lieu aussi à chaque clic sur <strong>Vérifier maintenant</strong> dans cet onglet.</td>
+<td><code>github.com</code>, avec des redirections vers les serveurs de téléchargement de GitHub uniquement</td>
+<td>Rien ne part sur vous ni sur votre courrier. L&#39;application demande une adresse fixe, et la requête ne contient ni numéro de version ni identifiant. GitHub voit votre adresse IP.</td>
+</tr>
+<tr>
+<td>Images distantes d&#39;un e-mail</td>
+<td>Quand vous cliquez sur <strong>Afficher les images</strong> dans un message, ou pour tous les messages une fois <strong>Toujours afficher les images</strong> activé. Ce bouton coche <strong>Toujours afficher les images distantes</strong> dans l&#39;onglet <strong>Général</strong> des Paramètres.</td>
+<td>Les serveurs nommés dans l&#39;e-mail</td>
+<td>Les requêtes habituelles d&#39;images partent. Un expéditeur peut ainsi savoir que vous avez ouvert le message, et c&#39;est pourquoi l&#39;application les bloque par défaut.</td>
+</tr>
+<tr>
+<td>Un lien sur lequel vous cliquez</td>
+<td>Quand vous cliquez sur un lien <code>http</code> ou <code>https</code></td>
+<td>Votre navigateur par défaut l&#39;ouvre</td>
+<td>Le navigateur traite la requête. L&#39;application n&#39;envoie rien.</td>
+</tr>
+<tr>
+<td>Composant WebView2</td>
+<td>Sur Windows, quand l&#39;installateur constate que l&#39;ordinateur n&#39;a pas ce composant</td>
+<td>Microsoft</td>
+<td>L&#39;installateur le télécharge. L&#39;application elle-même n&#39;y prend aucune part.</td>
+</tr>
+</tbody></table>
+</div>
+<p>Le serveur MCP n&#39;ouvre aucun port réseau et n&#39;envoie rien sur Internet de lui-même. Ce qu&#39;un agent
+IA lit part chez le fournisseur de son modèle, comme l&#39;explique la section
+<a href="#que-peut-lire-un-agent-ia">Que peut lire un agent IA ?</a>.</p>
 <p>Un lien <code>mailto:</code> copie l&#39;adresse au lieu d&#39;ouvrir un logiciel de messagerie. Les autres types de
 liens sont ignorés.</p>
 <p>Le téléchargement du modèle récupère deux fichiers depuis <code>huggingface.co</code> en HTTPS. Ils pèsent
@@ -429,8 +468,18 @@ liens sont ignorés.</p>
 Face, dont le nom se termine par <code>.hf.co</code>, et elle vérifie chaque fichier avec une somme SHA-256
 inscrite dans son code. Hugging Face voit l&#39;adresse IP de votre ordinateur et le nom des fichiers.
 La requête ne porte ni cookie, ni compte, ni rien qui concerne votre courrier. Le modèle tourne
-ensuite sur votre ordinateur, et ni le serveur MCP ni la ligne de commande ne le téléchargent
-jamais.</p>
+ensuite sur votre ordinateur. Le serveur MCP ne le télécharge jamais, et la ligne de commande ne le
+télécharge que si vous lancez <code>--install-model</code> ou <code>--reinstall-model</code>.</p>
+<p>La vérification des mises à jour est désactivée sur une nouvelle installation. Une fois activée,
+l&#39;application lit un petit fichier, <code>latest.json</code>, à l&#39;adresse
+<code>https://github.com/baptgb/mbox-viewer/releases/latest/download/latest.json</code>, environ 5 secondes
+après son ouverture et au plus une fois toutes les 24 heures. La requête est un unique GET en
+HTTPS qui porte le User-Agent <code>mbox-viewer-update-check</code>. Elle ne porte ni cookie, ni numéro de
+version, ni identifiant, et l&#39;application ne suit une redirection que vers les serveurs de
+téléchargement de GitHub. La ligne de commande, le serveur MCP et l&#39;image Docker ne vérifient
+jamais les mises à jour. L&#39;application ne télécharge ni n&#39;installe jamais une nouvelle version.
+<strong>Voir la release</strong> ouvre la page de la version dans votre navigateur, et la page
+<a href="../../../fr/docs/about/changelog.html">Journal des modifications et versions</a> explique comment l&#39;installer.</p>
 <h2 id="comment-l-application-vous-protege-t-elle-d-un-e-mail-malveillant">Comment l&#39;application vous protège-t-elle d&#39;un e-mail malveillant ?</h2>
 <div class="table-scroll doc-table" tabindex="0" role="region" aria-label="Risque, Ce que fait Mbox Viewer">
 <table>
@@ -517,7 +566,7 @@ plus besoin.</p>
       <div class="faq">
       <details open>
         <summary>Mbox Viewer envoie-t-il mes e-mails quelque part ?</summary>
-        <div class="faq-answer"><p>Non. Mbox Viewer n&#39;établit aucune connexion réseau de lui-même, hormis le téléchargement du modèle de recherche IA quand vous le lancez. Il n&#39;a ni compte, ni télémétrie, ni vérification des mises à jour, et il lit vos fichiers <code>.mbox</code> sur votre ordinateur uniquement.</p></div>
+        <div class="faq-answer"><p>Non. Mbox Viewer lit vos fichiers <code>.mbox</code> sur votre ordinateur et n&#39;envoie jamais rien sur vous ni sur votre courrier. Il n&#39;a ni compte ni télémétrie. Il ne se connecte au réseau que si vous cliquez sur quelque chose ou activez une option, et cette page liste chacune de ces connexions.</p></div>
       </details>
       <details>
         <summary>Mbox Viewer modifie-t-il mon fichier mbox ?</summary>
@@ -568,7 +617,7 @@ plus besoin.</p>
       </ul>
     </section>
     <footer class="doc-meta">
-      <p>Dernière mise à jour : <time datetime="2026-12-03">3 décembre 2026</time></p>
+      <p>Dernière mise à jour : <time datetime="2026-12-07">7 décembre 2026</time></p>
       <p><a href="https://github.com/baptgb/mbox-viewer/blob/main/site-src/docs/fr/about/privacy.md">Modifier cette page sur GitHub</a></p>
     </footer>
     </article>

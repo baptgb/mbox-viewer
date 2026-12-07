@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Settings reference | Mbox Viewer</title>
-<meta name="description" content="The Settings dialog has four sections. This page gives the label and default value of each option, the fields of settings.json and where they are stored.">
+<meta name="description" content="The Settings dialog has four tabs. This page gives the label and default value of each option, the fields of settings.json and where they are stored.">
 <link rel="canonical" href="https://baptgb.github.io/mbox-viewer/docs/settings/reference.html">
 <link rel="alternate" hreflang="en" href="https://baptgb.github.io/mbox-viewer/docs/settings/reference.html">
 <link rel="alternate" hreflang="fr" href="https://baptgb.github.io/mbox-viewer/fr/docs/settings/reference.html">
@@ -12,7 +12,7 @@
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Mbox Viewer">
 <meta property="og:title" content="Settings reference">
-<meta property="og:description" content="The Settings dialog has four sections. This page gives the label and default value of each option, the fields of settings.json and where they are stored.">
+<meta property="og:description" content="The Settings dialog has four tabs. This page gives the label and default value of each option, the fields of settings.json and where they are stored.">
 <meta property="og:url" content="https://baptgb.github.io/mbox-viewer/docs/settings/reference.html">
 <meta property="og:image" content="https://baptgb.github.io/mbox-viewer/docs/img/settings-mcp.png">
 <meta property="og:image:width" content="2560">
@@ -22,7 +22,7 @@
 <meta property="og:locale:alternate" content="fr_FR">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Settings reference">
-<meta name="twitter:description" content="The Settings dialog has four sections. This page gives the label and default value of each option, the fields of settings.json and where they are stored.">
+<meta name="twitter:description" content="The Settings dialog has four tabs. This page gives the label and default value of each option, the fields of settings.json and where they are stored.">
 <meta name="twitter:image" content="https://baptgb.github.io/mbox-viewer/docs/img/settings-mcp.png">
 <meta name="twitter:image:alt" content="MCP server (AI agents) section of the Settings dialog with Enable the MCP server ticked, the All mail mailbox ticked and the Export the Claude Desktop extension button">
 <meta name="theme-color" content="#efebec" media="(prefers-color-scheme: light)">
@@ -51,10 +51,10 @@
   "@context": "https://schema.org",
   "@type": "TechArticle",
   "headline": "Settings reference",
-  "description": "The Settings dialog has four sections. This page gives the label and default value of each option, the fields of settings.json and where they are stored.",
+  "description": "The Settings dialog has four tabs. This page gives the label and default value of each option, the fields of settings.json and where they are stored.",
   "inLanguage": "en",
-  "datePublished": "2026-12-06",
-  "dateModified": "2026-12-06",
+  "datePublished": "2026-12-07",
+  "dateModified": "2026-12-07",
   "url": "https://baptgb.github.io/mbox-viewer/docs/settings/reference.html",
   "mainEntityOfPage": "https://baptgb.github.io/mbox-viewer/docs/settings/reference.html",
   "image": "https://baptgb.github.io/mbox-viewer/docs/img/settings-mcp.png",
@@ -182,7 +182,7 @@
       "name": "Does Mbox Viewer sync settings between computers?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "No. Mbox Viewer has no account. Apart from the images you choose to show, the only connection it opens on its own is the download of the AI search model when you start it. To reuse your settings on another computer, copy settings.json while the app is closed on both."
+        "text": "No. Mbox Viewer has no account and keeps its settings on your computer only. To reuse your settings on another computer, copy settings.json while the app is closed on both."
       }
     },
     {
@@ -190,7 +190,15 @@
       "name": "How do I stop the app from offering the AI search model?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Untick Suggest the installation at startup in the Local model section, or click Never in the startup dialog. Both set model.prompt to \"never\" in settings.json. Removing the model does the same."
+        "text": "Untick Suggest the installation at startup in the AI search tab, or click Never in the startup dialog. Both set model.prompt to \"never\" in settings.json. Removing the model does the same."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Is the update check on by default?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "No. Tell me when a new version is out is unticked on a new installation, so the app never checks on its own. Check now in the Updates tab checks once when you click it."
       }
     },
     {
@@ -363,14 +371,41 @@
       <h1>Settings reference</h1>
       <nav class="doc-toc" aria-labelledby="toc-title">
         <p class="doc-toc-title" id="toc-title">On this page</p>
-        <ol><li><a href="#how-do-i-open-settings">How do I open Settings?</a></li><li><a href="#language-options">Language options</a></li><li><a href="#reading-options">Reading options</a></li><li><a href="#local-model-options">Local model options</a></li><li><a href="#mcp-server-options">MCP server options</a></li><li><a href="#connect-a-client-buttons">Connect a client buttons</a></li><li><a href="#where-are-settings-stored">Where are settings stored?</a></li><li><a href="#what-does-settings-json-contain">What does settings.json contain?</a></li><li><a href="#which-folders-can-be-the-export-directory">Which folders can be the export directory?</a></li><li><a href="#what-else-does-the-app-remember">What else does the app remember?</a></li><li><a href="#how-do-i-reset-the-settings">How do I reset the settings?</a></li><li><a href="#faq">Frequently asked questions</a></li><li><a href="#related">Related pages</a></li></ol>
+        <ol><li><a href="#how-do-i-open-settings">How do I open Settings?</a></li><li><a href="#language-options">Language options</a></li><li><a href="#reading-options">Reading options</a></li><li><a href="#local-model-options">Local model options</a></li><li><a href="#mcp-server-options">MCP server options</a></li><li><a href="#connect-a-client-buttons">Connect a client buttons</a></li><li><a href="#updates-options">Updates options</a></li><li><a href="#where-are-settings-stored">Where are settings stored?</a></li><li><a href="#what-does-settings-json-contain">What does settings.json contain?</a></li><li><a href="#which-folders-can-be-the-export-directory">Which folders can be the export directory?</a></li><li><a href="#what-else-does-the-app-remember">What else does the app remember?</a></li><li><a href="#how-do-i-reset-the-settings">How do I reset the settings?</a></li><li><a href="#faq">Frequently asked questions</a></li><li><a href="#related">Related pages</a></li></ol>
       </nav>
       <div class="doc-content">
 <p>This page lists every option of the Mbox Viewer <strong>Settings</strong> dialog with its exact label, its
-default value and its effect. The dialog has four sections, called <strong>Language</strong>, <strong>Reading</strong>,
-<strong>Local model</strong> and <strong>MCP server (AI agents)</strong>. The app saves each change as soon as you make
-it. The language, the startup suggestion of the AI search model and the MCP server options go
-into a file named <code>settings.json</code>. The reading options stay in the local storage of the app window.</p>
+default value and its effect. The dialog has four tabs.</p>
+<div class="table-scroll doc-table" tabindex="0" role="region" aria-label="Tab, What it holds">
+<table>
+<thead>
+<tr>
+<th>Tab</th>
+<th>What it holds</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>General</strong></td>
+<td>The <strong>Language</strong> and <strong>Reading</strong> sections</td>
+</tr>
+<tr>
+<td><strong>AI search</strong></td>
+<td>The <strong>Local model</strong> section, which installs the model of AI search</td>
+</tr>
+<tr>
+<td><strong>MCP server</strong></td>
+<td>The <strong>MCP server (AI agents)</strong> section and the buttons that connect a client</td>
+</tr>
+<tr>
+<td><strong>Updates</strong></td>
+<td>The optional update check and the <strong>Check now</strong> button</td>
+</tr>
+</tbody></table>
+</div>
+<p>During a session, the dialog opens again on the tab you used last. The app saves each change as
+soon as you make it. The language, the startup suggestion of the AI search model, the MCP server
+options and the update check go into a file named <code>settings.json</code>. The reading options stay in
+the local storage of the app window.</p>
 <h2 id="how-do-i-open-settings">How do I open Settings?</h2>
 <p>Click the gear button in the top bar. On macOS you can also choose <strong>Mbox Viewer › Preferences…</strong>
 or press <code>⌘,</code>. On Windows the menu item is <strong>File › Settings…</strong> and the shortcut is <code>Ctrl+,</code>. Press
@@ -429,7 +464,8 @@ explains what the setting translates and what it leaves alone.</p>
 <p>The top bar button <strong>Hide reading pane</strong> or <strong>Show reading pane</strong> toggles the first option. The
 <strong>Always show images</strong> button in the reading pane ticks the second one.</p>
 <h2 id="local-model-options">Local model options</h2>
-<p>The <strong>Local model</strong> section installs and removes the optional model that enables
+<p>The <strong>Local model</strong> section of the <strong>AI search</strong> tab installs and removes the optional model that
+enables
 <a href="../../docs/search/ai-search.html">AI search</a>. The download is 149 MB, and the app never starts it
 on its own.</p>
 <div class="table-scroll doc-table" tabindex="0" role="region" aria-label="Item, Default, Effect">
@@ -476,7 +512,8 @@ on its own.</p>
 <p>The section ends with the credits of the model. The model is potion-multilingual-128M by The Minish
 Lab, published under the MIT licence, and its vocabulary comes from BAAI/bge-m3.</p>
 <h2 id="mcp-server-options">MCP server options</h2>
-<p>The <strong>MCP server (AI agents)</strong> section controls the local server that AI agents such as Claude
+<p>The <strong>MCP server (AI agents)</strong> section of the <strong>MCP server</strong> tab controls the local server that AI
+agents such as Claude
 Desktop, Claude Code or Cursor use to search your mail.</p>
 <figure class="doc-figure">
   <img src="../../docs/img/settings-mcp.png" width="2560" height="1640" alt="MCP server (AI agents) section of the Settings dialog with Enable the MCP server ticked, the All mail mailbox ticked and the Export the Claude Desktop extension button" loading="lazy" decoding="async">
@@ -576,6 +613,66 @@ method step by step.</p>
 <p><strong>Note:</strong> On macOS the export button stays disabled while the app runs from a disk image or a
 quarantined download. Move Mbox Viewer to the Applications folder and open it from there.</p>
 </aside>
+<h2 id="updates-options">Updates options</h2>
+<p>The <strong>Updates</strong> tab tells you when a new version of Mbox Viewer is out. It never downloads or
+installs anything. <a href="../../docs/about/changelog.html#how-do-i-install-a-new-version">Changelog and releases</a>
+explains how to install a new version, and your mailboxes, tags and folders stay in place.</p>
+<div class="table-scroll doc-table" tabindex="0" role="region" aria-label="Item, Default, Effect">
+<table>
+<thead>
+<tr>
+<th>Item</th>
+<th>Default</th>
+<th>Effect</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>Tell me when a new version is out</strong></td>
+<td>Unticked</td>
+<td>When ticked, the app reads one small file on GitHub about 5 seconds after it opens. It skips this check when the last one is less than 24 hours old. A dialog then shows each newer version that you have not dismissed.</td>
+</tr>
+<tr>
+<td>Version line</td>
+<td>Not applicable</td>
+<td>It shows the version that runs. For instance, it reads &quot;You have 0.11.2.&quot;</td>
+</tr>
+<tr>
+<td><strong>Check now</strong></td>
+<td>Not applicable</td>
+<td>It checks at once, whether the checkbox is ticked or not. The button reads &quot;Checking…&quot; during the request.</td>
+</tr>
+<tr>
+<td>Status line</td>
+<td>Empty</td>
+<td>It shows the result of the last check since the app opened. It reads &quot;Up to date.&quot; or &quot;The check failed. Try again later.&quot; When a newer version exists, it reads &quot;Version X is out:&quot; with the number of that version, followed by a <strong>See the release</strong> link that opens the release page in your browser.</td>
+</tr>
+</tbody></table>
+</div>
+<p>The request sends nothing about you or your mail. As for any web page, GitHub sees the IP address
+of your computer. <a href="../../docs/about/privacy.html#does-the-app-connect-to-the-internet">Privacy and offline use</a>
+lists this connection with the others.</p>
+<p>When the startup check finds a newer version, a dialog titled &quot;Mbox Viewer X is out&quot; says which
+version you have. It waits until no other dialog is open.</p>
+<div class="table-scroll doc-table" tabindex="0" role="region" aria-label="Button, Effect">
+<table>
+<thead>
+<tr>
+<th>Button</th>
+<th>Effect</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>Later</strong></td>
+<td>It closes the dialog. The app does not announce this version again. <code>Esc</code> does the same.</td>
+</tr>
+<tr>
+<td><strong>See the release</strong></td>
+<td>It opens the release page in your browser and closes the dialog. The app does not announce this version again.</td>
+</tr>
+</tbody></table>
+</div>
+<p>A later version is announced once in the same way. The Updates tab still shows a version that you
+dismissed when you click <strong>Check now</strong>.</p>
 <h2 id="where-are-settings-stored">Where are settings stored?</h2>
 <p>Mbox Viewer keeps its data in two folders per platform. Your <code>.mbox</code> files are never modified.</p>
 <div class="table-scroll doc-table" tabindex="0" role="region" aria-label="What, macOS, Windows">
@@ -588,7 +685,7 @@ quarantined download. Move Mbox Viewer to the Applications folder and open it fr
 </tr>
 </thead>
 <tbody><tr>
-<td><code>settings.json</code> (language, AI search suggestion and MCP server)</td>
+<td><code>settings.json</code> (language, AI search suggestion, MCP server and update check)</td>
 <td><code>~/Library/Application Support/com.mboxviewer.viewer/</code></td>
 <td><code>%LOCALAPPDATA%\com.mboxviewer.viewer\</code></td>
 </tr>
@@ -623,8 +720,8 @@ quarantined download. Move Mbox Viewer to the Applications folder and open it fr
 because the file holds the access token. Every write goes through a temporary file, so a crash
 never leaves a half-written file.</p>
 <h2 id="what-does-settings-json-contain">What does settings.json contain?</h2>
-<p>The file holds the language, the startup suggestion of the AI search model and the MCP server
-policy. A missing file means default settings. A
+<p>The file holds the language, the startup suggestion of the AI search model, the MCP server
+policy and the update check. A missing file means default settings. A
 corrupt file also means default settings, and the app writes a warning in its log.</p>
 <div class="table-scroll doc-table" tabindex="0" role="region" aria-label="Field, Values, Default">
 <table>
@@ -685,6 +782,21 @@ corrupt file also means default settings, and the app writes a warning in its lo
 <td>Unix time in seconds of the installation, or <code>null</code></td>
 <td><code>null</code></td>
 </tr>
+<tr>
+<td><code>updates.check</code></td>
+<td><code>true</code> or <code>false</code>. It is the checkbox <strong>Tell me when a new version is out</strong>.</td>
+<td><code>false</code></td>
+</tr>
+<tr>
+<td><code>updates.skipped</code></td>
+<td>The version of the last update dialog you closed, or <code>null</code></td>
+<td><code>null</code></td>
+</tr>
+<tr>
+<td><code>updates.last_checked</code></td>
+<td>Unix time in seconds of the last check, or <code>null</code></td>
+<td><code>null</code></td>
+</tr>
 </tbody></table>
 </div>
 <p>Here is a file with the server enabled and one mailbox shared:</p>
@@ -702,12 +814,19 @@ corrupt file also means default settings, and the app writes a warning in its lo
     &quot;prompt&quot;: &quot;ask&quot;,
     &quot;installed_at&quot;: null,
     &quot;snoozed_until&quot;: null
+  },
+  &quot;updates&quot;: {
+    &quot;check&quot;: false,
+    &quot;skipped&quot;: null,
+    &quot;last_checked&quot;: null
   }
 }
 </code></pre>
 <p>The app manages the <code>model</code> object itself. It changes <code>model.prompt</code> and <code>model.snoozed_until</code>
 through the buttons of the startup dialog and the checkbox of the <strong>Local model</strong> section, and it
-keeps its own <code>model.status</code> and <code>model.installed_at</code> when a setting changes.</p>
+keeps its own <code>model.status</code> and <code>model.installed_at</code> when a setting changes. In the same way,
+the app writes <code>updates.last_checked</code> after each check, successful or not, and keeps it when a
+setting changes. <code>updates.skipped</code> changes when you close the update dialog.</p>
 <aside class="doc-callout doc-callout-warning" role="note">
 <p><strong>Warning:</strong> A token that is not exactly 64 lowercase hexadecimal characters turns the server off.
 Edit the file only while Mbox Viewer is closed, and prefer the Settings dialog when you can.</p>
@@ -808,11 +927,15 @@ virtual folders stay where they are.</p>
       </details>
       <details>
         <summary>Does Mbox Viewer sync settings between computers?</summary>
-        <div class="faq-answer"><p>No. Mbox Viewer has no account. Apart from the images you choose to show, the only connection it opens on its own is the download of the AI search model when you start it. To reuse your settings on another computer, copy <code>settings.json</code> while the app is closed on both.</p></div>
+        <div class="faq-answer"><p>No. Mbox Viewer has no account and keeps its settings on your computer only. To reuse your settings on another computer, copy <code>settings.json</code> while the app is closed on both.</p></div>
       </details>
       <details>
         <summary>How do I stop the app from offering the AI search model?</summary>
-        <div class="faq-answer"><p>Untick <strong>Suggest the installation at startup</strong> in the <strong>Local model</strong> section, or click <strong>Never</strong> in the startup dialog. Both set <code>model.prompt</code> to <code>&quot;never&quot;</code> in <code>settings.json</code>. Removing the model does the same.</p></div>
+        <div class="faq-answer"><p>Untick <strong>Suggest the installation at startup</strong> in the <strong>AI search</strong> tab, or click <strong>Never</strong> in the startup dialog. Both set <code>model.prompt</code> to <code>&quot;never&quot;</code> in <code>settings.json</code>. Removing the model does the same.</p></div>
+      </details>
+      <details>
+        <summary>Is the update check on by default?</summary>
+        <div class="faq-answer"><p>No. <strong>Tell me when a new version is out</strong> is unticked on a new installation, so the app never checks on its own. <strong>Check now</strong> in the <strong>Updates</strong> tab checks once when you click it.</p></div>
       </details>
       <details>
         <summary>Which settings take effect without a restart?</summary>
@@ -835,7 +958,7 @@ virtual folders stay where they are.</p>
       </ul>
     </section>
     <footer class="doc-meta">
-      <p>Last updated: <time datetime="2026-12-06">6 December 2026</time></p>
+      <p>Last updated: <time datetime="2026-12-07">7 December 2026</time></p>
       <p><a href="https://github.com/baptgb/mbox-viewer/blob/main/site-src/docs/en/settings/reference.md">Edit this page on GitHub</a></p>
     </footer>
     </article>

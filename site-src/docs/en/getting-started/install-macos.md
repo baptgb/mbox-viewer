@@ -3,7 +3,7 @@ title: Install Mbox Viewer on macOS
 description: Install Mbox Viewer on macOS 10.15 or later from the .dmg, then clear the Gatekeeper warning on first launch with one Terminal command.
 section: getting-started
 order: 1
-updated: 2026-12-03
+updated: 2026-12-07
 related:
   - getting-started/open-your-first-mbox
   - getting-started/where-your-data-lives
@@ -26,9 +26,10 @@ faq:
       `Mbox Viewer.app` bundle and from the files inside it. It changes nothing else on your Mac.
   - q: Does Mbox Viewer need an Internet connection?
     a: >-
-      No. Mbox Viewer works offline and makes no network connection of its own, except the
-      download of the optional AI search model when you start it. It has no account and no
-      telemetry, and it does not check for updates.
+      No. Mbox Viewer works offline and has no account and no telemetry. It connects to the
+      network only when you click something or turn an option on, for example to download the
+      optional AI search model. [Privacy and offline use](/docs/about/privacy) lists every
+      connection.
   - q: How do I update Mbox Viewer on a Mac?
     a: >-
       Download the new `.dmg` from the releases page and drag the app into Applications again to
@@ -115,10 +116,10 @@ dialog that appears.
 Try to open the app once and close the warning. Then open
 **System Settings › Privacy & Security** and click **Open Anyway**.
 
-> Note: Mbox Viewer has no account, no telemetry and no update check. Apart from the images you
-> choose to show, the only connection it opens on its own is the download of the optional
-> [AI search model](/docs/search/ai-search) when you start it. Your mail stays on your
-> Mac after the installation.
+> Note: Mbox Viewer has no account and no telemetry. It connects to the network only when you click
+> something or turn an option on, and
+> [Privacy and offline use](/docs/about/privacy#does-the-app-connect-to-the-internet) lists every
+> connection. Your mail stays on your Mac after the installation.
 
 ## How do I check the download?
 

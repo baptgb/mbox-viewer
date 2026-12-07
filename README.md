@@ -295,8 +295,7 @@ not contain the words you type, in French and in English, and it improves the si
 the reading pane. The app offers it once your first mailbox is ready, and in **Settings › Local
 model**. The download is **149 MB** (potion-multilingual-128M by The Minish Lab, MIT licence),
 fetched over HTTPS from Hugging Face, checked against SHA-256 checksums built into the app and
-stored in the app data folder. Apart from the images you choose to show, it is the only connection
-the app opens on its own. The app then prepares each mailbox in the background (about 28 MB of disk
+stored in the app data folder. The download sends nothing about your mail. The app then prepares each mailbox in the background (about 28 MB of disk
 per 100,000 messages). The **AI search** button of the search bar merges keyword matches with
 messages found by meaning, and operators keep filtering. The MCP tools `search_messages` and
 `search_all_mailboxes` take `mode`, and the command line takes `--mode`. Without the model,
@@ -761,10 +760,12 @@ the native menus and dialogs, and is remembered in `settings.json`.
 
 ## Privacy
 
-- **Local only**: everything happens on your computer. The app has no account, no telemetry, no
-  update check and makes no network connection of its own, except the download of the optional
-  [AI search model](#ai-search-optional-local-model) when you start it (149 MB from Hugging Face; your
-  mail never leaves your computer).
+- **Local only**: everything happens on your computer and your mail never leaves it. The app has no
+  account and no telemetry. It connects to the network only when you click something or turn an
+  option on: the download of the optional [AI search model](#ai-search-optional-local-model)
+  (149 MB from Hugging Face), the opt-in update check, the remote images you choose to show and
+  the links you click. The [privacy page](https://baptgb.github.io/mbox-viewer/docs/about/privacy.html)
+  lists every connection, with when it happens and what it sends.
 - **Remote images blocked**: images loaded from the Internet in HTML emails (often used as
   tracking pixels) are blocked by default; **Show images** loads them for the message being read,
   **Always show images** turns blocking off.

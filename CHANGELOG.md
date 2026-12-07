@@ -1,5 +1,41 @@
 # Changelog
 
+## Unreleased
+
+Design: `docs/superpowers/specs/2026-12-07-update-check-design.md`.
+
+### New
+
+- **Optional update check**: tick **Tell me when a new version is out** in the new **Updates** tab
+  of Settings (off by default). About 5 seconds after the app opens, at most once every 24 hours,
+  it then reads one small file, `latest.json`, from the latest GitHub release
+  (`https://github.com/baptgb/mbox-viewer/releases/latest/download/latest.json`): one HTTPS GET
+  with the User-Agent `mbox-viewer-update-check`, no identifier and nothing about you or your
+  mail. When a newer version is out, a dialog "Mbox Viewer X is out" offers **Later** and **See
+  the release**; both close it for that version, so each version is announced once. **Check now**
+  in the same tab checks at any time, even with the option off, and shows "Up to date.", the new
+  version with a **See the release** link, or "The check failed. Try again later." The app never
+  downloads or installs anything: the release page has the installers, and a new version installs
+  over the old one with your data kept. `settings.json` gains
+  `"updates": { "check": false, "skipped": null, "last_checked": null }`. The command line and the
+  Docker image never check.
+- **Release**: the release workflow attaches `latest.json` (`version`, `date`, `url`) to each
+  release, next to `SHA256SUMS.txt`, and refuses a tag that differs from the version of
+  `package.json`.
+
+### Changed
+
+- **Settings dialog**: wider, with four tabs (**General**, **AI search**, **MCP server** and
+  **Updates**) instead of one long page. During a session it opens again on the last tab used.
+
+### Privacy
+
+- The documentation lists every network connection the app can make, with when it happens, where
+  it goes and what it sends: the AI search model download, the update check, remote images, the
+  links you click and, on Windows, the WebView2 runtime of the installer. It no longer says that
+  the app makes no connection of its own. The privacy sentence of the AI search dialog now says
+  that AI search sends nothing over the Internet.
+
 ## 0.11.2 (2026-12-07)
 
 ### Changed

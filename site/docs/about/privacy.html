@@ -53,8 +53,8 @@
   "headline": "Privacy and offline use",
   "description": "Mbox Viewer works offline and keeps your mail on your computer. See what it stores, what it blocks and what an AI agent can read.",
   "inLanguage": "en",
-  "datePublished": "2026-12-03",
-  "dateModified": "2026-12-03",
+  "datePublished": "2026-12-07",
+  "dateModified": "2026-12-07",
   "url": "https://baptgb.github.io/mbox-viewer/docs/about/privacy.html",
   "mainEntityOfPage": "https://baptgb.github.io/mbox-viewer/docs/about/privacy.html",
   "image": "https://baptgb.github.io/mbox-viewer/screenshots/main.png",
@@ -118,7 +118,7 @@
       "name": "Does Mbox Viewer send my emails anywhere?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "No. Mbox Viewer makes no network connection of its own, except the download of the AI search model when you start it. It has no account, no telemetry and no update check, and it reads your .mbox files on your computer only."
+        "text": "No. Mbox Viewer reads your .mbox files on your computer and never sends anything about you or your mail. It has no account and no telemetry. It connects to the network only when you click something or turn an option on, and this page lists each of these connections."
       }
     },
     {
@@ -350,9 +350,10 @@
         <ol><li><a href="#what-does-the-app-store-and-where">What does the app store, and where?</a></li><li><a href="#does-the-app-connect-to-the-internet">Does the app connect to the Internet?</a></li><li><a href="#how-does-the-app-protect-me-from-a-malicious-email">How does the app protect me from a malicious email?</a></li><li><a href="#what-can-an-ai-agent-read">What can an AI agent read?</a></li><li><a href="#what-do-the-logs-contain">What do the logs contain?</a></li><li><a href="#how-do-i-remove-my-data">How do I remove my data?</a></li><li><a href="#faq">Frequently asked questions</a></li><li><a href="#related">Related pages</a></li></ol>
       </nav>
       <div class="doc-content">
-<p>Mbox Viewer keeps your mail on your computer. The app has no account, no telemetry and no update
-check. It makes no network connection of its own, except the download of the AI search
-when you start it. It reads <code>.mbox</code> files read-only and writes
+<p>Mbox Viewer keeps your mail on your computer. The app has no account and no telemetry. It opens
+a network connection only when you click something or turn an option on, and the table under
+<a href="#does-the-app-connect-to-the-internet">Does the app connect to the Internet?</a> lists every one of
+them. It reads <code>.mbox</code> files read-only and writes
 its index, settings, tags and virtual folders to a data folder in your user account. Remote images
 are blocked and scripts in emails never run. An AI agent can read your mail only after you turn on
 the MCP server and tick a mailbox.</p>
@@ -409,26 +410,69 @@ as the index and is deleted with it. Treat the data folder with
 the same care as the <code>.mbox</code> files. On macOS, <code>settings.json</code> is readable and writable by your
 account only.</p>
 <h2 id="does-the-app-connect-to-the-internet">Does the app connect to the Internet?</h2>
-<p>The app makes no connection on its own. Four actions can reach the network, and you start each of
-them:</p>
-<ul>
-<li><strong>Install</strong> downloads the <a href="../../docs/search/ai-search.html">AI search model</a>. The button sits
-in the dialog that offers the model, which the <strong>AI search</strong> button of the search bar also opens,
-and in the <strong>Local model</strong> section of Settings.
-This is the only connection that the app itself opens.</li>
-<li><strong>Show images</strong> loads the remote images of the message you read. <strong>Always show images</strong> in
-Settings loads them for every message.</li>
-<li>A click on an <code>http</code> or <code>https</code> link opens it in your default browser.</li>
-<li>On Windows, the installer downloads the WebView2 runtime when the computer does not have it.</li>
-</ul>
+<p>The app opens no connection unless you click something or turn an option on. The table lists
+every connection that Mbox Viewer can make, with when it happens, where it goes and what it sends.</p>
+<div class="table-scroll doc-table" tabindex="0" role="region" aria-label="Connection, When, Where, What is sent">
+<table>
+<thead>
+<tr>
+<th>Connection</th>
+<th>When</th>
+<th>Where</th>
+<th>What is sent</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>AI search model download</td>
+<td>When you click the button that installs the model in the dialog that offers it or in the <strong>AI search</strong> tab of Settings. The button reads <strong>Install</strong>, <strong>Try again</strong>, <strong>Download</strong> or <strong>Download again</strong>. The command <code>mbox-viewer --install-model</code> or <code>--reinstall-model</code> does the same.</td>
+<td><code>huggingface.co</code>, with redirects to the Hugging Face download hosts (<code>*.hf.co</code>) only</td>
+<td>As with any download, Hugging Face sees the names of the files and the IP address of your computer. The request carries no cookie, no account and nothing about your mail.</td>
+</tr>
+<tr>
+<td>Update check</td>
+<td>At startup, at most once a day, only when <strong>Tell me when a new version is out</strong> is ticked in the <strong>Updates</strong> tab of Settings. It also runs each time you click <strong>Check now</strong> in that tab.</td>
+<td><code>github.com</code>, with redirects to the GitHub download hosts only</td>
+<td>Nothing about you or your mail is sent. The app asks for one fixed address, with no version number and no identifier. GitHub sees your IP address.</td>
+</tr>
+<tr>
+<td>Remote images of an email</td>
+<td>When you click <strong>Show images</strong> in a message, or for every message once <strong>Always show images</strong> is on. That button ticks <strong>Always show remote images</strong> in the <strong>General</strong> tab of Settings.</td>
+<td>The servers named in the email</td>
+<td>The usual image requests are sent. A sender can learn that you opened the message, which is why the app blocks them by default.</td>
+</tr>
+<tr>
+<td>A link you click</td>
+<td>When you click an <code>http</code> or <code>https</code> link</td>
+<td>Your default browser opens it</td>
+<td>The browser handles the request. The app sends nothing.</td>
+</tr>
+<tr>
+<td>WebView2 runtime</td>
+<td>On Windows, when the installer finds that the computer lacks the runtime</td>
+<td>Microsoft</td>
+<td>The installer downloads it. The app itself plays no part.</td>
+</tr>
+</tbody></table>
+</div>
+<p>The MCP server opens no network port and sends nothing over the Internet by itself. What an AI
+agent reads goes to its model provider, as explained under
+<a href="#what-can-an-ai-agent-read">What can an AI agent read?</a>.</p>
 <p>A <code>mailto:</code> link copies the address instead of opening a mail program. Other kinds of links are
 ignored.</p>
 <p>The model download fetches two files with a total of 149 MB from <code>huggingface.co</code> over HTTPS. The
 app follows redirects only to the Hugging Face download servers, whose names end in <code>.hf.co</code>, and
 it checks each file against a SHA-256 checksum built into it. Hugging Face sees the IP address of
 your computer and the names of the files. The request carries no cookie, no account and nothing
-about your mail. The model then runs on your computer, and neither the MCP server nor the command
-line ever downloads it.</p>
+about your mail. The model then runs on your computer. The MCP server never downloads it, and the
+command line downloads it only when you run <code>--install-model</code> or <code>--reinstall-model</code>.</p>
+<p>The update check is off on a new installation. When it is on, the app reads one small file,
+<code>latest.json</code>, at <code>https://github.com/baptgb/mbox-viewer/releases/latest/download/latest.json</code>,
+about 5 seconds after it opens and at most once every 24 hours. The request is a single HTTPS GET
+with the User-Agent <code>mbox-viewer-update-check</code>. It carries no cookie, no version number and no
+identifier, and the app follows redirects only to the GitHub download hosts. The command line,
+the MCP server and the Docker image never check for updates. The app never downloads or installs
+a new version. <strong>See the release</strong> opens the release page in your browser,
+and <a href="../../docs/about/changelog.html">Changelog and releases</a> explains how to install it.</p>
 <h2 id="how-does-the-app-protect-me-from-a-malicious-email">How does the app protect me from a malicious email?</h2>
 <div class="table-scroll doc-table" tabindex="0" role="region" aria-label="Risk, What Mbox Viewer does">
 <table>
@@ -508,7 +552,7 @@ them.</p>
       <div class="faq">
       <details open>
         <summary>Does Mbox Viewer send my emails anywhere?</summary>
-        <div class="faq-answer"><p>No. Mbox Viewer makes no network connection of its own, except the download of the AI search model when you start it. It has no account, no telemetry and no update check, and it reads your <code>.mbox</code> files on your computer only.</p></div>
+        <div class="faq-answer"><p>No. Mbox Viewer reads your <code>.mbox</code> files on your computer and never sends anything about you or your mail. It has no account and no telemetry. It connects to the network only when you click something or turn an option on, and this page lists each of these connections.</p></div>
       </details>
       <details>
         <summary>Does Mbox Viewer modify my mbox file?</summary>
@@ -559,7 +603,7 @@ them.</p>
       </ul>
     </section>
     <footer class="doc-meta">
-      <p>Last updated: <time datetime="2026-12-03">3 December 2026</time></p>
+      <p>Last updated: <time datetime="2026-12-07">7 December 2026</time></p>
       <p><a href="https://github.com/baptgb/mbox-viewer/blob/main/site-src/docs/en/about/privacy.md">Edit this page on GitHub</a></p>
     </footer>
     </article>

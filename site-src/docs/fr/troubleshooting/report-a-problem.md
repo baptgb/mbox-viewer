@@ -3,7 +3,7 @@ title: Signaler un problème
 description: Signalez un bug de Mbox Viewer sur GitHub avec la version, le système, les étapes et les bonnes lignes de journal. Posez vos questions dans GitHub Discussions.
 section: troubleshooting
 order: 5
-updated: 2026-12-03
+updated: 2026-12-07
 related:
   - troubleshooting/app-does-not-open
   - troubleshooting/indexing
@@ -52,10 +52,10 @@ faq:
       n'envoie pas de courrier et ne synchronise aucun compte.
   - q: Mbox Viewer envoie-t-il des rapports de plantage tout seul ?
     a: >-
-      Non. L'application n'a aucune télémétrie. En dehors des images que vous choisissez
-      d'afficher, la seule connexion qu'elle établit d'elle-même est le téléchargement du modèle
-      de recherche IA quand vous le lancez. Le
-      mainteneur n'apprend l'existence d'un problème que si quelqu'un le signale.
+      Non. L'application n'a aucune télémétrie et n'envoie aucun rapport de plantage. Elle ne se
+      connecte au réseau que si vous cliquez sur quelque chose ou activez une option, et aucune de
+      ces connexions ne transporte de journal. Le mainteneur n'apprend l'existence d'un problème
+      que si quelqu'un le signale.
 ---
 
 Pour signaler un bug de Mbox Viewer, ouvrez un ticket sur

@@ -3,7 +3,7 @@ title: Recherche IA
 description: La recherche IA retrouve les messages sur un sujet sans les mots exacts, en français et en anglais, avec un modèle local facultatif de 149 Mo.
 section: search
 order: 8
-updated: 2026-12-06
+updated: 2026-12-07
 published: 2026-12-03
 related:
   - search/search-basics
@@ -34,9 +34,10 @@ faq:
       28 Mo de données préparées pour 100 000 messages, dans le dossier d'index de chaque boîte.
   - q: La recherche IA envoie-t-elle mon courrier sur Internet ?
     a: >-
-      Non. Le modèle tourne sur votre ordinateur, et vos messages n'en sortent jamais. En dehors
-      des images que vous choisissez d'afficher, le téléchargement du modèle est la seule
-      connexion que l'application établit d'elle-même, et il n'envoie rien sur votre courrier.
+      Non. Le modèle tourne sur votre ordinateur, et vos messages n'en sortent jamais. Le
+      téléchargement du modèle n'envoie rien sur votre courrier, et la page
+      [Confidentialité](/docs/about/privacy) liste chaque connexion que l'application peut
+      établir.
   - q: D'où vient le modèle ?
     a: >-
       Il vient de Hugging Face. Le modèle est potion-multilingual-128M de The Minish Lab, publié
@@ -204,8 +205,8 @@ boîte mail est prête. Voici son texte.
 > données de l'application sur cet ordinateur, et vous pouvez le supprimer à tout moment dans les
 > Paramètres.
 >
-> Après ce téléchargement, le modèle fonctionne hors connexion. En dehors des images que vous
-> choisissez d'afficher, Mbox Viewer n'établit aucune autre connexion de lui-même.
+> Après ce téléchargement, le modèle fonctionne hors connexion, et la recherche IA n'envoie rien
+> sur Internet.
 >
 > Pour laisser un agent IA externe lire votre courrier (Claude Desktop, Claude Code ou un autre
 > client MCP), activez le serveur MCP dans les Paramètres. Ce que cet agent lit est transmis à son

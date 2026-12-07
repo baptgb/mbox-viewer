@@ -22,10 +22,9 @@ faq:
       window and an official Docker image for servers. This documentation describes that version.
   - q: Does Mbox Viewer tell me when an update is available?
     a: >-
-      No. The app has no update check. Apart from the images you choose to show, the only
-      connection it opens on its own is the download of the AI search model when you start
-      it. Watch the
-      releases of the GitHub repository if you want GitHub to notify you.
+      Yes, if you turn it on. Tick **Tell me when a new version is out** in the **Updates** tab of
+      Settings. The app then checks GitHub when it starts, and it does so at most once a day. It
+      shows a dialog once per new version, and **Check now** in the same tab checks at any time.
   - q: How do I update Mbox Viewer?
     a: >-
       Download the installer of the new version from the releases page and install it over the
@@ -115,12 +114,26 @@ The changelog gives the details of each line, including the fixes that this tabl
 
 ## How do I know when a new version is out?
 
-Mbox Viewer does not check for updates. Apart from the images you choose to show, the only
-connection it opens on its own is the download of the AI search model when you start it. To
-get
-a notification, open the [GitHub repository](https://github.com/baptgb/mbox-viewer), click
-**Watch**, choose **Custom** and tick **Releases**. GitHub then notifies you each time a version is
-published. You can also open the releases page from time to time.
+Mbox Viewer tells you when you turn the option on. Open **Settings**, choose the **Updates** tab
+and tick **Tell me when a new version is out**. The option is off on a new installation.
+
+When the option is on, the app checks about 5 seconds after it opens, and it checks at most once a
+day. If a newer version exists, a dialog titled "Mbox Viewer X is out" offers **Later** and **See
+the release**. Both buttons close the dialog for that version, so each new version is announced once.
+**See the release** opens the release page in your browser.
+
+**Check now** in the same tab checks at any time, even when the option is off. The line next to the
+button then reads "Up to date." or "The check failed. Try again later.", or it names the new
+version with a **See the release** link. The tab also shows the version you have.
+
+The check reads one small file on GitHub and sends nothing about you or your mail.
+[Privacy and offline use](/docs/about/privacy#does-the-app-connect-to-the-internet) lists this
+connection with the others. The app never downloads or installs a new version by itself, so you
+install it as described in the next section.
+
+To get a notification from GitHub instead, open the
+[GitHub repository](https://github.com/baptgb/mbox-viewer), click **Watch**, choose **Custom** and
+tick **Releases**. GitHub then notifies you each time a version is published.
 
 ## How do I install a new version?
 
