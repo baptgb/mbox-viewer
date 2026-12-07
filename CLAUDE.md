@@ -3,6 +3,9 @@
 Desktop application (macOS + Windows): opens `.mbox` files, indexes the emails (tantivy) and
 offers Gmail-style search. Stack: **Tauri 2 + Rust** (backend, `src-tauri/`) and
 **React 19 + TypeScript + Vite** (frontend, `src/`).
+The Cargo feature `gui` (default) holds everything Tauri (`src-tauri/src/gui.rs`, `commands`,
+`links`, `busy`); `--no-default-features` builds the headless executable (command line and MCP
+server only) that the Docker image ships.
 
 Specification: `docs/superpowers/specs/2026-12-01-mbox-viewer-design.md` (annotations layer:
 `docs/superpowers/specs/2026-12-01-annotations-design.md`).
@@ -35,6 +38,8 @@ export PATH="/opt/homebrew/opt/rustup/bin:$HOME/.cargo/bin:/opt/homebrew/opt/llv
 | A single test | `cd src-tauri && cargo test <name> -- --nocapture` |
 | Quick check | `cd src-tauri && cargo check` |
 | Rust lint | `cd src-tauri && cargo clippy --all-targets -- -D warnings` |
+| Headless build (no window, no GTK): tests and lint | `cd src-tauri && cargo test --no-default-features` and `cargo clippy --no-default-features --all-targets -- -D warnings` |
+| Docker image (headless) and its smoke test | `docker build --build-arg VERSION=<v> -t mbox-viewer:local . && scripts/docker-smoke.sh mbox-viewer:local <v>` |
 | TS typecheck | `npx tsc --noEmit` |
 | Frontend tests | `npx vitest run` |
 | Frontend build | `npm run build` |
