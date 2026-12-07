@@ -3,7 +3,7 @@ title: Command line reference
 description: This page lists every command of the Mbox Viewer command line with its arguments, options, class, JSON output and exit codes.
 section: command-line
 order: 7
-updated: 2026-12-06
+updated: 2026-12-07
 published: 2026-12-06
 related:
   - command-line/overview
@@ -199,11 +199,15 @@ exits with code 0, even while the app is open.
 |---|---|---|---|---|
 | `--paths` | (none) | `--json` | Works while the app is open | `{ "data_dir", "logs_dir", "audit_log", "settings_file", "model_dir", "executable" }` |
 | `--help` | `[<command>]` | (none) | Works while the app is open | (text only) |
-| `--version` | (none) | (none) | Works while the app is open | (text only: `mbox-viewer {{version}}`) |
+| `--version` | (none) | (none) | Works while the app is open | (text only: `mbox-viewer {{version}}`, followed by ` (headless)` in the build without a window) |
 
 `--help add-tag` and `--help --add-tag` print the same help. Two flags start the app in another
 mode and are not commands of this list. `--mcp` runs the MCP server that AI assistants start, and
 `--export-mcpb <path>` writes the bundle that Claude Desktop installs.
+
+The headless build, compiled without the desktop app, accepts every command of this page and
+both modes. When it starts without a command, it stops with exit code 2 and points to `--help`. The
+[Docker image](/docs/command-line/docker) ships that build.
 
 ## Which options are there?
 

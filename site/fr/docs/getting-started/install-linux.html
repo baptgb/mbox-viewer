@@ -39,7 +39,7 @@
   "description": "Installez Mbox Viewer sur Linux (x86_64) avec l'AppImage ou le paquet .deb, rendez l'AppImage exécutable et trouvez où l'application range ses données.",
   "inLanguage": "fr",
   "datePublished": "2026-12-02",
-  "dateModified": "2026-12-02",
+  "dateModified": "2026-12-07",
   "url": "https://baptgb.github.io/mbox-viewer/fr/docs/getting-started/install-linux.html",
   "mainEntityOfPage": "https://baptgb.github.io/mbox-viewer/fr/docs/getting-started/install-linux.html",
   "image": "https://baptgb.github.io/mbox-viewer/screenshots/main.png",
@@ -288,6 +288,8 @@
         <li><a href="../../../fr/docs/command-line/extract-from-an-archive.html">Extraire les messages qui correspondent à une recherche</a></li>
         <li><a href="../../../fr/docs/command-line/tags-and-folders.html">Étiqueter et classer des messages par script</a></li>
         <li><a href="../../../fr/docs/command-line/settings-and-ai-model.html">Gérer les réglages et le modèle IA depuis un terminal</a></li>
+        <li><a href="../../../fr/docs/command-line/docker.html">Utiliser Mbox Viewer dans Docker</a></li>
+        <li><a href="../../../fr/docs/command-line/automation.html">Automatiser Mbox Viewer avec des tâches planifiées</a></li>
         <li><a href="../../../fr/docs/command-line/reference.html">Référence de la ligne de commande</a></li>
       </ul>
     </div>
@@ -325,7 +327,7 @@
       <h1>Installer Mbox Viewer sur Linux</h1>
       <nav class="doc-toc" aria-labelledby="toc-title">
         <p class="doc-toc-title" id="toc-title">Sur cette page</p>
-        <ol><li><a href="#quel-fichier-telecharger">Quel fichier télécharger ?</a></li><li><a href="#comment-installer-le-paquet-deb">Comment installer le paquet .deb ?</a></li><li><a href="#comment-rendre-l-appimage-executable">Comment rendre l'AppImage exécutable ?</a></li><li><a href="#que-faire-si-l-appimage-reclame-fuse">Que faire si l'AppImage réclame FUSE ?</a></li><li><a href="#que-faire-si-l-appimage-signale-que-glibc-2-35-est-introuvable">Que faire si l'AppImage signale que GLIBC_2.35 est introuvable ?</a></li><li><a href="#comment-verifier-le-telechargement">Comment vérifier le téléchargement ?</a></li><li><a href="#quels-fichiers-l-application-ouvre-t-elle">Quels fichiers l'application ouvre-t-elle ?</a></li><li><a href="#ou-l-application-range-t-elle-ses-donnees-sous-linux">Où l'application range-t-elle ses données sous Linux ?</a></li><li><a href="#comment-mettre-a-jour-ou-desinstaller-l-application">Comment mettre à jour ou désinstaller l'application ?</a></li><li><a href="#peut-on-utiliser-la-ligne-de-commande-et-les-agents-ia-sous-linux">Peut-on utiliser la ligne de commande et les agents IA sous Linux ?</a></li><li><a href="#que-faire-ensuite">Que faire ensuite ?</a></li><li><a href="#faq">Questions fréquentes</a></li><li><a href="#related">Pages liées</a></li></ol>
+        <ol><li><a href="#quel-fichier-telecharger">Quel fichier télécharger ?</a></li><li><a href="#comment-installer-le-paquet-deb">Comment installer le paquet .deb ?</a></li><li><a href="#comment-rendre-l-appimage-executable">Comment rendre l'AppImage exécutable ?</a></li><li><a href="#que-faire-si-l-appimage-reclame-fuse">Que faire si l'AppImage réclame FUSE ?</a></li><li><a href="#que-faire-si-l-appimage-signale-que-glibc-2-35-est-introuvable">Que faire si l'AppImage signale que GLIBC_2.35 est introuvable ?</a></li><li><a href="#comment-verifier-le-telechargement">Comment vérifier le téléchargement ?</a></li><li><a href="#quels-fichiers-l-application-ouvre-t-elle">Quels fichiers l'application ouvre-t-elle ?</a></li><li><a href="#ou-l-application-range-t-elle-ses-donnees-sous-linux">Où l'application range-t-elle ses données sous Linux ?</a></li><li><a href="#comment-mettre-a-jour-ou-desinstaller-l-application">Comment mettre à jour ou désinstaller l'application ?</a></li><li><a href="#peut-on-utiliser-la-ligne-de-commande-et-les-agents-ia-sous-linux">Peut-on utiliser la ligne de commande et les agents IA sous Linux ?</a></li><li><a href="#peut-on-l-utiliser-sur-un-serveur-ou-dans-un-conteneur">Peut-on l'utiliser sur un serveur ou dans un conteneur ?</a></li><li><a href="#que-faire-ensuite">Que faire ensuite ?</a></li><li><a href="#faq">Questions fréquentes</a></li><li><a href="#related">Pages liées</a></li></ol>
       </nav>
       <div class="doc-content">
 <p>Mbox Viewer fonctionne sur Linux 64 bits (x86_64) avec la glibc 2.35 ou plus récente. Chaque
@@ -577,6 +579,11 @@ ainsi que <code>~/.cache/com.mboxviewer.viewer/</code> s&#39;il existe.</p>
 un terminal. La page <a href="../../../fr/docs/mcp/other-clients.html">Configurer Cursor et les autres clients</a> explique
 comment brancher un client MCP, et <a href="../../../fr/docs/mcp/claude-code.html">Configurer Claude Code</a> fonctionne de
 la même façon sous Linux.</p>
+<h2 id="peut-on-l-utiliser-sur-un-serveur-ou-dans-un-conteneur">Peut-on l&#39;utiliser sur un serveur ou dans un conteneur ?</h2>
+<p>Oui. Une version de Mbox Viewer sans fenêtre tourne sur les serveurs qui n&#39;ont pas de bureau, et
+elle n&#39;a besoin ni de GTK ni de WebKitGTK. L&#39;image Docker officielle <code>ghcr.io/baptgb/mbox-viewer</code>
+contient cette version pour x86_64 et ARM64. <a href="../../../fr/docs/command-line/docker.html">Utiliser Mbox Viewer dans Docker</a>
+montre comment s&#39;en servir.</p>
 <h2 id="que-faire-ensuite">Que faire ensuite ?</h2>
 <p>Ouvrez les <strong>Paramètres</strong> avec <strong>Fichier › Paramètres…</strong> (<code>Ctrl+,</code>) pour choisir la langue, ou
 ouvrez votre première archive avec <code>Ctrl+O</code>. Le guide
@@ -638,7 +645,7 @@ ouvrez votre première archive avec <code>Ctrl+O</code>. Le guide
       </ul>
     </section>
     <footer class="doc-meta">
-      <p>Dernière mise à jour : <time datetime="2026-12-02">2 décembre 2026</time></p>
+      <p>Dernière mise à jour : <time datetime="2026-12-07">7 décembre 2026</time></p>
       <p><a href="https://github.com/baptgb/mbox-viewer/blob/main/site-src/docs/fr/getting-started/install-linux.md">Modifier cette page sur GitHub</a></p>
     </footer>
     </article>
@@ -654,7 +661,7 @@ ouvrez votre première archive avec <code>Ctrl+O</code>. Le guide
       <li><a href="https://github.com/baptgb/mbox-viewer/blob/main/LICENSE">Licence MIT</a></li>
       <li><a href="../../../docs/getting-started/install-linux.html" hreflang="en" lang="en">English version</a></li>
     </ul>
-    <p>Mbox Viewer <span data-version>0.10.0</span> est gratuit et open source.</p>
+    <p>Mbox Viewer <span data-version>0.11.0</span> est gratuit et open source.</p>
   </div>
 </footer>
 <script src="../../../docs/docs.js" defer></script>

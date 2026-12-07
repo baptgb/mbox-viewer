@@ -3,7 +3,7 @@ title: Installer Mbox Viewer sur Linux
 description: Installez Mbox Viewer sur Linux (x86_64) avec l'AppImage ou le paquet .deb, rendez l'AppImage exécutable et trouvez où l'application range ses données.
 section: getting-started
 order: 2.5
-updated: 2026-12-02
+updated: 2026-12-07
 published: 2026-12-02
 related:
   - getting-started/open-your-first-mbox
@@ -238,6 +238,13 @@ La [ligne de commande](/docs/about/command-line) liste vos boîtes mail indexée
 un terminal. La page [Configurer Cursor et les autres clients](/docs/mcp/other-clients) explique
 comment brancher un client MCP, et [Configurer Claude Code](/docs/mcp/claude-code) fonctionne de
 la même façon sous Linux.
+
+## Peut-on l'utiliser sur un serveur ou dans un conteneur ?
+
+Oui. Une version de Mbox Viewer sans fenêtre tourne sur les serveurs qui n'ont pas de bureau, et
+elle n'a besoin ni de GTK ni de WebKitGTK. L'image Docker officielle `ghcr.io/baptgb/mbox-viewer`
+contient cette version pour x86_64 et ARM64. [Utiliser Mbox Viewer dans Docker](/docs/command-line/docker)
+montre comment s'en servir.
 
 ## Que faire ensuite ?
 

@@ -3,7 +3,7 @@ title: Où sont stockées vos données
 description: Mbox Viewer range ses index, ses imports et ses tags dans un dossier et ses journaux dans un autre. Cette page dit où ils sont sur macOS, Windows et Linux.
 section: getting-started
 order: 8
-updated: 2026-12-06
+updated: 2026-12-07
 related:
   - getting-started/install-macos
   - getting-started/install-windows
@@ -110,6 +110,10 @@ le vide à la fermeture de votre session. S'il manque, les pièces jointes ouver
 lire les pièces jointes que vous ouvrez. Sous Linux, le dossier de données contient aussi le
 stockage de la vue web qui affiche l'interface. L'AppImage et le paquet `.deb` partagent les mêmes
 dossiers.
+
+Dans l'[image Docker](/docs/command-line/docker), le dossier de données est
+`/state/com.mboxviewer.viewer/` et les journaux sont dans son dossier `logs/`. Montez un volume sur
+`/state` pour les garder d'un lancement à l'autre.
 
 ## Que contient le dossier de données ?
 

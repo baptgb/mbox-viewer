@@ -3,7 +3,7 @@ title: Command line
 description: Mbox Viewer has a command line that indexes, searches, tags, exports and extracts mail from scripts. This page links the guide for each task.
 section: about
 order: 5
-updated: 2026-12-06
+updated: 2026-12-07
 published: 2026-12-02
 related:
   - command-line/overview
@@ -58,7 +58,9 @@ executable started with a command flag, such as `mbox-viewer --search`, and it o
 Each command prints readable text, or one JSON document with `--json`, so it fits shell scripts,
 scheduled jobs and other programs. Version 0.5.1 or later can search and read. Version 0.10.0 or
 later also indexes mailboxes, extracts messages from archives, tags and files messages, changes the
-settings and installs the AI search model.
+settings and installs the AI search model. A build without a window runs it on servers through
+the [Docker image](/docs/command-line/docker), and [scheduled jobs](/docs/command-line/automation)
+run it every night.
 
 ```sh
 mbox-viewer --index ~/Downloads/takeout-001.zip ~/Downloads/takeout-002.zip
@@ -77,6 +79,8 @@ mbox-viewer --extract takeout-001.zip --query 'from:bank after:2024/01/01' --out
 | [Extract the messages that match a search](/docs/command-line/extract-from-an-archive) | It covers `--extract` on an archive that stays out of the library, and `--export` from a mailbox of the library. |
 | [Tag and file messages from a script](/docs/command-line/tags-and-folders) | It explains tags, static folders, dynamic folders, the selection options and `--dry-run`. |
 | [Change settings and the AI model from a terminal](/docs/command-line/settings-and-ai-model) | It covers the settings, sharing with AI assistants, the MCP configuration and the AI search model. |
+| [Run Mbox Viewer in Docker](/docs/command-line/docker) | It covers the official image, the `/state` volume, the mounts, the MCP server in a container and the backups. |
+| [Automate Mbox Viewer with scheduled jobs](/docs/command-line/automation) | It shows jobs for cron, systemd, launchd and GitHub Actions, GDPR extracts, retention counts and `jq` pipelines. |
 | [Command line reference](/docs/command-line/reference) | It lists every command with its options, its JSON and its exit codes. |
 
 ## What is the command line not meant for?

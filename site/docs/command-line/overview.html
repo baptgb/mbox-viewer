@@ -39,7 +39,7 @@
   "description": "Run Mbox Viewer from a terminal or a script. This page shows where the executable is, what works while the app is open and what each exit code means.",
   "inLanguage": "en",
   "datePublished": "2026-12-06",
-  "dateModified": "2026-12-06",
+  "dateModified": "2026-12-07",
   "url": "https://baptgb.github.io/mbox-viewer/docs/command-line/overview.html",
   "mainEntityOfPage": "https://baptgb.github.io/mbox-viewer/docs/command-line/overview.html",
   "image": "https://baptgb.github.io/mbox-viewer/screenshots/main.png",
@@ -280,6 +280,8 @@
         <li><a href="../../docs/command-line/extract-from-an-archive.html">Extract the messages that match a search</a></li>
         <li><a href="../../docs/command-line/tags-and-folders.html">Tag and file messages from a script</a></li>
         <li><a href="../../docs/command-line/settings-and-ai-model.html">Change settings and the AI model from a terminal</a></li>
+        <li><a href="../../docs/command-line/docker.html">Run Mbox Viewer in Docker</a></li>
+        <li><a href="../../docs/command-line/automation.html">Automate Mbox Viewer with scheduled jobs</a></li>
         <li><a href="../../docs/command-line/reference.html">Command line reference</a></li>
       </ul>
     </div>
@@ -317,10 +319,10 @@
       <h1>Use Mbox Viewer from a terminal</h1>
       <nav class="doc-toc" aria-labelledby="toc-title">
         <p class="doc-toc-title" id="toc-title">On this page</p>
-        <ol><li><a href="#where-is-the-executable">Where is the executable?</a></li><li><a href="#how-is-a-command-line-built">How is a command line built?</a></li><li><a href="#which-commands-work-while-the-app-is-open">Which commands work while the app is open?</a></li><li><a href="#which-exit-codes-does-it-return">Which exit codes does it return?</a></li><li><a href="#how-is-the-progress-shown">How is the progress shown?</a></li><li><a href="#what-happens-when-i-press-ctrl-c">What happens when I press Ctrl-C?</a></li><li><a href="#how-do-i-run-it-from-cmd-exe-or-powershell">How do I run it from cmd.exe or PowerShell?</a></li><li><a href="#does-the-command-line-use-the-mcp-permissions">Does the command line use the MCP permissions?</a></li><li><a href="#faq">Frequently asked questions</a></li><li><a href="#related">Related pages</a></li></ol>
+        <ol><li><a href="#where-is-the-executable">Where is the executable?</a></li><li><a href="#is-there-a-build-without-a-window">Is there a build without a window?</a></li><li><a href="#how-is-a-command-line-built">How is a command line built?</a></li><li><a href="#which-commands-work-while-the-app-is-open">Which commands work while the app is open?</a></li><li><a href="#which-exit-codes-does-it-return">Which exit codes does it return?</a></li><li><a href="#how-is-the-progress-shown">How is the progress shown?</a></li><li><a href="#what-happens-when-i-press-ctrl-c">What happens when I press Ctrl-C?</a></li><li><a href="#how-do-i-run-it-from-cmd-exe-or-powershell">How do I run it from cmd.exe or PowerShell?</a></li><li><a href="#does-the-command-line-use-the-mcp-permissions">Does the command line use the MCP permissions?</a></li><li><a href="#faq">Frequently asked questions</a></li><li><a href="#related">Related pages</a></li></ol>
       </nav>
       <div class="doc-content">
-<p>Mbox Viewer 0.10.0 has a command line that does almost everything the window does. It
+<p>Mbox Viewer 0.11.0 has a command line that does almost everything the window does. It
 indexes mail files and archives, searches and reads messages, tags and files them, exports and
 extracts messages, changes the settings and installs the AI search model. Every command prints
 readable text by default and one JSON document with <code>--json</code>, so you can use it in shell scripts,
@@ -353,6 +355,10 @@ every command with its options, its JSON and its exit codes.</p>
 <td>Linux, AppImage</td>
 <td>The <code>.AppImage</code> file itself, for example <code>~/Applications/mbox-viewer.AppImage</code></td>
 </tr>
+<tr>
+<td>Docker image, headless build</td>
+<td><code>docker run --rm -v mbox-viewer-state:/state ghcr.io/baptgb/mbox-viewer:0.11.0</code>, as <a href="../../docs/command-line/docker.html">Run Mbox Viewer in Docker</a> explains</td>
+</tr>
 </tbody></table>
 </div>
 <p>The examples of this section write <code>mbox-viewer</code>. On macOS, an alias saves typing:</p>
@@ -360,6 +366,16 @@ every command with its options, its JSON and its exit codes.</p>
 </code></pre>
 <p><code>mbox-viewer --paths</code> prints the path of the executable that runs, next to the data folder, the
 logs and the model folder.</p>
+<h2 id="is-there-a-build-without-a-window">Is there a build without a window?</h2>
+<p>Yes. The same executable can be built without the desktop app, with <code>cargo build --release --no-default-features</code> in the <code>src-tauri</code> folder of the source code. That build keeps every
+command and the MCP server, and it needs no graphics library, so it runs on servers. The official
+<a href="../../docs/command-line/docker.html">Docker image</a> ships it.</p>
+<ul>
+<li><code>mbox-viewer --version</code> prints <code>mbox-viewer 0.11.0 (headless)</code> in that build.</li>
+<li>When it starts without a command, or with only a file path, it stops with exit code 2 and points
+to <code>--help</code>.</li>
+<li>Every other command behaves as in the desktop app.</li>
+</ul>
 <h2 id="how-is-a-command-line-built">How is a command line built?</h2>
 <p>The first argument is the command. The mailbox comes next, then the objects the command works on
 (a tag, a folder, a message id or an attachment index). Options follow in any order.</p>
@@ -372,7 +388,8 @@ logs and the model folder.</p>
 stop the command with exit code 2.</li>
 <li><code>--</code> ends the options, so that a query word can start with <code>--</code>.</li>
 <li>A first argument that does not start with <code>--</code> opens the app as usual, so
-<code>mbox-viewer Inbox.mbox</code> still opens a file in the window.</li>
+<code>mbox-viewer Inbox.mbox</code> still opens a file in the window. The headless build stops with exit
+code 2 instead.</li>
 </ul>
 <p><code>mbox-viewer --help</code> lists every command by group. <code>mbox-viewer --help add-tag</code> prints the usage,
 the options, the JSON shape and the exit codes of one command, with or without the leading <code>--</code>.</p>
@@ -650,12 +667,14 @@ settings that limit AI assistants, such as the shared mailboxes and the write pe
         <li><a href="../../docs/command-line/tags-and-folders.html">Tag and file messages from a script</a><span>Create tags and folders, tag and file messages by query or by id and refresh dynamic folders from a terminal, while the app stays open.</span></li>
         <li><a href="../../docs/command-line/settings-and-ai-model.html">Change settings and the AI model from a terminal</a><span>Read and change the settings of Mbox Viewer, share mailboxes with AI assistants, print the MCP configuration and install the AI search model from a terminal.</span></li>
         <li><a href="../../docs/command-line/reference.html">Command line reference</a><span>This page lists every command of the Mbox Viewer command line with its arguments, options, class, JSON output and exit codes.</span></li>
+        <li><a href="../../docs/command-line/docker.html">Run Mbox Viewer in Docker</a><span>Run the Mbox Viewer command line and MCP server in Docker. This page covers the image tags, the /state volume, indexing, search, the AI model and backups.</span></li>
+        <li><a href="../../docs/command-line/automation.html">Automate Mbox Viewer with scheduled jobs</a><span>Run Mbox Viewer on a schedule with cron, systemd, launchd or GitHub Actions, with examples for archive checks, GDPR extracts and jq pipelines.</span></li>
         <li><a href="../../docs/getting-started/where-your-data-lives.html">Where your data lives</a><span>Mbox Viewer writes its indexes, imports, tags and logs to two folders. This page gives their paths on macOS, Windows and Linux and says what to back up.</span></li>
         <li><a href="../../docs/troubleshooting/app-does-not-open.html">The app does not open</a><span>Mbox Viewer is unsigned, so macOS and Windows block its first launch, and the Linux AppImage needs FUSE. This page gives the fix for each symptom.</span></li>
       </ul>
     </section>
     <footer class="doc-meta">
-      <p>Last updated: <time datetime="2026-12-06">6 December 2026</time></p>
+      <p>Last updated: <time datetime="2026-12-07">7 December 2026</time></p>
       <p><a href="https://github.com/baptgb/mbox-viewer/blob/main/site-src/docs/en/command-line/overview.md">Edit this page on GitHub</a></p>
     </footer>
     </article>
@@ -671,7 +690,7 @@ settings that limit AI assistants, such as the shared mailboxes and the write pe
       <li><a href="https://github.com/baptgb/mbox-viewer/blob/main/LICENSE">MIT license</a></li>
       <li><a href="../../fr/docs/command-line/overview.html" hreflang="fr" lang="fr">Version française</a></li>
     </ul>
-    <p>Mbox Viewer <span data-version>0.10.0</span> is free and open source.</p>
+    <p>Mbox Viewer <span data-version>0.11.0</span> is free and open source.</p>
   </div>
 </footer>
 <script src="../../docs/docs.js" defer></script>

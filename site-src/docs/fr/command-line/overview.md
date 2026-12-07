@@ -3,7 +3,7 @@ title: Utiliser Mbox Viewer depuis un terminal
 description: Lancez Mbox Viewer depuis un terminal. Cette page indique où est l'exécutable, ce qui marche avec l'application ouverte et le sens des codes de sortie.
 section: command-line
 order: 1
-updated: 2026-12-06
+updated: 2026-12-07
 published: 2026-12-06
 related:
   - command-line/search-and-read
@@ -12,6 +12,8 @@ related:
   - command-line/tags-and-folders
   - command-line/settings-and-ai-model
   - command-line/reference
+  - command-line/docker
+  - command-line/automation
   - getting-started/where-your-data-lives
   - troubleshooting/app-does-not-open
 faq:
@@ -88,6 +90,7 @@ commande. Elle n'ouvre aucune fenêtre.
 | Windows | `%LOCALAPPDATA%\Mbox Viewer\mbox-viewer.exe` dans une installation par défaut |
 | Linux, paquet `.deb` | `/usr/bin/mbox-viewer` |
 | Linux, AppImage | Le fichier `.AppImage` lui-même, par exemple `~/Applications/mbox-viewer.AppImage` |
+| Image Docker, version sans fenêtre | `docker run --rm -v mbox-viewer-state:/state ghcr.io/baptgb/mbox-viewer:{{version}}`, comme l'explique [Utiliser Mbox Viewer dans Docker](/docs/command-line/docker) |
 
 Les exemples de cette section écrivent `mbox-viewer`. Sur macOS, un alias évite de taper le chemin
 complet :
@@ -98,6 +101,18 @@ alias mbox-viewer='/Applications/Mbox\ Viewer.app/Contents/MacOS/mbox-viewer'
 
 `mbox-viewer --paths` affiche le chemin de l'exécutable lancé, à côté du dossier de données, des
 journaux et du dossier du modèle.
+
+## Existe-t-il une version sans fenêtre ?
+
+Oui. Le même exécutable peut être compilé sans l'application de bureau, avec `cargo build
+--release --no-default-features` dans le dossier `src-tauri` du code source. Cette version garde
+toutes les commandes et le serveur MCP, et elle n'a besoin d'aucune bibliothèque graphique : elle
+tourne donc sur les serveurs. L'[image Docker](/docs/command-line/docker) officielle la contient.
+
+- `mbox-viewer --version` affiche `mbox-viewer {{version}} (headless)` dans cette version.
+- Lancée sans commande, ou avec un simple chemin de fichier, elle s'arrête avec le code 2 et
+  renvoie vers `--help`.
+- Toutes les autres commandes se comportent comme dans l'application de bureau.
 
 ## Comment une ligne de commande est-elle construite ?
 
@@ -115,7 +130,8 @@ mbox-viewer --add-tag "All mail" urgent --query 'from:boss has:attachment' --dry
   en trop arrêtent la commande avec le code de sortie 2.
 - `--` termine les options, pour qu'un mot de la requête puisse commencer par `--`.
 - Un premier argument qui ne commence pas par `--` ouvre l'application comme d'habitude : ainsi,
-  `mbox-viewer Inbox.mbox` ouvre toujours un fichier dans la fenêtre.
+  `mbox-viewer Inbox.mbox` ouvre toujours un fichier dans la fenêtre. La version sans fenêtre
+  s'arrête plutôt avec le code 2.
 
 `mbox-viewer --help` liste toutes les commandes par groupe. `mbox-viewer --help add-tag` affiche
 l'usage, les options, la forme du JSON et les codes de sortie d'une commande, avec ou sans le `--`

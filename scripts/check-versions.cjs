@@ -8,8 +8,9 @@
  *   - CHANGELOG.md has a section for it ("## X.Y.Z (date)");
  *   - the README, the home pages, the documentation sources and the generated site never name
  *     another version as the current one: "Mbox Viewer X.Y.Z", an asset name "Mbox Viewer_X.Y.Z_",
- *     a download link "releases/download/vX.Y.Z/", the home page spots (data-version spans and the
- *     JSON-LD softwareVersion). A minimum version ("Mbox Viewer 0.4.0 or later") and the changelog
+ *     a download link "releases/download/vX.Y.Z/", a Docker image tag
+ *     "ghcr.io/baptgb/mbox-viewer:X.Y.Z", the home page spots (data-version spans and the JSON-LD
+ *     softwareVersion). A minimum version ("Mbox Viewer 0.4.0 or later") and the changelog
  *     pages are allowed. Documentation sources write {{version}}, which scripts/build-docs.cjs
  *     replaces, so that a release never leaves a stale number behind.
  *
@@ -29,6 +30,7 @@ const PATTERNS = [
   { kind: "download link", re: `releases/download/v(${SEMVER})/` },
   { kind: "home page version", re: `data-version>(${SEMVER})<` },
   { kind: "softwareVersion", re: `"softwareVersion":\\s*"(${SEMVER})"` },
+  { kind: "image tag", re: `ghcr\\.io/baptgb/mbox-viewer:(${SEMVER})` },
 ];
 // A minimum version ("0.4.0 or later") is a legitimate mention of an older version.
 const MINIMUM = /^\s*(?:or (?:later|newer)|and later|ou (?:une version )?(?:plus récente?|ultérieure?))\b/;
@@ -142,6 +144,9 @@ function selfTest() {
   assert.strictEqual(staleVersionClaims('<span id="version" data-version>0.5.0</span>', v).length, 1);
   assert.strictEqual(staleVersionClaims('  "softwareVersion": "0.5.0",', v).length, 1);
   assert.deepStrictEqual(staleVersionClaims('  "softwareVersion": "0.5.1",', v), []);
+  assert.strictEqual(staleVersionClaims("docker pull ghcr.io/baptgb/mbox-viewer:0.5.0", v).length, 1);
+  assert.deepStrictEqual(staleVersionClaims("docker pull ghcr.io/baptgb/mbox-viewer:0.5.1", v), []);
+  assert.deepStrictEqual(staleVersionClaims("docker pull ghcr.io/baptgb/mbox-viewer:latest", v), []);
   const two = staleVersionClaims("first line\nMbox Viewer 0.4.0 here\n", v);
   assert.strictEqual(two.length, 1);
   assert.strictEqual(two[0].line, 2);

@@ -39,7 +39,7 @@
   "description": "Mbox Viewer a une ligne de commande qui indexe, cherche, étiquette, exporte et extrait des messages. Cette page renvoie au guide de chaque tâche.",
   "inLanguage": "fr",
   "datePublished": "2026-12-02",
-  "dateModified": "2026-12-06",
+  "dateModified": "2026-12-07",
   "url": "https://baptgb.github.io/mbox-viewer/fr/docs/about/command-line.html",
   "mainEntityOfPage": "https://baptgb.github.io/mbox-viewer/fr/docs/about/command-line.html",
   "image": "https://baptgb.github.io/mbox-viewer/screenshots/main.png",
@@ -272,6 +272,8 @@
         <li><a href="../../../fr/docs/command-line/extract-from-an-archive.html">Extraire les messages qui correspondent à une recherche</a></li>
         <li><a href="../../../fr/docs/command-line/tags-and-folders.html">Étiqueter et classer des messages par script</a></li>
         <li><a href="../../../fr/docs/command-line/settings-and-ai-model.html">Gérer les réglages et le modèle IA depuis un terminal</a></li>
+        <li><a href="../../../fr/docs/command-line/docker.html">Utiliser Mbox Viewer dans Docker</a></li>
+        <li><a href="../../../fr/docs/command-line/automation.html">Automatiser Mbox Viewer avec des tâches planifiées</a></li>
         <li><a href="../../../fr/docs/command-line/reference.html">Référence de la ligne de commande</a></li>
       </ul>
     </div>
@@ -319,7 +321,9 @@ un seul document JSON avec <code>--json</code>. Vous pouvez donc l&#39;utiliser 
 tâches planifiées et d&#39;autres programmes. La version 0.5.1 ou une version ultérieure sait chercher et lire. La
 version 0.10.0 ou une version ultérieure sait aussi indexer des boîtes mail, extraire des messages
 d&#39;archives, ajouter des tags et ranger des messages dans des dossiers, modifier les réglages et
-installer le modèle de recherche IA.</p>
+installer le modèle de recherche IA. Une version sans fenêtre la fait tourner sur les serveurs
+grâce à l&#39;<a href="../../../fr/docs/command-line/docker.html">image Docker</a>, et des
+<a href="../../../fr/docs/command-line/automation.html">tâches planifiées</a> la lancent chaque nuit.</p>
 <pre tabindex="0"><code class="language-sh">mbox-viewer --index ~/Downloads/takeout-001.zip ~/Downloads/takeout-002.zip
 mbox-viewer --search &quot;All mail&quot; &#39;from:olivia has:attachment&#39; --limit 10
 mbox-viewer --add-tag &quot;All mail&quot; urgent --query &#39;from:boss has:attachment&#39;
@@ -357,6 +361,14 @@ mbox-viewer --extract takeout-001.zip --query &#39;from:bank after:2024/01/01&#3
 <tr>
 <td><a href="../../../fr/docs/command-line/settings-and-ai-model.html">Gérer les réglages et le modèle IA depuis un terminal</a></td>
 <td>Elle traite des réglages, du partage avec les agents IA, de la configuration MCP et du modèle de recherche IA.</td>
+</tr>
+<tr>
+<td><a href="../../../fr/docs/command-line/docker.html">Utiliser Mbox Viewer dans Docker</a></td>
+<td>Elle traite de l&#39;image officielle, du volume <code>/state</code>, des montages, du serveur MCP dans un conteneur et des sauvegardes.</td>
+</tr>
+<tr>
+<td><a href="../../../fr/docs/command-line/automation.html">Automatiser Mbox Viewer avec des tâches planifiées</a></td>
+<td>Elle montre des tâches pour cron, systemd, launchd et GitHub Actions, des extractions RGPD, des comptages de conservation et des traitements <code>jq</code>.</td>
 </tr>
 <tr>
 <td><a href="../../../fr/docs/command-line/reference.html">Référence de la ligne de commande</a></td>
@@ -423,7 +435,7 @@ car elles ouvrent une boîte de dialogue ou une autre application. Enregistrer u
       </ul>
     </section>
     <footer class="doc-meta">
-      <p>Dernière mise à jour : <time datetime="2026-12-06">6 décembre 2026</time></p>
+      <p>Dernière mise à jour : <time datetime="2026-12-07">7 décembre 2026</time></p>
       <p><a href="https://github.com/baptgb/mbox-viewer/blob/main/site-src/docs/fr/about/command-line.md">Modifier cette page sur GitHub</a></p>
     </footer>
     </article>
@@ -439,7 +451,7 @@ car elles ouvrent une boîte de dialogue ou une autre application. Enregistrer u
       <li><a href="https://github.com/baptgb/mbox-viewer/blob/main/LICENSE">Licence MIT</a></li>
       <li><a href="../../../docs/about/command-line.html" hreflang="en" lang="en">English version</a></li>
     </ul>
-    <p>Mbox Viewer <span data-version>0.10.0</span> est gratuit et open source.</p>
+    <p>Mbox Viewer <span data-version>0.11.0</span> est gratuit et open source.</p>
   </div>
 </footer>
 <script src="../../../docs/docs.js" defer></script>

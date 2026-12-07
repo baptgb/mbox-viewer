@@ -38,8 +38,8 @@
   "headline": "Compiler depuis les sources",
   "description": "Compilez Mbox Viewer depuis son code source avec Node 22, Rust et Tauri 2, lancez les tests et produisez les installateurs macOS, Windows et Linux.",
   "inLanguage": "fr",
-  "datePublished": "2026-12-02",
-  "dateModified": "2026-12-02",
+  "datePublished": "2026-12-07",
+  "dateModified": "2026-12-07",
   "url": "https://baptgb.github.io/mbox-viewer/fr/docs/about/build-from-source.html",
   "mainEntityOfPage": "https://baptgb.github.io/mbox-viewer/fr/docs/about/build-from-source.html",
   "image": "https://baptgb.github.io/mbox-viewer/screenshots/main.png",
@@ -288,6 +288,8 @@
         <li><a href="../../../fr/docs/command-line/extract-from-an-archive.html">Extraire les messages qui correspondent à une recherche</a></li>
         <li><a href="../../../fr/docs/command-line/tags-and-folders.html">Étiqueter et classer des messages par script</a></li>
         <li><a href="../../../fr/docs/command-line/settings-and-ai-model.html">Gérer les réglages et le modèle IA depuis un terminal</a></li>
+        <li><a href="../../../fr/docs/command-line/docker.html">Utiliser Mbox Viewer dans Docker</a></li>
+        <li><a href="../../../fr/docs/command-line/automation.html">Automatiser Mbox Viewer avec des tâches planifiées</a></li>
         <li><a href="../../../fr/docs/command-line/reference.html">Référence de la ligne de commande</a></li>
       </ul>
     </div>
@@ -325,7 +327,7 @@
       <h1>Compiler depuis les sources</h1>
       <nav class="doc-toc" aria-labelledby="toc-title">
         <p class="doc-toc-title" id="toc-title">Sur cette page</p>
-        <ol><li><a href="#sur-quoi-repose-le-projet">Sur quoi repose le projet ?</a></li><li><a href="#que-faut-il-installer-d-abord">Que faut-il installer d'abord ?</a></li><li><a href="#que-faut-il-installer-sous-linux">Que faut-il installer sous Linux ?</a></li><li><a href="#quelles-commandes-lancer">Quelles commandes lancer ?</a></li><li><a href="#comment-produire-les-installateurs">Comment produire les installateurs ?</a></li><li><a href="#comment-sont-construites-les-versions-officielles">Comment sont construites les versions officielles ?</a></li><li><a href="#par-ou-commencer-la-lecture-du-code">Par où commencer la lecture du code ?</a></li><li><a href="#faq">Questions fréquentes</a></li><li><a href="#related">Pages liées</a></li></ol>
+        <ol><li><a href="#sur-quoi-repose-le-projet">Sur quoi repose le projet ?</a></li><li><a href="#que-faut-il-installer-d-abord">Que faut-il installer d'abord ?</a></li><li><a href="#que-faut-il-installer-sous-linux">Que faut-il installer sous Linux ?</a></li><li><a href="#quelles-commandes-lancer">Quelles commandes lancer ?</a></li><li><a href="#comment-produire-les-installateurs">Comment produire les installateurs ?</a></li><li><a href="#comment-compiler-la-version-sans-fenetre">Comment compiler la version sans fenêtre ?</a></li><li><a href="#comment-sont-construites-les-versions-officielles">Comment sont construites les versions officielles ?</a></li><li><a href="#par-ou-commencer-la-lecture-du-code">Par où commencer la lecture du code ?</a></li><li><a href="#faq">Questions fréquentes</a></li><li><a href="#related">Pages liées</a></li></ol>
       </nav>
       <div class="doc-content">
 <p>Mbox Viewer est un logiciel libre sous licence MIT, et vous pouvez le compiler sur macOS, sur
@@ -517,6 +519,24 @@ avertissements au premier lancement que pour les versions officielles. La page
 <a href="../../../fr/docs/getting-started/install-macos.html">Installer sur macOS</a> explique comment autoriser
 l&#39;application une fois.</p>
 </aside>
+<h2 id="comment-compiler-la-version-sans-fenetre">Comment compiler la version sans fenêtre ?</h2>
+<p>L&#39;application de bureau est une fonctionnalité Cargo nommée <code>gui</code>, active par défaut.
+Désactivez-la pour compiler le même exécutable <code>mbox-viewer</code> avec seulement la ligne de commande
+et le serveur MCP :</p>
+<pre tabindex="0"><code class="language-sh">cd src-tauri
+cargo build --release --no-default-features
+./target/release/mbox-viewer --version
+</code></pre>
+<p>La dernière commande affiche la version suivie de <code>(headless)</code>. Cette compilation demande Rust et
+un compilateur C. Elle ne demande aucun paquet GTK ou WebKit ni aucune compilation de
+l&#39;interface : Node n&#39;est donc pas nécessaire. <code>cargo test --no-default-features</code> lance les tests
+de cette version.</p>
+<p>Pour construire plutôt l&#39;image Docker, lancez cette commande depuis la racine du dépôt :</p>
+<pre tabindex="0"><code class="language-sh">docker build -t mbox-viewer .
+</code></pre>
+<p>Le <code>Dockerfile</code> compile la version sans fenêtre dans Docker : l&#39;ordinateur n&#39;a donc besoin ni de
+Rust ni de Node. <a href="../../../fr/docs/command-line/docker.html">Utiliser Mbox Viewer dans Docker</a> explique comment
+utiliser l&#39;image.</p>
 <h2 id="comment-sont-construites-les-versions-officielles">Comment sont construites les versions officielles ?</h2>
 <p>Deux workflows GitHub Actions construisent le projet :</p>
 <div class="table-scroll doc-table" tabindex="0" role="region" aria-label="Workflow, Déclencheur, Ce qu'il fait">
@@ -531,12 +551,12 @@ l&#39;application une fois.</p>
 <tbody><tr>
 <td><code>ci.yml</code></td>
 <td>Chaque push sur <code>main</code> et chaque pull request</td>
-<td>Il compile l&#39;interface, puis exécute <code>cargo test</code>, <code>cargo clippy</code>, <code>tsc</code> et <code>vitest</code> sur macOS. Une seconde tâche exécute les tests Rust et <code>cargo clippy</code> sur Ubuntu 22.04.</td>
+<td>Il compile l&#39;interface, puis exécute <code>cargo test</code>, <code>cargo clippy</code>, <code>tsc</code> et <code>vitest</code> sur macOS. Une seconde tâche exécute les tests Rust et <code>cargo clippy</code> sur Ubuntu 22.04. Une troisième tâche teste la version sans fenêtre, vérifie qu&#39;elle n&#39;utilise aucune bibliothèque GTK ou WebKit, puis construit l&#39;image Docker et lui fait passer un test rapide.</td>
 </tr>
 <tr>
 <td><code>release.yml</code></td>
 <td>Un tag <code>vX.Y.Z</code></td>
-<td>Il construit le <code>.dmg</code>, le <code>.exe</code>, l&#39;AppImage et le paquet <code>.deb</code> sur des machines natives et les joint à la version GitHub avec les trois paquets <code>.mcpb</code>. Une dernière tâche écrit ensuite <code>SHA256SUMS.txt</code> pour tous les fichiers de la version et le joint aussi.</td>
+<td>Il construit le <code>.dmg</code>, le <code>.exe</code>, l&#39;AppImage et le paquet <code>.deb</code> sur des machines natives et les joint à la version GitHub avec les trois paquets <code>.mcpb</code>. Une dernière tâche écrit ensuite <code>SHA256SUMS.txt</code> pour tous les fichiers de la version et le joint aussi. Deux autres tâches construisent l&#39;image Docker sur des machines amd64 et arm64, la testent et la publient sous <code>ghcr.io/baptgb/mbox-viewer</code>.</td>
 </tr>
 </tbody></table>
 </div>
@@ -630,14 +650,15 @@ une modification, ouvrez d&#39;abord un ticket ou une discussion. La page
       <h2 id="related">Pages liées</h2>
       <ul>
         <li><a href="../../../fr/docs/troubleshooting/report-a-problem.html">Signaler un problème</a><span>Signalez un bug de Mbox Viewer sur GitHub avec la version, le système, les étapes et les bonnes lignes de journal. Posez vos questions dans GitHub Discussions.</span></li>
-        <li><a href="../../../fr/docs/about/limits.html">Limites et problèmes connus</a><span>Cette page réunit les limites de taille de Mbox Viewer 0.10.0 et les problèmes connus sur macOS, sur Windows et avec les agents IA.</span></li>
+        <li><a href="../../../fr/docs/about/limits.html">Limites et problèmes connus</a><span>Cette page réunit les limites de taille de Mbox Viewer 0.11.0 et les problèmes connus sur macOS, sur Windows et avec les agents IA.</span></li>
         <li><a href="../../../fr/docs/getting-started/install-macos.html">Installer Mbox Viewer sur macOS</a><span>Installez Mbox Viewer sur macOS 10.15 ou plus récent depuis le .dmg, puis levez l'alerte de Gatekeeper au premier lancement avec une commande.</span></li>
         <li><a href="../../../fr/docs/getting-started/install-windows.html">Installer Mbox Viewer sur Windows</a><span>Installez Mbox Viewer sur Windows 10 ou 11 (x64) sans droits d'administrateur et passez l'alerte SmartScreen que déclenche l'installateur non signé.</span></li>
         <li><a href="../../../fr/docs/getting-started/install-linux.html">Installer Mbox Viewer sur Linux</a><span>Installez Mbox Viewer sur Linux (x86_64) avec l'AppImage ou le paquet .deb, rendez l'AppImage exécutable et trouvez où l'application range ses données.</span></li>
+        <li><a href="../../../fr/docs/command-line/docker.html">Utiliser Mbox Viewer dans Docker</a><span>Mbox Viewer dans Docker : ligne de commande et serveur MCP. La page couvre tags, volume /state, indexation, recherche, modèle IA et sauvegardes.</span></li>
       </ul>
     </section>
     <footer class="doc-meta">
-      <p>Dernière mise à jour : <time datetime="2026-12-02">2 décembre 2026</time></p>
+      <p>Dernière mise à jour : <time datetime="2026-12-07">7 décembre 2026</time></p>
       <p><a href="https://github.com/baptgb/mbox-viewer/blob/main/site-src/docs/fr/about/build-from-source.md">Modifier cette page sur GitHub</a></p>
     </footer>
     </article>
@@ -653,7 +674,7 @@ une modification, ouvrez d&#39;abord un ticket ou une discussion. La page
       <li><a href="https://github.com/baptgb/mbox-viewer/blob/main/LICENSE">Licence MIT</a></li>
       <li><a href="../../../docs/about/build-from-source.html" hreflang="en" lang="en">English version</a></li>
     </ul>
-    <p>Mbox Viewer <span data-version>0.10.0</span> est gratuit et open source.</p>
+    <p>Mbox Viewer <span data-version>0.11.0</span> est gratuit et open source.</p>
   </div>
 </footer>
 <script src="../../../docs/docs.js" defer></script>

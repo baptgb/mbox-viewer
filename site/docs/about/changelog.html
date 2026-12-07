@@ -38,8 +38,8 @@
   "headline": "Changelog and releases",
   "description": "Find the changelog and the installers of Mbox Viewer, see what each version changed, and install a new version without losing your tags.",
   "inLanguage": "en",
-  "datePublished": "2026-12-03",
-  "dateModified": "2026-12-03",
+  "datePublished": "2026-12-07",
+  "dateModified": "2026-12-07",
   "url": "https://baptgb.github.io/mbox-viewer/docs/about/changelog.html",
   "mainEntityOfPage": "https://baptgb.github.io/mbox-viewer/docs/about/changelog.html",
   "image": "https://baptgb.github.io/mbox-viewer/screenshots/main.png",
@@ -111,7 +111,7 @@
       "name": "What is the latest version of Mbox Viewer?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "The latest version is 0.9.0. It was released on 3 December 2026. It adds AI search, which finds messages about a topic with an optional local model of 149 MB. This documentation describes that version."
+        "text": "The latest version is 0.11.0. It was released on 7 December 2026. It adds a build without a window and an official Docker image for servers. This documentation describes that version."
       }
     },
     {
@@ -328,6 +328,8 @@
         <li><a href="../../docs/command-line/extract-from-an-archive.html">Extract the messages that match a search</a></li>
         <li><a href="../../docs/command-line/tags-and-folders.html">Tag and file messages from a script</a></li>
         <li><a href="../../docs/command-line/settings-and-ai-model.html">Change settings and the AI model from a terminal</a></li>
+        <li><a href="../../docs/command-line/docker.html">Run Mbox Viewer in Docker</a></li>
+        <li><a href="../../docs/command-line/automation.html">Automate Mbox Viewer with scheduled jobs</a></li>
         <li><a href="../../docs/command-line/reference.html">Command line reference</a></li>
       </ul>
     </div>
@@ -372,7 +374,7 @@
 <a href="https://github.com/baptgb/mbox-viewer/blob/main/CHANGELOG.md">CHANGELOG.md</a> in the GitHub
 repository. The <a href="https://github.com/baptgb/mbox-viewer/releases">releases page</a> holds the
 installers of each version. This page summarises each release and explains how to follow and
-install new ones. The documentation describes version 0.10.0.</p>
+install new ones. The documentation describes version 0.11.0.</p>
 <h2 id="where-are-the-changelog-and-the-downloads">Where are the changelog and the downloads?</h2>
 <div class="table-scroll doc-table" tabindex="0" role="region" aria-label="Resource, Address, What it contains">
 <table>
@@ -391,7 +393,7 @@ install new ones. The documentation describes version 0.10.0.</p>
 <tr>
 <td>Releases</td>
 <td><a href="https://github.com/baptgb/mbox-viewer/releases">github.com/baptgb/mbox-viewer/releases</a></td>
-<td>Each release offers the macOS <code>.dmg</code> and the Windows <code>-setup.exe</code>. From 0.4.1 it also offers a <code>.mcpb</code> bundle for macOS and one for Windows. From 0.5.1 it adds the Linux <code>.AppImage</code>, the <code>.deb</code> package and a Linux <code>.mcpb</code> bundle.</td>
+<td>Each release offers the macOS <code>.dmg</code> and the Windows <code>-setup.exe</code>. From 0.4.1 it also offers a <code>.mcpb</code> bundle for macOS and one for Windows. From 0.5.1 it adds the Linux <code>.AppImage</code>, the <code>.deb</code> package and a Linux <code>.mcpb</code> bundle. From 0.11.0 the <a href="../../docs/command-line/docker.html">Docker image</a> is published on the GitHub Container Registry with each release.</td>
 </tr>
 </tbody></table>
 </div>
@@ -406,6 +408,16 @@ install new ones. The documentation describes version 0.10.0.</p>
 </tr>
 </thead>
 <tbody><tr>
+<td>0.11.0</td>
+<td>7 December 2026</td>
+<td>A build without a window runs the command line and the MCP server on servers that have no desktop. The official Docker image <code>ghcr.io/baptgb/mbox-viewer</code> ships it for amd64 and arm64 and keeps its data in a <code>/state</code> volume. Two new pages explain <a href="../../docs/command-line/docker.html">the Docker image</a> and <a href="../../docs/command-line/automation.html">scheduled jobs</a>.</td>
+</tr>
+<tr>
+<td>0.10.0</td>
+<td>6 December 2026</td>
+<td>The <a href="../../docs/about/command-line.html">command line</a> has 48 commands and does almost everything the window does. It indexes files and archives, extracts the messages that match a search from an archive, tags and files messages, changes the settings and installs the AI search model. The commands that change the library wait for the app to close, or exit with code 5 while it runs.</td>
+</tr>
+<tr>
 <td>0.9.0</td>
 <td>3 December 2026</td>
 <td><a href="../../docs/search/ai-search.html">AI search</a> finds messages about a topic even when they do not contain the words you type, in French and in English. It uses an optional local model of 149 MB that the app offers once the first mailbox is ready, downloads once and runs offline. The <strong>AI search</strong> button of the search bar merges keyword matches and messages found by meaning, with exact matches first. Similar messages, the MCP tools and the command line can use the model too.</td>
@@ -504,7 +516,7 @@ earlier versions do not read, and an older extension reports them as unavailable
       </details>
       <details>
         <summary>What is the latest version of Mbox Viewer?</summary>
-        <div class="faq-answer"><p>The latest version is 0.9.0. It was released on 3 December 2026. It adds AI search, which finds messages about a topic with an optional local model of 149 MB. This documentation describes that version.</p></div>
+        <div class="faq-answer"><p>The latest version is 0.11.0. It was released on 7 December 2026. It adds a build without a window and an official Docker image for servers. This documentation describes that version.</p></div>
       </details>
       <details>
         <summary>Does Mbox Viewer tell me when an update is available?</summary>
@@ -567,11 +579,11 @@ earlier versions do not read, and an older extension reports them as unavailable
         <li><a href="../../docs/getting-started/install-windows.html">Install Mbox Viewer on Windows</a><span>Install Mbox Viewer on Windows 10 or 11 (x64) without administrator rights, and get past the SmartScreen warning that the unsigned installer triggers.</span></li>
         <li><a href="../../docs/getting-started/install-linux.html">Install Mbox Viewer on Linux</a><span>Install Mbox Viewer on Linux (x86_64) from the AppImage or the .deb package, make the AppImage executable and find where the app keeps its data.</span></li>
         <li><a href="../../docs/getting-started/where-your-data-lives.html">Where your data lives</a><span>Mbox Viewer writes its indexes, imports, tags and logs to two folders. This page gives their paths on macOS, Windows and Linux and says what to back up.</span></li>
-        <li><a href="../../docs/about/limits.html">Limits and known issues</a><span>Mbox Viewer 0.10.0 parses the first 64 MiB of a message and reads attachments up to 20 MiB. This page lists every limit and the known issues.</span></li>
+        <li><a href="../../docs/about/limits.html">Limits and known issues</a><span>Mbox Viewer 0.11.0 parses the first 64 MiB of a message and reads attachments up to 20 MiB. This page lists every limit and the known issues.</span></li>
       </ul>
     </section>
     <footer class="doc-meta">
-      <p>Last updated: <time datetime="2026-12-03">3 December 2026</time></p>
+      <p>Last updated: <time datetime="2026-12-07">7 December 2026</time></p>
       <p><a href="https://github.com/baptgb/mbox-viewer/blob/main/site-src/docs/en/about/changelog.md">Edit this page on GitHub</a></p>
     </footer>
     </article>
@@ -587,7 +599,7 @@ earlier versions do not read, and an older extension reports them as unavailable
       <li><a href="https://github.com/baptgb/mbox-viewer/blob/main/LICENSE">MIT license</a></li>
       <li><a href="../../fr/docs/about/changelog.html" hreflang="fr" lang="fr">Version française</a></li>
     </ul>
-    <p>Mbox Viewer <span data-version>0.10.0</span> is free and open source.</p>
+    <p>Mbox Viewer <span data-version>0.11.0</span> is free and open source.</p>
   </div>
 </footer>
 <script src="../../docs/docs.js" defer></script>

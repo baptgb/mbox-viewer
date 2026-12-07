@@ -39,7 +39,7 @@
   "description": "This page lists every command of the Mbox Viewer command line with its arguments, options, class, JSON output and exit codes.",
   "inLanguage": "en",
   "datePublished": "2026-12-06",
-  "dateModified": "2026-12-06",
+  "dateModified": "2026-12-07",
   "url": "https://baptgb.github.io/mbox-viewer/docs/command-line/reference.html",
   "mainEntityOfPage": "https://baptgb.github.io/mbox-viewer/docs/command-line/reference.html",
   "image": "https://baptgb.github.io/mbox-viewer/screenshots/main.png",
@@ -272,6 +272,8 @@
         <li><a href="../../docs/command-line/extract-from-an-archive.html">Extract the messages that match a search</a></li>
         <li><a href="../../docs/command-line/tags-and-folders.html">Tag and file messages from a script</a></li>
         <li><a href="../../docs/command-line/settings-and-ai-model.html">Change settings and the AI model from a terminal</a></li>
+        <li><a href="../../docs/command-line/docker.html">Run Mbox Viewer in Docker</a></li>
+        <li><a href="../../docs/command-line/automation.html">Automate Mbox Viewer with scheduled jobs</a></li>
         <li><a href="../../docs/command-line/reference.html" aria-current="page">Command line reference</a></li>
       </ul>
     </div>
@@ -312,7 +314,7 @@
         <ol><li><a href="#read">Read</a></li><li><a href="#mailboxes">Mailboxes</a></li><li><a href="#extract">Extract</a></li><li><a href="#tags-and-folders">Tags and folders</a></li><li><a href="#settings-and-mcp">Settings and MCP</a></li><li><a href="#ai-search-model">AI search model</a></li><li><a href="#info">Info</a></li><li><a href="#which-options-are-there">Which options are there?</a></li><li><a href="#which-exit-codes-does-each-class-return">Which exit codes does each class return?</a></li><li><a href="#faq">Frequently asked questions</a></li><li><a href="#related">Related pages</a></li></ol>
       </nav>
       <div class="doc-content">
-<p>This page lists the 48 commands of Mbox Viewer 0.10.0 in the order of <code>mbox-viewer --help</code>.
+<p>This page lists the 48 commands of Mbox Viewer 0.11.0 in the order of <code>mbox-viewer --help</code>.
 <a href="../../docs/command-line/overview.html">Use Mbox Viewer from a terminal</a> explains how to start the
 executable, how to name a mailbox and what the classes mean. Each class appears in the tables as
 one of three phrases:</p>
@@ -816,13 +818,16 @@ exits with code 0, even while the app is open.</p>
 <td>(none)</td>
 <td>(none)</td>
 <td>Works while the app is open</td>
-<td>(text only: <code>mbox-viewer 0.10.0</code>)</td>
+<td>(text only: <code>mbox-viewer 0.11.0</code>, followed by <code> (headless)</code> in the build without a window)</td>
 </tr>
 </tbody></table>
 </div>
 <p><code>--help add-tag</code> and <code>--help --add-tag</code> print the same help. Two flags start the app in another
 mode and are not commands of this list. <code>--mcp</code> runs the MCP server that AI assistants start, and
 <code>--export-mcpb &lt;path&gt;</code> writes the bundle that Claude Desktop installs.</p>
+<p>The headless build, compiled without the desktop app, accepts every command of this page and
+both modes. When it starts without a command, it stops with exit code 2 and points to <code>--help</code>. The
+<a href="../../docs/command-line/docker.html">Docker image</a> ships that build.</p>
 <h2 id="which-options-are-there">Which options are there?</h2>
 <div class="table-scroll doc-table" tabindex="0" role="region" aria-label="Option, Values, Commands, Effect">
 <table>
@@ -1149,7 +1154,7 @@ either complete or absent.</p>
       </ul>
     </section>
     <footer class="doc-meta">
-      <p>Last updated: <time datetime="2026-12-06">6 December 2026</time></p>
+      <p>Last updated: <time datetime="2026-12-07">7 December 2026</time></p>
       <p><a href="https://github.com/baptgb/mbox-viewer/blob/main/site-src/docs/en/command-line/reference.md">Edit this page on GitHub</a></p>
     </footer>
     </article>
@@ -1165,7 +1170,7 @@ either complete or absent.</p>
       <li><a href="https://github.com/baptgb/mbox-viewer/blob/main/LICENSE">MIT license</a></li>
       <li><a href="../../fr/docs/command-line/reference.html" hreflang="fr" lang="fr">Version française</a></li>
     </ul>
-    <p>Mbox Viewer <span data-version>0.10.0</span> is free and open source.</p>
+    <p>Mbox Viewer <span data-version>0.11.0</span> is free and open source.</p>
   </div>
 </footer>
 <script src="../../docs/docs.js" defer></script>

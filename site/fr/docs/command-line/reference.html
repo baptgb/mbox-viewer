@@ -39,7 +39,7 @@
   "description": "Cette page liste chaque commande de la ligne de commande de Mbox Viewer avec ses arguments, ses options, sa classe, sa sortie JSON et ses codes de sortie.",
   "inLanguage": "fr",
   "datePublished": "2026-12-06",
-  "dateModified": "2026-12-06",
+  "dateModified": "2026-12-07",
   "url": "https://baptgb.github.io/mbox-viewer/fr/docs/command-line/reference.html",
   "mainEntityOfPage": "https://baptgb.github.io/mbox-viewer/fr/docs/command-line/reference.html",
   "image": "https://baptgb.github.io/mbox-viewer/screenshots/main.png",
@@ -272,6 +272,8 @@
         <li><a href="../../../fr/docs/command-line/extract-from-an-archive.html">Extraire les messages qui correspondent à une recherche</a></li>
         <li><a href="../../../fr/docs/command-line/tags-and-folders.html">Étiqueter et classer des messages par script</a></li>
         <li><a href="../../../fr/docs/command-line/settings-and-ai-model.html">Gérer les réglages et le modèle IA depuis un terminal</a></li>
+        <li><a href="../../../fr/docs/command-line/docker.html">Utiliser Mbox Viewer dans Docker</a></li>
+        <li><a href="../../../fr/docs/command-line/automation.html">Automatiser Mbox Viewer avec des tâches planifiées</a></li>
         <li><a href="../../../fr/docs/command-line/reference.html" aria-current="page">Référence de la ligne de commande</a></li>
       </ul>
     </div>
@@ -312,7 +314,7 @@
         <ol><li><a href="#lecture">Lecture</a></li><li><a href="#boites-mail">Boîtes mail</a></li><li><a href="#extraction">Extraction</a></li><li><a href="#tags-et-dossiers">Tags et dossiers</a></li><li><a href="#reglages-et-mcp">Réglages et MCP</a></li><li><a href="#modele-de-recherche-ia">Modèle de recherche IA</a></li><li><a href="#information">Information</a></li><li><a href="#quelles-sont-les-options">Quelles sont les options ?</a></li><li><a href="#quels-codes-de-sortie-chaque-classe-renvoie-t-elle">Quels codes de sortie chaque classe renvoie-t-elle ?</a></li><li><a href="#faq">Questions fréquentes</a></li><li><a href="#related">Pages liées</a></li></ol>
       </nav>
       <div class="doc-content">
-<p>Cette page liste les 48 commandes de Mbox Viewer 0.10.0 dans l&#39;ordre de
+<p>Cette page liste les 48 commandes de Mbox Viewer 0.11.0 dans l&#39;ordre de
 <code>mbox-viewer --help</code>. <a href="../../../fr/docs/command-line/overview.html">Utiliser Mbox Viewer depuis un terminal</a>
 explique comment lancer l&#39;exécutable, comment désigner une boîte mail et ce que signifient les
 classes. Dans les tableaux, chaque classe apparaît sous l&#39;une de ces trois formules :</p>
@@ -819,13 +821,16 @@ code 0, même quand l&#39;application est ouverte.</p>
 <td>(aucun)</td>
 <td>(aucune)</td>
 <td>Fonctionne avec l&#39;application ouverte</td>
-<td>(texte seulement : <code>mbox-viewer 0.10.0</code>)</td>
+<td>(texte seulement : <code>mbox-viewer 0.11.0</code>, suivi de <code> (headless)</code> dans la version sans fenêtre)</td>
 </tr>
 </tbody></table>
 </div>
 <p><code>--help add-tag</code> et <code>--help --add-tag</code> affichent la même aide. Deux options démarrent l&#39;application
 dans un autre mode et ne sont pas des commandes de cette liste. <code>--mcp</code> lance le serveur MCP que
 démarrent les agents IA, et <code>--export-mcpb &lt;path&gt;</code> écrit le paquet qu&#39;installe Claude Desktop.</p>
+<p>La version sans fenêtre, compilée sans l&#39;application de bureau, accepte toutes les commandes de
+cette page et les deux modes. Lancée sans commande, elle s&#39;arrête avec le code 2 et renvoie vers
+<code>--help</code>. L&#39;<a href="../../../fr/docs/command-line/docker.html">image Docker</a> contient cette version.</p>
 <h2 id="quelles-sont-les-options">Quelles sont les options ?</h2>
 <div class="table-scroll doc-table" tabindex="0" role="region" aria-label="Option, Valeurs, Commandes, Effet">
 <table>
@@ -1152,7 +1157,7 @@ défaut du système, et chacune de ses écritures est soit complète, soit absen
       </ul>
     </section>
     <footer class="doc-meta">
-      <p>Dernière mise à jour : <time datetime="2026-12-06">6 décembre 2026</time></p>
+      <p>Dernière mise à jour : <time datetime="2026-12-07">7 décembre 2026</time></p>
       <p><a href="https://github.com/baptgb/mbox-viewer/blob/main/site-src/docs/fr/command-line/reference.md">Modifier cette page sur GitHub</a></p>
     </footer>
     </article>
@@ -1168,7 +1173,7 @@ défaut du système, et chacune de ses écritures est soit complète, soit absen
       <li><a href="https://github.com/baptgb/mbox-viewer/blob/main/LICENSE">Licence MIT</a></li>
       <li><a href="../../../docs/command-line/reference.html" hreflang="en" lang="en">English version</a></li>
     </ul>
-    <p>Mbox Viewer <span data-version>0.10.0</span> est gratuit et open source.</p>
+    <p>Mbox Viewer <span data-version>0.11.0</span> est gratuit et open source.</p>
   </div>
 </footer>
 <script src="../../../docs/docs.js" defer></script>

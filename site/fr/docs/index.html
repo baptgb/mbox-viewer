@@ -69,7 +69,7 @@
       "headline": "Installer Mbox Viewer sur Linux",
       "description": "Installez Mbox Viewer sur Linux (x86_64) avec l'AppImage ou le paquet .deb, rendez l'AppImage exécutable et trouvez où l'application range ses données.",
       "url": "https://baptgb.github.io/mbox-viewer/fr/docs/getting-started/install-linux.html",
-      "dateModified": "2026-12-02"
+      "dateModified": "2026-12-07"
     },
     {
       "@type": "TechArticle",
@@ -167,7 +167,7 @@
       "headline": "Où sont stockées vos données",
       "description": "Mbox Viewer range ses index, ses imports et ses tags dans un dossier et ses journaux dans un autre. Cette page dit où ils sont sur macOS, Windows et Linux.",
       "url": "https://baptgb.github.io/mbox-viewer/fr/docs/getting-started/where-your-data-lives.html",
-      "dateModified": "2026-12-06"
+      "dateModified": "2026-12-07"
     },
     {
       "@type": "TechArticle",
@@ -207,7 +207,7 @@
     {
       "@type": "TechArticle",
       "headline": "Chercher dans les pièces jointes",
-      "description": "Mbox Viewer 0.10.0 indexe le texte des pièces jointes PDF, Office, OpenDocument, RTF, texte et HTML, et l'opérateur attachment cherche dans ce texte.",
+      "description": "Mbox Viewer 0.11.0 indexe le texte des pièces jointes PDF, Office, OpenDocument, RTF, texte et HTML, et l'opérateur attachment cherche dans ce texte.",
       "url": "https://baptgb.github.io/mbox-viewer/fr/docs/search/attachments-content.html",
       "dateModified": "2026-12-02"
     },
@@ -356,7 +356,7 @@
       "headline": "Utiliser Mbox Viewer depuis un terminal",
       "description": "Lancez Mbox Viewer depuis un terminal. Cette page indique où est l'exécutable, ce qui marche avec l'application ouverte et le sens des codes de sortie.",
       "url": "https://baptgb.github.io/mbox-viewer/fr/docs/command-line/overview.html",
-      "dateModified": "2026-12-06"
+      "dateModified": "2026-12-07"
     },
     {
       "@type": "TechArticle",
@@ -395,10 +395,24 @@
     },
     {
       "@type": "TechArticle",
+      "headline": "Utiliser Mbox Viewer dans Docker",
+      "description": "Mbox Viewer dans Docker : ligne de commande et serveur MCP. La page couvre tags, volume /state, indexation, recherche, modèle IA et sauvegardes.",
+      "url": "https://baptgb.github.io/mbox-viewer/fr/docs/command-line/docker.html",
+      "dateModified": "2026-12-07"
+    },
+    {
+      "@type": "TechArticle",
+      "headline": "Automatiser Mbox Viewer avec des tâches planifiées",
+      "description": "Lancez Mbox Viewer à heure fixe avec cron, systemd, launchd ou GitHub Actions. Les exemples vérifient une archive, traitent une demande RGPD et utilisent jq.",
+      "url": "https://baptgb.github.io/mbox-viewer/fr/docs/command-line/automation.html",
+      "dateModified": "2026-12-07"
+    },
+    {
+      "@type": "TechArticle",
       "headline": "Référence de la ligne de commande",
       "description": "Cette page liste chaque commande de la ligne de commande de Mbox Viewer avec ses arguments, ses options, sa classe, sa sortie JSON et ses codes de sortie.",
       "url": "https://baptgb.github.io/mbox-viewer/fr/docs/command-line/reference.html",
-      "dateModified": "2026-12-06"
+      "dateModified": "2026-12-07"
     },
     {
       "@type": "TechArticle",
@@ -459,30 +473,30 @@
     {
       "@type": "TechArticle",
       "headline": "Limites et problèmes connus",
-      "description": "Cette page réunit les limites de taille de Mbox Viewer 0.10.0 et les problèmes connus sur macOS, sur Windows et avec les agents IA.",
+      "description": "Cette page réunit les limites de taille de Mbox Viewer 0.11.0 et les problèmes connus sur macOS, sur Windows et avec les agents IA.",
       "url": "https://baptgb.github.io/mbox-viewer/fr/docs/about/limits.html",
-      "dateModified": "2026-12-03"
+      "dateModified": "2026-12-07"
     },
     {
       "@type": "TechArticle",
       "headline": "Journal des modifications et versions",
       "description": "Trouvez le journal des modifications et les installateurs de Mbox Viewer, puis mettez l'application à jour sans perdre vos tags.",
       "url": "https://baptgb.github.io/mbox-viewer/fr/docs/about/changelog.html",
-      "dateModified": "2026-12-03"
+      "dateModified": "2026-12-07"
     },
     {
       "@type": "TechArticle",
       "headline": "Compiler depuis les sources",
       "description": "Compilez Mbox Viewer depuis son code source avec Node 22, Rust et Tauri 2, lancez les tests et produisez les installateurs macOS, Windows et Linux.",
       "url": "https://baptgb.github.io/mbox-viewer/fr/docs/about/build-from-source.html",
-      "dateModified": "2026-12-02"
+      "dateModified": "2026-12-07"
     },
     {
       "@type": "TechArticle",
       "headline": "Ligne de commande",
       "description": "Mbox Viewer a une ligne de commande qui indexe, cherche, étiquette, exporte et extrait des messages. Cette page renvoie au guide de chaque tâche.",
       "url": "https://baptgb.github.io/mbox-viewer/fr/docs/about/command-line.html",
-      "dateModified": "2026-12-06"
+      "dateModified": "2026-12-07"
     }
   ]
 }
@@ -614,6 +628,8 @@
         <li><a href="../../fr/docs/command-line/extract-from-an-archive.html">Extraire les messages qui correspondent à une recherche</a></li>
         <li><a href="../../fr/docs/command-line/tags-and-folders.html">Étiqueter et classer des messages par script</a></li>
         <li><a href="../../fr/docs/command-line/settings-and-ai-model.html">Gérer les réglages et le modèle IA depuis un terminal</a></li>
+        <li><a href="../../fr/docs/command-line/docker.html">Utiliser Mbox Viewer dans Docker</a></li>
+        <li><a href="../../fr/docs/command-line/automation.html">Automatiser Mbox Viewer avec des tâches planifiées</a></li>
         <li><a href="../../fr/docs/command-line/reference.html">Référence de la ligne de commande</a></li>
       </ul>
     </div>
@@ -682,7 +698,7 @@
           <li><a href="../../fr/docs/search/dates-sizes-attachments.html">Dates, tailles et pièces jointes</a><p>Mbox Viewer filtre les messages par date, par âge, par taille et par pièce jointe. Cette page donne les formats et les unités que chaque opérateur accepte.</p></li>
           <li><a href="../../fr/docs/search/labels.html">Libellés Gmail et libellés système</a><p>Cherchez les libellés Gmail d'un export Google Takeout avec les opérateurs label, is et in, ou filtrez-les depuis la section Libellés de la barre latérale.</p></li>
           <li><a href="../../fr/docs/search/save-a-search-as-a-folder.html">Enregistrer une recherche dans un dossier</a><p>Enregistrez les résultats d'une recherche dans un dossier virtuel. Une recherche ajoute jusqu'à 500 000 messages et le dossier garde sa requête.</p></li>
-          <li><a href="../../fr/docs/search/attachments-content.html">Chercher dans les pièces jointes</a><p>Mbox Viewer 0.10.0 indexe le texte des pièces jointes PDF, Office, OpenDocument, RTF, texte et HTML, et l'opérateur attachment cherche dans ce texte.</p></li>
+          <li><a href="../../fr/docs/search/attachments-content.html">Chercher dans les pièces jointes</a><p>Mbox Viewer 0.11.0 indexe le texte des pièces jointes PDF, Office, OpenDocument, RTF, texte et HTML, et l'opérateur attachment cherche dans ce texte.</p></li>
           <li><a href="../../fr/docs/search/statistics-and-filters.html">Statistiques et filtres</a><p>Le panneau Filtres compte les expéditeurs, les mois et les libellés d'une recherche. Les agents IA obtiennent les mêmes comptes avec get_statistics.</p></li>
           <li><a href="../../fr/docs/search/ai-search.html">Recherche IA</a><p>La recherche IA retrouve les messages sur un sujet sans les mots exacts, en français et en anglais, avec un modèle local facultatif de 149 Mo.</p></li>
         </ul>
@@ -725,7 +741,7 @@
       </section>
       <section class="doc-hub-section" aria-labelledby="command-line">
         <h2 id="command-line">Ligne de commande</h2>
-        <p>Ces pages expliquent comment chercher, lire, indexer et annoter vos boîtes mail depuis un terminal ou un script. Elles traitent aussi de l'extraction privée depuis une archive, des réglages, du modèle d'IA et de la référence de chaque commande.</p>
+        <p>Ces pages expliquent comment chercher, lire, indexer et annoter vos boîtes mail depuis un terminal ou un script. Elles traitent aussi de l'extraction privée, des réglages, du modèle d'IA, de l'image Docker, des tâches planifiées et de la référence de chaque commande.</p>
         <ul class="doc-cards">
           <li><a href="../../fr/docs/command-line/overview.html">Utiliser Mbox Viewer depuis un terminal</a><p>Lancez Mbox Viewer depuis un terminal. Cette page indique où est l'exécutable, ce qui marche avec l'application ouverte et le sens des codes de sortie.</p></li>
           <li><a href="../../fr/docs/command-line/search-and-read.html">Chercher et lire vos messages en ligne de commande</a><p>Listez, cherchez, comptez et lisez vos messages depuis un terminal. Enregistrez pièces jointes et sources, et obtenez du JSON pour vos scripts.</p></li>
@@ -733,6 +749,8 @@
           <li><a href="../../fr/docs/command-line/extract-from-an-archive.html">Extraire les messages qui correspondent à une recherche</a><p>Exportez les résultats d'une requête depuis un fichier mbox ou une archive Takeout. L'archive n'entre pas dans l'application, qui peut rester ouverte.</p></li>
           <li><a href="../../fr/docs/command-line/tags-and-folders.html">Étiqueter et classer des messages par script</a><p>Créez des tags et des dossiers, classez des messages par requête ou par identifiant et actualisez les dossiers dynamiques, l'application restant ouverte.</p></li>
           <li><a href="../../fr/docs/command-line/settings-and-ai-model.html">Gérer les réglages et le modèle IA depuis un terminal</a><p>Lisez et modifiez les réglages de Mbox Viewer, partagez des boîtes mail avec les agents IA, affichez la configuration MCP et installez le modèle IA.</p></li>
+          <li><a href="../../fr/docs/command-line/docker.html">Utiliser Mbox Viewer dans Docker</a><p>Mbox Viewer dans Docker : ligne de commande et serveur MCP. La page couvre tags, volume /state, indexation, recherche, modèle IA et sauvegardes.</p></li>
+          <li><a href="../../fr/docs/command-line/automation.html">Automatiser Mbox Viewer avec des tâches planifiées</a><p>Lancez Mbox Viewer à heure fixe avec cron, systemd, launchd ou GitHub Actions. Les exemples vérifient une archive, traitent une demande RGPD et utilisent jq.</p></li>
           <li><a href="../../fr/docs/command-line/reference.html">Référence de la ligne de commande</a><p>Cette page liste chaque commande de la ligne de commande de Mbox Viewer avec ses arguments, ses options, sa classe, sa sortie JSON et ses codes de sortie.</p></li>
         </ul>
       </section>
@@ -760,7 +778,7 @@
         <p>Ces pages décrivent la confidentialité, les limites connues, le journal des modifications et la ligne de commande. Elles expliquent aussi la compilation depuis les sources.</p>
         <ul class="doc-cards">
           <li><a href="../../fr/docs/about/privacy.html">Confidentialité</a><p>Mbox Viewer fonctionne hors ligne et garde votre courrier sur votre ordinateur. Voyez ce qu'il stocke, ce qu'il bloque et ce qu'un agent IA peut lire.</p></li>
-          <li><a href="../../fr/docs/about/limits.html">Limites et problèmes connus</a><p>Cette page réunit les limites de taille de Mbox Viewer 0.10.0 et les problèmes connus sur macOS, sur Windows et avec les agents IA.</p></li>
+          <li><a href="../../fr/docs/about/limits.html">Limites et problèmes connus</a><p>Cette page réunit les limites de taille de Mbox Viewer 0.11.0 et les problèmes connus sur macOS, sur Windows et avec les agents IA.</p></li>
           <li><a href="../../fr/docs/about/changelog.html">Journal des modifications et versions</a><p>Trouvez le journal des modifications et les installateurs de Mbox Viewer, puis mettez l'application à jour sans perdre vos tags.</p></li>
           <li><a href="../../fr/docs/about/build-from-source.html">Compiler depuis les sources</a><p>Compilez Mbox Viewer depuis son code source avec Node 22, Rust et Tauri 2, lancez les tests et produisez les installateurs macOS, Windows et Linux.</p></li>
           <li><a href="../../fr/docs/about/command-line.html">Ligne de commande</a><p>Mbox Viewer a une ligne de commande qui indexe, cherche, étiquette, exporte et extrait des messages. Cette page renvoie au guide de chaque tâche.</p></li>
@@ -779,7 +797,7 @@
       <li><a href="https://github.com/baptgb/mbox-viewer/blob/main/LICENSE">Licence MIT</a></li>
       <li><a href="../../docs/" hreflang="en" lang="en">English version</a></li>
     </ul>
-    <p>Mbox Viewer <span data-version>0.10.0</span> est gratuit et open source.</p>
+    <p>Mbox Viewer <span data-version>0.11.0</span> est gratuit et open source.</p>
   </div>
 </footer>
 <script src="../../docs/docs.js" defer></script>

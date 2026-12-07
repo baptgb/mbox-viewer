@@ -1,5 +1,40 @@
 # Changelog
 
+## 0.11.0 (2026-12-07)
+
+Design: `docs/superpowers/specs/2026-12-07-headless-build-and-docker-design.md`.
+
+### New
+
+- **Headless build**: `cargo build --release --no-default-features` (in `src-tauri/`) builds the
+  same `mbox-viewer` executable without the window: the 48 commands, the MCP server and
+  `--export-mcpb` work as in the app, and it links no GTK, WebKitGTK or libsoup library, so it runs
+  on servers. `--version` prints `mbox-viewer 0.11.0 (headless)`; started without a command it
+  exits with code 2 and points to `--help`.
+- **Docker image**: `ghcr.io/baptgb/mbox-viewer` (`0.11.0`, `0.11`, `latest`) for `linux/amd64`
+  and `linux/arm64`, built from the new `Dockerfile`. It runs as uid 1000 and keeps every
+  persistent file (mailbox list, indexes, settings, MCP token, logs, AI search model) under the
+  volume `/state`. Mail is mounted under `/data`. MCP clients start it with `docker run -i`.
+- **Documentation**: two pages in the command line section, "Run Mbox Viewer in Docker" and
+  "Automate Mbox Viewer with scheduled jobs" (cron, systemd, launchd, GitHub Actions, GDPR
+  extracts, retention counts, jq). The overview, the reference, the Linux install page and the
+  build page mention the headless build.
+
+### Changed
+
+- The Tauri code moved from `src-tauri/src/lib.rs` to `src-tauri/src/gui.rs`, behind the default
+  Cargo feature `gui`; `MessageDetail` and `InlineImage` moved to `state.rs`. No behaviour of the
+  desktop app changes.
+- The library is built as an `rlib` only (the unused `staticlib` and `cdylib` types of the Tauri
+  mobile template are gone), which shortens release builds.
+
+### CI and release
+
+- CI: a `headless` job builds and tests the crate without GTK or WebKit, checks with `ldd` that
+  the binary links none of their libraries, builds the image and runs `scripts/docker-smoke.sh`.
+- Release: the `docker` jobs build the image on native amd64 and arm64 runners, smoke-test it and
+  publish it to the GitHub Container Registry on every version tag.
+
 ## 0.10.0 (2026-12-06)
 
 Design: `docs/superpowers/specs/2026-12-06-cli-complete-design.md`.

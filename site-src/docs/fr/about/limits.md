@@ -3,7 +3,7 @@ title: Limites et problèmes connus
 description: Cette page réunit les limites de taille de Mbox Viewer {{version}} et les problèmes connus sur macOS, sur Windows et avec les agents IA.
 section: about
 order: 2
-updated: 2026-12-03
+updated: 2026-12-07
 related:
   - sort-and-classify/dynamic-folders
   - sort-and-classify/export-messages
@@ -93,7 +93,8 @@ et [Ouvrir des fichiers .eml, des dossiers et des Maildir](/docs/getting-started
 l'expliquent. Elle fonctionne sur
 macOS 10.15 Catalina ou plus récent, sur Windows 10 et 11 en version x64 et sur Linux x86_64 avec
 WebKitGTK 4.1. L'interface existe en
-anglais et en français.
+anglais et en français. L'[image Docker](/docs/command-line/docker) n'a pas de fenêtre : la
+lecture dans la fenêtre demande l'application de bureau.
 
 Ces fonctions sont volontairement exclues :
 
