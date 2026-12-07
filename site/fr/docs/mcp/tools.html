@@ -53,8 +53,8 @@
   "headline": "Référence des outils",
   "description": "Le serveur MCP de Mbox Viewer propose 18 outils, 3 prompts et des ressources. Cette page donne leurs paramètres, leurs limites et leurs codes d'erreur.",
   "inLanguage": "fr",
-  "datePublished": "2026-12-06",
-  "dateModified": "2026-12-06",
+  "datePublished": "2026-12-07",
+  "dateModified": "2026-12-07",
   "url": "https://baptgb.github.io/mbox-viewer/fr/docs/mcp/tools.html",
   "mainEntityOfPage": "https://baptgb.github.io/mbox-viewer/fr/docs/mcp/tools.html",
   "image": "https://baptgb.github.io/mbox-viewer/screenshots/main.png",
@@ -387,7 +387,7 @@
       <h1>Référence des outils</h1>
       <nav class="doc-toc" aria-labelledby="toc-title">
         <p class="doc-toc-title" id="toc-title">Sur cette page</p>
-        <ol><li><a href="#quels-sont-les-outils">Quels sont les outils ?</a></li><li><a href="#quels-parametres-prend-chaque-outil">Quels paramètres prend chaque outil ?</a></li><li><a href="#que-renvoie-chaque-outil">Que renvoie chaque outil ?</a></li><li><a href="#quelles-limites-s-appliquent-aux-reponses">Quelles limites s'appliquent aux réponses ?</a></li><li><a href="#que-signifient-les-indicateurs">Que signifient les indicateurs ?</a></li><li><a href="#que-signifient-les-codes-d-erreur">Que signifient les codes d'erreur ?</a></li><li><a href="#comment-fonctionnent-les-nouveaux-outils">Comment fonctionnent les nouveaux outils ?</a></li><li><a href="#comment-fonctionne-le-parametre-mode">Comment fonctionne le paramètre mode ?</a></li><li><a href="#quelles-ressources-le-serveur-expose-t-il">Quelles ressources le serveur expose-t-il ?</a></li><li><a href="#quels-prompts-le-serveur-propose-t-il">Quels prompts le serveur propose-t-il ?</a></li><li><a href="#faq">Questions fréquentes</a></li><li><a href="#related">Pages liées</a></li></ol>
+        <ol><li><a href="#quels-sont-les-outils">Quels sont les outils ?</a></li><li><a href="#quels-parametres-prend-chaque-outil">Quels paramètres prend chaque outil ?</a></li><li><a href="#que-renvoie-chaque-outil">Que renvoie chaque outil ?</a></li><li><a href="#quelles-limites-s-appliquent-aux-reponses">Quelles limites s'appliquent aux réponses ?</a></li><li><a href="#que-signifient-les-indicateurs">Que signifient les indicateurs ?</a></li><li><a href="#que-signifient-les-codes-d-erreur">Que signifient les codes d'erreur ?</a></li><li><a href="#comment-fonctionnent-les-outils-en-detail">Comment fonctionnent les outils en détail ?</a></li><li><a href="#comment-fonctionne-le-parametre-mode">Comment fonctionne le paramètre mode ?</a></li><li><a href="#quelles-ressources-le-serveur-expose-t-il">Quelles ressources le serveur expose-t-il ?</a></li><li><a href="#quels-prompts-le-serveur-propose-t-il">Quels prompts le serveur propose-t-il ?</a></li><li><a href="#faq">Questions fréquentes</a></li><li><a href="#related">Pages liées</a></li></ol>
       </nav>
       <div class="doc-content">
 <p>Le serveur MCP de Mbox Viewer propose 18 outils. Onze lisent les données des boîtes mail
@@ -398,104 +398,123 @@ partagées. Cinq modifient les tags et les dossiers virtuels et demandent
 de 16 caractères hexadécimaux que renvoie <code>list_mailboxes</code>. Le serveur propose aussi 3 prompts et
 plusieurs ressources, décrits à la fin de cette page.</p>
 <h2 id="quels-sont-les-outils">Quels sont les outils ?</h2>
-<div class="table-scroll doc-table" tabindex="0" role="region" aria-label="Outil, Rôle, Accès">
+<div class="table-scroll doc-table" tabindex="0" role="region" aria-label="Outil, Rôle, Accès, Depuis">
 <table>
 <thead>
 <tr>
 <th>Outil</th>
 <th>Rôle</th>
 <th>Accès</th>
+<th>Depuis</th>
 </tr>
 </thead>
 <tbody><tr>
 <td><code>list_mailboxes</code></td>
 <td>Donne la liste des boîtes mail partagées avec leur identifiant, leur nom, leur chemin, leur état, leur nombre de messages, leur plage de dates et leurs libellés.</td>
 <td>Lecture</td>
+<td>0.4.0</td>
 </tr>
 <tr>
 <td><code>search_messages</code></td>
 <td>Cherche dans une boîte mail avec le langage de requête de l&#39;application et renvoie une page de résumés.</td>
 <td>Lecture</td>
+<td>0.4.0</td>
 </tr>
 <tr>
 <td><code>get_message</code></td>
 <td>Donne les en-têtes, le texte brut et la liste des pièces jointes d&#39;un message.</td>
 <td>Lecture</td>
+<td>0.4.0</td>
 </tr>
 <tr>
 <td><code>get_thread</code></td>
 <td>Donne les messages d&#39;une conversation dans l&#39;ordre chronologique et raccourcit leur texte.</td>
 <td>Lecture</td>
+<td>0.4.0</td>
 </tr>
 <tr>
 <td><code>list_labels</code></td>
 <td>Liste les libellés Gmail d&#39;une boîte mail avec leur nombre de messages.</td>
 <td>Lecture</td>
+<td>0.4.0</td>
 </tr>
 <tr>
 <td><code>list_tags_and_folders</code></td>
 <td>Liste les tags et les dossiers virtuels d&#39;une boîte mail avec leurs effectifs. Il donne aussi le type et la requête de chaque dossier.</td>
 <td>Lecture</td>
+<td>0.4.0</td>
 </tr>
 <tr>
 <td><code>suggest_senders</code></td>
 <td>Propose jusqu&#39;à 10 adresses d&#39;expéditeurs qui commencent par un préfixe et place les plus fréquentes en tête.</td>
 <td>Lecture</td>
+<td>0.4.0</td>
 </tr>
 <tr>
 <td><code>get_attachment_text</code></td>
 <td>Donne le texte extrait d&#39;une pièce jointe d&#39;un message.</td>
 <td>Lecture</td>
+<td>0.6.0</td>
 </tr>
 <tr>
 <td><code>get_statistics</code></td>
 <td>Donne le nombre de messages d&#39;une requête par expéditeur, domaine, mois, libellé ou jour de la semaine.</td>
 <td>Lecture</td>
+<td>0.6.0</td>
 </tr>
 <tr>
 <td><code>search_similar</code></td>
 <td>Trouve les messages les plus proches d&#39;un message, d&#39;après les mots de son objet, de son corps, des noms de ses pièces jointes et de leur texte. Si le modèle de recherche IA est installé, il tient aussi compte du sujet du message.</td>
 <td>Lecture</td>
+<td>0.6.0</td>
 </tr>
 <tr>
 <td><code>search_all_mailboxes</code></td>
 <td>Cherche dans toutes les boîtes mail partagées avec une seule requête et fusionne les résultats.</td>
 <td>Lecture</td>
+<td>0.6.0</td>
 </tr>
 <tr>
 <td><code>create_tag</code></td>
 <td>Crée un tag, ou renvoie le tag existant avec <code>created: false</code>.</td>
 <td>Écriture</td>
+<td>0.4.0</td>
 </tr>
 <tr>
 <td><code>set_message_tags</code></td>
 <td>Ajoute des tags à des messages ou les leur retire.</td>
 <td>Écriture</td>
+<td>0.4.0</td>
 </tr>
 <tr>
 <td><code>create_folder</code></td>
 <td>Crée un dossier virtuel statique, ou renvoie le dossier existant avec <code>created: false</code>.</td>
 <td>Écriture</td>
+<td>0.4.0</td>
 </tr>
 <tr>
 <td><code>add_to_folder</code></td>
 <td>Ajoute des messages à un dossier virtuel statique.</td>
 <td>Écriture</td>
+<td>0.4.0</td>
 </tr>
 <tr>
 <td><code>remove_from_folder</code></td>
 <td>Retire des messages d&#39;un dossier virtuel statique.</td>
 <td>Écriture</td>
+<td>0.4.0</td>
 </tr>
 <tr>
 <td><code>save_attachment</code></td>
 <td>Enregistre une pièce jointe dans le dossier d&#39;export et renvoie le chemin écrit.</td>
 <td>Export</td>
+<td>0.4.0</td>
 </tr>
 <tr>
 <td><code>export_messages</code></td>
 <td>Écrit un ensemble de messages dans le dossier d&#39;export, en un seul fichier <code>.mbox</code> ou en un zip de fichiers <code>.eml</code>.</td>
 <td>Export</td>
+<td>0.6.0</td>
 </tr>
 </tbody></table>
 </div>
@@ -929,9 +948,9 @@ ne modifient rien, car c&#39;est la requête de ce dossier qui décide de ses me
 </tr>
 </tbody></table>
 </div>
-<h2 id="comment-fonctionnent-les-nouveaux-outils">Comment fonctionnent les nouveaux outils ?</h2>
-<p>La version 0.6.0 a ajouté cinq outils. Ils travaillent sur le même index que l&#39;application et
-n&#39;utilisent aucune connexion réseau.</p>
+<h2 id="comment-fonctionnent-les-outils-en-detail">Comment fonctionnent les outils en détail ?</h2>
+<p>Chaque outil travaille sur le même index que l&#39;application et n&#39;utilise aucune connexion réseau.
+Les outils ci-dessous méritent plus de détails que le tableau n&#39;en donne.</p>
 <ul>
 <li><code>get_attachment_text</code> extrait le texte d&#39;une pièce jointe PDF, Word, PowerPoint, Excel,
 OpenDocument, RTF, texte brut, CSV, Markdown, HTML ou <code>.eml</code> au moment où l&#39;agent l&#39;appelle. Il
@@ -1151,7 +1170,7 @@ autorisations que n&#39;importe quel autre appel, et le journal d&#39;audit cons
       </ul>
     </section>
     <footer class="doc-meta">
-      <p>Dernière mise à jour : <time datetime="2026-12-06">6 décembre 2026</time></p>
+      <p>Dernière mise à jour : <time datetime="2026-12-07">7 décembre 2026</time></p>
       <p><a href="https://github.com/baptgb/mbox-viewer/blob/main/site-src/docs/fr/mcp/tools.md">Modifier cette page sur GitHub</a></p>
     </footer>
     </article>

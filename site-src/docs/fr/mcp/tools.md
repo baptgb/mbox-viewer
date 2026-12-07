@@ -3,7 +3,7 @@ title: Référence des outils
 description: Le serveur MCP de Mbox Viewer propose 18 outils, 3 prompts et des ressources. Cette page donne leurs paramètres, leurs limites et leurs codes d'erreur.
 section: mcp
 order: 6
-updated: 2026-12-06
+updated: 2026-12-07
 related:
   - mcp/overview
   - mcp/permissions
@@ -95,26 +95,26 @@ plusieurs ressources, décrits à la fin de cette page.
 
 ## Quels sont les outils ?
 
-| Outil | Rôle | Accès |
-|---|---|---|
-| `list_mailboxes` | Donne la liste des boîtes mail partagées avec leur identifiant, leur nom, leur chemin, leur état, leur nombre de messages, leur plage de dates et leurs libellés. | Lecture |
-| `search_messages` | Cherche dans une boîte mail avec le langage de requête de l'application et renvoie une page de résumés. | Lecture |
-| `get_message` | Donne les en-têtes, le texte brut et la liste des pièces jointes d'un message. | Lecture |
-| `get_thread` | Donne les messages d'une conversation dans l'ordre chronologique et raccourcit leur texte. | Lecture |
-| `list_labels` | Liste les libellés Gmail d'une boîte mail avec leur nombre de messages. | Lecture |
-| `list_tags_and_folders` | Liste les tags et les dossiers virtuels d'une boîte mail avec leurs effectifs. Il donne aussi le type et la requête de chaque dossier. | Lecture |
-| `suggest_senders` | Propose jusqu'à 10 adresses d'expéditeurs qui commencent par un préfixe et place les plus fréquentes en tête. | Lecture |
-| `get_attachment_text` | Donne le texte extrait d'une pièce jointe d'un message. | Lecture |
-| `get_statistics` | Donne le nombre de messages d'une requête par expéditeur, domaine, mois, libellé ou jour de la semaine. | Lecture |
-| `search_similar` | Trouve les messages les plus proches d'un message, d'après les mots de son objet, de son corps, des noms de ses pièces jointes et de leur texte. Si le modèle de recherche IA est installé, il tient aussi compte du sujet du message. | Lecture |
-| `search_all_mailboxes` | Cherche dans toutes les boîtes mail partagées avec une seule requête et fusionne les résultats. | Lecture |
-| `create_tag` | Crée un tag, ou renvoie le tag existant avec `created: false`. | Écriture |
-| `set_message_tags` | Ajoute des tags à des messages ou les leur retire. | Écriture |
-| `create_folder` | Crée un dossier virtuel statique, ou renvoie le dossier existant avec `created: false`. | Écriture |
-| `add_to_folder` | Ajoute des messages à un dossier virtuel statique. | Écriture |
-| `remove_from_folder` | Retire des messages d'un dossier virtuel statique. | Écriture |
-| `save_attachment` | Enregistre une pièce jointe dans le dossier d'export et renvoie le chemin écrit. | Export |
-| `export_messages` | Écrit un ensemble de messages dans le dossier d'export, en un seul fichier `.mbox` ou en un zip de fichiers `.eml`. | Export |
+| Outil | Rôle | Accès | Depuis |
+|---|---|---|---|
+| `list_mailboxes` | Donne la liste des boîtes mail partagées avec leur identifiant, leur nom, leur chemin, leur état, leur nombre de messages, leur plage de dates et leurs libellés. | Lecture | 0.4.0 |
+| `search_messages` | Cherche dans une boîte mail avec le langage de requête de l'application et renvoie une page de résumés. | Lecture | 0.4.0 |
+| `get_message` | Donne les en-têtes, le texte brut et la liste des pièces jointes d'un message. | Lecture | 0.4.0 |
+| `get_thread` | Donne les messages d'une conversation dans l'ordre chronologique et raccourcit leur texte. | Lecture | 0.4.0 |
+| `list_labels` | Liste les libellés Gmail d'une boîte mail avec leur nombre de messages. | Lecture | 0.4.0 |
+| `list_tags_and_folders` | Liste les tags et les dossiers virtuels d'une boîte mail avec leurs effectifs. Il donne aussi le type et la requête de chaque dossier. | Lecture | 0.4.0 |
+| `suggest_senders` | Propose jusqu'à 10 adresses d'expéditeurs qui commencent par un préfixe et place les plus fréquentes en tête. | Lecture | 0.4.0 |
+| `get_attachment_text` | Donne le texte extrait d'une pièce jointe d'un message. | Lecture | 0.6.0 |
+| `get_statistics` | Donne le nombre de messages d'une requête par expéditeur, domaine, mois, libellé ou jour de la semaine. | Lecture | 0.6.0 |
+| `search_similar` | Trouve les messages les plus proches d'un message, d'après les mots de son objet, de son corps, des noms de ses pièces jointes et de leur texte. Si le modèle de recherche IA est installé, il tient aussi compte du sujet du message. | Lecture | 0.6.0 |
+| `search_all_mailboxes` | Cherche dans toutes les boîtes mail partagées avec une seule requête et fusionne les résultats. | Lecture | 0.6.0 |
+| `create_tag` | Crée un tag, ou renvoie le tag existant avec `created: false`. | Écriture | 0.4.0 |
+| `set_message_tags` | Ajoute des tags à des messages ou les leur retire. | Écriture | 0.4.0 |
+| `create_folder` | Crée un dossier virtuel statique, ou renvoie le dossier existant avec `created: false`. | Écriture | 0.4.0 |
+| `add_to_folder` | Ajoute des messages à un dossier virtuel statique. | Écriture | 0.4.0 |
+| `remove_from_folder` | Retire des messages d'un dossier virtuel statique. | Écriture | 0.4.0 |
+| `save_attachment` | Enregistre une pièce jointe dans le dossier d'export et renvoie le chemin écrit. | Export | 0.4.0 |
+| `export_messages` | Écrit un ensemble de messages dans le dossier d'export, en un seul fichier `.mbox` ou en un zip de fichiers `.eml`. | Export | 0.6.0 |
 
 Chaque outil déclare explicitement les quatre annotations MCP avec une valeur booléenne. Un client
 peut ainsi vous avertir avant un appel qui modifie quelque chose.
@@ -249,10 +249,10 @@ Une réponse d'erreur commence par un code stable, suivi d'une phrase et de l'é
 | `model_unreadable` | Une recherche a demandé le `mode` `semantic` ou `hybrid` alors que les fichiers du modèle installé échouent à leurs vérifications. | Cliquez sur **Télécharger de nouveau** dans **Paramètres › Modèle local**, ou cherchez avec le `mode` `keyword`. |
 | `internal` | Le serveur n'a pas pu terminer l'appel. | Réessayez une fois, puis consultez le journal du serveur. |
 
-## Comment fonctionnent les nouveaux outils ?
+## Comment fonctionnent les outils en détail ?
 
-La version 0.6.0 a ajouté cinq outils. Ils travaillent sur le même index que l'application et
-n'utilisent aucune connexion réseau.
+Chaque outil travaille sur le même index que l'application et n'utilise aucune connexion réseau.
+Les outils ci-dessous méritent plus de détails que le tableau n'en donne.
 
 - `get_attachment_text` extrait le texte d'une pièce jointe PDF, Word, PowerPoint, Excel,
   OpenDocument, RTF, texte brut, CSV, Markdown, HTML ou `.eml` au moment où l'agent l'appelle. Il

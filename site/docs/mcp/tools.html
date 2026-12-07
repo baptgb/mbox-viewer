@@ -53,8 +53,8 @@
   "headline": "Tools reference",
   "description": "The Mbox Viewer MCP server provides 18 tools, 3 prompts and resources. This page gives their parameters, answers, limits and error codes.",
   "inLanguage": "en",
-  "datePublished": "2026-12-06",
-  "dateModified": "2026-12-06",
+  "datePublished": "2026-12-07",
+  "dateModified": "2026-12-07",
   "url": "https://baptgb.github.io/mbox-viewer/docs/mcp/tools.html",
   "mainEntityOfPage": "https://baptgb.github.io/mbox-viewer/docs/mcp/tools.html",
   "image": "https://baptgb.github.io/mbox-viewer/screenshots/main.png",
@@ -387,7 +387,7 @@
       <h1>Tools reference</h1>
       <nav class="doc-toc" aria-labelledby="toc-title">
         <p class="doc-toc-title" id="toc-title">On this page</p>
-        <ol><li><a href="#which-tools-are-there">Which tools are there?</a></li><li><a href="#which-parameters-does-each-tool-take">Which parameters does each tool take?</a></li><li><a href="#what-does-each-tool-return">What does each tool return?</a></li><li><a href="#what-limits-apply-to-the-answers">What limits apply to the answers?</a></li><li><a href="#what-do-the-flags-mean">What do the flags mean?</a></li><li><a href="#what-do-the-error-codes-mean">What do the error codes mean?</a></li><li><a href="#how-do-the-newer-tools-work">How do the newer tools work?</a></li><li><a href="#how-does-the-mode-parameter-work">How does the mode parameter work?</a></li><li><a href="#what-resources-does-the-server-expose">What resources does the server expose?</a></li><li><a href="#which-prompts-does-the-server-offer">Which prompts does the server offer?</a></li><li><a href="#faq">Frequently asked questions</a></li><li><a href="#related">Related pages</a></li></ol>
+        <ol><li><a href="#which-tools-are-there">Which tools are there?</a></li><li><a href="#which-parameters-does-each-tool-take">Which parameters does each tool take?</a></li><li><a href="#what-does-each-tool-return">What does each tool return?</a></li><li><a href="#what-limits-apply-to-the-answers">What limits apply to the answers?</a></li><li><a href="#what-do-the-flags-mean">What do the flags mean?</a></li><li><a href="#what-do-the-error-codes-mean">What do the error codes mean?</a></li><li><a href="#how-do-the-tools-work-in-detail">How do the tools work in detail?</a></li><li><a href="#how-does-the-mode-parameter-work">How does the mode parameter work?</a></li><li><a href="#what-resources-does-the-server-expose">What resources does the server expose?</a></li><li><a href="#which-prompts-does-the-server-offer">Which prompts does the server offer?</a></li><li><a href="#faq">Frequently asked questions</a></li><li><a href="#related">Related pages</a></li></ol>
       </nav>
       <div class="doc-content">
 <p>The Mbox Viewer MCP server provides 18 tools. Eleven of them read data from the shared mailboxes.
@@ -397,104 +397,123 @@ except <code>list_mailboxes</code> and <code>search_all_mailboxes</code> takes a
 16 hexadecimal characters that <code>list_mailboxes</code> returns. The server also offers 3 prompts and
 several resources, described at the end of this page.</p>
 <h2 id="which-tools-are-there">Which tools are there?</h2>
-<div class="table-scroll doc-table" tabindex="0" role="region" aria-label="Tool, What it does, Access">
+<div class="table-scroll doc-table" tabindex="0" role="region" aria-label="Tool, What it does, Access, Since">
 <table>
 <thead>
 <tr>
 <th>Tool</th>
 <th>What it does</th>
 <th>Access</th>
+<th>Since</th>
 </tr>
 </thead>
 <tbody><tr>
 <td><code>list_mailboxes</code></td>
 <td>Lists the shared mailboxes with their id, name, path, status, message count, date range and labels.</td>
 <td>Read</td>
+<td>0.4.0</td>
 </tr>
 <tr>
 <td><code>search_messages</code></td>
 <td>Searches one mailbox with the query language of the app and returns one page of summaries.</td>
 <td>Read</td>
+<td>0.4.0</td>
 </tr>
 <tr>
 <td><code>get_message</code></td>
 <td>Gives the headers, the plain text and the list of attachments of one message.</td>
 <td>Read</td>
+<td>0.4.0</td>
 </tr>
 <tr>
 <td><code>get_thread</code></td>
 <td>Gives the messages of a conversation in date order and shortens their text.</td>
 <td>Read</td>
+<td>0.4.0</td>
 </tr>
 <tr>
 <td><code>list_labels</code></td>
 <td>Lists the Gmail labels of a mailbox with their message counts.</td>
 <td>Read</td>
+<td>0.4.0</td>
 </tr>
 <tr>
 <td><code>list_tags_and_folders</code></td>
 <td>Lists the tags and virtual folders of a mailbox with their counts. It also gives the kind and the query of each folder.</td>
 <td>Read</td>
+<td>0.4.0</td>
 </tr>
 <tr>
 <td><code>suggest_senders</code></td>
 <td>Suggests up to 10 sender addresses that start with a prefix and puts the most frequent first.</td>
 <td>Read</td>
+<td>0.4.0</td>
 </tr>
 <tr>
 <td><code>get_attachment_text</code></td>
 <td>Gives the text extracted from one attachment of a message.</td>
 <td>Read</td>
+<td>0.6.0</td>
 </tr>
 <tr>
 <td><code>get_statistics</code></td>
 <td>Counts the messages of a query by sender, domain, month, label or weekday.</td>
 <td>Read</td>
+<td>0.6.0</td>
 </tr>
 <tr>
 <td><code>search_similar</code></td>
 <td>Finds the messages closest to one message, from the words of its subject, body, attachment names and attachment text. With the AI search model installed, it also uses the topic of the message.</td>
 <td>Read</td>
+<td>0.6.0</td>
 </tr>
 <tr>
 <td><code>search_all_mailboxes</code></td>
 <td>Searches every shared mailbox with one query and merges the results.</td>
 <td>Read</td>
+<td>0.6.0</td>
 </tr>
 <tr>
 <td><code>create_tag</code></td>
 <td>Creates a tag, or returns the existing one with <code>created: false</code>.</td>
 <td>Write</td>
+<td>0.4.0</td>
 </tr>
 <tr>
 <td><code>set_message_tags</code></td>
 <td>Adds tags to messages or removes them.</td>
 <td>Write</td>
+<td>0.4.0</td>
 </tr>
 <tr>
 <td><code>create_folder</code></td>
 <td>Creates a static virtual folder, or returns the existing one with <code>created: false</code>.</td>
 <td>Write</td>
+<td>0.4.0</td>
 </tr>
 <tr>
 <td><code>add_to_folder</code></td>
 <td>Adds messages to a static virtual folder.</td>
 <td>Write</td>
+<td>0.4.0</td>
 </tr>
 <tr>
 <td><code>remove_from_folder</code></td>
 <td>Removes messages from a static virtual folder.</td>
 <td>Write</td>
+<td>0.4.0</td>
 </tr>
 <tr>
 <td><code>save_attachment</code></td>
 <td>Saves one attachment into the export directory and returns the path written.</td>
 <td>Export</td>
+<td>0.4.0</td>
 </tr>
 <tr>
 <td><code>export_messages</code></td>
 <td>Writes a set of messages into the export directory as one <code>.mbox</code> file or as a zip of <code>.eml</code> files.</td>
 <td>Export</td>
+<td>0.6.0</td>
 </tr>
 </tbody></table>
 </div>
@@ -899,9 +918,9 @@ file is gone, and <code>error</code> covers the other cases.</p>
 </tr>
 </tbody></table>
 </div>
-<h2 id="how-do-the-newer-tools-work">How do the newer tools work?</h2>
-<p>Version 0.6.0 added five tools. They work on the same index as the app and need no network
-connection.</p>
+<h2 id="how-do-the-tools-work-in-detail">How do the tools work in detail?</h2>
+<p>Every tool works on the same index as the app and needs no network connection. The tools below
+deserve more detail than the table gives.</p>
 <ul>
 <li><code>get_attachment_text</code> extracts the text of a PDF, Word, PowerPoint, Excel, OpenDocument, RTF,
 plain text, CSV, Markdown, HTML or <code>.eml</code> attachment when the agent calls it. It uses the same
@@ -1115,7 +1134,7 @@ call, and the audit log records each of them.</p>
       </ul>
     </section>
     <footer class="doc-meta">
-      <p>Last updated: <time datetime="2026-12-06">6 December 2026</time></p>
+      <p>Last updated: <time datetime="2026-12-07">7 December 2026</time></p>
       <p><a href="https://github.com/baptgb/mbox-viewer/blob/main/site-src/docs/en/mcp/tools.md">Edit this page on GitHub</a></p>
     </footer>
     </article>

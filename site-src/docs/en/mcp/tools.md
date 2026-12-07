@@ -3,7 +3,7 @@ title: Tools reference
 description: The Mbox Viewer MCP server provides 18 tools, 3 prompts and resources. This page gives their parameters, answers, limits and error codes.
 section: mcp
 order: 6
-updated: 2026-12-06
+updated: 2026-12-07
 related:
   - mcp/overview
   - mcp/permissions
@@ -86,26 +86,26 @@ several resources, described at the end of this page.
 
 ## Which tools are there?
 
-| Tool | What it does | Access |
-|---|---|---|
-| `list_mailboxes` | Lists the shared mailboxes with their id, name, path, status, message count, date range and labels. | Read |
-| `search_messages` | Searches one mailbox with the query language of the app and returns one page of summaries. | Read |
-| `get_message` | Gives the headers, the plain text and the list of attachments of one message. | Read |
-| `get_thread` | Gives the messages of a conversation in date order and shortens their text. | Read |
-| `list_labels` | Lists the Gmail labels of a mailbox with their message counts. | Read |
-| `list_tags_and_folders` | Lists the tags and virtual folders of a mailbox with their counts. It also gives the kind and the query of each folder. | Read |
-| `suggest_senders` | Suggests up to 10 sender addresses that start with a prefix and puts the most frequent first. | Read |
-| `get_attachment_text` | Gives the text extracted from one attachment of a message. | Read |
-| `get_statistics` | Counts the messages of a query by sender, domain, month, label or weekday. | Read |
-| `search_similar` | Finds the messages closest to one message, from the words of its subject, body, attachment names and attachment text. With the AI search model installed, it also uses the topic of the message. | Read |
-| `search_all_mailboxes` | Searches every shared mailbox with one query and merges the results. | Read |
-| `create_tag` | Creates a tag, or returns the existing one with `created: false`. | Write |
-| `set_message_tags` | Adds tags to messages or removes them. | Write |
-| `create_folder` | Creates a static virtual folder, or returns the existing one with `created: false`. | Write |
-| `add_to_folder` | Adds messages to a static virtual folder. | Write |
-| `remove_from_folder` | Removes messages from a static virtual folder. | Write |
-| `save_attachment` | Saves one attachment into the export directory and returns the path written. | Export |
-| `export_messages` | Writes a set of messages into the export directory as one `.mbox` file or as a zip of `.eml` files. | Export |
+| Tool | What it does | Access | Since |
+|---|---|---|---|
+| `list_mailboxes` | Lists the shared mailboxes with their id, name, path, status, message count, date range and labels. | Read | 0.4.0 |
+| `search_messages` | Searches one mailbox with the query language of the app and returns one page of summaries. | Read | 0.4.0 |
+| `get_message` | Gives the headers, the plain text and the list of attachments of one message. | Read | 0.4.0 |
+| `get_thread` | Gives the messages of a conversation in date order and shortens their text. | Read | 0.4.0 |
+| `list_labels` | Lists the Gmail labels of a mailbox with their message counts. | Read | 0.4.0 |
+| `list_tags_and_folders` | Lists the tags and virtual folders of a mailbox with their counts. It also gives the kind and the query of each folder. | Read | 0.4.0 |
+| `suggest_senders` | Suggests up to 10 sender addresses that start with a prefix and puts the most frequent first. | Read | 0.4.0 |
+| `get_attachment_text` | Gives the text extracted from one attachment of a message. | Read | 0.6.0 |
+| `get_statistics` | Counts the messages of a query by sender, domain, month, label or weekday. | Read | 0.6.0 |
+| `search_similar` | Finds the messages closest to one message, from the words of its subject, body, attachment names and attachment text. With the AI search model installed, it also uses the topic of the message. | Read | 0.6.0 |
+| `search_all_mailboxes` | Searches every shared mailbox with one query and merges the results. | Read | 0.6.0 |
+| `create_tag` | Creates a tag, or returns the existing one with `created: false`. | Write | 0.4.0 |
+| `set_message_tags` | Adds tags to messages or removes them. | Write | 0.4.0 |
+| `create_folder` | Creates a static virtual folder, or returns the existing one with `created: false`. | Write | 0.4.0 |
+| `add_to_folder` | Adds messages to a static virtual folder. | Write | 0.4.0 |
+| `remove_from_folder` | Removes messages from a static virtual folder. | Write | 0.4.0 |
+| `save_attachment` | Saves one attachment into the export directory and returns the path written. | Export | 0.4.0 |
+| `export_messages` | Writes a set of messages into the export directory as one `.mbox` file or as a zip of `.eml` files. | Export | 0.6.0 |
 
 Every tool declares the four MCP annotations with an explicit boolean value. A client can then
 warn you before a call that changes something.
@@ -233,10 +233,10 @@ An error answer starts with a stable code, followed by one sentence and the next
 | `model_unreadable` | A search asked for `mode` `semantic` or `hybrid`, and the files of the installed model fail their checks. | Click **Download again** in **Settings › Local model**, or search with `mode` `keyword`. |
 | `internal` | The server could not complete the call. | Retry once, then check the server log. |
 
-## How do the newer tools work?
+## How do the tools work in detail?
 
-Version 0.6.0 added five tools. They work on the same index as the app and need no network
-connection.
+Every tool works on the same index as the app and needs no network connection. The tools below
+deserve more detail than the table gives.
 
 - `get_attachment_text` extracts the text of a PDF, Word, PowerPoint, Excel, OpenDocument, RTF,
   plain text, CSV, Markdown, HTML or `.eml` attachment when the agent calls it. It uses the same
