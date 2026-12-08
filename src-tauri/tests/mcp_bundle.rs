@@ -30,7 +30,7 @@ fn entries(path: &Path) -> BTreeMap<String, (Vec<u8>, Option<u32>, u64)> {
         let mut bytes = Vec::new();
         entry.read_to_end(&mut bytes).expect("read entry");
         out.insert(
-            entry.name().to_string(),
+            entry.name().expect("entry name").into_owned(),
             (bytes, entry.unix_mode(), entry.size()),
         );
     }

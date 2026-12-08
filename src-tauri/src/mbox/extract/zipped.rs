@@ -40,7 +40,8 @@ impl<'a> Package<'a> {
 
     /// Entry names, in archive order.
     pub(crate) fn names(&self) -> Vec<String> {
-        self.archive.file_names().map(str::to_string).collect()
+        // A name zip 9 cannot decode is left out: it could not be opened by name anyway.
+        self.archive.file_names().filter_map(Result::ok).map(|n| n.into_owned()).collect()
     }
 
     /// Decompressed content of `name` (at most [`MAX_ENTRY_BYTES`] and the remaining budget);

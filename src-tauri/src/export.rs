@@ -684,7 +684,7 @@ mod tests {
         let outcome = write_eml_zip(sample(), &dest, false).expect("export");
         assert_eq!(outcome.messages, 3);
         let mut archive = zip::ZipArchive::new(File::open(&dest).expect("open")).expect("zip");
-        let names: Vec<String> = archive.file_names().map(str::to_string).collect();
+        let names: Vec<String> = archive.file_names().map(|n| n.expect("entry name").into_owned()).collect();
         assert_eq!(
             names,
             vec![
