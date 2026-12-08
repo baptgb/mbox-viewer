@@ -1,6 +1,6 @@
 ---
 title: Security check
-description: The dependencies of Mbox Viewer and its Docker image are checked every day against the public vulnerability databases. See what is checked and what becomes of a finding.
+description: The dependencies and the Docker image of Mbox Viewer are checked every day for known vulnerabilities. See what is checked and what becomes of a finding.
 section: about
 order: 3
 updated: 2026-12-08
