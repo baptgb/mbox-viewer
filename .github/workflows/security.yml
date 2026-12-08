@@ -1,14 +1,20 @@
 name: Security check
 
 # Daily security check (docs/superpowers/specs/2026-12-08-security-check-design.md, section 6.1).
-# - scan: read-only token; runs cargo-deny, OSV-Scanner, npm audit, Trivy and the Dependabot
-#   queries, each writing its output under scan/ and each allowed to fail without hiding the
-#   others, then uploads scan/ as the artifact "security-scan".
+# - dependabot: gh only, no checkout and no third-party code; reads the Dependabot pull requests
+#   and, with the DEPENDABOT_ALERTS_TOKEN secret, the open alerts, then uploads its files as the
+#   artifact "security-dependabot". The alerts token is only ever given to this job: a secret
+#   used by a job can be read by every step of that job, so it never shares a job with the
+#   scanners' release binaries or the Trivy action.
+# - scan: read-only token; downloads the Dependabot files, runs cargo-deny, OSV-Scanner, npm audit
+#   and Trivy, each writing its output under scan/ and each allowed to fail without hiding the
+#   others, renders the report without writing it (scan/dry-run.txt), then uploads scan/ as the
+#   artifact "security-scan".
 # - report: write token, first-party actions and git only (no third-party code ever runs with
-#   write access); turns the artifact into docs/security/ with scripts/security-report.cjs and
+#   write access); turns both artifacts into docs/security/ with scripts/security-report.cjs and
 #   commits it on main. A push made with the workflow token starts no other workflow.
-# On a pull request that touches the check, only the scan job runs; its artifact holds the
-# rendered report (scan/dry-run.txt).
+# On a pull request that touches the check, the dependabot and scan jobs run; the scan artifact
+# holds the rendered report (scan/dry-run.txt).
 # Inputs of the generator, per scanner <name>: the output file, <name>.version (the tool's
 # --version output, whose first line the report shows) and, only where the step outcome means
 # something, <name>.status (ok, failed or skipped). cargo-deny, OSV-Scanner and npm audit exit
@@ -40,28 +46,15 @@ env:
   OSV_SCANNER_SHA256: fb7dab19a8bd9bbe5c3189f09d4b7ee1820c9553a23bac202648a56efd2f6ee8
 
 jobs:
-  scan:
+  dependabot:
     runs-on: ubuntu-latest
     permissions:
-      contents: read
       pull-requests: read
-      actions: read
-    timeout-minutes: 20
+    timeout-minutes: 10
     steps:
-      # No credentials left in the work tree: third-party code runs in this job.
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-
       - name: Create the work directory
         run: mkdir -p scan
 
-      # The Dependabot queries run before any third-party code (release binaries, Trivy action)
-      # touches the runner, so none of it can tamper with gh while it holds the alerts token.
       - name: Dependabot pull requests
         id: dependabot-prs
         continue-on-error: true
@@ -97,6 +90,58 @@ jobs:
           if [ "$count" -ge 100 ]; then
             echo "::warning::100 open Dependabot alerts read: the list may be truncated (one page)"
           fi
+
+      # Status files from the outcomes; "skipped" (no token) is already written.
+      - name: Write the status files
+        if: always()
+        env:
+          PRS: ${{ steps.dependabot-prs.outcome }}
+          ALERTS: ${{ steps.dependabot-alerts.outcome }}
+        run: |
+          status() { if [ "$1" = success ]; then echo ok; else echo failed; fi; }
+          status "$PRS" > scan/dependabot-prs.status
+          if [ ! -f scan/dependabot-alerts.status ]; then
+            status "$ALERTS" > scan/dependabot-alerts.status
+          fi
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: security-dependabot
+          path: scan/
+          retention-days: 30
+          # A re-run of the job replaces the artifact of the earlier attempt.
+          overwrite: true
+
+  scan:
+    # Waits for the Dependabot files so that the dry run below renders the full report.
+    needs: dependabot
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    # Above the sum of the step timeouts (26 minutes) plus setup: a stalled scanner is marked
+    # failed by its own step timeout and the report is still written.
+    timeout-minutes: 40
+    steps:
+      # No credentials left in the work tree: third-party code runs in this job.
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Create the work directory
+        run: mkdir -p scan
+
+      # Without these files the dry run marks both Dependabot sources as failed.
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: security-dependabot
+          path: scan
 
       # cargo-deny-action is a Docker action whose output cannot be redirected to a file, so the
       # release binary is used, pinned by version and checked against its sha256. Its JSON lines
@@ -168,8 +213,6 @@ jobs:
         if: always()
         env:
           TRIVY: ${{ steps.trivy.outcome }}
-          PRS: ${{ steps.dependabot-prs.outcome }}
-          ALERTS: ${{ steps.dependabot-alerts.outcome }}
         run: |
           status() { if [ "$1" = success ]; then echo ok; else echo failed; fi; }
           if ! grep -qs '"type":"summary"' scan/cargo-deny.jsonl; then
@@ -177,10 +220,6 @@ jobs:
           fi
           status "$TRIVY" > scan/trivy.status
           trivy --version > scan/trivy.version 2>/dev/null || true
-          status "$PRS" > scan/dependabot-prs.status
-          if [ ! -f scan/dependabot-alerts.status ]; then
-            status "$ALERTS" > scan/dependabot-alerts.status
-          fi
 
       # The report as the report job would write it, without writing anything: on a pull request
       # it shows the rendered report in the artifact.
@@ -192,11 +231,14 @@ jobs:
             --date "$(date -u +%F)" --run-url "$RUN_URL" --dry-run > scan/dry-run.txt
           tail -n 1 scan/dry-run.txt
 
+      # The Dependabot files are in their own artifact: the two artifacts hold different files.
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: security-scan
-          path: scan/
+          path: |
+            scan/
+            !scan/dependabot-*
           retention-days: 30
           # A re-run of the job replaces the artifact of the earlier attempt.
           overwrite: true
@@ -218,10 +260,12 @@ jobs:
         with:
           node-version: 22
 
+      # Both artifacts into scan/ (they hold different files).
       - uses: actions/download-artifact@v4
         with:
-          name: security-scan
+          pattern: security-*
           path: scan
+          merge-multiple: true
 
       # The generator prints "open=<n> new=<m> fixed=<k>" as its last line; the commit message
       # carries the three counts. The bot commit needs no project trailers (spec section 6.1).
