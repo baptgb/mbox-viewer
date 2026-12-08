@@ -78,7 +78,9 @@ function finding(fields) {
  * is not a JSON object (a stray plain-text line) is skipped, and output made only of such lines
  * throws. A fatal run (advisory database fetch failed, bad deny.toml) prints a
  * `{"type":"log"}` record of level ERROR and no diagnostic: that throws with the log message,
- * while an ERROR log next to diagnostics is not fatal and the diagnostics are kept.
+ * while an ERROR log next to diagnostics is not fatal and the diagnostics are kept. A complete
+ * run always ends with a `{"type":"summary"}` record: output without it (empty included) was cut
+ * short and throws.
  * cargo-deny's level (error, warning) is a policy level, not the advisory's severity: the
  * severity is `unknown` unless the advisory carries a numeric CVSS score.
  */
@@ -88,6 +90,7 @@ function parseCargoDeny(text) {
   let stray = 0;
   let diagnostics = 0;
   let fatal = null;
+  let summary = false;
   for (const line of String(text).split("\n")) {
     if (line.trim() === "") continue;
     if (!line.trimStart().startsWith("{")) {
@@ -96,6 +99,7 @@ function parseCargoDeny(text) {
     }
     const record = obj(JSON.parse(line));
     records += 1;
+    if (record.type === "summary") summary = true;
     if (record.type === "log") {
       const log = obj(record.fields);
       if (fatal === null && String(log.level || "").toUpperCase() === "ERROR") fatal = str(log.message) || "error";
@@ -125,22 +129,56 @@ function parseCargoDeny(text) {
   }
   if (stray > 0 && records === 0) throw new Error("cargo-deny: no JSON record in the output");
   if (fatal !== null && diagnostics === 0) throw new Error(`cargo-deny: ${fatal}`);
+  if (!summary) throw new Error("cargo-deny: output ends without the summary record: the run was cut short");
   return out;
 }
 
-/** The first `fixed` event of the ranges that apply to `name`. */
-function osvFixedVersion(vuln, name) {
+/**
+ * Compares two dotted versions numerically (1.10 > 1.9); a pre-release (`-...`) sorts before its
+ * release, build metadata (`+...`) is ignored.
+ */
+function compareVersions(a, b) {
+  const parse = (v) => {
+    const [core, pre] = String(v).split("+")[0].split(/-(.*)/s);
+    return { nums: core.split(".").map((n) => Number.parseInt(n, 10) || 0), pre: pre ?? null };
+  };
+  const x = parse(a);
+  const y = parse(b);
+  for (let i = 0; i < Math.max(x.nums.length, y.nums.length); i += 1) {
+    const d = (x.nums[i] ?? 0) - (y.nums[i] ?? 0);
+    if (d) return Math.sign(d);
+  }
+  if (x.pre === y.pre) return 0;
+  if (x.pre === null) return 1;
+  if (y.pre === null) return -1;
+  return x.pre < y.pre ? -1 : 1;
+}
+
+/**
+ * The fixed version for the installed `version` of `name`: the `fixed` event that closes the
+ * interval (introduced <= version < fixed) holding it. Outside every interval, the smallest fixed
+ * version above the installed one, else null; without an installed version, the first one.
+ */
+function osvFixedVersion(vuln, name, version) {
+  const fixes = [];
   for (const affected of arr(vuln.affected)) {
     const pkgName = str(obj(affected.package).name);
     if (pkgName && name && pkgName.toLowerCase() !== name.toLowerCase()) continue;
     for (const range of arr(affected.ranges)) {
-      for (const event of arr(range.events)) {
-        const fixed = str(obj(event).fixed);
-        if (fixed) return fixed;
+      let introduced = null;
+      for (const raw of arr(range.events)) {
+        const event = obj(raw);
+        if (str(event.introduced)) introduced = event.introduced;
+        const fixed = str(event.fixed);
+        if (!fixed) continue;
+        if (!version) return fixed;
+        const from = introduced === null || introduced === "0" ? null : introduced;
+        if ((from === null || compareVersions(from, version) <= 0) && compareVersions(version, fixed) < 0) return fixed;
+        fixes.push(fixed);
       }
     }
   }
-  return null;
+  return fixes.filter((f) => compareVersions(f, version) > 0).sort(compareVersions)[0] ?? null;
 }
 
 function osvSeverity(vuln, groups) {
@@ -181,7 +219,7 @@ function parseOsv(text) {
           const f = previous.finding;
           for (const i of ids) previous.ids.add(i);
           if (SEVERITY_RANK[severity] > SEVERITY_RANK[f.severity]) f.severity = severity;
-          if (!f.fixedVersion) f.fixedVersion = osvFixedVersion(vuln, name);
+          if (!f.fixedVersion) f.fixedVersion = osvFixedVersion(vuln, name, f.version);
           if (!f.id.startsWith("GHSA-") && id.startsWith("GHSA-")) {
             f.id = id;
             f.url = osvUrl(id);
@@ -196,7 +234,7 @@ function parseOsv(text) {
           package: name,
           ecosystem: ecosystemOf(pkg.ecosystem),
           version: str(pkg.version),
-          fixedVersion: osvFixedVersion(vuln, name),
+          fixedVersion: osvFixedVersion(vuln, name, str(pkg.version)),
           severity,
           title: str(vuln.summary) || id,
           url: osvUrl(id),
@@ -335,7 +373,8 @@ function canonicalId(ids) {
 /**
  * One finding per package and advisory across the scanners. Findings of the same package that
  * share an identifier (id or alias) are one advisory: the union of their sources and aliases,
- * the highest severity, the first non-null version, fixed version and url.
+ * the highest severity, the first non-null version and url, and the first fixed version above
+ * the installed one (else the first non-null one).
  */
 function mergeFindings(lists) {
   const groups = [];
@@ -363,12 +402,14 @@ function mergeFindings(lists) {
     const severity = g.members
       .map((m) => m.severity)
       .reduce((a, b) => ((SEVERITY_RANK[b] ?? 0) > (SEVERITY_RANK[a] ?? 0) ? b : a), "unknown");
+    const version = pick("version");
+    const above = version ? g.members.map((m) => m.fixedVersion).find((v) => v != null && compareVersions(v, version) > 0) : null;
     return {
       ...first,
       id,
       aliases: ids.filter((i) => i !== id),
-      version: pick("version"),
-      fixedVersion: pick("fixedVersion"),
+      version,
+      fixedVersion: above ?? pick("fixedVersion"),
       severity,
       url: pick("url"),
       key: `${g.pkg}@${id}`,
@@ -387,7 +428,7 @@ const SCANNERS = [
 ];
 const SOURCE_LABELS = { "cargo-deny": "cargo-deny", osv: "OSV-Scanner", "npm-audit": "npm audit", trivy: "Trivy", dependabot: "Dependabot" };
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
-const DOCS_URL = "https://baptgb.github.io/mbox-viewer/docs/about/security/";
+const DOCS_URL = "https://baptgb.github.io/mbox-viewer/docs/about/security.html";
 const JOURNAL_HEADER = "| Date | Run | Open | New | Fixed | Note |\n|---|---|---|---|---|---|\n";
 
 /** The content of a file, or null when it does not exist. */
@@ -410,16 +451,22 @@ function readJson(file, what) {
   }
 }
 
+/** Trivy findings below this severity are counted, not listed (spec section 6.1). */
+const listedByTrivy = (f) => SEVERITY_RANK[f.severity] >= SEVERITY_RANK.medium;
+
 /**
  * The scanner outputs of the workflow's work directory. `<name>.status` (written by the workflow)
  * holding `failed` or `skipped` is taken as is; otherwise the output is parsed: `ok` when it
  * parses, `unparsable` when the status file said `ok`, `failed` when there is no status file or
- * no output. `count` is the number of findings, or of open pull requests for `dependabot-prs`.
+ * no output. `count` is the number of listed findings, or of open pull requests for
+ * `dependabot-prs`. Trivy findings below medium go to `unlisted` (and Trivy's `unlisted` count):
+ * they never enter the open findings, the state or the new and fixed counts.
  */
 function loadInputs(dir) {
   const lists = [];
   const scanners = [];
   let prs = [];
+  let unlisted = [];
   for (const s of SCANNERS) {
     const declared = (readText(path.join(dir, `${s.name}.status`)) || "").trim().toLowerCase();
     const version = (readText(path.join(dir, `${s.name}.version`)) || "").trim().split("\n")[0].trim() || null;
@@ -441,12 +488,18 @@ function loadInputs(dir) {
     if (s.name === "dependabot-prs") {
       prs = items;
       status.count = items.filter((pr) => pr.state === "open").length;
+    } else if (s.name === "trivy") {
+      const listed = items.filter(listedByTrivy);
+      unlisted = mergeFindings([items.filter((f) => !listedByTrivy(f))]);
+      lists.push(listed);
+      status.count = listed.length;
+      status.unlisted = unlisted.length;
     } else {
       lists.push(items);
       status.count = items.length;
     }
   }
-  return { findings: mergeFindings(lists), prs, scanners };
+  return { findings: mergeFindings(lists), prs, scanners, unlisted };
 }
 
 const bySeverityThenKey = (a, b) => (SEVERITY_RANK[b.severity] ?? 0) - (SEVERITY_RANK[a.severity] ?? 0) || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0);
@@ -456,25 +509,41 @@ function splitKey(key) {
   return at > 0 ? { package: key.slice(0, at), id: key.slice(at + 1) } : { package: key, id: key };
 }
 
+/** The identifiers stored for a finding of the state; an older state has only the key's id. */
+function storedIds(key, old) {
+  const ids = arr(obj(old).ids).filter((i) => typeof i === "string" && i !== "");
+  return ids.length ? ids : [splitKey(key).id];
+}
+
+const idsOf = (f) => [f.id, ...arr(f.aliases)];
+const pkgOf = (f) => String(f.package).toLowerCase();
+/** Whether the previous finding `key` and the finding `f` are one advisory of one package. */
+const sameAdvisory = (key, old, f) => splitKey(key).package.toLowerCase() === pkgOf(f) && storedIds(key, old).some((i) => idsOf(f).includes(i));
+
 /** A finding of the previous state that only failed scanners reported: kept as it was. */
 function carriedOver(key, old, sources) {
   const { package: pkg, id } = splitKey(key);
   return {
-    source: sources[0], id, aliases: [], package: pkg, ecosystem: "other", version: null, fixedVersion: null,
-    severity: str(old.severity) || "unknown", title: id, url: null, key, sources, carriedOver: true,
+    source: sources[0], id, aliases: storedIds(key, old).filter((i) => i !== id), package: pkg, ecosystem: "other",
+    version: null, fixedVersion: null, severity: str(old.severity) || "unknown", title: id, url: null, key, sources, carriedOver: true,
   };
 }
 
 /**
- * This run's findings against the previous state and the accepted list. An accepted entry
- * counts up to and including its `until` date; after it, the finding is open again and also
- * listed in `expired`. A previous finding that is absent now and that only scanners of
- * `failedScanners` (status failed, unparsable or skipped) reported is carried over instead of
- * fixed. A second run on the date of the previous state compares with the same previous report
- * as the first run of that date: findings first seen that date are new again, and the ones it
- * found fixed are fixed again.
+ * This run's findings against the previous state and the accepted list. A previous finding is
+ * the same as a current one of the same package when they share an identifier (id or alias, the
+ * identifiers being stored in the state): an advisory that gains a GHSA keeps its first-seen date,
+ * takes the key of the union of its identifiers and records the rename (`renamedFrom`). An
+ * accepted entry matches a finding of its package by any of the finding's identifiers, and counts
+ * up to and including its `until` date; after it, the finding is open again and also listed in
+ * `expired`. A previous finding that is absent now and that only scanners of `failedScanners`
+ * (status failed, unparsable or skipped) reported is carried over instead of fixed; one that is
+ * now among the `unlisted` findings (Trivy below medium) is dropped without being fixed. A second
+ * run on the date of the previous state compares with the same previous report as the first run
+ * of that date: findings first seen that date are new again, and the ones it found fixed are
+ * fixed again.
  */
-function diffState(previous, findings, accepted, date, failedScanners = []) {
+function diffState(previous, findings, accepted, date, failedScanners = [], unlisted = []) {
   const prev = obj(previous);
   const rerun = prev.date === date;
   const before = { ...obj(prev.findings) };
@@ -483,20 +552,52 @@ function diffState(previous, findings, accepted, date, failedScanners = []) {
     for (const f of arr(prev.fixed)) if (str(obj(f).key)) before[f.key] = f;
   }
   const failedSources = arr(failedScanners).map((n) => (SCANNERS.find((s) => s.name === n) || { source: n }).source);
-  const current = [...arr(findings)];
-  const now = new Set(current.map((f) => f.key));
+  const current = arr(findings).map((f) => ({ ...f }));
+  // Each current finding and the previous key it continues.
+  const matched = new Map();
+  for (const f of current) if (Object.hasOwn(before, f.key)) matched.set(f, f.key);
+  const claimed = new Set(matched.values());
   const fixed = [];
   for (const [key, raw] of Object.entries(before)) {
-    if (now.has(key)) continue;
+    if (claimed.has(key)) continue;
     const old = obj(raw);
-    const sources = arr(old.sources).filter((x) => typeof x === "string");
-    if (sources.length && sources.every((x) => failedSources.includes(x))) {
-      current.push(carriedOver(key, old, sources));
+    const same = current.find((f) => sameAdvisory(key, old, f));
+    if (same) {
+      // Two previous findings that are now one advisory: the first one gives the date.
+      if (!matched.has(same)) matched.set(same, key);
       continue;
     }
-    fixed.push({ key, ...splitKey(key), severity: str(old.severity) || "unknown", firstSeen: str(old.firstSeen) || "unknown", sources });
+    if (arr(unlisted).some((f) => sameAdvisory(key, old, f))) continue;
+    const sources = arr(old.sources).filter((x) => typeof x === "string");
+    if (sources.length && sources.every((x) => failedSources.includes(x))) {
+      const carried = carriedOver(key, old, sources);
+      current.push(carried);
+      matched.set(carried, key);
+      continue;
+    }
+    fixed.push({ key, ...splitKey(key), ids: storedIds(key, old), severity: str(old.severity) || "unknown", firstSeen: str(old.firstSeen) || "unknown", sources });
   }
-  const keys = new Set(current.map((f) => f.key));
+  for (const [f, key] of matched) {
+    const old = obj(before[key]);
+    const ids = [...new Set([...idsOf(f), ...storedIds(key, old)])];
+    if (key !== f.key) {
+      const id = canonicalId(ids);
+      const newKey = `${pkgOf(f)}@${id}`;
+      if (!current.some((o) => o !== f && o.key === newKey)) {
+        f.id = id;
+        f.key = newKey;
+      }
+      if (f.key !== key) f.renamedFrom = splitKey(key).id;
+    } else if (rerun && str(old.renamedFrom)) {
+      f.renamedFrom = old.renamedFrom;
+    }
+    f.aliases = ids.filter((i) => i !== f.id);
+  }
+  const acceptedEntries = arr(accepted).map(obj);
+  const accepts = (a, f) => {
+    const k = splitKey(String(a.key));
+    return k.package.toLowerCase() === pkgOf(f) && idsOf(f).includes(k.id);
+  };
   const report = {
     date,
     previousDate: str(rerun ? prev.previousDate : prev.date),
@@ -504,13 +605,13 @@ function diffState(previous, findings, accepted, date, failedScanners = []) {
     accepted: [],
     expired: [],
     fixed,
-    unmatchedAccepted: arr(accepted).map((a) => obj(a).key).filter((k) => !keys.has(k)).sort(),
+    unmatchedAccepted: acceptedEntries.filter((a) => !current.some((f) => accepts(a, f))).map((a) => a.key).sort(),
   };
-  const acceptedByKey = new Map(arr(accepted).map((a) => [obj(a).key, obj(a)]));
   for (const f of current) {
-    const isNew = !Object.hasOwn(before, f.key);
-    const firstSeen = str(obj(before[f.key]).firstSeen) || date;
-    const a = acceptedByKey.get(f.key);
+    const key = matched.get(f);
+    const isNew = key === undefined;
+    const firstSeen = (!isNew && str(obj(before[key]).firstSeen)) || date;
+    const a = acceptedEntries.find((e) => accepts(e, f));
     if (a && DATE_RE.test(String(a.until)) && a.until >= date) {
       report.accepted.push({ ...f, firstSeen, isNew, reason: str(a.reason) || "", until: a.until });
       continue;
@@ -523,16 +624,43 @@ function diffState(previous, findings, accepted, date, failedScanners = []) {
 }
 
 /**
- * The state to store for the next run: every finding still reported, open or accepted, and
- * what this run found fixed (used by a second run on the same date).
+ * The merged Dependabot pull requests to list as fixed: those not reported by an earlier run.
+ * `base` is the list of numbers this run compares with (the previous state's, or on a second run
+ * on the same date the one that run compared with); `reported` is what the next run compares
+ * with. Without a base (first report, or a state written before the list existed) the merged
+ * pull requests are recorded without being listed, and `before` counts them. When the pull
+ * requests could not be read, nothing is listed and the base is kept.
+ */
+function mergedPrs(previous, prs, prsOk, date) {
+  const prev = obj(previous);
+  const stored = prev.date === date ? prev.mergedPrsBase : prev.reportedMergedPrs;
+  const base = Array.isArray(stored) ? stored.filter(Number.isInteger) : null;
+  if (!prsOk) return { listed: [], before: 0, base, reported: base };
+  const merged = arr(prs).filter((pr) => pr.state === "merged" && Number.isInteger(pr.number));
+  // The list holds the latest pull requests only: a number that left it never comes back.
+  const reported = [...new Set(merged.map((pr) => pr.number))].sort((a, b) => a - b);
+  if (base === null) return { listed: [], before: merged.length, base, reported };
+  return { listed: merged.filter((pr) => !base.includes(pr.number)), before: 0, base, reported };
+}
+
+/**
+ * The state to store for the next run: every finding still reported, open or accepted, with its
+ * identifiers, what this run found fixed (used by a second run on the same date) and the merged
+ * Dependabot pull requests already reported.
  */
 function nextState(report) {
   const findings = {};
   for (const f of [...report.open, ...report.accepted].sort((a, b) => (a.key < b.key ? -1 : 1))) {
-    findings[f.key] = { firstSeen: f.firstSeen, severity: f.severity, sources: f.sources };
+    findings[f.key] = { firstSeen: f.firstSeen, severity: f.severity, sources: f.sources, ids: idsOf(f) };
+    if (f.renamedFrom) findings[f.key].renamedFrom = f.renamedFrom;
   }
-  const fixed = report.fixed.map((f) => ({ key: f.key, firstSeen: f.firstSeen, severity: f.severity, sources: f.sources }));
-  return { date: report.date, previousDate: report.previousDate ?? null, findings, fixed };
+  const fixed = report.fixed.map((f) => ({ key: f.key, firstSeen: f.firstSeen, severity: f.severity, sources: f.sources, ids: f.ids }));
+  const state = { date: report.date, previousDate: report.previousDate ?? null, findings, fixed };
+  if (report.mergedPrs) {
+    state.mergedPrsBase = report.mergedPrs.base;
+    state.reportedMergedPrs = report.mergedPrs.reported;
+  }
+  return state;
 }
 
 const countsOf = (report) => ({
@@ -564,9 +692,16 @@ function runLink(url) {
 }
 const idLink = (f) => link(f.id, /^(GHSA|RUSTSEC|CVE)-/.test(f.id) ? osvUrl(f.id) : f.url);
 const prLink = (pr) => link(`#${pr.number} ${pr.title}`, pr.url);
-const carriedNote = (f) => `carried over: ${f.sources.map((x) => SOURCE_LABELS[x] || x).join(", ")} failed this run`;
-const mergedSince = (prs, previousDate) =>
-  prs.filter((pr) => pr.state === "merged" && (!previousDate || (day(pr.mergedAt) || "") >= previousDate));
+/** Why a carried-over finding was not read: its scanners were skipped (no token) or failed. */
+function carriedNote(f, scanners = []) {
+  const parts = f.sources.map((src) => {
+    const scanner = SCANNERS.find((s) => s.source === src);
+    const status = scanner && arr(scanners).find((s) => s.name === scanner.name);
+    return `${SOURCE_LABELS[src] || src} ${status && status.status === "skipped" ? "not read" : "failed"}`;
+  });
+  return `carried over: ${parts.join(", ")} this run`;
+}
+const listedMerged = (report) => arr(obj(report.mergedPrs).listed);
 const scannerLabel = (name) => (SCANNERS.find((s) => s.name === name) || { label: name }).label;
 
 function statusText(s, run) {
@@ -608,8 +743,12 @@ function dependabotLines(report, meta, run) {
 
 function fixedLines(report, meta) {
   const lines = [];
-  const merged = mergedSince(meta.prs, meta.previousDate);
-  if (!meta.previousDate) lines.push("This is the first report: there is no previous state to compare with.", "");
+  const merged = listedMerged(report);
+  const before = obj(report.mergedPrs).before || 0;
+  if (!meta.previousDate) {
+    lines.push("This is the first report: there is no previous state to compare with.", "");
+    if (before) lines.push(`${before} Dependabot pull request${before > 1 ? "s were" : " was"} merged before this first report.`, "");
+  }
   if (merged.length) {
     lines.push("Dependabot pull requests merged:", "", ...merged.map((pr) => `- ${prLink(pr)}, merged on ${day(pr.mergedAt) || "an unknown date"}`), "");
   }
@@ -636,7 +775,8 @@ function renderReadme(report, meta) {
     "|---|---|---|---|",
   ];
   for (const s of meta.scanners) {
-    const count = s.status !== "ok" ? "not read" : s.name === "dependabot-prs" ? `${s.count} open` : String(s.count);
+    let count = s.status !== "ok" ? "not read" : s.name === "dependabot-prs" ? `${s.count} open` : String(s.count);
+    if (s.status === "ok" && s.unlisted) count += `, plus ${s.unlisted} low or unknown not listed`;
     L.push(`| ${scannerLabel(s.name)} | ${statusText(s, run)} | ${cell(s.version) || "not recorded"} | ${count} |`);
   }
   L.push("", severityLine(report.open), "", "## Open findings", "");
@@ -645,10 +785,16 @@ function renderReadme(report, meta) {
     L.push("| Scanner(s) | Id | Package | Version | Severity | Fixed in | Since |", "|---|---|---|---|---|---|---|");
     for (const f of report.open) {
       const expired = report.expired.find((e) => e.key === f.key);
-      const since = (f.isNew ? "new" : f.firstSeen) + (f.carriedOver ? `, ${carriedNote(f)}` : "") + (expired ? `, accepted until ${expired.until}, expired` : "");
+      const since = (f.isNew ? "new" : f.firstSeen) + (f.renamedFrom ? `, was ${f.renamedFrom}` : "") + (f.carriedOver ? `, ${carriedNote(f, meta.scanners)}` : "") + (expired ? `, accepted until ${expired.until}, expired` : "");
       const sources = f.sources.map((src) => SOURCE_LABELS[src] || src).join(", ");
-      L.push(`| ${sources} | ${idLink(f)} | ${cell(f.package)} | ${cell(f.version) || "unknown"} | ${cell(f.severity)} | ${cell(f.fixedVersion) || "none known"} | ${cell(since)} |`);
+      const carried = f.carriedOver ? " (carried over)" : "";
+      L.push(`| ${sources} | ${idLink(f)} | ${cell(f.package)} | ${cell(f.version) || "unknown"}${carried} | ${cell(f.severity)} | ${cell(f.fixedVersion) || "none known"}${carried} | ${cell(since)} |`);
     }
+  }
+  const trivy = meta.scanners.find((s) => s.name === "trivy");
+  if (trivy && trivy.status === "ok" && trivy.unlisted) {
+    const n = trivy.unlisted;
+    L.push("", `Trivy: ${n} low or unknown finding${n > 1 ? "s" : ""} not listed (operating-system packages, mostly without a fix).`);
   }
   L.push("", "## Dependabot", "", ...dependabotLines(report, meta, run), "");
   L.push(meta.previousDate ? `## Fixed since the previous report (${meta.previousDate})` : "## Fixed since the previous report", "");
@@ -657,7 +803,7 @@ function renderReadme(report, meta) {
   else {
     L.push("| Id | Package | Severity | Reason | Until |", "|---|---|---|---|---|");
     for (const f of report.accepted) {
-      const reason = f.reason + (f.carriedOver ? ` (${carriedNote(f)})` : "");
+      const reason = f.reason + (f.carriedOver ? ` (${carriedNote(f, meta.scanners)})` : "");
       L.push(`| ${idLink(f)} | ${cell(f.package)} | ${cell(f.severity)} | ${cell(reason)} | ${cell(f.until)} |`);
     }
   }
@@ -671,13 +817,15 @@ function renderReadme(report, meta) {
     "",
     "## How to read this report",
     "",
-    "Every run rewrites this file and appends one line to the month's file in `journal/`. Journal files older than twelve months are deleted (git keeps their history). `state.json` keeps the date each finding was first seen.",
+    "Every run on main rewrites this file and adds one line per day to the month's file in `journal/` (a second run on the same day replaces that day's line). Journal files older than twelve months are deleted (git keeps their history). `state.json` keeps the date each finding was first seen and its identifiers.",
     "",
-    "Open findings have one row per package and advisory, merged across the scanners that report it. Since is `new` for a finding first seen in this run, otherwise the date it was first seen. When a scanner fails, the findings that only it reported are carried over from the previous report (said in Since) instead of being counted as fixed. Severity is the highest one a scanner gave; `unknown` means no scanner gave one (cargo-deny reports a policy level, not a severity).",
+    "Open findings have one row per package and advisory, merged across the scanners that report it. Since is `new` for a finding first seen in this run, otherwise the date it was first seen. When an advisory gets another identifier (a RustSec advisory that receives a GHSA), the finding keeps its date and Since says `was` and the old identifier on that run. When a scanner fails, or is not read (Dependabot alerts without a token), the findings that only it reported are carried over from the previous report (said in Since, with `(carried over)` after the version and the fix, which the previous state does not keep) instead of being counted as fixed. Severity is the highest one a scanner gave; `unknown` means no scanner gave one (cargo-deny reports a policy level, not a severity).",
     "",
-    "Fixed lists the findings of the previous report that no scanner reports any more, whatever removed them, and the Dependabot pull requests merged since then.",
+    "Trivy findings of low or unknown severity are counted, not listed: the line under the open findings gives their number. They are operating-system packages of the Debian base image, mostly without a fix, and they are not in the open, new or fixed counts.",
     "",
-    'Accepted findings come from `accepted.json`, edited by hand: an array of `{ "key": "package@ID", "reason": "...", "until": "YYYY-MM-DD" }`, where the key is the one of the finding (the package in lower case, then the identifier shown in the Id column). An entry holds up to and including its date; after it, the finding is open again.',
+    "Fixed lists the findings of the previous report that no scanner reports any more, whatever removed them, and the Dependabot pull requests merged and not yet reported. The first report lists no merged pull request: it only counts those merged before it.",
+    "",
+    'Accepted findings come from `accepted.json`, edited by hand: an array of `{ "key": "package@ID", "reason": "...", "until": "YYYY-MM-DD" }`, where the key is the package in lower case, then an identifier of the finding (the one shown in the Id column, or any of its aliases). An entry holds up to and including its date; after it, the finding is open again.',
     "",
     "The workflow only reports: it never changes a dependency. Fixes come from Dependabot pull requests or by hand.",
     "",
@@ -688,7 +836,7 @@ function renderReadme(report, meta) {
 /** One line of `journal/YYYY-MM.md`. */
 function renderJournalLine(report, meta) {
   const counts = countsOf(report);
-  const merged = mergedSince(meta.prs, meta.previousDate).length;
+  const merged = listedMerged(report).length;
   const notes = [
     ...report.open.filter((f) => f.isNew).map((f) => `new: ${f.id} in ${f.package}`),
     ...(merged ? [`fixed: ${merged} Dependabot PR${merged > 1 ? "s" : ""} merged`] : []),
@@ -738,9 +886,11 @@ function readAccepted(file) {
 function writeReport({ inputDir, outDir, date, runUrl, dryRun }) {
   const accepted = readAccepted(path.join(outDir, "accepted.json"));
   const previous = readJson(path.join(outDir, "state.json"), "state.json");
-  const { findings, prs, scanners } = loadInputs(inputDir);
+  const { findings, prs, scanners, unlisted } = loadInputs(inputDir);
   const failed = scanners.filter((s) => s.status !== "ok").map((s) => s.name);
-  const report = diffState(previous, findings, accepted, date, failed);
+  const report = diffState(previous, findings, accepted, date, failed, unlisted);
+  const prsOk = scanners.some((s) => s.name === "dependabot-prs" && s.status === "ok");
+  report.mergedPrs = mergedPrs(previous, prs, prsOk, date);
   const meta = { runUrl, scanners, prs, previousDate: report.previousDate };
   const readme = renderReadme(report, meta);
   const journalLine = renderJournalLine(report, meta);
@@ -799,6 +949,7 @@ module.exports = {
   mergeFindings,
   loadInputs,
   diffState,
+  mergedPrs,
   nextState,
   renderReadme,
   renderJournalLine,

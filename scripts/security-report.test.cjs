@@ -28,7 +28,8 @@ test("npm audit: empty vulnerabilities give []", () => {
 test("trivy: FixedVersion absent gives null, severity mapped", () => {
   const f = r.parseTrivy(fx("trivy.json"));
   assert.equal(f[0].ecosystem, "debian");
-  assert.ok(["critical", "high", "medium", "low", "unknown"].includes(f[0].severity));
+  assert.equal(f[0].fixedVersion, null);
+  assert.deepEqual(f.map((x) => x.severity), ["medium", "medium", "low", "unknown"]);
 });
 test("unparsable input throws", () => { assert.throws(() => r.parseOsv("not json")); });
 test("merge: same advisory from two scanners is one finding with both sources", () => {
@@ -40,6 +41,7 @@ test("merge: same advisory from two scanners is one finding with both sources", 
   assert.deepEqual(m[0].sources.sort(), ["cargo-deny", "osv"]);
   assert.equal(m[0].severity, "high"); assert.equal(m[0].fixedVersion, "1.1"); assert.equal(m[0].url, "u");
 });
+const SUMMARY = JSON.stringify({ type: "summary", fields: { advisories: { errors: 0, warnings: 0 } } });
 test("severityOf", () => {
   assert.equal(r.severityOf("MODERATE"), "medium"); assert.equal(r.severityOf("error"), "critical");
   assert.equal(r.severityOf(9.1), "critical"); assert.equal(r.severityOf(undefined), "unknown");
@@ -56,6 +58,29 @@ test("osv: id, aliases, fix, severity and url of the fixture findings", () => {
   assert.equal(vite.url, "https://osv.dev/vulnerability/GHSA-vg6x-rcgg-rjx6");
   assert.deepEqual(r.parseOsv(JSON.stringify({ results: [] })), []);
 });
+test("osv: the fixed version is the one that closes the interval of the installed version", () => {
+  const doc = (version, affected) => JSON.stringify({ results: [{ packages: [{ package: { name: "x", version, ecosystem: "crates.io" }, vulnerabilities: [{ id: "RUSTSEC-2026-0001", affected }] }] }] });
+  const range = (...events) => ({ package: { name: "x", ecosystem: "crates.io" }, ranges: [{ type: "SEMVER", events }] });
+  const multi = [range({ introduced: "0.0.0-0" }, { fixed: "0.21.11" }, { introduced: "0.22.0" }, { fixed: "0.22.4" }, { introduced: "0.23.0" }, { fixed: "0.23.5" })];
+  const fix = (version, affected = multi) => r.parseOsv(doc(version, affected))[0].fixedVersion;
+  assert.equal(fix("0.23.4"), "0.23.5");
+  assert.equal(fix("0.22.1"), "0.22.4");
+  assert.equal(fix("0.21.2"), "0.21.11");
+  // GitHub records split the branches into several affected entries.
+  assert.equal(fix("0.23.4", [range({ introduced: "0" }, { fixed: "0.21.11" }), range({ introduced: "0.23.0" }, { fixed: "0.23.5" })]), "0.23.5");
+  // Numeric comparison: 0.9.5 is below 0.10.1.
+  assert.equal(fix("0.9.5", [range({ introduced: "0.9.0" }, { fixed: "0.10.1" })]), "0.10.1");
+  // Outside every interval: the smallest fixed version above the installed one, else null.
+  assert.equal(fix("0.22.7", [range({ introduced: "0.21.0" }, { fixed: "0.21.11" }), range({ introduced: "0.23.0" }, { fixed: "0.23.5" })]), "0.23.5");
+  assert.equal(fix("1.0.0"), null);
+  assert.equal(fix("0.23.4", [range({ introduced: "0.23.0" }, { last_affected: "0.23.9" })]), null);
+});
+test("merge: a fixed version above the installed one is preferred", () => {
+  const a = { source: "osv", id: "GHSA-1", aliases: [], package: "x", ecosystem: "cargo", version: "0.23.4", fixedVersion: "0.21.11", severity: "high", title: "t", url: null };
+  const b = { ...a, source: "dependabot", version: null, fixedVersion: "0.23.5" };
+  assert.equal(r.mergeFindings([[a], [b]])[0].fixedVersion, "0.23.5");
+  assert.equal(r.mergeFindings([[a]])[0].fixedVersion, "0.21.11");
+});
 test("cargo-deny: advisory id and aliases, (workspace) lint, help and note dropped", () => {
   const f = r.parseCargoDeny(fx("cargo-deny.jsonl"));
   assert.deepEqual(f.map((x) => x.id), ["RUSTSEC-2024-0399", "RUSTSEC-2024-0384", "license-not-encountered"]);
@@ -63,14 +88,14 @@ test("cargo-deny: advisory id and aliases, (workspace) lint, help and note dropp
   assert.equal(f[0].package, "rustls"); assert.equal(f[0].version, "0.23.17");
   assert.equal(f[0].ecosystem, "cargo"); assert.equal(f[0].url, "https://rustsec.org/advisories/RUSTSEC-2024-0399.html");
   assert.equal(f[2].package, "(workspace)"); assert.equal(f[2].version, null); assert.equal(f[2].url, null);
-  assert.deepEqual(r.parseCargoDeny(""), []);
+  assert.throws(() => r.parseCargoDeny(""), /cut short/);
 });
 test("cargo-deny: the policy level is not a severity, a numeric CVSS score is", () => {
   const f = r.parseCargoDeny(fx("cargo-deny.jsonl"));
   assert.ok(f.every((x) => x.severity === "unknown"));
   const line = (cvss) => JSON.stringify({ type: "diagnostic", fields: { severity: "error", code: "vulnerability", message: "m", graphs: [{ Krate: { name: "a", version: "1" } }], advisory: { id: "RUSTSEC-2026-0001", aliases: [], cvss } } });
-  assert.equal(r.parseCargoDeny(line(9.8))[0].severity, "critical");
-  assert.equal(r.parseCargoDeny(line({ score: 5.3 }))[0].severity, "medium");
+  assert.equal(r.parseCargoDeny(`${line(9.8)}\n${SUMMARY}\n`)[0].severity, "critical");
+  assert.equal(r.parseCargoDeny(`${line({ score: 5.3 })}\n${SUMMARY}\n`)[0].severity, "medium");
 });
 test("cargo-deny: a stray non-JSON line is skipped, output with no JSON record throws", () => {
   const text = "2026-12-08 WARN fetching advisory database\n" + fx("cargo-deny.jsonl");
@@ -84,7 +109,13 @@ test("cargo-deny: an ERROR log alone is a failed run, with diagnostics it is not
   const f = r.parseCargoDeny(log + "\n" + fx("cargo-deny.jsonl"));
   assert.equal(f.length, 3);
   const warn = JSON.stringify({ type: "log", fields: { level: "WARN", message: "advisory database is stale" } });
-  assert.deepEqual(r.parseCargoDeny(warn), []);
+  assert.deepEqual(r.parseCargoDeny(`${warn}\n${SUMMARY}`), []);
+});
+test("cargo-deny: output without the summary record is a run cut short", () => {
+  const cut = fx("cargo-deny.jsonl").trimEnd().split("\n").slice(0, -1).join("\n");
+  assert.throws(() => r.parseCargoDeny(cut), /^Error: cargo-deny: output ends without the summary record: the run was cut short$/);
+  const warn = JSON.stringify({ type: "log", fields: { level: "WARN", message: "advisory database is stale" } });
+  assert.throws(() => r.parseCargoDeny(warn), /cut short/);
 });
 test("error documents throw instead of looking like a clean scan", () => {
   assert.throws(() => r.parseOsv("{}"));
@@ -105,9 +136,9 @@ test("npm audit: one finding per advisory, transitive names skipped", () => {
 });
 test("trivy: fields of the fixture findings, results without vulnerabilities skipped", () => {
   const f = r.parseTrivy(fx("trivy.json"));
-  assert.equal(f.length, 2);
+  assert.equal(f.length, 4);
   assert.equal(f[0].id, "CVE-2024-13176"); assert.equal(f[0].package, "libssl3");
-  assert.equal(f[0].fixedVersion, null); assert.equal(f[0].severity, "low");
+  assert.equal(f[0].fixedVersion, null); assert.equal(f[0].severity, "medium");
   assert.equal(f[1].fixedVersion, "2.36-9+deb12u10"); assert.equal(f[1].severity, "medium");
   assert.deepEqual(r.parseTrivy(JSON.stringify({ SchemaVersion: 2 })), []);
 });
@@ -193,7 +224,8 @@ test("failed scanner is reported, others still rendered", () => {
   for (const n of fs.readdirSync(path.join(__dirname, "fixtures", "security"))) fs.copyFileSync(path.join(__dirname, "fixtures", "security", n), path.join(inp, n));
   fs.writeFileSync(path.join(inp, "trivy.json"), "garbage"); fs.writeFileSync(path.join(inp, "trivy.status"), "failed");
   const res = r.writeReport({ inputDir: inp, outDir: out, date: "2026-12-08", runUrl: "https://example/run/2", dryRun: true });
-  assert.match(res.readme, /trivy.*failed/i); assert.match(res.readme, /osv/i);
+  assert.match(res.readme, /^\| Trivy \| failed, see \[run 2\]\(https:\/\/example\/run\/2\) \| not recorded \| not read \|$/m);
+  assert.match(res.readme, /^\| OSV-Scanner \| ok \| not recorded \| 2 \|$/m);
 });
 test("retention deletes journals older than twelve months only", () => {
   const out = tmp("sec-");
@@ -243,22 +275,45 @@ test("second run: open since, accepted, expired and fixed from the previous stat
   assert.match(res.readme, /## Fixed since the previous report \(2026-12-07\)/);
   assert.match(res.readme, /RUSTSEC-2024-0421.*idna.*medium.*2026-11-20/);
   assert.doesNotMatch(res.readme, /#139/);
-  assert.match(res.readme, /CVE-2024-13176.*libssl3.*Low severity in the Debian base image, no fixed package yet \| 2027-03-01/);
+  assert.match(res.readme, /CVE-2024-13176.*libssl3.*No fixed package in the Debian base image yet \| 2027-03-01/);
   assert.match(res.readme, /\(\[run 77\]\(https:\/\/github\.com\/o\/r\/actions\/runs\/77\)\)/);
   const sections = [...res.readme.matchAll(/^## (.*)$/gm)].map((m) => m[1].replace(/ \(.*\)$/, ""));
   assert.deepEqual(sections, ["Scanners", "Open findings", "Dependabot", "Fixed since the previous report", "Accepted findings", "How to read this report"]);
   r.assertAscii(res.readme); r.assertAscii(res.journalLine);
 });
-test("merged pull requests: since the previous report date, all of them on the first run", () => {
-  const out = outWithHistory();
-  const state = JSON.parse(fs.readFileSync(path.join(out, "state.json"), "utf8"));
-  const readme = (date) => {
-    fs.writeFileSync(path.join(out, "state.json"), JSON.stringify({ ...state, date }));
-    return r.writeReport({ inputDir: FIXTURES, outDir: out, date: "2026-12-08", runUrl: "u", dryRun: true }).readme;
-  };
-  assert.match(readme("2026-12-05"), /\[#139 Bump vite from 6\.0\.7 to 6\.1\.0\]\(https:\/\/github\.com\/baptgb\/mbox-viewer\/pull\/139\), merged on 2026-12-05/);
-  assert.doesNotMatch(readme("2026-12-06"), /#139 Bump vite/);
-  assert.match(r.writeReport({ inputDir: FIXTURES, outDir: tmp("sec-"), date: "2026-12-08", runUrl: "u", dryRun: true }).readme, /#139 Bump vite/);
+test("merged pull requests: each one listed once, none on the first run", () => {
+  const out = tmp("sec-");
+  const prs = JSON.parse(fx("dependabot-prs.json"));
+  const run = (date, n, list = prs, status = null) => runOn(out, date, (inp) => {
+    fs.writeFileSync(path.join(inp, "dependabot-prs.json"), JSON.stringify(list));
+    if (status) fs.writeFileSync(path.join(inp, "dependabot-prs.status"), status);
+  }, n);
+  const first = run("2026-12-05", 1);
+  assert.ok(first.readme.includes("1 Dependabot pull request was merged before this first report."));
+  assert.doesNotMatch(first.readme, /#139 Bump vite/);
+  assert.deepEqual(readState(out).reportedMergedPrs, [139]);
+  const merged = (number, at) => ({ number, title: `Bump p${number}`, url: `https://github.com/baptgb/mbox-viewer/pull/${number}`, state: "MERGED", mergedAt: at });
+  // Merged before the run of its day: listed by that run only.
+  const withNew = [merged(145, "2026-12-06T03:00:00Z"), ...prs];
+  const day = run("2026-12-06", 2, withNew);
+  assert.ok(day.readme.includes("[#145 Bump p145](https://github.com/baptgb/mbox-viewer/pull/145), merged on 2026-12-06"));
+  assert.doesNotMatch(day.readme, /#139 Bump vite/);
+  assert.match(day.journalLine, /fixed: 1 Dependabot PR merged/);
+  // A second run on the same date lists it again, the next day does not.
+  assert.ok(run("2026-12-06", 3, withNew).readme.includes("#145 Bump p145"));
+  const next = run("2026-12-07", 4, withNew);
+  assert.doesNotMatch(next.readme, /#145 Bump p145/);
+  assert.doesNotMatch(next.journalLine, /Dependabot PR/);
+  // The pull requests could not be read: nothing listed, nothing forgotten.
+  const withLater = [merged(146, "2026-12-07T10:00:00Z"), ...withNew];
+  const failed = run("2026-12-08", 5, withLater, "failed");
+  assert.doesNotMatch(failed.readme, /#146/);
+  assert.deepEqual(readState(out).reportedMergedPrs, [139, 145]);
+  assert.ok(run("2026-12-09", 6, withLater).readme.includes("#146 Bump p146"));
+  assert.deepEqual(readState(out).reportedMergedPrs, [139, 145, 146]);
+  // A previous state without the list: recorded, not listed, and this is not a first report.
+  const old = r.writeReport({ inputDir: FIXTURES, outDir: outWithHistory(), date: "2026-12-08", runUrl: "u", dryRun: true }).readme;
+  assert.doesNotMatch(old, /#139|before this first report|This is the first report/);
 });
 test("journal: header on creation, one line appended per run, state written", () => {
   const out = tmp("sec-");
@@ -273,7 +328,7 @@ test("journal: header on creation, one line appended per run, state written", ()
   assert.match(second.journalLine, /^\| 2026-12-09 \| \[run 2\]\(https:\/\/example\/run\/2\) \| 7 \| 0 \| 0 \| no change \|$/);
   const state = JSON.parse(fs.readFileSync(path.join(out, "state.json"), "utf8"));
   assert.equal(state.date, "2026-12-09");
-  assert.deepEqual(state.findings["rustls@GHSA-qg5g-gv98-5ffh"], { firstSeen: "2026-12-08", severity: "high", sources: ["cargo-deny", "osv", "dependabot"] });
+  assert.deepEqual(state.findings["rustls@GHSA-qg5g-gv98-5ffh"], { firstSeen: "2026-12-08", severity: "high", sources: ["cargo-deny", "osv", "dependabot"], ids: ["GHSA-qg5g-gv98-5ffh", "RUSTSEC-2024-0399"] });
 });
 test("journal note: at most three ids, new before fixed", () => {
   const f = (id) => ({ key: `p@${id}`, source: "osv", sources: ["osv"], id, aliases: [], package: "p", ecosystem: "npm", version: "1", fixedVersion: null, severity: "low", title: "t", url: null });
@@ -281,9 +336,10 @@ test("journal note: at most three ids, new before fixed", () => {
   const rep = r.diffState(prev, [f("GHSA-a"), f("GHSA-b"), f("GHSA-c")], [], "2026-12-08");
   const line = r.renderJournalLine(rep, { runUrl: "https://example/run/5", scanners: [], prs: [], previousDate: "2026-12-07" });
   assert.equal(line, "| 2026-12-08 | [run 5](https://example/run/5) | 3 | 3 | 1 | new: GHSA-a in p; new: GHSA-b in p; new: GHSA-c in p; and 1 more |");
-  assert.deepEqual(r.nextState(rep).findings["p@GHSA-a"], { firstSeen: "2026-12-08", severity: "low", sources: ["osv"] });
+  assert.deepEqual(r.nextState(rep).findings["p@GHSA-a"], { firstSeen: "2026-12-08", severity: "low", sources: ["osv"], ids: ["GHSA-a"] });
   const merged = [{ number: 9, title: "Bump", url: "https://example/pr/9", state: "merged", mergedAt: "2026-12-07T10:00:00Z" }, { number: 8, title: "Old", url: "https://example/pr/8", state: "merged", mergedAt: "2026-12-01T10:00:00Z" }];
   const quiet = r.diffState(prev, [], [], "2026-12-08");
+  quiet.mergedPrs = r.mergedPrs({ date: "2026-12-07", reportedMergedPrs: [8] }, merged, true, "2026-12-08");
   assert.equal(r.renderJournalLine(quiet, { runUrl: "https://example/run", scanners: [], prs: merged, previousDate: "2026-12-07" }), "| 2026-12-08 | [run](https://example/run) | 0 | 0 | 1 | fixed: 1 Dependabot PR merged; fixed: GHSA-old in q |");
 });
 test("no open finding and dashes from the scanners kept out of the text", () => {
@@ -327,8 +383,8 @@ test("a failed scanner's findings are carried over, not fixed, and not new when 
   runOn(out, "2026-12-06");
   const failed = runOn(out, "2026-12-07", trivyFailed, 2);
   assert.deepEqual(failed.counts, { open: 7, new: 0, fixed: 0 });
-  assert.match(failed.readme, /\| libssl3 \| unknown \| low \| none known \| 2026-12-06, carried over: Trivy failed this run \|$/m);
-  assert.deepEqual(readState(out).findings["libssl3@CVE-2024-13176"], { firstSeen: "2026-12-06", severity: "low", sources: ["trivy"] });
+  assert.match(failed.readme, /\| libssl3 \| unknown \(carried over\) \| medium \| none known \(carried over\) \| 2026-12-06, carried over: Trivy failed this run \|$/m);
+  assert.deepEqual(readState(out).findings["libssl3@CVE-2024-13176"], { firstSeen: "2026-12-06", severity: "medium", sources: ["trivy"], ids: ["CVE-2024-13176"] });
   const back = runOn(out, "2026-12-08", () => {}, 3);
   assert.deepEqual(back.counts, { open: 7, new: 0, fixed: 0 });
   assert.equal(readState(out).findings["libssl3@CVE-2024-13176"].firstSeen, "2026-12-06");
@@ -372,4 +428,67 @@ test("values from outside are cell-safe and unsafe link targets are dropped", ()
   const readme = r.renderReadme(rep, { runUrl: "https://example/run/1", scanners: [], prs, previousDate: "2026-12-07" });
   assert.ok(readme.includes("| Trivy | weird-1 | p | 1\\|2 | low | none known | 2026\\|12 |"));
   assert.ok(readme.includes("- #2 t\n") && !readme.includes("javascript:"));
+});
+
+test("a finding whose advisory gets a new identifier keeps its date and its acceptance", () => {
+  const deny = (aliases = []) => ({ source: "cargo-deny", id: "RUSTSEC-2026-0012", aliases, package: "x", ecosystem: "cargo", version: "1.0.0", fixedVersion: null, severity: "unknown", title: "t", url: null });
+  const osv = (id, aliases) => ({ source: "osv", id, aliases, package: "x", ecosystem: "cargo", version: "1.0.0", fixedVersion: "1.0.1", severity: "high", title: "t", url: null });
+  const day1 = r.mergeFindings([[deny()], [osv("RUSTSEC-2026-0012", [])]]);
+  const day2 = r.mergeFindings([[deny()], [osv("GHSA-abcd-efgh-ijkl", ["RUSTSEC-2026-0012"])]]);
+  assert.equal(day2[0].key, "x@GHSA-abcd-efgh-ijkl");
+  const s1 = r.nextState(r.diffState(null, day1, [], "2026-12-07"));
+  assert.deepEqual(s1.findings["x@RUSTSEC-2026-0012"].ids, ["RUSTSEC-2026-0012"]);
+  const rep = r.diffState(s1, day2, [], "2026-12-08");
+  assert.equal(rep.fixed.length, 0); assert.equal(rep.open.length, 1);
+  assert.equal(rep.open[0].isNew, false); assert.equal(rep.open[0].firstSeen, "2026-12-07");
+  assert.equal(rep.open[0].key, "x@GHSA-abcd-efgh-ijkl"); assert.equal(rep.open[0].renamedFrom, "RUSTSEC-2026-0012");
+  assert.match(r.renderReadme(rep, { runUrl: "u", scanners: [], prs: [], previousDate: "2026-12-07" }), /\| 2026-12-07, was RUSTSEC-2026-0012 \|$/m);
+  assert.match(r.renderJournalLine(rep, { runUrl: "u", scanners: [], prs: [], previousDate: "2026-12-07" }), /\| 1 \| 0 \| 0 \| no change \|$/);
+  // The acceptance written for the old identifier still applies.
+  const accepted = [{ key: "x@RUSTSEC-2026-0012", reason: "r", until: "2027-01-01" }];
+  const acc = r.diffState(s1, day2, accepted, "2026-12-08");
+  assert.equal(acc.open.length, 0); assert.equal(acc.accepted.length, 1); assert.equal(acc.fixed.length, 0);
+  assert.equal(acc.accepted[0].firstSeen, "2026-12-07"); assert.deepEqual(acc.unmatchedAccepted, []);
+  // A state written before the identifiers were stored falls back to the id of the key.
+  const legacy = { date: "2026-12-07", findings: { "x@RUSTSEC-2026-0012": { firstSeen: "2026-12-01", severity: "high", sources: ["cargo-deny", "osv"] } } };
+  const fromLegacy = r.diffState(legacy, day2, [], "2026-12-08");
+  assert.equal(fromLegacy.fixed.length, 0); assert.equal(fromLegacy.open[0].firstSeen, "2026-12-01");
+  // OSV-Scanner fails the next day: cargo-deny alone gives the RUSTSEC id, the key does not flip back.
+  const s2 = r.nextState(rep);
+  assert.deepEqual(s2.findings["x@GHSA-abcd-efgh-ijkl"].ids, ["GHSA-abcd-efgh-ijkl", "RUSTSEC-2026-0012"]);
+  const day3 = r.diffState(s2, r.mergeFindings([[deny()]]), accepted, "2026-12-09", ["osv"]);
+  assert.equal(day3.fixed.length, 0); assert.equal(day3.accepted.length, 1);
+  assert.equal(day3.accepted[0].key, "x@GHSA-abcd-efgh-ijkl"); assert.equal(day3.accepted[0].renamedFrom, undefined);
+  // A second run on the date of the rename shows it again.
+  const again = r.diffState({ ...s2, previousDate: "2026-12-07" }, day2, [], "2026-12-08");
+  assert.equal(again.open[0].renamedFrom, "RUSTSEC-2026-0012"); assert.equal(again.open[0].isNew, false);
+});
+test("trivy findings below medium are counted, not listed, and never open or fixed", () => {
+  const res = r.writeReport({ inputDir: FIXTURES, outDir: tmp("sec-"), date: "2026-12-08", runUrl: "https://example/run/1", dryRun: true });
+  assert.match(res.readme, /^\| Trivy \| ok \| not recorded \| 2, plus 2 low or unknown not listed \|$/m);
+  assert.ok(res.readme.includes("Trivy: 2 low or unknown findings not listed (operating-system packages, mostly without a fix)."));
+  assert.doesNotMatch(res.readme, /CVE-2011-3374|TEMP-0841856/);
+  assert.deepEqual(res.counts, { open: 7, new: 7, fixed: 0 });
+  // A listed finding that a new rating puts below medium leaves the table without being fixed.
+  const out = tmp("sec-");
+  fs.writeFileSync(path.join(out, "state.json"), JSON.stringify({ date: "2026-12-07", findings: { "apt@CVE-2011-3374": { firstSeen: "2026-12-01", severity: "medium", sources: ["trivy"] } } }));
+  const quiet = r.writeReport({ inputDir: FIXTURES, outDir: out, date: "2026-12-08", runUrl: "u", dryRun: false });
+  assert.equal(quiet.counts.fixed, 0);
+  assert.equal(readState(out).findings["apt@CVE-2011-3374"], undefined);
+  const one = r.writeReport({ inputDir: inputCopy(), outDir: tmp("sec-"), date: "2026-12-08", runUrl: "u", dryRun: true });
+  assert.ok(one.readme.includes("Trivy: 2 low or unknown findings"));
+});
+test("carried-over rows say why their version is unknown, and a skipped scanner is not a failed one", () => {
+  const prev = { date: "2026-12-07", findings: { "x@GHSA-only-dependabot": { firstSeen: "2026-12-01", severity: "high", sources: ["dependabot"] } } };
+  const rep = r.diffState(prev, [], [], "2026-12-08", ["dependabot-alerts"]);
+  const readme = r.renderReadme(rep, { runUrl: "u", scanners: [{ name: "dependabot-alerts", status: "skipped", count: 0, version: null }], prs: [], previousDate: "2026-12-07" });
+  assert.match(readme, /\| x \| unknown \(carried over\) \| high \| none known \(carried over\) \| 2026-12-01, carried over: Dependabot not read this run \|$/m);
+  const failed = r.renderReadme(rep, { runUrl: "u", scanners: [{ name: "dependabot-alerts", status: "unparsable", count: 0, version: null }], prs: [], previousDate: "2026-12-07" });
+  assert.match(failed, /carried over: Dependabot failed this run \|$/m);
+});
+test("the report header links the website page, how to read says when the journal changes", () => {
+  const readme = r.renderReadme(r.diffState(null, [], [], "2026-12-08"), { runUrl: "u", scanners: [], prs: [], previousDate: null });
+  assert.ok(readme.includes("How the check works: https://baptgb.github.io/mbox-viewer/docs/about/security.html"));
+  assert.ok(readme.includes("Every run on main rewrites this file and adds one line per day to the month's file in `journal/` (a second run on the same day replaces that day's line)."));
+  assert.ok(readme.includes("low or unknown"));
 });

@@ -13,7 +13,7 @@
               "affected": [
                 {
                   "package": { "name": "rustls", "ecosystem": "crates.io" },
-                  "ranges": [{ "type": "SEMVER", "events": [{ "introduced": "0.23.13" }, { "fixed": "0.23.18" }] }]
+                  "ranges": [{ "type": "SEMVER", "events": [{ "introduced": "0.21.0" }, { "fixed": "0.21.12" }, { "introduced": "0.22.0" }, { "fixed": "0.22.5" }, { "introduced": "0.23.13" }, { "fixed": "0.23.18" }] }]
                 }
               ]
             },

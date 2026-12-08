@@ -12,7 +12,7 @@
           "VulnerabilityID": "CVE-2024-13176",
           "PkgName": "libssl3",
           "InstalledVersion": "3.0.15-1~deb12u1",
-          "Severity": "LOW",
+          "Severity": "MEDIUM",
           "Title": "openssl: Timing side-channel in ECDSA signature computation",
           "PrimaryURL": "https://avd.aquasec.com/nvd/cve-2024-13176"
         },
@@ -24,6 +24,22 @@
           "Severity": "MEDIUM",
           "Title": "glibc: buffer overflow in the assert() function",
           "PrimaryURL": "https://avd.aquasec.com/nvd/cve-2025-0395"
+        },
+        {
+          "VulnerabilityID": "CVE-2011-3374",
+          "PkgName": "apt",
+          "InstalledVersion": "2.6.1",
+          "Severity": "LOW",
+          "Title": "It was found that apt-key in apt, all versions, do not correctly validate gpg keys",
+          "PrimaryURL": "https://avd.aquasec.com/nvd/cve-2011-3374"
+        },
+        {
+          "VulnerabilityID": "TEMP-0841856-B18BAF",
+          "PkgName": "bash",
+          "InstalledVersion": "5.2.15-2+b7",
+          "Severity": "UNKNOWN",
+          "Title": "[Privilege escalation possible to other user than root]",
+          "PrimaryURL": "https://security-tracker.debian.org/tracker/TEMP-0841856-B18BAF"
         }
       ]
     },
