@@ -10,7 +10,7 @@
       "severity": "high",
       "summary": "rustls network-reachable panic in Acceptor::accept"
     },
-    "security_vulnerability": { "vulnerable_version_range": ">= 0.23.13, < 0.23.19", "first_patched_version": { "identifier": "0.23.19" } }
+    "security_vulnerability": { "vulnerable_version_range": ">= 0.23.13, < 0.23.18", "first_patched_version": { "identifier": "0.23.18" } }
   },
   {
     "number": 11,

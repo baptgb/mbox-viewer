@@ -2,8 +2,10 @@
 //
 // This part turns the JSON of each scanner (cargo-deny, OSV-Scanner, npm audit, Trivy, the
 // Dependabot pull requests and alerts) into normalised findings, and merges the same advisory
-// seen by several scanners into one. Every parser throws on unparsable JSON (the caller records
-// the failure) and tolerates missing fields.
+// seen by several scanners into one. Every parser throws on unparsable JSON and on an error
+// document (the expected top-level container absent or of the wrong type), so that the caller
+// records a failed scanner instead of a clean scan; inside the container, missing fields are
+// tolerated.
 "use strict";
 
 const SEVERITY_RANK = { unknown: 0, low: 1, medium: 2, high: 3, critical: 4 };
@@ -64,18 +66,31 @@ function finding(fields) {
   };
 }
 
-/** cargo-deny `--format json`: one JSON object per line, only the diagnostics count. */
+/**
+ * cargo-deny `--format json`: one JSON object per line, only the diagnostics count. A line that
+ * is not a JSON object (a stray log line) is skipped; output with no JSON record at all throws.
+ * cargo-deny's level (error, warning) is a policy level, not the advisory's severity: the
+ * severity is `unknown` unless the advisory carries a numeric CVSS score.
+ */
 function parseCargoDeny(text) {
   const out = [];
+  let records = 0;
+  let stray = 0;
   for (const line of String(text).split("\n")) {
     if (line.trim() === "") continue;
+    if (!line.trimStart().startsWith("{")) {
+      stray += 1;
+      continue;
+    }
     const record = obj(JSON.parse(line));
+    records += 1;
     if (record.type !== "diagnostic") continue;
     const f = obj(record.fields);
     const level = String(f.severity || "").toLowerCase();
     if (level !== "error" && level !== "warning") continue;
     const advisory = obj(f.advisory);
     const id = str(advisory.id) || str(f.code) || "(unknown)";
+    const cvss = advisory.cvss;
     const krate = obj(obj(arr(f.graphs)[0]).Krate);
     out.push(finding({
       source: "cargo-deny",
@@ -84,11 +99,13 @@ function parseCargoDeny(text) {
       package: str(krate.name) || "(workspace)",
       ecosystem: "cargo",
       version: str(krate.version),
-      severity: severityOf(level),
+      // A CVSS vector string is not a score: severityOf gives unknown for it.
+      severity: severityOf(cvss && typeof cvss === "object" ? cvss.score : cvss),
       title: str(f.message) || id,
       url: id.startsWith("RUSTSEC-") ? `https://rustsec.org/advisories/${id}.html` : null,
     }));
   }
+  if (stray > 0 && records === 0) throw new Error("cargo-deny: no JSON record in the output");
   return out;
 }
 
@@ -119,11 +136,14 @@ function osvSeverity(vuln, groups) {
   return group ? severityOf(group.max_severity) : "unknown";
 }
 
+const osvUrl = (id) => `https://osv.dev/vulnerability/${id}`;
+
 /** OSV-Scanner `--format json`: one finding per package and advisory, a GHSA preferred as id. */
 function parseOsv(text) {
   const data = obj(JSON.parse(text));
+  if (!Array.isArray(data.results)) throw new Error("OSV-Scanner: no results array");
   const out = [];
-  for (const result of arr(data.results)) {
+  for (const result of data.results) {
     for (const entry of arr(obj(result).packages)) {
       const pkg = obj(obj(entry).package);
       const name = str(pkg.name) || "(unknown)";
@@ -143,7 +163,10 @@ function parseOsv(text) {
           for (const i of ids) previous.ids.add(i);
           if (SEVERITY_RANK[severity] > SEVERITY_RANK[f.severity]) f.severity = severity;
           if (!f.fixedVersion) f.fixedVersion = osvFixedVersion(vuln, name);
-          if (!f.id.startsWith("GHSA-") && id.startsWith("GHSA-")) f.id = id;
+          if (!f.id.startsWith("GHSA-") && id.startsWith("GHSA-")) {
+            f.id = id;
+            f.url = osvUrl(id);
+          }
           f.aliases = [...previous.ids].filter((i) => i !== f.id);
           continue;
         }
@@ -157,7 +180,7 @@ function parseOsv(text) {
           fixedVersion: osvFixedVersion(vuln, name),
           severity,
           title: str(vuln.summary) || id,
-          url: `https://osv.dev/vulnerability/${ownId}`,
+          url: osvUrl(id),
         });
         seen.push({ ids: new Set(ids), finding: f });
         out.push(f);
@@ -170,8 +193,11 @@ function parseOsv(text) {
 /** `npm audit --json`: one finding per advisory object in `via` (names of other packages skipped). */
 function parseNpmAudit(text) {
   const data = obj(JSON.parse(text));
+  if (data.error !== undefined) throw new Error(`npm audit: ${str(obj(data.error).summary) || "error"}`);
+  const vulns = data.vulnerabilities;
+  if (!vulns || typeof vulns !== "object" || Array.isArray(vulns)) throw new Error("npm audit: no vulnerabilities object");
   const out = [];
-  for (const [key, raw] of Object.entries(obj(data.vulnerabilities))) {
+  for (const [key, raw] of Object.entries(vulns)) {
     const entry = obj(raw);
     const name = str(entry.name) || key;
     const fix = obj(entry.fixAvailable);
@@ -199,6 +225,10 @@ function parseNpmAudit(text) {
 /** Trivy `--format json` on the Docker image. */
 function parseTrivy(text) {
   const data = obj(JSON.parse(text));
+  if (data.SchemaVersion === undefined) throw new Error("Trivy: no SchemaVersion");
+  if (data.Results !== undefined && data.Results !== null && !Array.isArray(data.Results)) {
+    throw new Error("Trivy: Results is not an array");
+  }
   const out = [];
   for (const raw of arr(data.Results)) {
     const result = obj(raw);
@@ -223,10 +253,17 @@ function parseTrivy(text) {
   return out;
 }
 
+/** The top-level array of a `gh` output; an object (`{"message": ...}`) is an error. */
+function ghArray(text, what) {
+  const data = JSON.parse(text);
+  if (!Array.isArray(data)) throw new Error(`${what}: ${str(obj(data).message) || "not an array"}`);
+  return data;
+}
+
 /** `gh pr list --json number,title,url,state,mergedAt,createdAt`: open and merged pull requests. */
 function parseDependabotPrs(text) {
   const out = [];
-  for (const raw of arr(JSON.parse(text))) {
+  for (const raw of ghArray(text, "Dependabot pull requests")) {
     const pr = obj(raw);
     const state = String(pr.state || "").toLowerCase();
     if (state !== "open" && state !== "merged") continue;
@@ -244,7 +281,7 @@ function parseDependabotPrs(text) {
 /** `gh api repos/OWNER/REPO/dependabot/alerts`: the open alerts. */
 function parseDependabotAlerts(text) {
   const out = [];
-  for (const raw of arr(JSON.parse(text))) {
+  for (const raw of ghArray(text, "Dependabot alerts")) {
     const alert = obj(raw);
     if (alert.state != null && alert.state !== "open") continue;
     const advisory = obj(alert.security_advisory);

@@ -1,7 +1,7 @@
 [
   {
     "number": 142,
-    "title": "Bump rustls from 0.23.18 to 0.23.19 in /src-tauri",
+    "title": "Bump rustls from 0.23.17 to 0.23.18 in /src-tauri",
     "url": "https://github.com/baptgb/mbox-viewer/pull/142",
     "state": "OPEN",
     "mergedAt": null,

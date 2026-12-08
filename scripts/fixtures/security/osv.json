@@ -4,34 +4,34 @@
       "source": { "path": "/github/workspace/src-tauri/Cargo.lock", "type": "lockfile" },
       "packages": [
         {
-          "package": { "name": "rustls", "version": "0.23.18", "ecosystem": "crates.io" },
+          "package": { "name": "rustls", "version": "0.23.17", "ecosystem": "crates.io" },
           "vulnerabilities": [
             {
-              "id": "RUSTSEC-2025-0003",
+              "id": "RUSTSEC-2024-0399",
               "aliases": ["GHSA-qg5g-gv98-5ffh"],
-              "summary": "Infinite loop in rustls::conn::ConnectionCommon::complete_io() with proper client input",
+              "summary": "rustls network-reachable panic in `Acceptor::accept`",
               "affected": [
                 {
                   "package": { "name": "rustls", "ecosystem": "crates.io" },
-                  "ranges": [{ "type": "SEMVER", "events": [{ "introduced": "0.23.13" }, { "fixed": "0.23.19" }] }]
+                  "ranges": [{ "type": "SEMVER", "events": [{ "introduced": "0.23.13" }, { "fixed": "0.23.18" }] }]
                 }
               ]
             },
             {
               "id": "GHSA-qg5g-gv98-5ffh",
-              "aliases": ["RUSTSEC-2025-0003"],
+              "aliases": ["RUSTSEC-2024-0399"],
               "summary": "rustls network-reachable panic in Acceptor::accept",
               "severity": [{ "type": "CVSS_V3", "score": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H" }],
               "database_specific": { "severity": "HIGH" },
               "affected": [
                 {
                   "package": { "name": "rustls", "ecosystem": "crates.io" },
-                  "ranges": [{ "type": "ECOSYSTEM", "events": [{ "introduced": "0.23.13" }, { "fixed": "0.23.19" }] }]
+                  "ranges": [{ "type": "ECOSYSTEM", "events": [{ "introduced": "0.23.13" }, { "fixed": "0.23.18" }] }]
                 }
               ]
             }
           ],
-          "groups": [{ "ids": ["GHSA-qg5g-gv98-5ffh", "RUSTSEC-2025-0003"], "aliases": ["GHSA-qg5g-gv98-5ffh", "RUSTSEC-2025-0003"], "max_severity": "7.5" }]
+          "groups": [{ "ids": ["GHSA-qg5g-gv98-5ffh", "RUSTSEC-2024-0399"], "aliases": ["GHSA-qg5g-gv98-5ffh", "RUSTSEC-2024-0399"], "max_severity": "7.5" }]
         }
       ]
     },
