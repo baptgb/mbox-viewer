@@ -3,7 +3,7 @@ title: Confidentialité
 description: Mbox Viewer fonctionne hors ligne et garde votre courrier sur votre ordinateur. Voyez ce qu'il stocke, ce qu'il bloque et ce qu'un agent IA peut lire.
 section: about
 order: 1
-updated: 2026-12-07
+updated: 2026-12-08
 related:
   - mcp/permissions
   - reading/attachments
@@ -133,6 +133,10 @@ version, ni identifiant. La ligne de commande, le serveur MCP et l'image Docker 
 jamais les mises à jour. L'application ne télécharge ni n'installe jamais une nouvelle version.
 **Voir la release** ouvre la page de la version dans votre navigateur, et la page
 [Journal des modifications et versions](/docs/about/changelog) explique comment l'installer.
+
+Le projet lui-même est vérifié chaque jour pour repérer les dépendances qui ont des vulnérabilités
+connues. La page [Vérification de sécurité](/docs/about/security) explique ce qui est vérifié et
+où se trouve le rapport.
 
 ## Comment l'application vous protège-t-elle d'un e-mail malveillant ?
 

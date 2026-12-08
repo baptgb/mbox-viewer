@@ -17,14 +17,14 @@
   </url>
   <url>
     <loc>https://baptgb.github.io/mbox-viewer/docs/</loc>
-    <lastmod>2026-12-07</lastmod>
+    <lastmod>2026-12-08</lastmod>
     <xhtml:link rel="alternate" hreflang="en" href="https://baptgb.github.io/mbox-viewer/docs/"/>
     <xhtml:link rel="alternate" hreflang="fr" href="https://baptgb.github.io/mbox-viewer/fr/docs/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://baptgb.github.io/mbox-viewer/docs/"/>
   </url>
   <url>
     <loc>https://baptgb.github.io/mbox-viewer/fr/docs/</loc>
-    <lastmod>2026-12-07</lastmod>
+    <lastmod>2026-12-08</lastmod>
     <xhtml:link rel="alternate" hreflang="en" href="https://baptgb.github.io/mbox-viewer/docs/"/>
     <xhtml:link rel="alternate" hreflang="fr" href="https://baptgb.github.io/mbox-viewer/fr/docs/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://baptgb.github.io/mbox-viewer/docs/"/>
@@ -444,7 +444,7 @@
   </url>
   <url>
     <loc>https://baptgb.github.io/mbox-viewer/docs/about/privacy.html</loc>
-    <lastmod>2026-12-07</lastmod>
+    <lastmod>2026-12-08</lastmod>
     <xhtml:link rel="alternate" hreflang="en" href="https://baptgb.github.io/mbox-viewer/docs/about/privacy.html"/>
     <xhtml:link rel="alternate" hreflang="fr" href="https://baptgb.github.io/mbox-viewer/fr/docs/about/privacy.html"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://baptgb.github.io/mbox-viewer/docs/about/privacy.html"/>
@@ -455,6 +455,13 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://baptgb.github.io/mbox-viewer/docs/about/limits.html"/>
     <xhtml:link rel="alternate" hreflang="fr" href="https://baptgb.github.io/mbox-viewer/fr/docs/about/limits.html"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://baptgb.github.io/mbox-viewer/docs/about/limits.html"/>
+  </url>
+  <url>
+    <loc>https://baptgb.github.io/mbox-viewer/docs/about/security.html</loc>
+    <lastmod>2026-12-08</lastmod>
+    <xhtml:link rel="alternate" hreflang="en" href="https://baptgb.github.io/mbox-viewer/docs/about/security.html"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://baptgb.github.io/mbox-viewer/fr/docs/about/security.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://baptgb.github.io/mbox-viewer/docs/about/security.html"/>
   </url>
   <url>
     <loc>https://baptgb.github.io/mbox-viewer/docs/about/changelog.html</loc>
@@ -892,7 +899,7 @@
   </url>
   <url>
     <loc>https://baptgb.github.io/mbox-viewer/fr/docs/about/privacy.html</loc>
-    <lastmod>2026-12-07</lastmod>
+    <lastmod>2026-12-08</lastmod>
     <xhtml:link rel="alternate" hreflang="en" href="https://baptgb.github.io/mbox-viewer/docs/about/privacy.html"/>
     <xhtml:link rel="alternate" hreflang="fr" href="https://baptgb.github.io/mbox-viewer/fr/docs/about/privacy.html"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://baptgb.github.io/mbox-viewer/docs/about/privacy.html"/>
@@ -903,6 +910,13 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://baptgb.github.io/mbox-viewer/docs/about/limits.html"/>
     <xhtml:link rel="alternate" hreflang="fr" href="https://baptgb.github.io/mbox-viewer/fr/docs/about/limits.html"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://baptgb.github.io/mbox-viewer/docs/about/limits.html"/>
+  </url>
+  <url>
+    <loc>https://baptgb.github.io/mbox-viewer/fr/docs/about/security.html</loc>
+    <lastmod>2026-12-08</lastmod>
+    <xhtml:link rel="alternate" hreflang="en" href="https://baptgb.github.io/mbox-viewer/docs/about/security.html"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://baptgb.github.io/mbox-viewer/fr/docs/about/security.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://baptgb.github.io/mbox-viewer/docs/about/security.html"/>
   </url>
   <url>
     <loc>https://baptgb.github.io/mbox-viewer/fr/docs/about/changelog.html</loc>

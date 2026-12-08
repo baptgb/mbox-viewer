@@ -24,6 +24,8 @@ never modified.
 AppImage or `.deb`).
 **Website:** [baptgb.github.io/mbox-viewer](https://baptgb.github.io/mbox-viewer/)
 **Download:** [GitHub Releases](https://github.com/baptgb/mbox-viewer/releases).
+**Security:** a daily security check scans the dependencies and the Docker image and publishes its
+report in [docs/security](docs/security/README.md).
 
 ## Screenshots
 
