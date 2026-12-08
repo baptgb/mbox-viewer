@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Security check | Mbox Viewer</title>
-<meta name="description" content="A workflow scans the dependencies of Mbox Viewer and its Docker image every day and publishes a dated report. See what it checks and how a finding is handled.">
+<meta name="description" content="The dependencies and the Docker image of Mbox Viewer are checked every day for known vulnerabilities. See what is checked and what becomes of a finding.">
 <link rel="canonical" href="https://baptgb.github.io/mbox-viewer/docs/about/security.html">
 <link rel="alternate" hreflang="en" href="https://baptgb.github.io/mbox-viewer/docs/about/security.html">
 <link rel="alternate" hreflang="fr" href="https://baptgb.github.io/mbox-viewer/fr/docs/about/security.html">
@@ -12,7 +12,7 @@
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Mbox Viewer">
 <meta property="og:title" content="Security check">
-<meta property="og:description" content="A workflow scans the dependencies of Mbox Viewer and its Docker image every day and publishes a dated report. See what it checks and how a finding is handled.">
+<meta property="og:description" content="The dependencies and the Docker image of Mbox Viewer are checked every day for known vulnerabilities. See what is checked and what becomes of a finding.">
 <meta property="og:url" content="https://baptgb.github.io/mbox-viewer/docs/about/security.html">
 <meta property="og:image" content="https://baptgb.github.io/mbox-viewer/screenshots/main.png">
 <meta property="og:image:width" content="2560">
@@ -22,7 +22,7 @@
 <meta property="og:locale:alternate" content="fr_FR">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Security check">
-<meta name="twitter:description" content="A workflow scans the dependencies of Mbox Viewer and its Docker image every day and publishes a dated report. See what it checks and how a finding is handled.">
+<meta name="twitter:description" content="The dependencies and the Docker image of Mbox Viewer are checked every day for known vulnerabilities. See what is checked and what becomes of a finding.">
 <meta name="twitter:image" content="https://baptgb.github.io/mbox-viewer/screenshots/main.png">
 <meta name="twitter:image:alt" content="Mbox Viewer showing an inbox with a message open">
 <meta name="theme-color" content="#efebec" media="(prefers-color-scheme: light)">
@@ -51,7 +51,7 @@
   "@context": "https://schema.org",
   "@type": "TechArticle",
   "headline": "Security check",
-  "description": "A workflow scans the dependencies of Mbox Viewer and its Docker image every day and publishes a dated report. See what it checks and how a finding is handled.",
+  "description": "The dependencies and the Docker image of Mbox Viewer are checked every day for known vulnerabilities. See what is checked and what becomes of a finding.",
   "inLanguage": "en",
   "datePublished": "2026-12-08",
   "dateModified": "2026-12-08",
@@ -118,7 +118,7 @@
       "name": "Does the check change the app I installed?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "No. The check runs on the servers of GitHub. It only reads the lock files of the repository, the Dependabot pull requests (and the Dependabot alerts when the maintainer gives the workflow a token for them) and the published Docker image. A fix reaches your computer when you install the next release."
+        "text": "No. It checks the source code on GitHub and the published Docker image. A fix reaches your computer when you install the next release."
       }
     },
     {
@@ -126,7 +126,7 @@
       "name": "Why is a finding still open?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "A finding stays open until the fixed version is merged on main. Either no fixed version has been published yet (\"Fixed in\" then says none known), or the update waits in a Dependabot pull request or needs a manual change. An accepted finding leaves the open table, and the report lists it under \"Accepted findings\" with its reason and its expiry date."
+        "text": "A finding stays open until the fix is merged. Either no fixed version exists yet (\"Fixed in\" then says none known), or the update is still under review. An accepted finding is listed apart, with its reason and its expiry date."
       }
     },
     {
@@ -134,7 +134,7 @@
       "name": "Can I run the same checks?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Yes. The commands are in the workflow file, and the section How do I run the same checks? gives them for a terminal. The four tools are free and need no account."
+        "text": "Yes. The section How do I run the same checks? gives the commands for a terminal. The four tools are free and need no account."
       }
     },
     {
@@ -142,7 +142,7 @@
       "name": "How often does the check run?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "It runs once a day at 05:17 UTC. The maintainer can also start it by hand, and each run on main adds or replaces the line of its day in the journal."
+        "text": "The check runs once a day at 05:17 UTC. The maintainer can also start it by hand."
       }
     },
     {
@@ -150,7 +150,7 @@
       "name": "Does a finding mean that the app is vulnerable?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Not always. A finding means that a version in a lock file or in the image matches a published advisory. Whether the app uses the affected code is a separate question, which the reason of an accepted finding answers."
+        "text": "Not always. A finding means that a version used by the app matches a published advisory. Whether the app uses the affected code is a separate question, which the reason of an accepted finding answers."
       }
     },
     {
@@ -158,7 +158,7 @@
       "name": "Why is the Docker image scanned on its own?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Its system packages come from the Debian base image, not from the lock files. The executable inside it is built from the Cargo.lock of the latest release, while cargo-deny and OSV-Scanner read the lock file on main. A crate fixed on main stays in the published image until the next release."
+        "text": "Its system packages come from the Debian base image, which the dependency lists of the app do not cover. The image is rebuilt at each release, so a fix merged after a release reaches it with the next one."
       }
     },
     {
@@ -166,7 +166,7 @@
       "name": "What happens when a scanner fails?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "The report marks that scanner as failed. The findings that only it reported stay in the report and are not counted as fixed. The other scanners still run, and the report is still written."
+        "text": "The report says so, and the findings of that scanner are kept from the previous report rather than counted as fixed."
       }
     },
     {
@@ -332,14 +332,13 @@
       <h1>Security check</h1>
       <nav class="doc-toc" aria-labelledby="toc-title">
         <p class="doc-toc-title" id="toc-title">On this page</p>
-        <ol><li><a href="#what-does-the-check-scan">What does the check scan?</a></li><li><a href="#when-does-it-run">When does it run?</a></li><li><a href="#what-does-the-check-never-do">What does the check never do?</a></li><li><a href="#where-is-the-report">Where is the report?</a></li><li><a href="#how-is-a-finding-handled">How is a finding handled?</a></li><li><a href="#how-do-i-run-the-same-checks">How do I run the same checks?</a></li><li><a href="#faq">Frequently asked questions</a></li><li><a href="#related">Related pages</a></li></ol>
+        <ol><li><a href="#what-does-the-check-scan">What does the check scan?</a></li><li><a href="#when-does-it-run">When does it run?</a></li><li><a href="#where-is-the-report">Where is the report?</a></li><li><a href="#how-is-a-finding-handled">How is a finding handled?</a></li><li><a href="#how-do-i-run-the-same-checks">How do I run the same checks?</a></li><li><a href="#faq">Frequently asked questions</a></li><li><a href="#related">Related pages</a></li></ol>
       </nav>
       <div class="doc-content">
-<p>Every day, a GitHub Actions workflow checks the dependencies of Mbox Viewer and its Docker image
-against the public databases of known vulnerabilities. It writes a dated report in the
-<a href="https://github.com/baptgb/mbox-viewer/tree/main/docs/security">docs/security</a> folder of
-the repository. The check reads and reports. It never changes a dependency, and it has no access to the
-app on your computer.</p>
+<p>Every day, the dependencies of Mbox Viewer and its Docker image are checked against the public
+databases of known vulnerabilities. The dated report is in the
+<a href="https://github.com/baptgb/mbox-viewer/tree/main/docs/security">docs/security</a> folder of the
+repository.</p>
 <h2 id="what-does-the-check-scan">What does the check scan?</h2>
 <div class="table-scroll doc-table" tabindex="0" role="region" aria-label="Scanner, What it reads, What it reports">
 <table>
@@ -352,52 +351,36 @@ app on your computer.</p>
 </thead>
 <tbody><tr>
 <td>cargo-deny</td>
-<td>The Rust dependencies, in <code>src-tauri/Cargo.lock</code></td>
+<td>The Rust dependencies</td>
 <td>RustSec advisories, yanked and unmaintained crates, licenses outside the allowed list and crates from an unknown source</td>
 </tr>
 <tr>
 <td>OSV-Scanner</td>
-<td><code>src-tauri/Cargo.lock</code> and <code>package-lock.json</code></td>
+<td>The Rust and JavaScript dependencies</td>
 <td>Known vulnerabilities of the OSV database, which includes the GitHub Advisory Database</td>
 </tr>
 <tr>
 <td>npm audit</td>
-<td><code>package-lock.json</code></td>
-<td>npm advisories for the frontend dependencies</td>
+<td>The JavaScript dependencies of the interface</td>
+<td>npm advisories</td>
 </tr>
 <tr>
 <td>Trivy</td>
 <td>The published Docker image, <code>ghcr.io/baptgb/mbox-viewer:latest</code></td>
-<td>Known vulnerabilities in the operating-system packages of the image. The report lists those of medium severity or higher and counts the others.</td>
+<td>Known vulnerabilities in the system packages of the image. The report lists those of medium severity or higher and counts the others.</td>
 </tr>
 <tr>
 <td>Dependabot</td>
-<td>The pull requests that Dependabot opens on the repository</td>
-<td>Its open and merged pull requests, and its open alerts when the maintainer gives the workflow a token for them</td>
+<td>The pull requests and alerts that Dependabot opens on the repository</td>
+<td>Its open and merged pull requests, and its open alerts</td>
 </tr>
 </tbody></table>
 </div>
-<p>The Rust executable in the Docker image is built from the <code>Cargo.lock</code> of the latest release.
-cargo-deny and OSV-Scanner read the lock file on <code>main</code>, so a crate fixed on <code>main</code> stays in the
-published image until the next release. Trivy covers what the lock files cannot show, which is the
-system packages of the image.</p>
-<p>Trivy findings of low or unknown severity are counted, not listed. A line under the open findings
-of the report gives their number. These findings are operating-system packages that mostly have no
-fix. They are not part of the open, new and fixed counts.</p>
+<p>The Docker image is rebuilt at each release, so a fix merged after a release reaches the image with
+the next one. Trivy covers what the dependency lists cannot show, which is the system packages of the
+image.</p>
 <h2 id="when-does-it-run">When does it run?</h2>
-<p>The workflow runs once a day at 05:17 UTC, and the maintainer can start it by hand at any time.
-Only runs on the <code>main</code> branch write the report. A pull request that changes the check runs the
-scans without committing anything.</p>
-<h2 id="what-does-the-check-never-do">What does the check never do?</h2>
-<ul>
-<li>It never changes a dependency. It runs no <code>cargo update</code> and no <code>npm audit fix</code>, and it commits
-no lock file.</li>
-<li>It never installs or changes anything in the app you use. It runs on the servers of GitHub and
-reads the repository and the public Docker image.</li>
-<li>It never fails because of a finding. A failed run means that the workflow itself is broken.</li>
-</ul>
-<p>The workflow downloads the scanners and their databases, and it pulls the public image. It sends
-nothing about you or your mail, because it never sees either.</p>
+<p>The check runs once a day at 05:17 UTC. The maintainer can also start it by hand at any time.</p>
 <h2 id="where-is-the-report">Where is the report?</h2>
 <div class="table-scroll doc-table" tabindex="0" role="region" aria-label="File, What it holds">
 <table>
@@ -409,37 +392,32 @@ nothing about you or your mail, because it never sees either.</p>
 </thead>
 <tbody><tr>
 <td><a href="https://github.com/baptgb/mbox-viewer/blob/main/docs/security/README.md">docs/security/README.md</a></td>
-<td>Every run on <code>main</code> rewrites this file with the current state. It lists each scanner with its status and version, the open findings, the Dependabot pull requests, what was fixed since the previous report and the accepted findings.</td>
+<td>The current state: each scanner with its status and version, the open findings, the Dependabot pull requests, what was fixed since the previous report and the accepted findings.</td>
 </tr>
 <tr>
 <td><a href="https://github.com/baptgb/mbox-viewer/tree/main/docs/security/journal">docs/security/journal</a></td>
-<td>The journal holds one file per month (<code>YYYY-MM.md</code>) with one line per day. Each line gives the counts of open, new and fixed findings and a short note, which says &quot;no change&quot; when nothing changed.</td>
+<td>One file per month, with one line per day that gives the counts of open, new and fixed findings and a short note. The journal keeps the last twelve months.</td>
 </tr>
 <tr>
 <td><a href="https://github.com/baptgb/mbox-viewer/blob/main/docs/security/accepted.json">docs/security/accepted.json</a></td>
-<td>It lists the findings that the maintainer accepts. Each one has a reason and an expiry date. The maintainer edits this file by hand, and the workflow never writes it.</td>
+<td>The findings that the maintainer accepts, each with a reason and an expiry date.</td>
 </tr>
 </tbody></table>
 </div>
-<p>Journal files older than twelve months are deleted, and git keeps their history. The daily line in
-the journal shows that the check ran, even on a day when nothing changed.</p>
 <h2 id="how-is-a-finding-handled">How is a finding handled?</h2>
 <ol>
-<li>Dependabot opens a pull request that updates the dependency when a fixed version exists. The CI
-runs the tests on it, and the maintainer reviews and merges it.</li>
-<li>When Dependabot cannot do it, the maintainer updates the dependency by hand and the same tests
+<li>When a fixed version exists, Dependabot opens a pull request that updates the dependency. The
+tests run on it, and the maintainer reviews and merges it.</li>
+<li>When Dependabot cannot do it, the maintainer updates the dependency by hand, and the same tests
 run.</li>
 <li>When no fix exists, or the affected code is not used by the app, the maintainer can accept the
-finding in <code>accepted.json</code> with a reason and an expiry date. After that date, the finding is open
-again.</li>
+finding with a reason and an expiry date. After that date, the finding is open again.</li>
 </ol>
-<p>The next report lists the finding under &quot;Fixed since the previous report&quot;, whatever removed it. The
-fix reaches your computer with the next release of Mbox Viewer, and the
+<p>The next report lists the finding under &quot;Fixed since the previous report&quot;. The fix reaches your
+computer with the next release of Mbox Viewer, and the
 <a href="../../docs/about/changelog.html">Changelog and releases</a> page lists every release.</p>
 <h2 id="how-do-i-run-the-same-checks">How do I run the same checks?</h2>
-<p>The commands below match the
-<a href="https://github.com/baptgb/mbox-viewer/blob/main/.github/workflows/security.yml">workflow file</a>.
-They leave out its JSON output options. Run them from a clone of the repository, as described in
+<p>Run the commands below from a clone of the repository, as described in
 <a href="../../docs/about/build-from-source.html">Build from source</a>.</p>
 <pre tabindex="0"><code class="language-sh">cargo deny --manifest-path src-tauri/Cargo.toml --config src-tauri/deny.toml check
 osv-scanner scan source --lockfile src-tauri/Cargo.lock --lockfile package-lock.json
@@ -455,31 +433,31 @@ describes. The connections that the app itself can make are listed in
       <div class="faq">
       <details open>
         <summary>Does the check change the app I installed?</summary>
-        <div class="faq-answer"><p>No. The check runs on the servers of GitHub. It only reads the lock files of the repository, the Dependabot pull requests (and the Dependabot alerts when the maintainer gives the workflow a token for them) and the published Docker image. A fix reaches your computer when you install the next release.</p></div>
+        <div class="faq-answer"><p>No. It checks the source code on GitHub and the published Docker image. A fix reaches your computer when you install the next release.</p></div>
       </details>
       <details>
         <summary>Why is a finding still open?</summary>
-        <div class="faq-answer"><p>A finding stays open until the fixed version is merged on <code>main</code>. Either no fixed version has been published yet (&quot;Fixed in&quot; then says none known), or the update waits in a Dependabot pull request or needs a manual change. An accepted finding leaves the open table, and the report lists it under &quot;Accepted findings&quot; with its reason and its expiry date.</p></div>
+        <div class="faq-answer"><p>A finding stays open until the fix is merged. Either no fixed version exists yet (&quot;Fixed in&quot; then says none known), or the update is still under review. An accepted finding is listed apart, with its reason and its expiry date.</p></div>
       </details>
       <details>
         <summary>Can I run the same checks?</summary>
-        <div class="faq-answer"><p>Yes. The commands are in the workflow file, and the section <a href="#how-do-i-run-the-same-checks">How do I run the same checks?</a> gives them for a terminal. The four tools are free and need no account.</p></div>
+        <div class="faq-answer"><p>Yes. The section <a href="#how-do-i-run-the-same-checks">How do I run the same checks?</a> gives the commands for a terminal. The four tools are free and need no account.</p></div>
       </details>
       <details>
         <summary>How often does the check run?</summary>
-        <div class="faq-answer"><p>It runs once a day at 05:17 UTC. The maintainer can also start it by hand, and each run on <code>main</code> adds or replaces the line of its day in the journal.</p></div>
+        <div class="faq-answer"><p>The check runs once a day at 05:17 UTC. The maintainer can also start it by hand.</p></div>
       </details>
       <details>
         <summary>Does a finding mean that the app is vulnerable?</summary>
-        <div class="faq-answer"><p>Not always. A finding means that a version in a lock file or in the image matches a published advisory. Whether the app uses the affected code is a separate question, which the reason of an accepted finding answers.</p></div>
+        <div class="faq-answer"><p>Not always. A finding means that a version used by the app matches a published advisory. Whether the app uses the affected code is a separate question, which the reason of an accepted finding answers.</p></div>
       </details>
       <details>
         <summary>Why is the Docker image scanned on its own?</summary>
-        <div class="faq-answer"><p>Its system packages come from the Debian base image, not from the lock files. The executable inside it is built from the <code>Cargo.lock</code> of the latest release, while cargo-deny and OSV-Scanner read the lock file on <code>main</code>. A crate fixed on <code>main</code> stays in the published image until the next release.</p></div>
+        <div class="faq-answer"><p>Its system packages come from the Debian base image, which the dependency lists of the app do not cover. The image is rebuilt at each release, so a fix merged after a release reaches it with the next one.</p></div>
       </details>
       <details>
         <summary>What happens when a scanner fails?</summary>
-        <div class="faq-answer"><p>The report marks that scanner as failed. The findings that only it reported stay in the report and are not counted as fixed. The other scanners still run, and the report is still written.</p></div>
+        <div class="faq-answer"><p>The report says so, and the findings of that scanner are kept from the previous report rather than counted as fixed.</p></div>
       </details>
       <details>
         <summary>How do I report a vulnerability?</summary>
