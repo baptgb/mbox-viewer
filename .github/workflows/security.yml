@@ -1,0 +1,235 @@
+name: Security check
+
+# Daily security check (docs/superpowers/specs/2026-12-08-security-check-design.md, section 6.1).
+# - scan: read-only token; runs cargo-deny, OSV-Scanner, npm audit, Trivy and the Dependabot
+#   queries, each writing its output under scan/ and each allowed to fail without hiding the
+#   others, then uploads scan/ as the artifact "security-scan".
+# - report: write token, first-party actions and git only (no third-party code ever runs with
+#   write access); turns the artifact into docs/security/ with scripts/security-report.cjs and
+#   commits it on main. A push made with the workflow token starts no other workflow.
+# On a pull request that touches the check, only the scan job runs; its artifact holds the
+# rendered report (scan/dry-run.txt).
+# Inputs of the generator, per scanner <name>: the output file, <name>.version (the tool's
+# --version output, whose first line the report shows) and, only where the step outcome means
+# something, <name>.status (ok, failed or skipped). cargo-deny, OSV-Scanner and npm audit exit
+# non-zero when they find something, so they get no status file from their outcome: the generator
+# decides from the output (missing, error document or unparsable output is a failed scan);
+# OSV-Scanner alone tells findings (exit code 1) from errors, and gets "failed" on an error.
+on:
+  schedule:
+    - cron: "17 5 * * *"
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - ".github/workflows/security.yml"
+      - "scripts/security-report.cjs"
+      - "scripts/fixtures/security/**"
+      - "src-tauri/deny.toml"
+
+# Two runs never race on the report commit.
+concurrency:
+  group: security-check
+  cancel-in-progress: false
+
+env:
+  RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+  CARGO_DENY_VERSION: "0.22.3"
+  CARGO_DENY_SHA256: f035cdae94653ba549241b4ef9e442b35649e9f7f5c1ee462381571763a9ff8c
+  OSV_SCANNER_VERSION: "2.7.1"
+  OSV_SCANNER_SHA256: fb7dab19a8bd9bbe5c3189f09d4b7ee1820c9553a23bac202648a56efd2f6ee8
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+      actions: read
+    timeout-minutes: 20
+    steps:
+      # No credentials left in the work tree: third-party code runs in this job.
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Create the work directory
+        run: mkdir -p scan
+
+      # The Dependabot queries run before any third-party code (release binaries, Trivy action)
+      # touches the runner, so none of it can tamper with gh while it holds the alerts token.
+      - name: Dependabot pull requests
+        id: dependabot-prs
+        continue-on-error: true
+        timeout-minutes: 2
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          gh --version > scan/dependabot-prs.version
+          gh pr list --repo "$REPO" --author app/dependabot --state all --limit 100 \
+            --json number,title,url,state,mergedAt,createdAt > scan/dependabot-prs.json
+
+      # The alerts endpoint needs a permission the workflow token cannot carry (spec section 4):
+      # without the secret the section is skipped. One page of 100 open alerts: --paginate would
+      # print one JSON array per page, which is not one JSON document.
+      - name: Dependabot alerts
+        id: dependabot-alerts
+        continue-on-error: true
+        timeout-minutes: 2
+        env:
+          ALERTS_TOKEN: ${{ secrets.DEPENDABOT_ALERTS_TOKEN }}
+          REPO: ${{ github.repository }}
+        run: |
+          gh --version > scan/dependabot-alerts.version
+          if [ -z "$ALERTS_TOKEN" ]; then
+            echo skipped > scan/dependabot-alerts.status
+            echo '[]' > scan/dependabot-alerts.json
+            exit 0
+          fi
+          GH_TOKEN="$ALERTS_TOKEN" gh api "repos/$REPO/dependabot/alerts?state=open&per_page=100" \
+            > scan/dependabot-alerts.json
+
+      # cargo-deny-action is a Docker action whose output cannot be redirected to a file, so the
+      # release binary is used, pinned by version and checked against its sha256. Its JSON lines
+      # go to stderr; a non-zero exit means findings or an error, the generator tells them apart.
+      - name: cargo-deny
+        id: cargo-deny
+        continue-on-error: true
+        timeout-minutes: 8
+        run: |
+          name="cargo-deny-${CARGO_DENY_VERSION}-x86_64-unknown-linux-musl"
+          curl -fsSL -o "$RUNNER_TEMP/$name.tar.gz" \
+            "https://github.com/EmbarkStudios/cargo-deny/releases/download/${CARGO_DENY_VERSION}/$name.tar.gz"
+          echo "${CARGO_DENY_SHA256}  $RUNNER_TEMP/$name.tar.gz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/$name.tar.gz" -C "$RUNNER_TEMP"
+          deny="$RUNNER_TEMP/$name/cargo-deny"
+          "$deny" --version > scan/cargo-deny.version
+          "$deny" --format json --log-level warn \
+            --manifest-path src-tauri/Cargo.toml --config src-tauri/deny.toml \
+            check 2> scan/cargo-deny.jsonl \
+            || echo "cargo-deny exited with $?"
+
+      # The release binary, pinned by version and sha256 (the composite action runs a Docker image
+      # by tag). Exit code 1 means vulnerabilities found; any other non-zero code is a failed scan.
+      - name: OSV-Scanner
+        id: osv
+        continue-on-error: true
+        timeout-minutes: 5
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/osv-scanner" \
+            "https://github.com/google/osv-scanner/releases/download/v${OSV_SCANNER_VERSION}/osv-scanner_linux_amd64"
+          echo "${OSV_SCANNER_SHA256}  $RUNNER_TEMP/osv-scanner" | sha256sum -c -
+          chmod +x "$RUNNER_TEMP/osv-scanner"
+          "$RUNNER_TEMP/osv-scanner" --version > scan/osv.version
+          code=0
+          "$RUNNER_TEMP/osv-scanner" scan source --format json --output-file scan/osv.json \
+            --lockfile src-tauri/Cargo.lock --lockfile package-lock.json || code=$?
+          echo "osv-scanner exited with $code"
+          if [ "$code" -gt 1 ]; then echo failed > scan/osv.status; fi
+
+      # The lock file is enough: nothing is installed. npm exits non-zero when it finds something.
+      - name: npm audit
+        id: npm-audit
+        continue-on-error: true
+        timeout-minutes: 5
+        run: |
+          echo "npm $(npm --version)" > scan/npm-audit.version
+          npm audit --json > scan/npm-audit.json || true
+
+      # The public Docker image, no login. exit-code 0: a failure of this step is a failed scan.
+      - name: Trivy
+        id: trivy
+        continue-on-error: true
+        timeout-minutes: 8
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          version: v0.77.0
+          image-ref: ghcr.io/baptgb/mbox-viewer:latest
+          format: json
+          output: scan/trivy.json
+          scanners: vuln
+          exit-code: 0
+          ignore-unfixed: false
+
+      # Status files from the outcomes, only for the steps whose failure means a failed scan.
+      - name: Write the status files
+        if: always()
+        env:
+          TRIVY: ${{ steps.trivy.outcome }}
+          PRS: ${{ steps.dependabot-prs.outcome }}
+          ALERTS: ${{ steps.dependabot-alerts.outcome }}
+        run: |
+          status() { if [ "$1" = success ]; then echo ok; else echo failed; fi; }
+          status "$TRIVY" > scan/trivy.status
+          trivy --version > scan/trivy.version 2>/dev/null || true
+          status "$PRS" > scan/dependabot-prs.status
+          if [ ! -f scan/dependabot-alerts.status ]; then
+            status "$ALERTS" > scan/dependabot-alerts.status
+          fi
+
+      # The report as the report job would write it, without writing anything: on a pull request
+      # it shows the rendered report in the artifact.
+      - name: Dry report
+        if: always()
+        continue-on-error: true
+        run: |
+          node scripts/security-report.cjs --input scan --out docs/security \
+            --date "$(date -u +%F)" --run-url "$RUN_URL" --dry-run > scan/dry-run.txt
+          tail -n 1 scan/dry-run.txt
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: security-scan
+          path: scan/
+          retention-days: 30
+          # A re-run of the job replaces the artifact of the earlier attempt.
+          overwrite: true
+
+  report:
+    needs: scan
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: security-scan
+          path: scan
+
+      # The generator prints "open=<n> new=<m> fixed=<k>" as its last line; the commit message
+      # carries the three counts. The bot commit needs no project trailers (spec section 6.1).
+      - name: Write and commit the report
+        run: |
+          DATE="$(date -u +%F)"
+          COUNTS="$(node scripts/security-report.cjs --input scan --out docs/security \
+            --date "$DATE" --run-url "$RUN_URL")"
+          LAST="$(printf '%s\n' "$COUNTS" | tail -n 1)"
+          if [[ ! "$LAST" =~ ^open=([0-9]+)\ new=([0-9]+)\ fixed=([0-9]+)$ ]]; then
+            echo "unexpected generator output: $LAST" >&2
+            exit 1
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/security
+          if git diff --cached --quiet; then
+            echo "the report did not change"
+            exit 0
+          fi
+          git commit -m "Security check $DATE: ${BASH_REMATCH[1]} open, ${BASH_REMATCH[2]} new, ${BASH_REMATCH[3]} fixed"
+          # Someone pushed meanwhile: rebase once and push again.
+          git push origin HEAD:main || (git pull --rebase origin main && git push origin HEAD:main)
