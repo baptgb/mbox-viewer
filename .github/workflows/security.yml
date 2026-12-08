@@ -12,7 +12,9 @@ name: Security check
 #   artifact "security-scan".
 # - report: write token, first-party actions and git only (no third-party code ever runs with
 #   write access); turns both artifacts into docs/security/ with scripts/security-report.cjs and
-#   commits it on main. A push made with the workflow token starts no other workflow.
+#   commits it on main. A push made with the workflow token starts no other workflow. Then it
+#   opens one issue when something needs a decision (the generator's --alerts file: new serious
+#   or policy findings, expired acceptances, a scanner failing two runs in a row).
 # On a pull request that touches the check, the dependabot and scan jobs run; the scan artifact
 # holds the rendered report (scan/dry-run.txt).
 # Inputs of the generator, per scanner <name>: the output file, <name>.version (the tool's
@@ -254,6 +256,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      issues: write
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
@@ -272,12 +275,15 @@ jobs:
           merge-multiple: true
 
       # The generator prints "open=<n> new=<m> fixed=<k>" as its last line; the commit message
-      # carries the three counts. The bot commit needs no project trailers (spec section 6.1).
+      # carries the three counts. The bot commit needs no project trailers (spec section 6.1). It
+      # also writes the alert items for the next step, even when the report does not change.
       - name: Write and commit the report
+        id: report
         run: |
           DATE="$(date -u +%F)"
+          echo "date=$DATE" >> "$GITHUB_OUTPUT"
           COUNTS="$(node scripts/security-report.cjs --input scan --out docs/security \
-            --date "$DATE" --run-url "$RUN_URL")"
+            --date "$DATE" --run-url "$RUN_URL" --alerts "$RUNNER_TEMP/alerts.json")"
           LAST="$(printf '%s\n' "$COUNTS" | tail -n 1)"
           if [[ ! "$LAST" =~ ^open=([0-9]+)\ new=([0-9]+)\ fixed=([0-9]+)$ ]]; then
             echo "unexpected generator output: $LAST" >&2
@@ -293,3 +299,48 @@ jobs:
           git commit -m "Security check $DATE: ${BASH_REMATCH[1]} open, ${BASH_REMATCH[2]} new, ${BASH_REMATCH[3]} fixed"
           # Someone pushed meanwhile: rebase once and push again.
           git push origin HEAD:main || (git pull --rebase origin main && git push origin HEAD:main)
+
+      # Runs only when the step above succeeded (the state that records what alerted is pushed),
+      # including a day when the report did not change: an acceptance can expire on such a day.
+      # One issue per day at most: an open issue whose title starts with the day's prefix is
+      # enough (a second run on the same day may count other items).
+      - name: Ask for decisions
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          DATE: ${{ steps.report.outputs.date }}
+        run: |
+          alerts="$RUNNER_TEMP/alerts.json"
+          if [ ! -f "$alerts" ]; then
+            echo "no alerts file"
+            exit 0
+          fi
+          count="$(jq length "$alerts")"
+          if [ "$count" -eq 0 ]; then
+            echo "nothing needs a decision"
+            exit 0
+          fi
+          title="Security check $DATE: $count findings need a decision"
+          if gh issue list --repo "$REPO" --state open --search "\"Security check $DATE:\" in:title" \
+              --json title --jq '.[].title' | grep -qF "Security check $DATE: "; then
+            echo "an issue for $DATE is already open"
+            exit 0
+          fi
+          body="$RUNNER_TEMP/alerts-body.md"
+          {
+            printf 'The security check of %s found %s item(s) that need a decision (%s).\n\n' "$DATE" "$count" "$RUN_URL"
+            jq -r '.[] | "- " + .text + (if .url then " (advisory: " + .url + ")" else "" end)' "$alerts"
+            cat <<'EOF'
+
+          For each finding, the options are:
+
+          - wait for the Dependabot pull request that updates the dependency (linked above when one is open);
+          - accept the finding in `docs/security/accepted.json` with a reason and a date (`{ "key": "package@ID", "reason": "...", "until": "YYYY-MM-DD" }`);
+          - replace the dependency.
+
+          A scanner that failed two runs in a row needs a look at the run log.
+
+          Report: https://github.com/baptgb/mbox-viewer/blob/main/docs/security/README.md
+          EOF
+          } > "$body"
+          gh issue create --repo "$REPO" --title "$title" --body-file "$body"

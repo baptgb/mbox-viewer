@@ -10,6 +10,11 @@
 // The second part compares the merged findings with the previous state (`state.json`) and the
 // accepted list (`accepted.json`), renders `README.md` and the monthly journal line, applies the
 // journal retention, and runs as the command line of the workflow's report job.
+//
+// The third part picks what needs a decision from the owner (spec section 6.4 of
+// docs/superpowers/specs/2026-12-08-self-maintaining-updates-design.md): new serious or policy
+// findings in the Rust and npm dependencies, expired acceptances and scanners failing two runs in
+// a row. `--alerts <file>` writes them as JSON for the workflow, which opens one issue.
 "use strict";
 
 const fs = require("node:fs");
@@ -70,8 +75,31 @@ function finding(fields) {
     severity: fields.severity,
     title: fields.title,
     url: fields.url ?? null,
+    ...(fields.kind ? { kind: fields.kind } : {}),
   };
 }
+
+/**
+ * The cargo-deny codes of its policy checks and the kind of finding each one gives: an
+ * unmaintained or yanked crate, a licence or a crate source. Other codes (vulnerability, unsound,
+ * bans) give no kind.
+ */
+const POLICY_KINDS = {
+  unmaintained: "unmaintained",
+  yanked: "yanked",
+  rejected: "license",
+  unlicensed: "license",
+  "no-license-field": "license",
+  "empty-license-field": "license",
+  "parse-error": "license",
+  "missing-clarification-file": "license",
+  "license-not-encountered": "license",
+  "license-exception-not-encountered": "license",
+  "source-not-allowed": "source",
+  "git-source-underspecified": "source",
+  "unmatched-source": "source",
+  "unmatched-organization": "source",
+};
 
 /**
  * cargo-deny `--format json`: one JSON object per line, only the diagnostics count. A line that
@@ -82,7 +110,8 @@ function finding(fields) {
  * run always ends with a `{"type":"summary"}` record: output without it (empty included) was cut
  * short and throws.
  * cargo-deny's level (error, warning) is a policy level, not the advisory's severity: the
- * severity is `unknown` unless the advisory carries a numeric CVSS score.
+ * severity is `unknown` unless the advisory carries a numeric CVSS score. A finding of a policy
+ * check carries its `kind` (POLICY_KINDS).
  */
 function parseCargoDeny(text) {
   const out = [];
@@ -125,6 +154,7 @@ function parseCargoDeny(text) {
       severity: severityOf(cvss && typeof cvss === "object" ? cvss.score : cvss),
       title: str(f.message) || id,
       url: id.startsWith("RUSTSEC-") ? `https://rustsec.org/advisories/${id}.html` : null,
+      kind: Object.hasOwn(POLICY_KINDS, String(f.code)) ? POLICY_KINDS[f.code] : null,
     }));
   }
   if (stray > 0 && records === 0) throw new Error("cargo-deny: no JSON record in the output");
@@ -373,8 +403,8 @@ function canonicalId(ids) {
 /**
  * One finding per package and advisory across the scanners. Findings of the same package that
  * share an identifier (id or alias) are one advisory: the union of their sources and aliases,
- * the highest severity, the first non-null version and url, and the first fixed version above
- * the installed one (else the first non-null one).
+ * the highest severity, the first non-null version, url and policy kind, and the first fixed
+ * version above the installed one (else the first non-null one).
  */
 function mergeFindings(lists) {
   const groups = [];
@@ -404,6 +434,7 @@ function mergeFindings(lists) {
       .reduce((a, b) => ((SEVERITY_RANK[b] ?? 0) > (SEVERITY_RANK[a] ?? 0) ? b : a), "unknown");
     const version = pick("version");
     const above = version ? g.members.map((m) => m.fixedVersion).find((v) => v != null && compareVersions(v, version) > 0) : null;
+    const kind = pick("kind");
     return {
       ...first,
       id,
@@ -414,6 +445,7 @@ function mergeFindings(lists) {
       url: pick("url"),
       key: `${g.pkg}@${id}`,
       sources: [...new Set(g.members.map((m) => m.source))],
+      ...(kind ? { kind } : {}),
     };
   });
 }
@@ -536,7 +568,7 @@ function carriedOver(key, old, sources) {
  * takes the key of the union of its identifiers and records the rename (`renamedFrom`). An
  * accepted entry matches a finding of its package by any of the finding's identifiers, and counts
  * up to and including its `until` date; after it, the finding is open again and also listed in
- * `expired`. A previous finding that is absent now and that only scanners of `failedScanners`
+ * `expired` (with the entry's `until` and `acceptedKey`). A previous finding that is absent now and that only scanners of `failedScanners`
  * (status failed, unparsable or skipped) reported is carried over instead of fixed; one that is
  * now among the `unlisted` findings (Trivy below medium) is dropped without being fixed. A second
  * run on the date of the previous state compares with the same previous report as the first run
@@ -616,7 +648,7 @@ function diffState(previous, findings, accepted, date, failedScanners = [], unli
       report.accepted.push({ ...f, firstSeen, isNew, reason: str(a.reason) || "", until: a.until });
       continue;
     }
-    if (a) report.expired.push({ ...f, until: String(a.until) });
+    if (a) report.expired.push({ ...f, until: String(a.until), acceptedKey: String(a.key) });
     report.open.push({ ...f, firstSeen, isNew });
   }
   for (const list of [report.open, report.accepted, report.expired, report.fixed]) list.sort(bySeverityThenKey);
@@ -646,8 +678,10 @@ function mergedPrs(previous, prs, prsOk, date) {
 
 /**
  * The state to store for the next run: every finding still reported, open or accepted, with its
- * identifiers, what this run found fixed (used by a second run on the same date) and the merged
- * Dependabot pull requests already reported.
+ * identifiers, what this run found fixed (used by a second run on the same date), the merged
+ * Dependabot pull requests already reported, and, when the report has them, the conditions
+ * already alerted (`alerted`) and the scanners that failed (`failedScanners`). A state without
+ * the last two reads as empty ones.
  */
 function nextState(report) {
   const findings = {};
@@ -661,6 +695,8 @@ function nextState(report) {
     state.mergedPrsBase = report.mergedPrs.base;
     state.reportedMergedPrs = report.mergedPrs.reported;
   }
+  if (report.alerted) state.alerted = report.alerted;
+  if (report.failedScanners) state.failedScanners = report.failedScanners;
   return state;
 }
 
@@ -691,7 +727,9 @@ function runLink(url) {
   const m = /\/runs\/(\d+)/.exec(url || "") || /(\d+)\/?$/.exec(url || "");
   return link(m ? `run ${m[1]}` : "run", url);
 }
-const idLink = (f) => link(f.id, /^(GHSA|RUSTSEC|CVE)-/.test(f.id) ? osvUrl(f.id) : f.url);
+/** The advisory page of a finding: OSV for a known identifier, else the scanner's url. */
+const advisoryUrl = (f) => (/^(GHSA|RUSTSEC|CVE)-/.test(f.id) ? osvUrl(f.id) : f.url);
+const idLink = (f) => link(f.id, advisoryUrl(f));
 const prLink = (pr) => link(`#${pr.number} ${pr.title}`, pr.url);
 /** Why a carried-over finding was not read: its scanners were skipped (no token) or failed. */
 function carriedNote(f, scanners = []) {
@@ -704,6 +742,79 @@ function carriedNote(f, scanners = []) {
 }
 const listedMerged = (report) => arr(obj(report.mergedPrs).listed);
 const scannerLabel = (name) => (SCANNERS.find((s) => s.name === name) || { label: name }).label;
+
+/** Severities of a new finding that alert (spec 6.4): `unknown` because cargo-deny gives no severity. */
+const ALERT_SEVERITIES = ["high", "critical", "unknown"];
+/** Text from a scanner or accepted.json, on one line and without em dash, for the issue body. */
+const plain = (v) => String(v ?? "").replace(/\u2014/g, "-").replace(/\s+/g, " ").trim();
+/** A package name or key as a Markdown code span: an npm scope (`@org/x`) is not a mention. */
+const codeSpan = (v) => `\`${plain(v).replace(/`/g, "'")}\``;
+
+/** The open Dependabot pull request whose title names the package, if any. */
+function openPrFor(report, pkg) {
+  const name = String(pkg).toLowerCase();
+  return arr(report.openPrs).find((pr) => pr.state === "open" && safeUrl(pr.url) && String(pr.title).toLowerCase().split(/\s+/).includes(name));
+}
+
+/**
+ * What needs a decision from the owner (spec 6.4), as `{ items, alerted }`. An item is
+ * `{ kind, key, severity, package, id, url, text }`:
+ * - `new-finding`: an open finding first seen in this run, of severity high, critical or unknown,
+ *   that a scanner other than Trivy reports (low and medium ones never alert, Trivy-only ones
+ *   neither);
+ * - `policy`: an open finding first seen in this run with a cargo-deny policy kind (unmaintained,
+ *   yanked, license, source), whatever its severity;
+ * - `expired`: an accepted entry past its date whose finding is still reported (key
+ *   `expired:<finding key>`);
+ * - `scanner-failed`: a scanner with status `failed` in this run and in the previous state's
+ *   `failedScanners` (key `scanner:<name>`).
+ * The last two persist, so they alert once: `alerted` maps the key of each condition still true
+ * to the date it alerted, and a condition no longer true leaves it (it alerts again if it comes
+ * back). `text` is one sentence for the issue body; `report.openPrs` (the open Dependabot pull
+ * requests) adds the one that names the package. The first run (no previous state) alerts
+ * nothing: its report lists every finding as new.
+ */
+function alertItems(previous, report, scanners, date) {
+  if (previous === null || previous === undefined) return { items: [], alerted: {} };
+  const prev = obj(previous);
+  const before = obj(prev.alerted);
+  const items = [];
+  const alerted = {};
+  const findingItem = (kind, f, text) => ({ kind, key: f.key, severity: f.severity, package: f.package, id: f.id, url: safeUrl(advisoryUrl(f)), text });
+  const prClause = (f) => {
+    const pr = openPrFor(report, f.package);
+    return pr ? `; a Dependabot pull request is open: ${pr.url}` : "";
+  };
+  for (const f of arr(report.open)) {
+    if (!f.isNew) continue;
+    const at = f.version ? `${codeSpan(f.package)} ${plain(f.version)}` : codeSpan(f.package);
+    if (f.kind) {
+      const id = f.id === f.kind ? "" : ` (${plain(f.id)})`;
+      items.push(findingItem("policy", f, `${f.kind} ${at}${id}${prClause(f)}`));
+    } else if (ALERT_SEVERITIES.includes(f.severity) && arr(f.sources).some((s) => s !== "trivy")) {
+      const fix = f.fixedVersion ? `fixed in ${plain(f.fixedVersion)}` : "no fix known";
+      items.push(findingItem("new-finding", f, `${f.severity} ${plain(f.id)} in ${at}, ${fix}${prClause(f)}`));
+    }
+  }
+  const once = (item) => {
+    if (Object.hasOwn(before, item.key)) {
+      alerted[item.key] = str(before[item.key]) || date;
+      return;
+    }
+    alerted[item.key] = date;
+    items.push(item);
+  };
+  for (const f of arr(report.expired)) {
+    const text = `accepted entry ${codeSpan(f.acceptedKey || f.key)} expired after ${plain(f.until)}`;
+    once({ ...findingItem("expired", f, text), key: `expired:${f.key}` });
+  }
+  const failedBefore = arr(prev.failedScanners);
+  for (const s of arr(scanners)) {
+    if (s.status !== "failed" || !failedBefore.includes(s.name)) continue;
+    once({ kind: "scanner-failed", key: `scanner:${s.name}`, severity: null, package: null, id: s.name, url: null, text: `${scannerLabel(s.name)} failed two runs in a row` });
+  }
+  return { items, alerted };
+}
 
 function statusText(s, run) {
   if (s.status === "failed") return `failed, see ${run}`;
@@ -883,8 +994,11 @@ function readAccepted(file) {
   return data;
 }
 
-/** Reads the inputs and the previous state, writes the report files (nothing with `dryRun`). */
-function writeReport({ inputDir, outDir, date, runUrl, dryRun }) {
+/**
+ * Reads the inputs and the previous state, writes the report files and, with `alertsFile`, the
+ * alert items as a JSON array (nothing with `dryRun`).
+ */
+function writeReport({ inputDir, outDir, date, runUrl, dryRun, alertsFile }) {
   const accepted = readAccepted(path.join(outDir, "accepted.json"));
   const previous = readJson(path.join(outDir, "state.json"), "state.json");
   const { findings, prs, scanners, unlisted } = loadInputs(inputDir);
@@ -892,11 +1006,15 @@ function writeReport({ inputDir, outDir, date, runUrl, dryRun }) {
   const report = diffState(previous, findings, accepted, date, failed, unlisted);
   const prsOk = scanners.some((s) => s.name === "dependabot-prs" && s.status === "ok");
   report.mergedPrs = mergedPrs(previous, prs, prsOk, date);
+  report.openPrs = prs.filter((pr) => pr.state === "open");
+  report.failedScanners = scanners.filter((s) => s.status === "failed").map((s) => s.name);
+  const alerts = alertItems(previous, report, scanners, date);
+  report.alerted = alerts.alerted;
   const meta = { runUrl, scanners, prs, previousDate: report.previousDate };
   const readme = renderReadme(report, meta);
   const journalLine = renderJournalLine(report, meta);
   const counts = countsOf(report);
-  if (dryRun) return { readme, journalLine, deleted: oldJournals(outDir, date), counts };
+  if (dryRun) return { readme, journalLine, deleted: oldJournals(outDir, date), counts, alerts: alerts.items };
   fs.mkdirSync(path.join(outDir, "journal"), { recursive: true });
   fs.writeFileSync(path.join(outDir, "README.md"), readme);
   const month = date.slice(0, 7);
@@ -909,13 +1027,14 @@ function writeReport({ inputDir, outDir, date, runUrl, dryRun }) {
   else lines.push(journalLine);
   fs.writeFileSync(journal, `${lines.join("\n")}\n`);
   fs.writeFileSync(path.join(outDir, "state.json"), `${JSON.stringify(nextState(report), null, 2)}\n`);
-  return { readme, journalLine, deleted: applyRetention(outDir, date), counts };
+  if (alertsFile) fs.writeFileSync(alertsFile, `${JSON.stringify(alerts.items, null, 2)}\n`);
+  return { readme, journalLine, deleted: applyRetention(outDir, date), counts, alerts: alerts.items };
 }
 
-const USAGE = "usage: node scripts/security-report.cjs --input <dir> --out <dir> --date YYYY-MM-DD --run-url <url> [--dry-run]";
+const USAGE = "usage: node scripts/security-report.cjs --input <dir> --out <dir> --date YYYY-MM-DD --run-url <url> [--alerts <file>] [--dry-run]";
 
 function parseArgs(argv) {
-  const names = { "--input": "inputDir", "--out": "outDir", "--date": "date", "--run-url": "runUrl" };
+  const names = { "--input": "inputDir", "--out": "outDir", "--date": "date", "--run-url": "runUrl", "--alerts": "alertsFile" };
   const opts = { dryRun: false };
   for (let i = 0; i < argv.length; i += 1) {
     if (argv[i] === "--dry-run") opts.dryRun = true;
@@ -952,6 +1071,7 @@ module.exports = {
   diffState,
   mergedPrs,
   nextState,
+  alertItems,
   renderReadme,
   renderJournalLine,
   applyRetention,

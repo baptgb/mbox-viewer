@@ -498,3 +498,148 @@ test("the report header links the website page, how to read says when the journa
   assert.ok(readme.includes("Every run on main rewrites this file and adds one line per day to the month's file in `journal/` (a second run on the same day replaces that day's line)."));
   assert.ok(readme.includes("low or unknown"));
 });
+
+/** A merged finding of `sources` for the alert tests. */
+function alertFinding(pkg, id, severity, sources, extra = {}) {
+  return { key: `${pkg}@${id}`, source: sources[0], sources, id, aliases: [], package: pkg, ecosystem: "cargo", version: "1.0.0", fixedVersion: null, severity, title: "t", url: null, ...extra };
+}
+const denyLine = (code, name, version, advisory = null) => JSON.stringify({ type: "diagnostic", fields: { severity: "warning", code, message: "m", graphs: [{ Krate: { name, version } }], ...(advisory ? { advisory: { id: advisory, aliases: [] } } : {}) } });
+const scannersOk = (failed = []) => ["cargo-deny", "osv", "npm-audit", "trivy", "dependabot-prs", "dependabot-alerts"].map((name) => ({ name, status: failed.includes(name) ? "failed" : "ok", count: 0, version: null }));
+const PREVIOUS = { date: "2026-12-07", findings: {}, fixed: [] };
+
+test("a new high finding of a Rust scanner alerts, a new medium one does not, a new Trivy critical does not", () => {
+  const findings = [
+    alertFinding("quick-xml", "RUSTSEC-2026-0194", "high", ["cargo-deny", "osv"], { version: "0.38.4", fixedVersion: "0.41.0" }),
+    alertFinding("vite", "GHSA-vg6x-rcgg-rjx6", "medium", ["osv", "npm-audit"]),
+    alertFinding("zlib1g", "CVE-2023-45853", "critical", ["trivy"]),
+    alertFinding("esbuild", "GHSA-crit-crit-crit", "critical", ["npm-audit"], { version: null }),
+    alertFinding("rustls", "GHSA-qg5g-gv98-5ffh", "high", ["cargo-deny"]),
+  ];
+  const prev = { ...PREVIOUS, findings: { "rustls@GHSA-qg5g-gv98-5ffh": { firstSeen: "2026-11-20", severity: "high", sources: ["cargo-deny"] } } };
+  const rep = r.diffState(prev, findings, [], "2026-12-08");
+  rep.openPrs = [
+    { number: 150, title: "Bump quick-xml from 0.38.4 to 0.41.0 in /src-tauri", url: "https://github.com/baptgb/mbox-viewer/pull/150", state: "open" },
+    { number: 151, title: "Bump esbuild-wasm from 0.24.0 to 0.25.0", url: "https://github.com/baptgb/mbox-viewer/pull/151", state: "open" },
+  ];
+  const { items, alerted } = r.alertItems(prev, rep, scannersOk(), "2026-12-08");
+  assert.deepEqual(items, [
+    { kind: "new-finding", key: "esbuild@GHSA-crit-crit-crit", severity: "critical", package: "esbuild", id: "GHSA-crit-crit-crit", url: "https://osv.dev/vulnerability/GHSA-crit-crit-crit", text: "critical GHSA-crit-crit-crit in `esbuild`, no fix known" },
+    { kind: "new-finding", key: "quick-xml@RUSTSEC-2026-0194", severity: "high", package: "quick-xml", id: "RUSTSEC-2026-0194", url: "https://osv.dev/vulnerability/RUSTSEC-2026-0194", text: "high RUSTSEC-2026-0194 in `quick-xml` 0.38.4, fixed in 0.41.0; a Dependabot pull request is open: https://github.com/baptgb/mbox-viewer/pull/150" },
+  ]);
+  assert.deepEqual(alerted, {});
+});
+test("a new finding of unknown severity from cargo-deny alerts", () => {
+  const f = alertFinding("serde_json", "RUSTSEC-2026-0649", "unknown", ["cargo-deny", "osv"], { version: "1.0.154", fixedVersion: "1.0.157" });
+  const rep = r.diffState(PREVIOUS, [f], [], "2026-12-08");
+  const { items } = r.alertItems(PREVIOUS, rep, scannersOk(), "2026-12-08");
+  assert.equal(items.length, 1);
+  assert.equal(items[0].kind, "new-finding"); assert.equal(items[0].severity, "unknown");
+  assert.equal(items[0].text, "unknown RUSTSEC-2026-0649 in `serde_json` 1.0.154, fixed in 1.0.157");
+  // Low findings never alert, whatever the scanner.
+  const low = r.diffState(PREVIOUS, [alertFinding("p", "GHSA-low", "low", ["cargo-deny"])], [], "2026-12-08");
+  assert.deepEqual(r.alertItems(PREVIOUS, low, scannersOk(), "2026-12-08").items, []);
+});
+test("an unmaintained crate alerts as policy", () => {
+  const fixture = r.parseCargoDeny(fx("cargo-deny.jsonl"));
+  assert.equal(fixture[0].kind, undefined); assert.equal(fixture[1].kind, "unmaintained");
+  const deny = r.parseCargoDeny([denyLine("unmaintained", "chrono", "0.4.45", "RUSTSEC-2026-0543"), denyLine("yanked", "pin-project-lite", "0.2.18"), SUMMARY].join("\n"));
+  assert.deepEqual(deny.map((f) => f.kind), ["unmaintained", "yanked"]);
+  const osv = { source: "osv", id: "RUSTSEC-2026-0543", aliases: [], package: "chrono", ecosystem: "cargo", version: "0.4.45", fixedVersion: null, severity: "low", title: "t", url: null };
+  const merged = r.mergeFindings([[osv], deny]);
+  assert.equal(merged[0].kind, "unmaintained");
+  const rep = r.diffState(PREVIOUS, merged, [], "2026-12-08");
+  const { items } = r.alertItems(PREVIOUS, rep, scannersOk(), "2026-12-08");
+  assert.deepEqual(items.map((i) => [i.kind, i.key, i.text]), [
+    ["policy", "chrono@RUSTSEC-2026-0543", "unmaintained `chrono` 0.4.45 (RUSTSEC-2026-0543)"],
+    ["policy", "pin-project-lite@yanked", "yanked `pin-project-lite` 0.2.18"],
+  ]);
+  assert.equal(items[0].severity, "low"); assert.equal(items[0].url, "https://osv.dev/vulnerability/RUSTSEC-2026-0543");
+  // Not new: no alert.
+  const next = r.nextState(rep);
+  assert.deepEqual(r.alertItems(next, r.diffState(next, merged, [], "2026-12-09"), scannersOk(), "2026-12-09").items, []);
+});
+test("an expired acceptance alerts once", () => {
+  const f = alertFinding("esbuild", "GHSA-67mh-4wv8-2f99", "medium", ["npm-audit"]);
+  const accepted = [{ key: "esbuild@GHSA-67mh-4wv8-2f99", reason: "dev only", until: "2026-12-07" }];
+  const prev = { ...PREVIOUS, findings: { "esbuild@GHSA-67mh-4wv8-2f99": { firstSeen: "2026-11-01", severity: "medium", sources: ["npm-audit"] } }, alerted: {} };
+  const rep = r.diffState(prev, [f], accepted, "2026-12-08");
+  const first = r.alertItems(prev, rep, scannersOk(), "2026-12-08");
+  assert.deepEqual(first.items, [
+    { kind: "expired", key: "expired:esbuild@GHSA-67mh-4wv8-2f99", severity: "medium", package: "esbuild", id: "GHSA-67mh-4wv8-2f99", url: "https://osv.dev/vulnerability/GHSA-67mh-4wv8-2f99", text: "accepted entry `esbuild@GHSA-67mh-4wv8-2f99` expired after 2026-12-07" },
+  ]);
+  assert.deepEqual(first.alerted, { "expired:esbuild@GHSA-67mh-4wv8-2f99": "2026-12-08" });
+  rep.alerted = first.alerted;
+  const s1 = r.nextState(rep);
+  assert.deepEqual(s1.alerted, first.alerted);
+  const second = r.alertItems(s1, r.diffState(s1, [f], accepted, "2026-12-09"), scannersOk(), "2026-12-09");
+  assert.deepEqual(second.items, []);
+  assert.deepEqual(second.alerted, { "expired:esbuild@GHSA-67mh-4wv8-2f99": "2026-12-08" });
+  // The entry removed (or the finding re-accepted): the key is dropped.
+  const s2 = { ...s1, date: "2026-12-09", alerted: second.alerted };
+  assert.deepEqual(r.alertItems(s2, r.diffState(s2, [f], [], "2026-12-10"), scannersOk(), "2026-12-10").alerted, {});
+  const renewed = [{ ...accepted[0], until: "2027-06-01" }];
+  assert.deepEqual(r.alertItems(s2, r.diffState(s2, [f], renewed, "2026-12-10"), scannersOk(), "2026-12-10"), { items: [], alerted: {} });
+  // A state written before the alerts behaves as empty.
+  const legacy = { date: "2026-12-07", findings: prev.findings, fixed: [] };
+  assert.equal(r.alertItems(legacy, r.diffState(legacy, [f], accepted, "2026-12-08"), scannersOk(), "2026-12-08").items.length, 1);
+});
+test("a scanner failing two runs in a row alerts once", () => {
+  const rep = (prev, date) => r.diffState(prev, [], [], date, ["osv"]);
+  const day1 = { ...PREVIOUS, failedScanners: ["osv"], alerted: {} };
+  const first = r.alertItems(day1, rep(day1, "2026-12-08"), scannersOk(["osv"]), "2026-12-08");
+  assert.deepEqual(first.items, [
+    { kind: "scanner-failed", key: "scanner:osv", severity: null, package: null, id: "osv", url: null, text: "OSV-Scanner failed two runs in a row" },
+  ]);
+  assert.deepEqual(first.alerted, { "scanner:osv": "2026-12-08" });
+  const day2 = { ...PREVIOUS, date: "2026-12-08", failedScanners: ["osv"], alerted: first.alerted };
+  const second = r.alertItems(day2, rep(day2, "2026-12-09"), scannersOk(["osv"]), "2026-12-09");
+  assert.deepEqual(second, { items: [], alerted: { "scanner:osv": "2026-12-08" } });
+  const day3 = { ...day2, date: "2026-12-09" };
+  assert.deepEqual(r.alertItems(day3, r.diffState(day3, [], [], "2026-12-10"), scannersOk(), "2026-12-10"), { items: [], alerted: {} });
+  // Failed once, or skipped and unparsable: no alert.
+  const once = { ...PREVIOUS, failedScanners: [] };
+  assert.deepEqual(r.alertItems(once, rep(once, "2026-12-08"), scannersOk(["osv"]), "2026-12-08").items, []);
+  const skipped = scannersOk().map((s) => (s.name === "dependabot-alerts" ? { ...s, status: "skipped" } : s));
+  assert.deepEqual(r.alertItems({ ...PREVIOUS, failedScanners: ["dependabot-alerts"] }, rep(PREVIOUS, "2026-12-08"), skipped, "2026-12-08").items, []);
+});
+test("the first run alerts nothing", () => {
+  const findings = [alertFinding("quick-xml", "RUSTSEC-2026-0194", "high", ["cargo-deny"]), alertFinding("chrono", "RUSTSEC-2026-0543", "unknown", ["cargo-deny"], { kind: "unmaintained" })];
+  const accepted = [{ key: "quick-xml@RUSTSEC-2026-0194", reason: "r", until: "2026-12-01" }];
+  const rep = r.diffState(null, findings, accepted, "2026-12-08", ["osv"]);
+  assert.equal(rep.expired.length, 1);
+  assert.deepEqual(r.alertItems(null, rep, scannersOk(["osv"]), "2026-12-08"), { items: [], alerted: {} });
+  // The state still records the failed scanners and an empty alerted.
+  const out = tmp("sec-");
+  runOn(out, "2026-12-08", (inp) => fs.writeFileSync(path.join(inp, "osv.status"), "failed"));
+  const state = readState(out);
+  assert.deepEqual(state.failedScanners, ["osv"]); assert.deepEqual(state.alerted, {});
+});
+test("--alerts writes the items file", () => {
+  const out = outWithHistory();
+  const file = path.join(tmp("alerts-"), "alerts.json");
+  const res = r.writeReport({ inputDir: FIXTURES, outDir: out, date: "2026-12-08", runUrl: "u", dryRun: false, alertsFile: file });
+  const items = JSON.parse(fs.readFileSync(file, "utf8"));
+  assert.deepEqual(items, res.alerts);
+  assert.deepEqual(items.map((i) => [i.kind, i.key]), [
+    ["policy", "(workspace)@license-not-encountered"],
+    ["policy", "instant@RUSTSEC-2024-0384"],
+    ["expired", "expired:esbuild@GHSA-67mh-4wv8-2f99"],
+  ]);
+  assert.deepEqual(readState(out).alerted, { "expired:esbuild@GHSA-67mh-4wv8-2f99": "2026-12-08" });
+  assert.deepEqual(readState(out).failedScanners, []);
+  // Nothing to say: an empty array.
+  const quiet = path.join(tmp("alerts-"), "alerts.json");
+  r.writeReport({ inputDir: FIXTURES, outDir: out, date: "2026-12-09", runUrl: "u", dryRun: false, alertsFile: quiet });
+  assert.equal(fs.readFileSync(quiet, "utf8"), "[]\n");
+  // The command line: same last line, and a dry run writes no alerts file.
+  const script = path.join(__dirname, "security-report.cjs");
+  const cli = path.join(tmp("alerts-"), "cli.json");
+  const run = (extra) => spawnSync(process.execPath, [script, "--input", FIXTURES, "--out", outWithHistory(), "--date", "2026-12-08", "--run-url", "u", "--alerts", cli, ...extra], { encoding: "utf8" });
+  const dry = run(["--dry-run"]);
+  assert.equal(dry.status, 0, dry.stderr);
+  assert.equal(dry.stdout.trimEnd().split("\n").pop(), "open=6 new=5 fixed=1");
+  assert.ok(!fs.existsSync(cli));
+  const real = run([]);
+  assert.equal(real.stdout, "open=6 new=5 fixed=1\n");
+  assert.equal(JSON.parse(fs.readFileSync(cli, "utf8")).length, 3);
+});
