@@ -109,8 +109,8 @@ does not rely on labels).
 ### 6.2 Merge workflow (`.github/workflows/dependabot-merge.yml`, name "Dependabot merge")
 
 Trigger: `workflow_run` of the workflow "CI", `types: [completed]`. One job, `ubuntu-latest`,
-`permissions: contents: write, pull-requests: write, issues: write`, no checkout, `gh` and `jq`
-only. Steps:
+`permissions: contents: write, pull-requests: write, issues: write`, one sparse checkout of the
+classifier (see the end of this section), `gh` and `jq`. Steps:
 
 1. Stop unless all of: `github.event.workflow_run.event == 'pull_request'`,
    `head_repository.full_name == github.repository` (no fork), `head_branch` starts with
@@ -137,7 +137,8 @@ only. Steps:
    --merge --delete-branch --match-head-commit <sha>`; the merge commit keeps Dependabot's
    title. Log one line.
 4. Otherwise, open an issue (see 6.4) titled `Dependabot: <pull request title> needs a decision`
-   with the reason (`the CI failed: <run url>`, `major update` or `update of a workflow file`),
+   with the reason (`the CI failed: <run url>`, `major update`, `update of a workflow file`,
+   `a commit not made by Dependabot` or `the merge failed: <error>`),
    the pull request link and what the owner can do (merge after a fix, merge by hand for a
    workflow file, close, or ignore the dependency in `dependabot.yml`). One issue per pull
    request: before creating, search open issues with the same title; if one exists, add
@@ -145,9 +146,11 @@ only. Steps:
 5. Concurrency group `dependabot-merge-<branch>` so two CI completions of the same branch
    (synchronize after a rebase) do not race.
 
-The workflow is safe to run with write permissions: it executes no file of the pull request
-(no checkout), only data read through the API, and it merges only a commit that the CI of this
-repository tested (same repository, same sha), authored by Dependabot.
+The workflow is safe to run with write permissions: its only checkout is a sparse checkout of
+`scripts/dependabot-update-kind.cjs` from the default branch, so nothing of the pull request runs;
+its commits and files are read through the API as data. A merge happens only when every commit of
+the pull request is Dependabot's with a verified signature and the CI of this repository tested
+that very sha.
 
 ### 6.3 Weekly image rebuild (`.github/workflows/docker-refresh.yml`, name "Docker refresh")
 
