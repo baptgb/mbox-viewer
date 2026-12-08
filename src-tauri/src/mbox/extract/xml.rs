@@ -53,11 +53,11 @@ const WORD_TINY_HALF_POINTS: f32 = 2.0;
 const ODF_TINY_POINTS: f32 = 2.0;
 
 /// Value of the attribute `local` (local name) of `e`.
-fn attribute(e: &BytesStart<'_>, local: &[u8]) -> Option<Vec<u8>> {
+fn attribute(e: &BytesStart<'_>, local: &str) -> Option<Vec<u8>> {
     e.attributes()
         .flatten()
         .find(|a| a.key.local_name().as_ref() == local)
-        .map(|a| a.value.into_owned())
+        .map(|a| a.value.into_owned().into_bytes())
 }
 
 fn is_white_colour(value: &[u8]) -> bool {
@@ -98,34 +98,33 @@ impl HiddenState {
             Hidden::None => false,
             Hidden::WordRuns => {
                 match name {
-                    b"r" if !empty => {
+                    "r" if !empty => {
                         self.run_vanish = false;
                         self.run_faint = false;
                     }
-                    b"pPr" if !empty => self.in_paragraph_props += 1,
-                    b"rPr" if !empty => self.in_run_props += 1,
-                    b"vanish" | b"specVanish"
+                    "pPr" if !empty => self.in_paragraph_props += 1,
+                    "rPr" if !empty => self.in_run_props += 1,
+                    "vanish" | "specVanish"
                         if self.in_run_props > 0 && self.in_paragraph_props == 0 =>
                     {
-                        let off = attribute(e, b"val")
+                        let off = attribute(e, "val")
                             .is_some_and(|v| matches!(v.as_slice(), b"0" | b"false" | b"off"));
                         if !off {
                             self.run_vanish = true;
                         }
                     }
-                    b"color"
+                    "color"
                         if self.in_run_props > 0
                             && self.in_paragraph_props == 0
-                            && attribute(e, b"val").is_some_and(|v| is_white_colour(&v)) =>
+                            && attribute(e, "val").is_some_and(|v| is_white_colour(&v)) =>
                     {
                         self.run_faint = true;
                     }
-                    b"sz"
-                        if self.in_run_props > 0
-                            && self.in_paragraph_props == 0
-                            && attribute(e, b"val")
-                                .and_then(|v| leading_number(&v))
-                                .is_some_and(|size| size <= WORD_TINY_HALF_POINTS) =>
+                    "sz" if self.in_run_props > 0
+                        && self.in_paragraph_props == 0
+                        && attribute(e, "val")
+                            .and_then(|v| leading_number(&v))
+                            .is_some_and(|size| size <= WORD_TINY_HALF_POINTS) =>
                     {
                         self.run_faint = true;
                     }
@@ -135,13 +134,13 @@ impl HiddenState {
             }
             Hidden::OdfStyles => {
                 match name {
-                    b"style" if !empty => self.style = attribute(e, b"name"),
-                    b"text-properties" => {
+                    "style" if !empty => self.style = attribute(e, "name"),
+                    "text-properties" => {
                         if let Some(style) = self.style.clone() {
-                            if attribute(e, b"display").is_some_and(|v| v == b"none") {
+                            if attribute(e, "display").is_some_and(|v| v == b"none") {
                                 self.hidden_styles.insert(style);
-                            } else if attribute(e, b"color").is_some_and(|v| is_white_colour(&v))
-                                || attribute(e, b"font-size")
+                            } else if attribute(e, "color").is_some_and(|v| is_white_colour(&v))
+                                || attribute(e, "font-size")
                                     .filter(|v| v.ends_with(b"pt"))
                                     .and_then(|v| leading_number(&v))
                                     .is_some_and(|size| size < ODF_TINY_POINTS)
@@ -150,17 +149,17 @@ impl HiddenState {
                             }
                         }
                     }
-                    b"hidden-paragraph" | b"hidden-text" => {
+                    "hidden-paragraph" | "hidden-text" => {
                         sink.mark_hidden();
                         return true;
                     }
-                    b"section" if attribute(e, b"display").is_some_and(|v| v == b"none") => {
+                    "section" if attribute(e, "display").is_some_and(|v| v == b"none") => {
                         sink.mark_hidden();
                         return true;
                     }
                     _ => {}
                 }
-                if let Some(style) = attribute(e, b"style-name") {
+                if let Some(style) = attribute(e, "style-name") {
                     if self.hidden_styles.contains(&style) {
                         sink.mark_hidden();
                         return true;
@@ -174,17 +173,17 @@ impl HiddenState {
         }
     }
 
-    fn end(&mut self, mode: Hidden, name: &[u8]) {
+    fn end(&mut self, mode: Hidden, name: &str) {
         match (mode, name) {
-            (Hidden::WordRuns, b"r") => {
+            (Hidden::WordRuns, "r") => {
                 self.run_vanish = false;
                 self.run_faint = false;
             }
-            (Hidden::WordRuns, b"pPr") => {
+            (Hidden::WordRuns, "pPr") => {
                 self.in_paragraph_props = self.in_paragraph_props.saturating_sub(1);
             }
-            (Hidden::WordRuns, b"rPr") => self.in_run_props = self.in_run_props.saturating_sub(1),
-            (Hidden::OdfStyles, b"style") => self.style = None,
+            (Hidden::WordRuns, "rPr") => self.in_run_props = self.in_run_props.saturating_sub(1),
+            (Hidden::OdfStyles, "style") => self.style = None,
             _ => {}
         }
     }
@@ -198,8 +197,8 @@ impl HiddenState {
     }
 }
 
-fn listed(list: &[&str], name: &[u8]) -> bool {
-    list.iter().any(|n| n.as_bytes() == name)
+fn listed(list: &[&str], name: &str) -> bool {
+    list.contains(&name)
 }
 
 /// Text of a general reference: `&amp;`, `&#233;`, `&#xE9;`; `None` for an unknown entity.
@@ -211,8 +210,7 @@ pub(crate) fn reference_text(reference: &BytesRef<'_>) -> Option<String> {
             .flatten()
             .map(String::from);
     }
-    let name = reference.decode().ok()?;
-    resolve_predefined_entity(&name).map(str::to_string)
+    resolve_predefined_entity(reference).map(str::to_string)
 }
 
 /// Lenient reader over `xml`: mismatched end tags and stray `&` do not stop it.
@@ -263,7 +261,7 @@ pub(crate) fn walk(xml: &[u8], rules: &Rules<'_>, sink: &mut Sink) {
                 if skipping > 0 || listed(rules.skip, name) || hides {
                     skipping += 1;
                 }
-                if rules.scope.is_some_and(|s| s.as_bytes() == name) {
+                if rules.scope == Some(name) {
                     in_scope += 1;
                 }
             }
@@ -275,7 +273,7 @@ pub(crate) fn walk(xml: &[u8], rules: &Rules<'_>, sink: &mut Sink) {
                     in_text = in_text.saturating_sub(1);
                 }
                 skipping = skipping.saturating_sub(1);
-                if rules.scope.is_some_and(|s| s.as_bytes() == name) {
+                if rules.scope == Some(name) {
                     in_scope = in_scope.saturating_sub(1);
                 }
                 if skipping == 0 && (rules.scope.is_none() || in_scope > 0) {
@@ -304,17 +302,13 @@ pub(crate) fn walk(xml: &[u8], rules: &Rules<'_>, sink: &mut Sink) {
                 }
             }
             Event::Text(t) if keep(in_text, skipping, in_scope) => {
-                if let Ok(text) = t.decode()
-                    && hidden.keep_text(&text, sink)
-                {
-                    sink.push_str(&text);
+                if hidden.keep_text(&t, sink) {
+                    sink.push_str(&t);
                 }
             }
             Event::CData(t) if keep(in_text, skipping, in_scope) => {
-                if let Ok(text) = t.decode()
-                    && hidden.keep_text(&text, sink)
-                {
-                    sink.push_str(&text);
+                if hidden.keep_text(&t, sink) {
+                    sink.push_str(&t);
                 }
             }
             Event::GeneralRef(r) if keep(in_text, skipping, in_scope) => {
@@ -433,5 +427,16 @@ mod tests {
         let rules = Rules::default();
         assert_eq!(run("<a>kept</a><b <<<", &rules), "kept");
         assert_eq!(run("<a>x &unknown; y & z</a>", &rules), "x  y & z");
+    }
+
+    #[test]
+    fn invalid_utf8_ends_the_part_keeping_the_text_read_so_far() {
+        let mut sink = Sink::new(10_000, Instant::now() + Duration::from_secs(60));
+        walk(
+            b"<a>kept</a><b>bad \xff byte</b><c>lost</c>",
+            &Rules::default(),
+            &mut sink,
+        );
+        assert_eq!(sink.finish().0, "kept");
     }
 }
