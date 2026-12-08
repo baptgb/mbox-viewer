@@ -4,7 +4,10 @@ name: Dependabot merge
 # pull request when the CI succeeded and the update is minor or patch, and otherwise opens one
 # issue that asks the owner for a decision (a failed CI, a major update, a change to a workflow
 # file, which the workflow token cannot merge, a commit not made by Dependabot, a failed merge).
-# The kind comes from
+# A merge closes the open decision issue of the pull request; a merge refused because the pull
+# request is not mergeable (a conflict) opens none, as Dependabot rebases it and its next CI run
+# retries. A failure of the workflow itself opens (or comments on) the issue "Dependabot merge
+# workflow failed". Issues are assigned to the owner of the repository. The kind comes from
 # scripts/dependabot-update-kind.cjs, read from the commit messages and the changed files.
 # Spec: docs/superpowers/specs/2026-12-08-self-maintaining-updates-design.md, section 6.2.
 #
@@ -50,15 +53,25 @@ jobs:
           HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
           CONCLUSION: ${{ github.event.workflow_run.conclusion }}
           RUN_URL: ${{ github.event.workflow_run.html_url }}
+          OWNER: ${{ github.repository_owner }}
         run: |
           set -euo pipefail
           REPO="$GITHUB_REPOSITORY"
           WORK="$RUNNER_TEMP/dependabot-merge"
           mkdir -p "$WORK"
+          # The number of the open issue titled exactly "$1", or nothing.
+          open_issue() {
+            gh issue list --repo "$REPO" --state open --search "\"${1//\"/}\" in:title" \
+              --json number,title --limit 100 \
+              | jq -r --arg t "$1" '[.[] | select(.title == $t)][0].number // empty'
+          }
 
+          # With --author, gh searches and --head matches every branch that starts with the name:
+          # keep the exact branch only.
           gh pr list --repo "$REPO" --head "$BRANCH" --author app/dependabot --state open \
-            --json number,title,headRefOid,url,isCrossRepository \
-            --jq '[.[] | select(.isCrossRepository == false)]' > "$WORK/prs.json"
+            --json number,title,headRefOid,headRefName,url,isCrossRepository \
+            | jq --arg branch "$BRANCH" '[.[] | select(.isCrossRepository == false and .headRefName == $branch)]' \
+            > "$WORK/prs.json"
           COUNT="$(jq 'length' "$WORK/prs.json")"
           if [[ "$COUNT" != "1" ]]; then
             echo "$COUNT open Dependabot pull requests for the branch $BRANCH: nothing to do"
@@ -76,16 +89,25 @@ jobs:
           gh api "repos/$REPO/pulls/$NUMBER/commits?per_page=100" > "$WORK/commits.json"
           gh pr view "$NUMBER" --repo "$REPO" --json files --jq '.files' > "$WORK/files.json"
           KIND="$(node scripts/dependabot-update-kind.cjs --commits "$WORK/commits.json" --files "$WORK/files.json")"
+          ISSUE_TITLE="Dependabot: $TITLE needs a decision"
 
           REASONS=""
           if [[ "$CONCLUSION" == "success" && ( "$KIND" == "minor" || "$KIND" == "patch" ) ]]; then
             if gh pr merge "$NUMBER" --repo "$REPO" --merge --delete-branch --match-head-commit "$HEAD_SHA" \
               2> "$WORK/merge.err"; then
               echo "Merged pull request #$NUMBER ($KIND update): $TITLE"
+              ISSUE="$(open_issue "$ISSUE_TITLE")"
+              if [[ -n "$ISSUE" ]]; then
+                gh issue close "$ISSUE" --repo "$REPO" --comment "Merged automatically after $RUN_URL."
+              fi
               exit 0
             fi
             cat "$WORK/merge.err" >&2
             MERGE_ERROR="$(head -n 1 "$WORK/merge.err")"
+            if grep -qiE 'not mergeable|conflict' "$WORK/merge.err"; then
+              echo "Pull request #$NUMBER: not mergeable now ($MERGE_ERROR); Dependabot rebases it and the next CI run retries"
+              exit 0
+            fi
             REASONS+="- the merge failed: ${MERGE_ERROR:-no message from gh}"$'\n'
           fi
 
@@ -98,11 +120,7 @@ jobs:
             foreign) REASONS+="- a commit not made by Dependabot"$'\n' ;;
           esac
 
-          ISSUE_TITLE="Dependabot: $TITLE needs a decision"
-          FOUND="$(gh issue list --repo "$REPO" --state open --search "\"${ISSUE_TITLE//\"/}\" in:title" \
-            --json number,title --limit 100 \
-            | jq --arg t "$ISSUE_TITLE" '[.[] | select(.title == $t)] | length')"
-          if [[ "$FOUND" != "0" ]]; then
+          if [[ -n "$(open_issue "$ISSUE_TITLE")" ]]; then
             echo "Pull request #$NUMBER ($KIND update, CI $CONCLUSION): an open issue already asks for a decision"
             exit 0
           fi
@@ -117,5 +135,26 @@ jobs:
           - for a workflow file, review the change and merge it by hand;
           - close the pull request, or ignore the dependency in \`.github/dependabot.yml\`.
           EOF
-          gh issue create --repo "$REPO" --title "$ISSUE_TITLE" --body-file "$WORK/body.md"
+          gh issue create --repo "$REPO" --title "$ISSUE_TITLE" --body-file "$WORK/body.md" --assignee "$OWNER"
           echo "Pull request #$NUMBER ($KIND update, CI $CONCLUSION): issue opened"
+      # Any failure above (an API error, the classifier): the owner hears of it through an issue,
+      # as GitHub's failure e-mail goes to the actor of the CI run, Dependabot.
+      - name: Report a failure of this workflow
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ github.event.workflow_run.head_branch }}
+          OWNER: ${{ github.repository_owner }}
+          THIS_RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          TITLE="Dependabot merge workflow failed"
+          BODY="The run $THIS_RUN failed for the pull request branch \`$BRANCH\`: read its log, fix the cause, then re-run it."
+          ISSUE="$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "\"$TITLE\" in:title" \
+            --json number,title --limit 100 \
+            | jq -r --arg t "$TITLE" '[.[] | select(.title == $t)][0].number // empty')"
+          if [[ -n "$ISSUE" ]]; then
+            gh issue comment "$ISSUE" --repo "$GITHUB_REPOSITORY" --body "$BODY"
+          else
+            gh issue create --repo "$GITHUB_REPOSITORY" --title "$TITLE" --body "$BODY" --assignee "$OWNER"
+          fi

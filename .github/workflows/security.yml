@@ -13,8 +13,9 @@ name: Security check
 # - report: write token, first-party actions and git only (no third-party code ever runs with
 #   write access); turns both artifacts into docs/security/ with scripts/security-report.cjs and
 #   commits it on main. A push made with the workflow token starts no other workflow. Then it
-#   opens one issue when something needs a decision (the generator's --alerts file: new serious
-#   or policy findings, expired acceptances, a scanner failing two runs in a row).
+#   opens one issue, assigned to the owner, when something needs a decision (the generator's
+#   --alerts file: new serious or policy findings, expired acceptances, a scanner failing two days
+#   in a row); a second run on the same day comments on that day's issue instead.
 # On a pull request that touches the check, the dependabot and scan jobs run; the scan artifact
 # holds the rendered report (scan/dry-run.txt).
 # Inputs of the generator, per scanner <name>: the output file, <name>.version (the tool's
@@ -302,13 +303,15 @@ jobs:
 
       # Runs only when the step above succeeded (the state that records what alerted is pushed),
       # including a day when the report did not change: an acceptance can expire on such a day.
-      # One issue per day at most: an open issue whose title starts with the day's prefix is
-      # enough (a second run on the same day may count other items).
+      # One issue per day at most: when an open issue's title starts with the day's prefix, a second
+      # run on the same day adds its full list to it as a comment (its items may differ, and a
+      # finding first seen today is no longer new tomorrow).
       - name: Ask for decisions
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           DATE: ${{ steps.report.outputs.date }}
+          OWNER: ${{ github.repository_owner }}
         run: |
           alerts="$RUNNER_TEMP/alerts.json"
           if [ ! -f "$alerts" ]; then
@@ -321,11 +324,9 @@ jobs:
             exit 0
           fi
           title="Security check $DATE: $count findings need a decision"
-          if gh issue list --repo "$REPO" --state open --search "\"Security check $DATE:\" in:title" \
-              --json title --jq '.[].title' | grep -qF "Security check $DATE: "; then
-            echo "an issue for $DATE is already open"
-            exit 0
-          fi
+          existing="$(gh issue list --repo "$REPO" --state open --search "\"Security check $DATE:\" in:title" \
+            --json number,title \
+            | jq -r --arg p "Security check $DATE: " '[.[] | select(.title | startswith($p))][0].number // empty')"
           body="$RUNNER_TEMP/alerts-body.md"
           {
             printf 'The security check of %s found %s item(s) that need a decision (%s).\n\n' "$DATE" "$count" "$RUN_URL"
@@ -342,4 +343,9 @@ jobs:
           EOF
             printf '\nReport: https://github.com/%s/blob/main/docs/security/README.md\n' "$REPO"
           } > "$body"
-          gh issue create --repo "$REPO" --title "$title" --body-file "$body"
+          if [ -n "$existing" ]; then
+            gh issue comment "$existing" --repo "$REPO" --body-file "$body"
+            echo "an issue for $DATE is already open: the items of this run are added as a comment"
+          else
+            gh issue create --repo "$REPO" --title "$title" --body-file "$body" --assignee "$OWNER"
+          fi

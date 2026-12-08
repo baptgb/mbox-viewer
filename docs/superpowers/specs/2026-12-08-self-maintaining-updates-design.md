@@ -115,7 +115,8 @@ classifier (see the end of this section), `gh` and `jq`. Steps:
 1. Stop unless all of: `github.event.workflow_run.event == 'pull_request'`,
    `head_repository.full_name == github.repository` (no fork), `head_branch` starts with
    `dependabot/`, and exactly one open pull request matches `gh pr list --head <branch>
-   --author app/dependabot --state open --json number,title,headRefOid,files`, whose
+   --author app/dependabot --state open --json number,title,headRefOid,headRefName,...` with
+   `headRefName` equal to the branch (with `--author`, gh searches and `--head` is a prefix), whose
    `headRefOid` equals `workflow_run.head_sha` (the CI tested this very commit; an older run
    that completes after a rebase does not match).
 2. Classify the update with `scripts/dependabot-update-kind.cjs` (Node 22 built-ins, unit
@@ -135,7 +136,10 @@ classifier (see the end of this section), `gh` and `jq`. Steps:
    waits.
 3. If the CI conclusion is `success` and the kind is `minor` or `patch`: `gh pr merge <n>
    --merge --delete-branch --match-head-commit <sha>`; the merge commit keeps Dependabot's
-   title. Log one line.
+   title. Log one line, and close the open decision issue of the pull request (step 4) with a
+   comment naming the CI run. A merge refused because the pull request is not mergeable (the
+   error says "not mergeable" or "conflict") opens no issue: Dependabot rebases it and the next
+   CI run retries.
 4. Otherwise, open an issue (see 6.4) titled `Dependabot: <pull request title> needs a decision`
    with the reason (`the CI ended with <conclusion>: <run url>`, `major update`, `update of a
    workflow file (the workflow token cannot merge it)`, `a commit not made by Dependabot` or
@@ -143,9 +147,12 @@ classifier (see the end of this section), `gh` and `jq`. Steps:
    the pull request link and what the owner can do (merge after a fix, merge by hand for a
    workflow file, close, or ignore the dependency in `dependabot.yml`). One issue per pull
    request: before creating, search open issues with the same title; if one exists, add
-   nothing.
+   nothing. The issue is assigned to the owner of the repository.
 5. Concurrency group `dependabot-merge-<branch>` so two CI completions of the same branch
    (synchronize after a rebase) do not race.
+6. A last step, on failure of the job, opens an issue `Dependabot merge workflow failed` (or
+   comments on the open one) with the run link and the branch, assigned to the owner: GitHub's
+   failure e-mail goes to the actor of the CI run, Dependabot.
 
 The workflow is safe to run with write permissions: its only checkout is a sparse checkout of
 `scripts/dependabot-update-kind.cjs` from the default branch, so nothing of the pull request runs;
@@ -219,7 +226,8 @@ either, whatever the scanner (Dependabot and the merge workflow handle them). Th
 alerts nothing (every finding is new in it), and neither does a second run on its date. The issue body
 says, for each item, what the owner can do: wait for the Dependabot pull request (linked when
 open), accept it in `accepted.json` with a reason and a date, or replace the dependency. One
-issue per day at most; nothing when the list is empty.
+issue per day at most, assigned to the owner: a second run on the same day adds its full list as
+a comment on that day's open issue; nothing when the list is empty.
 
 The generator exposes `alertItems(previousState, report, accepted, date)` and the state update
 that goes with it, so that the rule is unit-tested like the rest.

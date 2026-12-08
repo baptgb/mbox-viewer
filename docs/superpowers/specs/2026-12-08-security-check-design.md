@@ -159,8 +159,8 @@ Alerts (`docs/superpowers/specs/2026-12-08-self-maintaining-updates-design.md`, 
 generator also writes, with `--alerts <file>`, the items that need a decision from the owner, and
 the `report` job (`issues: write`) has a step after the commit, run whenever the generator step
 succeeded (also on a day when the report did not change), that opens one issue
-`Security check <date>: <n> findings need a decision` when the list is not empty and no open issue
-of that day exists. An item is a finding first seen in this run that a scanner other than Trivy
+`Security check <date>: <n> findings need a decision`, assigned to the owner, when the list is not
+empty; when an open issue of that day exists, it comments on it with the full list instead. An item is a finding first seen in this run that a scanner other than Trivy
 reports with severity high, critical or unknown; a new cargo-deny policy finding (unmaintained,
 yanked, license, source) whatever its severity; an accepted entry past its date whose finding is
 still reported; or a scanner failed or unreadable (status `failed` or `unparsable`) in this run
