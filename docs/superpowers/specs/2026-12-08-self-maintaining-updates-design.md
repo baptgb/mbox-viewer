@@ -202,10 +202,10 @@ refresh never push the image at the same time.
 
 ### 6.4 Alerts from the daily check
 
-The report job of `security.yml` gains a step after the commit: it runs
-`node scripts/security-report.cjs --alerts <dir>` (new option: reads the state written by this
-run and prints, as JSON, the alert items) and, when the list is not empty, creates one issue
-`Security check <date>: <n> findings need a decision` with `issues: write`. The alert items,
+The single report invocation of `security.yml` gains an argument `--alerts <file>`: the
+generator writes the alert items to that file as a JSON array (an empty array when there are
+none; nothing in a dry run). A step after the commit reads it and, when the list is not empty,
+creates one issue `Security check <date>: <n> findings need a decision` with `issues: write`. The alert items,
 each with the finding, its id, the package and the link of the advisory:
 
 - new finding of severity `high`, `critical` or `unknown` reported by any scanner other than
@@ -229,8 +229,9 @@ open), accept it in `accepted.json` with a reason and a date, or replace the dep
 issue per day at most, assigned to the owner: a second run on the same day adds its full list as
 a comment on that day's open issue; nothing when the list is empty.
 
-The generator exposes `alertItems(previousState, report, accepted, date)` and the state update
-that goes with it, so that the rule is unit-tested like the rest.
+The generator exposes `alertItems(previous, report, scanners, date)`, which returns
+`{ items, alerted }` (the items, and the `alerted` map for the next state), so that the rule is
+unit-tested like the rest.
 
 ### 6.5 Findings fixed or accepted now
 
@@ -242,8 +243,9 @@ that goes with it, so that the rule is unit-tested like the rest.
   `cargo update -p`.
 - `accepted.json`: `chrono@RUSTSEC-2026-0543` (unmaintained; direct dependency; migration to
   `jiff` or `time` is a separate decision; until 2027-06-01), `zbus_names@RUSTSEC-2026-0371`,
-  `zvariant@RUSTSEC-2026-0370`, `zvariant_derive@RUSTSEC-2026-0372` (Linux-only transitive
-  dependencies of Tauri's GTK stack; until 2027-06-01, revisited when Tauri moves).
+  `zvariant@RUSTSEC-2026-0370`, `zvariant_derive@RUSTSEC-2026-0372` (D-Bus dependencies of
+  `tauri-plugin-opener` and `tauri-plugin-single-instance`, built for Linux only and only with the
+  `gui` feature; until 2027-06-01, revisited when those plugins move).
 - `deny.toml` unchanged (`unmaintained = "all"` stays; the accepted list carries the exceptions).
 
 ### 6.6 The maintenance model, written once
