@@ -338,9 +338,8 @@ jobs:
           - accept the finding in `docs/security/accepted.json` with a reason and a date (`{ "key": "package@ID", "reason": "...", "until": "YYYY-MM-DD" }`);
           - replace the dependency.
 
-          A scanner that failed two runs in a row needs a look at the run log.
-
-          Report: https://github.com/baptgb/mbox-viewer/blob/main/docs/security/README.md
+          A scanner that failed or was unreadable two runs in a row needs a look at the run log.
           EOF
+            printf '\nReport: https://github.com/%s/blob/main/docs/security/README.md\n' "$REPO"
           } > "$body"
           gh issue create --repo "$REPO" --title "$title" --body-file "$body"

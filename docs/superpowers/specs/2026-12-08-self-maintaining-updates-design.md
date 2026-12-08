@@ -197,18 +197,21 @@ run and prints, as JSON, the alert items) and, when the list is not empty, creat
 `Security check <date>: <n> findings need a decision` with `issues: write`. The alert items,
 each with the finding, its id, the package and the link of the advisory:
 
-- new finding of severity `high` or `critical` reported by cargo-deny, OSV-Scanner or npm audit;
+- new finding of severity `high`, `critical` or `unknown` reported by any scanner other than
+  Trivy (cargo-deny, OSV-Scanner, npm audit, Dependabot alerts);
 - new finding of cargo-deny kind `unmaintained`, `yanked`, `license` or `source` (severity
   `unknown`, policy findings);
 - an accepted entry whose `until` date passed (the finding is open again);
-- a scanner with status `failed` today and in the previous state (two runs in a row); the state
-  gains `failedScanners` of the previous run for that.
+- a scanner failed or unreadable (status `failed` or `unparsable`, not `skipped`) today and in
+  the previous state (two runs in a row); the state gains `failedScanners` of the previous run
+  for that.
 
 "New" means first seen in this run. The two conditions that can persist (an expired acceptance,
 a failing scanner) alert once: the state keeps `alerted` (condition key to the date it was
 alerted) and the entry is dropped when the condition clears, so it alerts again only if it comes
-back. Findings of Trivy never alert; findings of severity `low` or `medium` in the Rust or npm
-dependencies never alert either (Dependabot and the merge workflow handle them). The issue body
+back. Findings of Trivy alone never alert; findings of severity `low` or `medium` never alert
+either, whatever the scanner (Dependabot and the merge workflow handle them). The first report
+alerts nothing (every finding is new in it), and neither does a second run on its date. The issue body
 says, for each item, what the owner can do: wait for the Dependabot pull request (linked when
 open), accept it in `accepted.json` with a reason and a date, or replace the dependency. One
 issue per day at most; nothing when the list is empty.

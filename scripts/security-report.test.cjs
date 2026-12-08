@@ -588,7 +588,7 @@ test("a scanner failing two runs in a row alerts once", () => {
   const day1 = { ...PREVIOUS, failedScanners: ["osv"], alerted: {} };
   const first = r.alertItems(day1, rep(day1, "2026-12-08"), scannersOk(["osv"]), "2026-12-08");
   assert.deepEqual(first.items, [
-    { kind: "scanner-failed", key: "scanner:osv", severity: null, package: null, id: "osv", url: null, text: "OSV-Scanner failed two runs in a row" },
+    { kind: "scanner-failed", key: "scanner:osv", severity: null, package: null, id: "osv", url: null, text: "OSV-Scanner failed or was unreadable two runs in a row" },
   ]);
   assert.deepEqual(first.alerted, { "scanner:osv": "2026-12-08" });
   const day2 = { ...PREVIOUS, date: "2026-12-08", failedScanners: ["osv"], alerted: first.alerted };
@@ -642,4 +642,60 @@ test("--alerts writes the items file", () => {
   const real = run([]);
   assert.equal(real.stdout, "open=6 new=5 fixed=1\n");
   assert.equal(JSON.parse(fs.readFileSync(cli, "utf8")).length, 3);
+});
+test("a same-day rerun of the first run alerts nothing", () => {
+  const f = alertFinding("quick-xml", "RUSTSEC-2026-0194", "high", ["cargo-deny"]);
+  const state = r.nextState(r.diffState(null, [f], [], "2026-12-08"));
+  const again = r.diffState(state, [f], [], "2026-12-08");
+  assert.equal(again.previousDate, null); assert.equal(again.open[0].isNew, true);
+  assert.deepEqual(r.alertItems(state, again, scannersOk(), "2026-12-08"), { items: [], alerted: {} });
+  // Through the files: the second run of the first day writes an empty list too.
+  const out = tmp("sec-");
+  runOn(out, "2026-12-08");
+  assert.deepEqual(runOn(out, "2026-12-08", () => {}, 2).alerts, []);
+  // The next day compares with a real previous report again.
+  const next = runOn(out, "2026-12-09", (inp) => fs.writeFileSync(path.join(inp, "cargo-deny.jsonl"), [denyLine("yanked", "pin-project-lite", "0.2.18"), SUMMARY].join("\n")), 3);
+  assert.deepEqual(next.alerts.map((i) => i.key), ["pin-project-lite@yanked"]);
+});
+test("a condition alerts again after clearing and coming back", () => {
+  const out = tmp("sec-");
+  const osvFailed = (inp) => fs.writeFileSync(path.join(inp, "osv.status"), "failed");
+  const scannerKeys = (res) => res.alerts.filter((i) => i.kind === "scanner-failed").map((i) => i.key);
+  assert.deepEqual(scannerKeys(runOn(out, "2026-12-06", osvFailed)), []);
+  assert.deepEqual(scannerKeys(runOn(out, "2026-12-07", osvFailed, 2)), ["scanner:osv"]);
+  assert.deepEqual(scannerKeys(runOn(out, "2026-12-08", osvFailed, 3)), []);
+  assert.deepEqual(readState(out).alerted, { "scanner:osv": "2026-12-07" });
+  runOn(out, "2026-12-09", () => {}, 4);
+  assert.deepEqual(readState(out).alerted, {});
+  assert.deepEqual(scannerKeys(runOn(out, "2026-12-10", osvFailed, 5)), []);
+  assert.deepEqual(scannerKeys(runOn(out, "2026-12-11", osvFailed, 6)), ["scanner:osv"]);
+  // An expired acceptance renewed, then expired again.
+  const f = alertFinding("esbuild", "GHSA-67mh-4wv8-2f99", "medium", ["npm-audit"]);
+  const entry = (until) => [{ key: f.key, reason: "dev only", until }];
+  let state = { date: "2026-12-07", findings: { [f.key]: { firstSeen: "2026-11-01", severity: "medium", sources: ["npm-audit"] } }, fixed: [] };
+  const day = (date, until) => {
+    const rep = r.diffState(state, [f], entry(until), date);
+    const res = r.alertItems(state, rep, scannersOk(), date);
+    rep.alerted = res.alerted;
+    state = r.nextState(rep);
+    return res.items.map((i) => i.key);
+  };
+  assert.deepEqual(day("2026-12-08", "2026-12-07"), ["expired:esbuild@GHSA-67mh-4wv8-2f99"]);
+  assert.deepEqual(day("2026-12-09", "2026-12-07"), []);
+  assert.deepEqual(day("2026-12-10", "2026-12-20"), []);
+  assert.deepEqual(state.alerted, {});
+  assert.deepEqual(day("2026-12-21", "2026-12-20"), ["expired:esbuild@GHSA-67mh-4wv8-2f99"]);
+});
+test("an unreadable scanner counts as failed for the two-runs rule", () => {
+  const out = tmp("sec-");
+  const osvUnreadable = (inp) => { fs.writeFileSync(path.join(inp, "osv.json"), "garbage"); fs.writeFileSync(path.join(inp, "osv.status"), "ok"); };
+  runOn(out, "2026-12-07", osvUnreadable);
+  assert.deepEqual(readState(out).failedScanners, ["osv"]);
+  const res = runOn(out, "2026-12-08", (inp) => fs.writeFileSync(path.join(inp, "osv.status"), "failed"), 2);
+  assert.deepEqual(res.alerts.filter((i) => i.kind === "scanner-failed").map((i) => i.text), ["OSV-Scanner failed or was unreadable two runs in a row"]);
+});
+test("a finding of Trivy and OSV together alerts", () => {
+  const f = alertFinding("zlib", "CVE-2026-0001", "high", ["trivy", "osv"]);
+  const rep = r.diffState(PREVIOUS, [f], [], "2026-12-08");
+  assert.deepEqual(r.alertItems(PREVIOUS, rep, scannersOk(), "2026-12-08").items.map((i) => i.key), ["zlib@CVE-2026-0001"]);
 });
