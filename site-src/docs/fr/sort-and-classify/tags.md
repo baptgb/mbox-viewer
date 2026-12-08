@@ -7,7 +7,7 @@ updated: 2026-12-06
 related:
   - sort-and-classify/virtual-folders
   - sort-and-classify/multiple-selection
-  - sort-and-classify/keyboard-shortcuts
+  - getting-started/keyboard-shortcuts
   - mcp/claude-desktop
   - command-line/tags-and-folders
 screenshots:

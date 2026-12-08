@@ -9,7 +9,7 @@ related:
   - sort-and-classify/export-messages
   - sort-and-classify/tags
   - sort-and-classify/multiple-selection
-  - sort-and-classify/keyboard-shortcuts
+  - getting-started/keyboard-shortcuts
 screenshots:
   - file: save-to-folder.png
     alt: The Save to folder menu is open after a search for from:olivia and offers the folder Trips and the New folder item.

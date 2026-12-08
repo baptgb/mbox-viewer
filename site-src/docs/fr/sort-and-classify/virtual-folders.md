@@ -9,7 +9,7 @@ related:
   - sort-and-classify/export-messages
   - sort-and-classify/tags
   - sort-and-classify/multiple-selection
-  - sort-and-classify/keyboard-shortcuts
+  - getting-started/keyboard-shortcuts
 screenshots:
   - file: save-to-folder.png
     alt: Le menu Save to folder est ouvert après une recherche from:olivia et propose le dossier Trips ainsi que l'élément New folder.

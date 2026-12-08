@@ -4,8 +4,8 @@
     "order": 1,
     "title": { "en": "Getting started", "fr": "Premiers pas" },
     "description": {
-      "en": "These pages explain how to install the app on macOS, Windows or Linux, export your mail from each mail client and open it. They also cover .eml files, folders and Maildir.",
-      "fr": "Ces pages expliquent comment installer l'application sur macOS, Windows ou Linux, exporter votre courrier depuis chaque client de messagerie et l'ouvrir. Elles traitent aussi des fichiers .eml, des dossiers et des Maildir."
+      "en": "These pages explain how to install the app on macOS, Windows or Linux, export your mail from each mail client and open it. They also cover .eml files, folders, Maildir and the keyboard shortcuts.",
+      "fr": "Ces pages expliquent comment installer l'application sur macOS, Windows ou Linux, exporter votre courrier depuis chaque client de messagerie et l'ouvrir. Elles traitent aussi des fichiers .eml, des dossiers, des Maildir et des raccourcis clavier."
     }
   },
   {
