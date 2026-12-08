@@ -2,19 +2,24 @@
 // (section 6.2, step 2).
 //
 // Reads the commits and the changed files of a Dependabot pull request and prints one word:
+// - `foreign` when a commit is not Dependabot's (author other than dependabot[bot], or a signature
+//   GitHub does not mark verified): someone added a commit to the branch, so nothing is merged;
 // - `workflow` when a changed file is under .github/workflows/ (the workflow token cannot merge it);
 // - otherwise the highest kind (`patch` < `minor` < `major`) among the updated dependencies. For
-//   each dependency, the `update-type: version-update:semver-<kind>` line of the commit's YAML
-//   block when present (version updates); else the semver comparison of the versions read from the
-//   "Bump x from A to B", "Bumps [x](...) from A to B" and "Updates `x` from A to B" sentences, the
+//   each dependency, the higher of the `update-type: version-update:semver-<kind>` line of the
+//   commit's YAML block (version updates) and the semver comparison of its versions, whichever of
+//   the two can be read. The versions come from the first "Bump x from A to B",
+//   "Bumps [x](...) from A to B" or "Updates `x` from A to B" sentence of the dependency, read only
+//   before the first `---` or `<details>` line (quoted release notes do not count), the
 //   `dependency-version` line giving the new version when present (security updates carry no
 //   update-type line). A different major, or a different minor below 1.0.0, or any change of a
-//   0.0.x version, is `major`; a different minor is `minor`; else `patch`. A version that is not
-//   plain MAJOR.MINOR.PATCH (pre-release, tag) is `major`, and so is a dependency whose versions
-//   cannot be read, or a pull request where no dependency can be read at all.
+//   0.0.x version, is `major`; a different minor is `minor`; else `patch`. Without an update-type
+//   line, a version that is not plain MAJOR.MINOR.PATCH (pre-release, tag) is `major`; so is a
+//   dependency with neither, or a pull request where no dependency can be read at all.
 //
 // Usage: node scripts/dependabot-update-kind.cjs --commits <commits.json> --files <files.json>
-//   commits.json: the array of `gh api repos/{owner}/{repo}/pulls/<n>/commits` (`commit.message`);
+//   commits.json: the array of `gh api repos/{owner}/{repo}/pulls/<n>/commits` (`commit.message`,
+//   `author.login`, `commit.verification.verified`);
 //   files.json: the array of `gh pr view <n> --json files --jq .files` (`path`).
 // Prints the kind and exits 0; exits 1 with a message on unreadable input.
 "use strict";
@@ -23,18 +28,31 @@ const fs = require("node:fs");
 
 const RANK = { patch: 0, minor: 1, major: 2 };
 
-/** The kind of the update from version `from` to version `to`. */
-function compareKind(from, to) {
+/** The kind of the update from `from` to `to`, or null when either is not MAJOR.MINOR.PATCH. */
+function semverKind(from, to) {
   const re = /^(\d+)\.(\d+)\.(\d+)$/;
   const a = re.exec(String(from));
   const b = re.exec(String(to));
-  if (!a || !b) return "major";
+  if (!a || !b) return null;
   const [, aMajor, aMinor, aPatch] = a.map(Number);
   const [, bMajor, bMinor, bPatch] = b.map(Number);
   if (aMajor !== bMajor) return "major";
   if (aMinor !== bMinor) return aMajor === 0 ? "major" : "minor";
   if (aPatch !== bPatch && aMajor === 0 && aMinor === 0) return "major";
   return "patch";
+}
+
+/** The kind of the update from version `from` to version `to`; unparsable versions are `major`. */
+function compareKind(from, to) {
+  return semverKind(from, to) || "major";
+}
+
+/** Whether a commit of `gh api .../pulls/<n>/commits` was made by Dependabot. */
+function isDependabotCommit(c) {
+  return Boolean(
+    c && c.author && c.author.login === "dependabot[bot]" &&
+      c.commit && c.commit.verification && c.commit.verification.verified === true,
+  );
 }
 
 /** A dependency name as written in a sentence: `[x](url)`, `` `x` `` or `x`. */
@@ -50,14 +68,20 @@ function dependenciesOf(message) {
     if (!deps.has(name)) deps.set(name, { from: null, to: null, updateType: null });
     return deps.get(name);
   };
+  // Sentences: only before the first `---` or `<details>` line; the first one of a name wins.
+  const prose = message.split(/^[ \t]*(?:---|<details>)[ \t]*$/m, 1)[0];
   const sentence = /^[ \t]*(?:Bumps|Bump|Updates)[ \t]+(\S+)[ \t]+from[ \t]+(\S+)[ \t]+to[ \t]+(\S+)/gm;
-  for (const m of message.matchAll(sentence)) {
+  for (const m of prose.matchAll(sentence)) {
     const dep = entry(cleanName(m[1]));
+    if (dep.from !== null) continue;
     dep.from = m[2];
     dep.to = m[3].replace(/\.$/, "");
   }
-  // The YAML block: one `- dependency-name:` item per dependency, until the next item or `...`.
-  const items = message.split(/^- dependency-name:[ \t]*/m).slice(1);
+  // The YAML block, from its last `updated-dependencies:` line: one `- dependency-name:` item per
+  // dependency, until the next item or `...`.
+  const start = message.lastIndexOf("updated-dependencies:");
+  const yaml = start === -1 ? "" : message.slice(start);
+  const items = yaml.split(/^- dependency-name:[ \t]*/m).slice(1);
   for (const item of items) {
     const name = item.split("\n", 1)[0].trim();
     const body = item.split(/^\.\.\.$/m, 1)[0];
@@ -76,7 +100,10 @@ function classify(commitMessages, paths) {
   let kind = null;
   for (const message of commitMessages) {
     for (const dep of dependenciesOf(message).values()) {
-      const k = dep.updateType || (dep.from && dep.to ? compareKind(dep.from, dep.to) : "major");
+      const fromVersions = dep.from && dep.to ? semverKind(dep.from, dep.to) : null;
+      let k;
+      if (dep.updateType && fromVersions) k = RANK[fromVersions] > RANK[dep.updateType] ? fromVersions : dep.updateType;
+      else k = dep.updateType || fromVersions || "major";
       if (kind === null || RANK[k] > RANK[kind]) kind = k;
     }
   }
@@ -104,6 +131,7 @@ function main(argv) {
   if (!args.commits || !args.files) throw new Error("usage: dependabot-update-kind.cjs --commits <file.json> --files <file.json>");
   const commits = readJsonArray(args.commits, "commits");
   const files = readJsonArray(args.files, "files");
+  if (!commits.every(isDependabotCommit)) return "foreign";
   const messages = commits.map((c) => {
     const message = c && c.commit && c.commit.message;
     if (typeof message !== "string") throw new Error(`a commit of ${args.commits} has no commit.message`);
@@ -125,4 +153,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = { classify, compareKind };
+module.exports = { classify, compareKind, isDependabotCommit };

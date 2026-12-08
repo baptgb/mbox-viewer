@@ -3,14 +3,16 @@ name: Dependabot merge
 # After each run of the workflow "CI" for a Dependabot pull request of this repository, merges the
 # pull request when the CI succeeded and the update is minor or patch, and otherwise opens one
 # issue that asks the owner for a decision (a failed CI, a major update, a change to a workflow
-# file, which the workflow token cannot merge). The kind comes from
+# file, which the workflow token cannot merge, a commit not made by Dependabot, a failed merge).
+# The kind comes from
 # scripts/dependabot-update-kind.cjs, read from the commit messages and the changed files.
 # Spec: docs/superpowers/specs/2026-12-08-self-maintaining-updates-design.md, section 6.2.
 #
 # Safe with a write token: a workflow_run workflow runs the file of the default branch, and the
 # only checkout is the classifier, sparse, from the default branch (no credentials kept). Nothing
 # of the pull request runs: its commits and files are read through the API as data. It merges
-# only an open pull request authored by Dependabot in this repository whose head is the very
+# only an open pull request opened by Dependabot in this repository, every commit of which is
+# Dependabot's (author dependabot[bot], signature verified by GitHub), whose head is the very
 # commit the CI tested (--match-head-commit refuses a head that moved since). Values from the
 # event and the pull request reach the shell through env only, never inside the script text.
 on:
@@ -75,19 +77,25 @@ jobs:
           gh pr view "$NUMBER" --repo "$REPO" --json files --jq '.files' > "$WORK/files.json"
           KIND="$(node scripts/dependabot-update-kind.cjs --commits "$WORK/commits.json" --files "$WORK/files.json")"
 
+          REASONS=""
           if [[ "$CONCLUSION" == "success" && ( "$KIND" == "minor" || "$KIND" == "patch" ) ]]; then
-            gh pr merge "$NUMBER" --repo "$REPO" --merge --delete-branch --match-head-commit "$HEAD_SHA"
-            echo "Merged pull request #$NUMBER ($KIND update): $TITLE"
-            exit 0
+            if gh pr merge "$NUMBER" --repo "$REPO" --merge --delete-branch --match-head-commit "$HEAD_SHA" \
+              2> "$WORK/merge.err"; then
+              echo "Merged pull request #$NUMBER ($KIND update): $TITLE"
+              exit 0
+            fi
+            cat "$WORK/merge.err" >&2
+            MERGE_ERROR="$(head -n 1 "$WORK/merge.err")"
+            REASONS+="- the merge failed: ${MERGE_ERROR:-no message from gh}"$'\n'
           fi
 
-          REASONS=""
           if [[ "$CONCLUSION" != "success" ]]; then
             REASONS+="- the CI ended with $CONCLUSION: $RUN_URL"$'\n'
           fi
           case "$KIND" in
             major) REASONS+="- major update"$'\n' ;;
             workflow) REASONS+="- update of a workflow file (the workflow token cannot merge it)"$'\n' ;;
+            foreign) REASONS+="- a commit not made by Dependabot"$'\n' ;;
           esac
 
           ISSUE_TITLE="Dependabot: $TITLE needs a decision"

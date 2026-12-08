@@ -1,7 +1,13 @@
 // scripts/dependabot-update-kind.test.cjs
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { classify, compareKind } = require("./dependabot-update-kind.cjs");
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
+const { spawnSync } = require("node:child_process");
+const { classify, compareKind, isDependabotCommit } = require("./dependabot-update-kind.cjs");
+
+const SCRIPT = path.join(__dirname, "dependabot-update-kind.cjs");
 
 const LOCK = ["src-tauri/Cargo.lock", "src-tauri/Cargo.toml"];
 
@@ -60,9 +66,38 @@ test("version update with update-type lines", () => {
   );
 });
 
-test("update-type lines win over the versions", () => {
-  // Dependabot's own reading is trusted when it is written down.
-  assert.equal(classify([single("tauri", "2.1.0", "2.2.0", "patch")], LOCK), "patch");
+test("the higher of the update-type line and the versions wins", () => {
+  assert.equal(classify([single("tantivy", "0.27.1", "0.28.0", "minor")], LOCK), "major");
+  assert.equal(classify([single("tauri", "2.1.0", "2.2.0", "patch")], LOCK), "minor");
+  assert.equal(classify([single("tauri", "2.1.0", "3.0.0", "patch")], LOCK), "major");
+  // Versions that are not plain MAJOR.MINOR.PATCH (a Docker tag) leave the update-type line alone.
+  assert.equal(classify([single("rust", "1.85-bookworm", "1.86-bookworm", "minor")], LOCK), "minor");
+});
+
+test("the first sentence of a dependency wins, quoted release notes are ignored", () => {
+  const msg = [
+    "Bump zip from 8.6.0 to 9.0.5 in /src-tauri",
+    "",
+    "Bumps [zip](https://github.com/zip-rs/zip2) from 8.6.0 to 9.0.5.",
+    "Bump zip from 9.0.4 to 9.0.5",
+    "",
+    "---",
+    "Bump zip from 9.0.4 to 9.0.5",
+    "updated-dependencies:",
+    "- dependency-name: zip",
+    "  dependency-version: 9.0.5",
+    "...",
+  ].join("\n");
+  assert.equal(classify([msg], LOCK), "major");
+  // Nothing after the first <details> line is read: serde does not count.
+  const details = [
+    "Bumps [zip](https://github.com/zip-rs/zip2) from 9.0.4 to 9.0.5.",
+    "<details>",
+    "Bump serde from 1.0.0 to 2.0.0",
+    "</details>",
+    "Updates `serde` from 1.0.0 to 2.0.0",
+  ].join("\n");
+  assert.equal(classify([details], LOCK), "patch");
 });
 
 test("security update without update-type lines", () => {
@@ -130,4 +165,52 @@ test("compareKind", () => {
 test("0.0.x: any change is major", () => {
   // Cargo and npm carets treat every 0.0.x release as incompatible.
   assert.equal(compareKind("0.0.3", "0.0.4"), "major");
+});
+
+test("isDependabotCommit: author dependabot[bot] and a verified signature", () => {
+  const ok = { author: { login: "dependabot[bot]" }, commit: { message: "x", verification: { verified: true } } };
+  assert.equal(isDependabotCommit(ok), true);
+  assert.equal(isDependabotCommit({ ...ok, author: { login: "someone" } }), false);
+  assert.equal(isDependabotCommit({ ...ok, author: null }), false);
+  assert.equal(isDependabotCommit({ ...ok, commit: { message: "x", verification: { verified: false } } }), false);
+  assert.equal(isDependabotCommit({ ...ok, commit: { message: "x" } }), false);
+});
+
+/** Runs the command line on two temporary JSON files; `files` null leaves that file out. */
+function runCli(commits, files) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "dependabot-kind-"));
+  try {
+    const c = path.join(dir, "commits.json");
+    const f = path.join(dir, files === null ? "missing.json" : "files.json");
+    fs.writeFileSync(c, JSON.stringify(commits));
+    if (files !== null) fs.writeFileSync(f, JSON.stringify(files));
+    return spawnSync(process.execPath, [SCRIPT, "--commits", c, "--files", f], { encoding: "utf8" });
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+const dependabotCommit = (message) => ({
+  author: { login: "dependabot[bot]" },
+  commit: { message, verification: { verified: true } },
+});
+
+test("command line prints the kind and exits 0", () => {
+  const r = runCli([dependabotCommit(single("serde_with", "3.17.0", "3.25.0", null))], [{ path: "src-tauri/Cargo.lock" }]);
+  assert.equal(r.status, 0);
+  assert.equal(r.stdout, "minor\n");
+});
+
+test("command line: a commit not made by Dependabot gives foreign, before workflow", () => {
+  const foreign = { author: { login: "someone" }, commit: { message: "Fix the build", verification: { verified: true } } };
+  const r = runCli([dependabotCommit(single("serde", "1.0.1", "1.0.2", "patch")), foreign], [{ path: ".github/workflows/ci.yml" }]);
+  assert.equal(r.status, 0);
+  assert.equal(r.stdout, "foreign\n");
+});
+
+test("command line: a missing file exits 1 with a message", () => {
+  const r = runCli([dependabotCommit("")], null);
+  assert.equal(r.status, 1);
+  assert.equal(r.stdout, "");
+  assert.match(r.stderr, /cannot read the files file/);
 });

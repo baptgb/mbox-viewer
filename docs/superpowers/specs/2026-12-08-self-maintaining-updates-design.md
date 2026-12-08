@@ -121,13 +121,18 @@ only. Steps:
 2. Classify the update with `scripts/dependabot-update-kind.cjs` (Node 22 built-ins, unit
    tested): input the commit messages of the pull request (`gh api
    repos/{owner}/{repo}/pulls/<n>/commits`) and the list of changed files; output one word.
-   `workflow` when a changed file is under `.github/workflows/` (the token cannot merge it);
-   otherwise the highest kind among the dependencies: from the `update-type:
-   version-update:semver-<kind>` lines when present, else from the versions of the
-   `dependency-version` lines or the "Bumps/Updates `x` from A to B" sentences (semver
-   comparison: a different major, or a different minor below 1.0.0, is `major`; a different
-   minor is `minor`; else `patch`); `major` when nothing can be read. Security updates get the
-   same treatment: a patch-level security fix is merged, a major one waits.
+   `foreign` when a commit is not Dependabot's (author other than `dependabot[bot]`, or a
+   signature GitHub does not mark verified); `workflow` when a changed file is under
+   `.github/workflows/` (the token cannot merge it); otherwise the highest kind among the
+   dependencies, each taking the higher of its `update-type: version-update:semver-<kind>` line
+   and the semver comparison of its versions, whichever of the two can be read (the versions come
+   from the `dependency-version` lines and the first "Bumps/Updates `x` from A to B" sentence of
+   the dependency, read before the first `---` or `<details>` line; semver comparison: a
+   different major, or a different minor below 1.0.0, or any change of a 0.0.x version, is
+   `major`; a different minor is `minor`; else `patch`), so a different minor below 1.0.0 is
+   `major` even when Dependabot labels it `semver-minor`; `major` when nothing can be read.
+   Security updates get the same treatment: a patch-level security fix is merged, a major one
+   waits.
 3. If the CI conclusion is `success` and the kind is `minor` or `patch`: `gh pr merge <n>
    --merge --delete-branch --match-head-commit <sha>`; the merge commit keeps Dependabot's
    title. Log one line.
