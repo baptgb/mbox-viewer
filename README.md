@@ -21,9 +21,11 @@ folders, single `.eml` files, Apple Mail `.emlx` files and folders of them. Your
 never modified.
 
 **Works on:** macOS 10.15+ (Intel and Apple Silicon), Windows 10/11 (x64) and Linux (x86_64,
-AppImage or `.deb`).
-**Website:** [baptgb.github.io/mbox-viewer](https://baptgb.github.io/mbox-viewer/)
-**Download:** [GitHub Releases](https://github.com/baptgb/mbox-viewer/releases).
+AppImage or `.deb`).\
+**Website:** [baptgb.github.io/mbox-viewer](https://baptgb.github.io/mbox-viewer/)\
+**Download:** [GitHub Releases](https://github.com/baptgb/mbox-viewer/releases).\
+**Security:** a daily security check scans the dependencies and the Docker image and publishes its
+report in [docs/security](docs/security/README.md).
 
 ## Screenshots
 

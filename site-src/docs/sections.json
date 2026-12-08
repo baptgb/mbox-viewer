@@ -76,8 +76,8 @@
     "order": 9,
     "title": { "en": "About", "fr": "À propos" },
     "description": {
-      "en": "These pages describe privacy, known limits, the changelog and the command line. They also explain how to build the app from source.",
-      "fr": "Ces pages décrivent la confidentialité, les limites connues, le journal des modifications et la ligne de commande. Elles expliquent aussi la compilation depuis les sources."
+      "en": "These pages describe privacy, the daily security check, known limits, the changelog and the command line. They also explain how to build the app from source.",
+      "fr": "Ces pages décrivent la confidentialité, la vérification de sécurité quotidienne, les limites connues, le journal des modifications et la ligne de commande. Elles expliquent aussi la compilation depuis les sources."
     }
   }
 ]

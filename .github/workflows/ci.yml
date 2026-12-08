@@ -51,6 +51,11 @@ jobs:
       - name: Version coherence
         run: npm run check:versions
 
+      # Tests of the Node scripts (scripts/*.test.cjs: the security report generator). The glob
+      # is quoted so that node expands it (the directory form fails on Node 22).
+      - name: Script tests
+        run: node --test 'scripts/*.test.cjs'
+
       - name: Website documentation checks
         run: npm run docs:check
 

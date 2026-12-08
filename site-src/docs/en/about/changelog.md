@@ -2,7 +2,7 @@
 title: Changelog and releases
 description: Find the changelog and the installers of Mbox Viewer, see what each version changed, and install a new version without losing your tags.
 section: about
-order: 3
+order: 4
 updated: 2026-12-07
 related:
   - getting-started/install-macos

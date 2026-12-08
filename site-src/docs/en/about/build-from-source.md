@@ -2,7 +2,7 @@
 title: Build from source
 description: Build Mbox Viewer from its source code with Node 22, Rust and Tauri 2, run the tests, and produce the macOS, Windows and Linux installers.
 section: about
-order: 4
+order: 5
 updated: 2026-12-07
 related:
   - troubleshooting/report-a-problem

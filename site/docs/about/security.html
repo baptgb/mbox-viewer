@@ -1,0 +1,521 @@
+<!doctype html>
+<html lang="en" class="no-js">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Security check | Mbox Viewer</title>
+<meta name="description" content="A workflow scans the dependencies of Mbox Viewer and its Docker image every day and publishes a dated report. See what it checks and how a finding is handled.">
+<link rel="canonical" href="https://baptgb.github.io/mbox-viewer/docs/about/security.html">
+<link rel="alternate" hreflang="en" href="https://baptgb.github.io/mbox-viewer/docs/about/security.html">
+<link rel="alternate" hreflang="fr" href="https://baptgb.github.io/mbox-viewer/fr/docs/about/security.html">
+<link rel="alternate" hreflang="x-default" href="https://baptgb.github.io/mbox-viewer/docs/about/security.html">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Mbox Viewer">
+<meta property="og:title" content="Security check">
+<meta property="og:description" content="A workflow scans the dependencies of Mbox Viewer and its Docker image every day and publishes a dated report. See what it checks and how a finding is handled.">
+<meta property="og:url" content="https://baptgb.github.io/mbox-viewer/docs/about/security.html">
+<meta property="og:image" content="https://baptgb.github.io/mbox-viewer/screenshots/main.png">
+<meta property="og:image:width" content="2560">
+<meta property="og:image:height" content="1640">
+<meta property="og:image:alt" content="Mbox Viewer showing an inbox with a message open">
+<meta property="og:locale" content="en_US">
+<meta property="og:locale:alternate" content="fr_FR">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Security check">
+<meta name="twitter:description" content="A workflow scans the dependencies of Mbox Viewer and its Docker image every day and publishes a dated report. See what it checks and how a finding is handled.">
+<meta name="twitter:image" content="https://baptgb.github.io/mbox-viewer/screenshots/main.png">
+<meta name="twitter:image:alt" content="Mbox Viewer showing an inbox with a message open">
+<meta name="theme-color" content="#efebec" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1d1520" media="(prefers-color-scheme: dark)">
+<link rel="icon" type="image/png" href="../../favicon.png">
+<link rel="apple-touch-icon" href="../../apple-touch-icon.png">
+<link rel="preload" href="../../fonts/alegreya-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="../../fonts/nunito-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<script>/* Theme before the first paint: the stored choice (see theme.js), else the system one. */
+(function (d) {
+  var t;
+  try { t = localStorage.getItem("mbox-viewer-theme"); } catch (e) {}
+  try {
+    if (t === "light" || t === "dark") {
+      var m = d.querySelectorAll('meta[name="theme-color"]');
+      for (var i = 0; i < m.length; i++) m[i].content = t === "dark" ? "#1d1520" : "#efebec";
+    } else t = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+    d.documentElement.setAttribute("data-theme", t);
+  } catch (e) {}
+})(document);
+</script>
+<link rel="stylesheet" href="../../style.css">
+<script>document.documentElement.className = "js";</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "Security check",
+  "description": "A workflow scans the dependencies of Mbox Viewer and its Docker image every day and publishes a dated report. See what it checks and how a finding is handled.",
+  "inLanguage": "en",
+  "datePublished": "2026-12-08",
+  "dateModified": "2026-12-08",
+  "url": "https://baptgb.github.io/mbox-viewer/docs/about/security.html",
+  "mainEntityOfPage": "https://baptgb.github.io/mbox-viewer/docs/about/security.html",
+  "image": "https://baptgb.github.io/mbox-viewer/screenshots/main.png",
+  "author": {
+    "@type": "Organization",
+    "name": "Mbox Viewer",
+    "url": "https://baptgb.github.io/mbox-viewer/"
+  },
+  "publisher": {
+    "@type": "Organization",
+    "name": "Mbox Viewer",
+    "url": "https://baptgb.github.io/mbox-viewer/"
+  },
+  "isPartOf": {
+    "@type": "WebSite",
+    "name": "Mbox Viewer",
+    "url": "https://baptgb.github.io/mbox-viewer/"
+  },
+  "about": {
+    "@type": "SoftwareApplication",
+    "name": "Mbox Viewer",
+    "operatingSystem": "macOS, Windows",
+    "applicationCategory": "UtilitiesApplication"
+  }
+}
+</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  "itemListElement": [
+    {
+      "@type": "ListItem",
+      "position": 1,
+      "name": "Home",
+      "item": "https://baptgb.github.io/mbox-viewer/"
+    },
+    {
+      "@type": "ListItem",
+      "position": 2,
+      "name": "Documentation",
+      "item": "https://baptgb.github.io/mbox-viewer/docs/"
+    },
+    {
+      "@type": "ListItem",
+      "position": 3,
+      "name": "Security check",
+      "item": "https://baptgb.github.io/mbox-viewer/docs/about/security.html"
+    }
+  ]
+}
+</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "inLanguage": "en",
+  "mainEntity": [
+    {
+      "@type": "Question",
+      "name": "Does the check change the app I installed?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "No. The check runs on the servers of GitHub. It only reads the lock files of the repository, the Dependabot pull requests (and the Dependabot alerts when the maintainer gives the workflow a token for them) and the published Docker image. A fix reaches your computer when you install the next release."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Why is a finding still open?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "A finding stays open until the fixed version is merged on main. Either no fixed version has been published yet (\"Fixed in\" then says none known), or the update waits in a Dependabot pull request or needs a manual change. An accepted finding leaves the open table, and the report lists it under \"Accepted findings\" with its reason and its expiry date."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Can I run the same checks?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Yes. The commands are in the workflow file, and the section How do I run the same checks? gives them for a terminal. The four tools are free and need no account."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "How often does the check run?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "It runs once a day at 05:17 UTC. The maintainer can also start it by hand, and each run on main adds or replaces the line of its day in the journal."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Does a finding mean that the app is vulnerable?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Not always. A finding means that a version in a lock file or in the image matches a published advisory. Whether the app uses the affected code is a separate question, which the reason of an accepted finding answers."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Why is the Docker image scanned on its own?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Its system packages come from the Debian base image, not from the lock files. The executable inside it is built from the Cargo.lock of the latest release, while cargo-deny and OSV-Scanner read the lock file on main. A crate fixed on main stays in the published image until the next release."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "What happens when a scanner fails?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "The report marks that scanner as failed. The findings that only it reported stay in the report and are not counted as fixed. The other scanners still run, and the report is still written."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "How do I report a vulnerability?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Follow the SECURITY.md file at the root of the repository. Do not describe the problem in a public issue: ask for a private channel first."
+      }
+    }
+  ]
+}
+</script>
+</head>
+<body class="docs">
+<!-- Generated by scripts/build-docs.cjs from site-src/docs/en/about/security.md. Edit the source, then run npm run docs:build. -->
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="site-header">
+  <div class="wrap">
+    <a class="brand" href="../../" aria-label="Mbox Viewer home">
+      <img src="../../favicon.png" width="32" height="32" alt="">
+      <span>Mbox Viewer</span>
+    </a>
+    <nav class="site-nav" aria-label="Main">
+      <a class="hide-sm" href="../../#features">Features</a>
+      <a class="hide-sm" href="../../#agent">AI agents</a>
+      <a class="hide-sm" href="../../#cli">CLI</a>
+      <a class="hide-sm hide-md" href="../../#install">Install</a>
+      <a class="hide-sm hide-md" href="../../#faq">FAQ</a>
+      <a class="is-current" href="../../docs/">Docs</a>
+      <a href="../../fr/docs/about/security.html" hreflang="fr" lang="fr">Français</a>
+      <a href="https://github.com/baptgb/mbox-viewer">GitHub</a>
+    </nav>
+    <button type="button" class="theme-toggle" aria-label="Switch to dark theme" data-label-dark="Switch to dark theme" data-label-light="Switch to light theme">
+      <svg class="icon-moon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+      <svg class="icon-sun" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>
+    </button>
+  </div>
+</header>
+
+<div class="wrap doc-layout">
+  <button type="button" class="doc-menu-btn" aria-expanded="false" aria-controls="doc-sidebar">
+    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+    <span>Documentation menu</span>
+  </button>
+  <nav class="doc-sidebar" id="doc-sidebar" aria-label="Documentation">
+    <p class="doc-nav-home"><a href="../../docs/">Documentation home</a></p>
+    <div class="doc-nav-section">
+      <p class="doc-nav-title" id="nav-getting-started">Getting started</p>
+      <ul aria-labelledby="nav-getting-started">
+        <li><a href="../../docs/getting-started/install-macos.html">Install Mbox Viewer on macOS</a></li>
+        <li><a href="../../docs/getting-started/install-windows.html">Install Mbox Viewer on Windows</a></li>
+        <li><a href="../../docs/getting-started/install-linux.html">Install Mbox Viewer on Linux</a></li>
+        <li><a href="../../docs/getting-started/open-your-first-mbox.html">Open your first mbox</a></li>
+        <li><a href="../../docs/getting-started/choose-your-export-path.html">Choose your export path</a></li>
+        <li><a href="../../docs/getting-started/export-from-gmail.html">Export your mail from Gmail with Takeout</a></li>
+        <li><a href="../../docs/getting-started/export-from-thunderbird.html">Export from Thunderbird</a></li>
+        <li><a href="../../docs/getting-started/export-from-apple-mail.html">Export from Apple Mail</a></li>
+        <li><a href="../../docs/getting-started/export-from-outlook.html">Export from Outlook for Windows and Mac</a></li>
+        <li><a href="../../docs/getting-started/export-from-outlook-com.html">Export from Outlook.com</a></li>
+        <li><a href="../../docs/getting-started/export-from-icloud-mail.html">Export from iCloud Mail</a></li>
+        <li><a href="../../docs/getting-started/export-from-proton-mail.html">Export from Proton Mail</a></li>
+        <li><a href="../../docs/getting-started/export-from-fastmail.html">Export from Fastmail</a></li>
+        <li><a href="../../docs/getting-started/export-from-yahoo-mail.html">Export from Yahoo Mail</a></li>
+        <li><a href="../../docs/getting-started/export-from-exchange-or-zimbra.html">Export from Microsoft 365, Exchange or Zimbra</a></li>
+        <li><a href="../../docs/getting-started/open-eml-files-and-folders.html">Open .eml files, folders and Maildir</a></li>
+        <li><a href="../../docs/getting-started/where-your-data-lives.html">Where your data lives</a></li>
+      </ul>
+    </div>
+    <div class="doc-nav-section">
+      <p class="doc-nav-title" id="nav-search">Search</p>
+      <ul aria-labelledby="nav-search">
+        <li><a href="../../docs/search/search-basics.html">Search basics</a></li>
+        <li><a href="../../docs/search/operators.html">Operators reference</a></li>
+        <li><a href="../../docs/search/dates-sizes-attachments.html">Dates, sizes and attachments</a></li>
+        <li><a href="../../docs/search/labels.html">Gmail labels and system labels</a></li>
+        <li><a href="../../docs/search/save-a-search-as-a-folder.html">Save a search as a folder</a></li>
+        <li><a href="../../docs/search/attachments-content.html">Search inside attachments</a></li>
+        <li><a href="../../docs/search/statistics-and-filters.html">Statistics and filters</a></li>
+        <li><a href="../../docs/search/ai-search.html">AI search</a></li>
+      </ul>
+    </div>
+    <div class="doc-nav-section">
+      <p class="doc-nav-title" id="nav-sort-and-classify">Sort and classify</p>
+      <ul aria-labelledby="nav-sort-and-classify">
+        <li><a href="../../docs/sort-and-classify/tags.html">Tag messages</a></li>
+        <li><a href="../../docs/sort-and-classify/virtual-folders.html">Virtual folders</a></li>
+        <li><a href="../../docs/sort-and-classify/dynamic-folders.html">Dynamic folders</a></li>
+        <li><a href="../../docs/sort-and-classify/export-messages.html">Export messages</a></li>
+        <li><a href="../../docs/sort-and-classify/multiple-selection.html">Select several messages and drag and drop</a></li>
+        <li><a href="../../docs/sort-and-classify/keyboard-shortcuts.html">Keyboard shortcuts</a></li>
+      </ul>
+    </div>
+    <div class="doc-nav-section">
+      <p class="doc-nav-title" id="nav-reading">Reading</p>
+      <ul aria-labelledby="nav-reading">
+        <li><a href="../../docs/reading/reading-pane.html">The reading pane</a></li>
+        <li><a href="../../docs/reading/attachments.html">Open and save attachments</a></li>
+        <li><a href="../../docs/reading/threads.html">Conversations and threads</a></li>
+        <li><a href="../../docs/reading/addresses-and-links.html">Copy addresses and open links</a></li>
+        <li><a href="../../docs/reading/similar-messages.html">Similar messages</a></li>
+      </ul>
+    </div>
+    <div class="doc-nav-section">
+      <p class="doc-nav-title" id="nav-mcp">AI agents (MCP)</p>
+      <ul aria-labelledby="nav-mcp">
+        <li><a href="../../docs/mcp/overview.html">What the MCP server does</a></li>
+        <li><a href="../../docs/mcp/claude-desktop.html">Set up Claude Desktop</a></li>
+        <li><a href="../../docs/mcp/claude-code.html">Set up Claude Code</a></li>
+        <li><a href="../../docs/mcp/other-clients.html">Set up Cursor and other clients</a></li>
+        <li><a href="../../docs/mcp/permissions.html">Permissions and the security model</a></li>
+        <li><a href="../../docs/mcp/tools.html">Tools reference</a></li>
+        <li><a href="../../docs/mcp/audit-log.html">Audit log</a></li>
+      </ul>
+    </div>
+    <div class="doc-nav-section">
+      <p class="doc-nav-title" id="nav-command-line">Command line</p>
+      <ul aria-labelledby="nav-command-line">
+        <li><a href="../../docs/command-line/overview.html">Use Mbox Viewer from a terminal</a></li>
+        <li><a href="../../docs/command-line/search-and-read.html">Search and read mail from a terminal</a></li>
+        <li><a href="../../docs/command-line/index-mailboxes.html">Index and update mailboxes from a terminal</a></li>
+        <li><a href="../../docs/command-line/extract-from-an-archive.html">Extract the messages that match a search</a></li>
+        <li><a href="../../docs/command-line/tags-and-folders.html">Tag and file messages from a script</a></li>
+        <li><a href="../../docs/command-line/settings-and-ai-model.html">Change settings and the AI model from a terminal</a></li>
+        <li><a href="../../docs/command-line/docker.html">Run Mbox Viewer in Docker</a></li>
+        <li><a href="../../docs/command-line/automation.html">Automate Mbox Viewer with scheduled jobs</a></li>
+        <li><a href="../../docs/command-line/reference.html">Command line reference</a></li>
+      </ul>
+    </div>
+    <div class="doc-nav-section">
+      <p class="doc-nav-title" id="nav-settings">Settings</p>
+      <ul aria-labelledby="nav-settings">
+        <li><a href="../../docs/settings/language.html">Language and preferences</a></li>
+        <li><a href="../../docs/settings/reference.html">Settings reference</a></li>
+      </ul>
+    </div>
+    <div class="doc-nav-section">
+      <p class="doc-nav-title" id="nav-troubleshooting">Troubleshooting</p>
+      <ul aria-labelledby="nav-troubleshooting">
+        <li><a href="../../docs/troubleshooting/app-does-not-open.html">The app does not open</a></li>
+        <li><a href="../../docs/troubleshooting/indexing.html">Indexing problems</a></li>
+        <li><a href="../../docs/troubleshooting/search-finds-nothing.html">Search finds nothing</a></li>
+        <li><a href="../../docs/troubleshooting/mcp.html">MCP problems</a></li>
+        <li><a href="../../docs/troubleshooting/report-a-problem.html">Report a problem</a></li>
+      </ul>
+    </div>
+    <div class="doc-nav-section">
+      <p class="doc-nav-title" id="nav-about">About</p>
+      <ul aria-labelledby="nav-about">
+        <li><a href="../../docs/about/privacy.html">Privacy and offline use</a></li>
+        <li><a href="../../docs/about/limits.html">Limits and known issues</a></li>
+        <li><a href="../../docs/about/security.html" aria-current="page">Security check</a></li>
+        <li><a href="../../docs/about/changelog.html">Changelog and releases</a></li>
+        <li><a href="../../docs/about/build-from-source.html">Build from source</a></li>
+        <li><a href="../../docs/about/command-line.html">Command line</a></li>
+      </ul>
+    </div>
+  </nav>
+  <main id="main" class="doc-main">
+    <nav class="breadcrumbs" aria-label="Breadcrumb"><ol><li><a href="../../">Home</a></li><li><a href="../../docs/">Documentation</a></li><li><a href="../../docs/#about">About</a></li><li aria-current="page">Security check</li></ol></nav>
+    <article class="doc-article">
+      <h1>Security check</h1>
+      <nav class="doc-toc" aria-labelledby="toc-title">
+        <p class="doc-toc-title" id="toc-title">On this page</p>
+        <ol><li><a href="#what-does-the-check-scan">What does the check scan?</a></li><li><a href="#when-does-it-run">When does it run?</a></li><li><a href="#what-does-the-check-never-do">What does the check never do?</a></li><li><a href="#where-is-the-report">Where is the report?</a></li><li><a href="#how-is-a-finding-handled">How is a finding handled?</a></li><li><a href="#how-do-i-run-the-same-checks">How do I run the same checks?</a></li><li><a href="#faq">Frequently asked questions</a></li><li><a href="#related">Related pages</a></li></ol>
+      </nav>
+      <div class="doc-content">
+<p>Every day, a GitHub Actions workflow checks the dependencies of Mbox Viewer and its Docker image
+against the public databases of known vulnerabilities. It writes a dated report in the
+<a href="https://github.com/baptgb/mbox-viewer/tree/main/docs/security">docs/security</a> folder of
+the repository. The check reads and reports. It never changes a dependency, and it has no access to the
+app on your computer.</p>
+<h2 id="what-does-the-check-scan">What does the check scan?</h2>
+<div class="table-scroll doc-table" tabindex="0" role="region" aria-label="Scanner, What it reads, What it reports">
+<table>
+<thead>
+<tr>
+<th>Scanner</th>
+<th>What it reads</th>
+<th>What it reports</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>cargo-deny</td>
+<td>The Rust dependencies, in <code>src-tauri/Cargo.lock</code></td>
+<td>RustSec advisories, yanked and unmaintained crates, licenses outside the allowed list and crates from an unknown source</td>
+</tr>
+<tr>
+<td>OSV-Scanner</td>
+<td><code>src-tauri/Cargo.lock</code> and <code>package-lock.json</code></td>
+<td>Known vulnerabilities of the OSV database, which includes the GitHub Advisory Database</td>
+</tr>
+<tr>
+<td>npm audit</td>
+<td><code>package-lock.json</code></td>
+<td>npm advisories for the frontend dependencies</td>
+</tr>
+<tr>
+<td>Trivy</td>
+<td>The published Docker image, <code>ghcr.io/baptgb/mbox-viewer:latest</code></td>
+<td>Known vulnerabilities in the operating-system packages of the image. The report lists those of medium severity or higher and counts the others.</td>
+</tr>
+<tr>
+<td>Dependabot</td>
+<td>The pull requests that Dependabot opens on the repository</td>
+<td>Its open and merged pull requests, and its open alerts when the maintainer gives the workflow a token for them</td>
+</tr>
+</tbody></table>
+</div>
+<p>The Rust executable in the Docker image is built from the <code>Cargo.lock</code> of the latest release.
+cargo-deny and OSV-Scanner read the lock file on <code>main</code>, so a crate fixed on <code>main</code> stays in the
+published image until the next release. Trivy covers what the lock files cannot show, which is the
+system packages of the image.</p>
+<p>Trivy findings of low or unknown severity are counted, not listed. A line under the open findings
+of the report gives their number. These findings are operating-system packages that mostly have no
+fix. They are not part of the open, new and fixed counts.</p>
+<h2 id="when-does-it-run">When does it run?</h2>
+<p>The workflow runs once a day at 05:17 UTC, and the maintainer can start it by hand at any time.
+Only runs on the <code>main</code> branch write the report. A pull request that changes the check runs the
+scans without committing anything.</p>
+<h2 id="what-does-the-check-never-do">What does the check never do?</h2>
+<ul>
+<li>It never changes a dependency. It runs no <code>cargo update</code> and no <code>npm audit fix</code>, and it commits
+no lock file.</li>
+<li>It never installs or changes anything in the app you use. It runs on the servers of GitHub and
+reads the repository and the public Docker image.</li>
+<li>It never fails because of a finding. A failed run means that the workflow itself is broken.</li>
+</ul>
+<p>The workflow downloads the scanners and their databases, and it pulls the public image. It sends
+nothing about you or your mail, because it never sees either.</p>
+<h2 id="where-is-the-report">Where is the report?</h2>
+<div class="table-scroll doc-table" tabindex="0" role="region" aria-label="File, What it holds">
+<table>
+<thead>
+<tr>
+<th>File</th>
+<th>What it holds</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><a href="https://github.com/baptgb/mbox-viewer/blob/main/docs/security/README.md">docs/security/README.md</a></td>
+<td>Every run on <code>main</code> rewrites this file with the current state. It lists each scanner with its status and version, the open findings, the Dependabot pull requests, what was fixed since the previous report and the accepted findings.</td>
+</tr>
+<tr>
+<td><a href="https://github.com/baptgb/mbox-viewer/tree/main/docs/security/journal">docs/security/journal</a></td>
+<td>The journal holds one file per month (<code>YYYY-MM.md</code>) with one line per day. Each line gives the counts of open, new and fixed findings and a short note, which says &quot;no change&quot; when nothing changed.</td>
+</tr>
+<tr>
+<td><a href="https://github.com/baptgb/mbox-viewer/blob/main/docs/security/accepted.json">docs/security/accepted.json</a></td>
+<td>It lists the findings that the maintainer accepts. Each one has a reason and an expiry date. The maintainer edits this file by hand, and the workflow never writes it.</td>
+</tr>
+</tbody></table>
+</div>
+<p>Journal files older than twelve months are deleted, and git keeps their history. The daily line in
+the journal shows that the check ran, even on a day when nothing changed.</p>
+<h2 id="how-is-a-finding-handled">How is a finding handled?</h2>
+<ol>
+<li>Dependabot opens a pull request that updates the dependency when a fixed version exists. The CI
+runs the tests on it, and the maintainer reviews and merges it.</li>
+<li>When Dependabot cannot do it, the maintainer updates the dependency by hand and the same tests
+run.</li>
+<li>When no fix exists, or the affected code is not used by the app, the maintainer can accept the
+finding in <code>accepted.json</code> with a reason and an expiry date. After that date, the finding is open
+again.</li>
+</ol>
+<p>The next report lists the finding under &quot;Fixed since the previous report&quot;, whatever removed it. The
+fix reaches your computer with the next release of Mbox Viewer, and the
+<a href="../../docs/about/changelog.html">Changelog and releases</a> page lists every release.</p>
+<h2 id="how-do-i-run-the-same-checks">How do I run the same checks?</h2>
+<p>The commands below match the
+<a href="https://github.com/baptgb/mbox-viewer/blob/main/.github/workflows/security.yml">workflow file</a>.
+They leave out its JSON output options. Run them from a clone of the repository, as described in
+<a href="../../docs/about/build-from-source.html">Build from source</a>.</p>
+<pre tabindex="0"><code class="language-sh">cargo deny --manifest-path src-tauri/Cargo.toml --config src-tauri/deny.toml check
+osv-scanner scan source --lockfile src-tauri/Cargo.lock --lockfile package-lock.json
+npm audit
+trivy image --scanners vuln ghcr.io/baptgb/mbox-viewer:latest
+</code></pre>
+<p>The last command scans the image that <a href="../../docs/command-line/docker.html">Run Mbox Viewer in Docker</a>
+describes. The connections that the app itself can make are listed in
+<a href="../../docs/about/privacy.html">Privacy and offline use</a>.</p>
+      </div>
+    <section class="doc-faq" aria-labelledby="faq">
+      <h2 id="faq">Frequently asked questions</h2>
+      <div class="faq">
+      <details open>
+        <summary>Does the check change the app I installed?</summary>
+        <div class="faq-answer"><p>No. The check runs on the servers of GitHub. It only reads the lock files of the repository, the Dependabot pull requests (and the Dependabot alerts when the maintainer gives the workflow a token for them) and the published Docker image. A fix reaches your computer when you install the next release.</p></div>
+      </details>
+      <details>
+        <summary>Why is a finding still open?</summary>
+        <div class="faq-answer"><p>A finding stays open until the fixed version is merged on <code>main</code>. Either no fixed version has been published yet (&quot;Fixed in&quot; then says none known), or the update waits in a Dependabot pull request or needs a manual change. An accepted finding leaves the open table, and the report lists it under &quot;Accepted findings&quot; with its reason and its expiry date.</p></div>
+      </details>
+      <details>
+        <summary>Can I run the same checks?</summary>
+        <div class="faq-answer"><p>Yes. The commands are in the workflow file, and the section <a href="#how-do-i-run-the-same-checks">How do I run the same checks?</a> gives them for a terminal. The four tools are free and need no account.</p></div>
+      </details>
+      <details>
+        <summary>How often does the check run?</summary>
+        <div class="faq-answer"><p>It runs once a day at 05:17 UTC. The maintainer can also start it by hand, and each run on <code>main</code> adds or replaces the line of its day in the journal.</p></div>
+      </details>
+      <details>
+        <summary>Does a finding mean that the app is vulnerable?</summary>
+        <div class="faq-answer"><p>Not always. A finding means that a version in a lock file or in the image matches a published advisory. Whether the app uses the affected code is a separate question, which the reason of an accepted finding answers.</p></div>
+      </details>
+      <details>
+        <summary>Why is the Docker image scanned on its own?</summary>
+        <div class="faq-answer"><p>Its system packages come from the Debian base image, not from the lock files. The executable inside it is built from the <code>Cargo.lock</code> of the latest release, while cargo-deny and OSV-Scanner read the lock file on <code>main</code>. A crate fixed on <code>main</code> stays in the published image until the next release.</p></div>
+      </details>
+      <details>
+        <summary>What happens when a scanner fails?</summary>
+        <div class="faq-answer"><p>The report marks that scanner as failed. The findings that only it reported stay in the report and are not counted as fixed. The other scanners still run, and the report is still written.</p></div>
+      </details>
+      <details>
+        <summary>How do I report a vulnerability?</summary>
+        <div class="faq-answer"><p>Follow the <code>SECURITY.md</code> file at the root of the repository. Do not describe the problem in a public issue: ask for a private channel first.</p></div>
+      </details>
+      </div>
+    </section>
+    <section class="doc-related" aria-labelledby="related">
+      <h2 id="related">Related pages</h2>
+      <ul>
+        <li><a href="../../docs/about/privacy.html">Privacy and offline use</a><span>Mbox Viewer works offline and keeps your mail on your computer. See what it stores, what it blocks and what an AI agent can read.</span></li>
+        <li><a href="../../docs/about/build-from-source.html">Build from source</a><span>Build Mbox Viewer from its source code with Node 22, Rust and Tauri 2, run the tests, and produce the macOS, Windows and Linux installers.</span></li>
+        <li><a href="../../docs/command-line/docker.html">Run Mbox Viewer in Docker</a><span>Run the Mbox Viewer command line and MCP server in Docker. This page covers the image tags, the /state volume, indexing, search, the AI model and backups.</span></li>
+      </ul>
+    </section>
+    <footer class="doc-meta">
+      <p>Last updated: <time datetime="2026-12-08">8 December 2026</time></p>
+      <p><a href="https://github.com/baptgb/mbox-viewer/blob/main/site-src/docs/en/about/security.md">Edit this page on GitHub</a></p>
+    </footer>
+    </article>
+  </main>
+</div>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <ul>
+      <li><a href="https://github.com/baptgb/mbox-viewer">GitHub</a></li>
+      <li><a href="https://github.com/baptgb/mbox-viewer/releases">Releases</a></li>
+      <li><a href="https://github.com/baptgb/mbox-viewer/blob/main/CHANGELOG.md">Changelog</a></li>
+      <li><a href="https://github.com/baptgb/mbox-viewer/blob/main/LICENSE">MIT license</a></li>
+      <li><a href="../../fr/docs/about/security.html" hreflang="fr" lang="fr">Version française</a></li>
+    </ul>
+    <p>Mbox Viewer <span data-version>0.12.0</span> is free and open source.</p>
+  </div>
+</footer>
+<script src="../../theme.js" defer></script>
+<script src="../../docs/docs.js" defer></script>
+</body>
+</html>
