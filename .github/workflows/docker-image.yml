@@ -1,0 +1,195 @@
+name: Docker image
+
+# Headless Docker image ghcr.io/baptgb/mbox-viewer (docs/command-line/docker), shared by the
+# release (release.yml, which compiles the executable) and the weekly refresh
+# (docker-refresh.yml, which reuses the executable of the published image of the latest release).
+# One native runner per architecture builds the image, runs scripts/docker-smoke.sh on it and,
+# when `push` is true, pushes it by digest; the manifest job then joins the two digests under the
+# tags X.Y.Z, X.Y and latest, computed from the version.
+# Specs: docs/superpowers/specs/2026-12-07-headless-build-and-docker-design.md and
+# docs/superpowers/specs/2026-12-08-self-maintaining-updates-design.md (section 6.3).
+on:
+  workflow_call:
+    inputs:
+      ref:
+        description: Git ref to check out (the Dockerfile, the sources and the smoke script).
+        type: string
+        required: true
+      version:
+        description: Image version X.Y.Z; empty reads the version of package.json at the ref.
+        type: string
+        required: true
+      push:
+        description: Push the image as X.Y.Z, X.Y and latest after the smoke test.
+        type: boolean
+        default: false
+      binary_image:
+        description: Image to take the executable from; empty compiles it (builder stage).
+        type: string
+        default: ""
+      fresh:
+        description: Pull the base images and build without any cache.
+        type: boolean
+        default: false
+
+jobs:
+  docker:
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            platform: linux/amd64
+            arch: amd64
+          - runner: ubuntu-24.04-arm
+            platform: linux/arm64
+            arch: arm64
+    runs-on: ${{ matrix.runner }}
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    env:
+      IMAGE: ghcr.io/baptgb/mbox-viewer
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+
+      - name: Read the version
+        id: version
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          VERSION="$INPUT_VERSION"
+          if [[ -z "$VERSION" ]]; then
+            VERSION="$(jq -r .version package.json)"
+          fi
+          if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "unexpected version $VERSION" >&2
+            exit 1
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+      # BINARY_IMAGE is passed only when it is set: left out, the Dockerfile default (the builder
+      # stage) compiles the executable.
+      - name: Compose the build arguments
+        id: args
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          BINARY_IMAGE: ${{ inputs.binary_image }}
+        run: |
+          {
+            echo "list<<BUILD_ARGS_END"
+            echo "VERSION=$VERSION"
+            if [[ -n "$BINARY_IMAGE" ]]; then
+              echo "BINARY_IMAGE=$BINARY_IMAGE"
+            fi
+            echo "BUILD_ARGS_END"
+          } >> "$GITHUB_OUTPUT"
+
+      - uses: docker/setup-buildx-action@v4
+
+      - name: Build the image
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          platforms: ${{ matrix.platform }}
+          build-args: ${{ steps.args.outputs.list }}
+          load: true
+          tags: mbox-viewer:smoke
+          pull: ${{ inputs.fresh }}
+          no-cache: ${{ inputs.fresh }}
+          cache-from: ${{ !inputs.fresh && format('type=gha,scope=docker-{0}', matrix.arch) || '' }}
+          cache-to: ${{ !inputs.fresh && format('type=gha,mode=max,scope=docker-{0}', matrix.arch) || '' }}
+
+      - name: Smoke test
+        run: scripts/docker-smoke.sh mbox-viewer:smoke "${{ steps.version.outputs.version }}"
+
+      - name: Log in to the GitHub Container Registry
+        if: inputs.push
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # Same inputs as the tested build: every layer comes from the builder cache (the builder of
+      # this job, and the gha cache when the build is not fresh). No pull and no no-cache here,
+      # even for a fresh build, so that the pushed image is the one the smoke test ran on.
+      - name: Push the image by digest
+        if: inputs.push
+        id: push
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          platforms: ${{ matrix.platform }}
+          build-args: ${{ steps.args.outputs.list }}
+          outputs: type=image,name=${{ env.IMAGE }},push-by-digest=true,name-canonical=true,push=true
+          cache-from: ${{ !inputs.fresh && format('type=gha,scope=docker-{0}', matrix.arch) || '' }}
+
+      - name: Export the digest
+        if: inputs.push
+        env:
+          DIGEST: ${{ steps.push.outputs.digest }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/digests"
+          touch "$RUNNER_TEMP/digests/${DIGEST#sha256:}"
+
+      - name: Upload the digest
+        if: inputs.push
+        uses: actions/upload-artifact@v4
+        with:
+          name: docker-digest-${{ matrix.arch }}
+          path: ${{ runner.temp }}/digests/*
+          if-no-files-found: error
+          retention-days: 1
+
+  docker-manifest:
+    needs: docker
+    if: inputs.push
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGE: ghcr.io/baptgb/mbox-viewer
+      VERSION: ${{ needs.docker.outputs.version }}
+    steps:
+      - name: Download the digests
+        uses: actions/download-artifact@v4
+        with:
+          path: ${{ runner.temp }}/digests
+          pattern: docker-digest-*
+          merge-multiple: true
+
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: docker/setup-buildx-action@v4
+
+      # X.Y.Z gives the tags X.Y.Z and X.Y; latest follows every pushed version.
+      - name: Create the multi-architecture image
+        working-directory: ${{ runner.temp }}/digests
+        run: |
+          if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "unexpected version $VERSION" >&2
+            exit 1
+          fi
+          docker buildx imagetools create \
+            -t "$IMAGE:$VERSION" -t "$IMAGE:${VERSION%.*}" -t "$IMAGE:latest" \
+            --annotation "index:org.opencontainers.image.source=https://github.com/baptgb/mbox-viewer" \
+            --annotation "index:org.opencontainers.image.description=Headless Mbox Viewer: command line and MCP server for mbox files, no window." \
+            --annotation "index:org.opencontainers.image.licenses=MIT" \
+            --annotation "index:org.opencontainers.image.version=$VERSION" \
+            $(printf "$IMAGE@sha256:%s " *)
+
+      - name: Check the published image
+        run: |
+          docker buildx imagetools inspect "$IMAGE:$VERSION"
+          docker buildx imagetools inspect --raw "$IMAGE:$VERSION" \
+            | jq -e '[.manifests[].platform.architecture] | (index("amd64") != null and index("arm64") != null)'

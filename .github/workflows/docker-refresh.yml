@@ -1,0 +1,41 @@
+name: Docker refresh
+
+# Every Monday at 04:41 UTC, rebuilds the headless image ghcr.io/baptgb/mbox-viewer of the latest
+# published release with current base images and system packages: docker-image.yml checks out
+# main (Dockerfile and smoke script), takes the executable from the published image X.Y.Z instead
+# of compiling it, builds without cache, smoke-tests the result and pushes it again as X.Y.Z, X.Y
+# and latest. A run started by hand from the Actions tab does the same.
+# Spec: docs/superpowers/specs/2026-12-08-self-maintaining-updates-design.md, section 6.3.
+on:
+  schedule:
+    - cron: "41 4 * * 1"
+  workflow_dispatch:
+permissions: {}
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.latest.outputs.version }}
+    steps:
+      - name: Latest published release
+        id: latest
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName)"
+          [[ "$TAG" =~ ^v([0-9]+\.[0-9]+\.[0-9]+)$ ]] || { echo "unexpected tag $TAG" >&2; exit 1; }
+          echo "version=${BASH_REMATCH[1]}" >> "$GITHUB_OUTPUT"
+  image:
+    needs: release
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/docker-image.yml
+    with:
+      ref: main
+      version: ${{ needs.release.outputs.version }}
+      push: true
+      binary_image: ghcr.io/baptgb/mbox-viewer:${{ needs.release.outputs.version }}
+      fresh: true
