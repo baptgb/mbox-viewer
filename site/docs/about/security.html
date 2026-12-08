@@ -118,7 +118,7 @@
       "name": "Does the check change the app I installed?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "No. It checks the source code on GitHub and the published Docker image. Routine updates are merged automatically after the tests pass; they reach you with the next release, as every other fix does."
+        "text": "No. It checks the source code on GitHub and the published Docker image. Routine dependency updates are merged automatically after the tests pass; they reach you with the next release, as every other fix does."
       }
     },
     {
@@ -411,13 +411,13 @@ run.</li>
 <li>When no fix exists, or the affected code is not used by the app, the maintainer can accept the
 finding with a reason and an expiry date. After that date, the finding is open again.</li>
 </ol>
-<p>Routine updates, the new minor and patch versions of a dependency, are merged automatically once
-the tests pass. The Docker image gets the current Debian fixes every week, because its system
-packages are refreshed even when no release comes out. The rest waits for the maintainer, who
-decides on each major update, each update whose tests fail and each finding that has no fix yet.</p>
 <p>The next report lists the finding under &quot;Fixed since the previous report&quot;. The fix reaches your
 computer with the next release of Mbox Viewer, and the
 <a href="../../docs/about/changelog.html">Changelog and releases</a> page lists every release.</p>
+<p>Routine updates, the new minor and patch versions of a dependency, are merged automatically once
+the tests pass. The Docker image gets the current Debian fixes every week, even when no new version
+comes out. Everything else, such as a major update or a finding without a fix, waits for the
+maintainer.</p>
 <h2 id="how-do-i-run-the-same-checks">How do I run the same checks?</h2>
 <p>Run the commands below from a clone of the repository, as described in
 <a href="../../docs/about/build-from-source.html">Build from source</a>.</p>
@@ -435,7 +435,7 @@ describes. The connections that the app itself can make are listed in
       <div class="faq">
       <details open>
         <summary>Does the check change the app I installed?</summary>
-        <div class="faq-answer"><p>No. It checks the source code on GitHub and the published Docker image. Routine updates are merged automatically after the tests pass; they reach you with the next release, as every other fix does.</p></div>
+        <div class="faq-answer"><p>No. It checks the source code on GitHub and the published Docker image. Routine dependency updates are merged automatically after the tests pass; they reach you with the next release, as every other fix does.</p></div>
       </details>
       <details>
         <summary>Why is a finding still open?</summary>

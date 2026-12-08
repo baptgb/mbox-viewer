@@ -118,7 +118,7 @@
       "name": "La vérification modifie-t-elle l'application que j'ai installée ?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Non. Elle vérifie le code source sur GitHub et l'image Docker publiée. Les mises à jour courantes sont fusionnées automatiquement une fois les tests réussis ; comme toute autre correction, elles vous parviennent avec la version suivante."
+        "text": "Non. Elle vérifie le code source sur GitHub et l'image Docker publiée. Les mises à jour courantes des dépendances sont fusionnées automatiquement une fois les tests réussis ; comme toute autre correction, elles vous parviennent avec la version suivante."
       }
     },
     {
@@ -413,14 +413,13 @@ tests tournent.</li>
 mainteneur peut accepter le problème avec une raison et une date d&#39;expiration. Passé cette
 date, le problème est de nouveau ouvert.</li>
 </ol>
-<p>Les mises à jour courantes, c&#39;est-à-dire les nouvelles versions mineures et correctives d&#39;une
-dépendance, sont fusionnées automatiquement dès que les tests réussissent. L&#39;image Docker reçoit
-chaque semaine les correctifs Debian du moment, car ses paquets système sont rafraîchis même quand
-aucune version ne sort. Le reste attend le mainteneur, qui tranche sur chaque mise à jour majeure,
-chaque mise à jour dont les tests échouent et chaque problème encore sans correction.</p>
 <p>Le rapport suivant range le problème sous « Fixed since the previous report ». La correction arrive
 sur votre ordinateur avec la version suivante de Mbox Viewer, et la page
 <a href="../../../fr/docs/about/changelog.html">Journal des modifications et versions</a> liste toutes les versions.</p>
+<p>Les mises à jour courantes, c&#39;est-à-dire les nouvelles versions mineures et correctives d&#39;une
+dépendance, sont fusionnées automatiquement dès que les tests réussissent. L&#39;image Docker reçoit
+chaque semaine les correctifs Debian du moment, même quand aucune version ne sort. Le reste, comme
+une mise à jour majeure ou un problème sans correction, attend le mainteneur.</p>
 <h2 id="comment-lancer-les-memes-verifications">Comment lancer les mêmes vérifications ?</h2>
 <p>Lancez les commandes ci-dessous depuis un clone du dépôt, comme l&#39;explique
 <a href="../../../fr/docs/about/build-from-source.html">Compiler depuis les sources</a>.</p>
@@ -438,7 +437,7 @@ elle-même peut ouvrir sont listées dans <a href="../../../fr/docs/about/privac
       <div class="faq">
       <details open>
         <summary>La vérification modifie-t-elle l'application que j'ai installée ?</summary>
-        <div class="faq-answer"><p>Non. Elle vérifie le code source sur GitHub et l&#39;image Docker publiée. Les mises à jour courantes sont fusionnées automatiquement une fois les tests réussis ; comme toute autre correction, elles vous parviennent avec la version suivante.</p></div>
+        <div class="faq-answer"><p>Non. Elle vérifie le code source sur GitHub et l&#39;image Docker publiée. Les mises à jour courantes des dépendances sont fusionnées automatiquement une fois les tests réussis ; comme toute autre correction, elles vous parviennent avec la version suivante.</p></div>
       </details>
       <details>
         <summary>Pourquoi un problème reste-t-il ouvert ?</summary>

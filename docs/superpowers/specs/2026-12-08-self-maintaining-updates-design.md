@@ -137,8 +137,9 @@ classifier (see the end of this section), `gh` and `jq`. Steps:
    --merge --delete-branch --match-head-commit <sha>`; the merge commit keeps Dependabot's
    title. Log one line.
 4. Otherwise, open an issue (see 6.4) titled `Dependabot: <pull request title> needs a decision`
-   with the reason (`the CI failed: <run url>`, `major update`, `update of a workflow file`,
-   `a commit not made by Dependabot` or `the merge failed: <error>`),
+   with the reason (`the CI ended with <conclusion>: <run url>`, `major update`, `update of a
+   workflow file (the workflow token cannot merge it)`, `a commit not made by Dependabot` or
+   `the merge failed: <error>`),
    the pull request link and what the owner can do (merge after a fix, merge by hand for a
    workflow file, close, or ignore the dependency in `dependabot.yml`). One issue per pull
    request: before creating, search open issues with the same title; if one exists, add

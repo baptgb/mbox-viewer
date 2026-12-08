@@ -12,8 +12,8 @@ faq:
   - q: La vérification modifie-t-elle l'application que j'ai installée ?
     a: >-
       Non. Elle vérifie le code source sur GitHub et l'image Docker publiée. Les mises à jour
-      courantes sont fusionnées automatiquement une fois les tests réussis ; comme toute autre
-      correction, elles vous parviennent avec la version suivante.
+      courantes des dépendances sont fusionnées automatiquement une fois les tests réussis ; comme
+      toute autre correction, elles vous parviennent avec la version suivante.
   - q: Pourquoi un problème reste-t-il ouvert ?
     a: >-
       Un problème reste ouvert tant que la correction n'est pas fusionnée. Soit aucune version
@@ -89,15 +89,14 @@ Le rapport et le journal sont rédigés en anglais.
    mainteneur peut accepter le problème avec une raison et une date d'expiration. Passé cette
    date, le problème est de nouveau ouvert.
 
-Les mises à jour courantes, c'est-à-dire les nouvelles versions mineures et correctives d'une
-dépendance, sont fusionnées automatiquement dès que les tests réussissent. L'image Docker reçoit
-chaque semaine les correctifs Debian du moment, car ses paquets système sont rafraîchis même quand
-aucune version ne sort. Le reste attend le mainteneur, qui tranche sur chaque mise à jour majeure,
-chaque mise à jour dont les tests échouent et chaque problème encore sans correction.
-
 Le rapport suivant range le problème sous « Fixed since the previous report ». La correction arrive
 sur votre ordinateur avec la version suivante de Mbox Viewer, et la page
 [Journal des modifications et versions](/docs/about/changelog) liste toutes les versions.
+
+Les mises à jour courantes, c'est-à-dire les nouvelles versions mineures et correctives d'une
+dépendance, sont fusionnées automatiquement dès que les tests réussissent. L'image Docker reçoit
+chaque semaine les correctifs Debian du moment, même quand aucune version ne sort. Le reste, comme
+une mise à jour majeure ou un problème sans correction, attend le mainteneur.
 
 ## Comment lancer les mêmes vérifications ?
 

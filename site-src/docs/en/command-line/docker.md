@@ -47,8 +47,9 @@ faq:
     a: >-
       Pull the new tag and use it in your commands. The `/state` volume stays as it is. When a new
       version changes the index format, `--list-mailboxes` shows the mailbox as `stale`, and
-      `--reindex` rebuilds its index, as the app does when you open it. The image of a version is
-      refreshed every week with the current system packages: `docker pull` again to get them.
+      `--reindex` rebuilds its index, as the app does when you open it. The image of the latest
+      release is refreshed every week with the current system packages: `docker pull` again to get
+      them.
   - q: Can I build the image myself?
     a: >-
       Yes. Clone the repository and run `docker build -t mbox-viewer .` from its root. The build
@@ -73,7 +74,7 @@ The image is published on the GitHub Container Registry with three kinds of tags
 
 | Tag | What it points to |
 |---|---|
-| `{{version}}` | This release. The executable never changes; the system packages of the image are refreshed every week. Use it in scripts and MCP configurations. |
+| `{{version}}` | This release. The executable never changes; while this is the latest release, the system packages of the image are refreshed every week. Use this tag in scripts and MCP configurations. |
 | `X.Y`, the minor version | The latest patch release of that minor version. |
 | `latest` | The latest release. |
 

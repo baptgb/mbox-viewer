@@ -30,18 +30,21 @@ handled: [Security check](https://baptgb.github.io/mbox-viewer/docs/about/securi
   every Monday and of the GitHub Actions every month, 7 days after their release at the earliest.
   A security update does not wait.
 - The CI (`.github/workflows/ci.yml`) tests every pull request.
-- The workflow "Dependabot merge" (`.github/workflows/dependabot-merge.yml`) merges a minor or
-  patch update of a dependency at version 1.0.0 or above once the CI passes, when every commit of
-  the pull request is Dependabot's with a verified signature.
+- The workflow "Dependabot merge" (`.github/workflows/dependabot-merge.yml`) merges a patch
+  update, or a minor update of a dependency at version 1.0.0 or above (any change of a 0.0.x
+  version counts as major), once the CI passes and when every commit of the pull request is
+  Dependabot's with a verified signature.
 - The owner decides on the rest, through an issue titled `Dependabot: <title> needs a decision`:
-  a major update, a minor update below 1.0.0, an update of a GitHub Action, a pull request holding
-  a commit not made by Dependabot, a failed CI or a failed merge. The owner also decides on the
-  findings of an issue titled `Security check <date>: <n> findings need a decision`.
+  a major update, a minor update below 1.0.0 or any update of a 0.0.x version, an update of a
+  GitHub Action, a pull request holding a commit not made by Dependabot, a failed CI or a failed
+  merge. The owner also decides on the findings of an issue titled
+  `Security check <date>: <n> findings need a decision`.
 - The daily "Security check" (`.github/workflows/security.yml`) writes its report under
   `docs/security/`. It opens that issue for a new finding of severity high, critical or unknown
   from any scanner other than Trivy, a new cargo-deny policy finding (unmaintained, yanked,
   license or source), an accepted entry whose date passed, or a scanner failed or unreadable two
-  runs in a row. Low and medium findings never alert, and the first report alerts nothing.
+  runs in a row. Low and medium vulnerability findings never alert, and the first report alerts
+  nothing.
 - The workflow "Docker refresh" (`.github/workflows/docker-refresh.yml`) rebuilds the image of the
   highest release tag every Monday on a fresh Debian base with the current packages, around the
   released executable (copied from the published image, never recompiled). It runs the smoke test,

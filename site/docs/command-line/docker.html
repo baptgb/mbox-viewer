@@ -166,7 +166,7 @@
       "name": "How do I update to a new version?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Pull the new tag and use it in your commands. The /state volume stays as it is. When a new version changes the index format, --list-mailboxes shows the mailbox as stale, and --reindex rebuilds its index, as the app does when you open it. The image of a version is refreshed every week with the current system packages: docker pull again to get them."
+        "text": "Pull the new tag and use it in your commands. The /state volume stays as it is. When a new version changes the index format, --list-mailboxes shows the mailbox as stale, and --reindex rebuilds its index, as the app does when you open it. The image of the latest release is refreshed every week with the current system packages: docker pull again to get them."
       }
     },
     {
@@ -361,7 +361,7 @@ command line itself.</p>
 </thead>
 <tbody><tr>
 <td><code>0.12.0</code></td>
-<td>This release. The executable never changes; the system packages of the image are refreshed every week. Use it in scripts and MCP configurations.</td>
+<td>This release. The executable never changes; while this is the latest release, the system packages of the image are refreshed every week. Use this tag in scripts and MCP configurations.</td>
 </tr>
 <tr>
 <td><code>X.Y</code>, the minor version</td>
@@ -598,7 +598,7 @@ network file system, the file lock is not guaranteed, so keep <code>/state</code
       </details>
       <details>
         <summary>How do I update to a new version?</summary>
-        <div class="faq-answer"><p>Pull the new tag and use it in your commands. The <code>/state</code> volume stays as it is. When a new version changes the index format, <code>--list-mailboxes</code> shows the mailbox as <code>stale</code>, and <code>--reindex</code> rebuilds its index, as the app does when you open it. The image of a version is refreshed every week with the current system packages: <code>docker pull</code> again to get them.</p></div>
+        <div class="faq-answer"><p>Pull the new tag and use it in your commands. The <code>/state</code> volume stays as it is. When a new version changes the index format, <code>--list-mailboxes</code> shows the mailbox as <code>stale</code>, and <code>--reindex</code> rebuilds its index, as the app does when you open it. The image of the latest release is refreshed every week with the current system packages: <code>docker pull</code> again to get them.</p></div>
       </details>
       <details>
         <summary>Can I build the image myself?</summary>

@@ -8467,7 +8467,7 @@ The image is published on the GitHub Container Registry with three kinds of tags
 
 | Tag | What it points to |
 |---|---|
-| `0.12.0` | This release. The executable never changes; the system packages of the image are refreshed every week. Use it in scripts and MCP configurations. |
+| `0.12.0` | This release. The executable never changes; while this is the latest release, the system packages of the image are refreshed every week. Use this tag in scripts and MCP configurations. |
 | `X.Y`, the minor version | The latest patch release of that minor version. |
 | `latest` | The latest release. |
 
@@ -8730,7 +8730,7 @@ It makes Ctrl-C and `docker stop` end the command at once. Without it, the comma
 
 ### How do I update to a new version?
 
-Pull the new tag and use it in your commands. The `/state` volume stays as it is. When a new version changes the index format, `--list-mailboxes` shows the mailbox as `stale`, and `--reindex` rebuilds its index, as the app does when you open it. The image of a version is refreshed every week with the current system packages: `docker pull` again to get them.
+Pull the new tag and use it in your commands. The `/state` volume stays as it is. When a new version changes the index format, `--list-mailboxes` shows the mailbox as `stale`, and `--reindex` rebuilds its index, as the app does when you open it. The image of the latest release is refreshed every week with the current system packages: `docker pull` again to get them.
 
 ### Can I build the image myself?
 
@@ -11113,14 +11113,14 @@ The check runs once a day at 05:17 UTC. The maintainer can also start it by hand
 3. When no fix exists, or the affected code is not used by the app, the maintainer can accept the
    finding with a reason and an expiry date. After that date, the finding is open again.
 
-Routine updates, the new minor and patch versions of a dependency, are merged automatically once
-the tests pass. The Docker image gets the current Debian fixes every week, because its system
-packages are refreshed even when no release comes out. The rest waits for the maintainer, who
-decides on each major update, each update whose tests fail and each finding that has no fix yet.
-
 The next report lists the finding under "Fixed since the previous report". The fix reaches your
 computer with the next release of Mbox Viewer, and the
 [Changelog and releases](https://baptgb.github.io/mbox-viewer/docs/about/changelog.html) page lists every release.
+
+Routine updates, the new minor and patch versions of a dependency, are merged automatically once
+the tests pass. The Docker image gets the current Debian fixes every week, even when no new version
+comes out. Everything else, such as a major update or a finding without a fix, waits for the
+maintainer.
 
 ## How do I run the same checks?
 
@@ -11142,7 +11142,7 @@ describes. The connections that the app itself can make are listed in
 
 ### Does the check change the app I installed?
 
-No. It checks the source code on GitHub and the published Docker image. Routine updates are merged automatically after the tests pass; they reach you with the next release, as every other fix does.
+No. It checks the source code on GitHub and the published Docker image. Routine dependency updates are merged automatically after the tests pass; they reach you with the next release, as every other fix does.
 
 ### Why is a finding still open?
 

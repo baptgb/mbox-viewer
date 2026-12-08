@@ -11,9 +11,9 @@ related:
 faq:
   - q: Does the check change the app I installed?
     a: >-
-      No. It checks the source code on GitHub and the published Docker image. Routine updates are
-      merged automatically after the tests pass; they reach you with the next release, as every
-      other fix does.
+      No. It checks the source code on GitHub and the published Docker image. Routine dependency
+      updates are merged automatically after the tests pass; they reach you with the next release,
+      as every other fix does.
   - q: Why is a finding still open?
     a: >-
       A finding stays open until the fix is merged. Either no fixed version exists yet ("Fixed in"
@@ -84,14 +84,14 @@ The check runs once a day at 05:17 UTC. The maintainer can also start it by hand
 3. When no fix exists, or the affected code is not used by the app, the maintainer can accept the
    finding with a reason and an expiry date. After that date, the finding is open again.
 
-Routine updates, the new minor and patch versions of a dependency, are merged automatically once
-the tests pass. The Docker image gets the current Debian fixes every week, because its system
-packages are refreshed even when no release comes out. The rest waits for the maintainer, who
-decides on each major update, each update whose tests fail and each finding that has no fix yet.
-
 The next report lists the finding under "Fixed since the previous report". The fix reaches your
 computer with the next release of Mbox Viewer, and the
 [Changelog and releases](/docs/about/changelog) page lists every release.
+
+Routine updates, the new minor and patch versions of a dependency, are merged automatically once
+the tests pass. The Docker image gets the current Debian fixes every week, even when no new version
+comes out. Everything else, such as a major update or a finding without a fix, waits for the
+maintainer.
 
 ## How do I run the same checks?
 
