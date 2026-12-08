@@ -149,6 +149,13 @@
     <xhtml:link rel="alternate" hreflang="x-default" href="https://baptgb.github.io/mbox-viewer/docs/getting-started/where-your-data-lives.html"/>
   </url>
   <url>
+    <loc>https://baptgb.github.io/mbox-viewer/docs/getting-started/keyboard-shortcuts.html</loc>
+    <lastmod>2026-12-08</lastmod>
+    <xhtml:link rel="alternate" hreflang="en" href="https://baptgb.github.io/mbox-viewer/docs/getting-started/keyboard-shortcuts.html"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://baptgb.github.io/mbox-viewer/fr/docs/getting-started/keyboard-shortcuts.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://baptgb.github.io/mbox-viewer/docs/getting-started/keyboard-shortcuts.html"/>
+  </url>
+  <url>
     <loc>https://baptgb.github.io/mbox-viewer/docs/search/search-basics.html</loc>
     <lastmod>2026-12-02</lastmod>
     <xhtml:link rel="alternate" hreflang="en" href="https://baptgb.github.io/mbox-viewer/docs/search/search-basics.html"/>
@@ -238,13 +245,6 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://baptgb.github.io/mbox-viewer/docs/sort-and-classify/multiple-selection.html"/>
     <xhtml:link rel="alternate" hreflang="fr" href="https://baptgb.github.io/mbox-viewer/fr/docs/sort-and-classify/multiple-selection.html"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://baptgb.github.io/mbox-viewer/docs/sort-and-classify/multiple-selection.html"/>
-  </url>
-  <url>
-    <loc>https://baptgb.github.io/mbox-viewer/docs/sort-and-classify/keyboard-shortcuts.html</loc>
-    <lastmod>2026-12-02</lastmod>
-    <xhtml:link rel="alternate" hreflang="en" href="https://baptgb.github.io/mbox-viewer/docs/sort-and-classify/keyboard-shortcuts.html"/>
-    <xhtml:link rel="alternate" hreflang="fr" href="https://baptgb.github.io/mbox-viewer/fr/docs/sort-and-classify/keyboard-shortcuts.html"/>
-    <xhtml:link rel="alternate" hreflang="x-default" href="https://baptgb.github.io/mbox-viewer/docs/sort-and-classify/keyboard-shortcuts.html"/>
   </url>
   <url>
     <loc>https://baptgb.github.io/mbox-viewer/docs/reading/reading-pane.html</loc>
@@ -604,6 +604,13 @@
     <xhtml:link rel="alternate" hreflang="x-default" href="https://baptgb.github.io/mbox-viewer/docs/getting-started/where-your-data-lives.html"/>
   </url>
   <url>
+    <loc>https://baptgb.github.io/mbox-viewer/fr/docs/getting-started/keyboard-shortcuts.html</loc>
+    <lastmod>2026-12-08</lastmod>
+    <xhtml:link rel="alternate" hreflang="en" href="https://baptgb.github.io/mbox-viewer/docs/getting-started/keyboard-shortcuts.html"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://baptgb.github.io/mbox-viewer/fr/docs/getting-started/keyboard-shortcuts.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://baptgb.github.io/mbox-viewer/docs/getting-started/keyboard-shortcuts.html"/>
+  </url>
+  <url>
     <loc>https://baptgb.github.io/mbox-viewer/fr/docs/search/search-basics.html</loc>
     <lastmod>2026-12-02</lastmod>
     <xhtml:link rel="alternate" hreflang="en" href="https://baptgb.github.io/mbox-viewer/docs/search/search-basics.html"/>
@@ -693,13 +700,6 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://baptgb.github.io/mbox-viewer/docs/sort-and-classify/multiple-selection.html"/>
     <xhtml:link rel="alternate" hreflang="fr" href="https://baptgb.github.io/mbox-viewer/fr/docs/sort-and-classify/multiple-selection.html"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://baptgb.github.io/mbox-viewer/docs/sort-and-classify/multiple-selection.html"/>
-  </url>
-  <url>
-    <loc>https://baptgb.github.io/mbox-viewer/fr/docs/sort-and-classify/keyboard-shortcuts.html</loc>
-    <lastmod>2026-12-02</lastmod>
-    <xhtml:link rel="alternate" hreflang="en" href="https://baptgb.github.io/mbox-viewer/docs/sort-and-classify/keyboard-shortcuts.html"/>
-    <xhtml:link rel="alternate" hreflang="fr" href="https://baptgb.github.io/mbox-viewer/fr/docs/sort-and-classify/keyboard-shortcuts.html"/>
-    <xhtml:link rel="alternate" hreflang="x-default" href="https://baptgb.github.io/mbox-viewer/docs/sort-and-classify/keyboard-shortcuts.html"/>
   </url>
   <url>
     <loc>https://baptgb.github.io/mbox-viewer/fr/docs/reading/reading-pane.html</loc>

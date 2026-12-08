@@ -8,7 +8,7 @@ related:
   - sort-and-classify/tags
   - sort-and-classify/virtual-folders
   - sort-and-classify/export-messages
-  - sort-and-classify/keyboard-shortcuts
+  - getting-started/keyboard-shortcuts
 screenshots:
   - file: context-menu.png
     alt: The context menu of a message shows the open Tags submenu with two tags and the New tag item.
@@ -126,4 +126,4 @@ cancel it.
 The sidebar has its own way to combine items. A click on a label, a tag or a folder shows only that
 item. A `⌘`-click, `Ctrl`-click or `Shift`-click adds the item to the current search, and the
 messages must then match every item. This combines searches and does not select messages. Both
-sets of keys appear among the [keyboard shortcuts](/docs/sort-and-classify/keyboard-shortcuts).
+sets of keys appear among the [keyboard shortcuts](/docs/getting-started/keyboard-shortcuts).

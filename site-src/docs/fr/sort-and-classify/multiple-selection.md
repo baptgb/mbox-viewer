@@ -8,7 +8,7 @@ related:
   - sort-and-classify/tags
   - sort-and-classify/virtual-folders
   - sort-and-classify/export-messages
-  - sort-and-classify/keyboard-shortcuts
+  - getting-started/keyboard-shortcuts
 screenshots:
   - file: context-menu.png
     alt: Le menu contextuel d'un message affiche le sous-menu Tags ouvert avec deux tags et l'élément New tag.
@@ -135,5 +135,5 @@ La barre latérale a sa propre façon de combiner les éléments. Un clic sur un
 dossier n'affiche que cet élément. Un `⌘`-clic, un `Ctrl`-clic ou un `Maj`-clic ajoute l'élément à
 la recherche en cours, et les messages doivent alors correspondre à tous les éléments. Ce geste
 combine des recherches et ne sélectionne aucun message. La page
-[Raccourcis clavier](/docs/sort-and-classify/keyboard-shortcuts) liste les touches de ces deux
+[Raccourcis clavier](/docs/getting-started/keyboard-shortcuts) liste les touches de ces deux
 gestes.

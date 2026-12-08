@@ -42,11 +42,11 @@ recognisable machine phrasing described in section 5.
 ## 3. Information architecture (English titles; French mirrors them)
 
 Getting started: Install on macOS; Install on Windows; Open your first mbox; Export your mail
-from Gmail (Takeout); Export from Thunderbird; Export from Apple Mail; Where your data lives.
+from Gmail (Takeout); Export from Thunderbird; Export from Apple Mail; Where your data lives;
+Keyboard shortcuts (moved from Sort and classify on 2026-12-08; the old address redirects).
 Search: Search basics; Operators reference; Dates, sizes and attachments; Gmail labels and
 system labels; Save a search as a folder.
-Sort and classify: Tags; Virtual folders; Select several messages, drag and drop; Keyboard
-shortcuts.
+Sort and classify: Tags; Virtual folders; Select several messages, drag and drop.
 Reading: The reading pane; Attachments; Conversations and threads; Copy addresses and open links.
 AI agents (MCP): What the MCP server does; Set up Claude Desktop (with screenshots of the
 Settings section and of the exported bundle flow); Set up Claude Code; Set up Cursor and other
