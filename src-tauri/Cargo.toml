@@ -62,7 +62,7 @@ getrandom = "0.3"
 subtle = "2.6"
 dirs = "7"
 # MCP bundles (v0.4.1): .mcpb zip writer, deflate through flate2 + zlib-rs (pure Rust, cross-compiles).
-zip = { version = "8.6", default-features = false, features = ["deflate-flate2-zlib-rs"] }
+zip = { version = "9.0", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 # Archives (v0.8): .mbox.gz and gzip entries of a zip (flate2, already in the tree through zip),
 # free disk space before an extraction (fs4, already in the tree through tantivy).
 flate2 = { version = "1.1", default-features = false, features = ["zlib-rs"] }
