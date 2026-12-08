@@ -224,8 +224,8 @@ pub(crate) fn reader(xml: &[u8]) -> Reader<&[u8]> {
     reader
 }
 
-/// Appends to `sink` the text of `xml` selected by `rules`. A syntax error ends the part
-/// (the text read so far is kept).
+/// Appends to `sink` the text of `xml` selected by `rules`. Any read error of quick-xml, a
+/// syntax error or invalid UTF-8 alike, ends the part (the text read so far is kept).
 pub(crate) fn walk(xml: &[u8], rules: &Rules<'_>, sink: &mut Sink) {
     let mut reader = reader(xml);
     let mut buf = Vec::new();
@@ -246,7 +246,7 @@ pub(crate) fn walk(xml: &[u8], rules: &Rules<'_>, sink: &mut Sink) {
         let event = match reader.read_event_into(&mut buf) {
             Ok(event) => event,
             Err(e) => {
-                log::debug!("XML part read until a syntax error: {e}");
+                log::debug!("XML part read until a read error: {e}");
                 return;
             }
         };
