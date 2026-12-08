@@ -22,7 +22,7 @@ name: Build installers
 # ghcr.io/baptgb/mbox-viewer on native amd64 and arm64 runners, smoke-tests it, and on tag runs
 # pushes it as X.Y.Z, X.Y and latest
 # (docs/superpowers/specs/2026-12-07-headless-build-and-docker-design.md); docker-refresh.yml
-# rebuilds that image every week around the executable of the latest release.
+# rebuilds that image every week around the executable of the highest release tag.
 # scripts/package.sh remains available to build the macOS and Windows installers on a Mac; the
 # Linux packages are only built here, on ubuntu-22.04 (the oldest supported runner, so that the
 # packages run on distributions with an older glibc).

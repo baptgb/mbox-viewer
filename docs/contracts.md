@@ -2515,7 +2515,9 @@ prints snippets for `/usr/local/bin/mbox-viewer`; host clients use the `docker r
   version checked by `prepare` and `push` on tag runs only. A manual run builds and tests both
   images and pushes nothing.
 - `.github/workflows/docker-refresh.yml` ("Docker refresh", cron `41 4 * * 1` and
-  `workflow_dispatch`): reads the latest published release `vX.Y.Z` and calls `docker-image.yml`
+  `workflow_dispatch`): reads the highest tag `vX.Y.Z` of the repository (`gh api --paginate
+  repos/<repo>/tags`, `sort -V`), not the latest published GitHub release (a release stays a draft
+  after its image is published as `latest`), and calls `docker-image.yml`
   with `main`, `X.Y.Z`, `push`, `binary_image` `ghcr.io/baptgb/mbox-viewer:X.Y.Z` (the executable
   of the published image, no compilation) and `fresh`.
 - `scripts/docker-smoke.sh <image> <version>` (exit 0, or 1 with a `docker-smoke:` line) asserts:

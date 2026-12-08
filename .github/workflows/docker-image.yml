@@ -2,7 +2,8 @@ name: Docker image
 
 # Headless Docker image ghcr.io/baptgb/mbox-viewer (docs/command-line/docker), shared by the
 # release (release.yml, which compiles the executable) and the weekly refresh
-# (docker-refresh.yml, which reuses the executable of the published image of the latest release).
+# (docker-refresh.yml, which reuses the executable of the published image of the highest release
+# tag).
 # One native runner per architecture builds the image, runs scripts/docker-smoke.sh on it and,
 # when `push` is true, pushes it by digest; the manifest job then joins the two digests under the
 # tags X.Y.Z, X.Y and latest, computed from the version.
