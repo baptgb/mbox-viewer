@@ -247,8 +247,10 @@ jobs:
 
   report:
     needs: scan
-    # Only runs that scanned main report: a manual run on another branch must not skew main's state.
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    # Not cancelled, and scan succeeded (checked by hand: the default success() also looks at the
+    # dependabot job, whose failure must not skip the report). Only runs that scanned main report:
+    # no pull request, and a manual run on another branch must not skew main's state.
+    if: ${{ !cancelled() && needs.scan.result == 'success' && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
