@@ -680,8 +680,9 @@ function mergedPrs(previous, prs, prsOk, date) {
  * The state to store for the next run: every finding still reported, open or accepted, with its
  * identifiers, what this run found fixed (used by a second run on the same date), the merged
  * Dependabot pull requests already reported, and, when the report has them, the conditions
- * already alerted (`alerted`) and the scanners that failed or were unreadable
- * (`failedScanners`). A state without the last two reads as empty ones.
+ * already alerted (`alerted`), the scanners that failed or were unreadable (`failedScanners`) and
+ * the list this run compared them with (`failedScannersBase`, read by a second run on the same
+ * date). A state without the last three reads as empty ones.
  */
 function nextState(report) {
   const findings = {};
@@ -697,6 +698,7 @@ function nextState(report) {
   }
   if (report.alerted) state.alerted = report.alerted;
   if (report.failedScanners) state.failedScanners = report.failedScanners;
+  if (report.failedScannersBase) state.failedScannersBase = report.failedScannersBase;
   return state;
 }
 
@@ -752,6 +754,16 @@ const plain = (v) => String(v ?? "").replace(/\u2014/g, "-").replace(/\s+/g, " "
 /** A package name or key as a Markdown code span: an npm scope (`@org/x`) is not a mention. */
 const codeSpan = (v) => `\`${plain(v).replace(/`/g, "'")}\``;
 
+/**
+ * The scanners that failed or were unreadable in the previous day's run: the previous state's
+ * `failedScanners`, or on a second run on the same date the list that run compared with (a
+ * rerun does not turn one day's failure into two runs in a row).
+ */
+function failedScannersBase(previous, date) {
+  const prev = obj(previous);
+  return arr(prev.date === date ? prev.failedScannersBase : prev.failedScanners).filter((n) => typeof n === "string");
+}
+
 /** The open Dependabot pull request whose title names the package, if any. */
 function openPrFor(report, pkg) {
   const name = String(pkg).toLowerCase();
@@ -769,7 +781,7 @@ function openPrFor(report, pkg) {
  * - `expired`: an accepted entry past its date whose finding is still reported (key
  *   `expired:<finding key>`);
  * - `scanner-failed`: a scanner with status `failed` or `unparsable` in this run and in the
- *   previous state's `failedScanners` (key `scanner:<name>`); `skipped` does not count.
+ *   previous day's run (`failedScannersBase`; key `scanner:<name>`); `skipped` does not count.
  * The last two persist, so they alert once: `alerted` maps the key of each condition still true
  * to the date it alerted, and a condition no longer true leaves it (it alerts again if it comes
  * back). `text` is one sentence for the issue body; `report.openPrs` (the open Dependabot pull
@@ -812,7 +824,7 @@ function alertItems(previous, report, scanners, date) {
     const text = `accepted entry ${codeSpan(f.acceptedKey || f.key)} expired after ${plain(f.until)}`;
     once({ ...findingItem("expired", f, text), key: `expired:${f.key}` });
   }
-  const failedBefore = arr(prev.failedScanners);
+  const failedBefore = failedScannersBase(prev, date);
   for (const s of arr(scanners)) {
     if (!UNREAD_STATUSES.includes(s.status) || !failedBefore.includes(s.name)) continue;
     once({ kind: "scanner-failed", key: `scanner:${s.name}`, severity: null, package: null, id: s.name, url: null, text: `${scannerLabel(s.name)} failed or was unreadable two runs in a row` });
@@ -1012,6 +1024,7 @@ function writeReport({ inputDir, outDir, date, runUrl, dryRun, alertsFile }) {
   report.mergedPrs = mergedPrs(previous, prs, prsOk, date);
   report.openPrs = prs.filter((pr) => pr.state === "open");
   report.failedScanners = scanners.filter((s) => UNREAD_STATUSES.includes(s.status)).map((s) => s.name);
+  report.failedScannersBase = failedScannersBase(previous, date);
   const alerts = alertItems(previous, report, scanners, date);
   report.alerted = alerts.alerted;
   const meta = { runUrl, scanners, prs, previousDate: report.previousDate };

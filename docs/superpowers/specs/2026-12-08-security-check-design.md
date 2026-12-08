@@ -164,10 +164,11 @@ of that day exists. An item is a finding first seen in this run that a scanner o
 reports with severity high, critical or unknown; a new cargo-deny policy finding (unmaintained,
 yanked, license, source) whatever its severity; an accepted entry past its date whose finding is
 still reported; or a scanner failed or unreadable (status `failed` or `unparsable`) in this run
-and in the previous one. Low and medium findings and Trivy-only findings never alert, and the
+and in the previous day's run. Low and medium findings and Trivy-only findings never alert, and the
 first report (no previous state, or a second run on its date) alerts nothing. The two
 conditions that persist (an expired acceptance, a failing scanner) alert once: `state.json` keeps
-`alerted` (condition key to the date it alerted) and `failedScanners`, and a key leaves `alerted`
+`alerted` (condition key to the date it alerted), `failedScanners` and `failedScannersBase` (what
+a second run on the same date compares with), and a key leaves `alerted`
 when its condition clears, so it alerts again only if the condition comes back. The issue body
 gives one line per item and the three ways out: wait for the Dependabot pull request, accept the
 finding in `accepted.json` with a reason and a date, or replace the dependency.

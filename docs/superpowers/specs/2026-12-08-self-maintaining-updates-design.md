@@ -207,8 +207,9 @@ each with the finding, its id, the package and the link of the advisory:
   `unknown`, policy findings);
 - an accepted entry whose `until` date passed (the finding is open again);
 - a scanner failed or unreadable (status `failed` or `unparsable`, not `skipped`) today and in
-  the previous state (two runs in a row); the state gains `failedScanners` of the previous run
-  for that.
+  the previous day's run (two days in a row); the state gains `failedScanners` for that, and
+  `failedScannersBase` (the list the run compared with), which a second run on the same date
+  reads instead, so a rerun does not count one day's failure twice.
 
 "New" means first seen in this run. The two conditions that can persist (an expired acceptance,
 a failing scanner) alert once: the state keeps `alerted` (condition key to the date it was

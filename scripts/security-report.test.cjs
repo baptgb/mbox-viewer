@@ -694,6 +694,20 @@ test("an unreadable scanner counts as failed for the two-runs rule", () => {
   const res = runOn(out, "2026-12-08", (inp) => fs.writeFileSync(path.join(inp, "osv.status"), "failed"), 2);
   assert.deepEqual(res.alerts.filter((i) => i.kind === "scanner-failed").map((i) => i.text), ["OSV-Scanner failed or was unreadable two runs in a row"]);
 });
+test("a same-day rerun compares the failed scanners with the previous day, not with the first run", () => {
+  const out = tmp("sec-");
+  const osvFailed = (inp) => fs.writeFileSync(path.join(inp, "osv.status"), "failed");
+  const scannerKeys = (res) => res.alerts.filter((i) => i.kind === "scanner-failed").map((i) => i.key);
+  assert.deepEqual(scannerKeys(runOn(out, "2026-12-06")), []);
+  assert.deepEqual(scannerKeys(runOn(out, "2026-12-07", osvFailed, 2)), []);
+  assert.deepEqual(scannerKeys(runOn(out, "2026-12-07", osvFailed, 3)), []);
+  assert.deepEqual(readState(out).failedScannersBase, []);
+  assert.deepEqual(scannerKeys(runOn(out, "2026-12-08", osvFailed, 4)), ["scanner:osv"]);
+  assert.deepEqual(readState(out).failedScannersBase, ["osv"]);
+  // A rerun of that day keeps the base of the previous day and does not alert twice.
+  assert.deepEqual(scannerKeys(runOn(out, "2026-12-08", osvFailed, 5)), []);
+  assert.deepEqual(readState(out).alerted, { "scanner:osv": "2026-12-08" });
+});
 test("a finding of Trivy and OSV together alerts", () => {
   const f = alertFinding("zlib", "CVE-2026-0001", "high", ["trivy", "osv"]);
   const rep = r.diffState(PREVIOUS, [f], [], "2026-12-08");
