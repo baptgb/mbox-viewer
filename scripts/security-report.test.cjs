@@ -142,3 +142,162 @@ test("severityOf: other spellings and scores", () => {
   assert.equal(r.severityOf("note"), "low"); assert.equal(r.severityOf("help"), "unknown");
   assert.equal(r.severityOf("CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H"), "unknown");
 });
+
+const os = require("node:os");
+const { spawnSync } = require("node:child_process");
+const FIXTURES = path.join(__dirname, "fixtures", "security");
+const tmp = (prefix) => fs.mkdtempSync(path.join(os.tmpdir(), prefix));
+/** A copy of the scanner fixtures that a test may change. */
+function inputCopy() {
+  const inp = tmp("in-");
+  for (const n of fs.readdirSync(FIXTURES)) fs.copyFileSync(path.join(FIXTURES, n), path.join(inp, n));
+  return inp;
+}
+/** An output directory holding the accepted list and the previous state of the fixtures. */
+function outWithHistory() {
+  const out = tmp("sec-");
+  fs.copyFileSync(path.join(FIXTURES, "accepted.json"), path.join(out, "accepted.json"));
+  fs.copyFileSync(path.join(FIXTURES, "state-previous.json"), path.join(out, "state.json"));
+  return out;
+}
+
+test("first run: everything new, nothing fixed, journal created", () => {
+  const out = fs.mkdtempSync(path.join(require("node:os").tmpdir(), "sec-"));
+  const res = r.writeReport({ inputDir: path.join(__dirname, "fixtures", "security"), outDir: out, date: "2026-12-08", runUrl: "https://example/run/1", dryRun: false });
+  assert.equal(res.counts.fixed, 0); assert.ok(res.counts.new > 0); assert.equal(res.counts.new, res.counts.open);
+  assert.ok(fs.existsSync(path.join(out, "journal", "2026-12.md")));
+  assert.match(fs.readFileSync(path.join(out, "README.md"), "utf8"), /## Open findings/);
+});
+test("second run: a finding that disappeared is listed as fixed", () => {
+  const prev = { date: "2026-12-07", findings: { "gone@GHSA-0": { firstSeen: "2026-11-01", severity: "high" } } };
+  const rep = r.diffState(prev, [], [], "2026-12-08");
+  assert.equal(rep.fixed.length, 1); assert.equal(rep.fixed[0].firstSeen, "2026-11-01");
+});
+test("accepted entry moves out of open until it expires", () => {
+  const f = { key: "x@GHSA-9", source: "osv", sources: ["osv"], id: "GHSA-9", aliases: [], package: "x", ecosystem: "npm", version: "1", fixedVersion: null, severity: "low", title: "t", url: null };
+  const ok = r.diffState(null, [f], [{ key: "x@GHSA-9", reason: "dev only", until: "2027-01-01" }], "2026-12-08");
+  assert.equal(ok.open.length, 0); assert.equal(ok.accepted.length, 1);
+  const exp = r.diffState(null, [f], [{ key: "x@GHSA-9", reason: "dev only", until: "2026-12-01" }], "2026-12-08");
+  assert.equal(exp.open.length, 1); assert.equal(exp.expired.length, 1);
+});
+test("failed scanner is reported, others still rendered", () => {
+  const out = fs.mkdtempSync(path.join(require("node:os").tmpdir(), "sec-"));
+  const inp = fs.mkdtempSync(path.join(require("node:os").tmpdir(), "in-"));
+  for (const n of fs.readdirSync(path.join(__dirname, "fixtures", "security"))) fs.copyFileSync(path.join(__dirname, "fixtures", "security", n), path.join(inp, n));
+  fs.writeFileSync(path.join(inp, "trivy.json"), "garbage"); fs.writeFileSync(path.join(inp, "trivy.status"), "failed");
+  const res = r.writeReport({ inputDir: inp, outDir: out, date: "2026-12-08", runUrl: "https://example/run/2", dryRun: true });
+  assert.match(res.readme, /trivy.*failed/i); assert.match(res.readme, /osv/i);
+});
+test("retention deletes journals older than twelve months only", () => {
+  const out = fs.mkdtempSync(path.join(require("node:os").tmpdir(), "sec-"));
+  fs.mkdirSync(path.join(out, "journal"));
+  for (const m of ["2025-12", "2026-01", "2026-12"]) fs.writeFileSync(path.join(out, "journal", m + ".md"), "x");
+  const del = r.applyRetention(out, "2027-01-01");
+  assert.deepEqual(del.map((p) => path.basename(p)), ["2025-12.md"]);
+  assert.ok(fs.existsSync(path.join(out, "journal", "2026-01.md")));
+});
+test("generated text never holds an em dash", () => { assert.throws(() => r.assertAscii("a \u2014 b")); });
+
+test("loadInputs: status and version files, missing and unparsable outputs", () => {
+  const inp = inputCopy();
+  fs.writeFileSync(path.join(inp, "osv.version"), "2.0.1\n");
+  fs.writeFileSync(path.join(inp, "osv.status"), "ok\n");
+  fs.writeFileSync(path.join(inp, "npm-audit.json"), "garbage"); fs.writeFileSync(path.join(inp, "npm-audit.status"), "ok");
+  fs.writeFileSync(path.join(inp, "trivy.json"), "garbage");
+  fs.rmSync(path.join(inp, "cargo-deny.jsonl"));
+  const { findings, prs, scanners } = r.loadInputs(inp);
+  const by = Object.fromEntries(scanners.map((s) => [s.name, s]));
+  assert.deepEqual(scanners.map((s) => s.name), ["cargo-deny", "osv", "npm-audit", "trivy", "dependabot-prs", "dependabot-alerts"]);
+  assert.deepEqual(by.osv, { name: "osv", status: "ok", count: 2, version: "2.0.1" });
+  assert.deepEqual(by["npm-audit"], { name: "npm-audit", status: "unparsable", count: 0, version: null });
+  assert.equal(by.trivy.status, "failed"); assert.equal(by["cargo-deny"].status, "failed");
+  assert.equal(by["dependabot-alerts"].count, 2);
+  assert.equal(prs.length, 2);
+  assert.ok(findings.every((f) => !f.sources.includes("trivy") && !f.sources.includes("npm-audit")));
+});
+test("skipped Dependabot alerts: said in the report, pull requests still listed", () => {
+  const inp = inputCopy();
+  fs.writeFileSync(path.join(inp, "dependabot-alerts.json"), JSON.stringify({ message: "Resource not accessible by integration" }));
+  fs.writeFileSync(path.join(inp, "dependabot-alerts.status"), "skipped\n");
+  const res = r.writeReport({ inputDir: inp, outDir: tmp("sec-"), date: "2026-12-08", runUrl: "https://example/run/3", dryRun: true });
+  assert.ok(res.readme.includes("Dependabot alerts: not read (no token); open Dependabot pull requests are listed below"));
+  assert.ok(res.readme.includes("[#142 Bump rustls from 0.23.17 to 0.23.18 in /src-tauri](https://github.com/baptgb/mbox-viewer/pull/142)"));
+  assert.match(res.readme, /\| Dependabot alerts \| skipped \|/);
+});
+test("second run: open since, accepted, expired and fixed from the previous state", () => {
+  const out = outWithHistory();
+  const res = r.writeReport({ inputDir: FIXTURES, outDir: out, date: "2026-12-08", runUrl: "https://github.com/o/r/actions/runs/77", dryRun: true });
+  assert.deepEqual(res.counts, { open: 6, new: 5, fixed: 1 });
+  const row = (key) => res.readme.split("\n").find((l) => l.startsWith("|") && l.includes(key));
+  assert.match(row("[GHSA-qg5g-gv98-5ffh](https://osv.dev/vulnerability/GHSA-qg5g-gv98-5ffh)"), /\| rustls \| 0\.23\.17 \| high \| 0\.23\.18 \| 2026-11-20 \|$/);
+  assert.match(row("[RUSTSEC-2024-0384](https://osv.dev/vulnerability/RUSTSEC-2024-0384)"), /\| new \|$/);
+  assert.match(row("license-not-encountered"), /\| license-not-encountered \| \(workspace\) \|/);
+  assert.match(row("GHSA-67mh-4wv8-2f99"), /accepted until 2026-12-01, expired/);
+  assert.match(res.readme, /## Fixed since the previous report \(2026-12-07\)/);
+  assert.match(res.readme, /RUSTSEC-2024-0421.*idna.*medium.*2026-11-20/);
+  assert.doesNotMatch(res.readme, /#139/);
+  assert.match(res.readme, /CVE-2024-13176.*libssl3.*Low severity in the Debian base image, no fixed package yet \| 2027-03-01/);
+  assert.match(res.readme, /\(\[run 77\]\(https:\/\/github\.com\/o\/r\/actions\/runs\/77\)\)/);
+  const sections = [...res.readme.matchAll(/^## (.*)$/gm)].map((m) => m[1].replace(/ \(.*\)$/, ""));
+  assert.deepEqual(sections, ["Scanners", "Open findings", "Dependabot", "Fixed since the previous report", "Accepted findings", "How to read this report"]);
+  r.assertAscii(res.readme); r.assertAscii(res.journalLine);
+});
+test("merged pull requests: since the previous report date, all of them on the first run", () => {
+  const out = outWithHistory();
+  const state = JSON.parse(fs.readFileSync(path.join(out, "state.json"), "utf8"));
+  const readme = (date) => {
+    fs.writeFileSync(path.join(out, "state.json"), JSON.stringify({ ...state, date }));
+    return r.writeReport({ inputDir: FIXTURES, outDir: out, date: "2026-12-08", runUrl: "u", dryRun: true }).readme;
+  };
+  assert.match(readme("2026-12-05"), /\[#139 Bump vite from 6\.0\.7 to 6\.1\.0\]\(https:\/\/github\.com\/baptgb\/mbox-viewer\/pull\/139\), merged on 2026-12-05/);
+  assert.doesNotMatch(readme("2026-12-06"), /#139 Bump vite/);
+  assert.match(r.writeReport({ inputDir: FIXTURES, outDir: tmp("sec-"), date: "2026-12-08", runUrl: "u", dryRun: true }).readme, /#139 Bump vite/);
+});
+test("journal: header on creation, one line appended per run, state written", () => {
+  const out = tmp("sec-");
+  const run = (date, n) => r.writeReport({ inputDir: FIXTURES, outDir: out, date, runUrl: `https://example/run/${n}`, dryRun: false });
+  const first = run("2026-12-08", 1);
+  const second = run("2026-12-09", 2);
+  assert.deepEqual(second.counts, { open: first.counts.open, new: 0, fixed: 0 });
+  const lines = fs.readFileSync(path.join(out, "journal", "2026-12.md"), "utf8").trimEnd().split("\n");
+  assert.equal(lines[0], "# Security check journal, 2026-12");
+  assert.equal(lines.filter((l) => l.startsWith("| 2026-12-")).length, 2);
+  assert.equal(lines[lines.length - 1], second.journalLine);
+  assert.match(second.journalLine, /^\| 2026-12-09 \| \[run 2\]\(https:\/\/example\/run\/2\) \| 7 \| 0 \| 0 \| no change \|$/);
+  const state = JSON.parse(fs.readFileSync(path.join(out, "state.json"), "utf8"));
+  assert.equal(state.date, "2026-12-09");
+  assert.deepEqual(state.findings["rustls@GHSA-qg5g-gv98-5ffh"], { firstSeen: "2026-12-08", severity: "high" });
+});
+test("journal note: at most three ids, new before fixed", () => {
+  const f = (id) => ({ key: `p@${id}`, source: "osv", sources: ["osv"], id, aliases: [], package: "p", ecosystem: "npm", version: "1", fixedVersion: null, severity: "low", title: "t", url: null });
+  const prev = { date: "2026-12-07", findings: { "q@GHSA-old": { firstSeen: "2026-11-01", severity: "low" } } };
+  const rep = r.diffState(prev, [f("GHSA-a"), f("GHSA-b"), f("GHSA-c")], [], "2026-12-08");
+  const line = r.renderJournalLine(rep, { runUrl: "https://example/run/5", scanners: [], prs: [], previousDate: "2026-12-07" });
+  assert.equal(line, "| 2026-12-08 | [run 5](https://example/run/5) | 3 | 3 | 1 | new: GHSA-a in p; new: GHSA-b in p; new: GHSA-c in p; and 1 more |");
+  assert.deepEqual(r.nextState(rep).findings["p@GHSA-a"], { firstSeen: "2026-12-08", severity: "low" });
+});
+test("no open finding and dashes from the scanners kept out of the text", () => {
+  const rep = r.diffState(null, [], [], "2026-12-08");
+  const prs = [{ number: 1, title: "Bump a \u2014 b", url: "https://example/pr/1", state: "open", mergedAt: null }];
+  const readme = r.renderReadme(rep, { runUrl: "https://example/run/1", scanners: [], prs, previousDate: null });
+  assert.ok(readme.includes("No open finding."));
+  assert.ok(readme.includes("[#1 Bump a - b](https://example/pr/1)"));
+  r.assertAscii(readme);
+  assert.throws(() => r.assertAscii("x \u2014 y"), /em dash/);
+});
+test("command line: prints the counts, dry run writes nothing, usage error exits 1", () => {
+  const script = path.join(__dirname, "security-report.cjs");
+  const out = path.join(tmp("sec-"), "security");
+  const dry = spawnSync(process.execPath, [script, "--input", FIXTURES, "--out", out, "--date", "2026-12-08", "--run-url", "https://example/run/1", "--dry-run"], { encoding: "utf8" });
+  assert.equal(dry.status, 0, dry.stderr);
+  assert.equal(dry.stdout.trimEnd().split("\n").pop(), "open=7 new=7 fixed=0");
+  assert.ok(!fs.existsSync(out));
+  const real = spawnSync(process.execPath, [script, "--input", FIXTURES, "--out", out, "--date", "2026-12-08", "--run-url", "https://example/run/1"], { encoding: "utf8" });
+  assert.equal(real.status, 0, real.stderr);
+  assert.equal(real.stdout, "open=7 new=7 fixed=0\n");
+  assert.ok(fs.existsSync(path.join(out, "README.md")) && fs.existsSync(path.join(out, "state.json")));
+  for (const args of [[], ["--input", FIXTURES, "--out", out, "--date", "8 Dec", "--run-url", "u"], ["--bogus"]]) {
+    const bad = spawnSync(process.execPath, [script, ...args], { encoding: "utf8" });
+    assert.equal(bad.status, 1); assert.match(bad.stderr, /usage/i);
+  }
+});
