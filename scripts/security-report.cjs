@@ -629,13 +629,14 @@ function diffState(previous, findings, accepted, date, failedScanners = [], unli
  * on the same date the one that run compared with); `reported` is what the next run compares
  * with. Without a base (first report, or a state written before the list existed) the merged
  * pull requests are recorded without being listed, and `before` counts them. When the pull
- * requests could not be read, nothing is listed and the base is kept.
+ * requests could not be read, nothing is listed and the previous state's list is kept.
  */
 function mergedPrs(previous, prs, prsOk, date) {
   const prev = obj(previous);
   const stored = prev.date === date ? prev.mergedPrsBase : prev.reportedMergedPrs;
   const base = Array.isArray(stored) ? stored.filter(Number.isInteger) : null;
-  if (!prsOk) return { listed: [], before: 0, base, reported: base };
+  // Not read: keep what the previous run recorded (on a rerun, what the first run of the day listed).
+  if (!prsOk) return { listed: [], before: 0, base, reported: Array.isArray(prev.reportedMergedPrs) ? prev.reportedMergedPrs : base };
   const merged = arr(prs).filter((pr) => pr.state === "merged" && Number.isInteger(pr.number));
   // The list holds the latest pull requests only: a number that left it never comes back.
   const reported = [...new Set(merged.map((pr) => pr.number))].sort((a, b) => a - b);

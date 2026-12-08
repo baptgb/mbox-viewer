@@ -116,6 +116,8 @@ jobs:
   scan:
     # Waits for the Dependabot files so that the dry run below renders the full report.
     needs: dependabot
+    # Runs even when the dependabot job failed: the generator marks its missing files as failed.
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     permissions:
       contents: read

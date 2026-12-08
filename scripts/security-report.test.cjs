@@ -311,6 +311,12 @@ test("merged pull requests: each one listed once, none on the first run", () => 
   assert.deepEqual(readState(out).reportedMergedPrs, [139, 145]);
   assert.ok(run("2026-12-09", 6, withLater).readme.includes("#146 Bump p146"));
   assert.deepEqual(readState(out).reportedMergedPrs, [139, 145, 146]);
+  // Listed by the first run of a day, then a rerun that day cannot read them: not listed again the next day.
+  const withMore = [merged(147, "2026-12-10T03:00:00Z"), ...withLater];
+  assert.ok(run("2026-12-10", 7, withMore).readme.includes("#147 Bump p147"));
+  run("2026-12-10", 8, withMore, "failed");
+  assert.deepEqual(readState(out).reportedMergedPrs, [139, 145, 146, 147]);
+  assert.doesNotMatch(run("2026-12-11", 9, withMore).readme, /#147/);
   // A previous state without the list: recorded, not listed, and this is not a first report.
   const old = r.writeReport({ inputDir: FIXTURES, outDir: outWithHistory(), date: "2026-12-08", runUrl: "u", dryRun: true }).readme;
   assert.doesNotMatch(old, /#139|before this first report|This is the first report/);
