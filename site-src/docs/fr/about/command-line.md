@@ -2,7 +2,7 @@
 title: Ligne de commande
 description: Mbox Viewer a une ligne de commande qui indexe, cherche, étiquette, exporte et extrait des messages. Cette page renvoie au guide de chaque tâche.
 section: about
-order: 5
+order: 6
 updated: 2026-12-07
 published: 2026-12-02
 related:

@@ -2,7 +2,7 @@
 title: Command line
 description: Mbox Viewer has a command line that indexes, searches, tags, exports and extracts mail from scripts. This page links the guide for each task.
 section: about
-order: 5
+order: 6
 updated: 2026-12-07
 published: 2026-12-02
 related:

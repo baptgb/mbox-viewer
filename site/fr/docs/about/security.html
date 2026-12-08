@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Vérification de sécurité | Mbox Viewer</title>
-<meta name="description" content="Chaque jour, un workflow vérifie les dépendances de Mbox Viewer et son image Docker et publie un rapport daté. Voyez ce qu'il contrôle et comment on corrige.">
+<meta name="description" content="Un workflow vérifie chaque jour les dépendances de Mbox Viewer et son image Docker. Voyez ce qu'il contrôle et ce que devient un problème trouvé.">
 <link rel="canonical" href="https://baptgb.github.io/mbox-viewer/fr/docs/about/security.html">
 <link rel="alternate" hreflang="en" href="https://baptgb.github.io/mbox-viewer/docs/about/security.html">
 <link rel="alternate" hreflang="fr" href="https://baptgb.github.io/mbox-viewer/fr/docs/about/security.html">
@@ -12,7 +12,7 @@
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Mbox Viewer">
 <meta property="og:title" content="Vérification de sécurité">
-<meta property="og:description" content="Chaque jour, un workflow vérifie les dépendances de Mbox Viewer et son image Docker et publie un rapport daté. Voyez ce qu'il contrôle et comment on corrige.">
+<meta property="og:description" content="Un workflow vérifie chaque jour les dépendances de Mbox Viewer et son image Docker. Voyez ce qu'il contrôle et ce que devient un problème trouvé.">
 <meta property="og:url" content="https://baptgb.github.io/mbox-viewer/fr/docs/about/security.html">
 <meta property="og:image" content="https://baptgb.github.io/mbox-viewer/screenshots/main.png">
 <meta property="og:image:width" content="2560">
@@ -22,7 +22,7 @@
 <meta property="og:locale:alternate" content="en_US">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Vérification de sécurité">
-<meta name="twitter:description" content="Chaque jour, un workflow vérifie les dépendances de Mbox Viewer et son image Docker et publie un rapport daté. Voyez ce qu'il contrôle et comment on corrige.">
+<meta name="twitter:description" content="Un workflow vérifie chaque jour les dépendances de Mbox Viewer et son image Docker. Voyez ce qu'il contrôle et ce que devient un problème trouvé.">
 <meta name="twitter:image" content="https://baptgb.github.io/mbox-viewer/screenshots/main.png">
 <meta name="twitter:image:alt" content="Mbox Viewer affichant une boîte de réception avec un message ouvert">
 <meta name="theme-color" content="#efebec" media="(prefers-color-scheme: light)">
@@ -51,7 +51,7 @@
   "@context": "https://schema.org",
   "@type": "TechArticle",
   "headline": "Vérification de sécurité",
-  "description": "Chaque jour, un workflow vérifie les dépendances de Mbox Viewer et son image Docker et publie un rapport daté. Voyez ce qu'il contrôle et comment on corrige.",
+  "description": "Un workflow vérifie chaque jour les dépendances de Mbox Viewer et son image Docker. Voyez ce qu'il contrôle et ce que devient un problème trouvé.",
   "inLanguage": "fr",
   "datePublished": "2026-12-08",
   "dateModified": "2026-12-08",
@@ -118,7 +118,7 @@
       "name": "La vérification modifie-t-elle l'application que j'ai installée ?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Non. La vérification tourne sur les serveurs de GitHub et ne fait que lire les fichiers de verrouillage du dépôt et l'image Docker publiée. Une correction arrive sur votre ordinateur quand vous installez la version suivante."
+        "text": "Non. La vérification tourne sur les serveurs de GitHub. Elle ne fait que lire les fichiers de verrouillage du dépôt, les pull requests de Dependabot (et ses alertes quand le mainteneur donne au workflow un jeton qui les autorise) et l'image Docker publiée. Une correction arrive sur votre ordinateur quand vous installez la version suivante."
       }
     },
     {
@@ -126,7 +126,7 @@
       "name": "Pourquoi un problème reste-t-il ouvert ?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Soit aucune version corrigée de la dépendance n'est encore publiée, soit le mainteneur a accepté le problème. Un problème accepté porte une raison et une date d'expiration dans accepted.json, et le rapport le range sous son propre titre."
+        "text": "Un problème reste ouvert tant que la version corrigée n'est pas fusionnée sur main. Soit aucune version corrigée n'est encore publiée (la colonne « Fixed in » indique alors qu'aucune n'est connue), soit la mise à jour attend dans une pull request de Dependabot ou demande une modification à la main. Un problème accepté quitte le tableau des problèmes ouverts, et le rapport le range sous « Accepted findings » avec sa raison et sa date d'expiration."
       }
     },
     {
@@ -142,7 +142,7 @@
       "name": "À quelle fréquence la vérification tourne-t-elle ?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Elle tourne une fois par jour à 05:17 UTC. Le mainteneur peut aussi la lancer à la main, et chaque exécution ajoute ou remplace la ligne de son jour dans le journal."
+        "text": "Elle tourne une fois par jour à 05:17 UTC. Le mainteneur peut aussi la lancer à la main, et chaque exécution sur main ajoute ou remplace la ligne de son jour dans le journal."
       }
     },
     {
@@ -158,7 +158,7 @@
       "name": "Pourquoi l'image Docker est-elle analysée à part ?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Ses paquets système viennent de l'image de base Debian et n'apparaissent dans aucun fichier de verrouillage. L'exécutable qu'elle contient est compilé à partir du même Cargo.lock que lisent cargo-deny et OSV-Scanner, donc ses crates Rust sont couvertes par ces deux outils."
+        "text": "Ses paquets système viennent de l'image de base Debian et n'apparaissent dans aucun fichier de verrouillage. L'exécutable qu'elle contient est compilé à partir du Cargo.lock de la dernière version publiée, alors que cargo-deny et OSV-Scanner lisent celui de main. Une crate corrigée sur main reste donc dans l'image publiée jusqu'à la version suivante."
       }
     },
     {
@@ -337,7 +337,7 @@
       <div class="doc-content">
 <p>Un workflow GitHub Actions confronte chaque jour les dépendances de Mbox Viewer et son image Docker
 aux bases publiques de vulnérabilités connues. Il écrit un rapport daté dans le dossier
-<a href="https://github.com/baptgb/mbox-viewer/blob/main/docs/security/README.md">docs/security</a> du dépôt.
+<a href="https://github.com/baptgb/mbox-viewer/tree/main/docs/security">docs/security</a> du dépôt.
 La vérification lit et rend compte. Elle ne modifie jamais une dépendance et n&#39;a aucun accès à
 l&#39;application installée sur votre ordinateur.</p>
 <h2 id="qu-analyse-la-verification-de-securite">Qu&#39;analyse la vérification de sécurité ?</h2>
@@ -368,7 +368,7 @@ l&#39;application installée sur votre ordinateur.</p>
 <tr>
 <td>Trivy</td>
 <td>L&#39;image Docker publiée, <code>ghcr.io/baptgb/mbox-viewer:latest</code></td>
-<td>Les vulnérabilités connues des paquets du système d&#39;exploitation de l&#39;image</td>
+<td>Les vulnérabilités connues des paquets du système d&#39;exploitation de l&#39;image. Le rapport liste celles de gravité moyenne ou plus et compte les autres.</td>
 </tr>
 <tr>
 <td>Dependabot</td>
@@ -377,9 +377,14 @@ l&#39;application installée sur votre ordinateur.</p>
 </tr>
 </tbody></table>
 </div>
-<p>L&#39;exécutable Rust de l&#39;image Docker est compilé à partir du même <code>Cargo.lock</code> que lisent
-cargo-deny et OSV-Scanner, donc ces deux outils couvrent ses crates. Trivy couvre ce que les
+<p>L&#39;exécutable Rust de l&#39;image Docker est compilé à partir du <code>Cargo.lock</code> de la dernière version
+publiée. cargo-deny et OSV-Scanner lisent le fichier de verrouillage de <code>main</code>, si bien qu&#39;une crate
+corrigée sur <code>main</code> reste dans l&#39;image publiée jusqu&#39;à la version suivante. Trivy couvre ce que les
 fichiers de verrouillage ne montrent pas, c&#39;est-à-dire les paquets système de l&#39;image.</p>
+<p>Les problèmes que Trivy classe en gravité basse ou inconnue sont comptés sans être listés. Une ligne
+placée sous les problèmes ouverts du rapport en donne le nombre. Ce sont des paquets du système
+d&#39;exploitation qui n&#39;ont le plus souvent aucune correction. Ils n&#39;entrent pas dans les nombres de
+problèmes ouverts, nouveaux et corrigés.</p>
 <h2 id="quand-tourne-t-elle">Quand tourne-t-elle ?</h2>
 <p>Le workflow tourne une fois par jour à 05:17 UTC, et le mainteneur peut le lancer à la main à tout
 moment. Seules les exécutions sur la branche <code>main</code> écrivent le rapport. Une pull request qui
@@ -407,11 +412,11 @@ l&#39;autre.</p>
 </thead>
 <tbody><tr>
 <td><a href="https://github.com/baptgb/mbox-viewer/blob/main/docs/security/README.md">docs/security/README.md</a></td>
-<td>Chaque exécution réécrit ce fichier avec l&#39;état actuel. Il liste chaque outil avec son statut et sa version, les problèmes ouverts, les pull requests de Dependabot, ce qui a été corrigé depuis le rapport précédent et les problèmes acceptés.</td>
+<td>Chaque exécution sur <code>main</code> réécrit ce fichier avec l&#39;état actuel. Il liste chaque outil avec son statut et sa version, les problèmes ouverts, les pull requests de Dependabot, ce qui a été corrigé depuis le rapport précédent et les problèmes acceptés.</td>
 </tr>
 <tr>
 <td><a href="https://github.com/baptgb/mbox-viewer/tree/main/docs/security/journal">docs/security/journal</a></td>
-<td>Le journal compte un fichier par mois (<code>AAAA-MM.md</code>) avec une ligne par jour. Chaque ligne donne le nombre de problèmes ouverts, nouveaux et corrigés, avec une courte note quand quelque chose a changé.</td>
+<td>Le journal compte un fichier par mois (<code>AAAA-MM.md</code>) avec une ligne par jour. Chaque ligne donne le nombre de problèmes ouverts, nouveaux et corrigés et une courte note, qui indique « no change » quand rien n&#39;a changé.</td>
 </tr>
 <tr>
 <td><a href="https://github.com/baptgb/mbox-viewer/blob/main/docs/security/accepted.json">docs/security/accepted.json</a></td>
@@ -455,11 +460,11 @@ elle-même peut ouvrir sont listées dans <a href="../../../fr/docs/about/privac
       <div class="faq">
       <details open>
         <summary>La vérification modifie-t-elle l'application que j'ai installée ?</summary>
-        <div class="faq-answer"><p>Non. La vérification tourne sur les serveurs de GitHub et ne fait que lire les fichiers de verrouillage du dépôt et l&#39;image Docker publiée. Une correction arrive sur votre ordinateur quand vous installez la version suivante.</p></div>
+        <div class="faq-answer"><p>Non. La vérification tourne sur les serveurs de GitHub. Elle ne fait que lire les fichiers de verrouillage du dépôt, les pull requests de Dependabot (et ses alertes quand le mainteneur donne au workflow un jeton qui les autorise) et l&#39;image Docker publiée. Une correction arrive sur votre ordinateur quand vous installez la version suivante.</p></div>
       </details>
       <details>
         <summary>Pourquoi un problème reste-t-il ouvert ?</summary>
-        <div class="faq-answer"><p>Soit aucune version corrigée de la dépendance n&#39;est encore publiée, soit le mainteneur a accepté le problème. Un problème accepté porte une raison et une date d&#39;expiration dans <code>accepted.json</code>, et le rapport le range sous son propre titre.</p></div>
+        <div class="faq-answer"><p>Un problème reste ouvert tant que la version corrigée n&#39;est pas fusionnée sur <code>main</code>. Soit aucune version corrigée n&#39;est encore publiée (la colonne « Fixed in » indique alors qu&#39;aucune n&#39;est connue), soit la mise à jour attend dans une pull request de Dependabot ou demande une modification à la main. Un problème accepté quitte le tableau des problèmes ouverts, et le rapport le range sous « Accepted findings » avec sa raison et sa date d&#39;expiration.</p></div>
       </details>
       <details>
         <summary>Puis-je lancer les mêmes vérifications ?</summary>
@@ -467,7 +472,7 @@ elle-même peut ouvrir sont listées dans <a href="../../../fr/docs/about/privac
       </details>
       <details>
         <summary>À quelle fréquence la vérification tourne-t-elle ?</summary>
-        <div class="faq-answer"><p>Elle tourne une fois par jour à 05:17 UTC. Le mainteneur peut aussi la lancer à la main, et chaque exécution ajoute ou remplace la ligne de son jour dans le journal.</p></div>
+        <div class="faq-answer"><p>Elle tourne une fois par jour à 05:17 UTC. Le mainteneur peut aussi la lancer à la main, et chaque exécution sur <code>main</code> ajoute ou remplace la ligne de son jour dans le journal.</p></div>
       </details>
       <details>
         <summary>Un problème signalé veut-il dire que l'application est vulnérable ?</summary>
@@ -475,7 +480,7 @@ elle-même peut ouvrir sont listées dans <a href="../../../fr/docs/about/privac
       </details>
       <details>
         <summary>Pourquoi l'image Docker est-elle analysée à part ?</summary>
-        <div class="faq-answer"><p>Ses paquets système viennent de l&#39;image de base Debian et n&#39;apparaissent dans aucun fichier de verrouillage. L&#39;exécutable qu&#39;elle contient est compilé à partir du même <code>Cargo.lock</code> que lisent cargo-deny et OSV-Scanner, donc ses crates Rust sont couvertes par ces deux outils.</p></div>
+        <div class="faq-answer"><p>Ses paquets système viennent de l&#39;image de base Debian et n&#39;apparaissent dans aucun fichier de verrouillage. L&#39;exécutable qu&#39;elle contient est compilé à partir du <code>Cargo.lock</code> de la dernière version publiée, alors que cargo-deny et OSV-Scanner lisent celui de <code>main</code>. Une crate corrigée sur <code>main</code> reste donc dans l&#39;image publiée jusqu&#39;à la version suivante.</p></div>
       </details>
       <details>
         <summary>Que se passe-t-il quand un outil d'analyse échoue ?</summary>

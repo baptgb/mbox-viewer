@@ -2,7 +2,7 @@
 title: Compiler depuis les sources
 description: Compilez Mbox Viewer depuis son code source avec Node 22, Rust et Tauri 2, lancez les tests et produisez les installateurs macOS, Windows et Linux.
 section: about
-order: 4
+order: 5
 updated: 2026-12-07
 related:
   - troubleshooting/report-a-problem

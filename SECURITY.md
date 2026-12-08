@@ -22,4 +22,4 @@ Only the latest release receives security fixes. A fix ships in the next release
 
 A workflow scans the dependencies and the Docker image every day and publishes its report in
 [docs/security](docs/security/README.md). The website explains what it checks and how a finding is
-handled: [Security checks](https://baptgb.github.io/mbox-viewer/docs/about/security/).
+handled: [Security check](https://baptgb.github.io/mbox-viewer/docs/about/security.html).

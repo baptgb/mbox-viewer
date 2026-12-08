@@ -24,10 +24,10 @@ protection were already on. This design builds on that instead of duplicating it
    - the frontend dependencies (`package-lock.json`): npm advisories;
    - both lock files against the OSV database in one pass (covers the GitHub Advisory Database);
    - the published Docker image (`ghcr.io/baptgb/mbox-viewer:latest`): operating-system packages
-     of the runtime image (the Rust binary inside it is built from the same `Cargo.lock` that
-     cargo-deny and OSV-Scanner read, so its crates are covered there; Trivy cannot read crates
-     from a binary that is not built with `cargo auditable`, and this design does not change the
-     build);
+     of the runtime image (the Rust binary inside it is built from the `Cargo.lock` of the latest
+     release, while cargo-deny and OSV-Scanner read the lock file on main, so a crate fixed on
+     main stays in the published image until the next release; Trivy cannot read crates from a
+     binary that is not built with `cargo auditable`, and this design does not change the build);
    - the Dependabot side: its open and merged pull requests (readable with the workflow token),
      and its open alerts when a token allows it (section 4), so that the report is the one
      consolidated view.
@@ -67,8 +67,9 @@ protection were already on. This design builds on that instead of duplicating it
   the workflow token does not start other workflows (GitHub rule), and `pages.yml` is filtered on
   `site/` anyway.
 - Permissions: a job that declares a `permissions:` block gets `none` for every scope it does not
-  list. The scanning job declares `contents: read, pull-requests: read, actions: read` and
-  nothing else; the commit job declares `contents: write` and runs no third-party action (see
+  list. The Dependabot job declares `pull-requests: read` and nothing else, and it is the only
+  job that receives the alerts token; the scanning job declares `contents: read, actions: read`
+  and nothing else; the commit job declares `contents: write` and runs no third-party action (see
   6.1). The Dependabot alerts endpoint is gated by the "Dependabot alerts" permission, which the
   workflow token cannot carry: the report lists the alerts only when the secret
   `DEPENDABOT_ALERTS_TOKEN` (a fine-grained token with read access to Dependabot alerts, created
@@ -102,17 +103,32 @@ protection were already on. This design builds on that instead of duplicating it
 `.github/workflows/security.yml`, name "Security check":
 
 - `on: schedule` (one cron a day, early morning UTC) and `workflow_dispatch`.
-- Two jobs on `ubuntu-latest`, so that no third-party action ever runs with write access to the
+- Three jobs on `ubuntu-latest`, so that no third-party action ever runs with write access to the
   repository (in March 2026 the tags of `aquasecurity/trivy-action` were rewritten by an attacker
-  to steal secrets, GHSA-69fq-xp46-6x23; `main` has no branch protection):
-  - `scan`: `permissions: contents: read, pull-requests: read, actions: read`; checks out main,
-    runs the scanners, each writing a JSON file under a work directory, each with
-    `continue-on-error` so one broken scanner does not hide the others (the report then says
-    "scanner X failed: see run N"), and uploads the work directory as an artifact. Third-party
-    actions are pinned by commit SHA, not by tag.
+  to steal secrets, GHSA-69fq-xp46-6x23; `main` has no branch protection), and so that the alerts
+  token never shares a job with third-party code (every step of a job can read the secrets the
+  job uses):
+  - `dependabot`: `permissions: pull-requests: read`; no checkout, `gh` only; reads the Dependabot
+    pull requests and, with `DEPENDABOT_ALERTS_TOKEN`, the open alerts, and uploads its files as
+    the artifact `security-dependabot`.
+  - `scan`: `needs: dependabot`, `permissions: contents: read, actions: read`; checks out main,
+    downloads the Dependabot files (so that its dry run renders the full report), runs the
+    scanners, each writing a JSON file under a work directory, each with `continue-on-error` so
+    one broken scanner does not hide the others (the report then says "scanner X failed: see run
+    N"), and uploads the work directory as the artifact `security-scan`. Third-party actions are
+    pinned by commit SHA, not by tag. Its timeout is above the sum of its step timeouts, so that a
+    stalled scanner is marked failed and the report is still written.
   - `report`: `needs: scan`, `permissions: contents: write`, uses only `actions/checkout`,
-    `actions/download-artifact` and git; runs the report generator; commits and pushes. A
-    `concurrency` group on the workflow so two runs never race on the commit.
+    `actions/setup-node`, `actions/download-artifact` (both artifacts) and git; runs the report
+    generator; commits and pushes. A `concurrency` group on the workflow so two runs never race on
+    the commit.
+- Status files: next to its output, each scanner writes `<name>.version` and, only where the step
+  outcome means something, `<name>.status` (`ok`, `failed` or `skipped`): Trivy and the two
+  Dependabot queries from their outcome, `skipped` for the alerts without a token, `failed` for
+  OSV-Scanner on an exit code above 1 and for cargo-deny when its output has no summary record.
+  cargo-deny, OSV-Scanner and npm audit exit non-zero when they find something, so without a
+  status file the generator decides from the output: a missing output, an error document or an
+  unparsable output is a failed scan (`unparsable` when the status file said `ok`).
 - Scanners and how they run (exact versions and actions are the builder's choice, pinned by tag
   or commit):
   - cargo-deny (`EmbarkStudios/cargo-deny-action` or the binary): `advisories` (RustSec, yanked),
@@ -124,10 +140,13 @@ protection were already on. This design builds on that instead of duplicating it
   - `npm audit --json` (no install needed beyond the lock file; `npm ci` only if the builder finds
     it required).
   - Trivy (`aquasecurity/trivy-action`) on `ghcr.io/baptgb/mbox-viewer:latest`, JSON output,
-    `os` and `library` scanners, severities MEDIUM and above listed, lower ones counted.
-  - Dependabot: open and merged pull requests by `app/dependabot` (`gh pr list`, JSON, merged
-    since the previous report date); open alerts through `gh api repos/.../dependabot/alerts`
-    only when `DEPENDABOT_ALERTS_TOKEN` is set (section 4).
+    `os` and `library` scanners, severities MEDIUM and above listed, lower ones (low, unknown)
+    counted: they stay out of the open findings, the state and the new and fixed counts, and one
+    line under the open findings gives their number.
+  - Dependabot: open and merged pull requests by `app/dependabot` (`gh pr list`, JSON; a merged
+    pull request is listed once, `state.json` keeping the numbers already reported, and the first
+    report only counts those merged before it); open alerts through
+    `gh api repos/.../dependabot/alerts` only when `DEPENDABOT_ALERTS_TOKEN` is set (section 4).
 - Commit: the GitHub Actions bot identity, message
   `Security check YYYY-MM-DD: <n> open, <m> new, <k> fixed`; the project trailers are not
   required on a bot commit (they identify an AI session; the daily commit has none). Push to
@@ -145,22 +164,24 @@ Folder `docs/security/`:
   (one table row each: scanner, identifier with link, package and version, severity, fixed
   version, state: new / open since DATE / accepted with reason), Dependabot (open alerts and open
   pull requests), fixed since the previous report (merged Dependabot pull requests, closed alerts,
-  findings that disappeared), accepted findings (from `accepted.toml`, see below), and how to read
+  findings that disappeared), accepted findings (from `accepted.json`, see below), and how to read
   the report.
-- `journal/YYYY-MM.md`: one file per month, one line per run appended at the end: date, run
-  number with link, counts (open, new, fixed), and a short note when something changed ("new:
-  RUSTSEC-2026-0012 in hyper", "fixed: 2 Dependabot PRs merged"). A month is about thirty lines.
-- `accepted.toml`: findings the owner accepts, with the identifier, the reason and an expiry
+- `journal/YYYY-MM.md`: one file per month, one line per day appended at the end by a run on
+  main (a second run on the same day replaces that day's line): date, run number with link,
+  counts (open, new, fixed), and a short note on every line, "no change" when nothing changed
+  ("new: RUSTSEC-2026-0012 in hyper", "fixed: 2 Dependabot PRs merged"). A month is about thirty
+  lines.
+- `accepted.json`: findings the owner accepts, with the identifier, the reason and an expiry
   date; the generator moves them out of "open" and lists them under "accepted" until they expire.
   Hand-edited by the owner, never by the workflow. (cargo-deny has its own `ignore` list in
-  `deny.toml`; the builder decides whether `accepted.toml` feeds it or duplicates it, and says
-  which.)
+  `deny.toml`; `accepted.json` does not feed it: a finding accepted there is still reported by
+  cargo-deny and moved by the generator.)
 - Retention: at every run the generator deletes the journal files older than twelve months
   (git keeps their history: nothing is lost, the tree stays small). Nothing else is deleted.
 
 The generator is a Node script, `scripts/security-report.cjs`, without dependencies (like the
 other scripts of the repository), unit-tested with fixtures of each scanner's JSON with node's
-built-in test runner (`node --test scripts/`; vitest only includes `src/**`), run by the CI, so that a change of
+built-in test runner (`node --test 'scripts/*.test.cjs'`; vitest only includes `src/**`), run by the CI, so that a change of
 output format in one scanner is caught by a test and not by a broken report. The script enforces
 the repository's writing rules on what it writes (no em dash, ASCII punctuation in generated
 text) and renders dates as `YYYY-MM-DD`.
@@ -180,7 +201,7 @@ text) and renders dates as `YYYY-MM-DD`.
   how often, what the workflow never does (no fix, no network beyond the scanners' databases and
   the public image), where the report lives (link to `docs/security/README.md` on GitHub), and
   how the owner handles a finding (Dependabot pull request, or manual fix, or accepted with a
-  reason). Three FAQ entries at most.
+  reason). Eight FAQ entries, the minimum that the docs build requires (docs design, section 5).
 - The privacy page gets one sentence linking to the security page. `SECURITY.md` at the
   repository root (GitHub's conventional file): how to report a vulnerability (the owner's
   GitHub, private vulnerability reporting if the owner enables it) and a link to the report.
@@ -197,6 +218,6 @@ report says so (constraint in section 4) and the owner decides about a token.
 
 - Exact actions and versions, cron hour, the layout of the JSON work directory.
 - The exact Markdown of the report and the journal, within section 6.2.
-- Whether `accepted.toml` feeds `deny.toml` or not.
+- Whether `accepted.json` feeds `deny.toml` or not (it does not, see 6.2).
 - How the generator decides "new" and "fixed": by comparing with the previous `README.md` state
   stored as JSON alongside (`docs/security/state.json`, committed) is the suggested way.

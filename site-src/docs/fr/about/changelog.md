@@ -2,7 +2,7 @@
 title: Journal des modifications et versions
 description: Trouvez le journal des modifications et les installateurs de Mbox Viewer, puis mettez l'application à jour sans perdre vos tags.
 section: about
-order: 3
+order: 4
 updated: 2026-12-07
 related:
   - getting-started/install-macos

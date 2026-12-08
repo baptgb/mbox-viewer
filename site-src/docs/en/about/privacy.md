@@ -125,7 +125,7 @@ a new version. **See the release** opens the release page in your browser,
 and [Changelog and releases](/docs/about/changelog) explains how to install it.
 
 The project itself is checked every day for vulnerable dependencies. The
-[Security checks](/docs/about/security) page explains what is checked and where the report is.
+[Security check](/docs/about/security) page explains what is checked and where the report is.
 
 ## How does the app protect me from a malicious email?
 
