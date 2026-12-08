@@ -68,7 +68,10 @@ function finding(fields) {
 
 /**
  * cargo-deny `--format json`: one JSON object per line, only the diagnostics count. A line that
- * is not a JSON object (a stray log line) is skipped; output with no JSON record at all throws.
+ * is not a JSON object (a stray plain-text line) is skipped, and output made only of such lines
+ * throws. A fatal run (advisory database fetch failed, bad deny.toml) prints a
+ * `{"type":"log"}` record of level ERROR and no diagnostic: that throws with the log message,
+ * while an ERROR log next to diagnostics is not fatal and the diagnostics are kept.
  * cargo-deny's level (error, warning) is a policy level, not the advisory's severity: the
  * severity is `unknown` unless the advisory carries a numeric CVSS score.
  */
@@ -76,6 +79,8 @@ function parseCargoDeny(text) {
   const out = [];
   let records = 0;
   let stray = 0;
+  let diagnostics = 0;
+  let fatal = null;
   for (const line of String(text).split("\n")) {
     if (line.trim() === "") continue;
     if (!line.trimStart().startsWith("{")) {
@@ -84,7 +89,13 @@ function parseCargoDeny(text) {
     }
     const record = obj(JSON.parse(line));
     records += 1;
+    if (record.type === "log") {
+      const log = obj(record.fields);
+      if (fatal === null && String(log.level || "").toUpperCase() === "ERROR") fatal = str(log.message) || "error";
+      continue;
+    }
     if (record.type !== "diagnostic") continue;
+    diagnostics += 1;
     const f = obj(record.fields);
     const level = String(f.severity || "").toLowerCase();
     if (level !== "error" && level !== "warning") continue;
@@ -106,6 +117,7 @@ function parseCargoDeny(text) {
     }));
   }
   if (stray > 0 && records === 0) throw new Error("cargo-deny: no JSON record in the output");
+  if (fatal !== null && diagnostics === 0) throw new Error(`cargo-deny: ${fatal}`);
   return out;
 }
 

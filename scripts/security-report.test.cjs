@@ -78,6 +78,14 @@ test("cargo-deny: a stray non-JSON line is skipped, output with no JSON record t
   assert.throws(() => r.parseCargoDeny("error: failed to load config\n"));
   assert.throws(() => r.parseCargoDeny('{"type":"diagnostic",'));
 });
+test("cargo-deny: an ERROR log alone is a failed run, with diagnostics it is not fatal", () => {
+  const log = JSON.stringify({ type: "log", fields: { timestamp: "2026-12-08T04:00:12Z", level: "ERROR", message: "failed to fetch advisory database" } });
+  assert.throws(() => r.parseCargoDeny(log + "\n"), /failed to fetch advisory database/);
+  const f = r.parseCargoDeny(log + "\n" + fx("cargo-deny.jsonl"));
+  assert.equal(f.length, 3);
+  const warn = JSON.stringify({ type: "log", fields: { level: "WARN", message: "advisory database is stale" } });
+  assert.deepEqual(r.parseCargoDeny(warn), []);
+});
 test("error documents throw instead of looking like a clean scan", () => {
   assert.throws(() => r.parseOsv("{}"));
   assert.throws(() => r.parseOsv(JSON.stringify({ results: {} })));
