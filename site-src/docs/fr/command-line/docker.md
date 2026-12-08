@@ -3,7 +3,7 @@ title: Utiliser Mbox Viewer dans Docker
 description: Mbox Viewer dans Docker : ligne de commande et serveur MCP. La page couvre tags, volume /state, indexation, recherche, modèle IA et sauvegardes.
 section: command-line
 order: 6.5
-updated: 2026-12-07
+updated: 2026-12-08
 published: 2026-12-07
 related:
   - command-line/overview
@@ -50,7 +50,8 @@ faq:
       Téléchargez le nouveau tag et utilisez-le dans vos commandes. Le volume `/state` reste tel
       quel. Quand une nouvelle version change le format de l'index, `--list-mailboxes` affiche la
       boîte mail comme `stale`, et `--reindex` reconstruit son index, comme le fait l'application
-      à l'ouverture.
+      à l'ouverture. L'image d'une version est rafraîchie chaque semaine avec les paquets système
+      du moment : relancez `docker pull` pour les obtenir.
   - q: Puis-je construire l'image moi-même ?
     a: >-
       Oui. Clonez le dépôt et lancez `docker build -t mbox-viewer .` depuis sa racine. La
@@ -76,7 +77,7 @@ L'image est publiée sur le GitHub Container Registry avec trois sortes de tags 
 
 | Tag | Ce qu'il désigne |
 |---|---|
-| `{{version}}` | Cette version. Elle ne change jamais : utilisez-la dans les scripts et les configurations MCP. |
+| `{{version}}` | Cette version. L'exécutable ne change jamais ; les paquets système de l'image sont rafraîchis chaque semaine. Utilisez-la dans les scripts et les configurations MCP. |
 | `X.Y`, la version mineure | La dernière version corrective de cette version mineure. |
 | `latest` | La dernière version publiée. |
 

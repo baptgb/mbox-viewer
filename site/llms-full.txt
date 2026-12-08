@@ -8450,7 +8450,7 @@ Run `mbox-viewer --paths`. It prints the data folder, the logs folder, the MCP a
 # Run Mbox Viewer in Docker
 
 URL: https://baptgb.github.io/mbox-viewer/docs/command-line/docker.html
-Last updated: 2026-12-07
+Last updated: 2026-12-08
 
 Run the Mbox Viewer command line and MCP server in Docker. This page covers the image tags, the /state volume, indexing, search, the AI model and backups.
 
@@ -8467,7 +8467,7 @@ The image is published on the GitHub Container Registry with three kinds of tags
 
 | Tag | What it points to |
 |---|---|
-| `0.12.0` | This release. It never changes, so use it in scripts and MCP configurations. |
+| `0.12.0` | This release. The executable never changes; the system packages of the image are refreshed every week. Use it in scripts and MCP configurations. |
 | `X.Y`, the minor version | The latest patch release of that minor version. |
 | `latest` | The latest release. |
 
@@ -8730,7 +8730,7 @@ It makes Ctrl-C and `docker stop` end the command at once. Without it, the comma
 
 ### How do I update to a new version?
 
-Pull the new tag and use it in your commands. The `/state` volume stays as it is. When a new version changes the index format, `--list-mailboxes` shows the mailbox as `stale`, and `--reindex` rebuilds its index, as the app does when you open it.
+Pull the new tag and use it in your commands. The `/state` volume stays as it is. When a new version changes the index format, `--list-mailboxes` shows the mailbox as `stale`, and `--reindex` rebuilds its index, as the app does when you open it. The image of a version is refreshed every week with the current system packages: `docker pull` again to get them.
 
 ### Can I build the image myself?
 
@@ -11090,9 +11090,7 @@ repository.
 | Trivy | The published Docker image, `ghcr.io/baptgb/mbox-viewer:latest` | Known vulnerabilities in the system packages of the image. The report lists those of medium severity or higher and counts the others. |
 | Dependabot | The pull requests and alerts that Dependabot opens on the repository | Its open and merged pull requests, and its open alerts |
 
-The Docker image is rebuilt at each release, so a fix merged after a release reaches the image with
-the next one. Trivy covers what the dependency lists cannot show, which is the system packages of the
-image.
+Trivy covers what the dependency lists cannot show, which is the system packages of the image.
 
 ## When does it run?
 
@@ -11108,12 +11106,17 @@ The check runs once a day at 05:17 UTC. The maintainer can also start it by hand
 
 ## How is a finding handled?
 
-1. When a fixed version exists, Dependabot opens a pull request that updates the dependency. The
-   tests run on it, and the maintainer reviews and merges it.
+1. When a fixed version exists, Dependabot opens a pull request that updates the dependency, and
+   the tests run on it.
 2. When Dependabot cannot do it, the maintainer updates the dependency by hand, and the same tests
    run.
 3. When no fix exists, or the affected code is not used by the app, the maintainer can accept the
    finding with a reason and an expiry date. After that date, the finding is open again.
+
+Routine updates, the new minor and patch versions of a dependency, are merged automatically once
+the tests pass. The Docker image gets the current Debian fixes every week, because its system
+packages are refreshed even when no release comes out. The rest waits for the maintainer, who
+decides on each major update, each update whose tests fail and each finding that has no fix yet.
 
 The next report lists the finding under "Fixed since the previous report". The fix reaches your
 computer with the next release of Mbox Viewer, and the
@@ -11139,7 +11142,7 @@ describes. The connections that the app itself can make are listed in
 
 ### Does the check change the app I installed?
 
-No. It checks the source code on GitHub and the published Docker image. A fix reaches your computer when you install the next release.
+No. It checks the source code on GitHub and the published Docker image. Routine updates are merged automatically after the tests pass; they reach you with the next release, as every other fix does.
 
 ### Why is a finding still open?
 
@@ -11159,7 +11162,7 @@ Not always. A finding means that a version used by the app matches a published a
 
 ### Why is the Docker image scanned on its own?
 
-Its system packages come from the Debian base image, which the dependency lists of the app do not cover. The image is rebuilt at each release, so a fix merged after a release reaches it with the next one.
+Its system packages come from the Debian base image, which the dependency lists of the app do not cover. These packages are refreshed every week, while the app inside the image changes only with a release.
 
 ### What happens when a scanner fails?
 

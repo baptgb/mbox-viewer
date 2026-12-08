@@ -54,7 +54,7 @@
   "description": "Run the Mbox Viewer command line and MCP server in Docker. This page covers the image tags, the /state volume, indexing, search, the AI model and backups.",
   "inLanguage": "en",
   "datePublished": "2026-12-07",
-  "dateModified": "2026-12-07",
+  "dateModified": "2026-12-08",
   "url": "https://baptgb.github.io/mbox-viewer/docs/command-line/docker.html",
   "mainEntityOfPage": "https://baptgb.github.io/mbox-viewer/docs/command-line/docker.html",
   "image": "https://baptgb.github.io/mbox-viewer/screenshots/main.png",
@@ -166,7 +166,7 @@
       "name": "How do I update to a new version?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Pull the new tag and use it in your commands. The /state volume stays as it is. When a new version changes the index format, --list-mailboxes shows the mailbox as stale, and --reindex rebuilds its index, as the app does when you open it."
+        "text": "Pull the new tag and use it in your commands. The /state volume stays as it is. When a new version changes the index format, --list-mailboxes shows the mailbox as stale, and --reindex rebuilds its index, as the app does when you open it. The image of a version is refreshed every week with the current system packages: docker pull again to get them."
       }
     },
     {
@@ -361,7 +361,7 @@ command line itself.</p>
 </thead>
 <tbody><tr>
 <td><code>0.12.0</code></td>
-<td>This release. It never changes, so use it in scripts and MCP configurations.</td>
+<td>This release. The executable never changes; the system packages of the image are refreshed every week. Use it in scripts and MCP configurations.</td>
 </tr>
 <tr>
 <td><code>X.Y</code>, the minor version</td>
@@ -598,7 +598,7 @@ network file system, the file lock is not guaranteed, so keep <code>/state</code
       </details>
       <details>
         <summary>How do I update to a new version?</summary>
-        <div class="faq-answer"><p>Pull the new tag and use it in your commands. The <code>/state</code> volume stays as it is. When a new version changes the index format, <code>--list-mailboxes</code> shows the mailbox as <code>stale</code>, and <code>--reindex</code> rebuilds its index, as the app does when you open it.</p></div>
+        <div class="faq-answer"><p>Pull the new tag and use it in your commands. The <code>/state</code> volume stays as it is. When a new version changes the index format, <code>--list-mailboxes</code> shows the mailbox as <code>stale</code>, and <code>--reindex</code> rebuilds its index, as the app does when you open it. The image of a version is refreshed every week with the current system packages: <code>docker pull</code> again to get them.</p></div>
       </details>
       <details>
         <summary>Can I build the image myself?</summary>
@@ -623,7 +623,7 @@ network file system, the file lock is not guaranteed, so keep <code>/state</code
       </ul>
     </section>
     <footer class="doc-meta">
-      <p>Last updated: <time datetime="2026-12-07">7 December 2026</time></p>
+      <p>Last updated: <time datetime="2026-12-08">8 December 2026</time></p>
       <p><a href="https://github.com/baptgb/mbox-viewer/blob/main/site-src/docs/en/command-line/docker.md">Edit this page on GitHub</a></p>
     </footer>
     </article>

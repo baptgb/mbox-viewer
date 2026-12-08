@@ -11,8 +11,9 @@ related:
 faq:
   - q: Does the check change the app I installed?
     a: >-
-      No. It checks the source code on GitHub and the published Docker image. A fix reaches your
-      computer when you install the next release.
+      No. It checks the source code on GitHub and the published Docker image. Routine updates are
+      merged automatically after the tests pass; they reach you with the next release, as every
+      other fix does.
   - q: Why is a finding still open?
     a: >-
       A finding stays open until the fix is merged. Either no fixed version exists yet ("Fixed in"
@@ -33,8 +34,8 @@ faq:
   - q: Why is the Docker image scanned on its own?
     a: >-
       Its system packages come from the Debian base image, which the dependency lists of the app do
-      not cover. The image is rebuilt at each release, so a fix merged after a release reaches it
-      with the next one.
+      not cover. These packages are refreshed every week, while the app inside the image changes
+      only with a release.
   - q: What happens when a scanner fails?
     a: >-
       The report says so, and the findings of that scanner are kept from the previous report rather
@@ -60,9 +61,7 @@ repository.
 | Trivy | The published Docker image, `ghcr.io/baptgb/mbox-viewer:latest` | Known vulnerabilities in the system packages of the image. The report lists those of medium severity or higher and counts the others. |
 | Dependabot | The pull requests and alerts that Dependabot opens on the repository | Its open and merged pull requests, and its open alerts |
 
-The Docker image is rebuilt at each release, so a fix merged after a release reaches the image with
-the next one. Trivy covers what the dependency lists cannot show, which is the system packages of the
-image.
+Trivy covers what the dependency lists cannot show, which is the system packages of the image.
 
 ## When does it run?
 
@@ -78,12 +77,17 @@ The check runs once a day at 05:17 UTC. The maintainer can also start it by hand
 
 ## How is a finding handled?
 
-1. When a fixed version exists, Dependabot opens a pull request that updates the dependency. The
-   tests run on it, and the maintainer reviews and merges it.
+1. When a fixed version exists, Dependabot opens a pull request that updates the dependency, and
+   the tests run on it.
 2. When Dependabot cannot do it, the maintainer updates the dependency by hand, and the same tests
    run.
 3. When no fix exists, or the affected code is not used by the app, the maintainer can accept the
    finding with a reason and an expiry date. After that date, the finding is open again.
+
+Routine updates, the new minor and patch versions of a dependency, are merged automatically once
+the tests pass. The Docker image gets the current Debian fixes every week, because its system
+packages are refreshed even when no release comes out. The rest waits for the maintainer, who
+decides on each major update, each update whose tests fail and each finding that has no fix yet.
 
 The next report lists the finding under "Fixed since the previous report". The fix reaches your
 computer with the next release of Mbox Viewer, and the
