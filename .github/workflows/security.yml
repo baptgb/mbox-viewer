@@ -26,9 +26,10 @@ on:
       - "scripts/fixtures/security/**"
       - "src-tauri/deny.toml"
 
-# Two runs never race on the report commit.
+# Two runs never race on the report commit. Pull requests get their own group, so a pending pull
+# request run never replaces a pending scheduled run (GitHub keeps one pending run per group).
 concurrency:
-  group: security-check
+  group: security-check-${{ github.event_name == 'pull_request' && github.ref || 'main' }}
   cancel-in-progress: false
 
 env:
@@ -92,6 +93,10 @@ jobs:
           fi
           GH_TOKEN="$ALERTS_TOKEN" gh api "repos/$REPO/dependabot/alerts?state=open&per_page=100" \
             > scan/dependabot-alerts.json
+          count="$(jq 'length' scan/dependabot-alerts.json 2>/dev/null || echo 0)"
+          if [ "$count" -ge 100 ]; then
+            echo "::warning::100 open Dependabot alerts read: the list may be truncated (one page)"
+          fi
 
       # cargo-deny-action is a Docker action whose output cannot be redirected to a file, so the
       # release binary is used, pinned by version and checked against its sha256. Its JSON lines
@@ -156,6 +161,9 @@ jobs:
           ignore-unfixed: false
 
       # Status files from the outcomes, only for the steps whose failure means a failed scan.
+      # cargo-deny always ends a JSON run with a "summary" record: without it the run was cut short
+      # (step timeout, killed process) and its output, even empty, is not a clean scan. Never "ok"
+      # for cargo-deny: the generator still decides on error documents.
       - name: Write the status files
         if: always()
         env:
@@ -164,6 +172,9 @@ jobs:
           ALERTS: ${{ steps.dependabot-alerts.outcome }}
         run: |
           status() { if [ "$1" = success ]; then echo ok; else echo failed; fi; }
+          if ! grep -qs '"type":"summary"' scan/cargo-deny.jsonl; then
+            echo failed > scan/cargo-deny.status
+          fi
           status "$TRIVY" > scan/trivy.status
           trivy --version > scan/trivy.version 2>/dev/null || true
           status "$PRS" > scan/dependabot-prs.status
@@ -192,7 +203,8 @@ jobs:
 
   report:
     needs: scan
-    if: github.event_name != 'pull_request'
+    # Only runs that scanned main report: a manual run on another branch must not skew main's state.
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       contents: write
