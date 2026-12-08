@@ -279,7 +279,8 @@ pub fn list_archive(path: &Path) -> Result<ArchiveListing> {
     let mut zip = open_zip(path)?;
     let mut entries = Vec::new();
     for index in 0..zip.len() {
-        let Some(name) = zip.name_for_index(index).map(str::to_string) else {
+        // zip 9 returns an error for a name it cannot decode: such an entry is skipped.
+        let Some(name) = zip.name_for_index(index).and_then(|n| n.ok()).map(|n| n.into_owned()) else {
             continue;
         };
         let Some(kind) = entry_kind(&name) else {

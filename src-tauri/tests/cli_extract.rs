@@ -90,6 +90,7 @@ fn zip_ids(path: &Path) -> Vec<u64> {
     let mut ids: Vec<u64> = archive
         .file_names()
         .map(|name| {
+            let name = name.expect("entry name");
             name.split('-')
                 .next()
                 .and_then(|id| id.parse().ok())

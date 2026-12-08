@@ -3238,7 +3238,7 @@ mod tests {
         assert_eq!(zipped["messages"], 2);
         let archive = zip::ZipArchive::new(std::fs::File::open(dir.join("q.zip")).expect("zip"))
             .expect("archive");
-        let mut names: Vec<String> = archive.file_names().map(str::to_string).collect();
+        let mut names: Vec<String> = archive.file_names().map(|n| n.expect("entry name").into_owned()).collect();
         names.sort();
         assert_eq!(names, ["1-m1.eml", "2-m2.eml"]);
         let default_name = mb.ok(EXPORT_MESSAGES, json!({ "query": "" }));

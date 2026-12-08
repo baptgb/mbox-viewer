@@ -396,6 +396,20 @@ impl Session {
         self.attachment.interrupts.deliver(signal)
     }
 
+    /// Waits until the cancellation started by the first signal is done (its thread joined):
+    /// a test that releases a held download after a signal needs the cancel flags set first.
+    #[cfg(test)]
+    pub(crate) fn wait_cancellation(&self) {
+        let handle = self
+            .cancelling
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .take();
+        if let Some(handle) = handle {
+            handle.join().expect("cancellation thread");
+        }
+    }
+
     /// See [`Session::finish`]. After an early return (`early`), a private session cancels its
     /// jobs: nothing of its work is kept.
     fn close(&mut self, early: bool) {
