@@ -1,0 +1,36 @@
+{
+  "SchemaVersion": 2,
+  "ArtifactName": "ghcr.io/baptgb/mbox-viewer:latest",
+  "ArtifactType": "container_image",
+  "Results": [
+    {
+      "Target": "ghcr.io/baptgb/mbox-viewer:latest (debian 12.8)",
+      "Class": "os-pkgs",
+      "Type": "debian",
+      "Vulnerabilities": [
+        {
+          "VulnerabilityID": "CVE-2024-13176",
+          "PkgName": "libssl3",
+          "InstalledVersion": "3.0.15-1~deb12u1",
+          "Severity": "LOW",
+          "Title": "openssl: Timing side-channel in ECDSA signature computation",
+          "PrimaryURL": "https://avd.aquasec.com/nvd/cve-2024-13176"
+        },
+        {
+          "VulnerabilityID": "CVE-2025-0395",
+          "PkgName": "libc6",
+          "InstalledVersion": "2.36-9+deb12u9",
+          "FixedVersion": "2.36-9+deb12u10",
+          "Severity": "MEDIUM",
+          "Title": "glibc: buffer overflow in the assert() function",
+          "PrimaryURL": "https://avd.aquasec.com/nvd/cve-2025-0395"
+        }
+      ]
+    },
+    {
+      "Target": "usr/local/bin/mbox-viewer",
+      "Class": "lang-pkgs",
+      "Type": "rustbinary"
+    }
+  ]
+}
