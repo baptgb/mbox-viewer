@@ -143,6 +143,15 @@ test("a dependency of the YAML block without a readable previous version is majo
   assert.equal(classify([msg], ["package.json", "package-lock.json"]), "major");
 });
 
+test("a dependency named twice in the YAML block (two versions) is ranked by its update-type lines only", () => {
+  // Two versions of one crate: the first sentence's `from` and the last item's `to` do not pair.
+  assert.equal(classify([grouped([["rand", "0.8.5", "0.8.6", "patch"], ["rand", "0.9.0", "0.9.1", "patch"]])], LOCK), "patch");
+  assert.equal(classify([grouped([["rand", "0.8.5", "0.8.6", "patch"], ["rand", "1.1.0", "1.2.0", "minor"]])], LOCK), "minor");
+  // An item without an update-type line: nothing can be read for it, so major.
+  assert.equal(classify([grouped([["rand", "0.8.5", "0.8.6", "patch"], ["rand", "0.9.0", "0.9.1", null]])], LOCK), "major");
+  assert.equal(classify([grouped([["rand", "0.8.5", "0.8.6", null], ["rand", "0.9.0", "0.9.1", null]])], LOCK), "major");
+});
+
 test("workflow file", () => {
   assert.equal(classify([single("serde", "1.0.1", "1.0.2", "patch")], [".github/workflows/ci.yml"]), "workflow");
   assert.equal(classify([""], ["src-tauri/Cargo.lock", ".github/workflows/ci.yml"]), "workflow");

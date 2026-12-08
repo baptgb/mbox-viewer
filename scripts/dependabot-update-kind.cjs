@@ -15,7 +15,9 @@
 //   update-type line). A different major, or a different minor below 1.0.0, or any change of a
 //   0.0.x version, is `major`; a different minor is `minor`; else `patch`. Without an update-type
 //   line, a version that is not plain MAJOR.MINOR.PATCH (pre-release, tag) is `major`; so is a
-//   dependency with neither, or a pull request where no dependency can be read at all.
+//   dependency with neither, or a pull request where no dependency can be read at all. A
+//   dependency named by two items of one YAML block (two versions of one crate) is ranked by its
+//   update-type lines only (its sentences and items cannot be paired), `major` when an item has none.
 //
 // Usage: node scripts/dependabot-update-kind.cjs --commits <commits.json> --files <files.json>
 //   commits.json: the array of `gh api repos/{owner}/{repo}/pulls/<n>/commits` (`commit.message`,
@@ -61,11 +63,15 @@ function cleanName(raw) {
   return (link ? link[1] : raw).replace(/^`|`$/g, "").trim();
 }
 
-/** The dependencies of one commit message: name -> { from, to, updateType }. */
+/**
+ * The dependencies of one commit message: name -> { from, to, updateType, items, untyped }, where
+ * `items` counts the YAML items of the name and `untyped` those without an update-type line;
+ * `updateType` is the highest of its lines.
+ */
 function dependenciesOf(message) {
   const deps = new Map();
   const entry = (name) => {
-    if (!deps.has(name)) deps.set(name, { from: null, to: null, updateType: null });
+    if (!deps.has(name)) deps.set(name, { from: null, to: null, updateType: null, items: 0, untyped: 0 });
     return deps.get(name);
   };
   // Sentences: only before the first `---` or `<details>` line; the first one of a name wins.
@@ -86,10 +92,12 @@ function dependenciesOf(message) {
     const name = item.split("\n", 1)[0].trim();
     const body = item.split(/^\.\.\.$/m, 1)[0];
     const dep = entry(name);
+    dep.items += 1;
     const version = /^[ \t]+dependency-version:[ \t]*(\S+)/m.exec(body);
     if (version) dep.to = version[1];
     const type = /^[ \t]+update-type:[ \t]*version-update:semver-(major|minor|patch)\b/m.exec(body);
-    if (type) dep.updateType = type[1];
+    if (!type) dep.untyped += 1;
+    else if (dep.updateType === null || RANK[type[1]] > RANK[dep.updateType]) dep.updateType = type[1];
   }
   return deps;
 }
@@ -102,7 +110,8 @@ function classify(commitMessages, paths) {
     for (const dep of dependenciesOf(message).values()) {
       const fromVersions = dep.from && dep.to ? semverKind(dep.from, dep.to) : null;
       let k;
-      if (dep.updateType && fromVersions) k = RANK[fromVersions] > RANK[dep.updateType] ? fromVersions : dep.updateType;
+      if (dep.items > 1) k = dep.untyped === 0 ? dep.updateType : "major";
+      else if (dep.updateType && fromVersions) k = RANK[fromVersions] > RANK[dep.updateType] ? fromVersions : dep.updateType;
       else k = dep.updateType || fromVersions || "major";
       if (kind === null || RANK[k] > RANK[kind]) kind = k;
     }
