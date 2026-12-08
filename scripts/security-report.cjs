@@ -378,12 +378,12 @@ function mergeFindings(lists) {
 }
 
 const SCANNERS = [
-  { name: "cargo-deny", file: "cargo-deny.jsonl", label: "cargo-deny", parse: parseCargoDeny },
-  { name: "osv", file: "osv.json", label: "OSV-Scanner", parse: parseOsv },
-  { name: "npm-audit", file: "npm-audit.json", label: "npm audit", parse: parseNpmAudit },
-  { name: "trivy", file: "trivy.json", label: "Trivy", parse: parseTrivy },
-  { name: "dependabot-prs", file: "dependabot-prs.json", label: "Dependabot pull requests", parse: parseDependabotPrs },
-  { name: "dependabot-alerts", file: "dependabot-alerts.json", label: "Dependabot alerts", parse: parseDependabotAlerts },
+  { name: "cargo-deny", file: "cargo-deny.jsonl", label: "cargo-deny", parse: parseCargoDeny, source: "cargo-deny" },
+  { name: "osv", file: "osv.json", label: "OSV-Scanner", parse: parseOsv, source: "osv" },
+  { name: "npm-audit", file: "npm-audit.json", label: "npm audit", parse: parseNpmAudit, source: "npm-audit" },
+  { name: "trivy", file: "trivy.json", label: "Trivy", parse: parseTrivy, source: "trivy" },
+  { name: "dependabot-prs", file: "dependabot-prs.json", label: "Dependabot pull requests", parse: parseDependabotPrs, source: null },
+  { name: "dependabot-alerts", file: "dependabot-alerts.json", label: "Dependabot alerts", parse: parseDependabotAlerts, source: "dependabot" },
 ];
 const SOURCE_LABELS = { "cargo-deny": "cargo-deny", osv: "OSV-Scanner", "npm-audit": "npm audit", trivy: "Trivy", dependabot: "Dependabot" };
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -451,18 +451,63 @@ function loadInputs(dir) {
 
 const bySeverityThenKey = (a, b) => (SEVERITY_RANK[b.severity] ?? 0) - (SEVERITY_RANK[a.severity] ?? 0) || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0);
 
+function splitKey(key) {
+  const at = key.lastIndexOf("@");
+  return at > 0 ? { package: key.slice(0, at), id: key.slice(at + 1) } : { package: key, id: key };
+}
+
+/** A finding of the previous state that only failed scanners reported: kept as it was. */
+function carriedOver(key, old, sources) {
+  const { package: pkg, id } = splitKey(key);
+  return {
+    source: sources[0], id, aliases: [], package: pkg, ecosystem: "other", version: null, fixedVersion: null,
+    severity: str(old.severity) || "unknown", title: id, url: null, key, sources, carriedOver: true,
+  };
+}
+
 /**
  * This run's findings against the previous state and the accepted list. An accepted entry
  * counts up to and including its `until` date; after it, the finding is open again and also
- * listed in `expired`.
+ * listed in `expired`. A previous finding that is absent now and that only scanners of
+ * `failedScanners` (status failed, unparsable or skipped) reported is carried over instead of
+ * fixed. A second run on the date of the previous state compares with the same previous report
+ * as the first run of that date: findings first seen that date are new again, and the ones it
+ * found fixed are fixed again.
  */
-function diffState(previous, findings, accepted, date) {
-  const before = obj(obj(previous).findings);
+function diffState(previous, findings, accepted, date, failedScanners = []) {
+  const prev = obj(previous);
+  const rerun = prev.date === date;
+  const before = { ...obj(prev.findings) };
+  if (rerun) {
+    for (const [key, old] of Object.entries(before)) if (obj(old).firstSeen === date) delete before[key];
+    for (const f of arr(prev.fixed)) if (str(obj(f).key)) before[f.key] = f;
+  }
+  const failedSources = arr(failedScanners).map((n) => (SCANNERS.find((s) => s.name === n) || { source: n }).source);
+  const current = [...arr(findings)];
+  const now = new Set(current.map((f) => f.key));
+  const fixed = [];
+  for (const [key, raw] of Object.entries(before)) {
+    if (now.has(key)) continue;
+    const old = obj(raw);
+    const sources = arr(old.sources).filter((x) => typeof x === "string");
+    if (sources.length && sources.every((x) => failedSources.includes(x))) {
+      current.push(carriedOver(key, old, sources));
+      continue;
+    }
+    fixed.push({ key, ...splitKey(key), severity: str(old.severity) || "unknown", firstSeen: str(old.firstSeen) || "unknown", sources });
+  }
+  const keys = new Set(current.map((f) => f.key));
+  const report = {
+    date,
+    previousDate: str(rerun ? prev.previousDate : prev.date),
+    open: [],
+    accepted: [],
+    expired: [],
+    fixed,
+    unmatchedAccepted: arr(accepted).map((a) => obj(a).key).filter((k) => !keys.has(k)).sort(),
+  };
   const acceptedByKey = new Map(arr(accepted).map((a) => [obj(a).key, obj(a)]));
-  const report = { date, open: [], accepted: [], expired: [], fixed: [] };
-  const now = new Set();
-  for (const f of arr(findings)) {
-    now.add(f.key);
+  for (const f of current) {
     const isNew = !Object.hasOwn(before, f.key);
     const firstSeen = str(obj(before[f.key]).firstSeen) || date;
     const a = acceptedByKey.get(f.key);
@@ -473,32 +518,21 @@ function diffState(previous, findings, accepted, date) {
     if (a) report.expired.push({ ...f, until: String(a.until) });
     report.open.push({ ...f, firstSeen, isNew });
   }
-  for (const [key, raw] of Object.entries(before)) {
-    if (now.has(key)) continue;
-    const at = key.lastIndexOf("@");
-    const old = obj(raw);
-    report.fixed.push({
-      key,
-      package: at > 0 ? key.slice(0, at) : key,
-      id: at > 0 ? key.slice(at + 1) : key,
-      severity: str(old.severity) || "unknown",
-      firstSeen: str(old.firstSeen) || "unknown",
-    });
-  }
-  report.open.sort(bySeverityThenKey);
-  report.accepted.sort(bySeverityThenKey);
-  report.expired.sort(bySeverityThenKey);
-  report.fixed.sort(bySeverityThenKey);
+  for (const list of [report.open, report.accepted, report.expired, report.fixed]) list.sort(bySeverityThenKey);
   return report;
 }
 
-/** The state to store for the next run: every finding still reported, open or accepted. */
+/**
+ * The state to store for the next run: every finding still reported, open or accepted, and
+ * what this run found fixed (used by a second run on the same date).
+ */
 function nextState(report) {
   const findings = {};
   for (const f of [...report.open, ...report.accepted].sort((a, b) => (a.key < b.key ? -1 : 1))) {
-    findings[f.key] = { firstSeen: f.firstSeen, severity: f.severity };
+    findings[f.key] = { firstSeen: f.firstSeen, severity: f.severity, sources: f.sources };
   }
-  return { date: report.date, findings };
+  const fixed = report.fixed.map((f) => ({ key: f.key, firstSeen: f.firstSeen, severity: f.severity, sources: f.sources }));
+  return { date: report.date, previousDate: report.previousDate ?? null, findings, fixed };
 }
 
 const countsOf = (report) => ({
@@ -521,15 +555,18 @@ function day(iso) {
   const d = new Date(String(iso || ""));
   return Number.isNaN(d.getTime()) ? null : d.toISOString().slice(0, 10);
 }
+/** An http(s) URL that is safe as a Markdown link target, or null. */
+const safeUrl = (url) => (typeof url === "string" && /^https?:\/\/[^\s()<>\u2014]+$/.test(url) ? url : null);
+const link = (text, url) => (safeUrl(url) ? `[${linkText(text)}](${url})` : cell(text));
 function runLink(url) {
   const m = /\/runs\/(\d+)/.exec(url || "") || /(\d+)\/?$/.exec(url || "");
-  return `[${m ? `run ${m[1]}` : "run"}](${url})`;
+  return link(m ? `run ${m[1]}` : "run", url);
 }
-function idLink(f) {
-  const url = /^(GHSA|RUSTSEC|CVE)-/.test(f.id) ? osvUrl(f.id) : f.url;
-  return url ? `[${linkText(f.id)}](${url})` : cell(f.id);
-}
-const prLink = (pr) => `[#${pr.number} ${linkText(pr.title)}](${pr.url})`;
+const idLink = (f) => link(f.id, /^(GHSA|RUSTSEC|CVE)-/.test(f.id) ? osvUrl(f.id) : f.url);
+const prLink = (pr) => link(`#${pr.number} ${pr.title}`, pr.url);
+const carriedNote = (f) => `carried over: ${f.sources.map((x) => SOURCE_LABELS[x] || x).join(", ")} failed this run`;
+const mergedSince = (prs, previousDate) =>
+  prs.filter((pr) => pr.state === "merged" && (!previousDate || (day(pr.mergedAt) || "") >= previousDate));
 const scannerLabel = (name) => (SCANNERS.find((s) => s.name === name) || { label: name }).label;
 
 function statusText(s, run) {
@@ -547,7 +584,7 @@ function severityLine(open) {
   return `Open findings by severity: ${parts.length ? parts.join(", ") : "none"}.`;
 }
 
-function dependabotLines(meta, run) {
+function dependabotLines(report, meta, run) {
   const lines = [];
   const alerts = meta.scanners.find((s) => s.name === "dependabot-alerts");
   if (alerts && alerts.status === "skipped") {
@@ -555,8 +592,9 @@ function dependabotLines(meta, run) {
   } else if (alerts && alerts.status !== "ok") {
     lines.push(`Dependabot alerts: could not be read, see ${run}.`);
   } else if (alerts) {
-    lines.push(alerts.count
-      ? `Dependabot alerts: ${alerts.count} open, listed under "Open findings" with the scanner Dependabot.`
+    const open = report.open.filter((f) => f.sources.includes("dependabot")).length;
+    lines.push(open
+      ? `Dependabot alerts: ${open} open, listed under "Open findings" with the scanner Dependabot.`
       : "Dependabot alerts: none open.");
   }
   if (lines.length) lines.push("");
@@ -570,14 +608,14 @@ function dependabotLines(meta, run) {
 
 function fixedLines(report, meta) {
   const lines = [];
-  const merged = meta.prs.filter((pr) => pr.state === "merged" && (!meta.previousDate || (day(pr.mergedAt) || "") >= meta.previousDate));
+  const merged = mergedSince(meta.prs, meta.previousDate);
   if (!meta.previousDate) lines.push("This is the first report: there is no previous state to compare with.", "");
   if (merged.length) {
     lines.push("Dependabot pull requests merged:", "", ...merged.map((pr) => `- ${prLink(pr)}, merged on ${day(pr.mergedAt) || "an unknown date"}`), "");
   }
   if (report.fixed.length) {
     lines.push("Findings no longer reported by any scanner:", "", "| Id | Package | Severity | Open since |", "|---|---|---|---|");
-    for (const f of report.fixed) lines.push(`| ${idLink(f)} | ${cell(f.package)} | ${f.severity} | ${f.firstSeen} |`);
+    for (const f of report.fixed) lines.push(`| ${idLink(f)} | ${cell(f.package)} | ${cell(f.severity)} | ${cell(f.firstSeen)} |`);
     lines.push("");
   }
   if (!merged.length && !report.fixed.length) lines.push("Nothing fixed since the previous report.", "");
@@ -607,21 +645,27 @@ function renderReadme(report, meta) {
     L.push("| Scanner(s) | Id | Package | Version | Severity | Fixed in | Since |", "|---|---|---|---|---|---|---|");
     for (const f of report.open) {
       const expired = report.expired.find((e) => e.key === f.key);
-      const since = (f.isNew ? "new" : f.firstSeen) + (expired ? `, accepted until ${expired.until}, expired` : "");
+      const since = (f.isNew ? "new" : f.firstSeen) + (f.carriedOver ? `, ${carriedNote(f)}` : "") + (expired ? `, accepted until ${expired.until}, expired` : "");
       const sources = f.sources.map((src) => SOURCE_LABELS[src] || src).join(", ");
-      L.push(`| ${sources} | ${idLink(f)} | ${cell(f.package)} | ${cell(f.version) || "unknown"} | ${f.severity} | ${cell(f.fixedVersion) || "none known"} | ${cell(since)} |`);
+      L.push(`| ${sources} | ${idLink(f)} | ${cell(f.package)} | ${cell(f.version) || "unknown"} | ${cell(f.severity)} | ${cell(f.fixedVersion) || "none known"} | ${cell(since)} |`);
     }
   }
-  L.push("", "## Dependabot", "", ...dependabotLines(meta, run), "");
+  L.push("", "## Dependabot", "", ...dependabotLines(report, meta, run), "");
   L.push(meta.previousDate ? `## Fixed since the previous report (${meta.previousDate})` : "## Fixed since the previous report", "");
   L.push(...fixedLines(report, meta), "## Accepted findings", "");
   if (!report.accepted.length) L.push("No accepted finding.");
   else {
     L.push("| Id | Package | Severity | Reason | Until |", "|---|---|---|---|---|");
-    for (const f of report.accepted) L.push(`| ${idLink(f)} | ${cell(f.package)} | ${f.severity} | ${cell(f.reason)} | ${f.until} |`);
+    for (const f of report.accepted) {
+      const reason = f.reason + (f.carriedOver ? ` (${carriedNote(f)})` : "");
+      L.push(`| ${idLink(f)} | ${cell(f.package)} | ${cell(f.severity)} | ${cell(reason)} | ${cell(f.until)} |`);
+    }
   }
   if (report.expired.length) {
-    L.push("", "Expired acceptances, listed as open again:", "", ...report.expired.map((f) => `- ${idLink(f)} in ${cell(f.package)}, accepted until ${f.until}`));
+    L.push("", "Expired acceptances, listed as open again:", "", ...report.expired.map((f) => `- ${idLink(f)} in ${cell(f.package)}, accepted until ${cell(f.until)}`));
+  }
+  if (report.unmatchedAccepted.length) {
+    L.push("", `Accepted entries matching no finding: ${report.unmatchedAccepted.map(cell).join(", ")}.`);
   }
   L.push(
     "",
@@ -629,7 +673,7 @@ function renderReadme(report, meta) {
     "",
     "Every run rewrites this file and appends one line to the month's file in `journal/`. Journal files older than twelve months are deleted (git keeps their history). `state.json` keeps the date each finding was first seen.",
     "",
-    "Open findings have one row per package and advisory, merged across the scanners that report it. Since is `new` for a finding first seen in this run, otherwise the date it was first seen. Severity is the highest one a scanner gave; `unknown` means no scanner gave one (cargo-deny reports a policy level, not a severity).",
+    "Open findings have one row per package and advisory, merged across the scanners that report it. Since is `new` for a finding first seen in this run, otherwise the date it was first seen. When a scanner fails, the findings that only it reported are carried over from the previous report (said in Since) instead of being counted as fixed. Severity is the highest one a scanner gave; `unknown` means no scanner gave one (cargo-deny reports a policy level, not a severity).",
     "",
     "Fixed lists the findings of the previous report that no scanner reports any more, whatever removed them, and the Dependabot pull requests merged since then.",
     "",
@@ -644,8 +688,10 @@ function renderReadme(report, meta) {
 /** One line of `journal/YYYY-MM.md`. */
 function renderJournalLine(report, meta) {
   const counts = countsOf(report);
+  const merged = mergedSince(meta.prs, meta.previousDate).length;
   const notes = [
     ...report.open.filter((f) => f.isNew).map((f) => `new: ${f.id} in ${f.package}`),
+    ...(merged ? [`fixed: ${merged} Dependabot PR${merged > 1 ? "s" : ""} merged`] : []),
     ...report.fixed.map((f) => `fixed: ${f.id} in ${f.package}`),
   ];
   const note = notes.length ? notes.slice(0, 3).join("; ") + (notes.length > 3 ? `; and ${notes.length - 3} more` : "") : "no change";
@@ -693,8 +739,9 @@ function writeReport({ inputDir, outDir, date, runUrl, dryRun }) {
   const accepted = readAccepted(path.join(outDir, "accepted.json"));
   const previous = readJson(path.join(outDir, "state.json"), "state.json");
   const { findings, prs, scanners } = loadInputs(inputDir);
-  const report = diffState(previous, findings, accepted, date);
-  const meta = { runUrl, scanners, prs, previousDate: previous ? str(obj(previous).date) : null };
+  const failed = scanners.filter((s) => s.status !== "ok").map((s) => s.name);
+  const report = diffState(previous, findings, accepted, date, failed);
+  const meta = { runUrl, scanners, prs, previousDate: report.previousDate };
   const readme = renderReadme(report, meta);
   const journalLine = renderJournalLine(report, meta);
   const counts = countsOf(report);
@@ -704,8 +751,12 @@ function writeReport({ inputDir, outDir, date, runUrl, dryRun }) {
   const month = date.slice(0, 7);
   const journal = path.join(outDir, "journal", `${month}.md`);
   const existing = readText(journal);
-  const head = existing === null ? `# Security check journal, ${month}\n\n${JOURNAL_HEADER}` : existing === "" || existing.endsWith("\n") ? "" : "\n";
-  fs.appendFileSync(journal, `${head}${journalLine}\n`);
+  const lines = existing === null ? [`# Security check journal, ${month}`, "", ...JOURNAL_HEADER.trimEnd().split("\n")] : existing.replace(/\n+$/, "").split("\n");
+  // A second run on the same date replaces that date's line.
+  const same = lines.findIndex((l) => l.startsWith(`| ${date} |`));
+  if (same >= 0) lines[same] = journalLine;
+  else lines.push(journalLine);
+  fs.writeFileSync(journal, `${lines.join("\n")}\n`);
   fs.writeFileSync(path.join(outDir, "state.json"), `${JSON.stringify(nextState(report), null, 2)}\n`);
   return { readme, journalLine, deleted: applyRetention(outDir, date), counts };
 }
@@ -717,7 +768,7 @@ function parseArgs(argv) {
   const opts = { dryRun: false };
   for (let i = 0; i < argv.length; i += 1) {
     if (argv[i] === "--dry-run") opts.dryRun = true;
-    else if (names[argv[i]] && i + 1 < argv.length) opts[names[argv[i]]] = argv[(i += 1)];
+    else if (names[argv[i]] && i + 1 < argv.length && !argv[i + 1].startsWith("--")) opts[names[argv[i]]] = argv[(i += 1)];
     else return null;
   }
   if (!opts.inputDir || !opts.outDir || !opts.runUrl || !DATE_RE.test(opts.date || "")) return null;

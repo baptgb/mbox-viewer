@@ -146,7 +146,14 @@ test("severityOf: other spellings and scores", () => {
 const os = require("node:os");
 const { spawnSync } = require("node:child_process");
 const FIXTURES = path.join(__dirname, "fixtures", "security");
-const tmp = (prefix) => fs.mkdtempSync(path.join(os.tmpdir(), prefix));
+const tmpDirs = [];
+/** A temporary directory, removed after the tests. */
+function tmp(prefix) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
+  tmpDirs.push(dir);
+  return dir;
+}
+test.after(() => { for (const dir of tmpDirs) fs.rmSync(dir, { recursive: true, force: true }); });
 /** A copy of the scanner fixtures that a test may change. */
 function inputCopy() {
   const inp = tmp("in-");
@@ -162,7 +169,7 @@ function outWithHistory() {
 }
 
 test("first run: everything new, nothing fixed, journal created", () => {
-  const out = fs.mkdtempSync(path.join(require("node:os").tmpdir(), "sec-"));
+  const out = tmp("sec-");
   const res = r.writeReport({ inputDir: path.join(__dirname, "fixtures", "security"), outDir: out, date: "2026-12-08", runUrl: "https://example/run/1", dryRun: false });
   assert.equal(res.counts.fixed, 0); assert.ok(res.counts.new > 0); assert.equal(res.counts.new, res.counts.open);
   assert.ok(fs.existsSync(path.join(out, "journal", "2026-12.md")));
@@ -181,15 +188,15 @@ test("accepted entry moves out of open until it expires", () => {
   assert.equal(exp.open.length, 1); assert.equal(exp.expired.length, 1);
 });
 test("failed scanner is reported, others still rendered", () => {
-  const out = fs.mkdtempSync(path.join(require("node:os").tmpdir(), "sec-"));
-  const inp = fs.mkdtempSync(path.join(require("node:os").tmpdir(), "in-"));
+  const out = tmp("sec-");
+  const inp = tmp("in-");
   for (const n of fs.readdirSync(path.join(__dirname, "fixtures", "security"))) fs.copyFileSync(path.join(__dirname, "fixtures", "security", n), path.join(inp, n));
   fs.writeFileSync(path.join(inp, "trivy.json"), "garbage"); fs.writeFileSync(path.join(inp, "trivy.status"), "failed");
   const res = r.writeReport({ inputDir: inp, outDir: out, date: "2026-12-08", runUrl: "https://example/run/2", dryRun: true });
   assert.match(res.readme, /trivy.*failed/i); assert.match(res.readme, /osv/i);
 });
 test("retention deletes journals older than twelve months only", () => {
-  const out = fs.mkdtempSync(path.join(require("node:os").tmpdir(), "sec-"));
+  const out = tmp("sec-");
   fs.mkdirSync(path.join(out, "journal"));
   for (const m of ["2025-12", "2026-01", "2026-12"]) fs.writeFileSync(path.join(out, "journal", m + ".md"), "x");
   const del = r.applyRetention(out, "2027-01-01");
@@ -266,7 +273,7 @@ test("journal: header on creation, one line appended per run, state written", ()
   assert.match(second.journalLine, /^\| 2026-12-09 \| \[run 2\]\(https:\/\/example\/run\/2\) \| 7 \| 0 \| 0 \| no change \|$/);
   const state = JSON.parse(fs.readFileSync(path.join(out, "state.json"), "utf8"));
   assert.equal(state.date, "2026-12-09");
-  assert.deepEqual(state.findings["rustls@GHSA-qg5g-gv98-5ffh"], { firstSeen: "2026-12-08", severity: "high" });
+  assert.deepEqual(state.findings["rustls@GHSA-qg5g-gv98-5ffh"], { firstSeen: "2026-12-08", severity: "high", sources: ["cargo-deny", "osv", "dependabot"] });
 });
 test("journal note: at most three ids, new before fixed", () => {
   const f = (id) => ({ key: `p@${id}`, source: "osv", sources: ["osv"], id, aliases: [], package: "p", ecosystem: "npm", version: "1", fixedVersion: null, severity: "low", title: "t", url: null });
@@ -274,7 +281,10 @@ test("journal note: at most three ids, new before fixed", () => {
   const rep = r.diffState(prev, [f("GHSA-a"), f("GHSA-b"), f("GHSA-c")], [], "2026-12-08");
   const line = r.renderJournalLine(rep, { runUrl: "https://example/run/5", scanners: [], prs: [], previousDate: "2026-12-07" });
   assert.equal(line, "| 2026-12-08 | [run 5](https://example/run/5) | 3 | 3 | 1 | new: GHSA-a in p; new: GHSA-b in p; new: GHSA-c in p; and 1 more |");
-  assert.deepEqual(r.nextState(rep).findings["p@GHSA-a"], { firstSeen: "2026-12-08", severity: "low" });
+  assert.deepEqual(r.nextState(rep).findings["p@GHSA-a"], { firstSeen: "2026-12-08", severity: "low", sources: ["osv"] });
+  const merged = [{ number: 9, title: "Bump", url: "https://example/pr/9", state: "merged", mergedAt: "2026-12-07T10:00:00Z" }, { number: 8, title: "Old", url: "https://example/pr/8", state: "merged", mergedAt: "2026-12-01T10:00:00Z" }];
+  const quiet = r.diffState(prev, [], [], "2026-12-08");
+  assert.equal(r.renderJournalLine(quiet, { runUrl: "https://example/run", scanners: [], prs: merged, previousDate: "2026-12-07" }), "| 2026-12-08 | [run](https://example/run) | 0 | 0 | 1 | fixed: 1 Dependabot PR merged; fixed: GHSA-old in q |");
 });
 test("no open finding and dashes from the scanners kept out of the text", () => {
   const rep = r.diffState(null, [], [], "2026-12-08");
@@ -296,8 +306,70 @@ test("command line: prints the counts, dry run writes nothing, usage error exits
   assert.equal(real.status, 0, real.stderr);
   assert.equal(real.stdout, "open=7 new=7 fixed=0\n");
   assert.ok(fs.existsSync(path.join(out, "README.md")) && fs.existsSync(path.join(out, "state.json")));
-  for (const args of [[], ["--input", FIXTURES, "--out", out, "--date", "8 Dec", "--run-url", "u"], ["--bogus"]]) {
+  for (const args of [[], ["--input", FIXTURES, "--out", out, "--date", "8 Dec", "--run-url", "u"], ["--bogus"], ["--out", out, "--date", "2026-12-08", "--run-url", "u", "--input", "--dry-run"]]) {
     const bad = spawnSync(process.execPath, [script, ...args], { encoding: "utf8" });
     assert.equal(bad.status, 1); assert.match(bad.stderr, /usage/i);
   }
+});
+
+/** Runs the report on a copy of the fixtures changed by `change(inputDir)`. */
+function runOn(out, date, change = () => {}, n = 1) {
+  const inp = inputCopy();
+  change(inp);
+  return r.writeReport({ inputDir: inp, outDir: out, date, runUrl: `https://example/run/${n}`, dryRun: false });
+}
+const trivyFailed = (inp) => fs.writeFileSync(path.join(inp, "trivy.status"), "failed");
+const trivyEmpty = (inp) => fs.writeFileSync(path.join(inp, "trivy.json"), JSON.stringify({ SchemaVersion: 2 }));
+const readState = (out) => JSON.parse(fs.readFileSync(path.join(out, "state.json"), "utf8"));
+
+test("a failed scanner's findings are carried over, not fixed, and not new when it comes back", () => {
+  const out = tmp("sec-");
+  runOn(out, "2026-12-06");
+  const failed = runOn(out, "2026-12-07", trivyFailed, 2);
+  assert.deepEqual(failed.counts, { open: 7, new: 0, fixed: 0 });
+  assert.match(failed.readme, /\| libssl3 \| unknown \| low \| none known \| 2026-12-06, carried over: Trivy failed this run \|$/m);
+  assert.deepEqual(readState(out).findings["libssl3@CVE-2024-13176"], { firstSeen: "2026-12-06", severity: "low", sources: ["trivy"] });
+  const back = runOn(out, "2026-12-08", () => {}, 3);
+  assert.deepEqual(back.counts, { open: 7, new: 0, fixed: 0 });
+  assert.equal(readState(out).findings["libssl3@CVE-2024-13176"].firstSeen, "2026-12-06");
+  const history = JSON.parse(fx("state-previous.json"));
+  const rep = r.diffState(history, [], [{ key: "libssl3@CVE-2024-13176", reason: "r", until: "2027-03-01" }], "2026-12-08", ["trivy", "cargo-deny"]);
+  assert.deepEqual(rep.fixed.map((f) => f.key), ["rustls@GHSA-qg5g-gv98-5ffh", "idna@RUSTSEC-2024-0421"]);
+  assert.equal(rep.accepted[0].firstSeen, "2026-12-01");
+  assert.ok(r.renderReadme(rep, { runUrl: "u", scanners: [], prs: [], previousDate: "2026-12-07" }).includes("| r (carried over: Trivy failed this run) | 2027-03-01 |"));
+});
+test("a second run on the same date replaces the journal line and keeps the previous report as base", () => {
+  const out = tmp("sec-");
+  runOn(out, "2026-12-07", trivyEmpty);
+  const first = runOn(out, "2026-12-08", () => {}, 2);
+  const again = runOn(out, "2026-12-08", () => {}, 3);
+  assert.deepEqual(first.counts, { open: 7, new: 2, fixed: 0 });
+  assert.deepEqual(again.counts, first.counts);
+  assert.match(again.readme, /## Fixed since the previous report \(2026-12-07\)/);
+  const gone = runOn(out, "2026-12-09", trivyEmpty, 4);
+  const goneAgain = runOn(out, "2026-12-09", trivyEmpty, 5);
+  assert.deepEqual(gone.counts, { open: 5, new: 0, fixed: 2 });
+  assert.deepEqual(goneAgain.counts, gone.counts);
+  assert.match(goneAgain.readme, /## Fixed since the previous report \(2026-12-08\)/);
+  const lines = fs.readFileSync(path.join(out, "journal", "2026-12.md"), "utf8").trimEnd().split("\n").filter((l) => /^\| 2026-12-\d\d \|/.test(l));
+  assert.deepEqual(lines.map((l) => l.slice(2, 12)), ["2026-12-07", "2026-12-08", "2026-12-09"]);
+  assert.match(lines[1], /\[run 3\]/); assert.match(lines[2], /\[run 5\]/);
+});
+test("accepted entries matching no finding are listed, accepted alerts are not counted as open", () => {
+  const out = outWithHistory();
+  const accepted = JSON.parse(fx("accepted.json"));
+  accepted.push({ key: "gone@GHSA-xxxx-yyyy-zzzz", reason: "old", until: "2027-01-01" }, { key: "vite@GHSA-vg6x-rcgg-rjx6", reason: "dev", until: "2027-01-01" });
+  fs.writeFileSync(path.join(out, "accepted.json"), JSON.stringify(accepted));
+  const res = r.writeReport({ inputDir: FIXTURES, outDir: out, date: "2026-12-08", runUrl: "u", dryRun: true });
+  assert.ok(res.readme.includes("Accepted entries matching no finding: gone@GHSA-xxxx-yyyy-zzzz."));
+  assert.ok(res.readme.includes('Dependabot alerts: 1 open, listed under "Open findings"'));
+});
+test("values from outside are cell-safe and unsafe link targets are dropped", () => {
+  const f = { key: "p@weird-1", source: "trivy", sources: ["trivy"], id: "weird-1", aliases: [], package: "p", ecosystem: "debian", version: "1|2", fixedVersion: null, severity: "low", title: "t", url: "https://example/a b)" };
+  const prev = { date: "2026-12-07", findings: { "p@weird-1": { firstSeen: "2026|12", severity: "low", sources: ["trivy"] } } };
+  const rep = r.diffState(prev, [f], [], "2026-12-08");
+  const prs = [{ number: 2, title: "t", url: "javascript:alert(1)", state: "open", mergedAt: null }];
+  const readme = r.renderReadme(rep, { runUrl: "https://example/run/1", scanners: [], prs, previousDate: "2026-12-07" });
+  assert.ok(readme.includes("| Trivy | weird-1 | p | 1\\|2 | low | none known | 2026\\|12 |"));
+  assert.ok(readme.includes("- #2 t\n") && !readme.includes("javascript:"));
 });
