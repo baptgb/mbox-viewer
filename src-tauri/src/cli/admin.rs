@@ -891,6 +891,9 @@ mod tests {
                 .recv_timeout(Duration::from_secs(60))
                 .expect("download started");
             assert!(env.session.simulate_signal(Signal::Interrupt));
+            // The cancellation runs on its own thread: open the gate once the flags are set,
+            // otherwise the tiny fake download can complete before the cancel is seen.
+            env.session.wait_cancellation();
             gate.send(()).expect("gate");
             install.join().expect("join")
         });
