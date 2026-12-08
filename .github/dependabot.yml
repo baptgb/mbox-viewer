@@ -1,0 +1,66 @@
+# Dependabot version updates (docs/superpowers/specs/2026-12-08-self-maintaining-updates-design.md,
+# section 6.1).
+# - cargo (/src-tauri) and npm (/): weekly on Monday 04:00 UTC, minor and patch updates grouped in
+#   one pull request per ecosystem, every major update in its own pull request.
+# - github-actions (/): monthly, all updates in one pull request.
+# - docker (/): weekly, the two base images of the Dockerfile, no group.
+# Every entry waits 7 days after a release before proposing it (security updates do not wait).
+# The workflow "Dependabot merge" (.github/workflows/dependabot-merge.yml) merges minor and patch
+# updates once the CI is green and opens an issue for the rest (a major update, a change to a
+# workflow file, a failed CI).
+version: 2
+updates:
+  - package-ecosystem: cargo
+    directory: /src-tauri
+    schedule:
+      interval: weekly
+      day: monday
+      time: "04:00"
+      timezone: Etc/UTC
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 10
+    groups:
+      rust-minor-and-patch:
+        update-types:
+          - minor
+          - patch
+
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "04:00"
+      timezone: Etc/UTC
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 5
+    groups:
+      npm-minor-and-patch:
+        update-types:
+          - minor
+          - patch
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 5
+    groups:
+      actions:
+        patterns:
+          - "*"
+
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "04:00"
+      timezone: Etc/UTC
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 5

@@ -1,0 +1,113 @@
+name: Dependabot merge
+
+# After each run of the workflow "CI" for a Dependabot pull request of this repository, merges the
+# pull request when the CI succeeded and the update is minor or patch, and otherwise opens one
+# issue that asks the owner for a decision (a failed CI, a major update, a change to a workflow
+# file, which the workflow token cannot merge). The kind comes from
+# scripts/dependabot-update-kind.cjs, read from the commit messages and the changed files.
+# Spec: docs/superpowers/specs/2026-12-08-self-maintaining-updates-design.md, section 6.2.
+#
+# Safe with a write token: a workflow_run workflow runs the file of the default branch, and the
+# only checkout is the classifier, sparse, from the default branch (no credentials kept). Nothing
+# of the pull request runs: its commits and files are read through the API as data. It merges
+# only an open pull request authored by Dependabot in this repository whose head is the very
+# commit the CI tested (--match-head-commit refuses a head that moved since). Values from the
+# event and the pull request reach the shell through env only, never inside the script text.
+on:
+  workflow_run:
+    workflows: ["CI"]
+    types: [completed]
+permissions: {}
+# Two CI completions of the same branch (a rebase) never race.
+concurrency:
+  group: dependabot-merge-${{ github.event.workflow_run.head_branch }}
+  cancel-in-progress: false
+jobs:
+  decide:
+    if: ${{ github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.head_repository.full_name == github.repository && startsWith(github.event.workflow_run.head_branch, 'dependabot/') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+    steps:
+      # The default ref of a workflow_run event is the last commit of the default branch.
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: scripts/dependabot-update-kind.cjs
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Merge or ask
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ github.event.workflow_run.head_branch }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          CONCLUSION: ${{ github.event.workflow_run.conclusion }}
+          RUN_URL: ${{ github.event.workflow_run.html_url }}
+        run: |
+          set -euo pipefail
+          REPO="$GITHUB_REPOSITORY"
+          WORK="$RUNNER_TEMP/dependabot-merge"
+          mkdir -p "$WORK"
+
+          gh pr list --repo "$REPO" --head "$BRANCH" --author app/dependabot --state open \
+            --json number,title,headRefOid,url,isCrossRepository \
+            --jq '[.[] | select(.isCrossRepository == false)]' > "$WORK/prs.json"
+          COUNT="$(jq 'length' "$WORK/prs.json")"
+          if [[ "$COUNT" != "1" ]]; then
+            echo "$COUNT open Dependabot pull requests for the branch $BRANCH: nothing to do"
+            exit 0
+          fi
+          NUMBER="$(jq -r '.[0].number' "$WORK/prs.json")"
+          TITLE="$(jq -r '.[0].title' "$WORK/prs.json")"
+          HEAD="$(jq -r '.[0].headRefOid' "$WORK/prs.json")"
+          PR_URL="$(jq -r '.[0].url' "$WORK/prs.json")"
+          if [[ "$HEAD" != "$HEAD_SHA" ]]; then
+            echo "Pull request #$NUMBER: the CI run is not for the current head ($HEAD_SHA, head $HEAD)"
+            exit 0
+          fi
+
+          gh api "repos/$REPO/pulls/$NUMBER/commits?per_page=100" > "$WORK/commits.json"
+          gh pr view "$NUMBER" --repo "$REPO" --json files --jq '.files' > "$WORK/files.json"
+          KIND="$(node scripts/dependabot-update-kind.cjs --commits "$WORK/commits.json" --files "$WORK/files.json")"
+
+          if [[ "$CONCLUSION" == "success" && ( "$KIND" == "minor" || "$KIND" == "patch" ) ]]; then
+            gh pr merge "$NUMBER" --repo "$REPO" --merge --delete-branch --match-head-commit "$HEAD_SHA"
+            echo "Merged pull request #$NUMBER ($KIND update): $TITLE"
+            exit 0
+          fi
+
+          REASONS=""
+          if [[ "$CONCLUSION" != "success" ]]; then
+            REASONS+="- the CI ended with $CONCLUSION: $RUN_URL"$'\n'
+          fi
+          case "$KIND" in
+            major) REASONS+="- major update"$'\n' ;;
+            workflow) REASONS+="- update of a workflow file (the workflow token cannot merge it)"$'\n' ;;
+          esac
+
+          ISSUE_TITLE="Dependabot: $TITLE needs a decision"
+          FOUND="$(gh issue list --repo "$REPO" --state open --search "\"${ISSUE_TITLE//\"/}\" in:title" \
+            --json number,title --limit 100 \
+            | jq --arg t "$ISSUE_TITLE" '[.[] | select(.title == $t)] | length')"
+          if [[ "$FOUND" != "0" ]]; then
+            echo "Pull request #$NUMBER ($KIND update, CI $CONCLUSION): an open issue already asks for a decision"
+            exit 0
+          fi
+
+          cat > "$WORK/body.md" <<EOF
+          The Dependabot pull request $PR_URL was not merged automatically.
+
+          Why:
+          ${REASONS}
+          What you can do:
+          - fix what breaks (on the pull request branch, or on main and let Dependabot rebase), then merge it;
+          - for a workflow file, review the change and merge it by hand;
+          - close the pull request, or ignore the dependency in \`.github/dependabot.yml\`.
+          EOF
+          gh issue create --repo "$REPO" --title "$ISSUE_TITLE" --body-file "$WORK/body.md"
+          echo "Pull request #$NUMBER ($KIND update, CI $CONCLUSION): issue opened"
