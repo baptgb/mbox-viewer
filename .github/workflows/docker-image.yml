@@ -115,8 +115,9 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      # Same inputs as the tested build: every layer comes from the builder cache (the builder of
-      # this job, and the gha cache when the build is not fresh). No pull and no no-cache here,
+      # Same builder, same context, same arguments as the tested build: every layer is expected to
+      # come from the builder cache (the builder of this job, and the gha cache when the build is
+      # not fresh). No pull and no no-cache here,
       # even for a fresh build, so that the pushed image is the one the smoke test ran on.
       - name: Push the image by digest
         if: inputs.push

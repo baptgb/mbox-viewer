@@ -147,10 +147,13 @@ repository tested (same repository, same sha), authored by Dependabot.
 ### 6.3 Weekly image rebuild (`.github/workflows/docker-refresh.yml`, name "Docker refresh")
 
 Trigger: cron `41 4 * * 1` (Monday 04:41 UTC, 36 minutes before the daily check) and
-`workflow_dispatch`. It reads the latest published release (`gh release view --json tagName`,
-version `X.Y.Z` without the `v`), checks out `main` (for the Dockerfile and the smoke script)
-and builds the image with the executable taken from the published image `X.Y.Z` instead of a
-compilation. For that, the Dockerfile gets a build argument `BINARY_IMAGE`:
+`workflow_dispatch`. It takes the highest release tag `vX.Y.Z` of the repository (`gh api
+--paginate repos/<repo>/tags`, `sort -V`, version `X.Y.Z` without the `v`), not the latest
+published GitHub release (`gh release view` skips drafts, and a release stays a draft for a while
+after its tag is pushed and its image is already published as `latest`: reading it would roll
+`latest` and `X.Y` back to the previous version). It checks out `main` (for the Dockerfile and
+the smoke script) and builds the image with the executable taken from the published image `X.Y.Z`
+instead of a compilation. For that, the Dockerfile gets a build argument `BINARY_IMAGE`:
 
 ```
 ARG BINARY_IMAGE=builder
@@ -177,7 +180,9 @@ To avoid two copies of the Docker jobs, the two jobs of `release.yml` (`docker` 
 image and `fresh: true`. The tags pushed are the same three (`X.Y.Z`, `X.Y`, `latest`),
 computed from the version input (not from the git ref). The `org.opencontainers.image.version`
 label stays the release version. The smoke test runs on the rebuilt image before the push, as
-for a release.
+for a release. The `docker` job of `release.yml` and the `image` job of `docker-refresh.yml` share
+the concurrency group `docker-image-publish` (`cancel-in-progress: false`), so a release and a
+refresh never push the image at the same time.
 
 ### 6.4 Alerts from the daily check
 

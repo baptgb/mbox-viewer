@@ -224,6 +224,10 @@ jobs:
     needs: prepare
     # Manual runs skip prepare; the build still runs (same rule as the build job).
     if: ${{ !cancelled() && (needs.prepare.result == 'success' || needs.prepare.result == 'skipped') }}
+    # One publication of the image at a time, shared with docker-refresh.yml.
+    concurrency:
+      group: docker-image-publish
+      cancel-in-progress: false
     permissions:
       contents: read
       packages: write
