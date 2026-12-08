@@ -97,7 +97,7 @@ check), with `cooldown: default-days: 7` (security updates ignore the cooldown):
 
 | Ecosystem | Directory | Grouping |
 |---|---|---|
-| `cargo` | `/src-tauri` | one group `rust-minor-and-patch` for `minor` and `patch` update types; majors stay single |
+| `cargo` | `/src-tauri` | one group `rust-minor-and-patch` for `minor` and `patch` update types, without the direct crates below 1.0; those have a group `rust-zero-x-patch` for `patch` only, so a 0.x minor (which waits, 6.2) comes alone and does not hold the group; majors stay single |
 | `npm` | `/` | one group `npm-minor-and-patch`, same rule |
 | `github-actions` | `/` | one group `actions`, all update types; monthly instead of weekly; every such pull request waits for the owner (6.2) |
 | `docker` | `/` | no group (two base images, `rust:*-bookworm` and `debian:bookworm-slim`) |
