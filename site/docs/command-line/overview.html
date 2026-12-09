@@ -344,7 +344,7 @@
         <ol><li><a href="#where-is-the-executable">Where is the executable?</a></li><li><a href="#is-there-a-build-without-a-window">Is there a build without a window?</a></li><li><a href="#how-is-a-command-line-built">How is a command line built?</a></li><li><a href="#which-commands-work-while-the-app-is-open">Which commands work while the app is open?</a></li><li><a href="#which-exit-codes-does-it-return">Which exit codes does it return?</a></li><li><a href="#how-is-the-progress-shown">How is the progress shown?</a></li><li><a href="#what-happens-when-i-press-ctrl-c">What happens when I press Ctrl-C?</a></li><li><a href="#how-do-i-run-it-from-cmd-exe-or-powershell">How do I run it from cmd.exe or PowerShell?</a></li><li><a href="#does-the-command-line-use-the-mcp-permissions">Does the command line use the MCP permissions?</a></li><li><a href="#faq">Frequently asked questions</a></li><li><a href="#related">Related pages</a></li></ol>
       </nav>
       <div class="doc-content">
-<p>Mbox Viewer 0.12.1 has a command line that does almost everything the window does. It
+<p>Mbox Viewer 0.13.0 has a command line that does almost everything the window does. It
 indexes mail files and archives, searches and reads messages, tags and files them, exports and
 extracts messages, changes the settings and installs the AI search model. Every command prints
 readable text by default and one JSON document with <code>--json</code>, so you can use it in shell scripts,
@@ -379,7 +379,7 @@ every command with its options, its JSON and its exit codes.</p>
 </tr>
 <tr>
 <td>Docker image, headless build</td>
-<td><code>docker run --rm -v mbox-viewer-state:/state ghcr.io/baptgb/mbox-viewer:0.12.1</code>, as <a href="../../docs/command-line/docker.html">Run Mbox Viewer in Docker</a> explains</td>
+<td><code>docker run --rm -v mbox-viewer-state:/state ghcr.io/baptgb/mbox-viewer:0.13.0</code>, as <a href="../../docs/command-line/docker.html">Run Mbox Viewer in Docker</a> explains</td>
 </tr>
 </tbody></table>
 </div>
@@ -393,7 +393,7 @@ logs and the model folder.</p>
 command and the MCP server, and it needs no graphics library, so it runs on servers. The official
 <a href="../../docs/command-line/docker.html">Docker image</a> ships it.</p>
 <ul>
-<li><code>mbox-viewer --version</code> prints <code>mbox-viewer 0.12.1 (headless)</code> in that build.</li>
+<li><code>mbox-viewer --version</code> prints <code>mbox-viewer 0.13.0 (headless)</code> in that build.</li>
 <li>When it starts without a command, or with only a file path, it stops with exit code 2 and points
 to <code>--help</code>.</li>
 <li>Every other command behaves as in the desktop app.</li>
@@ -712,7 +712,7 @@ settings that limit AI assistants, such as the shared mailboxes and the write pe
       <li><a href="https://github.com/baptgb/mbox-viewer/blob/main/LICENSE">MIT license</a></li>
       <li><a href="../../fr/docs/command-line/overview.html" hreflang="fr" lang="fr">Version française</a></li>
     </ul>
-    <p>Mbox Viewer <span data-version>0.12.1</span> is free and open source.</p>
+    <p>Mbox Viewer <span data-version>0.13.0</span> is free and open source.</p>
   </div>
 </footer>
 <script src="../../theme.js" defer></script>
