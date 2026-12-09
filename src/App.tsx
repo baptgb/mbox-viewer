@@ -9,6 +9,7 @@ import { MessageList } from "./components/MessageList";
 import { MessageView } from "./components/MessageView";
 import { ModelPrompt } from "./components/ModelPrompt";
 import { OpenButton } from "./components/OpenButton";
+import { PeopleView } from "./components/PeopleView";
 import { SearchBar } from "./components/SearchBar";
 import { SettingsDialog } from "./components/SettingsDialog";
 import { Sidebar } from "./components/Sidebar";
@@ -48,7 +49,7 @@ function useShortcuts() {
       }
       // Cmd/Ctrl+A: all loaded messages (outside input fields, list displayed)
       if (mod && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "a") {
-        if (isEditableTarget(e.target) || s.helpOpen || s.dialog || s.results.length === 0) return;
+        if (isEditableTarget(e.target) || s.helpOpen || s.dialog || s.peopleOpen || s.results.length === 0) return;
         if (!document.querySelector("[data-testid=message-list]")) return;
         e.preventDefault();
         s.selectAll();
@@ -59,11 +60,17 @@ function useShortcuts() {
       if (e.key === "Escape") {
         if (s.helpOpen) s.setHelpOpen(false);
         else if (isEditableTarget(e.target)) return;
-        else if (s.selectedIds.length > 1) s.clearSelection();
+        else if (s.peopleOpen) {
+          // a dialog open above the view (settings, tags, folders) handles Escape itself first
+          if (!s.settingsOpen && !s.dialog && !s.tagPicker) s.closePeople();
+        } else if (s.selectedIds.length > 1) s.clearSelection();
         else if (s.openId !== null) s.closeMessage();
         return;
       }
       if (s.helpOpen || isEditableTarget(e.target)) return;
+      // the message shortcuts do not reach the hidden list; the table has its own arrow keys
+      const messageKey = ["j", "k", "ArrowDown", "ArrowUp", "Enter", "t"].includes(e.key);
+      if (s.peopleOpen && messageKey) return;
 
       const onControl = e.target instanceof HTMLElement && e.target.closest("button, a, [role=menu], [role=dialog]") !== null;
       switch (e.key) {
@@ -109,6 +116,7 @@ function MainPane() {
   const mailbox = useStore((s) => s.mailboxes.find((m) => m.id === s.activeMailboxId) ?? null);
   const readerVisible = useStore((s) => s.readerVisible);
   const openId = useStore((s) => s.openId);
+  const peopleOpen = useStore((s) => s.peopleOpen);
 
   if (!mailbox) {
     return <section className="main" />;
@@ -119,6 +127,13 @@ function MainPane() {
     return (
       <section className="main">
         <MailboxState mailbox={mailbox} />
+      </section>
+    );
+  }
+  if (peopleOpen) {
+    return (
+      <section className="main split people">
+        <PeopleView />
       </section>
     );
   }

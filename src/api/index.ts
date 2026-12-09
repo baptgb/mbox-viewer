@@ -18,6 +18,9 @@ import type {
   MailboxInfo,
   MessageDetail,
   MessageSummary,
+  PeopleFilter,
+  PeopleProgress,
+  PeopleResponse,
   SearchResponse,
   SortOrder,
   Statistics,
@@ -74,6 +77,12 @@ export interface Api {
   getStatistics(mailboxId: string, query: string, groupBy: StatisticsGroupBy, limit: number): Promise<Statistics>;
   /** Messages most similar to `id`, best first, the message itself excluded (`search_similar`, v0.6); `limit` 1..50. */
   searchSimilar(mailboxId: string, id: number, limit: number): Promise<MessageSummary[]>;
+  /**
+   * People directory of a mailbox (`get_people`, v0.13), filtered, sorted and paged by the
+   * backend; `limit` clamped to 1..5000. The first call on a mailbox computes it, with
+   * `people-progress` events.
+   */
+  getPeople(mailboxId: string, filter: PeopleFilter): Promise<PeopleResponse>;
 
   /** Native dialog to pick mail files (.mbox, .mbx, .eml, .emlx, .zip, .gz); [] if cancelled. */
   pickMailFiles(): Promise<string[]>;
@@ -84,6 +93,8 @@ export interface Api {
 
   onIndexingProgress(cb: (p: IndexingProgress) => void): Promise<Unsubscribe>;
   onMailboxUpdated(cb: (m: MailboxInfo) => void): Promise<Unsubscribe>;
+  /** Progress of the computation of a people directory (`people-progress`). */
+  onPeopleProgress(cb: (p: PeopleProgress) => void): Promise<Unsubscribe>;
   onOpenFiles(cb: (paths: string[]) => void): Promise<Unsubscribe>;
   /** Paths of files dropped onto the window (native drag-and-drop). */
   onDropFiles(cb: (paths: string[]) => void): Promise<Unsubscribe>;

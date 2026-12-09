@@ -249,3 +249,16 @@ export const MeaningIcon = (p: IconProps) => (
     <path d="M12 10v3.5M10.25 11.75h3.5" />
   </Svg>
 );
+/** People directory: two people. */
+export const PeopleIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <circle cx="6" cy="5.5" r="2.25" />
+    <path d="M1.75 13.5a4.25 4.25 0 0 1 8.5 0" />
+    <path d="M10.5 3.4a2.25 2.25 0 0 1 0 4.2M12 9.6a4.25 4.25 0 0 1 2.25 3.9" />
+  </Svg>
+);
+export const ArrowLeftIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M13 8H3M7 4 3 8l4 4" />
+  </Svg>
+);

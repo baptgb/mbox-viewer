@@ -1125,6 +1125,37 @@ when the mailbox is removed or rebuilt (the staging directory replaces the old o
   a cache hit). The trait method has an empty default body: the headless build and the other
   emitters ignore it.
 
+### Frontend (People view)
+
+- TS mirror in `src/api/types.ts`: `PeopleSort`, `PeopleOrder`, `Person` (`from_count` /
+  `to_count`, the Rust names), `PeopleFilter` (every field optional), `PeopleResponse`,
+  `PeopleProgress`, event name `EVENTS.peopleProgress`. `Api.getPeople(mailboxId, filter)` and
+  `Api.onPeopleProgress(cb)` (`src/api/index.ts`, `tauri.ts`); the mock (`src/api/mock.ts`)
+  computes the directory from its messages with `aggregatePeople` of `src/lib/people.ts` (once per
+  index generation, with one `people-progress` event) and serves it with the same filter, sorts,
+  defaults and `limit` clamp as the backend.
+- Store (`src/store.ts`): `peopleOpen`, `peopleSelected` (address), `peopleFilter`, `peopleSort`
+  and `peopleOrder` (default `messages` / `desc`), `people: { mailboxId, status:
+  "loading" | "ready" | "error", items, total, progress, error } | null`, and `peopleCounts`
+  (mailbox id to `total`, shown next to "People" in the sidebar once known). `loadPeople(id)` asks
+  `{ sort: "messages", order: "desc", offset, limit: 5000 }` (`PEOPLE_PAGE`) page after page until
+  `items.length >= total`, appending the rows as they arrive (they render while the next pages
+  load); a `people-progress` event for that mailbox is kept in `progress` while the status is
+  `loading`. Filtering and sorting then happen on the client (`filterPeople`, `sortPeople` of
+  `src/lib/people.ts`, the rules of `PeopleDirectory::select`): a sort or filter change never
+  queries the backend again. `setPeopleSort` on the active column flips the order, otherwise it
+  takes the column's default order (`defaultOrder`).
+- View: `peopleOpen` replaces the message list and the reading pane in `MainPane` (a mailbox that
+  is not ready shows its usual state instead). It closes with "Back to messages", Escape (when no
+  dialog is open above it), a click on the active mailbox, and any `runSearch(query)` with a query
+  (the search bar, a label, a folder or a tag of the sidebar). `selectMailbox` keeps it open and
+  loads the directory of the new mailbox; a ready mailbox reindexed in place reloads it.
+- Card searches (`personQueries`, run by `runPersonQuery`: `addHistory`, then `runSearch`), the
+  address always quoted: all messages `{from:"a" to:"a" cc:"a"}`, from them `from:"a"`, to them
+  `{to:"a" cc:"a"} -from:"a"` (its count is `to_count`), with attachments
+  `{from:"a" to:"a" cc:"a"} has:attachment`. "Copy address" goes through `copyAddress` (clipboard,
+  "Address copied" toast).
+
 ### MCP and command line
 
 - MCP tool `list_people` (`mcp::insight::list_people`, a read tool listed right after
