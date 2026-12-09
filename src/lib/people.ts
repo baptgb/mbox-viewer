@@ -14,6 +14,24 @@ function queryWords(query: string): string[] {
   return fold(query).split(/\s+/).filter(Boolean);
 }
 
+// Folded texts of each person, computed once per Person object: the directory is loaded once and
+// filtered on every keystroke (tens of thousands of people), so nothing is folded twice.
+const haystacks = new WeakMap<Person, string>();
+const nameKeys = new WeakMap<Person, string | null>();
+const addressKeys = new WeakMap<Person, string>();
+
+function cached<T>(map: WeakMap<Person, T>, p: Person, compute: (p: Person) => T): T {
+  if (map.has(p)) return map.get(p) as T;
+  const value = compute(p);
+  map.set(p, value);
+  return value;
+}
+
+/** Folded name, address and domain, one per line (words contain no line break). */
+function haystack(p: Person): string {
+  return cached(haystacks, p, (x) => fold(`${x.name ?? ""}\n${x.address}\n${x.domain ?? ""}`));
+}
+
 /**
  * The people whose folded name, address or domain contains every word of `query` (case- and
  * accent-insensitive substrings, like the backend). No word keeps everyone.
@@ -22,8 +40,8 @@ export function filterPeople(items: readonly Person[], query: string): Person[] 
   const words = queryWords(query);
   if (words.length === 0) return [...items];
   return items.filter((p) => {
-    const haystack = fold(`${p.name ?? ""}\n${p.address}\n${p.domain ?? ""}`);
-    return words.every((w) => haystack.includes(w));
+    const text = haystack(p);
+    return words.every((w) => text.includes(w));
   });
 }
 
@@ -62,7 +80,13 @@ const COUNTS: Partial<Record<PeopleSort, (p: Person) => number>> = {
  */
 export function sortPeople(items: readonly Person[], sort: PeopleSort, order: PeopleOrder): Person[] {
   if (sort === "name" || sort === "address") {
-    const keyed = items.map((p) => ({ p, key: sort === "name" ? (p.name === null ? null : fold(p.name)) : fold(p.address) }));
+    const keyed = items.map((p) => ({
+      p,
+      key:
+        sort === "name"
+          ? cached(nameKeys, p, (x) => (x.name === null ? null : fold(x.name)))
+          : cached(addressKeys, p, (x) => fold(x.address)),
+    }));
     keyed.sort((a, b) => noneLast(a.key, b.key, order) || byMessagesThenAddress(a.p, b.p));
     return keyed.map((k) => k.p);
   }

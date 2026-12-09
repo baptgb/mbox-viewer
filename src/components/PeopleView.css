@@ -116,6 +116,23 @@
   background: var(--hover);
 }
 
+/* A later page failed: full-width band under the header, the rows stay below. */
+.pp-alert {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: none;
+  padding: 8px 20px;
+  border-bottom: 1px solid var(--border);
+  background: var(--danger-soft);
+  color: var(--danger);
+  font-size: var(--fs-s);
+}
+.pp-alert span {
+  flex: 1;
+  min-width: 0;
+}
+
 /* Body: table on the left, card on the right. */
 .pp-body {
   flex: 1;

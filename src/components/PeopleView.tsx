@@ -1,8 +1,8 @@
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { memo, useEffect, useMemo, useRef, type KeyboardEvent } from "react";
+import { memo, useDeferredValue, useEffect, useMemo, useRef, type KeyboardEvent } from "react";
 import type { PeopleOrder, PeopleSort, Person } from "../api";
 import { getLocale, t, tn, type MessageKey } from "../i18n";
-import { formatMonth, formatNumber } from "../lib/format";
+import { formatAddressList, formatMonth, formatNumber } from "../lib/format";
 import { mailboxLabel } from "../lib/mailbox";
 import { filterPeople, sortPeople } from "../lib/people";
 import { useStore } from "../store";
@@ -53,6 +53,7 @@ const Row = memo(function Row({ p, index, start, selected, locale, onPick }: Row
       aria-selected={selected}
       data-testid="people-row"
       data-address={p.address}
+      title={formatAddressList([p], true)}
       style={{ transform: `translateY(${start}px)`, height: PEOPLE_ROW_HEIGHT }}
       onClick={() => onPick(p.address)}
     >
@@ -135,7 +136,9 @@ export function PeopleView() {
 
   const current = people && people.mailboxId === mailbox?.id ? people : null;
   const items = useMemo(() => current?.items ?? [], [current]);
-  const shown = useMemo(() => sortPeople(filterPeople(items, filter), sort, order), [items, filter, sort, order]);
+  // typing stays responsive on a large directory: the table follows the field a moment later
+  const deferredFilter = useDeferredValue(filter);
+  const shown = useMemo(() => sortPeople(filterPeople(items, deferredFilter), sort, order), [items, deferredFilter, sort, order]);
   const selectedIndex = selected === null ? -1 : shown.findIndex((p) => p.address === selected);
   const locale = getLocale();
 
@@ -151,7 +154,7 @@ export function PeopleView() {
   // a new sort or filter starts from the top
   useEffect(() => {
     scrollRef.current?.scrollTo?.({ top: 0 });
-  }, [filter, sort, order]);
+  }, [deferredFilter, sort, order]);
 
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
@@ -169,7 +172,7 @@ export function PeopleView() {
   const total = current?.total ?? 0;
   const known = current !== null && (current.status === "ready" || items.length > 0);
   let countText = "";
-  if (known) countText = filter.trim() ? t("people.filtered", { shown: shown.length, count: total }) : tn("people.count", total);
+  if (known) countText = deferredFilter.trim() ? t("people.filtered", { shown: shown.length, count: total }) : tn("people.count", total);
 
   let body: React.ReactNode;
   if (!current || (current.status === "loading" && items.length === 0)) {
@@ -185,7 +188,7 @@ export function PeopleView() {
     );
   } else if (current.status === "error" && items.length === 0) {
     body = (
-      <div className="pp-state" role="alert">
+      <div className="pp-state" role="alert" data-testid="people-error">
         <p>{t("people.error", { message: current.error ?? "" })}</p>
         <button type="button" className="btn" onClick={() => void loadPeople(current.mailboxId)}>
           {t("list.retry")}
@@ -257,6 +260,15 @@ export function PeopleView() {
           {t("people.back")}
         </button>
       </header>
+      {current?.status === "error" && items.length > 0 && (
+        // a later page failed: the rows already loaded stay, the error and Retry show above them
+        <div className="pp-alert" role="alert" data-testid="people-error">
+          <span>{t("people.error", { message: current.error ?? "" })}</span>
+          <button type="button" className="btn" onClick={() => void loadPeople(current.mailboxId)}>
+            {t("list.retry")}
+          </button>
+        </div>
+      )}
       <div className="pp-body">
         <div
           ref={scrollRef}

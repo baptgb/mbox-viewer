@@ -32,6 +32,14 @@ export function formatFullDate(ts: number | null, locale: string): string {
   return safeFormat(locale, { dateStyle: "full", timeStyle: "short" }, d);
 }
 
+/** Date without the time, in local time ("Jan 8, 2026", "8 janv. 2026"); "" for an unknown date. */
+export function formatDate(ts: number | null, locale: string): string {
+  if (ts === null || !Number.isFinite(ts)) return "";
+  const d = new Date(ts * 1000);
+  if (Number.isNaN(d.getTime())) return "";
+  return safeFormat(locale, { dateStyle: "medium" }, d);
+}
+
 /** Month and year in local time ("Mar 2019", "mars 2019"); "" for an unknown date. */
 export function formatMonth(ts: number | null, locale: string): string {
   if (ts === null || !Number.isFinite(ts)) return "";

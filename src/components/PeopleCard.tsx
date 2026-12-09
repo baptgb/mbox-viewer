@@ -1,7 +1,7 @@
 import type { CSSProperties } from "react";
 import type { Person } from "../api";
 import { getLocale, t, tn } from "../i18n";
-import { formatFullDate } from "../lib/format";
+import { formatDate } from "../lib/format";
 import { labelHue } from "../lib/labels";
 import { personInitials } from "../lib/people";
 import { useStore } from "../store";
@@ -55,8 +55,8 @@ export function PeopleCard() {
           {person.first_date !== null && person.last_date !== null && (
             <li>
               {t("people.card.range", {
-                first: formatFullDate(person.first_date, locale),
-                last: formatFullDate(person.last_date, locale),
+                first: formatDate(person.first_date, locale),
+                last: formatDate(person.last_date, locale),
               })}
             </li>
           )}

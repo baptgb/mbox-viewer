@@ -713,6 +713,7 @@ export const useStore = create<AppState>()((set, get) => ({
   applyMailboxUpdate(m) {
     const prev = get().mailboxes.find((x) => x.id === m.id);
     set((s) => ({ mailboxes: upsert(s.mailboxes, m) }));
+    followNewIndex(prev, m);
     if (prev?.status === "indexing" && m.status === "ready") {
       get().pushToast("success", t("toast.indexed", { name: m.name, count: m.message_count }));
     }
@@ -728,12 +729,9 @@ export const useStore = create<AppState>()((set, get) => ({
       // the sidebar counters (the load then syncs the dynamic folders)
       void s.loadAnnotations();
       void s.runSearch();
-      if (s.peopleOpen) void s.loadPeople(m.id);
     } else if (m.id === s.activeMailboxId && m.status === "ready" && prev && prev.indexed_at !== m.indexed_at) {
       // a ready mailbox reindexed in place: new index generation, the dynamic folders are stale
       void s.syncDynamicFolders();
-      if (s.peopleOpen) void s.loadPeople(m.id);
-      else if (s.people?.mailboxId === m.id) dropPeople();
     }
   },
 
@@ -877,7 +875,9 @@ export const useStore = create<AppState>()((set, get) => ({
     try {
       const api = await getApi();
       const info = await api.reindexMailbox(id);
+      const prev = get().mailboxes.find((x) => x.id === id);
       set((s) => ({ mailboxes: upsert(s.mailboxes, info) }));
+      followNewIndex(prev, info);
       if (get().activeMailboxId === id) {
         searchSeq++;
         detailSeq++;
@@ -1841,6 +1841,22 @@ function applyPeopleProgress(p: PeopleProgress) {
   useStore.setState((s) =>
     s.people?.mailboxId === p.mailbox_id && s.people.status === "loading" ? { people: { ...s.people, progress: p } } : {},
   );
+}
+
+/**
+ * A new index for mailbox `m`, active or not (it became ready, or its `indexed_at` changed): its
+ * directory and sidebar count are outdated. Reloaded when the People view shows it, else dropped.
+ */
+function followNewIndex(prev: MailboxInfo | undefined, m: MailboxInfo) {
+  if (m.status !== "ready" || (prev?.status === "ready" && prev.indexed_at === m.indexed_at)) return;
+  const s = useStore.getState();
+  if (m.id in s.peopleCounts) {
+    const peopleCounts = { ...s.peopleCounts };
+    delete peopleCounts[m.id];
+    useStore.setState({ peopleCounts });
+  }
+  if (s.peopleOpen && s.activeMailboxId === m.id) void s.loadPeople(m.id);
+  else if (s.people?.mailboxId === m.id) dropPeople();
 }
 
 /** Forgets the loaded directory (another mailbox, or a new index generation). */

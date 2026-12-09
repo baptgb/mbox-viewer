@@ -109,6 +109,8 @@ describe("people view", () => {
     await openPeople();
     await waitFor(() => expect(screen.getAllByTestId("people-row").length).toBeGreaterThan(0));
     expect(screen.queryByTestId("people-card")).toBeNull();
+    // the full name and address are in the tooltip of the row (the cell may cut them)
+    expect(rowOf("olivia.bennett@brightline.example")).toHaveAttribute("title", "Olivia Bennett <olivia.bennett@brightline.example>");
     fireEvent.click(rowOf("olivia.bennett@brightline.example"));
     expect(rowOf("olivia.bennett@brightline.example")).toHaveAttribute("aria-selected", "true");
     const card = screen.getByTestId("people-card");
@@ -176,6 +178,54 @@ describe("people view", () => {
       { sort: "messages", order: "desc", offset: 0, limit: 5000 },
       { sort: "messages", order: "desc", offset: 5000, limit: 5000 },
     ]);
+  });
+
+  it("a failure after the first page keeps the rows and shows the error with Retry", async () => {
+    const all = Array.from({ length: 7000 }, (_, i) => person({ address: `p${String(i).padStart(4, "0")}@x.org` }));
+    const getPeople = vi.spyOn(mockApi, "getPeople").mockImplementation(async (_id, filter): Promise<PeopleResponse> => {
+      const offset = filter.offset ?? 0;
+      if (offset > 0) throw { kind: "io", message: "disk read failed", code: "other", params: {} };
+      return { total: all.length, offset, limit: 5000, people: all.slice(0, 5000), indexed_at: 0, computed_at: 0 };
+    });
+    await openPeople();
+    const alert = await screen.findByTestId("people-error");
+    expect(alert).toHaveTextContent("disk read failed");
+    expect(useStore.getState().people?.status).toBe("error");
+    expect(useStore.getState().people?.items).toHaveLength(5000);
+    expect(screen.getAllByTestId("people-row").length).toBeGreaterThan(0);
+    // Retry loads the directory again
+    getPeople.mockClear();
+    fireEvent.click(within(alert).getByRole("button"));
+    await waitFor(() => expect(getPeople).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ offset: 0 })));
+  });
+
+  it("a reindex while the view is closed drops the directory: reopening loads it again", async () => {
+    await openPeople();
+    await waitFor(() => expect(screen.getAllByTestId("people-row").length).toBeGreaterThan(0));
+    const id = useStore.getState().activeMailboxId ?? "";
+    expect(useStore.getState().peopleCounts[id]).toBeGreaterThan(0);
+    fireEvent.click(screen.getByTestId("people-back"));
+    expect(screen.queryByTestId("people-view")).toBeNull();
+    const getPeople = vi.spyOn(mockApi, "getPeople");
+    // the simulated reindex runs on timers (about 3 s)
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      await act(async () => {
+        await useStore.getState().reindexMailbox(id);
+      });
+      await act(async () => {
+        vi.advanceTimersByTime(5000);
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(useStore.getState().people).toBeNull();
+    expect(useStore.getState().peopleCounts[id]).toBeUndefined();
+    expect(screen.getByTestId("sidebar-people")).toHaveTextContent(/^People$/);
+    expect(getPeople).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByTestId("sidebar-people"));
+    await waitFor(() => expect(getPeople).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(screen.getAllByTestId("people-row").length).toBeGreaterThan(0));
   });
 
   it("shows the progress line while the directory is computed", async () => {

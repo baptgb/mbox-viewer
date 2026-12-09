@@ -1,7 +1,14 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import type { Address, Person } from "../api/types";
-import { formatMonth } from "./format";
+import { fold as foldImpl } from "./fold";
+import { formatDate, formatMonth } from "./format";
 import { aggregatePeople, defaultOrder, filterPeople, fold, personInitials, personQueries, sortPeople } from "./people";
+
+// the real folding, counted: the per-person folded texts must be computed once
+vi.mock("./fold", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./fold")>();
+  return { ...actual, fold: vi.fn(actual.fold) };
+});
 
 function person(p: Partial<Person> & { address: string }): Person {
   return {
@@ -74,6 +81,32 @@ describe("people", () => {
     expect(input).toEqual([b, a]);
   });
 
+  test("the folded texts of a person are computed once and reused", () => {
+    const folds = vi.mocked(foldImpl);
+    const people = [
+      person({ name: "Émile Zola", address: "emile@x.org" }),
+      person({ name: "Anna", address: "anna@x.org" }),
+    ];
+    folds.mockClear();
+    filterPeople(people, "zola");
+    // the query, then one haystack per person
+    expect(folds).toHaveBeenCalledTimes(3);
+    folds.mockClear();
+    expect(filterPeople(people, "emile")).toHaveLength(1);
+    expect(folds).toHaveBeenCalledTimes(1);
+    folds.mockClear();
+    sortPeople(people, "name", "asc");
+    sortPeople(people, "name", "desc");
+    sortPeople(people, "address", "asc");
+    sortPeople(people, "address", "asc");
+    // two name keys, then two address keys, each computed once
+    expect(folds).toHaveBeenCalledTimes(4);
+    // a new Person object (a new load) is folded again
+    folds.mockClear();
+    filterPeople([{ ...people[0]! }], "zola");
+    expect(folds).toHaveBeenCalledTimes(2);
+  });
+
   test("defaultOrder is ascending for name and address only", () => {
     expect(defaultOrder("name")).toBe("asc");
     expect(defaultOrder("address")).toBe("asc");
@@ -142,6 +175,13 @@ describe("people", () => {
     expect(personInitials({ name: "Jean-Luc de la Tour", address: "j@x.org" })).toBe("JT");
     expect(personInitials({ name: "Forge", address: "n@x.org" })).toBe("F");
     expect(personInitials({ name: null, address: "émile@x.org" })).toBe("É");
+  });
+
+  test("formatDate has no time", () => {
+    const ts = new Date(2026, 0, 8, 13, 25).getTime() / 1000;
+    expect(formatDate(ts, "en")).toBe("Jan 8, 2026");
+    expect(formatDate(ts, "fr")).toBe("8 janv. 2026");
+    expect(formatDate(null, "en")).toBe("");
   });
 
   test("formatMonth", () => {
