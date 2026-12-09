@@ -374,7 +374,8 @@ pre.clicks { white-space: pre-wrap; }
 }
 @media (min-width: 520px) {
   .downloads { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .downloads .btn-primary { grid-column: 1 / -1; }
+  .downloads .btn-primary,
+  .downloads .btn-wide { grid-column: 1 / -1; }
 }
 .btn {
   display: flex;
