@@ -13,8 +13,8 @@
     "order": 2,
     "title": { "en": "Search", "fr": "Recherche" },
     "description": {
-      "en": "These pages describe the query language, the operators and the advanced search form.",
-      "fr": "Ces pages décrivent le langage de recherche, les opérateurs et le formulaire de recherche avancée."
+      "en": "These pages describe the query language, the operators, the advanced search form, the statistics and the people directory.",
+      "fr": "Ces pages décrivent le langage de recherche, les opérateurs, le formulaire de recherche avancée, les statistiques et l'annuaire des personnes."
     }
   },
   {

@@ -5,7 +5,8 @@ import { formatDate } from "../lib/format";
 import { labelHue } from "../lib/labels";
 import { personInitials } from "../lib/people";
 import { useStore } from "../store";
-import { CopyIcon, PaperclipIcon, SearchIcon } from "./Icons";
+import { CopyButton } from "./AnnotationBits";
+import { PaperclipIcon, SearchIcon } from "./Icons";
 
 /** Avatar with the initials of a person, its hue derived from the address. */
 export function Avatar({ person, size }: { person: Pick<Person, "name" | "address">; size: "s" | "l" }) {
@@ -23,7 +24,6 @@ export function PeopleCard() {
     return s.people.items.find((p) => p.address === s.peopleSelected) ?? null;
   });
   const runPersonQuery = useStore((s) => s.runPersonQuery);
-  const copyAddress = useStore((s) => s.copyAddress);
 
   if (!person) {
     return (
@@ -43,8 +43,16 @@ export function PeopleCard() {
         <div className="pp-card-head">
           <Avatar person={person} size="l" />
           <div className="pp-card-ids">
-            <h2 className="pp-card-name">{title}</h2>
-            {person.name && <p className="pp-card-address">{person.address}</p>}
+            <h2 className="pp-card-name copy-host">
+              {title}
+              {!person.name && <CopyButton address={person.address} />}
+            </h2>
+            {person.name && (
+              <p className="pp-card-address copy-host">
+                {person.address}
+                <CopyButton address={person.address} />
+              </p>
+            )}
             {person.domain && (
               <p className="pp-card-domain" title={person.domain}>
                 {person.domain}
@@ -107,15 +115,6 @@ export function PeopleCard() {
           >
             <PaperclipIcon size={14} />
             {t("people.action.attachments")}
-          </button>
-          <button
-            type="button"
-            className="btn pp-action-wide"
-            data-testid="people-action-copy"
-            onClick={() => void copyAddress(person.address, t("people.copied"))}
-          >
-            <CopyIcon size={14} />
-            {t("people.action.copy")}
           </button>
         </div>
       </div>

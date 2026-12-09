@@ -192,7 +192,6 @@ it was computed from, `computed_at`.
 |                                                                             | [All messages]         |
 |                                                                             | [From them] [To them]  |
 |                                                                             | [With attachments]     |
-|                                                                             | [Copy address]         |
 +-----------------------------------------------------------------------------+------------------------+
 ```
 
@@ -215,8 +214,8 @@ it was computed from, `computed_at`.
   writes the quotes itself): all messages `{from:"addr" to:"addr" cc:"addr"}`; from them
   `from:"addr"`; to them `{to:"addr" cc:"addr"} -from:"addr"` (so the result count equals
   `to_count`); with attachments `{from:"addr" to:"addr" cc:"addr"} has:attachment`. Running it
-  calls `addHistory(q); runSearch(q)` and closes the view. "Copy address" uses the clipboard API
-  with the usual toast.
+  calls `addHistory(q); runSearch(q)` and closes the view. The address in the card copies on hover,
+  like every address in the app (copy icon, usual toast).
 - Loading: while the directory is computed the view shows a progress line ("Reading 12 400 of
   98 000 messages") and the rest of the app stays usable; a mailbox still indexing shows the
   same "not ready" state as the message list.
@@ -226,7 +225,7 @@ it was computed from, `computed_at`.
 - Strings (English, French): view title "People", filter placeholder "Filter people", counts
   with plurals, column headers, card labels, buttons, empty states, progress line. French:
   "Personnes", "Filtrer les personnes", "De cette personne", "À cette personne", "Tous les
-  messages", "Avec pièces jointes", "Copier l'adresse", "Aussi vue sous le nom de".
+  messages", "Avec pièces jointes", "Aussi vue sous le nom de".
 
 ### 6.4 Documentation
 

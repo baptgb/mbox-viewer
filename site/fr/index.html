@@ -85,6 +85,7 @@
     {"@type": "Question", "name": "Gère-t-il les gros fichiers ?", "acceptedAnswer": {"@type": "Answer", "text": "Oui. Mbox Viewer indexe une seule fois les exports Gmail Takeout de plusieurs Go et affiche une barre de progression que vous pouvez annuler. L'index est conservé, donc rouvrir un fichier mbox déjà indexé est instantané."}},
     {"@type": "Question", "name": "Quelles langues sont disponibles ?", "acceptedAnswer": {"@type": "Answer", "text": "Mbox Viewer est disponible en anglais et en français. L'application suit la langue du système par défaut. Si vous choisissez English ou Français dans les Paramètres, le changement s'applique aussitôt à toute l'interface et touche aussi les menus et les boîtes de dialogue."}},
     {"@type": "Question", "name": "Cherche-t-il dans les pièces jointes ?", "acceptedAnswer": {"@type": "Answer", "text": "Oui. Mbox Viewer indexe sur votre ordinateur le texte des pièces jointes PDF, Word, PowerPoint, Excel, OpenDocument, RTF, texte brut, CSV, Markdown, HTML et .eml. Un mot de recherche ordinaire trouve aussi ce texte, et attachment: cherche seulement dans celui-ci. Les pages scannées et les images n'apportent aucun texte, car l'application ne fait pas de reconnaissance de caractères."}},
+    {"@type": "Question", "name": "Puis-je voir tous mes correspondants ?", "acceptedAnswer": {"@type": "Answer", "text": "Oui. La vue Personnes liste chaque adresse vue dans le champ De, À ou Cc d'une boîte mail, avec le nombre de messages, le premier et le dernier échange, les conversations et les pièces jointes. Un clic sur une personne affiche tous ses messages."}},
     {"@type": "Question", "name": "Qu'est-ce qu'un dossier dynamique ?", "acceptedAnswer": {"@type": "Answer", "text": "Un dossier dynamique est une recherche enregistrée qui garde ses résultats à jour. Vous pouvez transformer n'importe quelle recherche en dossier dynamique depuis le menu Enregistrer dans un dossier. L'application relance sa requête après une réindexation ou une modification des tags ou des dossiers. Elle n'utilise pas de minuterie, et le bouton d'actualisation du dossier relance la requête quand vous le voulez. Comme tout dossier, il fonctionne dans les recherches folder: et s'exporte en fichier .mbox ou en zip de fichiers .eml."}},
     {"@type": "Question", "name": "Existe-t-il une ligne de commande ?", "acceptedAnswer": {"@type": "Answer", "text": "Oui. L'exécutable de l'application fonctionne aussi depuis un terminal. Il indexe et réindexe des boîtes mail, extrait d'une archive les messages qui correspondent à une recherche, cherche, étiquette et classe des messages, installe le modèle de recherche IA et modifie les réglages. Ajoutez --json pour les scripts. Les commandes qui modifient la liste des boîtes mail ne s'exécutent que lorsque l'application est fermée, et --wait les fait attendre qu'elle se ferme. Une version sans fenêtre tourne aussi sur les serveurs, et une image Docker officielle est publiée sous ghcr.io/baptgb/mbox-viewer."}},
     {"@type": "Question", "name": "Un agent IA peut-il l'utiliser ?", "acceptedAnswer": {"@type": "Answer", "text": "Oui. Mbox Viewer inclut un serveur MCP local pour Claude Desktop, Claude Code, Cursor ou tout client MCP. Il est désactivé par défaut. Activez-le dans la section Serveur MCP (agents IA) des Paramètres et cochez les boîtes que l'agent peut voir. Pour Claude Desktop, cliquez sur Exporter l'extension Claude Desktop (ou téléchargez le paquet .mcpb de votre plateforme sur la page des versions), double-cliquez sur le fichier et collez le jeton d'accès donné par Copier le jeton. Les autres clients utilisent une configuration copiée depuis la même section. L'agent peut chercher et lire dans ces boîtes, et poser des tags ou classer des messages seulement si vous autorisez les modifications. Chaque appel est journalisé. Ce que l'agent lit part chez son fournisseur de modèle : ne partagez que ce que vous acceptez d'envoyer."}},
@@ -321,6 +322,16 @@
           </ul>
         </article>
         <article class="card">
+          <span class="card-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8"/><path d="M18.5 14.2A6.5 6.5 0 0 1 21.5 20"/></svg></span>
+          <p class="card-eyebrow">Personnes</p>
+          <h3>Tous vos correspondants, dans une liste</h3>
+          <p>La vue Personnes liste chaque correspondant d'une boîte mail avec le nombre de messages, le premier et le dernier échange, les conversations et les pièces jointes.</p>
+          <ul class="checks">
+            <li>Triez selon n'importe quelle colonne, ou filtrez par nom, adresse ou domaine.</li>
+            <li>Un clic affiche tous les messages d'une personne, ou seulement ceux qu'elle a envoyés ou reçus. <a href="docs/search/people-directory.html">Annuaire des personnes</a></li>
+          </ul>
+        </article>
+        <article class="card">
           <span class="card-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="12" height="9" rx="1.5"/><path d="M9 17h10a2 2 0 0 0 2-2V8"/></svg></span>
           <p class="card-eyebrow">Volet de lecture</p>
           <h3>Messages similaires</h3>
@@ -334,12 +345,12 @@
           <span class="card-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 4.6L18.5 9.4l-4.7 1.8L12 16l-1.8-4.8L5.5 9.4l4.7-1.8z"/><path d="M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9z"/><path d="M5 16l.6 1.4L7 18l-1.4.6L5 20l-.6-1.4L3 18l1.4-.6z"/></svg></span>
           <p class="card-eyebrow">Intégration IA</p>
           <h3>Recherche IA et agents IA</h3>
-          <p>La recherche IA comprend ce que vous cherchez, même sans les mots exacts, grâce à un petit modèle installé une fois sur votre ordinateur, en français et en anglais, hors connexion. Un serveur MCP local permet à Claude Desktop, à Claude Code ou à tout client MCP de chercher et de lire les boîtes que vous choisissez. L'agent peut aussi lire le texte des pièces jointes, compter les messages par expéditeur ou par mois, trouver des messages similaires, chercher dans toutes les boîtes partagées à la fois et exporter des messages dans un dossier choisi. Vous décidez quelles boîtes il voit et s'il peut taguer, classer ou exporter des messages, et chaque requête est journalisée.</p>
+          <p>La recherche IA comprend ce que vous cherchez, même sans les mots exacts, grâce à un petit modèle installé une fois sur votre ordinateur, en français et en anglais, hors connexion. Un serveur MCP local permet à Claude Desktop, à Claude Code ou à tout client MCP de chercher et de lire les boîtes que vous choisissez. L'agent peut aussi lire le texte des pièces jointes, compter les messages par expéditeur ou par mois, lister vos correspondants, trouver des messages similaires, chercher dans toutes les boîtes partagées à la fois et exporter des messages dans un dossier choisi. Vous décidez quelles boîtes il voit et s'il peut taguer, classer ou exporter des messages, et chaque requête est journalisée.</p>
           <ul class="checks">
             <li>Recherche IA&nbsp;: un modèle facultatif de 149 Mo, téléchargé une fois, qui fonctionne hors connexion&nbsp;; rien ne quitte votre ordinateur. <a href="docs/search/ai-search.html">Recherche IA</a></li>
             <li>Exportez l'extension Claude Desktop depuis les Réglages et installez-la d'un double-clic.</li>
             <li>Lecture seule par défaut, avec des interrupteurs séparés pour les écritures et les exports.</li>
-            <li>Ses 18 outils comprennent <code>get_attachment_text</code>, <code>get_statistics</code>, <code>search_similar</code>, <code>search_all_mailboxes</code> et <code>export_messages</code>, et il propose trois prompts.</li>
+            <li>Ses 19 outils comprennent <code>get_attachment_text</code>, <code>get_statistics</code>, <code>list_people</code>, <code>search_similar</code>, <code>search_all_mailboxes</code> et <code>export_messages</code>, et il propose trois prompts.</li>
             <li>Le serveur tourne sur votre ordinateur et n'ouvre aucun port réseau. <a href="#agent">Comment ça marche</a></li>
           </ul>
         </article>
@@ -423,6 +434,7 @@
               <li><code>suggest_senders</code></li>
               <li><code>get_attachment_text</code></li>
               <li><code>get_statistics</code></li>
+              <li><code>list_people</code></li>
               <li><code>search_similar</code></li>
               <li><code>search_all_mailboxes</code></li>
             </ul>
@@ -616,6 +628,10 @@
         <details>
           <summary>Cherche-t-il dans les pièces jointes&nbsp;?</summary>
           <p>Oui. Mbox Viewer indexe sur votre ordinateur le texte des pièces jointes PDF, Word, PowerPoint, Excel, OpenDocument, RTF, texte brut, CSV, Markdown, HTML et <code>.eml</code>. Un mot de recherche ordinaire trouve aussi ce texte, et <code>attachment:</code> cherche seulement dans celui-ci. Les pages scannées et les images n'apportent aucun texte, car l'application ne fait pas de reconnaissance de caractères. <a href="docs/search/attachments-content.html">Chercher dans les pièces jointes</a></p>
+        </details>
+        <details>
+          <summary>Puis-je voir tous mes correspondants&nbsp;?</summary>
+          <p>Oui. La vue Personnes liste chaque adresse vue dans le champ De, À ou Cc d'une boîte mail, avec le nombre de messages, le premier et le dernier échange, les conversations et les pièces jointes. Un clic sur une personne affiche tous ses messages. <a href="docs/search/people-directory.html">Annuaire des personnes</a></p>
         </details>
         <details>
           <summary>Qu'est-ce qu'un dossier dynamique&nbsp;?</summary>

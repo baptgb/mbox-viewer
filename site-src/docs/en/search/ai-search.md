@@ -2,7 +2,7 @@
 title: AI search
 description: AI search uses an optional 149 MB local model to find messages about a topic without the exact words, in French and English. See examples and limits.
 section: search
-order: 8
+order: 9
 updated: 2026-12-07
 published: 2026-12-03
 related:

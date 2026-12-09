@@ -649,8 +649,6 @@ const en = {
   "people.action.from": "From them",
   "people.action.to": "To them",
   "people.action.attachments": "With attachments",
-  "people.action.copy": "Copy address",
-  "people.copied": "Address copied",
   "people.selectHint": "Select a person to see the details.",
 } as const;
 
@@ -1298,8 +1296,6 @@ const fr: Record<MessageKey, string> = {
   "people.action.from": "De cette personne",
   "people.action.to": "À cette personne",
   "people.action.attachments": "Avec pièces jointes",
-  "people.action.copy": "Copier l'adresse",
-  "people.copied": "Adresse copiée",
   "people.selectHint": "Sélectionnez une personne pour en voir le détail.",
 };
 

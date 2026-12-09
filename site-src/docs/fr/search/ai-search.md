@@ -2,7 +2,7 @@
 title: Recherche IA
 description: La recherche IA retrouve les messages sur un sujet sans les mots exacts, en français et en anglais, avec un modèle local facultatif de 149 Mo.
 section: search
-order: 8
+order: 9
 updated: 2026-12-07
 published: 2026-12-03
 related:
