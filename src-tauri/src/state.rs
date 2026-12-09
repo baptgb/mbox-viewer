@@ -37,10 +37,11 @@ use crate::import::archive::{ArchivePart, ArchiveSource};
 use crate::import::disk::FreeSpaceProbe;
 use crate::import::{DataSignature, MailboxKind, SourceSignature};
 use crate::index::indexer::{IndexingPhase, IndexingProgress, index_mailbox, read_meta};
+use crate::index::people;
 use crate::index::schema::INDEX_FORMAT_VERSION;
 use crate::index::{
     GroupBy, LabelCount, MAX_SEARCH_LIMIT, MailboxIndex, MatchingKeys, MessageSummary,
-    SearchOptions, SearchResponse, SortOrder, Stats, Suggestion,
+    PeopleFilter, PeopleResponse, SearchOptions, SearchResponse, SortOrder, Stats, Suggestion,
 };
 use crate::mbox::{
     Address, Attachment, Header, MAX_MESSAGE_BYTES, attachment_bytes, attachments_bytes,
@@ -354,6 +355,17 @@ pub trait Emitter: Send + Sync {
     fn emit_progress(&self, progress: &IndexingProgress);
     /// `mailbox-updated` event.
     fn emit_mailbox(&self, mailbox: &MailboxInfo);
+    /// `people-progress` event (v0.13); ignored unless implemented.
+    fn emit_people_progress(&self, _progress: &PeopleProgress) {}
+}
+
+/// Payload of the `people-progress` event (v0.13): `done` of `total` documents scanned by the
+/// first computation of the people directory of a mailbox.
+#[derive(Debug, Clone, Serialize)]
+pub struct PeopleProgress {
+    pub mailbox_id: String,
+    pub done: u64,
+    pub total: u64,
 }
 
 /// Emitter that ignores everything (openings at startup without a window, tests).
@@ -2200,16 +2212,26 @@ impl AppState {
     /// Open index of a ready mailbox.
     /// During the substitution that ends a reindexing, waits for the new index.
     pub fn get_index(&self, mailbox_id: &str) -> Result<Arc<MailboxIndex>> {
+        self.get_index_stamped(mailbox_id).map(|(index, _)| index)
+    }
+
+    /// [`AppState::get_index`] with the `indexed_at` of the index (the one of its
+    /// `MailboxMeta`), read together.
+    fn get_index_stamped(&self, mailbox_id: &str) -> Result<(Arc<MailboxIndex>, i64)> {
         self.with_entry(mailbox_id, |entry| {
-            entry.index.clone().ok_or_else(|| {
-                AppError::coded(
-                    ErrorCode::MailboxNotReady,
-                    [
-                        ("name", entry.info.name.clone()),
-                        ("status", status_label(entry.info.status).to_string()),
-                    ],
-                )
-            })
+            entry
+                .index
+                .clone()
+                .map(|index| (index, entry.info.indexed_at.unwrap_or(0)))
+                .ok_or_else(|| {
+                    AppError::coded(
+                        ErrorCode::MailboxNotReady,
+                        [
+                            ("name", entry.info.name.clone()),
+                            ("status", status_label(entry.info.status).to_string()),
+                        ],
+                    )
+                })
         })
         .unwrap_or_else(|| Err(AppError::MailboxNotFound(mailbox_id.to_string())))
     }
@@ -2275,6 +2297,38 @@ impl AppState {
             crate::query::push_warning(&mut stats.warnings, warning);
         }
         Ok(stats)
+    }
+
+    /// People directory of the mailbox (v0.13, `get_people`), filtered, sorted and paged by
+    /// `filter`. Served from `people.json` when it was computed from the current index (same
+    /// `indexed_at`); otherwise the index is scanned, with a `people-progress` event through
+    /// `emitter` at each progress step, and the cache is rewritten (best effort: a write
+    /// failure is logged and the result returned anyway).
+    pub fn people(
+        &self,
+        mailbox_id: &str,
+        filter: &PeopleFilter,
+        emitter: Option<Arc<dyn Emitter>>,
+    ) -> Result<PeopleResponse> {
+        let (index, indexed_at) = self.get_index_stamped(mailbox_id)?;
+        let dir = self.index_dir(mailbox_id);
+        if let Some(directory) = people::load_cache(&dir, indexed_at) {
+            return Ok(directory.select(filter));
+        }
+        let mut progress = |done, total| {
+            if let Some(emitter) = &emitter {
+                emitter.emit_people_progress(&PeopleProgress {
+                    mailbox_id: mailbox_id.to_string(),
+                    done,
+                    total,
+                });
+            }
+        };
+        let directory = index.people(indexed_at, &mut progress)?;
+        if let Err(e) = people::write_cache(&dir, &directory) {
+            log::warn!("people cache of {mailbox_id} not written: {e}");
+        }
+        Ok(directory.select(filter))
     }
 
     /// Messages similar to `id` (v0.6, `search_similar`), best first, decorated with their tags
@@ -7675,6 +7729,135 @@ mod tests {
                 .statistics("0000000000000000", "", GroupBy::Sender, 20),
             Err(AppError::MailboxNotFound(_))
         ));
+    }
+
+    /// Test emitter that keeps the `people-progress` events.
+    #[derive(Default)]
+    struct PeopleEvents(Mutex<Vec<PeopleProgress>>);
+
+    impl PeopleEvents {
+        fn take(&self) -> Vec<PeopleProgress> {
+            std::mem::take(&mut *self.0.lock().expect("lock"))
+        }
+    }
+
+    impl Emitter for PeopleEvents {
+        fn emit_progress(&self, _progress: &IndexingProgress) {}
+        fn emit_mailbox(&self, _mailbox: &MailboxInfo) {}
+        fn emit_people_progress(&self, progress: &PeopleProgress) {
+            self.0.lock().expect("lock").push(progress.clone());
+        }
+    }
+
+    #[test]
+    fn people_computes_then_reads_the_cache() {
+        let env = env();
+        let path = copy_fixture(&env, "gmail-takeout-sample.mbox");
+        let (ready, _) = open_ready(&env, &path);
+        let id = ready.id.as_str();
+        let dir = env.state.index_dir(id);
+        let indexed_at = read_meta(&dir).expect("meta").indexed_at;
+        let events = Arc::new(PeopleEvents::default());
+        let emitter: Arc<dyn Emitter> = events.clone();
+        let all = PeopleFilter::default();
+
+        let first = env
+            .state
+            .people(id, &all, Some(emitter.clone()))
+            .expect("first");
+        assert_eq!(first.total, 11);
+        assert_eq!(first.indexed_at, indexed_at);
+        let progress = events.take();
+        assert_eq!(
+            progress
+                .last()
+                .map(|p| (p.mailbox_id.as_str(), p.done, p.total)),
+            Some((id, 30, 30)),
+            "{progress:?}"
+        );
+        let cached = people::load_cache(&dir, indexed_at).expect("cache written");
+        assert_eq!(cached.indexed_at, indexed_at);
+        assert_eq!(cached.people.len(), 11);
+
+        // Cache hit: the same answer, without a scan (no progress).
+        let second = env
+            .state
+            .people(id, &all, Some(emitter.clone()))
+            .expect("second");
+        assert_eq!(second, first);
+        assert!(events.take().is_empty());
+
+        // Unreadable cache: computed again and rewritten.
+        std::fs::write(dir.join(people::CACHE_FILE), "{}").expect("truncate");
+        let third = env.state.people(id, &all, Some(emitter)).expect("third");
+        assert_eq!(third.total, 11);
+        assert!(!events.take().is_empty());
+        assert!(people::load_cache(&dir, indexed_at).is_some());
+    }
+
+    #[test]
+    fn people_cache_is_rewritten_after_a_rebuild() {
+        let env = env();
+        let path = copy_fixture(&env, "gmail-takeout-sample.mbox");
+        let (ready, _) = open_ready(&env, &path);
+        let id = ready.id.as_str();
+        let dir = env.state.index_dir(id);
+        let cache = dir.join(people::CACHE_FILE);
+        let all = PeopleFilter::default();
+        let before = env.state.people(id, &all, None).expect("before");
+        assert!(cache.is_file());
+
+        let rebuilt = reindex_ready(&env, id);
+        assert_eq!(rebuilt.status, MailboxStatus::Ready, "{rebuilt:?}");
+        // The cache went away with the replaced index directory.
+        assert!(!cache.exists());
+        let indexed_at = read_meta(&dir).expect("meta").indexed_at;
+        let after = env.state.people(id, &all, None).expect("after");
+        assert_eq!(after.total, 11);
+        assert_eq!(after.people, before.people);
+        assert_eq!(after.indexed_at, indexed_at);
+        assert_eq!(
+            people::load_cache(&dir, indexed_at).map(|d| d.indexed_at),
+            Some(indexed_at)
+        );
+
+        // A cache computed from another index is never served.
+        let mut stale = people::load_cache(&dir, indexed_at).expect("cache");
+        stale.indexed_at = indexed_at - 1;
+        stale.people.clear();
+        people::write_cache(&dir, &stale).expect("write");
+        let again = env.state.people(id, &all, None).expect("again");
+        assert_eq!(again.total, 11);
+        assert!(people::load_cache(&dir, indexed_at).is_some());
+
+        // Removing the mailbox deletes the cache with the index directory.
+        env.state.remove(id).expect("remove");
+        assert!(!cache.exists());
+    }
+
+    #[test]
+    fn people_of_an_unknown_mailbox_is_mailbox_not_found() {
+        let env = env();
+        assert!(matches!(
+            env.state
+                .people("0000000000000000", &PeopleFilter::default(), None),
+            Err(AppError::MailboxNotFound(_))
+        ));
+    }
+
+    #[test]
+    fn people_passes_the_filter_through() {
+        let env = env();
+        let path = copy_fixture(&env, "gmail-takeout-sample.mbox");
+        let (ready, _) = open_ready(&env, &path);
+        let filter = PeopleFilter {
+            query: Some("github".to_string()),
+            ..PeopleFilter::default()
+        };
+        let resp = env.state.people(&ready.id, &filter, None).expect("people");
+        assert_eq!(resp.total, 1);
+        assert_eq!(resp.people.len(), 1);
+        assert_eq!(resp.people[0].address, "notifications@github.example");
     }
 
     #[test]

@@ -54,7 +54,7 @@
   "description": "This page lists every command of the Mbox Viewer command line with its arguments, options, class, JSON output and exit codes.",
   "inLanguage": "en",
   "datePublished": "2026-12-06",
-  "dateModified": "2026-12-07",
+  "dateModified": "2026-12-09",
   "url": "https://baptgb.github.io/mbox-viewer/docs/command-line/reference.html",
   "mainEntityOfPage": "https://baptgb.github.io/mbox-viewer/docs/command-line/reference.html",
   "image": "https://baptgb.github.io/mbox-viewer/screenshots/main.png",
@@ -118,7 +118,7 @@
       "name": "How many commands are there?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "There are 48 commands in seven groups. mbox-viewer --help lists them in the same order as this page, and mbox-viewer --help <command> prints the details of one."
+        "text": "There are 49 commands in seven groups. mbox-viewer --help lists them in the same order as this page, and mbox-viewer --help <command> prints the details of one."
       }
     },
     {
@@ -335,7 +335,7 @@
         <ol><li><a href="#read">Read</a></li><li><a href="#mailboxes">Mailboxes</a></li><li><a href="#extract">Extract</a></li><li><a href="#tags-and-folders">Tags and folders</a></li><li><a href="#settings-and-mcp">Settings and MCP</a></li><li><a href="#ai-search-model">AI search model</a></li><li><a href="#info">Info</a></li><li><a href="#which-options-are-there">Which options are there?</a></li><li><a href="#which-exit-codes-does-each-class-return">Which exit codes does each class return?</a></li><li><a href="#faq">Frequently asked questions</a></li><li><a href="#related">Related pages</a></li></ol>
       </nav>
       <div class="doc-content">
-<p>This page lists the 48 commands of Mbox Viewer 0.12.1 in the order of <code>mbox-viewer --help</code>.
+<p>This page lists the 49 commands of Mbox Viewer 0.12.1 in the order of <code>mbox-viewer --help</code>.
 <a href="../../docs/command-line/overview.html">Use Mbox Viewer from a terminal</a> explains how to start the
 executable, how to name a mailbox and what the classes mean. Each class appears in the tables as
 one of three phrases:</p>
@@ -458,6 +458,13 @@ has a value.</p>
 <td><code>--group-by GROUP</code> (required), <code>--limit N</code>, <code>--json</code></td>
 <td>Works while the app is open</td>
 <td>the <code>get_statistics</code> result</td>
+</tr>
+<tr>
+<td><code>--people</code></td>
+<td><code>&lt;mailbox&gt;</code></td>
+<td><code>--query TEXT</code>, <code>--sort FIELD</code>, <code>--order asc|desc</code>, <code>--offset N</code>, <code>--limit N</code>, <code>--json</code></td>
+<td>Works while the app is open</td>
+<td><code>{ &quot;total&quot;, &quot;offset&quot;, &quot;limit&quot;, &quot;people&quot;: [ { &quot;address&quot;, &quot;name&quot;?, &quot;names&quot;?, &quot;domain&quot;?, &quot;messages&quot;, &quot;from&quot;, &quot;to&quot;, &quot;first_date&quot;?, &quot;last_date&quot;?, &quot;threads&quot;, &quot;attachments&quot; } ], &quot;next_offset&quot;? }</code> (the <code>list_people</code> result, where <code>next_offset</code> is the <code>--offset</code> of the next page)</td>
 </tr>
 <tr>
 <td><code>--labels</code></td>
@@ -863,20 +870,26 @@ both modes. When it starts without a command, it stops with exit code 2 and poin
 <tbody><tr>
 <td><code>--limit N</code></td>
 <td>1 to 1000 (default 50), 1 to 50 for <code>--similar</code> (default 10), 1 to 100 for <code>--stats</code> (default 20)</td>
-<td><code>--search</code>, <code>--search-all</code>, <code>--similar</code>, <code>--stats</code></td>
+<td><code>--search</code>, <code>--search-all</code>, <code>--people</code>, <code>--similar</code>, <code>--stats</code></td>
 <td>It sets how many results are printed.</td>
 </tr>
 <tr>
 <td><code>--offset N</code></td>
-<td>0 to 10000 (default 0)</td>
-<td><code>--search</code>, <code>--search-all</code></td>
+<td>0 to 10000 (default 0), 0 to 100000 for <code>--people</code></td>
+<td><code>--search</code>, <code>--search-all</code>, <code>--people</code></td>
 <td>It skips that many results first.</td>
 </tr>
 <tr>
 <td><code>--sort ORDER</code></td>
-<td><code>date_desc</code> (default), <code>date_asc</code> or <code>relevance</code></td>
-<td><code>--search</code>, <code>--search-all</code></td>
-<td>It orders the results.</td>
+<td><code>date_desc</code> (default), <code>date_asc</code> or <code>relevance</code>, or a field for <code>--people</code></td>
+<td><code>--search</code>, <code>--search-all</code>, <code>--people</code></td>
+<td>It orders the results. With <code>--people</code>, the field is <code>messages</code> (the default), <code>from</code>, <code>to</code>, <code>first</code>, <code>last</code>, <code>threads</code>, <code>attachments</code>, <code>name</code> or <code>address</code>.</td>
+</tr>
+<tr>
+<td><code>--order asc|desc</code></td>
+<td><code>asc</code> or <code>desc</code></td>
+<td><code>--people</code></td>
+<td>It sorts in ascending or descending order. By default, the largest counts and the most recent dates are first, and names and addresses are in alphabetical order.</td>
 </tr>
 <tr>
 <td><code>--mode MODE</code></td>
@@ -898,9 +911,9 @@ both modes. When it starts without a command, it stops with exit code 2 and poin
 </tr>
 <tr>
 <td><code>--query QUERY</code></td>
-<td>A query</td>
-<td><code>--export</code>, <code>--extract</code>, the bulk commands, <code>--create-folder</code>, <code>--create-dynamic-folder</code>, <code>--set-folder-query</code></td>
-<td>It selects the messages that match. An empty query selects every message.</td>
+<td>A query, or for <code>--people</code> some words (up to 200 characters)</td>
+<td><code>--export</code>, <code>--extract</code>, the bulk commands, <code>--create-folder</code>, <code>--create-dynamic-folder</code>, <code>--set-folder-query</code>, <code>--people</code></td>
+<td>It selects the messages that match. An empty query selects every message. With <code>--people</code>, it keeps the people whose name, address or domain contains every word, with case and accents ignored.</td>
 </tr>
 <tr>
 <td><code>--ids LIST</code></td>
@@ -1130,7 +1143,7 @@ either complete or absent.</p>
       <div class="faq">
       <details open>
         <summary>How many commands are there?</summary>
-        <div class="faq-answer"><p>There are 48 commands in seven groups. <code>mbox-viewer --help</code> lists them in the same order as this page, and <code>mbox-viewer --help &lt;command&gt;</code> prints the details of one.</p></div>
+        <div class="faq-answer"><p>There are 49 commands in seven groups. <code>mbox-viewer --help</code> lists them in the same order as this page, and <code>mbox-viewer --help &lt;command&gt;</code> prints the details of one.</p></div>
       </details>
       <details>
         <summary>Which commands need the app to be closed?</summary>
@@ -1171,11 +1184,11 @@ either complete or absent.</p>
         <li><a href="../../docs/command-line/extract-from-an-archive.html">Extract the messages that match a search</a><span>Export the messages that match a query straight from an mbox file or a Google Takeout archive, without adding it to the library and while the app stays open.</span></li>
         <li><a href="../../docs/command-line/tags-and-folders.html">Tag and file messages from a script</a><span>Create tags and folders, tag and file messages by query or by id and refresh dynamic folders from a terminal, while the app stays open.</span></li>
         <li><a href="../../docs/command-line/settings-and-ai-model.html">Change settings and the AI model from a terminal</a><span>Read and change the settings of Mbox Viewer, share mailboxes with AI assistants, print the MCP configuration and install the AI search model from a terminal.</span></li>
-        <li><a href="../../docs/mcp/tools.html">Tools reference</a><span>The Mbox Viewer MCP server provides 18 tools, 3 prompts and resources. This page gives their parameters, answers, limits and error codes.</span></li>
+        <li><a href="../../docs/mcp/tools.html">Tools reference</a><span>The Mbox Viewer MCP server provides 19 tools, 3 prompts and resources. This page gives their parameters, answers, limits and error codes.</span></li>
       </ul>
     </section>
     <footer class="doc-meta">
-      <p>Last updated: <time datetime="2026-12-07">7 December 2026</time></p>
+      <p>Last updated: <time datetime="2026-12-09">9 December 2026</time></p>
       <p><a href="https://github.com/baptgb/mbox-viewer/blob/main/site-src/docs/en/command-line/reference.md">Edit this page on GitHub</a></p>
     </footer>
     </article>

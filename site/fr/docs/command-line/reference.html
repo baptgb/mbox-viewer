@@ -54,7 +54,7 @@
   "description": "Cette page liste chaque commande de la ligne de commande de Mbox Viewer avec ses arguments, ses options, sa classe, sa sortie JSON et ses codes de sortie.",
   "inLanguage": "fr",
   "datePublished": "2026-12-06",
-  "dateModified": "2026-12-07",
+  "dateModified": "2026-12-09",
   "url": "https://baptgb.github.io/mbox-viewer/fr/docs/command-line/reference.html",
   "mainEntityOfPage": "https://baptgb.github.io/mbox-viewer/fr/docs/command-line/reference.html",
   "image": "https://baptgb.github.io/mbox-viewer/screenshots/main.png",
@@ -118,7 +118,7 @@
       "name": "Combien y a-t-il de commandes ?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Il y a 48 commandes réparties en sept groupes. mbox-viewer --help les liste dans le même ordre que cette page, et mbox-viewer --help <command> affiche le détail de l'une d'elles."
+        "text": "Il y a 49 commandes réparties en sept groupes. mbox-viewer --help les liste dans le même ordre que cette page, et mbox-viewer --help <command> affiche le détail de l'une d'elles."
       }
     },
     {
@@ -335,7 +335,7 @@
         <ol><li><a href="#lecture">Lecture</a></li><li><a href="#boites-mail">Boîtes mail</a></li><li><a href="#extraction">Extraction</a></li><li><a href="#tags-et-dossiers">Tags et dossiers</a></li><li><a href="#reglages-et-mcp">Réglages et MCP</a></li><li><a href="#modele-de-recherche-ia">Modèle de recherche IA</a></li><li><a href="#information">Information</a></li><li><a href="#quelles-sont-les-options">Quelles sont les options ?</a></li><li><a href="#quels-codes-de-sortie-chaque-classe-renvoie-t-elle">Quels codes de sortie chaque classe renvoie-t-elle ?</a></li><li><a href="#faq">Questions fréquentes</a></li><li><a href="#related">Pages liées</a></li></ol>
       </nav>
       <div class="doc-content">
-<p>Cette page liste les 48 commandes de Mbox Viewer 0.12.1 dans l&#39;ordre de
+<p>Cette page liste les 49 commandes de Mbox Viewer 0.12.1 dans l&#39;ordre de
 <code>mbox-viewer --help</code>. <a href="../../../fr/docs/command-line/overview.html">Utiliser Mbox Viewer depuis un terminal</a>
 explique comment lancer l&#39;exécutable, comment désigner une boîte mail et ce que signifient les
 classes. Dans les tableaux, chaque classe apparaît sous l&#39;une de ces trois formules :</p>
@@ -458,6 +458,13 @@ message affiché par <code>--search</code>, et <code>&lt;index&gt;</code> est un
 <td><code>--group-by GROUP</code> (obligatoire), <code>--limit N</code>, <code>--json</code></td>
 <td>Fonctionne avec l&#39;application ouverte</td>
 <td>le résultat de <code>get_statistics</code></td>
+</tr>
+<tr>
+<td><code>--people</code></td>
+<td><code>&lt;mailbox&gt;</code></td>
+<td><code>--query TEXT</code>, <code>--sort FIELD</code>, <code>--order asc|desc</code>, <code>--offset N</code>, <code>--limit N</code>, <code>--json</code></td>
+<td>Fonctionne avec l&#39;application ouverte</td>
+<td><code>{ &quot;total&quot;, &quot;offset&quot;, &quot;limit&quot;, &quot;people&quot;: [ { &quot;address&quot;, &quot;name&quot;?, &quot;names&quot;?, &quot;domain&quot;?, &quot;messages&quot;, &quot;from&quot;, &quot;to&quot;, &quot;first_date&quot;?, &quot;last_date&quot;?, &quot;threads&quot;, &quot;attachments&quot; } ], &quot;next_offset&quot;? }</code> (le résultat de <code>list_people</code>, où <code>next_offset</code> est l&#39;<code>--offset</code> de la page suivante)</td>
 </tr>
 <tr>
 <td><code>--labels</code></td>
@@ -866,20 +873,26 @@ cette page et les deux modes. Lancée sans commande, elle s&#39;arrête avec le 
 <tbody><tr>
 <td><code>--limit N</code></td>
 <td>1 à 1000 (50 par défaut), 1 à 50 pour <code>--similar</code> (10 par défaut), 1 à 100 pour <code>--stats</code> (20 par défaut)</td>
-<td><code>--search</code>, <code>--search-all</code>, <code>--similar</code>, <code>--stats</code></td>
+<td><code>--search</code>, <code>--search-all</code>, <code>--people</code>, <code>--similar</code>, <code>--stats</code></td>
 <td>Elle fixe le nombre de résultats affichés.</td>
 </tr>
 <tr>
 <td><code>--offset N</code></td>
-<td>0 à 10000 (0 par défaut)</td>
-<td><code>--search</code>, <code>--search-all</code></td>
+<td>0 à 10000 (0 par défaut), 0 à 100000 pour <code>--people</code></td>
+<td><code>--search</code>, <code>--search-all</code>, <code>--people</code></td>
 <td>Elle saute d&#39;abord ce nombre de résultats.</td>
 </tr>
 <tr>
 <td><code>--sort ORDER</code></td>
-<td><code>date_desc</code> (par défaut), <code>date_asc</code> ou <code>relevance</code></td>
-<td><code>--search</code>, <code>--search-all</code></td>
-<td>Elle trie les résultats.</td>
+<td><code>date_desc</code> (par défaut), <code>date_asc</code> ou <code>relevance</code>, ou un champ pour <code>--people</code></td>
+<td><code>--search</code>, <code>--search-all</code>, <code>--people</code></td>
+<td>Elle trie les résultats. Avec <code>--people</code>, le champ est <code>messages</code> (par défaut), <code>from</code>, <code>to</code>, <code>first</code>, <code>last</code>, <code>threads</code>, <code>attachments</code>, <code>name</code> ou <code>address</code>.</td>
+</tr>
+<tr>
+<td><code>--order asc|desc</code></td>
+<td><code>asc</code> ou <code>desc</code></td>
+<td><code>--people</code></td>
+<td>Elle trie dans l&#39;ordre croissant ou décroissant. Par défaut, les nombres et les dates vont du plus grand ou du plus récent au plus petit, et les noms et les adresses suivent l&#39;ordre alphabétique.</td>
 </tr>
 <tr>
 <td><code>--mode MODE</code></td>
@@ -901,9 +914,9 @@ cette page et les deux modes. Lancée sans commande, elle s&#39;arrête avec le 
 </tr>
 <tr>
 <td><code>--query QUERY</code></td>
-<td>Une requête</td>
-<td><code>--export</code>, <code>--extract</code>, les commandes groupées, <code>--create-folder</code>, <code>--create-dynamic-folder</code>, <code>--set-folder-query</code></td>
-<td>Elle sélectionne les messages qui correspondent. Une requête vide sélectionne tous les messages.</td>
+<td>Une requête, ou des mots pour <code>--people</code> (200 caractères au plus)</td>
+<td><code>--export</code>, <code>--extract</code>, les commandes groupées, <code>--create-folder</code>, <code>--create-dynamic-folder</code>, <code>--set-folder-query</code>, <code>--people</code></td>
+<td>Elle sélectionne les messages qui correspondent. Une requête vide sélectionne tous les messages. Avec <code>--people</code>, elle garde les personnes dont le nom, l&#39;adresse ou le domaine contient chacun des mots. Les majuscules et les accents ne comptent pas.</td>
 </tr>
 <tr>
 <td><code>--ids LIST</code></td>
@@ -1133,7 +1146,7 @@ défaut du système, et chacune de ses écritures est soit complète, soit absen
       <div class="faq">
       <details open>
         <summary>Combien y a-t-il de commandes ?</summary>
-        <div class="faq-answer"><p>Il y a 48 commandes réparties en sept groupes. <code>mbox-viewer --help</code> les liste dans le même ordre que cette page, et <code>mbox-viewer --help &lt;command&gt;</code> affiche le détail de l&#39;une d&#39;elles.</p></div>
+        <div class="faq-answer"><p>Il y a 49 commandes réparties en sept groupes. <code>mbox-viewer --help</code> les liste dans le même ordre que cette page, et <code>mbox-viewer --help &lt;command&gt;</code> affiche le détail de l&#39;une d&#39;elles.</p></div>
       </details>
       <details>
         <summary>Quelles commandes ont besoin que l'application soit fermée ?</summary>
@@ -1174,11 +1187,11 @@ défaut du système, et chacune de ses écritures est soit complète, soit absen
         <li><a href="../../../fr/docs/command-line/extract-from-an-archive.html">Extraire les messages qui correspondent à une recherche</a><span>Exportez les résultats d'une requête depuis un fichier mbox ou une archive Takeout. L'archive n'entre pas dans l'application, qui peut rester ouverte.</span></li>
         <li><a href="../../../fr/docs/command-line/tags-and-folders.html">Étiqueter et classer des messages par script</a><span>Créez des tags et des dossiers, classez des messages par requête ou par identifiant et actualisez les dossiers dynamiques, l'application restant ouverte.</span></li>
         <li><a href="../../../fr/docs/command-line/settings-and-ai-model.html">Gérer les réglages et le modèle IA depuis un terminal</a><span>Lisez et modifiez les réglages de Mbox Viewer, partagez des boîtes mail avec les agents IA, affichez la configuration MCP et installez le modèle IA.</span></li>
-        <li><a href="../../../fr/docs/mcp/tools.html">Référence des outils</a><span>Le serveur MCP de Mbox Viewer propose 18 outils, 3 prompts et des ressources. Cette page donne leurs paramètres, leurs limites et leurs codes d'erreur.</span></li>
+        <li><a href="../../../fr/docs/mcp/tools.html">Référence des outils</a><span>Le serveur MCP de Mbox Viewer propose 19 outils, 3 prompts et des ressources. Cette page donne leurs paramètres, leurs limites et leurs codes d'erreur.</span></li>
       </ul>
     </section>
     <footer class="doc-meta">
-      <p>Dernière mise à jour : <time datetime="2026-12-07">7 décembre 2026</time></p>
+      <p>Dernière mise à jour : <time datetime="2026-12-09">9 décembre 2026</time></p>
       <p><a href="https://github.com/baptgb/mbox-viewer/blob/main/site-src/docs/fr/command-line/reference.md">Modifier cette page sur GitHub</a></p>
     </footer>
     </article>

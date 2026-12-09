@@ -12,12 +12,14 @@ use crate::annotations::FOLDER_ADD_CAP;
 use crate::export::{ExportFormat, MAX_EXPORT_MESSAGES};
 use crate::import::archive::is_zip_name;
 use crate::index::{
-    DEFAULT_STATS_LIMIT, GroupBy, MAX_SIMILAR_LIMIT, MAX_STATS_LIMIT, SearchMode, SortOrder,
+    DEFAULT_PEOPLE_LIMIT, DEFAULT_STATS_LIMIT, GroupBy, MAX_PEOPLE_LIMIT, MAX_SIMILAR_LIMIT,
+    MAX_STATS_LIMIT, PeopleOrder, PeopleSort, SearchMode, SortOrder,
 };
 use crate::mcp::export_tool::{export_name, format_of};
 use crate::mcp::insight::{
-    ATTACHMENT_DEFAULT_CHARS, ATTACHMENT_MAX_CHARS, ATTACHMENT_MIN_CHARS, SIMILAR_DEFAULT_LIMIT,
-    group_by_of,
+    ATTACHMENT_DEFAULT_CHARS, ATTACHMENT_MAX_CHARS, ATTACHMENT_MIN_CHARS, PEOPLE_MAX_OFFSET,
+    PEOPLE_MAX_QUERY_CHARS, PEOPLE_SORTS, SIMILAR_DEFAULT_LIMIT, group_by_of, people_order_of,
+    people_sort_of,
 };
 use crate::mcp::params::COLOR_NAMES;
 use crate::mcp::tools::{MAX_QUERY_CHARS, MESSAGE_MAX_CHARS, MESSAGE_MIN_CHARS, SEARCH_MAX_OFFSET};
@@ -76,6 +78,15 @@ pub enum Command {
         group_by: GroupBy,
         limit: usize,
     },
+    /// `--people` (v0.13): the people directory of a mailbox, filtered, sorted and paged.
+    People {
+        mailbox: String,
+        query: Option<String>,
+        sort: Option<PeopleSort>,
+        order: Option<PeopleOrder>,
+        offset: usize,
+        limit: usize,
+    },
     /// `--similar` (v0.6).
     Similar {
         mailbox: String,
@@ -127,6 +138,7 @@ impl Command {
             Command::Labels { .. } => "--labels",
             Command::TagsAndFolders { .. } => "--tags-and-folders",
             Command::Stats { .. } => "--stats",
+            Command::People { .. } => "--people",
             Command::Similar { .. } => "--similar",
             Command::AttachmentText { .. } => "--attachment-text",
             Command::Export { .. } => "--export",
@@ -1181,6 +1193,49 @@ impl Parsed {
                     limit,
                 }
             }
+            "--people" => {
+                let mailbox = self.mailbox()?;
+                self.exactly(1, "a mailbox only")?;
+                let query = match self.value("--query") {
+                    Some(text) if text.chars().count() > PEOPLE_MAX_QUERY_CHARS => {
+                        return Err(usage(format!(
+                            "--query must have at most {PEOPLE_MAX_QUERY_CHARS} characters with \
+                             --people"
+                        )));
+                    }
+                    other => other.map(str::to_string),
+                };
+                let sort = match self.value("--sort") {
+                    None => None,
+                    Some(value) => Some(people_sort_of(value).ok_or_else(|| {
+                        usage(format!(
+                            "--sort accepts {} with --people (got {})",
+                            PEOPLE_SORTS.join(", "),
+                            shown(value)
+                        ))
+                    })?),
+                };
+                let order = match self.value("--order") {
+                    None => None,
+                    Some(value) => Some(people_order_of(value).ok_or_else(|| {
+                        usage(format!(
+                            "--order accepts asc or desc (got {})",
+                            shown(value)
+                        ))
+                    })?),
+                };
+                let offset = self
+                    .number("--offset", 0, PEOPLE_MAX_OFFSET)?
+                    .map_or(0, |n| usize::try_from(n).unwrap_or(0));
+                Command::People {
+                    mailbox,
+                    query,
+                    sort,
+                    order,
+                    offset,
+                    limit: self.limit(1, MAX_PEOPLE_LIMIT, DEFAULT_PEOPLE_LIMIT)?,
+                }
+            }
             "--similar" => {
                 let mailbox = self.mailbox()?;
                 let id = self.message_id(1)?;
@@ -1861,6 +1916,57 @@ mod tests {
     }
 
     #[test]
+    fn people_options_are_parsed_and_checked() {
+        assert_eq!(
+            command(&["--people", "inbox"]),
+            Command::People {
+                mailbox: "inbox".into(),
+                query: None,
+                sort: None,
+                order: None,
+                offset: 0,
+                limit: DEFAULT_PEOPLE_LIMIT,
+            }
+        );
+        assert_eq!(
+            command(&[
+                "--people",
+                "inbox",
+                "--query",
+                "alice",
+                "--sort=last",
+                "--order",
+                "asc",
+                "--offset",
+                "100000",
+                "--limit",
+                "1000",
+            ]),
+            Command::People {
+                mailbox: "inbox".into(),
+                query: Some("alice".into()),
+                sort: Some(PeopleSort::Last),
+                order: Some(PeopleOrder::Asc),
+                offset: 100_000,
+                limit: 1000,
+            }
+        );
+        for value in PEOPLE_SORTS {
+            assert!(people_sort_of(value).is_some(), "{value}");
+        }
+        assert!(err(&["--people", "inbox", "--sort", "relevance"]).contains("--sort accepts"));
+        assert!(err(&["--people", "inbox", "--order", "up"]).contains("--order accepts asc"));
+        assert!(err(&["--people", "inbox", "--limit", "1001"]).contains("from 1 to 1000"));
+        assert!(err(&["--people", "inbox", "--offset", "100001"]).contains("from 0 to 100000"));
+        assert!(err(&["--people", "inbox", "--query", &"q".repeat(201)]).contains("at most 200"));
+        assert!(err(&["--people", "inbox", "x"]).contains("not expected"));
+        assert!(err(&["--people"]).contains("needs a mailbox"));
+        assert!(err(&["--search", "inbox", "--order", "asc"]).contains("only applies to --people"));
+        // --sort keeps the values of the search commands there.
+        assert!(err(&["--search", "inbox", "--sort", "name"]).contains("--sort accepts date_desc"));
+    }
+
+    #[test]
     fn stats_similar_and_attachment_text() {
         assert_eq!(
             command(&[
@@ -2180,6 +2286,7 @@ mod tests {
             "--save-attachment" => vec!["--save-attachment", "inbox", "1", "0", "--out", "-"],
             "--similar" => vec!["--similar", "inbox", "1"],
             "--stats" => vec!["--stats", "inbox", "--group-by", "month"],
+            "--people" => vec!["--people", "inbox"],
             "--labels" => vec!["--labels", "inbox"],
             "--suggest-senders" => vec!["--suggest-senders", "inbox", "al"],
             "--list-archive" => vec!["--list-archive", "takeout.zip"],

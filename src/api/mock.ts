@@ -22,6 +22,7 @@
 
 import { safeFileName } from "../lib/attachments";
 import { fold } from "../lib/fold";
+import { aggregatePeople, defaultOrder, filterPeople, sortPeople } from "../lib/people";
 import { DEFAULT_MCP, normalizeMcp } from "../lib/mcp";
 import { splitPart } from "../lib/sources";
 import { DEFAULT_UPDATES, normalizeUpdates } from "../lib/updates";
@@ -56,6 +57,8 @@ import type {
   McpSettings,
   MessageDetail,
   MessageSummary,
+  PeopleProgress,
+  Person,
   Settings,
   Suggestion,
 } from "./types";
@@ -79,7 +82,25 @@ const listeners = {
   progress: new Set<Listener<IndexingProgress>>(),
   updated: new Set<Listener<MailboxInfo>>(),
   openFiles: new Set<Listener<string[]>>(),
+  people: new Set<Listener<PeopleProgress>>(),
 };
+
+/** Page size of the app and cap of `get_people` (backend `APP_PEOPLE_PAGE`). */
+const PEOPLE_MAX_LIMIT = 5000;
+/** Directory of each mailbox, kept while its index generation is the same (the backend cache). */
+const peopleCache = new WeakMap<MockMailbox, { generation: number; people: Person[]; computedAt: number }>();
+
+/** The directory of a ready mailbox: computed on the first call of a generation, with progress events. */
+function peopleOf(mb: MockMailbox): { people: Person[]; computedAt: number } {
+  const cached = peopleCache.get(mb);
+  if (cached && cached.generation === mb.generation) return cached;
+  const total = mb.messages.length;
+  const people = aggregatePeople(mb.messages.map((m) => m.summary));
+  const entry = { generation: mb.generation, people, computedAt: Math.floor(Date.now() / 1000) };
+  peopleCache.set(mb, entry);
+  for (const cb of listeners.people) cb({ mailbox_id: mb.info.id, done: total, total });
+  return entry;
+}
 
 const mailboxes = new Map<string, MockMailbox>();
 
@@ -797,6 +818,24 @@ export const mockApi: Api = {
     return mockStatistics(mb.messages, query, groupBy, limit, Date.now(), mb.ann);
   },
 
+  async getPeople(mailboxId, filter) {
+    const mb = readyMailbox(mailboxId);
+    const { people, computedAt } = peopleOf(mb);
+    const sort = filter.sort ?? "messages";
+    const order = filter.order ?? defaultOrder(sort);
+    const offset = Math.max(0, Math.floor(filter.offset ?? 0));
+    const limit = Math.min(PEOPLE_MAX_LIMIT, Math.max(1, Math.floor(filter.limit ?? 50)));
+    const matching = sortPeople(filterPeople(people, filter.query ?? ""), sort, order);
+    return clone({
+      total: matching.length,
+      offset,
+      limit,
+      people: matching.slice(offset, offset + limit),
+      indexed_at: mb.info.indexed_at ?? 0,
+      computed_at: computedAt,
+    });
+  },
+
   async searchSimilar(mailboxId, id, limit) {
     const mb = getMailbox(mailboxId);
     getMsg(mb, id);
@@ -1116,6 +1155,11 @@ export const mockApi: Api = {
   async onIndexingProgress(cb): Promise<Unsubscribe> {
     listeners.progress.add(cb);
     return () => listeners.progress.delete(cb);
+  },
+
+  async onPeopleProgress(cb): Promise<Unsubscribe> {
+    listeners.people.add(cb);
+    return () => listeners.people.delete(cb);
   },
 
   async onMailboxUpdated(cb): Promise<Unsubscribe> {

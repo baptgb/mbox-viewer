@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Référence des outils | Mbox Viewer</title>
-<meta name="description" content="Le serveur MCP de Mbox Viewer propose 18 outils, 3 prompts et des ressources. Cette page donne leurs paramètres, leurs limites et leurs codes d'erreur.">
+<meta name="description" content="Le serveur MCP de Mbox Viewer propose 19 outils, 3 prompts et des ressources. Cette page donne leurs paramètres, leurs limites et leurs codes d'erreur.">
 <link rel="canonical" href="https://baptgb.github.io/mbox-viewer/fr/docs/mcp/tools.html">
 <link rel="alternate" hreflang="en" href="https://baptgb.github.io/mbox-viewer/docs/mcp/tools.html">
 <link rel="alternate" hreflang="fr" href="https://baptgb.github.io/mbox-viewer/fr/docs/mcp/tools.html">
@@ -12,7 +12,7 @@
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Mbox Viewer">
 <meta property="og:title" content="Référence des outils">
-<meta property="og:description" content="Le serveur MCP de Mbox Viewer propose 18 outils, 3 prompts et des ressources. Cette page donne leurs paramètres, leurs limites et leurs codes d'erreur.">
+<meta property="og:description" content="Le serveur MCP de Mbox Viewer propose 19 outils, 3 prompts et des ressources. Cette page donne leurs paramètres, leurs limites et leurs codes d'erreur.">
 <meta property="og:url" content="https://baptgb.github.io/mbox-viewer/fr/docs/mcp/tools.html">
 <meta property="og:image" content="https://baptgb.github.io/mbox-viewer/screenshots/main.png">
 <meta property="og:image:width" content="2560">
@@ -22,7 +22,7 @@
 <meta property="og:locale:alternate" content="en_US">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Référence des outils">
-<meta name="twitter:description" content="Le serveur MCP de Mbox Viewer propose 18 outils, 3 prompts et des ressources. Cette page donne leurs paramètres, leurs limites et leurs codes d'erreur.">
+<meta name="twitter:description" content="Le serveur MCP de Mbox Viewer propose 19 outils, 3 prompts et des ressources. Cette page donne leurs paramètres, leurs limites et leurs codes d'erreur.">
 <meta name="twitter:image" content="https://baptgb.github.io/mbox-viewer/screenshots/main.png">
 <meta name="twitter:image:alt" content="Mbox Viewer affichant une boîte de réception avec un message ouvert">
 <meta name="theme-color" content="#efebec" media="(prefers-color-scheme: light)">
@@ -51,10 +51,10 @@
   "@context": "https://schema.org",
   "@type": "TechArticle",
   "headline": "Référence des outils",
-  "description": "Le serveur MCP de Mbox Viewer propose 18 outils, 3 prompts et des ressources. Cette page donne leurs paramètres, leurs limites et leurs codes d'erreur.",
+  "description": "Le serveur MCP de Mbox Viewer propose 19 outils, 3 prompts et des ressources. Cette page donne leurs paramètres, leurs limites et leurs codes d'erreur.",
   "inLanguage": "fr",
-  "datePublished": "2026-12-07",
-  "dateModified": "2026-12-07",
+  "datePublished": "2026-12-09",
+  "dateModified": "2026-12-09",
   "url": "https://baptgb.github.io/mbox-viewer/fr/docs/mcp/tools.html",
   "mainEntityOfPage": "https://baptgb.github.io/mbox-viewer/fr/docs/mcp/tools.html",
   "image": "https://baptgb.github.io/mbox-viewer/screenshots/main.png",
@@ -391,7 +391,7 @@
         <ol><li><a href="#quels-sont-les-outils">Quels sont les outils ?</a></li><li><a href="#quels-parametres-prend-chaque-outil">Quels paramètres prend chaque outil ?</a></li><li><a href="#que-renvoie-chaque-outil">Que renvoie chaque outil ?</a></li><li><a href="#quelles-limites-s-appliquent-aux-reponses">Quelles limites s'appliquent aux réponses ?</a></li><li><a href="#que-signifient-les-indicateurs">Que signifient les indicateurs ?</a></li><li><a href="#que-signifient-les-codes-d-erreur">Que signifient les codes d'erreur ?</a></li><li><a href="#comment-fonctionnent-les-outils-en-detail">Comment fonctionnent les outils en détail ?</a></li><li><a href="#comment-fonctionne-le-parametre-mode">Comment fonctionne le paramètre mode ?</a></li><li><a href="#quelles-ressources-le-serveur-expose-t-il">Quelles ressources le serveur expose-t-il ?</a></li><li><a href="#quels-prompts-le-serveur-propose-t-il">Quels prompts le serveur propose-t-il ?</a></li><li><a href="#faq">Questions fréquentes</a></li><li><a href="#related">Pages liées</a></li></ol>
       </nav>
       <div class="doc-content">
-<p>Le serveur MCP de Mbox Viewer propose 18 outils. Onze lisent les données des boîtes mail
+<p>Le serveur MCP de Mbox Viewer propose 19 outils. Douze lisent les données des boîtes mail
 partagées. Cinq modifient les tags et les dossiers virtuels et demandent
 <strong>Autoriser les modifications des tags et des dossiers</strong>. Les deux derniers, <code>save_attachment</code> et
 <code>export_messages</code>, écrivent un fichier et demandent un dossier d&#39;export. Tous les outils sauf
@@ -464,6 +464,12 @@ plusieurs ressources, décrits à la fin de cette page.</p>
 <td>0.6.0</td>
 </tr>
 <tr>
+<td><code>list_people</code></td>
+<td>Donne la liste des personnes d&#39;une boîte mail avec le nombre de messages échangés avec chacune, leurs dates, le nombre de conversations et de pièces jointes.</td>
+<td>Lecture</td>
+<td>0.13.0</td>
+</tr>
+<tr>
 <td><code>search_similar</code></td>
 <td>Trouve les messages les plus proches d&#39;un message, d&#39;après les mots de son objet, de son corps, des noms de ses pièces jointes et de leur texte. Si le modèle de recherche IA est installé, il tient aussi compte du sujet du message.</td>
 <td>Lecture</td>
@@ -533,7 +539,7 @@ peut ainsi vous avertir avant un appel qui modifie quelque chose.</p>
 </tr>
 </thead>
 <tbody><tr>
-<td>Lecture (11 outils)</td>
+<td>Lecture (12 outils)</td>
 <td><code>true</code></td>
 <td><code>false</code></td>
 <td><code>true</code></td>
@@ -615,6 +621,11 @@ répond <code>invalid_argument</code>.</p>
 <td><code>get_statistics</code></td>
 <td><code>mailbox</code>, <code>group_by</code> (<code>sender</code>, <code>domain</code>, <code>month</code>, <code>label</code> ou <code>weekday</code>)</td>
 <td><code>query</code> (vide pour tous les messages), <code>limit</code> (de 1 à 100, 20 par défaut, borné)</td>
+</tr>
+<tr>
+<td><code>list_people</code></td>
+<td><code>mailbox</code></td>
+<td><code>query</code> (200 caractères au plus, vide pour tout le monde), <code>sort</code> (<code>messages</code> par défaut, <code>from</code>, <code>to</code>, <code>first</code>, <code>last</code>, <code>threads</code>, <code>attachments</code>, <code>name</code> ou <code>address</code>), <code>order</code> (<code>asc</code> ou <code>desc</code>), <code>offset</code> (de 0 à 100 000), <code>limit</code> (de 1 à 1 000, 50 par défaut, borné)</td>
 </tr>
 <tr>
 <td><code>search_similar</code></td>
@@ -730,6 +741,10 @@ ne modifient rien, car c&#39;est la requête de ce dossier qui décide de ses me
 <td><code>group_by</code>, <code>total</code>, <code>limit</code>, <code>distinct</code> (le nombre de groupes avant la limite), <code>missing</code> (les messages sans valeur pour le regroupement) et <code>buckets</code>, chacun avec <code>key</code> et <code>count</code></td>
 </tr>
 <tr>
+<td><code>list_people</code></td>
+<td><code>total</code> (les personnes qui correspondent à <code>query</code>), <code>offset</code>, <code>limit</code> et <code>people</code>, chacune avec <code>address</code>, <code>name</code>, <code>names</code> (jusqu&#39;à 5 noms vus avec l&#39;adresse), <code>domain</code>, <code>messages</code>, <code>from</code>, <code>to</code>, <code>first_date</code>, <code>last_date</code>, <code>threads</code> et <code>attachments</code>, ainsi que <code>next_offset</code> quand il reste des personnes. Une longue page peut renvoyer moins de personnes que <code>limit</code>, avec <code>truncated: true</code>, et <code>next_offset</code> commence alors juste après la dernière personne renvoyée</td>
+</tr>
+<tr>
 <td><code>search_similar</code></td>
 <td><code>id</code>, <code>limit</code> et <code>items</code>, avec les mêmes champs que les éléments de <code>search_messages</code></td>
 </tr>
@@ -787,6 +802,10 @@ ne modifient rien, car c&#39;est la requête de ce dossier qui décide de ses me
 <tbody><tr>
 <td>Résultats de recherche par page</td>
 <td>20 par défaut, 50 au maximum</td>
+</tr>
+<tr>
+<td>Personnes par page</td>
+<td>50 par défaut, 1 000 au maximum</td>
 </tr>
 <tr>
 <td>Extrait de recherche</td>
@@ -968,6 +987,13 @@ calendrier et couvrent les mois les plus récents qui ont des messages. Les mois
 Le domaine est la partie de l&#39;adresse de l&#39;expéditeur après le @. La page
 <a href="../../../fr/docs/search/statistics-and-filters.html">Statistiques et filtres</a> montre les mêmes comptes dans
 l&#39;application.</li>
+<li><code>list_people</code> donne chaque adresse vue dans From, To ou Cc. <code>messages</code> compte les messages où
+l&#39;adresse apparaît, <code>from</code> ceux qu&#39;elle a envoyés, et <code>to</code> ceux qu&#39;elle a reçus en To ou en Cc.
+Un message qu&#39;une personne s&#39;envoie à elle-même compte une fois dans <code>from</code>. <code>threads</code> compte
+les conversations et <code>attachments</code> les pièces jointes de ces messages. <code>name</code> est le nom vu le
+plus souvent avec l&#39;adresse. Les personnes qui ont le plus de messages arrivent en tête. Par
+défaut, les nombres et les dates vont du plus grand ou du plus récent au plus petit, et les noms
+et les adresses suivent l&#39;ordre alphabétique.</li>
 <li><code>search_similar</code> choisit les mots marquants d&#39;un message, dans son objet, son corps, les noms de
 ses pièces jointes et leur texte, et renvoie les messages qui en partagent le plus. Quand le
 modèle de recherche IA est installé et que le message est préparé, il fusionne ces
@@ -1171,7 +1197,7 @@ autorisations que n&#39;importe quel autre appel, et le journal d&#39;audit cons
       </ul>
     </section>
     <footer class="doc-meta">
-      <p>Dernière mise à jour : <time datetime="2026-12-07">7 décembre 2026</time></p>
+      <p>Dernière mise à jour : <time datetime="2026-12-09">9 décembre 2026</time></p>
       <p><a href="https://github.com/baptgb/mbox-viewer/blob/main/site-src/docs/fr/mcp/tools.md">Modifier cette page sur GitHub</a></p>
     </footer>
     </article>

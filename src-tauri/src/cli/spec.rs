@@ -65,19 +65,28 @@ pub static OPTIONS: &[OptionSpec] = &[
     OptionSpec {
         name: "--limit",
         value: Some("N"),
-        help: "Sets how many results are shown: 1 to 1000 for --search and --search-all \
-               (default 50), 1 to 50 for --similar (default 10), 1 to 100 for --stats \
+        help: "Sets how many results are shown: 1 to 1000 for --search, --search-all and \
+               --people (default 50), 1 to 50 for --similar (default 10), 1 to 100 for --stats \
                (default 20).",
     },
     OptionSpec {
         name: "--offset",
         value: Some("N"),
-        help: "Skips this many results first (0 to 10000, default 0).",
+        help: "Skips this many results first (0 to 10000, or 0 to 100000 for --people; default \
+               0).",
     },
     OptionSpec {
         name: "--sort",
         value: Some("ORDER"),
-        help: "Orders the results by date_desc (the default), date_asc or relevance.",
+        help: "Orders the results by date_desc (the default), date_asc or relevance. With \
+               --people: by messages (the default), from, to, first, last, threads, \
+               attachments, name or address.",
+    },
+    OptionSpec {
+        name: "--order",
+        value: Some("asc|desc"),
+        help: "With --people, sorts in ascending or descending order. The default is \
+               descending for counts and dates, ascending for names and addresses.",
     },
     OptionSpec {
         name: "--mode",
@@ -102,7 +111,9 @@ pub static OPTIONS: &[OptionSpec] = &[
         name: "--query",
         value: Some("QUERY"),
         help: "Selects the messages that match this query, in the syntax of the app search box \
-               (an empty query selects every message).",
+               (an empty query selects every message). With --people, keeps the people whose \
+               name, address or domain contains every word of the text (at most 200 \
+               characters).",
     },
     OptionSpec {
         name: "--ids",
@@ -243,7 +254,7 @@ macro_rules! command {
     };
 }
 
-/// The 48 commands, in help order.
+/// The 49 commands, in help order.
 pub static COMMANDS: &[CommandSpec] = &[
     // Read.
     command!(
@@ -335,6 +346,18 @@ pub static COMMANDS: &[CommandSpec] = &[
         "--stats <mailbox> [<query>...] --group-by GROUP [--limit N] [--json]",
         "Counts the messages that match a query by sender, domain, month, label or weekday.",
         ["--group-by", "--limit", "--json"]
+    ),
+    command!(
+        "--people",
+        Read,
+        "Read",
+        "--people <mailbox> [--query TEXT] [--sort FIELD] [--order asc|desc] [--offset N] \
+         [--limit N] [--json]",
+        "Lists the people of a mailbox with how many messages were exchanged, when, in how many \
+         threads and with how many attachments.",
+        [
+            "--query", "--sort", "--order", "--offset", "--limit", "--json"
+        ]
     ),
     command!(
         "--labels",
@@ -738,6 +761,7 @@ pub static GUI_COVERAGE: &[(&str, Coverage)] = &[
     ),
     ("search", Coverage::Cli("--search")),
     ("get_statistics", Coverage::Cli("--stats")),
+    ("get_people", Coverage::Cli("--people")),
     ("search_similar", Coverage::Cli("--similar")),
     ("get_message", Coverage::Cli("--message")),
     ("get_raw_message", Coverage::Cli("--raw")),
@@ -869,6 +893,12 @@ fn json_shape(flag: &str) -> Option<&'static str> {
         }
         "--similar" => "the result of the MCP tool search_similar",
         "--stats" => "the result of the MCP tool get_statistics",
+        "--people" => {
+            "{ \"total\", \"offset\", \"limit\", \"people\": [ { \"address\", \"name\"?, \
+                       \"names\"?, \"domain\"?, \"messages\", \"from\", \"to\", \"first_date\"?, \
+                       \"last_date\"?, \"threads\", \"attachments\" } ], \"next_offset\"?, \
+                       \"flags\"? }, the result of the MCP tool list_people"
+        }
         "--labels" => "the result of the MCP tool list_labels",
         "--suggest-senders" => "{ \"suggestions\": [...] }",
         "--list-archive" => "{ \"entries\": [...] }",
@@ -1200,7 +1230,7 @@ mod tests {
 
     #[test]
     fn every_command_is_listed_once_in_a_known_group_in_help_order() {
-        assert_eq!(COMMANDS.len(), 48);
+        assert_eq!(COMMANDS.len(), 49);
         let mut seen = HashSet::new();
         for command in COMMANDS {
             assert!(seen.insert(command.flag), "{} twice", command.flag);

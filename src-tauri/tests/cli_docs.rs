@@ -97,8 +97,8 @@ fn mentions_matches_whole_flags_only() {
 }
 
 #[test]
-fn the_table_has_the_48_commands() {
-    assert_eq!(COMMANDS.len(), 48);
+fn the_table_has_the_49_commands() {
+    assert_eq!(COMMANDS.len(), 49);
 }
 
 #[test]

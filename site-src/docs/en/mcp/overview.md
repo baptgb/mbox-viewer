@@ -42,7 +42,7 @@ faq:
       for the others.
   - q: How many tools does the server provide?
     a: >-
-      The server provides 18 tools. Eleven of them read data and five change tags and folders.
+      The server provides 19 tools. Twelve of them read data and five change tags and folders.
       `save_attachment` and `export_messages` write a file into the export directory you chose.
   - q: Why does the agent say that a mailbox is not ready?
     a: >-
@@ -69,7 +69,7 @@ and it answers only a client that presents your access token.
 ## What is MCP?
 
 The Model Context Protocol is an open standard that lets an AI application call tools provided by
-another program. Mbox Viewer provides 18 tools. An agent calls them to list your mailboxes, search
+another program. Mbox Viewer provides 19 tools. An agent calls them to list your mailboxes, search
 one mailbox or all of them, and read a message, a whole thread or the text of an attachment. It can
 also count messages by sender or month and find similar messages. If you allow it, the agent can
 tag messages, file them in virtual folders and export them into a folder you choose.

@@ -1430,3 +1430,58 @@ test.describe("Update check", () => {
     await expect(prompt).toHaveCount(0);
   });
 });
+
+test.describe("People directory", () => {
+  test("the people directory lists correspondents and runs a search from the card", async ({ page }) => {
+    await gotoApp(page);
+    await page.getByTestId("sidebar-people").click();
+    await expect(page.getByTestId("people-view")).toBeVisible();
+    await expect(page.getByTestId("people-row").first()).toBeVisible();
+    await page.getByTestId("people-filter").fill("olivia");
+    await expect(page.getByTestId("people-row")).toHaveCount(1);
+    await page.getByTestId("people-row").first().click();
+    await expect(page.getByTestId("people-card")).toContainText("olivia.bennett@brightline.example");
+    await page.getByTestId("people-action-from").click();
+    await expect(page.getByTestId("search-input")).toHaveValue('from:"olivia.bennett@brightline.example"');
+    await expect(page.getByTestId("people-view")).toBeHidden();
+    await expect(page.getByTestId("message-row").first()).toBeVisible();
+  });
+
+  test("sorting by name flips on the second click", async ({ page }) => {
+    await gotoApp(page);
+    await page.getByTestId("sidebar-people").click();
+    const header = page.getByTestId("people-header-name");
+    await expect(header).toHaveAttribute("aria-sort", "none");
+    await expect(page.getByTestId("people-header-messages")).toHaveAttribute("aria-sort", "descending");
+
+    await header.getByRole("button").click();
+    await expect(header).toHaveAttribute("aria-sort", "ascending");
+    await expect(page.getByTestId("people-header-messages")).toHaveAttribute("aria-sort", "none");
+    const firstAscending = await page.getByTestId("people-row").first().getAttribute("data-address");
+
+    await header.getByRole("button").click();
+    await expect(header).toHaveAttribute("aria-sort", "descending");
+    await expect(page.getByTestId("people-row").first()).not.toHaveAttribute("data-address", firstAscending ?? "");
+  });
+
+  test("escape closes the directory", async ({ page }) => {
+    await gotoApp(page);
+    await page.getByTestId("sidebar-people").click();
+    await expect(page.getByTestId("people-view")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByTestId("people-view")).toBeHidden();
+    await expect(rows(page).first()).toBeVisible();
+  });
+
+  test("the directory is in French @fr", async ({ page }) => {
+    await page.goto("/");
+    await expect(page.getByTestId("result-count")).toHaveText(`${TOTAL} messages`);
+    const item = page.getByTestId("sidebar-people");
+    await expect(item.locator(".lb-name")).toHaveText("Personnes");
+    await item.click();
+    const view = page.getByTestId("people-view");
+    await expect(view.getByRole("heading", { level: 1 })).toContainText("Personnes");
+    await page.getByTestId("people-row").first().click();
+    await expect(page.getByTestId("people-action-from")).toHaveText("De cette personne");
+  });
+});

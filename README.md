@@ -520,6 +520,7 @@ from `cmd.exe`: the npm `claude.ps1` shim can swallow the `--`.
 | `suggest_senders` | Up to 10 sender addresses starting with a prefix | Read |
 | `get_attachment_text` | Text extracted from one attachment (PDF, Office, OpenDocument, RTF, text, HTML, `.eml`) | Read |
 | `get_statistics` | Message counts of a query by `sender`, `domain`, `month`, `label` or `weekday` | Read |
+| `list_people` | Everyone seen in From, To or Cc, with message counts, first and last dates, threads and attachments, filtered and sorted, page by page (`offset`, `next_offset`) | Read |
 | `search_similar` | Messages similar to one message (up to 50) | Read |
 | `search_all_mailboxes` | One query over every shared mailbox, results merged with their mailbox id | Read |
 | `create_tag` | Creates a tag (returns the existing one when the name is taken) | Write |
@@ -647,6 +648,7 @@ mbox-viewer --raw "All mail" 1834217 --out message.eml
 mbox-viewer --save-attachment "All mail" 1834217 0 --out ~/Downloads
 mbox-viewer --search-all 'subject:"annual report"' --mode hybrid
 mbox-viewer --stats "All mail" 'after:2024/01/01' --group-by sender
+mbox-viewer --people "All mail" --query olivia --sort last
 mbox-viewer --similar "All mail" 1834217
 mbox-viewer --attachment-text "All mail" 1834217 0
 mbox-viewer --labels "All mail"

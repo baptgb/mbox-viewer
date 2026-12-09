@@ -26,6 +26,8 @@ import {
   type MailboxInfo,
   type MessageDetail,
   type MessageSummary,
+  type PeopleProgress,
+  type PeopleResponse,
   type SearchResponse,
   type SortOrder,
   type QueryCount,
@@ -55,6 +57,7 @@ export const tauriApi: Api = {
   getStatistics: (mailboxId, query, groupBy, limit) =>
     invoke<Statistics>("get_statistics", { mailboxId, query, groupBy, limit }),
   searchSimilar: (mailboxId, id, limit) => invoke<MessageSummary[]>("search_similar", { mailboxId, id, limit }),
+  getPeople: (mailboxId, filter) => invoke<PeopleResponse>("get_people", { mailboxId, filter }),
 
   async pickMailFiles() {
     const result = await open({ multiple: true, directory: false, filters: mailFileFilters() });
@@ -69,6 +72,7 @@ export const tauriApi: Api = {
 
   onIndexingProgress: (cb) => listen<IndexingProgress>(EVENTS.indexingProgress, (e) => cb(e.payload)),
   onMailboxUpdated: (cb) => listen<MailboxInfo>(EVENTS.mailboxUpdated, (e) => cb(e.payload)),
+  onPeopleProgress: (cb) => listen<PeopleProgress>(EVENTS.peopleProgress, (e) => cb(e.payload)),
   onOpenFiles: (cb) => listen<string[]>(EVENTS.openFiles, (e) => cb(e.payload)),
   onDropFiles: (cb) =>
     getCurrentWebview().onDragDropEvent((event) => {

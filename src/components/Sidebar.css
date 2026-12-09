@@ -150,6 +150,9 @@
 .sb-labels {
   padding-bottom: 8px;
 }
+.sb-people {
+  padding: 4px 0 8px;
+}
 .lb-item {
   display: flex;
   align-items: center;

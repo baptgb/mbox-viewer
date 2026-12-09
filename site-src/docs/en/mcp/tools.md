@@ -1,9 +1,9 @@
 ---
 title: Tools reference
-description: The Mbox Viewer MCP server provides 18 tools, 3 prompts and resources. This page gives their parameters, answers, limits and error codes.
+description: The Mbox Viewer MCP server provides 19 tools, 3 prompts and resources. This page gives their parameters, answers, limits and error codes.
 section: mcp
 order: 6
-updated: 2026-12-07
+updated: 2026-12-09
 related:
   - mcp/overview
   - mcp/permissions
@@ -77,7 +77,7 @@ faq:
       supports MCP prompts lists them in its menu, and Claude Code offers them as slash commands.
 ---
 
-The Mbox Viewer MCP server provides 18 tools. Eleven of them read data from the shared mailboxes.
+The Mbox Viewer MCP server provides 19 tools. Twelve of them read data from the shared mailboxes.
 Five change tags and virtual folders and need **Allow changes to tags and folders**. The last two,
 `save_attachment` and `export_messages`, write a file and need an export directory. Every tool
 except `list_mailboxes` and `search_all_mailboxes` takes a `mailbox` parameter, which is the id of
@@ -97,6 +97,7 @@ several resources, described at the end of this page.
 | `suggest_senders` | Suggests up to 10 sender addresses that start with a prefix and puts the most frequent first. | Read | 0.4.0 |
 | `get_attachment_text` | Gives the text extracted from one attachment of a message. | Read | 0.6.0 |
 | `get_statistics` | Counts the messages of a query by sender, domain, month, label or weekday. | Read | 0.6.0 |
+| `list_people` | Lists the people of a mailbox with how many messages were exchanged with each, when, in how many conversations and with how many attachments. | Read | 0.13.0 |
 | `search_similar` | Finds the messages closest to one message, from the words of its subject, body, attachment names and attachment text. With the AI search model installed, it also uses the topic of the message. | Read | 0.6.0 |
 | `search_all_mailboxes` | Searches every shared mailbox with one query and merges the results. | Read | 0.6.0 |
 | `create_tag` | Creates a tag, or returns the existing one with `created: false`. | Write | 0.4.0 |
@@ -112,7 +113,7 @@ warn you before a call that changes something.
 
 | Tools | `readOnlyHint` | `destructiveHint` | `idempotentHint` | `openWorldHint` |
 |---|---|---|---|---|
-| Read (11 tools) | `true` | `false` | `true` | `false` |
+| Read (12 tools) | `true` | `false` | `true` | `false` |
 | Write (5 tools) | `false` | `false` | `true` | `false` |
 | Export (`save_attachment` and `export_messages`) | `false` | `true` | `false` | `false` |
 
@@ -136,6 +137,7 @@ brought back into it, and the answer reports the value used. Any other value out
 | `suggest_senders` | `mailbox` | `prefix` (up to 200 characters, empty for the most frequent senders) |
 | `get_attachment_text` | `mailbox`, `id`, `attachment_index` (from `get_message`) | `max_chars` (1,000 to 200,000, default 20,000, clamped) |
 | `get_statistics` | `mailbox`, `group_by` (`sender`, `domain`, `month`, `label` or `weekday`) | `query` (empty for all messages), `limit` (1 to 100, default 20, clamped) |
+| `list_people` | `mailbox` | `query` (up to 200 characters, empty for everyone), `sort` (`messages` by default, `from`, `to`, `first`, `last`, `threads`, `attachments`, `name` or `address`), `order` (`asc` or `desc`), `offset` (0 to 100,000), `limit` (1 to 1,000, default 50, clamped) |
 | `search_similar` | `mailbox`, `id` | `limit` (1 to 50, default 10, clamped) |
 | `search_all_mailboxes` | None | `query` (up to 2,000 characters, empty for all messages), `limit` (1 to 50, default 20, clamped), `offset` (0 to 10,000), `sort` (`date_desc` by default, `date_asc` or `relevance`), `mode` (`keyword` by default, `semantic` or `hybrid`) |
 | `create_tag` | `mailbox`, `name` (up to 60 characters, no quotation marks) | `color` (0 to 15 or a color name, default 0) |
@@ -174,6 +176,7 @@ Every answer is one block of compact JSON. Empty fields are left out. Addresses 
 | `save_attachment` | `path`, `file_name` and `size` |
 | `get_attachment_text` | `id`, `attachment_index`, `filename`, `mime`, `size`, `format`, `status` (`text`, `no_text` or `unsupported`), `text`, `truncated`, `max_chars`, a `hint` when there is no text, and `flags` |
 | `get_statistics` | `group_by`, `total`, `limit`, `distinct` (the number of groups before the limit), `missing` (the messages without a value for the grouping) and `buckets`, each with `key` and `count` |
+| `list_people` | `total` (the people that match `query`), `offset`, `limit` and `people`, each with `address`, `name`, `names` (up to 5 names seen with the address), `domain`, `messages`, `from`, `to`, `first_date`, `last_date`, `threads` and `attachments`, plus `next_offset` when more people remain. A long page can return fewer people than `limit`, with `truncated: true`, and `next_offset` then starts right after the last person returned |
 | `search_similar` | `id`, `limit` and `items`, with the same fields as the items of `search_messages` |
 | `search_all_mailboxes` | The same fields as `search_messages`, and each item also carries its `mailbox` id. `mailboxes` lists the mailboxes searched with `id` and `name`, and `skipped` lists the shared mailboxes that are not ready with `id`, `name` and `status` |
 | `export_messages` | `path`, `file_name`, `format`, `messages` (the number written), `size`, and `unknown_ids` when some ids do not exist |
@@ -189,6 +192,7 @@ The server bounds every answer to keep the context of the agent small.
 | Item | Limit |
 |---|---|
 | Search results per page | 20 by default, 50 at most |
+| People per page | 50 by default, 1,000 at most |
 | Search snippet | 200 characters, without markup |
 | Text of one message | 20,000 characters, with `truncated: true` beyond |
 | Messages of one thread | 10 by default, 50 at most |
@@ -251,6 +255,12 @@ deserve more detail than the table gives.
   and both are counted in the time zone of the computer, like `after:` and `before:`. The domain is
   the part of the sender address after the @.
   [Statistics and filters](/docs/search/statistics-and-filters) shows the same counts in the app.
+- `list_people` lists every address seen in From, To or Cc. `messages` counts the messages where
+  the address appears, `from` the ones it sent, and `to` the ones it received in To or Cc. A
+  message someone sent to themselves counts once in `from`. `threads` counts the conversations
+  and `attachments` the attachments of those messages. `name` is the name seen most often with
+  the address. The people with the most messages come first. By default, the largest counts and
+  the most recent dates are first, and names and addresses are in alphabetical order.
 - `search_similar` picks the distinctive words of one message, from its subject, its body, the
   names of its attachments and their text, and returns the messages that share the most of them.
   When the AI search model is installed and the message is prepared, it merges these

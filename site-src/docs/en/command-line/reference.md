@@ -3,7 +3,7 @@ title: Command line reference
 description: This page lists every command of the Mbox Viewer command line with its arguments, options, class, JSON output and exit codes.
 section: command-line
 order: 7
-updated: 2026-12-07
+updated: 2026-12-09
 published: 2026-12-06
 related:
   - command-line/overview
@@ -16,7 +16,7 @@ related:
 faq:
   - q: How many commands are there?
     a: >-
-      There are 48 commands in seven groups. `mbox-viewer --help` lists them in the same order as
+      There are 49 commands in seven groups. `mbox-viewer --help` lists them in the same order as
       this page, and `mbox-viewer --help <command>` prints the details of one.
   - q: Which commands need the app to be closed?
     a: >-
@@ -53,7 +53,7 @@ faq:
       this list. An AI assistant starts `--mcp`, and the app runs `--export-mcpb` for you.
 ---
 
-This page lists the 48 commands of Mbox Viewer {{version}} in the order of `mbox-viewer --help`.
+This page lists the 49 commands of Mbox Viewer {{version}} in the order of `mbox-viewer --help`.
 [Use Mbox Viewer from a terminal](/docs/command-line/overview) explains how to start the
 executable, how to name a mailbox and what the classes mean. Each class appears in the tables as
 one of three phrases:
@@ -85,6 +85,7 @@ has a value.
 | `--save-attachment` | `<mailbox> <id> <index>` | `--out FOLDER` or `--out -` (required), `--file-name NAME`, `--overwrite`, `--json` | Works while the app is open | `{ "path", "file_name", "size" }` (the `save_attachment` result). `--out -` writes the bytes and refuses `--json`, `--file-name` and `--overwrite`. |
 | `--similar` | `<mailbox> <id>` | `--limit N`, `--json` | Works while the app is open | the `search_similar` result |
 | `--stats` | `<mailbox> [<query>...]` | `--group-by GROUP` (required), `--limit N`, `--json` | Works while the app is open | the `get_statistics` result |
+| `--people` | `<mailbox>` | `--query TEXT`, `--sort FIELD`, `--order asc\|desc`, `--offset N`, `--limit N`, `--json` | Works while the app is open | `{ "total", "offset", "limit", "people": [ { "address", "name"?, "names"?, "domain"?, "messages", "from", "to", "first_date"?, "last_date"?, "threads", "attachments" } ], "next_offset"? }` (the `list_people` result, where `next_offset` is the `--offset` of the next page) |
 | `--labels` | `<mailbox>` | `--json` | Works while the app is open | the `list_labels` result |
 | `--suggest-senders` | `<mailbox> <prefix>` | `--json` | Works while the app is open | `{ "suggestions": [ { "value", "count" } ] }` |
 
@@ -213,13 +214,14 @@ both modes. When it starts without a command, it stops with exit code 2 and poin
 
 | Option | Values | Commands | Effect |
 |---|---|---|---|
-| `--limit N` | 1 to 1000 (default 50), 1 to 50 for `--similar` (default 10), 1 to 100 for `--stats` (default 20) | `--search`, `--search-all`, `--similar`, `--stats` | It sets how many results are printed. |
-| `--offset N` | 0 to 10000 (default 0) | `--search`, `--search-all` | It skips that many results first. |
-| `--sort ORDER` | `date_desc` (default), `date_asc` or `relevance` | `--search`, `--search-all` | It orders the results. |
+| `--limit N` | 1 to 1000 (default 50), 1 to 50 for `--similar` (default 10), 1 to 100 for `--stats` (default 20) | `--search`, `--search-all`, `--people`, `--similar`, `--stats` | It sets how many results are printed. |
+| `--offset N` | 0 to 10000 (default 0), 0 to 100000 for `--people` | `--search`, `--search-all`, `--people` | It skips that many results first. |
+| `--sort ORDER` | `date_desc` (default), `date_asc` or `relevance`, or a field for `--people` | `--search`, `--search-all`, `--people` | It orders the results. With `--people`, the field is `messages` (the default), `from`, `to`, `first`, `last`, `threads`, `attachments`, `name` or `address`. |
+| `--order asc\|desc` | `asc` or `desc` | `--people` | It sorts in ascending or descending order. By default, the largest counts and the most recent dates are first, and names and addresses are in alphabetical order. |
 | `--mode MODE` | `keyword` (default), `semantic` or `hybrid` | `--search`, `--search-all` | It chooses how the query is matched. The last two need the AI search model. |
 | `--max-chars N` | 1000 to 20000 for `--message`, 1000 to 200000 for `--attachment-text` (default 20000) | `--message`, `--attachment-text` | It cuts the text at N characters. |
 | `--group-by GROUP` | `sender`, `domain`, `month`, `label` or `weekday` | `--stats` | It chooses how the messages are counted. |
-| `--query QUERY` | A query | `--export`, `--extract`, the bulk commands, `--create-folder`, `--create-dynamic-folder`, `--set-folder-query` | It selects the messages that match. An empty query selects every message. |
+| `--query QUERY` | A query, or for `--people` some words (up to 200 characters) | `--export`, `--extract`, the bulk commands, `--create-folder`, `--create-dynamic-folder`, `--set-folder-query`, `--people` | It selects the messages that match. An empty query selects every message. With `--people`, it keeps the people whose name, address or domain contains every word, with case and accents ignored. |
 | `--ids LIST` | Ids separated by commas, or `-` for standard input | `--export`, the bulk commands | It selects the messages with these ids. |
 | `--folder FOLDER` | A folder name or id | `--export`, the bulk commands | It selects the messages of the folder. |
 | `--format FORMAT` | `mbox` (default) or `eml_zip` | `--export`, `--extract` | It writes one `.mbox` file or a zip of `.eml` files. |

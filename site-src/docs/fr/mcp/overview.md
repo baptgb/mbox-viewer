@@ -44,7 +44,7 @@ faq:
       Cursor. Elle donne aussi une commande générique pour les autres clients.
   - q: Combien d'outils le serveur propose-t-il ?
     a: >-
-      Le serveur propose 18 outils. Onze lisent des données et cinq modifient les tags et les
+      Le serveur propose 19 outils. Douze lisent des données et cinq modifient les tags et les
       dossiers. `save_attachment` et `export_messages` écrivent un fichier dans le dossier d'export
       que vous avez choisi.
   - q: Pourquoi l'agent dit-il qu'une boîte mail n'est pas prête ?
@@ -74,7 +74,7 @@ présente votre jeton d'accès.
 ## Qu'est-ce que MCP ?
 
 Le Model Context Protocol est un standard ouvert qui permet à une application d'IA d'appeler les
-outils d'un autre programme. Mbox Viewer en fournit 18. L'agent les appelle pour lister vos boîtes
+outils d'un autre programme. Mbox Viewer en fournit 19. L'agent les appelle pour lister vos boîtes
 mail, chercher dans une boîte ou dans toutes, et lire un message, une conversation entière ou le
 texte d'une pièce jointe. Il peut aussi compter les messages par expéditeur ou par mois et trouver
 des messages similaires. Si vous l'y autorisez, il peut étiqueter des messages, les ranger dans des

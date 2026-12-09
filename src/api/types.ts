@@ -117,6 +117,62 @@ export interface LabelCount {
   count: number;
 }
 
+// --- People directory (v0.13), contracts: "People directory (v0.13)" -----------------------------
+
+export type PeopleSort = "messages" | "from" | "to" | "first" | "last" | "threads" | "attachments" | "name" | "address";
+export type PeopleOrder = "asc" | "desc";
+
+/** One distinct address seen in From, To or Cc of a mailbox (Rust `index::Person`). */
+export interface Person {
+  /** Lowercased address, the key. */
+  address: string;
+  /** Most frequent display name seen with the address; null if none. */
+  name: string | null;
+  /** Every distinct display name, most frequent first, at most 5. */
+  names: string[];
+  domain: string | null;
+  /** Messages where the address is in From, To or Cc. */
+  messages: number;
+  /** Messages where the address is in From. */
+  from_count: number;
+  /** Messages where the address is in To or Cc and not in From. */
+  to_count: number;
+  /** Unix seconds UTC of the first and last dated message; null without a dated message. */
+  first_date: number | null;
+  last_date: number | null;
+  threads: number;
+  attachments: number;
+}
+
+/** Arguments of `get_people`; every field is optional (backend defaults). */
+export interface PeopleFilter {
+  query?: string;
+  sort?: PeopleSort;
+  /** Descending for counts and dates, ascending for name and address when omitted. */
+  order?: PeopleOrder;
+  offset?: number;
+  /** 50 when omitted, clamped to 1..5000. */
+  limit?: number;
+}
+
+export interface PeopleResponse {
+  /** Entries after the filter, before the page cut. */
+  total: number;
+  offset: number;
+  /** Applied (clamped) limit. */
+  limit: number;
+  people: Person[];
+  indexed_at: number;
+  computed_at: number;
+}
+
+/** `people-progress` event: documents scanned while the directory of a mailbox is computed. */
+export interface PeopleProgress {
+  mailbox_id: string;
+  done: number;
+  total: number;
+}
+
 /**
  * Grouping of `get_statistics` (v0.6). Bucket keys: `sender` the lowercase sender address,
  * `domain` its domain, `month` `YYYY-MM` (UTC), `label` the Gmail label, `weekday` `1` (Monday)
@@ -448,6 +504,8 @@ export const EVENTS = {
   modelStatus: "model-status", // payload: ModelStatus
   /** Preparation of a mailbox for meaning search (at most 4 per second per job). */
   embeddingProgress: "embedding-progress", // payload: EmbeddingProgress
+  /** Computation of the people directory of a mailbox (v0.13), every 1 000 documents and at the end. */
+  peopleProgress: "people-progress", // payload: PeopleProgress
 } as const;
 
 // --- Annotations layer (virtual folders, tags) -------------------------------------------------

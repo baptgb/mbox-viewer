@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from "react";
 import type { IndexingProgress, MailboxInfo, MailboxKind } from "../api";
 import { getLocale, t, tn } from "../i18n";
-import { formatSize } from "../lib/format";
+import { formatNumber, formatSize } from "../lib/format";
 import { labelHue, sidebarLabels, systemLabel, type SystemLabel } from "../lib/labels";
 import { indexNeedsRebuild, mailboxLabel, mailboxWarnings, sourceText, sourceTitle, statusText } from "../lib/mailbox";
 import { labelTerm, queryHasTerm, selectTerm, sidebarSelectHandlers } from "../lib/query";
@@ -18,6 +18,7 @@ import {
   MaildirIcon,
   MboxIcon,
   MoreIcon,
+  PeopleIcon,
   PlusIcon,
   SendIcon,
   StarIcon,
@@ -172,6 +173,10 @@ export function Sidebar() {
   const runSearch = useStore((s) => s.runSearch);
   const addHistory = useStore((s) => s.addHistory);
   const setHelpOpen = useStore((s) => s.setHelpOpen);
+  const peopleOpen = useStore((s) => s.peopleOpen);
+  const openPeople = useStore((s) => s.openPeople);
+  const closePeople = useStore((s) => s.closePeople);
+  const peopleCount = useStore((s) => (s.activeMailboxId !== null ? s.peopleCounts[s.activeMailboxId] : undefined));
   const [menu, setMenu] = useState<MenuState | null>(null);
 
   const active = mailboxes.find((m) => m.id === activeId) ?? null;
@@ -214,6 +219,7 @@ export function Sidebar() {
               onClick={() => {
                 if (m.id === activeId) {
                   if (activeQuery) void runSearch("");
+                  else if (peopleOpen) closePeople();
                 } else selectMailbox(m.id);
               }}
               onContextMenu={(e) => {
@@ -283,6 +289,26 @@ export function Sidebar() {
             })}
           </ul>
         </>
+      )}
+
+      {active?.status === "ready" && (
+        <ul className="sb-list sb-people">
+          <li>
+            <button
+              type="button"
+              className={`lb-item${peopleOpen ? " is-active" : ""}`}
+              aria-pressed={peopleOpen}
+              data-testid="sidebar-people"
+              onClick={() => (peopleOpen ? closePeople() : openPeople())}
+            >
+              <span className="lb-icon" aria-hidden="true">
+                <PeopleIcon />
+              </span>
+              <span className="lb-name">{t("sidebar.people")}</span>
+              {peopleCount !== undefined && <span className="lb-count">{formatNumber(peopleCount, getLocale())}</span>}
+            </button>
+          </li>
+        </ul>
       )}
 
       {active?.status === "ready" && <SidebarAnnotations />}

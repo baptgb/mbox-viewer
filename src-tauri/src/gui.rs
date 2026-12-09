@@ -121,6 +121,7 @@ pub fn run() {
             commands::cancel_indexing,
             commands::search,
             commands::get_statistics,
+            commands::get_people,
             commands::search_similar,
             commands::get_message,
             commands::get_raw_message,

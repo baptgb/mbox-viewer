@@ -18,6 +18,10 @@ import {
   type MessageSummary,
   type ModelPrompt,
   type ModelStatus,
+  type PeopleOrder,
+  type PeopleProgress,
+  type PeopleSort,
+  type Person,
   type QueryCount,
   type SearchMode,
   type SearchResponse,
@@ -42,6 +46,7 @@ import { exportFileName } from "./lib/exportFiles";
 import { removeFacet as removeFacetFromQuery, toggleFacet as toggleFacetInQuery, type Facet } from "./lib/facets";
 import { hasExplicitScheme, httpUrl } from "./lib/linkify";
 import { needsAutoRebuild } from "./lib/mailbox";
+import { defaultOrder, personQueries } from "./lib/people";
 import { DEFAULT_MCP, normalizeMcp } from "./lib/mcp";
 import { pushHistory } from "./lib/query";
 import { planOpen, splitPart } from "./lib/sources";
@@ -49,6 +54,8 @@ import { isStringArray, loadJson, saveJson } from "./lib/storage";
 import { DEFAULT_UPDATES, normalizeUpdates } from "./lib/updates";
 
 export const PAGE_SIZE = 50;
+/** Page of `get_people` asked by the People view (the cap of the command, `APP_PEOPLE_PAGE`). */
+export const PEOPLE_PAGE = 5000;
 /** Cap on `limit` applied by the `search` command (contract). */
 const MAX_SEARCH_LIMIT = 200;
 const RECENT_MAX = 8;
@@ -148,6 +155,19 @@ export interface UpdateAnnouncement {
 export type SettingsSection = "general" | "ai" | "mcp" | "updates";
 export type DetailStatus = "idle" | "loading" | "ready" | "error";
 
+/** People directory of one mailbox, loaded page by page by `loadPeople`. */
+export interface PeopleState {
+  mailboxId: string;
+  /** `loading` until the last page arrived; rows already loaded are shown meanwhile. */
+  status: "loading" | "ready" | "error";
+  /** Every person, most messages first (the order of the backend). */
+  items: Person[];
+  total: number;
+  /** Last `people-progress` event of the computation, null before the first one. */
+  progress: PeopleProgress | null;
+  error: string | null;
+}
+
 export interface AppState {
   initialized: boolean;
   mailboxes: MailboxInfo[];
@@ -237,6 +257,18 @@ export interface AppState {
   sortBeforeSemantic: SortOrder | null;
   /** Live preparation counts of the mailboxes being embedded (`embedding-progress`), by mailbox id. */
   embedding: Record<string, EmbeddingProgress>;
+
+  /** People view shown instead of the message list and the reading pane. */
+  peopleOpen: boolean;
+  /** Address of the person shown in the card. */
+  peopleSelected: string | null;
+  /** Filter typed above the table (applied on the client). */
+  peopleFilter: string;
+  peopleSort: PeopleSort;
+  peopleOrder: PeopleOrder;
+  people: PeopleState | null;
+  /** Number of people of each mailbox whose directory was loaded in this session (sidebar). */
+  peopleCounts: Record<string, number>;
 
   init(): Promise<void>;
   applyProgress(p: IndexingProgress): void;
@@ -336,7 +368,7 @@ export interface AppState {
   closeTagPicker(): void;
 
   /** Copies an address to the clipboard ("Address copied" toast). */
-  copyAddress(address: string): Promise<void>;
+  copyAddress(address: string, title?: string): Promise<void>;
   /** Link in an email: http(s) → browser, mailto: → address copied, other scheme → toast. */
   openLink(href: string | null | undefined): Promise<void>;
 
@@ -400,6 +432,21 @@ export interface AppState {
   showModelDialog(): void;
   /** Meaning toggle: on, the search runs in `hybrid` mode sorted by relevance. */
   setSemantic(on: boolean): void;
+
+  /** Shows the People view of the active mailbox, loading its directory when needed. */
+  openPeople(): void;
+  closePeople(): void;
+  /**
+   * Loads the whole directory of `mailboxId`, in pages of `PEOPLE_PAGE` until `total` is reached;
+   * the rows are shown as they arrive. Filtering and sorting then happen on the client.
+   */
+  loadPeople(mailboxId: string): Promise<void>;
+  selectPerson(address: string | null): void;
+  setPeopleFilter(q: string): void;
+  /** Sorts on `sort` (its default order); the same sort again flips the order. */
+  setPeopleSort(sort: PeopleSort): void;
+  /** Runs a search of the card on the selected person (history, search) and closes the view. */
+  runPersonQuery(kind: "all" | "from" | "to" | "attachments"): void;
 }
 
 let searchSeq = 0;
@@ -417,6 +464,8 @@ let folderSyncAgain = false;
 /** The dialog of the model was shown during this start (the proposal comes at most once per start). */
 let modelPromptShown = false;
 let modelSeq = 0;
+/** A newer `loadPeople` makes the pages of an older one stale. */
+let peopleSeq = 0;
 /** Delay between the end of `init()` and the startup update check (spec 6.3: about 5 s after load). */
 const STARTUP_UPDATE_DELAY_MS = 5_000;
 /** Timer of the scheduled startup update check, if any. */
@@ -590,6 +639,13 @@ function initialData() {
     semantic: loadSemantic(),
     sortBeforeSemantic: null as SortOrder | null,
     embedding: {} as Record<string, EmbeddingProgress>,
+    peopleOpen: false,
+    peopleSelected: null as string | null,
+    peopleFilter: "",
+    peopleSort: "messages" as PeopleSort,
+    peopleOrder: "desc" as PeopleOrder,
+    people: null as PeopleState | null,
+    peopleCounts: {} as Record<string, number>,
   };
 }
 
@@ -657,6 +713,7 @@ export const useStore = create<AppState>()((set, get) => ({
   applyMailboxUpdate(m) {
     const prev = get().mailboxes.find((x) => x.id === m.id);
     set((s) => ({ mailboxes: upsert(s.mailboxes, m) }));
+    followNewIndex(prev, m);
     if (prev?.status === "indexing" && m.status === "ready") {
       get().pushToast("success", t("toast.indexed", { name: m.name, count: m.message_count }));
     }
@@ -780,6 +837,11 @@ export const useStore = create<AppState>()((set, get) => ({
     const mb = get().mailboxes.find((m) => m.id === id);
     if (mb?.status === "ready") void get().runSearch();
     else if (mb) autoRebuild(mb);
+    // the People view stays open on the new mailbox
+    if (get().peopleOpen && get().people?.mailboxId !== id) {
+      if (mb?.status === "ready") void get().loadPeople(id);
+      else dropPeople();
+    }
   },
 
   async removeMailbox(id) {
@@ -813,7 +875,9 @@ export const useStore = create<AppState>()((set, get) => ({
     try {
       const api = await getApi();
       const info = await api.reindexMailbox(id);
+      const prev = get().mailboxes.find((x) => x.id === id);
       set((s) => ({ mailboxes: upsert(s.mailboxes, info) }));
+      followNewIndex(prev, info);
       if (get().activeMailboxId === id) {
         searchSeq++;
         detailSeq++;
@@ -841,7 +905,8 @@ export const useStore = create<AppState>()((set, get) => ({
   },
 
   async runSearch(query) {
-    if (query !== undefined) set({ query });
+    // a search typed (or picked) by the user shows its results: the People view closes
+    if (query !== undefined) set({ query, peopleOpen: false });
     const s = get();
     const mailboxId = s.activeMailboxId;
     if (!mailboxId) return;
@@ -1252,13 +1317,13 @@ export const useStore = create<AppState>()((set, get) => ({
     set({ tagPicker: null });
   },
 
-  async copyAddress(address) {
+  async copyAddress(address, title = t("toast.copied")) {
     // whatever the source (headers, body, mailto-requested): no CR/LF or invisible character copied
     const value = cleanAddress(address);
     if (!value) return;
     try {
       await (await getApi()).copyText(value);
-      get().pushToast("success", value, t("toast.copied"));
+      get().pushToast("success", value, title);
     } catch (e) {
       get().reportError(e);
     }
@@ -1281,6 +1346,73 @@ export const useStore = create<AppState>()((set, get) => ({
     }
     // anchor or relative link: silently ignored; unsupported explicit scheme: reported
     if (href && hasExplicitScheme(href)) get().pushToast("info", t("toast.unsupportedLink"));
+  },
+
+  openPeople() {
+    const s = get();
+    const id = s.activeMailboxId;
+    if (!id) return;
+    set({ peopleOpen: true });
+    const ready = s.mailboxes.find((m) => m.id === id)?.status === "ready";
+    if (ready && (s.people?.mailboxId !== id || s.people.status === "error")) void s.loadPeople(id);
+  },
+
+  closePeople() {
+    set({ peopleOpen: false });
+  },
+
+  async loadPeople(mailboxId) {
+    const seq = ++peopleSeq;
+    const changed = get().people?.mailboxId !== mailboxId;
+    set({
+      people: { mailboxId, status: "loading", items: [], total: 0, progress: null, error: null },
+      ...(changed ? { peopleSelected: null } : {}),
+    });
+    try {
+      const api = await getApi();
+      const items: Person[] = [];
+      let total = 0;
+      for (;;) {
+        const page = await api.getPeople(mailboxId, { sort: "messages", order: "desc", offset: items.length, limit: PEOPLE_PAGE });
+        if (seq !== peopleSeq) return;
+        items.push(...page.people);
+        total = page.total;
+        const done = page.people.length === 0 || items.length >= total;
+        set((cur) => ({
+          people: { mailboxId, status: done ? "ready" : "loading", items: [...items], total, progress: cur.people?.progress ?? null, error: null },
+          peopleCounts: { ...cur.peopleCounts, [mailboxId]: total },
+        }));
+        if (done) break;
+      }
+    } catch (e) {
+      if (seq !== peopleSeq) return;
+      set((cur) => ({
+        people: { mailboxId, status: "error", items: cur.people?.items ?? [], total: cur.people?.total ?? 0, progress: null, error: errorMessage(e) },
+      }));
+    }
+  },
+
+  selectPerson(address) {
+    set({ peopleSelected: address });
+  },
+
+  setPeopleFilter(q) {
+    set({ peopleFilter: q });
+  },
+
+  setPeopleSort(sort) {
+    const s = get();
+    if (s.peopleSort === sort) set({ peopleOrder: s.peopleOrder === "asc" ? "desc" : "asc" });
+    else set({ peopleSort: sort, peopleOrder: defaultOrder(sort) });
+  },
+
+  runPersonQuery(kind) {
+    const s = get();
+    if (s.peopleSelected === null) return;
+    const q = personQueries(s.peopleSelected)[kind];
+    s.addHistory(q);
+    set({ peopleOpen: false });
+    void s.runSearch(q);
   },
 
   toggleReader() {
@@ -1686,6 +1818,7 @@ export async function connectBackendEvents(): Promise<() => void> {
     api.onOpenSettings(() => useStore.getState().setSettingsOpen(true)),
     api.onModelStatus((m) => useStore.getState().applyModelStatus(m)),
     api.onEmbeddingProgress((p) => useStore.getState().applyEmbeddingProgress(p)),
+    api.onPeopleProgress(applyPeopleProgress),
   ]);
   // The MCP server runs in another process and writes the annotations file directly: the user
   // usually comes back from the AI client, so its changes are picked up when the window regains
@@ -1701,6 +1834,35 @@ export async function connectBackendEvents(): Promise<() => void> {
     window.removeEventListener("focus", sync);
     document.removeEventListener("visibilitychange", onVisible);
   };
+}
+
+/** A `people-progress` event: kept on the directory being loaded for that mailbox. */
+function applyPeopleProgress(p: PeopleProgress) {
+  useStore.setState((s) =>
+    s.people?.mailboxId === p.mailbox_id && s.people.status === "loading" ? { people: { ...s.people, progress: p } } : {},
+  );
+}
+
+/**
+ * A new index for mailbox `m`, active or not (it became ready, or its `indexed_at` changed): its
+ * directory and sidebar count are outdated. Reloaded when the People view shows it, else dropped.
+ */
+function followNewIndex(prev: MailboxInfo | undefined, m: MailboxInfo) {
+  if (m.status !== "ready" || (prev?.status === "ready" && prev.indexed_at === m.indexed_at)) return;
+  const s = useStore.getState();
+  if (m.id in s.peopleCounts) {
+    const peopleCounts = { ...s.peopleCounts };
+    delete peopleCounts[m.id];
+    useStore.setState({ peopleCounts });
+  }
+  if (s.peopleOpen && s.activeMailboxId === m.id) void s.loadPeople(m.id);
+  else if (s.people?.mailboxId === m.id) dropPeople();
+}
+
+/** Forgets the loaded directory (another mailbox, or a new index generation). */
+function dropPeople() {
+  peopleSeq++;
+  useStore.setState({ people: null, peopleSelected: null });
 }
 
 /**
@@ -1939,6 +2101,7 @@ export function resetStore() {
   detailSeq++;
   annotationsSeq++;
   updateSeq++;
+  peopleSeq++;
   if (startupUpdateTimer !== null) clearTimeout(startupUpdateTimer);
   startupUpdateTimer = null;
   startupUpdateSent = false;
