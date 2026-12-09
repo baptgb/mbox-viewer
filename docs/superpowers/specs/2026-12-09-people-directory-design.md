@@ -265,3 +265,22 @@ it was computed from, `computed_at`.
 - The exact tantivy calls to iterate stored documents by segment and the progress granularity.
 - Row height, column widths, the arrow glyph, and the exact CSS, within the tokens of `App.css`.
 - The `g p` shortcut (only if the help already lists such chords).
+
+## 9. Deviations recorded during implementation
+
+Recorded on 2026-12-09, when the feature was built:
+
+- The person card is a fixed column of 320 px (290 px below a window width of 1 100 px), as in
+  the sketch of 6.3, rather than "the same width as the reading pane".
+- Any `runSearch(query)` closes the view, not only a search typed in the top bar: a click on a
+  label, a folder or a tag closes it too, since the user then navigates to a list of messages.
+- Clicking the active mailbox in the sidebar closes the view (selecting another mailbox keeps it
+  open and reloads, as written in 6.3).
+- The Tauri `Person` JSON keeps `from_count` and `to_count`; the MCP tool `list_people` and the
+  CLI `--people` output name them `from` and `to`.
+- The MCP tool and the CLI return `next_offset` when more people remain after the page, and the
+  MCP page is bounded so that the response stays under the response size cap of the MCP server.
+- The card actions "From them", "To them" and "With attachments" are disabled when their count
+  is 0.
+- After a reindex the directory of that mailbox is dropped from the store, or reloaded when the
+  People view is open on that mailbox.
