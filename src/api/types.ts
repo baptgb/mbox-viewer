@@ -117,11 +117,6 @@ export interface LabelCount {
   count: number;
 }
 
-/**
- * Grouping of `get_statistics` (v0.6). Bucket keys: `sender` the lowercase sender address,
- * `domain` its domain, `month` `YYYY-MM` (UTC), `label` the Gmail label, `weekday` `1` (Monday)
- * to `7` (Sunday), UTC.
- */
 // --- People directory (v0.13), contracts: "People directory (v0.13)" -----------------------------
 
 export type PeopleSort = "messages" | "from" | "to" | "first" | "last" | "threads" | "attachments" | "name" | "address";
@@ -178,6 +173,11 @@ export interface PeopleProgress {
   total: number;
 }
 
+/**
+ * Grouping of `get_statistics` (v0.6). Bucket keys: `sender` the lowercase sender address,
+ * `domain` its domain, `month` `YYYY-MM` (UTC), `label` the Gmail label, `weekday` `1` (Monday)
+ * to `7` (Sunday), UTC.
+ */
 export type StatisticsGroupBy = "sender" | "domain" | "month" | "label" | "weekday";
 
 export interface StatisticsBucket {

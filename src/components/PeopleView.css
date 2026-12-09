@@ -394,8 +394,13 @@
 }
 .pp-card-domain {
   margin: 0;
+  min-width: 0;
   font-size: var(--fs-s);
   color: var(--text-3);
+  /* a long host stays on one line, cut with an ellipsis (the full value is in the tooltip) */
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .pp-facts {
   display: grid;

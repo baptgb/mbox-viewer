@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "../App";
 import { mockApi, resetMock } from "../api/mock";
-import type { PeopleFilter, PeopleResponse, Person } from "../api";
+import type { PeopleFilter, PeopleProgress, PeopleResponse, Person } from "../api";
 import { setLang } from "../i18n";
 import { resetStore, useStore } from "../store";
 
@@ -116,6 +116,8 @@ describe("people view", () => {
     const card = screen.getByTestId("people-card");
     expect(card).toHaveTextContent("Olivia Bennett");
     expect(card).toHaveTextContent("olivia.bennett@brightline.example");
+    // the domain line is cut with an ellipsis when long: its full value is in the tooltip
+    expect(card.querySelector(".pp-card-domain")).toHaveAttribute("title", "brightline.example");
     await act(async () => {
       fireEvent.click(screen.getByTestId("people-action-from"));
     });
@@ -248,5 +250,124 @@ describe("people view", () => {
     });
     expect(screen.queryByTestId("people-loading")).toBeNull();
     expect(screen.getByTestId("people-empty")).toHaveTextContent("No one yet");
+  });
+  it("people-progress events reach the store only for the mailbox being loaded, while it loads", async () => {
+    // the store subscribes through the api: the callback it registers is kept to play events
+    let emit: (p: PeopleProgress) => void = () => {};
+    vi.spyOn(mockApi, "onPeopleProgress").mockImplementation(async (cb) => {
+      emit = cb;
+      return () => {};
+    });
+    let finish: (r: PeopleResponse) => void = () => {};
+    vi.spyOn(mockApi, "getPeople").mockImplementation(
+      () =>
+        new Promise<PeopleResponse>((resolve) => {
+          finish = resolve;
+        }),
+    );
+    await openPeople();
+    const loading = await screen.findByTestId("people-loading");
+    const id = useStore.getState().activeMailboxId ?? "";
+    act(() => emit({ mailbox_id: "another-mailbox", done: 5, total: 10 }));
+    expect(useStore.getState().people?.progress).toBeNull();
+    act(() => emit({ mailbox_id: id, done: 1000, total: 4000 }));
+    expect(useStore.getState().people?.progress).toEqual({ mailbox_id: id, done: 1000, total: 4000 });
+    expect(loading).toHaveTextContent("Reading 1,000 of 4,000 messages");
+    await act(async () => {
+      finish({ total: 1, offset: 0, limit: 5000, people: [person({ address: "a@x.org" })], indexed_at: 0, computed_at: 0 });
+    });
+    expect(useStore.getState().people?.status).toBe("ready");
+    const kept = useStore.getState().people?.progress;
+    // a late event after the end of the load changes nothing
+    act(() => emit({ mailbox_id: id, done: 4000, total: 4000 }));
+    expect(useStore.getState().people?.progress).toBe(kept);
+  });
+
+  it("selecting another ready mailbox keeps the view open and loads its directory", async () => {
+    await renderApp();
+    const first = useStore.getState().activeMailboxId ?? "";
+    // a second mailbox, whose simulated indexing runs on timers (about 3 s)
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      await act(async () => {
+        await useStore.getState().openPaths(["/Users/emma/Mail/Projects 2019.mbox"]);
+      });
+      await act(async () => {
+        vi.advanceTimersByTime(5000);
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+    const second = useStore.getState().mailboxes.find((m) => m.id !== first);
+    if (!second) throw new Error("a second mailbox expected");
+    await waitFor(() => expect(useStore.getState().mailboxes.find((m) => m.id === second.id)?.status).toBe("ready"));
+    act(() => useStore.getState().selectMailbox(first));
+    await waitFor(() => expect(screen.getAllByTestId("message-row").length).toBeGreaterThan(0));
+    fireEvent.click(screen.getByTestId("sidebar-people"));
+    await waitFor(() => expect(useStore.getState().people?.status).toBe("ready"));
+    expect(useStore.getState().people?.mailboxId).toBe(first);
+
+    const getPeople = vi.spyOn(mockApi, "getPeople");
+    act(() => useStore.getState().selectMailbox(second.id));
+    expect(useStore.getState().peopleOpen).toBe(true);
+    expect(screen.getByTestId("people-view")).toBeInTheDocument();
+    await waitFor(() => expect(getPeople).toHaveBeenCalledWith(second.id, expect.objectContaining({ offset: 0 })));
+    expect(getPeople).not.toHaveBeenCalledWith(first, expect.anything());
+    await waitFor(() => expect(useStore.getState().people?.status).toBe("ready"));
+    expect(useStore.getState().people?.mailboxId).toBe(second.id);
+    expect(screen.getByTestId("people-view")).toBeInTheDocument();
+  });
+
+  describe("keyboard selection in a long list", () => {
+    const many = Array.from({ length: 200 }, (_, i) =>
+      person({ address: `p${String(i).padStart(3, "0")}@x.org`, messages: 1000 - i }),
+    );
+    const ROW = 52;
+    const HEADER = 34;
+
+    /** The grid with a scroll position the test sets (jsdom computes no layout). */
+    async function grid() {
+      vi.spyOn(mockApi, "getPeople").mockResolvedValue({ total: many.length, offset: 0, limit: 5000, people: many, indexed_at: 0, computed_at: 0 });
+      await openPeople();
+      await waitFor(() => expect(screen.getAllByTestId("people-row").length).toBeGreaterThan(0));
+      const el = screen.getByRole("grid");
+      let top = 0;
+      Object.defineProperty(el, "scrollHeight", { configurable: true, get: () => HEADER + ROW * many.length });
+      Object.defineProperty(el, "scrollTop", { configurable: true, get: () => top, set: (v: number) => (top = v) });
+      const scrollTo = vi.fn((opts: ScrollToOptions) => {
+        top = opts.top ?? top;
+      });
+      el.scrollTo = scrollTo as unknown as typeof el.scrollTo;
+      const scrollAt = (offset: number) => {
+        top = offset;
+        fireEvent.scroll(el);
+      };
+      return { el, scrollTo, scrollAt };
+    }
+
+    it("ArrowUp to a row at the top keeps it below the sticky column header", async () => {
+      const { el, scrollTo, scrollAt } = await grid();
+      // row 50 starts exactly at the top edge of the scroll area, under the header
+      act(() => scrollAt(HEADER + ROW * 50));
+      fireEvent.click(rowOf("p051@x.org"));
+      scrollTo.mockClear();
+      fireEvent.keyDown(el, { key: "ArrowUp" });
+      expect(useStore.getState().peopleSelected).toBe("p050@x.org");
+      // the row lands right under the 34 px header, not behind it
+      expect(scrollTo).toHaveBeenCalledWith(expect.objectContaining({ top: ROW * 50 }));
+    });
+
+    it("aria-activedescendant names the selected row only while it is rendered", async () => {
+      const { el, scrollAt } = await grid();
+      fireEvent.click(rowOf("p000@x.org"));
+      expect(el).toHaveAttribute("aria-activedescendant", "pp-row-0");
+      expect(document.getElementById("pp-row-0")).not.toBeNull();
+      // scrolled far away: row 0 is virtualized out, so no dangling reference
+      act(() => scrollAt(HEADER + ROW * 120));
+      await waitFor(() => expect(document.getElementById("pp-row-0")).toBeNull());
+      expect(el).not.toHaveAttribute("aria-activedescendant");
+      act(() => scrollAt(0));
+      await waitFor(() => expect(el).toHaveAttribute("aria-activedescendant", "pp-row-0"));
+    });
   });
 });

@@ -45,7 +45,11 @@ export function PeopleCard() {
           <div className="pp-card-ids">
             <h2 className="pp-card-name">{title}</h2>
             {person.name && <p className="pp-card-address">{person.address}</p>}
-            {person.domain && <p className="pp-card-domain">{person.domain}</p>}
+            {person.domain && (
+              <p className="pp-card-domain" title={person.domain}>
+                {person.domain}
+              </p>
+            )}
           </div>
         </div>
 

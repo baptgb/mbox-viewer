@@ -149,7 +149,12 @@ export function PeopleView() {
     estimateSize: () => PEOPLE_ROW_HEIGHT,
     overscan: 10,
     scrollMargin: HEADER_HEIGHT,
+    // a row scrolled into view by the keyboard stops below the sticky header, not under it
+    scrollPaddingStart: HEADER_HEIGHT,
   });
+  const virtualItems = virtualizer.getVirtualItems();
+  // aria-activedescendant must name a row in the DOM: the selected row may be virtualized out
+  const selectedRendered = selectedIndex >= 0 && virtualItems.some((vi) => vi.index === selectedIndex);
 
   // a new sort or filter starts from the top
   useEffect(() => {
@@ -204,7 +209,7 @@ export function PeopleView() {
   } else {
     body = (
       <div className="pp-inner" style={{ height: virtualizer.getTotalSize() }}>
-        {virtualizer.getVirtualItems().map((vi) => {
+        {virtualItems.map((vi) => {
           const p = shown[vi.index];
           if (!p) return null;
           return (
@@ -277,7 +282,7 @@ export function PeopleView() {
           aria-label={t("people.title")}
           aria-rowcount={shown.length + 1}
           aria-busy={current?.status === "loading"}
-          aria-activedescendant={selectedIndex >= 0 ? `pp-row-${selectedIndex}` : undefined}
+          aria-activedescendant={selectedRendered ? `pp-row-${selectedIndex}` : undefined}
           tabIndex={0}
           onKeyDown={onKeyDown}
         >
