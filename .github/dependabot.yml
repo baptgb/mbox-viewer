@@ -1,0 +1,103 @@
+# Dependabot version updates (docs/superpowers/specs/2026-12-08-self-maintaining-updates-design.md,
+# section 6.1).
+# - cargo (/src-tauri) and npm (/): weekly on Monday 04:00 UTC, minor and patch updates grouped in
+#   one pull request per ecosystem, every major update in its own pull request.
+# - cargo, the direct crates below 1.0: their patches in a group of their own, and each minor in
+#   its own pull request (the merge workflow treats a 0.x minor as major, and a group is merged or
+#   held as a whole, so one 0.x minor would hold every routine Rust update). Keep the list of
+#   `rust-zero-x-patch` and the `exclude-patterns` of `rust-minor-and-patch` equal to the direct
+#   dependencies of src-tauri/Cargo.toml below 1.0 (the `=`-pinned ones are never bumped).
+# - github-actions (/): monthly, all updates in one pull request.
+# - docker (/): weekly, the two base images of the Dockerfile, no group.
+# Every entry waits 7 days after a release before proposing it (security updates do not wait).
+# The workflow "Dependabot merge" (.github/workflows/dependabot-merge.yml) merges, once the CI is
+# green, a patch update or a minor update at 1.0.0 or above; a 0.x minor, a 0.0.x change, a major,
+# a workflow file, a foreign commit, a failed CI or a failed merge wait in an issue.
+version: 2
+updates:
+  - package-ecosystem: cargo
+    directory: /src-tauri
+    schedule:
+      interval: weekly
+      day: monday
+      time: "04:00"
+      timezone: Etc/UTC
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 10
+    # A dependency goes to the first group it matches.
+    groups:
+      rust-zero-x-patch:
+        patterns:
+          - base64
+          - chrono
+          - fs4
+          - getrandom
+          - html-escape
+          - libc
+          - log
+          - lopdf
+          - quick-xml
+          - sha2
+          - sys-locale
+          - tantivy
+          - unicode-normalization
+        update-types:
+          - patch
+      rust-minor-and-patch:
+        exclude-patterns:
+          - base64
+          - chrono
+          - fs4
+          - getrandom
+          - html-escape
+          - libc
+          - log
+          - lopdf
+          - quick-xml
+          - sha2
+          - sys-locale
+          - tantivy
+          - unicode-normalization
+        update-types:
+          - minor
+          - patch
+
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "04:00"
+      timezone: Etc/UTC
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 5
+    groups:
+      npm-minor-and-patch:
+        update-types:
+          - minor
+          - patch
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 5
+    groups:
+      actions:
+        patterns:
+          - "*"
+
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "04:00"
+      timezone: Etc/UTC
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 5

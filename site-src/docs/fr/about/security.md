@@ -11,8 +11,9 @@ related:
 faq:
   - q: La vérification modifie-t-elle l'application que j'ai installée ?
     a: >-
-      Non. Elle vérifie le code source sur GitHub et l'image Docker publiée. Une correction arrive
-      sur votre ordinateur quand vous installez la version suivante.
+      Non. Elle vérifie le code source sur GitHub et l'image Docker publiée. Les mises à jour
+      courantes des dépendances sont fusionnées automatiquement une fois les tests réussis ; comme
+      toute autre correction, elles vous parviennent avec la version suivante.
   - q: Pourquoi un problème reste-t-il ouvert ?
     a: >-
       Un problème reste ouvert tant que la correction n'est pas fusionnée. Soit aucune version
@@ -35,8 +36,8 @@ faq:
   - q: Pourquoi l'image Docker est-elle analysée à part ?
     a: >-
       Ses paquets système viennent de l'image de base Debian, que les listes de dépendances de
-      l'application ne couvrent pas. L'image est reconstruite à chaque version publiée : une
-      correction fusionnée après une version l'atteint avec la suivante.
+      l'application ne couvrent pas. Ces paquets sont rafraîchis chaque semaine, alors que
+      l'application contenue dans l'image ne change qu'à chaque version publiée.
   - q: Que se passe-t-il quand un outil d'analyse échoue ?
     a: >-
       Le rapport le dit, et les problèmes de cet outil sont repris du rapport précédent au lieu
@@ -61,9 +62,8 @@ publiques de vulnérabilités connues. Le rapport daté se trouve dans le dossie
 | Trivy | L'image Docker publiée, `ghcr.io/baptgb/mbox-viewer:latest` | Les vulnérabilités connues des paquets système de l'image. Le rapport liste celles de gravité moyenne ou plus et compte les autres. |
 | Dependabot | Les pull requests et les alertes que Dependabot ouvre sur le dépôt | Ses pull requests ouvertes et fusionnées, et ses alertes ouvertes |
 
-L'image Docker est reconstruite à chaque version publiée : une correction fusionnée après une
-version atteint l'image avec la suivante. Trivy couvre ce que les listes de dépendances ne montrent
-pas, c'est-à-dire les paquets système de l'image.
+Trivy couvre ce que les listes de dépendances ne montrent pas, c'est-à-dire les paquets système de
+l'image.
 
 ## Quand tourne-t-elle ?
 
@@ -82,7 +82,7 @@ Le rapport et le journal sont rédigés en anglais.
 ## Que devient un problème trouvé ?
 
 1. Quand une version corrigée existe, Dependabot ouvre une pull request qui met la dépendance à
-   jour. Les tests tournent dessus, puis le mainteneur la relit et la fusionne.
+   jour, et les tests tournent dessus.
 2. Quand Dependabot n'y arrive pas, le mainteneur met la dépendance à jour à la main, et les mêmes
    tests tournent.
 3. Quand aucune correction n'existe, ou que l'application n'utilise pas le code concerné, le
@@ -92,6 +92,11 @@ Le rapport et le journal sont rédigés en anglais.
 Le rapport suivant range le problème sous « Fixed since the previous report ». La correction arrive
 sur votre ordinateur avec la version suivante de Mbox Viewer, et la page
 [Journal des modifications et versions](/docs/about/changelog) liste toutes les versions.
+
+Les mises à jour courantes, c'est-à-dire les nouvelles versions mineures et correctives d'une
+dépendance, sont fusionnées automatiquement dès que les tests réussissent. L'image Docker reçoit
+chaque semaine les correctifs Debian du moment, même quand aucune version ne sort. Le reste, comme
+une mise à jour majeure ou un problème sans correction, attend le mainteneur.
 
 ## Comment lancer les mêmes vérifications ?
 

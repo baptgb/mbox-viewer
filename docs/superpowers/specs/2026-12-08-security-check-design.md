@@ -155,6 +155,24 @@ protection were already on. This design builds on that instead of duplicating it
   pulled before each push (the sessions that push already do), and a release commit and its tag
   may be followed by a bot commit the same day, which changes nothing for the tag.
 
+Alerts (`docs/superpowers/specs/2026-12-08-self-maintaining-updates-design.md`, section 6.4): the
+generator also writes, with `--alerts <file>`, the items that need a decision from the owner, and
+the `report` job (`issues: write`) has a step after the commit, run whenever the generator step
+succeeded (also on a day when the report did not change), that opens one issue
+`Security check <date>: <n> findings need a decision`, assigned to the owner, when the list is not
+empty; when an open issue of that day exists, it comments on it with the full list instead. An item is a finding first seen in this run that a scanner other than Trivy
+reports with severity high, critical or unknown; a new cargo-deny policy finding (unmaintained,
+yanked, license, source) whatever its severity; an accepted entry past its date whose finding is
+still reported; or a scanner failed or unreadable (status `failed` or `unparsable`) in this run
+and in the previous day's run. Low and medium findings and Trivy-only findings never alert, and the
+first report (no previous state, or a second run on its date) alerts nothing. The two
+conditions that persist (an expired acceptance, a failing scanner) alert once: `state.json` keeps
+`alerted` (condition key to the date it alerted), `failedScanners` and `failedScannersBase` (what
+a second run on the same date compares with), and a key leaves `alerted`
+when its condition clears, so it alerts again only if the condition comes back. The issue body
+gives one line per item and the three ways out: wait for the Dependabot pull request, accept the
+finding in `accepted.json` with a reason and a date, or replace the dependency.
+
 ### 6.2 Report files
 
 Folder `docs/security/`:
@@ -188,12 +206,12 @@ text) and renders dates as `YYYY-MM-DD`.
 
 ### 6.3 Dependabot and the workflow, side by side
 
-| | Dependabot (GitHub) | Daily workflow (this design) |
-|---|---|---|
-| Finds | advisories of the GitHub Advisory Database for Cargo and npm | the same through OSV, plus RustSec, yanked crates, licences, crate sources, the Docker image |
-| Fixes | opens a pull request with the bump | nothing |
-| Trace | security tab, emails | `docs/security/` in the repository, one commit a day |
-| Noise | one pull request per fixable alert | one commit a day touching one line when nothing changed |
+| | Finds | Fixes | Trace | Noise |
+|---|---|---|---|---|
+| Dependabot (GitHub) | advisories of the GitHub Advisory Database for Cargo and npm, and new versions of the Cargo, npm, GitHub Actions and Docker dependencies | opens a pull request with the bump | security tab, emails, pull requests | one pull request per fixable alert, plus the weekly grouped version updates |
+| Daily workflow (this design) | the same through OSV, plus RustSec, yanked crates, licences, crate sources, the Docker image | nothing | `docs/security/` in the repository, one commit a day; an issue when a decision is needed | one commit a day touching one line when nothing changed; at most one issue a day, only for new serious or policy findings, expired acceptances and a scanner failing twice |
+| Dependabot merge workflow | nothing: it reads the Dependabot pull requests that the CI tested | merges, once the CI is green, a patch update or a minor update at 1.0.0 or above | the merge commit on main; an issue for a pull request it does not merge | one issue per pull request that waits for the owner (a 0.x minor, a 0.0.x change, a major update, a workflow file, a commit not made by Dependabot, a failed CI or a failed merge) |
+| Weekly image refresh | nothing: the daily check reads the image it publishes | rebuilds the image of the highest release tag on current Debian packages, without compiling | the images `X.Y.Z`, `X.Y` and `latest` pushed again on Monday | one image publication a week, nothing in the repository |
 
 ### 6.4 Website and documentation
 

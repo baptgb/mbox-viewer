@@ -156,26 +156,26 @@ fn shared_strings(xml: &[u8], sink: &mut Sink) -> Vec<String> {
         };
         match event {
             Event::Start(e) => match e.local_name().as_ref() {
-                b"si" => current = Some(String::new()),
-                b"t" => in_t = true,
-                b"rPh" => in_phonetic += 1,
+                "si" => current = Some(String::new()),
+                "t" => in_t = true,
+                "rPh" => in_phonetic += 1,
                 _ => {}
             },
-            Event::Empty(e) if e.local_name().as_ref() == b"si" => out.push(String::new()),
+            Event::Empty(e) if e.local_name().as_ref() == "si" => out.push(String::new()),
             Event::End(e) => match e.local_name().as_ref() {
-                b"si" => {
+                "si" => {
                     if let Some(s) = current.take() {
                         bytes += s.len();
                         out.push(s);
                     }
                 }
-                b"t" => in_t = false,
-                b"rPh" => in_phonetic = in_phonetic.saturating_sub(1),
+                "t" => in_t = false,
+                "rPh" => in_phonetic = in_phonetic.saturating_sub(1),
                 _ => {}
             },
             Event::Text(t) if in_t && in_phonetic == 0 => {
-                if let (Some(s), Ok(text)) = (current.as_mut(), t.decode()) {
-                    s.push_str(&text);
+                if let Some(s) = current.as_mut() {
+                    s.push_str(&t);
                 }
             }
             Event::GeneralRef(r) if in_t && in_phonetic == 0 => {
@@ -200,7 +200,7 @@ fn shared_strings(xml: &[u8], sink: &mut Sink) -> Vec<String> {
 fn sheet(xml: &[u8], shared: &[String], sink: &mut Sink) {
     let mut reader = reader(xml);
     let mut buf = Vec::new();
-    let mut cell_type: Option<Vec<u8>> = None;
+    let mut cell_type: Option<String> = None;
     let mut value = String::new();
     let mut in_value = false;
     let mut in_inline = false;
@@ -214,7 +214,7 @@ fn sheet(xml: &[u8], shared: &[String], sink: &mut Sink) {
         };
         match event {
             Event::Start(e) => match e.local_name().as_ref() {
-                b"c" => {
+                "c" => {
                     cell_type = e
                         .try_get_attribute("t")
                         .ok()
@@ -222,14 +222,14 @@ fn sheet(xml: &[u8], shared: &[String], sink: &mut Sink) {
                         .map(|a| a.value.into_owned());
                     value.clear();
                 }
-                b"v" => in_value = true,
-                b"is" => in_inline = true,
+                "v" => in_value = true,
+                "is" => in_inline = true,
                 _ => {}
             },
             Event::End(e) => match e.local_name().as_ref() {
-                b"c" => {
+                "c" => {
                     let text = match cell_type.as_deref() {
-                        Some(b"s") => value
+                        Some("s") => value
                             .trim()
                             .parse::<usize>()
                             .ok()
@@ -244,15 +244,13 @@ fn sheet(xml: &[u8], shared: &[String], sink: &mut Sink) {
                     value.clear();
                     cell_type = None;
                 }
-                b"v" => in_value = false,
-                b"is" => in_inline = false,
-                b"row" => sink.newline(),
+                "v" => in_value = false,
+                "is" => in_inline = false,
+                "row" => sink.newline(),
                 _ => {}
             },
             Event::Text(t) if in_value || in_inline => {
-                if let Ok(text) = t.decode() {
-                    value.push_str(&text);
-                }
+                value.push_str(&t);
             }
             Event::GeneralRef(r) if in_value || in_inline => {
                 if let Some(text) = reference_text(&r) {

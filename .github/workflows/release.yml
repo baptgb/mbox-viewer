@@ -18,9 +18,11 @@ name: Build installers
 # The prepare job refuses a tag whose version differs from package.json or whose documentation
 # names another version (scripts/check-versions.cjs), and the checksums job checks that every
 # built file carries that version, so a release never ships stale numbers.
-# The docker and docker-manifest jobs build the headless image ghcr.io/baptgb/mbox-viewer on
-# native amd64 and arm64 runners, smoke-test it, and on tag runs push it as X.Y.Z, X.Y and latest
-# (docs/superpowers/specs/2026-12-07-headless-build-and-docker-design.md).
+# The docker job calls docker-image.yml, which compiles the headless image
+# ghcr.io/baptgb/mbox-viewer on native amd64 and arm64 runners, smoke-tests it, and on tag runs
+# pushes it as X.Y.Z, X.Y and latest
+# (docs/superpowers/specs/2026-12-07-headless-build-and-docker-design.md); docker-refresh.yml
+# rebuilds that image every week around the executable of the highest release tag.
 # scripts/package.sh remains available to build the macOS and Windows installers on a Mac; the
 # Linux packages are only built here, on ubuntu-22.04 (the oldest supported runner, so that the
 # packages run on distributions with an older glibc).
@@ -39,6 +41,8 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+    outputs:
+      version: ${{ steps.check.outputs.version }}
     env:
       GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       GH_REPO: ${{ github.repository }}
@@ -51,6 +55,7 @@ jobs:
           node-version: 22
 
       - name: Check the tag against the version of the manifests and the documentation
+        id: check
         run: |
           VERSION="$(node -p "require('./package.json').version")"
           if [[ "$TAG" != "v$VERSION" ]]; then
@@ -58,6 +63,7 @@ jobs:
             exit 1
           fi
           node scripts/check-versions.cjs
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
 
       - name: Create the draft release of the tag if it does not exist
         run: |
@@ -210,146 +216,26 @@ jobs:
             src-tauri/target/**/release/bundle/appimage/*.AppImage
             src-tauri/target/**/release/bundle/deb/*.deb
 
-  # Headless Docker image (ghcr.io/baptgb/mbox-viewer, docs/command-line/docker), one native
-  # runner per architecture. Each job builds the image, runs scripts/docker-smoke.sh on it and, on
-  # a tag run only, pushes it by digest; docker-manifest then joins the two digests under the tags
-  # X.Y.Z, X.Y and latest. Started by hand, the images are built and tested, never pushed.
+  # Headless Docker image (ghcr.io/baptgb/mbox-viewer, docs/command-line/docker), built and
+  # smoke-tested by the reusable docker-image.yml; pushed as X.Y.Z, X.Y and latest on a tag run
+  # only. Started by hand, the images are built and tested, never pushed, and the version is read
+  # from package.json (prepare is skipped).
   docker:
     needs: prepare
     # Manual runs skip prepare; the build still runs (same rule as the build job).
     if: ${{ !cancelled() && (needs.prepare.result == 'success' || needs.prepare.result == 'skipped') }}
+    # One publication of the image at a time, shared with docker-refresh.yml.
+    concurrency:
+      group: docker-image-publish
+      cancel-in-progress: false
     permissions:
       contents: read
       packages: write
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - runner: ubuntu-24.04
-            platform: linux/amd64
-            arch: amd64
-          - runner: ubuntu-24.04-arm
-            platform: linux/arm64
-            arch: arm64
-    runs-on: ${{ matrix.runner }}
-    env:
-      IMAGE: ghcr.io/baptgb/mbox-viewer
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Read the version
-        id: version
-        run: echo "version=$(jq -r .version package.json)" >> "$GITHUB_OUTPUT"
-
-      - uses: docker/setup-buildx-action@v4
-
-      - name: Build the image
-        uses: docker/build-push-action@v7
-        with:
-          context: .
-          platforms: ${{ matrix.platform }}
-          build-args: VERSION=${{ steps.version.outputs.version }}
-          load: true
-          tags: mbox-viewer:smoke
-          cache-from: type=gha,scope=docker-${{ matrix.arch }}
-          cache-to: type=gha,mode=max,scope=docker-${{ matrix.arch }}
-
-      - name: Smoke test
-        run: scripts/docker-smoke.sh mbox-viewer:smoke "${{ steps.version.outputs.version }}"
-
-      - name: Log in to the GitHub Container Registry
-        if: github.ref_type == 'tag'
-        uses: docker/login-action@v4
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-
-      # Same inputs as the tested build: every layer comes from the builder cache.
-      - name: Push the image by digest
-        if: github.ref_type == 'tag'
-        id: push
-        uses: docker/build-push-action@v7
-        with:
-          context: .
-          platforms: ${{ matrix.platform }}
-          build-args: VERSION=${{ steps.version.outputs.version }}
-          outputs: type=image,name=${{ env.IMAGE }},push-by-digest=true,name-canonical=true,push=true
-          cache-from: type=gha,scope=docker-${{ matrix.arch }}
-
-      - name: Export the digest
-        if: github.ref_type == 'tag'
-        env:
-          DIGEST: ${{ steps.push.outputs.digest }}
-        run: |
-          mkdir -p "$RUNNER_TEMP/digests"
-          touch "$RUNNER_TEMP/digests/${DIGEST#sha256:}"
-
-      - name: Upload the digest
-        if: github.ref_type == 'tag'
-        uses: actions/upload-artifact@v4
-        with:
-          name: docker-digest-${{ matrix.arch }}
-          path: ${{ runner.temp }}/digests/*
-          if-no-files-found: error
-          retention-days: 1
-
-  docker-manifest:
-    needs: docker
-    if: github.ref_type == 'tag'
-    runs-on: ubuntu-24.04
-    permissions:
-      contents: read
-      packages: write
-    env:
-      IMAGE: ghcr.io/baptgb/mbox-viewer
-    steps:
-      - name: Download the digests
-        uses: actions/download-artifact@v4
-        with:
-          path: ${{ runner.temp }}/digests
-          pattern: docker-digest-*
-          merge-multiple: true
-
-      - uses: docker/login-action@v4
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-
-      - uses: docker/setup-buildx-action@v4
-
-      # vX.Y.Z gives X.Y.Z and X.Y; latest follows every release tag.
-      - name: Compute the tags
-        id: meta
-        uses: docker/metadata-action@v6
-        with:
-          images: ${{ env.IMAGE }}
-          tags: |
-            type=semver,pattern={{version}}
-            type=semver,pattern={{major}}.{{minor}}
-            type=raw,value=latest
-
-      - name: Create the multi-architecture image
-        working-directory: ${{ runner.temp }}/digests
-        env:
-          VERSION: ${{ steps.meta.outputs.version }}
-        run: |
-          docker buildx imagetools create \
-            $(jq -cr '.tags | map("-t " + .) | join(" ")' <<< "$DOCKER_METADATA_OUTPUT_JSON") \
-            --annotation "index:org.opencontainers.image.source=https://github.com/baptgb/mbox-viewer" \
-            --annotation "index:org.opencontainers.image.description=Headless Mbox Viewer: command line and MCP server for mbox files, no window." \
-            --annotation "index:org.opencontainers.image.licenses=MIT" \
-            --annotation "index:org.opencontainers.image.version=$VERSION" \
-            $(printf "$IMAGE@sha256:%s " *)
-
-      - name: Check the published image
-        env:
-          VERSION: ${{ steps.meta.outputs.version }}
-        run: |
-          docker buildx imagetools inspect "$IMAGE:$VERSION"
-          docker buildx imagetools inspect --raw "$IMAGE:$VERSION" \
-            | jq -e '[.manifests[].platform.architecture] | (index("amd64") != null and index("arm64") != null)'
+    uses: ./.github/workflows/docker-image.yml
+    with:
+      ref: ${{ github.ref }}
+      version: ${{ needs.prepare.outputs.version || '' }}
+      push: ${{ github.ref_type == 'tag' }}
 
   # SHA256SUMS.txt for every platform, after the whole build matrix. On a tag run it hashes the
   # assets of the release itself, so that the names match the files people download (GitHub

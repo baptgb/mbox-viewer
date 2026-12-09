@@ -118,7 +118,7 @@
       "name": "Does the check change the app I installed?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "No. It checks the source code on GitHub and the published Docker image. A fix reaches your computer when you install the next release."
+        "text": "No. It checks the source code on GitHub and the published Docker image. Routine dependency updates are merged automatically after the tests pass; they reach you with the next release, as every other fix does."
       }
     },
     {
@@ -158,7 +158,7 @@
       "name": "Why is the Docker image scanned on its own?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Its system packages come from the Debian base image, which the dependency lists of the app do not cover. The image is rebuilt at each release, so a fix merged after a release reaches it with the next one."
+        "text": "Its system packages come from the Debian base image, which the dependency lists of the app do not cover. These packages are refreshed every week, while the app inside the image changes only with a release."
       }
     },
     {
@@ -376,9 +376,7 @@ repository.</p>
 </tr>
 </tbody></table>
 </div>
-<p>The Docker image is rebuilt at each release, so a fix merged after a release reaches the image with
-the next one. Trivy covers what the dependency lists cannot show, which is the system packages of the
-image.</p>
+<p>Trivy covers what the dependency lists cannot show, which is the system packages of the image.</p>
 <h2 id="when-does-it-run">When does it run?</h2>
 <p>The check runs once a day at 05:17 UTC. The maintainer can also start it by hand at any time.</p>
 <h2 id="where-is-the-report">Where is the report?</h2>
@@ -406,8 +404,8 @@ image.</p>
 </div>
 <h2 id="how-is-a-finding-handled">How is a finding handled?</h2>
 <ol>
-<li>When a fixed version exists, Dependabot opens a pull request that updates the dependency. The
-tests run on it, and the maintainer reviews and merges it.</li>
+<li>When a fixed version exists, Dependabot opens a pull request that updates the dependency, and
+the tests run on it.</li>
 <li>When Dependabot cannot do it, the maintainer updates the dependency by hand, and the same tests
 run.</li>
 <li>When no fix exists, or the affected code is not used by the app, the maintainer can accept the
@@ -416,6 +414,10 @@ finding with a reason and an expiry date. After that date, the finding is open a
 <p>The next report lists the finding under &quot;Fixed since the previous report&quot;. The fix reaches your
 computer with the next release of Mbox Viewer, and the
 <a href="../../docs/about/changelog.html">Changelog and releases</a> page lists every release.</p>
+<p>Routine updates, the new minor and patch versions of a dependency, are merged automatically once
+the tests pass. The Docker image gets the current Debian fixes every week, even when no new version
+comes out. Everything else, such as a major update or a finding without a fix, waits for the
+maintainer.</p>
 <h2 id="how-do-i-run-the-same-checks">How do I run the same checks?</h2>
 <p>Run the commands below from a clone of the repository, as described in
 <a href="../../docs/about/build-from-source.html">Build from source</a>.</p>
@@ -433,7 +435,7 @@ describes. The connections that the app itself can make are listed in
       <div class="faq">
       <details open>
         <summary>Does the check change the app I installed?</summary>
-        <div class="faq-answer"><p>No. It checks the source code on GitHub and the published Docker image. A fix reaches your computer when you install the next release.</p></div>
+        <div class="faq-answer"><p>No. It checks the source code on GitHub and the published Docker image. Routine dependency updates are merged automatically after the tests pass; they reach you with the next release, as every other fix does.</p></div>
       </details>
       <details>
         <summary>Why is a finding still open?</summary>
@@ -453,7 +455,7 @@ describes. The connections that the app itself can make are listed in
       </details>
       <details>
         <summary>Why is the Docker image scanned on its own?</summary>
-        <div class="faq-answer"><p>Its system packages come from the Debian base image, which the dependency lists of the app do not cover. The image is rebuilt at each release, so a fix merged after a release reaches it with the next one.</p></div>
+        <div class="faq-answer"><p>Its system packages come from the Debian base image, which the dependency lists of the app do not cover. These packages are refreshed every week, while the app inside the image changes only with a release.</p></div>
       </details>
       <details>
         <summary>What happens when a scanner fails?</summary>

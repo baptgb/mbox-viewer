@@ -54,7 +54,7 @@
   "description": "Mbox Viewer dans Docker : ligne de commande et serveur MCP. La page couvre tags, volume /state, indexation, recherche, modèle IA et sauvegardes.",
   "inLanguage": "fr",
   "datePublished": "2026-12-07",
-  "dateModified": "2026-12-07",
+  "dateModified": "2026-12-08",
   "url": "https://baptgb.github.io/mbox-viewer/fr/docs/command-line/docker.html",
   "mainEntityOfPage": "https://baptgb.github.io/mbox-viewer/fr/docs/command-line/docker.html",
   "image": "https://baptgb.github.io/mbox-viewer/screenshots/main.png",
@@ -166,7 +166,7 @@
       "name": "Comment passer à une nouvelle version ?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Téléchargez le nouveau tag et utilisez-le dans vos commandes. Le volume /state reste tel quel. Quand une nouvelle version change le format de l'index, --list-mailboxes affiche la boîte mail comme stale, et --reindex reconstruit son index, comme le fait l'application à l'ouverture."
+        "text": "Téléchargez le nouveau tag et utilisez-le dans vos commandes. Le volume /state reste tel quel. Quand une nouvelle version change le format de l'index, --list-mailboxes affiche la boîte mail comme stale, et --reindex reconstruit son index, comme le fait l'application à l'ouverture. L'image de la dernière version est rafraîchie chaque semaine avec les paquets système du moment : relancez docker pull pour les obtenir."
       }
     },
     {
@@ -362,7 +362,7 @@ elle-même.</p>
 </thead>
 <tbody><tr>
 <td><code>0.12.0</code></td>
-<td>Cette version. Elle ne change jamais : utilisez-la dans les scripts et les configurations MCP.</td>
+<td>Cette version. L&#39;exécutable ne change jamais ; tant qu&#39;elle est la dernière version publiée, les paquets système de l&#39;image sont rafraîchis chaque semaine. Utilisez ce tag dans les scripts et les configurations MCP.</td>
 </tr>
 <tr>
 <td><code>X.Y</code>, la version mineure</td>
@@ -610,7 +610,7 @@ gardez <code>/state</code> sur un volume local.</li>
       </details>
       <details>
         <summary>Comment passer à une nouvelle version ?</summary>
-        <div class="faq-answer"><p>Téléchargez le nouveau tag et utilisez-le dans vos commandes. Le volume <code>/state</code> reste tel quel. Quand une nouvelle version change le format de l&#39;index, <code>--list-mailboxes</code> affiche la boîte mail comme <code>stale</code>, et <code>--reindex</code> reconstruit son index, comme le fait l&#39;application à l&#39;ouverture.</p></div>
+        <div class="faq-answer"><p>Téléchargez le nouveau tag et utilisez-le dans vos commandes. Le volume <code>/state</code> reste tel quel. Quand une nouvelle version change le format de l&#39;index, <code>--list-mailboxes</code> affiche la boîte mail comme <code>stale</code>, et <code>--reindex</code> reconstruit son index, comme le fait l&#39;application à l&#39;ouverture. L&#39;image de la dernière version est rafraîchie chaque semaine avec les paquets système du moment : relancez <code>docker pull</code> pour les obtenir.</p></div>
       </details>
       <details>
         <summary>Puis-je construire l'image moi-même ?</summary>
@@ -635,7 +635,7 @@ gardez <code>/state</code> sur un volume local.</li>
       </ul>
     </section>
     <footer class="doc-meta">
-      <p>Dernière mise à jour : <time datetime="2026-12-07">7 décembre 2026</time></p>
+      <p>Dernière mise à jour : <time datetime="2026-12-08">8 décembre 2026</time></p>
       <p><a href="https://github.com/baptgb/mbox-viewer/blob/main/site-src/docs/fr/command-line/docker.md">Modifier cette page sur GitHub</a></p>
     </footer>
     </article>

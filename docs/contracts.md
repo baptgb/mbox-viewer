@@ -2500,13 +2500,26 @@ prints snippets for `/usr/local/bin/mbox-viewer`; host clients use the `docker r
   `libgtk-3`, `libwebkit2gtk`, `libsoup` or `libjavascriptcore`, `docker build --build-arg
   VERSION=<package.json version> -t mbox-viewer:ci .`, then `scripts/docker-smoke.sh mbox-viewer:ci
   <version>`.
-- `.github/workflows/release.yml`, job `docker` (matrix `ubuntu-24.04` / `linux/amd64` and
-  `ubuntu-24.04-arm` / `linux/arm64`): builds and loads the image, runs the smoke test, and on a
-  tag run only logs in to GHCR and pushes the image by digest (layer cache `type=gha`, one scope
-  per architecture). Job `docker-manifest` (tag runs only): joins the two digests with `docker
-  buildx imagetools create` under the tags `X.Y.Z`, `X.Y` and `latest` (from
-  `docker/metadata-action`), with index annotations, then checks that the published image lists
-  both architectures. A manual run builds and tests both images and pushes nothing.
+- `.github/workflows/docker-image.yml` (reusable, `on: workflow_call`; inputs `ref` (string,
+  required), `version` (string, required, `X.Y.Z`; empty reads `package.json` at `ref`), `push`
+  (boolean, default false), `binary_image` (string, default empty) and `fresh` (boolean, default
+  false)), job `docker` (matrix `ubuntu-24.04` / `linux/amd64` and `ubuntu-24.04-arm` /
+  `linux/arm64`): checks out `ref`, builds and loads the image (build arg `BINARY_IMAGE` only
+  when `binary_image` is set; `fresh` turns on `pull` and `no-cache` and drops the `type=gha`
+  layer cache, one scope per architecture), runs the smoke test, and when `push` logs in to GHCR
+  and pushes the tested image by digest. Job `docker-manifest` (when `push`): joins the two
+  digests with `docker buildx imagetools create` under the tags `X.Y.Z`, `X.Y` and `latest`
+  (computed from the version), with index annotations, then checks that the published image
+  lists both architectures.
+- `.github/workflows/release.yml`, job `docker`: calls `docker-image.yml` with the git ref, the
+  version checked by `prepare` and `push` on tag runs only. A manual run builds and tests both
+  images and pushes nothing.
+- `.github/workflows/docker-refresh.yml` ("Docker refresh", cron `41 4 * * 1` and
+  `workflow_dispatch`): reads the highest tag `vX.Y.Z` of the repository (`gh api --paginate
+  repos/<repo>/tags`, `sort -V`), not the latest published GitHub release (a release stays a draft
+  after its image is published as `latest`), and calls `docker-image.yml`
+  with `main`, `X.Y.Z`, `push`, `binary_image` `ghcr.io/baptgb/mbox-viewer:X.Y.Z` (the executable
+  of the published image, no compilation) and `fresh`.
 - `scripts/docker-smoke.sh <image> <version>` (exit 0, or 1 with a `docker-smoke:` line) asserts:
   `--version` prints `mbox-viewer <version> (headless)`; `--help` and the default command print a
   line starting with `Usage:` and exit 0; the binary without a command exits 2 with `--help` in

@@ -1,0 +1,53 @@
+name: Docker refresh
+
+# Every Monday at 04:41 UTC, rebuilds the headless image ghcr.io/baptgb/mbox-viewer of the highest
+# release tag vX.Y.Z with current base images and system packages: docker-image.yml checks out
+# main (Dockerfile and smoke script), takes the executable from the image X.Y.Z (pushed by
+# release.yml when the tag was pushed) instead of compiling it, builds without cache, smoke-tests
+# the result and pushes it again as X.Y.Z, X.Y and latest. The highest tag, not the latest
+# published GitHub release: a release stays a draft for a while after its tag is pushed, and its
+# image is already latest then. A run started by hand from the Actions tab does the same.
+# Spec: docs/superpowers/specs/2026-12-08-self-maintaining-updates-design.md, section 6.3.
+on:
+  schedule:
+    - cron: "41 4 * * 1"
+  workflow_dispatch:
+permissions: {}
+jobs:
+  tag:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      # X.Y.Z of the highest vX.Y.Z tag; its image exists since release.yml pushed it on the tag.
+      version: ${{ steps.highest.outputs.version }}
+    steps:
+      - name: Highest release tag
+        id: highest
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          TAG="$(gh api --paginate "repos/$GITHUB_REPOSITORY/tags" --jq '.[].name' \
+            | { grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' || true; } | sort -V | tail -n 1)"
+          if [[ -z "$TAG" ]]; then
+            echo "no release tag vX.Y.Z in $GITHUB_REPOSITORY" >&2
+            exit 1
+          fi
+          echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
+  image:
+    needs: tag
+    # One publication of the image at a time, shared with the docker job of release.yml.
+    concurrency:
+      group: docker-image-publish
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/docker-image.yml
+    with:
+      ref: main
+      version: ${{ needs.tag.outputs.version }}
+      push: true
+      binary_image: ghcr.io/baptgb/mbox-viewer:${{ needs.tag.outputs.version }}
+      fresh: true
