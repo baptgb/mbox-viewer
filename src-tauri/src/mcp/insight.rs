@@ -1,11 +1,13 @@
 //! Read tools of v0.6: `get_attachment_text`, `get_statistics`, `search_similar` and
-//! `search_all_mailboxes`. Same rules as the other read tools ([`super::tools`]): fresh policy,
-//! shared mailboxes only, audited, compact JSON, every mail-derived string sanitised with the
-//! hygiene flags of `get_message`, bounded lists. The `*_view` functions also serve the command
-//! line (`--attachment-text`, `--stats`, `--similar`, `--search-all`).
+//! `search_all_mailboxes`, and of v0.13: `list_people`. Same rules as the other read tools
+//! ([`super::tools`]): fresh policy, shared mailboxes only, audited, compact JSON, every
+//! mail-derived string sanitised with the hygiene flags of `get_message`, bounded lists. The
+//! `*_view` functions also serve the command line (`--attachment-text`, `--stats`, `--similar`,
+//! `--search-all`, `--people`).
 
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::panic::AssertUnwindSafe;
+use std::sync::{Arc, Mutex, PoisonError};
 
 use serde_json::{Map, Value, json};
 
@@ -18,13 +20,14 @@ use super::sanitize::{
 };
 use super::tools::{
     Ctx, MAX_QUERY_CHARS, SEARCH_DEFAULT_LIMIT, SEARCH_MAX_LIMIT, SEARCH_MAX_OFFSET, bound_item,
-    flags_of, internal, open_allowed, put, shared, shrink_array, summary_json,
+    date_str, flags_of, internal, open_allowed, put, shared, shrink_array, summary_json,
 };
 use crate::annotations::AnnotationStore;
 use crate::error::AppError;
 use crate::index::{
-    DEFAULT_STATS_LIMIT, GroupBy, MAX_SEARCH_LIMIT, MAX_SIMILAR_LIMIT, MAX_STATS_LIMIT,
-    MailboxSource, SearchOptions, SortOrder, search_many,
+    DEFAULT_PEOPLE_LIMIT, DEFAULT_STATS_LIMIT, GroupBy, MAX_PEOPLE_LIMIT, MAX_SEARCH_LIMIT,
+    MAX_SIMILAR_LIMIT, MAX_STATS_LIMIT, MailboxSource, PeopleDirectory, PeopleFilter, PeopleOrder,
+    PeopleSort, SearchOptions, SortOrder, search_many,
 };
 use crate::mbox::attachment_bytes;
 use crate::mbox::extract::{AttachmentFormat, attachment_text};
@@ -37,6 +40,13 @@ pub const ATTACHMENT_MAX_CHARS: u64 = 200_000;
 pub const ATTACHMENT_DEFAULT_CHARS: u64 = 20_000;
 /// Default `limit` of `search_similar` (maximum [`MAX_SIMILAR_LIMIT`]).
 pub const SIMILAR_DEFAULT_LIMIT: u64 = 10;
+
+/// Maximum length of the `query` of `list_people` (and of `--people --query`).
+pub const PEOPLE_MAX_QUERY_CHARS: usize = 200;
+/// Maximum `offset` of `list_people` (and of `--people --offset`).
+pub const PEOPLE_MAX_OFFSET: u64 = 100_000;
+/// People directories kept in memory by this process (see [`people_view`]).
+const PEOPLE_MEMO_SIZE: usize = 4;
 
 /// `status` of `get_attachment_text`.
 pub const STATUS_TEXT: &str = "text";
@@ -80,6 +90,29 @@ pub fn sort_of(value: Option<&str>) -> Result<SortOrder, ToolError> {
         )),
     }
 }
+
+/// `sort` argument of `list_people` and value of `--people --sort`.
+pub fn people_sort_of(value: &str) -> Option<PeopleSort> {
+    serde_json::from_value(Value::String(value.to_string())).ok()
+}
+
+/// `order` argument of `list_people` and value of `--people --order`.
+pub fn people_order_of(value: &str) -> Option<PeopleOrder> {
+    serde_json::from_value(Value::String(value.to_string())).ok()
+}
+
+/// The values of `sort` of `list_people`, in the order of the documentation.
+pub const PEOPLE_SORTS: [&str; 9] = [
+    "messages",
+    "from",
+    "to",
+    "first",
+    "last",
+    "threads",
+    "attachments",
+    "name",
+    "address",
+];
 
 /// `mode` argument of the search tools (`keyword` when absent).
 pub fn mode_of(value: Option<&str>) -> Result<crate::index::SearchMode, ToolError> {
@@ -318,6 +351,160 @@ fn warnings_json(warnings: &[crate::query::Warning]) -> Vec<Value> {
         .iter()
         .map(|w| json!({ "code": w.code, "message": Hygiene::default().line(&w.message, 300) }))
         .collect()
+}
+
+// ------------------------------------------------------------------ list_people
+
+pub(crate) fn list_people(
+    ctx: &Ctx,
+    settings: &Settings,
+    registry: &Registry,
+    args: &Args<'_>,
+) -> Result<Value, ToolError> {
+    let query = args.opt_str("query", PEOPLE_MAX_QUERY_CHARS)?;
+    let sort = match args.opt_str("sort", 20)? {
+        None => None,
+        Some(value) => Some(people_sort_of(value).ok_or_else(|| {
+            ToolError::invalid(format!(
+                "Parameter 'sort' must be one of {}. Fix the argument and retry.",
+                PEOPLE_SORTS.join(", ")
+            ))
+        })?),
+    };
+    let order = match args.opt_str("order", 20)? {
+        None => None,
+        Some(value) => Some(people_order_of(value).ok_or_else(|| {
+            ToolError::invalid("Parameter 'order' must be asc or desc. Fix the argument and retry.")
+        })?),
+    };
+    let offset = args
+        .opt_int("offset", 0, i128::from(PEOPLE_MAX_OFFSET))?
+        .unwrap_or(0);
+    let limit = args.clamped(
+        "limit",
+        DEFAULT_PEOPLE_LIMIT as u64,
+        1,
+        MAX_PEOPLE_LIMIT as u64,
+    )?;
+    let filter = PeopleFilter {
+        query: query.map(str::to_string),
+        sort,
+        order,
+        offset: usize::try_from(offset).unwrap_or(0),
+        limit: Some(usize::try_from(limit).unwrap_or(DEFAULT_PEOPLE_LIMIT)),
+    };
+    let mailbox = open_allowed(ctx, settings, registry, args)?;
+    people_view(&mailbox, &filter)
+}
+
+/// Directories computed by this process, most recent last, keyed by (mailbox id, `indexed_at`):
+/// paging through `list_people` on a mailbox without a valid cache file scans its index once.
+type PeopleMemo = VecDeque<((String, i64), Arc<PeopleDirectory>)>;
+static PEOPLE_MEMO: Mutex<PeopleMemo> = Mutex::new(VecDeque::new());
+
+/// People directory of a ready mailbox, never written to disk: the cache file of the app when
+/// it was computed from the current index, else the memo of this process, else a scan of the
+/// index (kept in the memo, at most [`PEOPLE_MEMO_SIZE`] directories).
+fn people_directory(mailbox: &ReadyMailbox) -> Result<Arc<PeopleDirectory>, ToolError> {
+    let indexed_at = mailbox.meta.indexed_at;
+    if let Some(directory) = crate::index::people::load_cache(&mailbox.index_dir(), indexed_at) {
+        return Ok(Arc::new(directory));
+    }
+    let key = (mailbox.meta.id.clone(), indexed_at);
+    let memoized = PEOPLE_MEMO
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .iter()
+        .find(|(k, _)| *k == key)
+        .map(|(_, directory)| Arc::clone(directory));
+    if let Some(directory) = memoized {
+        return Ok(directory);
+    }
+    let directory = Arc::new(
+        mailbox
+            .index
+            .people(indexed_at, &mut |_, _| {})
+            .map_err(|e| internal("people", e))?,
+    );
+    let mut memo = PEOPLE_MEMO.lock().unwrap_or_else(PoisonError::into_inner);
+    memo.retain(|(k, _)| *k != key);
+    memo.push_back((key, Arc::clone(&directory)));
+    while memo.len() > PEOPLE_MEMO_SIZE {
+        memo.pop_front();
+    }
+    Ok(directory)
+}
+
+/// `list_people` result for a ready mailbox (also the command line `--people`):
+/// `{ total, offset, limit, people: [...] }`, `limit` clamped to 1..1000, each person with
+/// `from` and `to` for `from_count` and `to_count`, dates as RFC 3339 local strings, names,
+/// addresses and domains sanitised (they come from the mail), `flags` when the sanitising
+/// removed something.
+pub(crate) fn people_view(
+    mailbox: &ReadyMailbox,
+    filter: &PeopleFilter,
+) -> Result<Value, ToolError> {
+    let directory = people_directory(mailbox)?;
+    let mut filter = filter.clone();
+    filter.limit = Some(
+        filter
+            .limit
+            .unwrap_or(DEFAULT_PEOPLE_LIMIT)
+            .clamp(1, MAX_PEOPLE_LIMIT),
+    );
+    let response = directory.select(&filter);
+    let mut h = Hygiene::default();
+    let people: Vec<Value> = response
+        .people
+        .iter()
+        .map(|person| {
+            let mut m = Map::new();
+            m.insert(
+                "address".into(),
+                json!(h.line(&person.address, MAX_HEADER_CHARS)),
+            );
+            put(
+                &mut m,
+                "name",
+                json!(person.name.as_deref().map(|n| h.line(n, MAX_HEADER_CHARS))),
+            );
+            let names: Vec<String> = person
+                .names
+                .iter()
+                .map(|n| h.line(n, MAX_HEADER_CHARS))
+                .collect();
+            put(&mut m, "names", json!(names));
+            put(
+                &mut m,
+                "domain",
+                json!(
+                    person
+                        .domain
+                        .as_deref()
+                        .map(|d| h.line(d, MAX_HEADER_CHARS))
+                ),
+            );
+            m.insert("messages".into(), json!(person.messages));
+            m.insert("from".into(), json!(person.from_count));
+            m.insert("to".into(), json!(person.to_count));
+            put(&mut m, "first_date", json!(date_str(person.first_date)));
+            put(&mut m, "last_date", json!(date_str(person.last_date)));
+            m.insert("threads".into(), json!(person.threads));
+            m.insert("attachments".into(), json!(person.attachments));
+            Value::Object(m)
+        })
+        .collect();
+    let mut value = json!({
+        "total": response.total,
+        "offset": response.offset,
+        "limit": response.limit,
+        "people": people,
+    });
+    let flags = flags_of(&h, &[]);
+    if !flags.is_empty() {
+        value["flags"] = Value::Array(flags);
+    }
+    Ok(value)
 }
 
 // ------------------------------------------------------------------ search_similar

@@ -414,6 +414,53 @@ pub fn stats(value: &Value) -> Rendered {
     }
 }
 
+/// `--people`: a table of the people, then `<n> people (showing <k>)`.
+pub fn people(value: &Value) -> Rendered {
+    let total = u64_of(value, "total");
+    if total == 0 {
+        return Rendered::out("No person in this mailbox.\n".to_string());
+    }
+    let list = items(value, "people");
+    let rows: Vec<Vec<String>> = list
+        .iter()
+        .map(|p| {
+            vec![
+                cell(str_of(p, "name")),
+                cell(str_of(p, "address")),
+                thousands(u64_of(p, "messages")),
+                thousands(u64_of(p, "from")),
+                thousands(u64_of(p, "to")),
+                day(str_of(p, "first_date")),
+                day(str_of(p, "last_date")),
+                thousands(u64_of(p, "threads")),
+                thousands(u64_of(p, "attachments")),
+            ]
+        })
+        .collect();
+    let mut out = aligned(
+        &[
+            "NAME",
+            "ADDRESS",
+            "MESSAGES",
+            "FROM",
+            "TO",
+            "FIRST",
+            "LAST",
+            "THREADS",
+            "ATTACHMENTS",
+        ],
+        &rows,
+        &[false, false, true, true, true, false, false, true, true],
+    );
+    let people = if total == 1 { "person" } else { "people" };
+    out.push_str(&format!(
+        "{} {people} (showing {})\n",
+        thousands(total),
+        list.len()
+    ));
+    Rendered::out(out)
+}
+
 /// `--similar`: the table of `--search`.
 pub fn similar(value: &Value) -> Rendered {
     let list = items(value, "items");
@@ -862,6 +909,28 @@ mod tests {
             export(&json!({ "messages": 1204, "path": "/x/a.mbox", "size": 5_000_000_000u64 }))
                 .stdout;
         assert_eq!(out, "Exported 1,204 messages to /x/a.mbox (4.7 GB).\n");
+    }
+
+    #[test]
+    fn people_table_and_summary() {
+        let value = json!({ "total": 1204, "offset": 0, "limit": 2, "people": [
+            { "address": "sam@example.net", "name": "Sam Owner", "messages": 1500, "from": 900,
+              "to": 600, "first_date": "2019-03-01T09:30:00+01:00",
+              "last_date": "2024-09-30T18:00:00+02:00", "threads": 410, "attachments": 12 },
+            { "address": "x@example.org", "messages": 2, "from": 0, "to": 2, "threads": 1,
+              "attachments": 0 }
+        ]});
+        assert_eq!(
+            people(&value).stdout,
+            "NAME       ADDRESS          MESSAGES  FROM   TO  FIRST       LAST        THREADS  ATTACHMENTS\n\
+             Sam Owner  sam@example.net     1,500   900  600  2019-03-01  2024-09-30      410           12\n\
+             \x20          x@example.org           2     0    2                                1            0\n\
+             1,204 people (showing 2)\n"
+        );
+        let none = people(&json!({ "total": 0, "offset": 0, "limit": 50, "people": [] }));
+        assert_eq!(none.stdout, "No person in this mailbox.\n");
+        let one = json!({ "total": 1, "people": [{ "address": "a@b.c", "messages": 1 }] });
+        assert!(people(&one).stdout.ends_with("\n1 person (showing 1)\n"));
     }
 
     #[test]

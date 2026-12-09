@@ -374,6 +374,31 @@ pub fn tool_definitions() -> Vec<Tool> {
         .with_title("Count messages")
         .with_annotations(read_only()),
         Tool::new(
+            tools::LIST_PEOPLE,
+            format!(
+                "List the people of a mailbox: every address seen in From, To or Cc, with its \
+                 display name, the other names seen with it, its domain, the number of messages \
+                 (messages), how many it sent (from) and received in To or Cc (to), the first and \
+                 last dates, the number of conversations (threads) and of attachments. query \
+                 keeps the people whose name, address or domain contains every word (case and \
+                 accents ignored). Returns total (after query), offset, limit and people, most \
+                 messages first by default.{UNTRUSTED}"
+            ),
+            schema(
+                json!({
+                    "mailbox": mailbox_prop(),
+                    "query": { "type": "string", "description": "Words to find in the name, address or domain; empty for everyone", "maxLength": super::insight::PEOPLE_MAX_QUERY_CHARS },
+                    "sort": { "type": "string", "enum": super::insight::PEOPLE_SORTS, "default": "messages", "description": "Sort key: messages, from, to, first (date), last (date), threads, attachments, name or address" },
+                    "order": { "type": "string", "enum": ["asc", "desc"], "description": "Sort order; by default descending for counts and dates, ascending for name and address" },
+                    "offset": { "type": "integer", "description": "Index of the first person returned", "default": 0, "minimum": 0, "maximum": super::insight::PEOPLE_MAX_OFFSET },
+                    "limit": { "type": "integer", "description": "People to return, 1 to 1000 (clamped)", "default": crate::index::DEFAULT_PEOPLE_LIMIT, "minimum": 1, "maximum": crate::index::MAX_PEOPLE_LIMIT }
+                }),
+                &["mailbox"],
+            ),
+        )
+        .with_title("List people")
+        .with_annotations(read_only()),
+        Tool::new(
             tools::SEARCH_SIMILAR,
             format!(
                 "Find the messages whose subject, text and attachments are closest to one \
@@ -712,6 +737,7 @@ mod tests {
                 "save_attachment",
                 "get_attachment_text",
                 "get_statistics",
+                "list_people",
                 "search_similar",
                 "search_all_mailboxes",
                 "export_messages",
@@ -798,6 +824,7 @@ mod tests {
             "get_thread",
             "get_attachment_text",
             "get_statistics",
+            "list_people",
             "search_similar",
             "search_all_mailboxes",
         ] {

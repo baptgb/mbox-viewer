@@ -3,7 +3,7 @@ title: Référence de la ligne de commande
 description: Cette page liste chaque commande de la ligne de commande de Mbox Viewer avec ses arguments, ses options, sa classe, sa sortie JSON et ses codes de sortie.
 section: command-line
 order: 7
-updated: 2026-12-07
+updated: 2026-12-09
 published: 2026-12-06
 related:
   - command-line/overview
@@ -16,7 +16,7 @@ related:
 faq:
   - q: Combien y a-t-il de commandes ?
     a: >-
-      Il y a 48 commandes réparties en sept groupes. `mbox-viewer --help` les liste dans le même
+      Il y a 49 commandes réparties en sept groupes. `mbox-viewer --help` les liste dans le même
       ordre que cette page, et `mbox-viewer --help <command>` affiche le détail de l'une d'elles.
   - q: Quelles commandes ont besoin que l'application soit fermée ?
     a: >-
@@ -55,7 +55,7 @@ faq:
       pour vous.
 ---
 
-Cette page liste les 48 commandes de Mbox Viewer {{version}} dans l'ordre de
+Cette page liste les 49 commandes de Mbox Viewer {{version}} dans l'ordre de
 `mbox-viewer --help`. [Utiliser Mbox Viewer depuis un terminal](/docs/command-line/overview)
 explique comment lancer l'exécutable, comment désigner une boîte mail et ce que signifient les
 classes. Dans les tableaux, chaque classe apparaît sous l'une de ces trois formules :
@@ -87,6 +87,7 @@ message affiché par `--search`, et `<index>` est un numéro de pièce jointe af
 | `--save-attachment` | `<mailbox> <id> <index>` | `--out FOLDER` ou `--out -` (obligatoire), `--file-name NAME`, `--overwrite`, `--json` | Fonctionne avec l'application ouverte | `{ "path", "file_name", "size" }` (le résultat de `save_attachment`). `--out -` écrit les octets et refuse `--json`, `--file-name` et `--overwrite`. |
 | `--similar` | `<mailbox> <id>` | `--limit N`, `--json` | Fonctionne avec l'application ouverte | le résultat de `search_similar` |
 | `--stats` | `<mailbox> [<query>...]` | `--group-by GROUP` (obligatoire), `--limit N`, `--json` | Fonctionne avec l'application ouverte | le résultat de `get_statistics` |
+| `--people` | `<mailbox>` | `--query TEXT`, `--sort FIELD`, `--order asc\|desc`, `--offset N`, `--limit N`, `--json` | Fonctionne avec l'application ouverte | `{ "total", "offset", "limit", "people": [ { "address", "name"?, "names"?, "domain"?, "messages", "from", "to", "first_date"?, "last_date"?, "threads", "attachments" } ] }` (le résultat de `list_people`) |
 | `--labels` | `<mailbox>` | `--json` | Fonctionne avec l'application ouverte | le résultat de `list_labels` |
 | `--suggest-senders` | `<mailbox> <prefix>` | `--json` | Fonctionne avec l'application ouverte | `{ "suggestions": [ { "value", "count" } ] }` |
 
@@ -218,13 +219,14 @@ cette page et les deux modes. Lancée sans commande, elle s'arrête avec le code
 
 | Option | Valeurs | Commandes | Effet |
 |---|---|---|---|
-| `--limit N` | 1 à 1000 (50 par défaut), 1 à 50 pour `--similar` (10 par défaut), 1 à 100 pour `--stats` (20 par défaut) | `--search`, `--search-all`, `--similar`, `--stats` | Elle fixe le nombre de résultats affichés. |
-| `--offset N` | 0 à 10000 (0 par défaut) | `--search`, `--search-all` | Elle saute d'abord ce nombre de résultats. |
-| `--sort ORDER` | `date_desc` (par défaut), `date_asc` ou `relevance` | `--search`, `--search-all` | Elle trie les résultats. |
+| `--limit N` | 1 à 1000 (50 par défaut), 1 à 50 pour `--similar` (10 par défaut), 1 à 100 pour `--stats` (20 par défaut) | `--search`, `--search-all`, `--people`, `--similar`, `--stats` | Elle fixe le nombre de résultats affichés. |
+| `--offset N` | 0 à 10000 (0 par défaut), 0 à 100000 pour `--people` | `--search`, `--search-all`, `--people` | Elle saute d'abord ce nombre de résultats. |
+| `--sort ORDER` | `date_desc` (par défaut), `date_asc` ou `relevance`, ou un champ pour `--people` | `--search`, `--search-all`, `--people` | Elle trie les résultats. Avec `--people`, le champ est `messages` (par défaut), `from`, `to`, `first`, `last`, `threads`, `attachments`, `name` ou `address`. |
+| `--order asc\|desc` | `asc` ou `desc` | `--people` | Elle trie dans l'ordre croissant ou décroissant. Par défaut, les nombres et les dates vont du plus grand ou du plus récent au plus petit, et les noms et les adresses suivent l'ordre alphabétique. |
 | `--mode MODE` | `keyword` (par défaut), `semantic` ou `hybrid` | `--search`, `--search-all` | Elle choisit la façon de comparer la requête aux messages. Les deux derniers modes demandent le modèle de recherche IA. |
 | `--max-chars N` | 1000 à 20000 pour `--message`, 1000 à 200000 pour `--attachment-text` (20000 par défaut) | `--message`, `--attachment-text` | Elle coupe le texte à N caractères. |
 | `--group-by GROUP` | `sender`, `domain`, `month`, `label` ou `weekday` | `--stats` | Elle choisit la façon de compter les messages. |
-| `--query QUERY` | Une requête | `--export`, `--extract`, les commandes groupées, `--create-folder`, `--create-dynamic-folder`, `--set-folder-query` | Elle sélectionne les messages qui correspondent. Une requête vide sélectionne tous les messages. |
+| `--query QUERY` | Une requête, ou des mots pour `--people` (200 caractères au plus) | `--export`, `--extract`, les commandes groupées, `--create-folder`, `--create-dynamic-folder`, `--set-folder-query`, `--people` | Elle sélectionne les messages qui correspondent. Une requête vide sélectionne tous les messages. Avec `--people`, elle garde les personnes dont le nom, l'adresse ou le domaine contient chacun des mots. Les majuscules et les accents ne comptent pas. |
 | `--ids LIST` | Des identifiants séparés par des virgules, ou `-` pour l'entrée standard | `--export`, les commandes groupées | Elle sélectionne les messages qui portent ces identifiants. |
 | `--folder FOLDER` | Un nom ou un identifiant de dossier | `--export`, les commandes groupées | Elle sélectionne les messages du dossier. |
 | `--format FORMAT` | `mbox` (par défaut) ou `eml_zip` | `--export`, `--extract` | Elle écrit un fichier `.mbox` ou un zip de fichiers `.eml`. |

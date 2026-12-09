@@ -178,7 +178,7 @@ async fn server_serves_the_fixture_and_follows_the_policy_between_calls() {
     );
     let tools = client.list_all_tools().await.expect("tools/list");
     let names: Vec<String> = tools.iter().map(|t| t.name.to_string()).collect();
-    assert_eq!(names.len(), 18);
+    assert_eq!(names.len(), 19);
     for tool in &tools {
         let annotations = tool.annotations.as_ref().expect("annotations");
         assert!(
@@ -474,7 +474,7 @@ async fn server_serves_the_fixture_and_follows_the_policy_between_calls() {
             .is_empty()
     );
     // The tool list stays static, so the client configuration stays valid.
-    assert_eq!(client.list_all_tools().await.expect("tools/list").len(), 18);
+    assert_eq!(client.list_all_tools().await.expect("tools/list").len(), 19);
     client.cancel().await.expect("close");
 
     // Wrong token: handshake fine, every call refused.
@@ -555,6 +555,17 @@ async fn v06_tools_prompts_and_resources_over_stdio() {
         &client,
         "get_statistics",
         json!({ "mailbox": id }),
+        "invalid_argument",
+    )
+    .await;
+    let people = ok(&client, "list_people", json!({ "mailbox": id, "limit": 2 })).await;
+    assert_eq!(people["total"], 11, "{people}");
+    assert_eq!(people["people"][0]["address"], "sam.owner@example.net");
+    assert_eq!(people["people"].as_array().map(Vec::len), Some(2));
+    err(
+        &client,
+        "list_people",
+        json!({ "mailbox": id, "sort": "date_desc" }),
         "invalid_argument",
     )
     .await;
@@ -667,6 +678,7 @@ async fn v06_tools_prompts_and_resources_over_stdio() {
     let audit = env.audit_lines();
     for tool in [
         "get_statistics",
+        "list_people",
         "search_similar",
         "get_attachment_text",
         "search_all_mailboxes",

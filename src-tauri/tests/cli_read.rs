@@ -408,3 +408,73 @@ fn read_commands_work_while_the_app_holds_the_data_folder() {
 fn no_lock_files_after_release(data: &Path) {
     assert!(!data.join(OWNER_FILE).exists());
 }
+
+#[test]
+fn people_json_and_text() {
+    let env = env();
+    let before = snapshot(&env.data);
+    let id = env.id.as_str();
+    let document = env.json(&["--people", id]);
+    assert_eq!(document["total"], 11, "{document}");
+    assert_eq!(document["offset"], 0);
+    assert_eq!(document["limit"], 50);
+    let first = &document["people"][0];
+    assert_eq!(first["address"], "sam.owner@example.net", "{document}");
+    assert_eq!(first["from"], 5, "{first}");
+    assert!(first.get("from_count").is_none(), "{first}");
+    let page = env.json(&[
+        "--people", id, "--sort", "address", "--order", "desc", "--offset", "1", "--limit", "2",
+    ]);
+    assert_eq!(page["total"], 11);
+    assert_eq!(page["people"].as_array().map(Vec::len), Some(2), "{page}");
+    let addresses: Vec<&str> = page["people"]
+        .as_array()
+        .expect("people")
+        .iter()
+        .filter_map(|p| p["address"].as_str())
+        .collect();
+    assert!(addresses[0] > addresses[1], "{addresses:?}");
+    let sam = env.json(&["--people", id, "--query", "Sam Owner"]);
+    assert_eq!(sam["total"], 1, "{sam}");
+    let text = env.ok(&["--people", id]);
+    assert!(text.contains("Sam Owner"), "{text}");
+    assert!(text.contains("11 people"), "{text}");
+    let header = text.lines().next().expect("header");
+    for column in [
+        "NAME",
+        "ADDRESS",
+        "MESSAGES",
+        "FROM",
+        "TO",
+        "FIRST",
+        "LAST",
+        "THREADS",
+        "ATTACHMENTS",
+    ] {
+        assert!(header.contains(column), "{header}");
+    }
+    let none = env.ok(&["--people", id, "--query", "nobody-matches-this"]);
+    assert_eq!(none, "No person in this mailbox.\n");
+    // A read command: the data folder is left as it was (no cache file written).
+    no_lock_files(&env.data);
+    assert_eq!(before, snapshot(&env.data), "the data folder changed");
+}
+
+#[test]
+fn people_rejects_an_unknown_sort() {
+    let env = env();
+    let id = env.id.as_str();
+    for (args, named) in [
+        (vec!["--people", id, "--sort", "date_desc"], "--sort"),
+        (vec!["--people", id, "--order", "up"], "--order"),
+        (vec!["--people", id, "--limit", "1001"], "--limit"),
+        (vec!["--people", id, "extra"], "extra"),
+        (vec!["--search", id, "--order", "asc"], "--order"),
+    ] {
+        let (code, stderr) = env.fails(&args);
+        assert_eq!(code, 2, "{args:?}: {stderr}");
+        assert!(stderr.contains(named), "{args:?}: {stderr}");
+    }
+    let (code, stderr) = env.fails(&["--people", "nope"]);
+    assert_eq!(code, 1, "{stderr}");
+}

@@ -1,9 +1,9 @@
 ---
 title: Référence des outils
-description: Le serveur MCP de Mbox Viewer propose 18 outils, 3 prompts et des ressources. Cette page donne leurs paramètres, leurs limites et leurs codes d'erreur.
+description: Le serveur MCP de Mbox Viewer propose 19 outils, 3 prompts et des ressources. Cette page donne leurs paramètres, leurs limites et leurs codes d'erreur.
 section: mcp
 order: 6
-updated: 2026-12-07
+updated: 2026-12-09
 related:
   - mcp/overview
   - mcp/permissions
@@ -85,7 +85,7 @@ faq:
       les prompts MCP les liste dans son menu, et Claude Code les propose comme commandes slash.
 ---
 
-Le serveur MCP de Mbox Viewer propose 18 outils. Onze lisent les données des boîtes mail
+Le serveur MCP de Mbox Viewer propose 19 outils. Douze lisent les données des boîtes mail
 partagées. Cinq modifient les tags et les dossiers virtuels et demandent
 **Autoriser les modifications des tags et des dossiers**. Les deux derniers, `save_attachment` et
 `export_messages`, écrivent un fichier et demandent un dossier d'export. Tous les outils sauf
@@ -106,6 +106,7 @@ plusieurs ressources, décrits à la fin de cette page.
 | `suggest_senders` | Propose jusqu'à 10 adresses d'expéditeurs qui commencent par un préfixe et place les plus fréquentes en tête. | Lecture | 0.4.0 |
 | `get_attachment_text` | Donne le texte extrait d'une pièce jointe d'un message. | Lecture | 0.6.0 |
 | `get_statistics` | Donne le nombre de messages d'une requête par expéditeur, domaine, mois, libellé ou jour de la semaine. | Lecture | 0.6.0 |
+| `list_people` | Donne la liste des personnes d'une boîte mail avec le nombre de messages échangés avec chacune, leurs dates, le nombre de conversations et de pièces jointes. | Lecture | 0.13.0 |
 | `search_similar` | Trouve les messages les plus proches d'un message, d'après les mots de son objet, de son corps, des noms de ses pièces jointes et de leur texte. Si le modèle de recherche IA est installé, il tient aussi compte du sujet du message. | Lecture | 0.6.0 |
 | `search_all_mailboxes` | Cherche dans toutes les boîtes mail partagées avec une seule requête et fusionne les résultats. | Lecture | 0.6.0 |
 | `create_tag` | Crée un tag, ou renvoie le tag existant avec `created: false`. | Écriture | 0.4.0 |
@@ -121,7 +122,7 @@ peut ainsi vous avertir avant un appel qui modifie quelque chose.
 
 | Outils | `readOnlyHint` | `destructiveHint` | `idempotentHint` | `openWorldHint` |
 |---|---|---|---|---|
-| Lecture (11 outils) | `true` | `false` | `true` | `false` |
+| Lecture (12 outils) | `true` | `false` | `true` | `false` |
 | Écriture (5 outils) | `false` | `false` | `true` | `false` |
 | Export (`save_attachment` et `export_messages`) | `false` | `true` | `false` | `false` |
 
@@ -146,6 +147,7 @@ répond `invalid_argument`.
 | `suggest_senders` | `mailbox` | `prefix` (200 caractères au plus, vide pour les expéditeurs les plus fréquents) |
 | `get_attachment_text` | `mailbox`, `id`, `attachment_index` (fourni par `get_message`) | `max_chars` (de 1 000 à 200 000, 20 000 par défaut, borné) |
 | `get_statistics` | `mailbox`, `group_by` (`sender`, `domain`, `month`, `label` ou `weekday`) | `query` (vide pour tous les messages), `limit` (de 1 à 100, 20 par défaut, borné) |
+| `list_people` | `mailbox` | `query` (200 caractères au plus, vide pour tout le monde), `sort` (`messages` par défaut, `from`, `to`, `first`, `last`, `threads`, `attachments`, `name` ou `address`), `order` (`asc` ou `desc`), `offset` (de 0 à 100 000), `limit` (de 1 à 1 000, 50 par défaut, borné) |
 | `search_similar` | `mailbox`, `id` | `limit` (de 1 à 50, 10 par défaut, borné) |
 | `search_all_mailboxes` | Aucun | `query` (2 000 caractères au plus, vide pour tous les messages), `limit` (de 1 à 50, 20 par défaut, borné), `offset` (de 0 à 10 000), `sort` (`date_desc` par défaut, `date_asc` ou `relevance`), `mode` (`keyword` par défaut, `semantic` ou `hybrid`) |
 | `create_tag` | `mailbox`, `name` (60 caractères au plus, sans guillemets) | `color` (de 0 à 15 ou un nom de couleur, 0 par défaut) |
@@ -184,6 +186,7 @@ Chaque réponse est un seul bloc de JSON compact. Les champs vides n'y figurent 
 | `save_attachment` | `path`, `file_name` et `size` |
 | `get_attachment_text` | `id`, `attachment_index`, `filename`, `mime`, `size`, `format`, `status` (`text`, `no_text` ou `unsupported`), `text`, `truncated`, `max_chars`, un `hint` quand il n'y a pas de texte, et `flags` |
 | `get_statistics` | `group_by`, `total`, `limit`, `distinct` (le nombre de groupes avant la limite), `missing` (les messages sans valeur pour le regroupement) et `buckets`, chacun avec `key` et `count` |
+| `list_people` | `total` (les personnes qui correspondent à `query`), `offset`, `limit` et `people`, chacune avec `address`, `name`, `names` (jusqu'à 5 noms vus avec l'adresse), `domain`, `messages`, `from`, `to`, `first_date`, `last_date`, `threads` et `attachments` |
 | `search_similar` | `id`, `limit` et `items`, avec les mêmes champs que les éléments de `search_messages` |
 | `search_all_mailboxes` | Les mêmes champs que `search_messages`, et chaque élément porte en plus l'identifiant `mailbox` de sa boîte. `mailboxes` liste les boîtes parcourues avec `id` et `name`, et `skipped` liste les boîtes partagées qui ne sont pas prêtes avec `id`, `name` et `status` |
 | `export_messages` | `path`, `file_name`, `format`, `messages` (le nombre écrit), `size`, et `unknown_ids` quand certains identifiants n'existent pas |
@@ -205,6 +208,7 @@ Le serveur borne chaque réponse pour garder le contexte de l'agent léger.
 | Élément | Limite |
 |---|---|
 | Résultats de recherche par page | 20 par défaut, 50 au maximum |
+| Personnes par page | 50 par défaut, 1 000 au maximum |
 | Extrait de recherche | 200 caractères, sans balisage |
 | Texte d'un message | 20 000 caractères, avec `truncated: true` au-delà |
 | Messages d'une conversation | 10 par défaut, 50 au maximum |
@@ -269,6 +273,13 @@ Les outils ci-dessous méritent plus de détails que le tableau n'en donne.
   Le domaine est la partie de l'adresse de l'expéditeur après le @. La page
   [Statistiques et filtres](/docs/search/statistics-and-filters) montre les mêmes comptes dans
   l'application.
+- `list_people` donne chaque adresse vue dans From, To ou Cc. `messages` compte les messages où
+  l'adresse apparaît, `from` ceux qu'elle a envoyés, et `to` ceux qu'elle a reçus en To ou en Cc.
+  Un message qu'une personne s'envoie à elle-même compte une fois dans `from`. `threads` compte
+  les conversations et `attachments` les pièces jointes de ces messages. `name` est le nom vu le
+  plus souvent avec l'adresse. Les personnes qui ont le plus de messages arrivent en tête. Par
+  défaut, les nombres et les dates vont du plus grand ou du plus récent au plus petit, et les noms
+  et les adresses suivent l'ordre alphabétique.
 - `search_similar` choisit les mots marquants d'un message, dans son objet, son corps, les noms de
   ses pièces jointes et leur texte, et renvoie les messages qui en partagent le plus. Quand le
   modèle de recherche IA est installé et que le message est préparé, il fusionne ces

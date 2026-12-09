@@ -608,6 +608,27 @@ pub fn execute(invocation: &Invocation) -> Result<Reply, CliError> {
                 .map_err(|e| from_tool(&ctx, &mailbox, e, None))?;
             (value, render::stats)
         }
+        Command::People {
+            mailbox,
+            query,
+            sort,
+            order,
+            offset,
+            limit,
+        } => {
+            let (ctx, registry) = load(invocation)?;
+            let mailbox = open(&ctx, &registry, mailbox)?;
+            let filter = crate::index::PeopleFilter {
+                query: query.clone(),
+                sort: *sort,
+                order: *order,
+                offset: *offset,
+                limit: Some(*limit),
+            };
+            let value = insight::people_view(&mailbox, &filter)
+                .map_err(|e| from_tool(&ctx, &mailbox, e, None))?;
+            (value, render::people)
+        }
         Command::Similar { mailbox, id, limit } => {
             let (ctx, registry) = load(invocation)?;
             let mailbox = open(&ctx, &registry, mailbox)?;
