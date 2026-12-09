@@ -1,6 +1,6 @@
 [package]
 name = "mbox-viewer"
-version = "0.12.0"
+version = "0.12.1"
 description = "Open, index and search mbox files (Gmail-style search)"
 authors = ["Mbox Viewer contributors"]
 edition = "2024"
@@ -51,14 +51,14 @@ blake3 = "1"
 chrono = "0.4"
 rayon = "1"
 regex = "1"
-base64 = "0.22"
-html-escape = "0.2"
+base64 = "0.23"
+html-escape = "0.3"
 # Language of the native menus and dialogs (desktop app only).
 sys-locale = { version = "0.3", optional = true }
 # MCP server (v0.4): official Rust SDK over stdio, runtime, token and data directory helpers.
 rmcp = { version = "3.12", default-features = false, features = ["server", "transport-io"] }
 tokio = { version = "1", features = ["rt", "macros", "sync", "signal"] }
-getrandom = "0.3"
+getrandom = "0.4"
 subtle = "2.6"
 dirs = "7"
 # MCP bundles (v0.4.1): .mcpb zip writer, deflate through flate2 + zlib-rs (pure Rust, cross-compiles).
@@ -66,7 +66,7 @@ zip = { version = "9.0", default-features = false, features = ["deflate-flate2-z
 # Archives (v0.8): .mbox.gz and gzip entries of a zip (flate2, already in the tree through zip),
 # free disk space before an extraction (fs4, already in the tree through tantivy).
 flate2 = { version = "1.1", default-features = false, features = ["zlib-rs"] }
-fs4 = "0.13"
+fs4 = "1.1"
 # Command line (v0.5.1): mailbox names compared in NFC (already a transitive dependency).
 unicode-normalization = "0.1"
 # Attachment text (v0.6): PDF through lopdf (pure Rust, bounded stream decompression), Office and
