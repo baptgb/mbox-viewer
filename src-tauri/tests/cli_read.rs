@@ -427,6 +427,8 @@ fn people_json_and_text() {
     ]);
     assert_eq!(page["total"], 11);
     assert_eq!(page["people"].as_array().map(Vec::len), Some(2), "{page}");
+    assert_eq!(page["next_offset"], 3, "{page}");
+    assert!(document.get("next_offset").is_none(), "{document}");
     let addresses: Vec<&str> = page["people"]
         .as_array()
         .expect("people")

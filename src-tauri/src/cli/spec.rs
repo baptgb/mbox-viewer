@@ -896,8 +896,8 @@ fn json_shape(flag: &str) -> Option<&'static str> {
         "--people" => {
             "{ \"total\", \"offset\", \"limit\", \"people\": [ { \"address\", \"name\"?, \
                        \"names\"?, \"domain\"?, \"messages\", \"from\", \"to\", \"first_date\"?, \
-                       \"last_date\"?, \"threads\", \"attachments\" } ], \"flags\"? }, the result \
-                       of the MCP tool list_people"
+                       \"last_date\"?, \"threads\", \"attachments\" } ], \"next_offset\"?, \
+                       \"flags\"? }, the result of the MCP tool list_people"
         }
         "--labels" => "the result of the MCP tool list_labels",
         "--suggest-senders" => "{ \"suggestions\": [...] }",

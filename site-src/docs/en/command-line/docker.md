@@ -17,7 +17,7 @@ faq:
   - q: Is the image the same program as the desktop app?
     a: >-
       Yes, but it has no window. The image holds the same `mbox-viewer` executable built without the
-      desktop app, so the 48 commands, the MCP server and `--export-mcpb` behave as they do on your
+      desktop app, so the 49 commands, the MCP server and `--export-mcpb` behave as they do on your
       computer. `--version` adds `(headless)` to the version number.
   - q: Which architectures are there?
     a: >-

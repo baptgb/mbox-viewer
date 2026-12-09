@@ -85,7 +85,7 @@ has a value.
 | `--save-attachment` | `<mailbox> <id> <index>` | `--out FOLDER` or `--out -` (required), `--file-name NAME`, `--overwrite`, `--json` | Works while the app is open | `{ "path", "file_name", "size" }` (the `save_attachment` result). `--out -` writes the bytes and refuses `--json`, `--file-name` and `--overwrite`. |
 | `--similar` | `<mailbox> <id>` | `--limit N`, `--json` | Works while the app is open | the `search_similar` result |
 | `--stats` | `<mailbox> [<query>...]` | `--group-by GROUP` (required), `--limit N`, `--json` | Works while the app is open | the `get_statistics` result |
-| `--people` | `<mailbox>` | `--query TEXT`, `--sort FIELD`, `--order asc\|desc`, `--offset N`, `--limit N`, `--json` | Works while the app is open | `{ "total", "offset", "limit", "people": [ { "address", "name"?, "names"?, "domain"?, "messages", "from", "to", "first_date"?, "last_date"?, "threads", "attachments" } ] }` (the `list_people` result) |
+| `--people` | `<mailbox>` | `--query TEXT`, `--sort FIELD`, `--order asc\|desc`, `--offset N`, `--limit N`, `--json` | Works while the app is open | `{ "total", "offset", "limit", "people": [ { "address", "name"?, "names"?, "domain"?, "messages", "from", "to", "first_date"?, "last_date"?, "threads", "attachments" } ], "next_offset"? }` (the `list_people` result, where `next_offset` is the `--offset` of the next page) |
 | `--labels` | `<mailbox>` | `--json` | Works while the app is open | the `list_labels` result |
 | `--suggest-senders` | `<mailbox> <prefix>` | `--json` | Works while the app is open | `{ "suggestions": [ { "value", "count" } ] }` |
 

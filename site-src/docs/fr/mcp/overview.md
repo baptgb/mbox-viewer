@@ -44,7 +44,7 @@ faq:
       Cursor. Elle donne aussi une commande générique pour les autres clients.
   - q: Combien d'outils le serveur propose-t-il ?
     a: >-
-      Le serveur propose 18 outils. Onze lisent des données et cinq modifient les tags et les
+      Le serveur propose 19 outils. Douze lisent des données et cinq modifient les tags et les
       dossiers. `save_attachment` et `export_messages` écrivent un fichier dans le dossier d'export
       que vous avez choisi.
   - q: Pourquoi l'agent dit-il qu'une boîte mail n'est pas prête ?

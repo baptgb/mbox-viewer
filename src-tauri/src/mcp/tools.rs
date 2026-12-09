@@ -546,7 +546,6 @@ pub(crate) fn fit_response(mut value: Value) -> Value {
         "to",
         "cc",
         "buckets",
-        "people",
     ] {
         if shrink_array(&mut value, key) > 0 {
             if let Some(map) = value.as_object_mut() {
@@ -2895,6 +2894,11 @@ mod tests {
         assert_eq!(by_address["total"], 3);
         assert_eq!(by_address["offset"], 1);
         assert_eq!(by_address["people"], json!([b.clone()]), "{by_address}");
+        assert_eq!(by_address["next_offset"], 2, "{by_address}");
+        assert!(by_address.get("truncated").is_none());
+        let last = mb.ok(LIST_PEOPLE, json!({ "offset": 2, "limit": 1 }));
+        assert!(last.get("next_offset").is_none(), "{last}");
+        assert!(all.get("next_offset").is_none(), "{all}");
         let clamped = mb.ok(LIST_PEOPLE, json!({ "limit": 5000 }));
         assert_eq!(clamped["limit"], 1000);
         // The MCP server never writes into the data folder: no cache file.
@@ -2961,6 +2965,44 @@ mod tests {
         let valid = mb.ok(LIST_PEOPLE, json!({}));
         assert_eq!(valid["total"], 1, "{valid}");
         assert_eq!(valid["people"][0]["address"], "cached@cached.example");
+    }
+
+    #[test]
+    fn a_people_page_over_the_response_cap_is_cut_with_a_next_offset() {
+        let person = |i: usize| {
+            json!({
+                "address": format!("person{i:04}@example.com"),
+                "name": format!("Person Number {i:04} With A Fairly Long Display Name"),
+                "names": [format!("Person Number {i:04} With A Fairly Long Display Name")],
+                "domain": "example.com",
+                "messages": 12, "from": 6, "to": 6,
+                "first_date": "2024-01-01T10:00:00+01:00", "last_date": "2024-09-30T18:00:00+02:00",
+                "threads": 4, "attachments": 1
+            })
+        };
+        let people: Vec<Value> = (0..1000).map(person).collect();
+        let mut page = json!({ "total": 5000, "offset": 2000, "limit": 1000, "people": people });
+        assert!(json_len(&page) > MAX_RESPONSE_CHARS);
+        super::super::insight::finish_people_page(&mut page, true);
+        let returned = page["people"].as_array().map_or(0, Vec::len);
+        assert!(returned > 0 && returned < 1000, "{returned}");
+        assert!(json_len(&page) <= MAX_RESPONSE_CHARS);
+        assert_eq!(page["total"], 5000);
+        assert_eq!(page["limit"], 1000);
+        assert_eq!(page["truncated"], true);
+        assert_eq!(page["next_offset"], 2000 + returned);
+        assert_eq!(page["people"][0]["address"], "person0000@example.com");
+        // The command line keeps every person of the page.
+        let people: Vec<Value> = (0..1000).map(person).collect();
+        let mut full = json!({ "total": 1000, "offset": 0, "limit": 1000, "people": people });
+        super::super::insight::finish_people_page(&mut full, false);
+        assert_eq!(full["people"].as_array().map(Vec::len), Some(1000));
+        assert!(full.get("truncated").is_none() && full.get("next_offset").is_none());
+        // No next_offset beyond the largest offset the tool accepts.
+        let mut far = json!({ "total": 200_000, "offset": 100_000, "limit": 1,
+                              "people": [person(0)] });
+        super::super::insight::finish_people_page(&mut far, true);
+        assert!(far.get("next_offset").is_none(), "{far}");
     }
 
     #[test]

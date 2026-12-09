@@ -388,7 +388,7 @@ id of `list_mailboxes`.
 | `save_attachment` | `mailbox`, `id`, `attachment_index`, `file_name?` (plain name), `overwrite?` (default false) | `{ path, file_name, size }` | destructive |
 | `get_attachment_text` (v0.6) | `mailbox`, `id`, `attachment_index`, `max_chars?` (1000..200000, default 20000) | `{ id, attachment_index, filename, mime, size, format?, status, text?, truncated, max_chars, hint?, flags[] }` | read-only |
 | `get_statistics` (v0.6) | `mailbox`, `query?`, `group_by` (`sender`, `domain`, `month`, `label`, `weekday`), `limit?` (1..100, default 20) | `{ group_by, total, limit, distinct, missing, buckets: [{ key, count }], warnings?, flags? }` | read-only |
-| `list_people` (v0.13) | `mailbox`, `query?` (≤ 200), `sort?` (`messages` default, `from`, `to`, `first`, `last`, `threads`, `attachments`, `name`, `address`), `order?` (`asc`, `desc`), `offset?` (0..100000), `limit?` (1..1000, default 50, clamped) | `{ total, offset, limit, people: [{ address, name?, names?, domain?, messages, from, to, first_date?, last_date?, threads, attachments }], flags?, truncated? }` (see "People directory (v0.13)") | read-only |
+| `list_people` (v0.13) | `mailbox`, `query?` (≤ 200), `sort?` (`messages` default, `from`, `to`, `first`, `last`, `threads`, `attachments`, `name`, `address`), `order?` (`asc`, `desc`), `offset?` (0..100000), `limit?` (1..1000, default 50, clamped) | `{ total, offset, limit, people: [{ address, name?, names?, domain?, messages, from, to, first_date?, last_date?, threads, attachments }], next_offset?, flags?, truncated? }` (`next_offset`: offset + people returned, when more remain; see "People directory (v0.13)") | read-only |
 | `search_similar` (v0.6) | `mailbox`, `id`, `limit?` (1..50, default 10) | `{ id, limit, items: [search_messages item], truncated? }` | read-only |
 | `search_all_mailboxes` (v0.6) | `query?`, `limit?` (1..50, default 20), `offset?` (0..10000), `sort?` | `{ total, offset, limit, next_offset, items: [search_messages item + mailbox], mailboxes: [{ id, name }], skipped?: [{ id, name, status }], warnings?, truncated? }`; no shared mailbox: `{ total: 0, items: [], mailboxes: [], hint }` | read-only |
 | `export_messages` (v0.6) | `mailbox`, `ids?[]` (1..10000), `query?` or `folder_id?` (v0.7, folder id or name; exactly one of the three), `format?` (`mbox` default, `eml_zip`), `file_name?`, `overwrite?` (default false) | `{ path, file_name, format, messages, size, unknown_ids?, warnings? }` | destructive |
@@ -1150,15 +1150,21 @@ when the mailbox is removed or rebuilt (the staging directory replaces the old o
   scans the index (`MailboxIndex::people`, no progress) and keeps the result in the memo. The CLI
   is one-shot, so the memo only serves the MCP server, where paging through an uncached mailbox
   scans it once.
-- JSON: `{ total, offset, limit, people: [...], flags? }`; each person is
+- JSON: `{ total, offset, limit, people: [...], next_offset?, flags? }`; each person is
   `{ address, name?, names?, domain?, messages, from, to, first_date?, last_date?, threads,
   attachments }`, where `from` and `to` are `from_count` and `to_count` of `Person` (the Tauri
   command keeps the Rust names; the shorter names of the MCP and command line output are
   intentional), the dates are RFC 3339 strings with the local offset (`tools::date_str`),
   `name` is omitted when null and `names` when empty. Names, addresses and domains are mail
   content: they go through `Hygiene::line(.., MAX_HEADER_CHARS)` like every other header value,
-  and `flags` lists what the sanitising removed. The MCP response cap shortens `people` from the
-  end and adds `truncated: true`.
+  and `flags` lists what the sanitising removed. `total` counts every person that matches,
+  `limit` is the applied (clamped) value, and `next_offset` is `offset` + the number of people
+  returned, present when more people remain after the page and that offset is at most 100000
+  (`insight::finish_people_page`). Over the MCP response cap (120000 characters), a page first
+  loses the people that its average size per person says cannot fit, then one person at a time
+  from the end, and gets `truncated: true`; `next_offset` then follows the people actually
+  returned, so paging with `next_offset` never skips anyone. The command line applies no cap
+  (`people_view(.., fit: false)`) and also prints `next_offset`.
 - Text output of `--people`: the columns `NAME ADDRESS MESSAGES FROM TO FIRST LAST THREADS
   ATTACHMENTS` (dates as `YYYY-MM-DD`, local time; counts with thousands separators; names and
   addresses cut at 40 characters), then `<n> people (showing <k>)` (`1 person` for one). When

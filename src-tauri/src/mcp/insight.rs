@@ -19,8 +19,9 @@ use super::sanitize::{
     truncate_chars,
 };
 use super::tools::{
-    Ctx, MAX_QUERY_CHARS, SEARCH_DEFAULT_LIMIT, SEARCH_MAX_LIMIT, SEARCH_MAX_OFFSET, bound_item,
-    date_str, flags_of, internal, open_allowed, put, shared, shrink_array, summary_json,
+    Ctx, MAX_QUERY_CHARS, MAX_RESPONSE_CHARS, SEARCH_DEFAULT_LIMIT, SEARCH_MAX_LIMIT,
+    SEARCH_MAX_OFFSET, bound_item, date_str, flags_of, internal, json_len, open_allowed, put,
+    shared, shrink_array, summary_json,
 };
 use crate::annotations::AnnotationStore;
 use crate::error::AppError;
@@ -394,7 +395,7 @@ pub(crate) fn list_people(
         limit: Some(usize::try_from(limit).unwrap_or(DEFAULT_PEOPLE_LIMIT)),
     };
     let mailbox = open_allowed(ctx, settings, registry, args)?;
-    people_view(&mailbox, &filter)
+    people_view(&mailbox, &filter, true)
 }
 
 /// Directories computed by this process, most recent last, keyed by (mailbox id, `indexed_at`):
@@ -436,13 +437,14 @@ fn people_directory(mailbox: &ReadyMailbox) -> Result<Arc<PeopleDirectory>, Tool
 }
 
 /// `list_people` result for a ready mailbox (also the command line `--people`):
-/// `{ total, offset, limit, people: [...] }`, `limit` clamped to 1..1000, each person with
-/// `from` and `to` for `from_count` and `to_count`, dates as RFC 3339 local strings, names,
-/// addresses and domains sanitised (they come from the mail), `flags` when the sanitising
-/// removed something.
+/// `{ total, offset, limit, people: [...], next_offset? }`, `limit` clamped to 1..1000, each
+/// person with `from` and `to` for `from_count` and `to_count`, dates as RFC 3339 local strings,
+/// names, addresses and domains sanitised (they come from the mail), `flags` when the sanitising
+/// removed something. `fit` applies the MCP response budget ([`finish_people_page`]).
 pub(crate) fn people_view(
     mailbox: &ReadyMailbox,
     filter: &PeopleFilter,
+    fit: bool,
 ) -> Result<Value, ToolError> {
     let directory = people_directory(mailbox)?;
     let mut filter = filter.clone();
@@ -504,7 +506,45 @@ pub(crate) fn people_view(
     if !flags.is_empty() {
         value["flags"] = Value::Array(flags);
     }
+    finish_people_page(&mut value, fit);
     Ok(value)
+}
+
+/// Ends a `people_view` page. With `fit` (MCP), a page over [`MAX_RESPONSE_CHARS`] first loses
+/// the people its average size says cannot fit, then one person at a time from the end until it
+/// fits, and gets `truncated: true`. Then `next_offset` (offset + people returned) is set when
+/// more people remain after the page and the tool accepts that offset; `total` and `limit` are
+/// kept.
+pub(crate) fn finish_people_page(value: &mut Value, fit: bool) {
+    let mut removed = 0;
+    if fit {
+        let len = json_len(value);
+        if len > MAX_RESPONSE_CHARS
+            && let Some(list) = value.get_mut("people").and_then(Value::as_array_mut)
+        {
+            let count = list.len();
+            let average = (len / count.max(1)).max(1);
+            let keep = (MAX_RESPONSE_CHARS / average).clamp(1, count.max(1));
+            if keep < count {
+                list.truncate(keep);
+                removed += count - keep;
+            }
+        }
+        removed += shrink_array(value, "people");
+    }
+    if removed > 0 {
+        value["truncated"] = json!(true);
+    }
+    let offset = value.get("offset").and_then(Value::as_u64).unwrap_or(0);
+    let returned = value
+        .get("people")
+        .and_then(Value::as_array)
+        .map_or(0, Vec::len) as u64;
+    let total = value.get("total").and_then(Value::as_u64).unwrap_or(0);
+    let next = offset.saturating_add(returned);
+    if next < total && next <= PEOPLE_MAX_OFFSET {
+        value["next_offset"] = json!(next);
+    }
 }
 
 // ------------------------------------------------------------------ search_similar

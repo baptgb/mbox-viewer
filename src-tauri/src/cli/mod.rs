@@ -625,7 +625,7 @@ pub fn execute(invocation: &Invocation) -> Result<Reply, CliError> {
                 offset: *offset,
                 limit: Some(*limit),
             };
-            let value = insight::people_view(&mailbox, &filter)
+            let value = insight::people_view(&mailbox, &filter, false)
                 .map_err(|e| from_tool(&ctx, &mailbox, e, None))?;
             (value, render::people)
         }

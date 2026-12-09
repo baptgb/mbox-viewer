@@ -17,7 +17,7 @@ faq:
   - q: L'image contient-elle le même programme que l'application de bureau ?
     a: >-
       Oui, mais il n'a pas de fenêtre. L'image contient le même exécutable `mbox-viewer`, mais il est
-      compilé sans l'application de bureau. Les 48 commandes, le serveur MCP et `--export-mcpb` y
+      compilé sans l'application de bureau. Les 49 commandes, le serveur MCP et `--export-mcpb` y
       fonctionnent comme sur votre ordinateur. `--version` ajoute `(headless)` au numéro de version.
   - q: Quelles architectures sont disponibles ?
     a: >-
