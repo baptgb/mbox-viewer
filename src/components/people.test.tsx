@@ -136,7 +136,7 @@ describe("people view", () => {
     await waitFor(() => expect(screen.getAllByTestId("people-row").length).toBeGreaterThan(0));
     fireEvent.click(rowOf("olivia.bennett@brightline.example"));
     await act(async () => {
-      fireEvent.click(screen.getByTestId("people-action-copy"));
+      fireEvent.click(within(screen.getByTestId("people-card")).getByTestId("copy-address"));
     });
     await waitFor(() => expect(useStore.getState().toasts.some((x) => x.title === "Address copied")).toBe(true));
     expect(copy).toHaveBeenCalledWith("olivia.bennett@brightline.example");

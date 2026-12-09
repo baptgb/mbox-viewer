@@ -173,9 +173,19 @@ async function runSearch(p, query) {
   );
 }
 
-/** Facets, attachment text, similar messages, dynamic folders and export (English, light). */
+/** People directory, facets, attachment text, similar messages, dynamic folders and export (English, light). */
 async function captureSearchAndFolders(browser) {
   const { context, p } = await page(browser, "light");
+
+  // People directory, with a person selected and its card on the right.
+  await p.getByTestId("sidebar-people").click();
+  await p.getByTestId("people-row").first().waitFor();
+  await p.getByTestId("people-row").filter({ hasText: "olivia.bennett@brightline.example" }).click();
+  await p.getByTestId("people-card").waitFor();
+  await p.mouse.move(1000, 700);
+  await shot(p, "people-directory.png");
+  await p.getByTestId("people-back").click();
+  await p.getByTestId("people-view").waitFor({ state: "detached" });
 
   // Filters panel with the sender, month and label facets, after a click on a label facet.
   await p.getByTestId("facets-toggle").click();

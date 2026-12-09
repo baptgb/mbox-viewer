@@ -10,12 +10,13 @@ Design: `docs/superpowers/specs/2026-12-09-people-directory-design.md`.
   wrote to or was written to by the open mailbox, in a sortable table (messages, from, to, first
   and last dates, threads, attachments) with a filter field that ignores case and accents. Click
   a person to see a card with the counts, the dates and the other names seen for the address,
-  and buttons that search **All messages**, **From them**, **To them** or **With attachments**,
-  or copy the address. The first opening reads the messages once, with a progress line, and the
+  and buttons that search **All messages**, **From them**, **To them** or **With attachments**;
+  hovering the address shows the usual copy icon. The first opening reads the messages once, with a progress line, and the
   result is kept on disk until the mailbox is indexed again. `Esc` or **Back to messages**
   closes the view. The same list is available to AI assistants through the new `list_people`
   tool of the MCP server, and on the command line with `--people` (with `--query`, `--sort`,
-  `--order`, `--offset`, `--limit` and `--json`).
+  `--order`, `--offset`, `--limit` and `--json`). The documentation has a new **People directory**
+  page.
 
 ## 0.12.1 (2026-12-09)
 
