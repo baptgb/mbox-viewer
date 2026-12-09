@@ -9,6 +9,7 @@ pub mod indexer;
 mod keys;
 mod matched;
 mod multi;
+pub mod people;
 pub mod schema;
 mod search;
 pub mod semantic;
@@ -49,6 +50,10 @@ pub use self::multi::{
 };
 use self::schema::{F_DATE, F_ID, F_LABEL_FACET, Fields, build_schema};
 use self::search::{Translator, normalize_id};
+pub use self::people::{
+    APP_PEOPLE_PAGE, DEFAULT_PEOPLE_LIMIT, MAX_PEOPLE_LIMIT, PeopleDirectory, PeopleFilter,
+    PeopleOrder, PeopleResponse, PeopleSort, Person,
+};
 pub use self::semantic::{SearchMode, SemanticQuery, search_many_meaning};
 pub use self::similar::MAX_SIMILAR_LIMIT;
 pub use self::stats::{DEFAULT_STATS_LIMIT, GroupBy, MAX_STATS_LIMIT, Stats, StatsBucket};
