@@ -261,8 +261,10 @@ jobs:
           GH_REPO: ${{ github.repository }}
           TAG: ${{ github.ref_name }}
         run: |
-          # tauri-action also uploads the macOS app tarball meant for the updater; drop it.
-          gh release delete-asset "$TAG" "Mbox.Viewer_universal.app.tar.gz" --yes 2>/dev/null || true
+          # tauri-action also uploads the macOS app tarball meant for the updater; drop it, whatever
+          # its name (tauri-action v1 may add the version to it).
+          gh release view "$TAG" --json assets --jq '.assets[].name | select(endswith(".app.tar.gz"))' |
+            while IFS= read -r name; do gh release delete-asset "$TAG" "$name" --yes; done
           gh release download "$TAG" --dir downloaded \
             --pattern '*.dmg' --pattern '*.exe' --pattern '*.msi' \
             --pattern '*.AppImage' --pattern '*.deb' --pattern '*.mcpb'
