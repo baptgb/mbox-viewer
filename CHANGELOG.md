@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.12.1 (2026-12-09)
+
+### Changed
+
+- **Dependencies**: TypeScript 7 (the native compiler) for the frontend build; `html-escape` 0.3,
+  `base64` 0.23, `getrandom` 0.4 and `fs4` 1.1 on the Rust side. No behaviour change: the app,
+  the command line and the MCP server work exactly as in 0.12.0.
+
 ## 0.12.0 (2026-12-07)
 
 Design: `docs/superpowers/specs/2026-12-07-update-check-design.md`.
