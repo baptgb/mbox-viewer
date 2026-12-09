@@ -15,11 +15,14 @@ use crate::annotations::{AnnotationsView, FolderInfo};
 use crate::error::{AppError, Result};
 use crate::export::{ExportFormat, ExportOutcome};
 use crate::index::indexer::IndexingProgress;
-use crate::index::{GroupBy, MessageSummary, SearchResponse, SortOrder, Stats, Suggestion};
+use crate::index::{
+    GroupBy, MessageSummary, PeopleFilter, PeopleResponse, SearchResponse, SortOrder, Stats,
+    Suggestion,
+};
 use crate::locale::Lang;
 use crate::mcp::McpConfigSnippets;
 use crate::settings::Settings;
-use crate::state::{AppState, Emitter, ExportSelection, MailboxInfo, QueryCount};
+use crate::state::{AppState, Emitter, ExportSelection, MailboxInfo, PeopleProgress, QueryCount};
 
 /// `indexing-progress` event (payload `IndexingProgress`).
 pub const EVENT_INDEXING_PROGRESS: &str = "indexing-progress";
@@ -33,6 +36,8 @@ pub const EVENT_OPEN_SETTINGS: &str = "open-settings";
 pub const EVENT_MODEL_STATUS: &str = "model-status";
 /// `embedding-progress` event (payload `EmbeddingProgress`, local model).
 pub const EVENT_EMBEDDING_PROGRESS: &str = "embedding-progress";
+/// `people-progress` event (payload `PeopleProgress`, people directory).
+pub const EVENT_PEOPLE_PROGRESS: &str = "people-progress";
 
 /// Defined in `state.rs` (the headless build has no `commands` module); re-exported so that
 /// the command signatures and the path `commands::MessageDetail` keep working.
@@ -49,6 +54,12 @@ impl<R: Runtime> Emitter for AppHandle<R> {
     fn emit_mailbox(&self, mailbox: &MailboxInfo) {
         if let Err(e) = tauri::Emitter::emit(self, EVENT_MAILBOX_UPDATED, mailbox) {
             log::warn!("cannot emit {EVENT_MAILBOX_UPDATED}: {e}");
+        }
+    }
+
+    fn emit_people_progress(&self, progress: &PeopleProgress) {
+        if let Err(e) = tauri::Emitter::emit(self, EVENT_PEOPLE_PROGRESS, progress) {
+            log::warn!("cannot emit {EVENT_PEOPLE_PROGRESS}: {e}");
         }
     }
 }
@@ -261,6 +272,20 @@ pub async fn get_statistics(
 ) -> Result<Stats> {
     let state = state.inner().clone();
     blocking(move || state.statistics(&mailbox_id, &query, group_by, limit)).await
+}
+
+/// People directory of a mailbox, filtered, sorted and paged (v0.13, People view). A
+/// computation (no valid cache) emits `people-progress`.
+#[tauri::command]
+pub async fn get_people(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    mailbox_id: String,
+    filter: PeopleFilter,
+) -> Result<PeopleResponse> {
+    let state = state.inner().clone();
+    let emitter = emitter_for(&app);
+    blocking(move || state.people(&mailbox_id, &filter, Some(emitter))).await
 }
 
 /// Messages similar to `id`, best first, decorated like search results (v0.6, reading pane).

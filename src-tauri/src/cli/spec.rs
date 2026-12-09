@@ -738,6 +738,7 @@ pub static GUI_COVERAGE: &[(&str, Coverage)] = &[
     ),
     ("search", Coverage::Cli("--search")),
     ("get_statistics", Coverage::Cli("--stats")),
+    ("get_people", Coverage::Cli("--people")),
     ("search_similar", Coverage::Cli("--similar")),
     ("get_message", Coverage::Cli("--message")),
     ("get_raw_message", Coverage::Cli("--raw")),

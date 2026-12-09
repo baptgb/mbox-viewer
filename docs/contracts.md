@@ -42,6 +42,7 @@ in `docs/messages.md`, which is authoritative for their exact wording.
 | `open_attachment` | `mailboxId, id, attachmentIndex` | (none) | Temporary file marked as "downloaded" + `tauri_plugin_opener::open_path`. Root: `<temp>/mbox-viewer-attachments` on macOS and Windows (per-user temporary folders); on Linux (v0.5.1) `$XDG_RUNTIME_DIR/com.mboxviewer.viewer/attachments` when it names an absolute existing directory, else `dirs::cache_dir()/com.mboxviewer.viewer/attachments`, else `<temp>/mbox-viewer-attachments-<uid>`. On Unix the root and each `<mailbox>-<id>-<index>[-<n>]` folder are created with mode 0700 and must be real directories owned by the user (a symlink or a folder of another account is refused, extra permissions are removed); the file is written through an exclusive (`O_EXCL`) temporary file with mode 0600, then renamed. Executables / disk images refused (error); archives, macro-enabled documents, HTML/SVG: native confirmation dialog (declined → resolves without error, nothing is opened). |
 | `suggest_senders` | `mailboxId, prefix` | `Suggestion[]` | ≤ 10 results. |
 | `get_statistics` | `mailboxId, query, groupBy, limit` | `Statistics` (Rust `index::Stats`) | v0.6, facets panel: `AppState::statistics`, `tag:` and `folder:` resolved like `search` (their warnings added to `warnings`), `limit` clamped to 1..100. See "Surfaces (v0.6)". |
+| `get_people` | `mailboxId, filter` | `PeopleResponse` | v0.13, People view: `AppState::people`, served from the `people.json` cache of the index when it is valid, otherwise computed (with `people-progress` events) and cached. A mailbox that is not ready gives `mailbox_not_ready`. See "People directory (v0.13)". |
 | `search_similar` | `mailboxId, id, limit` | `MessageSummary[]` | v0.6, reading pane: `AppState::similar`, best first, `tag_ids` / `folder_ids` filled like search results, `limit` clamped to 1..50; unknown `id`: `message_not_found`. The reading pane shows at most 5, one per `thread_id` (the closest), and hides the section when none is left. See "Surfaces (v0.6)". |
 | `get_settings` | (none) | `Settings` | See "i18n layer (v0.3)". |
 | `set_settings` | `settings` | `Settings` | Persists, rebuilds the native menu; write failure → `io` error, previous settings kept. See "i18n layer (v0.3)". |
@@ -58,6 +59,7 @@ Error: the `invoke` promise is rejected with `AppError` (`{kind, message, code, 
 |---|---|---|
 | `indexing-progress` | `IndexingProgress` | ≤ 10×/s during indexing, then the final phase. Phase `queued`: at most 2 concurrent indexing jobs (`state::MAX_CONCURRENT_INDEXING`), the next ones wait and start in arrival order (cancellable through `cancel_indexing` / `remove_mailbox`); the UI shows "Queued". Phase `extracting` (v0.8): first phase of an `archive_zip` or `gzip` job, while the source is decompressed into the staging import (`bytes_read` / `total_bytes` = bytes written / expected size). |
 | `mailbox-updated` | `MailboxInfo` | status change (ready/error/cancelled/removed…), including a modified (`stale`) or vanished (`missing`) file detected while rereading a message |
+| `people-progress` | `PeopleProgress` | v0.13: while `get_people` computes the people directory of a mailbox (no valid cache), every 1 000 documents and at the end. See "People directory (v0.13)". |
 | `open-settings` | (none, `null`) | "Preferences…" / "Settings…" item of the native menu (see "i18n layer (v0.3)") |
 | `open-files` | `string[]` | File › Open and File › Open Folder menus (after the native dialog on the Rust side), `.mbox` association (macOS `RunEvent::Opened`, Windows argv at launch or from a second instance, single-instance plugin), deferred until the first `list_mailboxes` |
 
@@ -1049,6 +1051,78 @@ the MCP tools (`insight::statistics_view`, `similar_view`, `attachment_text_view
   already exists: pass --overwrite to replace it, or choose another --file-name`) or cannot be
   written. Text output: `Exported <n> messages to <path> (<size>).`
 
+## People directory (v0.13)
+
+Every address seen in From, To or Cc of a mailbox, with its counts, date range, threads and
+attachments. Backend: `src-tauri/src/index/people.rs` (aggregation, filter, cache),
+`src-tauri/src/state.rs` (`AppState::people`), `src-tauri/src/commands/mod.rs` (`get_people`).
+
+### Data model (Rust `index::Person`, `index::PeopleDirectory`)
+
+One entry per distinct address (lowercased, trimmed; an address-less `Address` and a name alone
+are skipped). For each message, every address of From, To and Cc counts once even if it appears
+twice in the message.
+
+| Field | Meaning |
+|---|---|
+| `address` | lowercased address, the key |
+| `name` | the most frequent non-empty display name seen with that address (ties: the first seen); `null` if none |
+| `names` | every distinct display name seen, most frequent first, at most 5 |
+| `domain` | part after the last `@`, lowercased (`address_domain`) |
+| `messages` | number of messages where the address appears in From, To or Cc |
+| `from_count` | messages where the address is in From |
+| `to_count` | messages where the address is in To or Cc (and not in From; a message from them to themselves counts once, as `from`) |
+| `first_date`, `last_date` | min and max of `date` over those messages, seconds UTC; messages with `date` 0 (unknown) are ignored for the dates; both `null` if no dated message |
+| `threads` | number of distinct `thread_id` over those messages |
+| `attachments` | sum of `attachment_count` over those messages |
+
+`PeopleDirectory { indexed_at, computed_at, messages, people }`: `indexed_at` of the index it was
+computed from, `computed_at` (seconds UTC), `messages` (documents scanned) and `people`, sorted by
+`messages` descending, then `address` ascending. `MailboxIndex::people(indexed_at, progress)`
+computes it in one scan of the stored documents, calling `progress(done, total)` every 1 000
+documents and at the end.
+
+### Filter and response (`index::PeopleFilter`, `index::PeopleResponse`)
+
+`PeopleFilter { query?, sort?, order?, offset, limit? }`, every field optional in JSON (`offset`
+defaults to 0):
+
+- `query`: words (split on whitespace) that must all be found, case- and accent-insensitively
+  (the folding of the `text` tokenizer), as substrings of the name, the address or the domain.
+  No word matches everyone.
+- `sort`: `messages` (default), `from`, `to`, `first`, `last`, `threads`, `attachments`, `name`,
+  `address`. `order`: `asc` or `desc`; when absent, descending for counts and dates, ascending
+  for `name` and `address`. Names and addresses compare folded; a missing name or date comes
+  after every value in both orders; ties fall back to `messages` descending, then `address`
+  ascending.
+- `limit`: 50 when absent, clamped to 1..5000 (`APP_PEOPLE_PAGE`, the page size of the app).
+
+`PeopleResponse { total, offset, limit, people, indexed_at, computed_at }`: `total` counts the
+entries after the filter, before the page cut; `limit` is the applied (clamped) value;
+`indexed_at` and `computed_at` are those of the directory.
+
+### Cache (`indexes/<id>/people.json`)
+
+The file holds the `PeopleDirectory` as JSON. Only the app writes it (`AppState::people`),
+through `people.json.tmp` then a rename, so a reader never sees a partial file; a write failure
+is logged and the computed result is returned anyway. It is used only when its `indexed_at`
+equals the `indexed_at` of the mailbox meta (`MailboxMeta.indexed_at`); a missing, unreadable or
+outdated file means a new computation, which rewrites it. It goes away with the index directory
+when the mailbox is removed or rebuilt (the staging directory replaces the old one,
+`promote_staged_index`).
+
+### Command and event
+
+- `AppState::people(mailbox_id, filter, emitter: Option<Arc<dyn Emitter>>) -> PeopleResponse`:
+  the directory from the cache or computed, then `PeopleDirectory::select(filter)`. Unknown
+  mailbox: `mailbox_not_found`; mailbox not ready: `mailbox_not_ready`. Command
+  `get_people(mailbox_id, filter)` runs it on the blocking pool with the window emitter.
+- Event `people-progress` (`commands::EVENT_PEOPLE_PROGRESS`), payload
+  `PeopleProgress { mailbox_id, done, total }` (documents scanned, documents of the index), sent
+  through `Emitter::emit_people_progress` at each progress step of a computation only (never on
+  a cache hit). The trait method has an empty default body: the headless build and the other
+  emitters ignore it.
+
 ## Dynamic folders and export (v0.7)
 
 Backend: `src-tauri/src/annotations.rs` (kinds, refresh bookkeeping, revision counter),
@@ -1941,6 +2015,7 @@ names a flag that is neither a command of the table nor an early flag (`--mcp`, 
 | `list_mailboxes` | `--list-mailboxes` |
 | `remove_mailbox`, `reindex_mailbox` | `--remove`, `--reindex` (and `--update` for what changed) |
 | `search`, `get_statistics`, `search_similar`, `get_message` | `--search`, `--stats`, `--similar`, `--message` |
+| `get_people` | `--people` (v0.13) |
 | `get_raw_message`, `suggest_senders`, `preview_query_count` | `--raw`, `--suggest-senders`, `--count` |
 | `save_attachment` | `--save-attachment` |
 | `get_annotations` | `--tags-and-folders` |
