@@ -52,7 +52,7 @@ chrono = "0.4"
 rayon = "1"
 regex = "1"
 base64 = "0.22"
-html-escape = "0.2"
+html-escape = "0.3"
 # Language of the native menus and dialogs (desktop app only).
 sys-locale = { version = "0.3", optional = true }
 # MCP server (v0.4): official Rust SDK over stdio, runtime, token and data directory helpers.
