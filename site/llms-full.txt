@@ -1,6 +1,6 @@
 # Mbox Viewer documentation (English)
 
-> Mbox Viewer is a free, open source desktop app for macOS, Windows and Linux that opens, searches and sorts mbox files on your computer. It also opens Google Takeout .zip archives, split exports included, .mbox.gz files and Maildir folders, and imports .eml files, Apple Mail .emlx files and folders of them into an mbox copy. Search covers the text of PDF, Office, OpenDocument, RTF, text and HTML attachments, and a Filters panel counts the senders, months and labels of a search. Optional AI search finds messages about a topic even without the exact words, with a 149 MB local model downloaded once that runs offline. Dynamic folders keep a saved search up to date, and a folder or a selection of messages can be exported to one .mbox file or a zip of .eml files. It never modifies your mail files, your mail never leaves your computer, and it sends no telemetry and no identifier. Its local MCP server gives AI agents 18 tools, including attachment text, statistics, similar messages, search across mailboxes and export to .mbox or .eml files. The same executable is a command line that indexes, searches, tags, exports and extracts mail from scripts and prints its results as JSON.
+> Mbox Viewer is a free, open source desktop app for macOS, Windows and Linux that opens, searches and sorts mbox files on your computer. It also opens Google Takeout .zip archives, split exports included, .mbox.gz files and Maildir folders, and imports .eml files, Apple Mail .emlx files and folders of them into an mbox copy. Search covers the text of PDF, Office, OpenDocument, RTF, text and HTML attachments, and a Filters panel counts the senders, months and labels of a search. Optional AI search finds messages about a topic even without the exact words, with a 149 MB local model downloaded once that runs offline. Dynamic folders keep a saved search up to date, and a folder or a selection of messages can be exported to one .mbox file or a zip of .eml files. It never modifies your mail files, your mail never leaves your computer, and it sends no telemetry and no identifier. Its local MCP server gives AI agents 19 tools, including attachment text, statistics, similar messages, search across mailboxes and export to .mbox or .eml files. The same executable is a command line that indexes, searches, tags, exports and extracts mail from scripts and prints its results as JSON.
 
 Source: https://baptgb.github.io/mbox-viewer/docs/
 
@@ -5554,7 +5554,7 @@ and it answers only a client that presents your access token.
 ## What is MCP?
 
 The Model Context Protocol is an open standard that lets an AI application call tools provided by
-another program. Mbox Viewer provides 18 tools. An agent calls them to list your mailboxes, search
+another program. Mbox Viewer provides 19 tools. An agent calls them to list your mailboxes, search
 one mailbox or all of them, and read a message, a whole thread or the text of an attachment. It can
 also count messages by sender or month and find similar messages. If you allow it, the agent can
 tag messages, file them in virtual folders and export them into a folder you choose.
@@ -5651,7 +5651,7 @@ Any MCP client that can start a local stdio server works. The Settings dialog gi
 
 ### How many tools does the server provide?
 
-The server provides 18 tools. Eleven of them read data and five change tags and folders. `save_attachment` and `export_messages` write a file into the export directory you chose.
+The server provides 19 tools. Twelve of them read data and five change tags and folders. `save_attachment` and `export_messages` write a file into the export directory you chose.
 
 ### Why does the agent say that a mailbox is not ready?
 
@@ -6371,11 +6371,11 @@ The server runs as a child process of the client, so macOS names the client in i
 # Tools reference
 
 URL: https://baptgb.github.io/mbox-viewer/docs/mcp/tools.html
-Last updated: 2026-12-07
+Last updated: 2026-12-09
 
-The Mbox Viewer MCP server provides 18 tools, 3 prompts and resources. This page gives their parameters, answers, limits and error codes.
+The Mbox Viewer MCP server provides 19 tools, 3 prompts and resources. This page gives their parameters, answers, limits and error codes.
 
-The Mbox Viewer MCP server provides 18 tools. Eleven of them read data from the shared mailboxes.
+The Mbox Viewer MCP server provides 19 tools. Twelve of them read data from the shared mailboxes.
 Five change tags and virtual folders and need **Allow changes to tags and folders**. The last two,
 `save_attachment` and `export_messages`, write a file and need an export directory. Every tool
 except `list_mailboxes` and `search_all_mailboxes` takes a `mailbox` parameter, which is the id of
@@ -6395,6 +6395,7 @@ several resources, described at the end of this page.
 | `suggest_senders` | Suggests up to 10 sender addresses that start with a prefix and puts the most frequent first. | Read | 0.4.0 |
 | `get_attachment_text` | Gives the text extracted from one attachment of a message. | Read | 0.6.0 |
 | `get_statistics` | Counts the messages of a query by sender, domain, month, label or weekday. | Read | 0.6.0 |
+| `list_people` | Lists the people of a mailbox with how many messages were exchanged with each, when, in how many conversations and with how many attachments. | Read | 0.13.0 |
 | `search_similar` | Finds the messages closest to one message, from the words of its subject, body, attachment names and attachment text. With the AI search model installed, it also uses the topic of the message. | Read | 0.6.0 |
 | `search_all_mailboxes` | Searches every shared mailbox with one query and merges the results. | Read | 0.6.0 |
 | `create_tag` | Creates a tag, or returns the existing one with `created: false`. | Write | 0.4.0 |
@@ -6410,7 +6411,7 @@ warn you before a call that changes something.
 
 | Tools | `readOnlyHint` | `destructiveHint` | `idempotentHint` | `openWorldHint` |
 |---|---|---|---|---|
-| Read (11 tools) | `true` | `false` | `true` | `false` |
+| Read (12 tools) | `true` | `false` | `true` | `false` |
 | Write (5 tools) | `false` | `false` | `true` | `false` |
 | Export (`save_attachment` and `export_messages`) | `false` | `true` | `false` | `false` |
 
@@ -6434,6 +6435,7 @@ brought back into it, and the answer reports the value used. Any other value out
 | `suggest_senders` | `mailbox` | `prefix` (up to 200 characters, empty for the most frequent senders) |
 | `get_attachment_text` | `mailbox`, `id`, `attachment_index` (from `get_message`) | `max_chars` (1,000 to 200,000, default 20,000, clamped) |
 | `get_statistics` | `mailbox`, `group_by` (`sender`, `domain`, `month`, `label` or `weekday`) | `query` (empty for all messages), `limit` (1 to 100, default 20, clamped) |
+| `list_people` | `mailbox` | `query` (up to 200 characters, empty for everyone), `sort` (`messages` by default, `from`, `to`, `first`, `last`, `threads`, `attachments`, `name` or `address`), `order` (`asc` or `desc`), `offset` (0 to 100,000), `limit` (1 to 1,000, default 50, clamped) |
 | `search_similar` | `mailbox`, `id` | `limit` (1 to 50, default 10, clamped) |
 | `search_all_mailboxes` | None | `query` (up to 2,000 characters, empty for all messages), `limit` (1 to 50, default 20, clamped), `offset` (0 to 10,000), `sort` (`date_desc` by default, `date_asc` or `relevance`), `mode` (`keyword` by default, `semantic` or `hybrid`) |
 | `create_tag` | `mailbox`, `name` (up to 60 characters, no quotation marks) | `color` (0 to 15 or a color name, default 0) |
@@ -6472,6 +6474,7 @@ Every answer is one block of compact JSON. Empty fields are left out. Addresses 
 | `save_attachment` | `path`, `file_name` and `size` |
 | `get_attachment_text` | `id`, `attachment_index`, `filename`, `mime`, `size`, `format`, `status` (`text`, `no_text` or `unsupported`), `text`, `truncated`, `max_chars`, a `hint` when there is no text, and `flags` |
 | `get_statistics` | `group_by`, `total`, `limit`, `distinct` (the number of groups before the limit), `missing` (the messages without a value for the grouping) and `buckets`, each with `key` and `count` |
+| `list_people` | `total` (the people that match `query`), `offset`, `limit` and `people`, each with `address`, `name`, `names` (up to 5 names seen with the address), `domain`, `messages`, `from`, `to`, `first_date`, `last_date`, `threads` and `attachments`, plus `next_offset` when more people remain. A long page can return fewer people than `limit`, with `truncated: true`, and `next_offset` then starts right after the last person returned |
 | `search_similar` | `id`, `limit` and `items`, with the same fields as the items of `search_messages` |
 | `search_all_mailboxes` | The same fields as `search_messages`, and each item also carries its `mailbox` id. `mailboxes` lists the mailboxes searched with `id` and `name`, and `skipped` lists the shared mailboxes that are not ready with `id`, `name` and `status` |
 | `export_messages` | `path`, `file_name`, `format`, `messages` (the number written), `size`, and `unknown_ids` when some ids do not exist |
@@ -6487,6 +6490,7 @@ The server bounds every answer to keep the context of the agent small.
 | Item | Limit |
 |---|---|
 | Search results per page | 20 by default, 50 at most |
+| People per page | 50 by default, 1,000 at most |
 | Search snippet | 200 characters, without markup |
 | Text of one message | 20,000 characters, with `truncated: true` beyond |
 | Messages of one thread | 10 by default, 50 at most |
@@ -6549,6 +6553,12 @@ deserve more detail than the table gives.
   and both are counted in the time zone of the computer, like `after:` and `before:`. The domain is
   the part of the sender address after the @.
   [Statistics and filters](https://baptgb.github.io/mbox-viewer/docs/search/statistics-and-filters.html) shows the same counts in the app.
+- `list_people` lists every address seen in From, To or Cc. `messages` counts the messages where
+  the address appears, `from` the ones it sent, and `to` the ones it received in To or Cc. A
+  message someone sent to themselves counts once in `from`. `threads` counts the conversations
+  and `attachments` the attachments of those messages. `name` is the name seen most often with
+  the address. The people with the most messages come first. By default, the largest counts and
+  the most recent dates are first, and names and addresses are in alphabetical order.
 - `search_similar` picks the distinctive words of one message, from its subject, its body, the
   names of its attachments and their text, and returns the messages that share the most of them.
   When the AI search model is installed and the message is prepared, it merges these
@@ -8706,7 +8716,7 @@ and only that user can open it.
 
 ### Is the image the same program as the desktop app?
 
-Yes, but it has no window. The image holds the same `mbox-viewer` executable built without the desktop app, so the 48 commands, the MCP server and `--export-mcpb` behave as they do on your computer. `--version` adds `(headless)` to the version number.
+Yes, but it has no window. The image holds the same `mbox-viewer` executable built without the desktop app, so the 49 commands, the MCP server and `--export-mcpb` behave as they do on your computer. `--version` adds `(headless)` to the version number.
 
 ### Which architectures are there?
 
@@ -9062,11 +9072,11 @@ Yes, read commands, tag and folder commands and `--extract` run side by side. Th
 # Command line reference
 
 URL: https://baptgb.github.io/mbox-viewer/docs/command-line/reference.html
-Last updated: 2026-12-07
+Last updated: 2026-12-09
 
 This page lists every command of the Mbox Viewer command line with its arguments, options, class, JSON output and exit codes.
 
-This page lists the 48 commands of Mbox Viewer 0.12.0 in the order of `mbox-viewer --help`.
+This page lists the 49 commands of Mbox Viewer 0.12.0 in the order of `mbox-viewer --help`.
 [Use Mbox Viewer from a terminal](https://baptgb.github.io/mbox-viewer/docs/command-line/overview.html) explains how to start the
 executable, how to name a mailbox and what the classes mean. Each class appears in the tables as
 one of three phrases:
@@ -9098,6 +9108,7 @@ has a value.
 | `--save-attachment` | `<mailbox> <id> <index>` | `--out FOLDER` or `--out -` (required), `--file-name NAME`, `--overwrite`, `--json` | Works while the app is open | `{ "path", "file_name", "size" }` (the `save_attachment` result). `--out -` writes the bytes and refuses `--json`, `--file-name` and `--overwrite`. |
 | `--similar` | `<mailbox> <id>` | `--limit N`, `--json` | Works while the app is open | the `search_similar` result |
 | `--stats` | `<mailbox> [<query>...]` | `--group-by GROUP` (required), `--limit N`, `--json` | Works while the app is open | the `get_statistics` result |
+| `--people` | `<mailbox>` | `--query TEXT`, `--sort FIELD`, `--order asc\|desc`, `--offset N`, `--limit N`, `--json` | Works while the app is open | `{ "total", "offset", "limit", "people": [ { "address", "name"?, "names"?, "domain"?, "messages", "from", "to", "first_date"?, "last_date"?, "threads", "attachments" } ], "next_offset"? }` (the `list_people` result, where `next_offset` is the `--offset` of the next page) |
 | `--labels` | `<mailbox>` | `--json` | Works while the app is open | the `list_labels` result |
 | `--suggest-senders` | `<mailbox> <prefix>` | `--json` | Works while the app is open | `{ "suggestions": [ { "value", "count" } ] }` |
 
@@ -9226,13 +9237,14 @@ both modes. When it starts without a command, it stops with exit code 2 and poin
 
 | Option | Values | Commands | Effect |
 |---|---|---|---|
-| `--limit N` | 1 to 1000 (default 50), 1 to 50 for `--similar` (default 10), 1 to 100 for `--stats` (default 20) | `--search`, `--search-all`, `--similar`, `--stats` | It sets how many results are printed. |
-| `--offset N` | 0 to 10000 (default 0) | `--search`, `--search-all` | It skips that many results first. |
-| `--sort ORDER` | `date_desc` (default), `date_asc` or `relevance` | `--search`, `--search-all` | It orders the results. |
+| `--limit N` | 1 to 1000 (default 50), 1 to 50 for `--similar` (default 10), 1 to 100 for `--stats` (default 20) | `--search`, `--search-all`, `--people`, `--similar`, `--stats` | It sets how many results are printed. |
+| `--offset N` | 0 to 10000 (default 0), 0 to 100000 for `--people` | `--search`, `--search-all`, `--people` | It skips that many results first. |
+| `--sort ORDER` | `date_desc` (default), `date_asc` or `relevance`, or a field for `--people` | `--search`, `--search-all`, `--people` | It orders the results. With `--people`, the field is `messages` (the default), `from`, `to`, `first`, `last`, `threads`, `attachments`, `name` or `address`. |
+| `--order asc\|desc` | `asc` or `desc` | `--people` | It sorts in ascending or descending order. By default, the largest counts and the most recent dates are first, and names and addresses are in alphabetical order. |
 | `--mode MODE` | `keyword` (default), `semantic` or `hybrid` | `--search`, `--search-all` | It chooses how the query is matched. The last two need the AI search model. |
 | `--max-chars N` | 1000 to 20000 for `--message`, 1000 to 200000 for `--attachment-text` (default 20000) | `--message`, `--attachment-text` | It cuts the text at N characters. |
 | `--group-by GROUP` | `sender`, `domain`, `month`, `label` or `weekday` | `--stats` | It chooses how the messages are counted. |
-| `--query QUERY` | A query | `--export`, `--extract`, the bulk commands, `--create-folder`, `--create-dynamic-folder`, `--set-folder-query` | It selects the messages that match. An empty query selects every message. |
+| `--query QUERY` | A query, or for `--people` some words (up to 200 characters) | `--export`, `--extract`, the bulk commands, `--create-folder`, `--create-dynamic-folder`, `--set-folder-query`, `--people` | It selects the messages that match. An empty query selects every message. With `--people`, it keeps the people whose name, address or domain contains every word, with case and accents ignored. |
 | `--ids LIST` | Ids separated by commas, or `-` for standard input | `--export`, the bulk commands | It selects the messages with these ids. |
 | `--folder FOLDER` | A folder name or id | `--export`, the bulk commands | It selects the messages of the folder. |
 | `--format FORMAT` | `mbox` (default) or `eml_zip` | `--export`, `--extract` | It writes one `.mbox` file or a zip of `.eml` files. |
@@ -9278,7 +9290,7 @@ either complete or absent.
 
 ### How many commands are there?
 
-There are 48 commands in seven groups. `mbox-viewer --help` lists them in the same order as this page, and `mbox-viewer --help <command>` prints the details of one.
+There are 49 commands in seven groups. `mbox-viewer --help` lists them in the same order as this page, and `mbox-viewer --help <command>` prints the details of one.
 
 ### Which commands need the app to be closed?
 

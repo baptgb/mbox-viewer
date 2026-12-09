@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Tools reference | Mbox Viewer</title>
-<meta name="description" content="The Mbox Viewer MCP server provides 18 tools, 3 prompts and resources. This page gives their parameters, answers, limits and error codes.">
+<meta name="description" content="The Mbox Viewer MCP server provides 19 tools, 3 prompts and resources. This page gives their parameters, answers, limits and error codes.">
 <link rel="canonical" href="https://baptgb.github.io/mbox-viewer/docs/mcp/tools.html">
 <link rel="alternate" hreflang="en" href="https://baptgb.github.io/mbox-viewer/docs/mcp/tools.html">
 <link rel="alternate" hreflang="fr" href="https://baptgb.github.io/mbox-viewer/fr/docs/mcp/tools.html">
@@ -12,7 +12,7 @@
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Mbox Viewer">
 <meta property="og:title" content="Tools reference">
-<meta property="og:description" content="The Mbox Viewer MCP server provides 18 tools, 3 prompts and resources. This page gives their parameters, answers, limits and error codes.">
+<meta property="og:description" content="The Mbox Viewer MCP server provides 19 tools, 3 prompts and resources. This page gives their parameters, answers, limits and error codes.">
 <meta property="og:url" content="https://baptgb.github.io/mbox-viewer/docs/mcp/tools.html">
 <meta property="og:image" content="https://baptgb.github.io/mbox-viewer/screenshots/main.png">
 <meta property="og:image:width" content="2560">
@@ -22,7 +22,7 @@
 <meta property="og:locale:alternate" content="fr_FR">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Tools reference">
-<meta name="twitter:description" content="The Mbox Viewer MCP server provides 18 tools, 3 prompts and resources. This page gives their parameters, answers, limits and error codes.">
+<meta name="twitter:description" content="The Mbox Viewer MCP server provides 19 tools, 3 prompts and resources. This page gives their parameters, answers, limits and error codes.">
 <meta name="twitter:image" content="https://baptgb.github.io/mbox-viewer/screenshots/main.png">
 <meta name="twitter:image:alt" content="Mbox Viewer showing an inbox with a message open">
 <meta name="theme-color" content="#efebec" media="(prefers-color-scheme: light)">
@@ -51,10 +51,10 @@
   "@context": "https://schema.org",
   "@type": "TechArticle",
   "headline": "Tools reference",
-  "description": "The Mbox Viewer MCP server provides 18 tools, 3 prompts and resources. This page gives their parameters, answers, limits and error codes.",
+  "description": "The Mbox Viewer MCP server provides 19 tools, 3 prompts and resources. This page gives their parameters, answers, limits and error codes.",
   "inLanguage": "en",
-  "datePublished": "2026-12-07",
-  "dateModified": "2026-12-07",
+  "datePublished": "2026-12-09",
+  "dateModified": "2026-12-09",
   "url": "https://baptgb.github.io/mbox-viewer/docs/mcp/tools.html",
   "mainEntityOfPage": "https://baptgb.github.io/mbox-viewer/docs/mcp/tools.html",
   "image": "https://baptgb.github.io/mbox-viewer/screenshots/main.png",
@@ -391,7 +391,7 @@
         <ol><li><a href="#which-tools-are-there">Which tools are there?</a></li><li><a href="#which-parameters-does-each-tool-take">Which parameters does each tool take?</a></li><li><a href="#what-does-each-tool-return">What does each tool return?</a></li><li><a href="#what-limits-apply-to-the-answers">What limits apply to the answers?</a></li><li><a href="#what-do-the-flags-mean">What do the flags mean?</a></li><li><a href="#what-do-the-error-codes-mean">What do the error codes mean?</a></li><li><a href="#how-do-the-tools-work-in-detail">How do the tools work in detail?</a></li><li><a href="#how-does-the-mode-parameter-work">How does the mode parameter work?</a></li><li><a href="#what-resources-does-the-server-expose">What resources does the server expose?</a></li><li><a href="#which-prompts-does-the-server-offer">Which prompts does the server offer?</a></li><li><a href="#faq">Frequently asked questions</a></li><li><a href="#related">Related pages</a></li></ol>
       </nav>
       <div class="doc-content">
-<p>The Mbox Viewer MCP server provides 18 tools. Eleven of them read data from the shared mailboxes.
+<p>The Mbox Viewer MCP server provides 19 tools. Twelve of them read data from the shared mailboxes.
 Five change tags and virtual folders and need <strong>Allow changes to tags and folders</strong>. The last two,
 <code>save_attachment</code> and <code>export_messages</code>, write a file and need an export directory. Every tool
 except <code>list_mailboxes</code> and <code>search_all_mailboxes</code> takes a <code>mailbox</code> parameter, which is the id of
@@ -463,6 +463,12 @@ several resources, described at the end of this page.</p>
 <td>0.6.0</td>
 </tr>
 <tr>
+<td><code>list_people</code></td>
+<td>Lists the people of a mailbox with how many messages were exchanged with each, when, in how many conversations and with how many attachments.</td>
+<td>Read</td>
+<td>0.13.0</td>
+</tr>
+<tr>
 <td><code>search_similar</code></td>
 <td>Finds the messages closest to one message, from the words of its subject, body, attachment names and attachment text. With the AI search model installed, it also uses the topic of the message.</td>
 <td>Read</td>
@@ -532,7 +538,7 @@ warn you before a call that changes something.</p>
 </tr>
 </thead>
 <tbody><tr>
-<td>Read (11 tools)</td>
+<td>Read (12 tools)</td>
 <td><code>true</code></td>
 <td><code>false</code></td>
 <td><code>true</code></td>
@@ -613,6 +619,11 @@ brought back into it, and the answer reports the value used. Any other value out
 <td><code>get_statistics</code></td>
 <td><code>mailbox</code>, <code>group_by</code> (<code>sender</code>, <code>domain</code>, <code>month</code>, <code>label</code> or <code>weekday</code>)</td>
 <td><code>query</code> (empty for all messages), <code>limit</code> (1 to 100, default 20, clamped)</td>
+</tr>
+<tr>
+<td><code>list_people</code></td>
+<td><code>mailbox</code></td>
+<td><code>query</code> (up to 200 characters, empty for everyone), <code>sort</code> (<code>messages</code> by default, <code>from</code>, <code>to</code>, <code>first</code>, <code>last</code>, <code>threads</code>, <code>attachments</code>, <code>name</code> or <code>address</code>), <code>order</code> (<code>asc</code> or <code>desc</code>), <code>offset</code> (0 to 100,000), <code>limit</code> (1 to 1,000, default 50, clamped)</td>
 </tr>
 <tr>
 <td><code>search_similar</code></td>
@@ -728,6 +739,10 @@ nothing, because the query of that folder decides its messages.</p>
 <td><code>group_by</code>, <code>total</code>, <code>limit</code>, <code>distinct</code> (the number of groups before the limit), <code>missing</code> (the messages without a value for the grouping) and <code>buckets</code>, each with <code>key</code> and <code>count</code></td>
 </tr>
 <tr>
+<td><code>list_people</code></td>
+<td><code>total</code> (the people that match <code>query</code>), <code>offset</code>, <code>limit</code> and <code>people</code>, each with <code>address</code>, <code>name</code>, <code>names</code> (up to 5 names seen with the address), <code>domain</code>, <code>messages</code>, <code>from</code>, <code>to</code>, <code>first_date</code>, <code>last_date</code>, <code>threads</code> and <code>attachments</code>, plus <code>next_offset</code> when more people remain. A long page can return fewer people than <code>limit</code>, with <code>truncated: true</code>, and <code>next_offset</code> then starts right after the last person returned</td>
+</tr>
+<tr>
 <td><code>search_similar</code></td>
 <td><code>id</code>, <code>limit</code> and <code>items</code>, with the same fields as the items of <code>search_messages</code></td>
 </tr>
@@ -757,6 +772,10 @@ file is gone, and <code>error</code> covers the other cases.</p>
 <tbody><tr>
 <td>Search results per page</td>
 <td>20 by default, 50 at most</td>
+</tr>
+<tr>
+<td>People per page</td>
+<td>50 by default, 1,000 at most</td>
 </tr>
 <tr>
 <td>Search snippet</td>
@@ -936,6 +955,12 @@ with messages. Months are written <code>YYYY-MM</code>, weekdays go from <code>1
 and both are counted in the time zone of the computer, like <code>after:</code> and <code>before:</code>. The domain is
 the part of the sender address after the @.
 <a href="../../docs/search/statistics-and-filters.html">Statistics and filters</a> shows the same counts in the app.</li>
+<li><code>list_people</code> lists every address seen in From, To or Cc. <code>messages</code> counts the messages where
+the address appears, <code>from</code> the ones it sent, and <code>to</code> the ones it received in To or Cc. A
+message someone sent to themselves counts once in <code>from</code>. <code>threads</code> counts the conversations
+and <code>attachments</code> the attachments of those messages. <code>name</code> is the name seen most often with
+the address. The people with the most messages come first. By default, the largest counts and
+the most recent dates are first, and names and addresses are in alphabetical order.</li>
 <li><code>search_similar</code> picks the distinctive words of one message, from its subject, its body, the
 names of its attachments and their text, and returns the messages that share the most of them.
 When the AI search model is installed and the message is prepared, it merges these
@@ -1135,7 +1160,7 @@ call, and the audit log records each of them.</p>
       </ul>
     </section>
     <footer class="doc-meta">
-      <p>Last updated: <time datetime="2026-12-07">7 December 2026</time></p>
+      <p>Last updated: <time datetime="2026-12-09">9 December 2026</time></p>
       <p><a href="https://github.com/baptgb/mbox-viewer/blob/main/site-src/docs/en/mcp/tools.md">Edit this page on GitHub</a></p>
     </footer>
     </article>
