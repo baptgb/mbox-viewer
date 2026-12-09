@@ -414,11 +414,17 @@ pub fn stats(value: &Value) -> Rendered {
     }
 }
 
-/// `--people`: a table of the people, then `<n> people (showing <k>)`.
-pub fn people(value: &Value) -> Rendered {
+/// `--people`: a table of the people, then `<n> people (showing <k>)`. `filtered` says that the
+/// request had a query, so an empty result speaks of the query and not of the mailbox.
+pub fn people(value: &Value, filtered: bool) -> Rendered {
     let total = u64_of(value, "total");
     if total == 0 {
-        return Rendered::out("No person in this mailbox.\n".to_string());
+        let sentence = if filtered {
+            "No person matches the query.\n"
+        } else {
+            "No person in this mailbox.\n"
+        };
+        return Rendered::out(sentence.to_string());
     }
     let list = items(value, "people");
     let rows: Vec<Vec<String>> = list
@@ -921,16 +927,17 @@ mod tests {
               "attachments": 0 }
         ]});
         assert_eq!(
-            people(&value).stdout,
+            people(&value, false).stdout,
             "NAME       ADDRESS          MESSAGES  FROM   TO  FIRST       LAST        THREADS  ATTACHMENTS\n\
              Sam Owner  sam@example.net     1,500   900  600  2019-03-01  2024-09-30      410           12\n\
              \x20          x@example.org           2     0    2                                1            0\n\
              1,204 people (showing 2)\n"
         );
-        let none = people(&json!({ "total": 0, "offset": 0, "limit": 50, "people": [] }));
-        assert_eq!(none.stdout, "No person in this mailbox.\n");
+        let empty = json!({ "total": 0, "offset": 0, "limit": 50, "people": [] });
+        assert_eq!(people(&empty, false).stdout, "No person in this mailbox.\n");
+        assert_eq!(people(&empty, true).stdout, "No person matches the query.\n");
         let one = json!({ "total": 1, "people": [{ "address": "a@b.c", "messages": 1 }] });
-        assert!(people(&one).stdout.ends_with("\n1 person (showing 1)\n"));
+        assert!(people(&one, true).stdout.ends_with("\n1 person (showing 1)\n"));
     }
 
     #[test]

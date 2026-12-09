@@ -21,6 +21,7 @@ use super::document::address_domain;
 use super::schema::{F_ATTACHMENT_COUNT, F_DATE};
 use crate::error::Result;
 use crate::mbox::Address;
+use crate::state::write_atomic;
 
 /// Default `limit` of [`PeopleDirectory::select`] for the MCP server and the command line.
 pub const DEFAULT_PEOPLE_LIMIT: usize = 50;
@@ -279,17 +280,12 @@ pub fn load_cache(index_dir: &Path, indexed_at: i64) -> Option<PeopleDirectory> 
     }
 }
 
-/// Writes the directory into `index_dir/people.json` (through `people.json.tmp`, then a
-/// rename: a reader never sees a partial file).
+/// Writes the directory into `index_dir/people.json` through a temporary file of its own (one
+/// name per writer: process id and counter, see [`write_atomic`]), then a rename: a reader never
+/// sees a partial file, even with two writers at once. The temporary file is removed on failure.
 pub fn write_cache(index_dir: &Path, directory: &PeopleDirectory) -> Result<()> {
-    let tmp = index_dir.join(format!("{CACHE_FILE}.tmp"));
     let bytes = serde_json::to_vec(directory)?;
-    std::fs::write(&tmp, bytes)?;
-    if let Err(e) = std::fs::rename(&tmp, index_dir.join(CACHE_FILE)) {
-        let _ = std::fs::remove_file(&tmp);
-        return Err(e.into());
-    }
-    Ok(())
+    write_atomic(&index_dir.join(CACHE_FILE), &bytes)
 }
 
 fn by_messages_then_address(a: &Person, b: &Person) -> Ordering {
@@ -949,12 +945,40 @@ mod tests {
         std::fs::create_dir_all(&cache_dir).expect("mkdir");
         assert_eq!(load_cache(&cache_dir, 1), None);
         write_cache(&cache_dir, &dir).expect("write");
-        assert!(cache_dir.join(CACHE_FILE).is_file());
-        assert!(!cache_dir.join(format!("{CACHE_FILE}.tmp")).exists());
+        assert_eq!(entries(&cache_dir), vec![CACHE_FILE.to_string()]);
         assert_eq!(load_cache(&cache_dir, 1), Some(dir.clone()));
         assert_eq!(load_cache(&cache_dir, 2), None);
         std::fs::write(cache_dir.join(CACHE_FILE), b"{ not json").expect("corrupt");
         assert_eq!(load_cache(&cache_dir, 1), None);
+    }
+
+    /// Names of the entries of `dir`, sorted.
+    fn entries(dir: &Path) -> Vec<String> {
+        let mut names: Vec<String> = std::fs::read_dir(dir)
+            .expect("read dir")
+            .map(|e| e.expect("entry").file_name().to_string_lossy().into_owned())
+            .collect();
+        names.sort();
+        names
+    }
+
+    #[test]
+    fn concurrent_cache_writes_leave_one_whole_file() {
+        let (tmp, index) = takeout();
+        let dir = scan(&index);
+        let cache_dir = tmp.path().join("cache");
+        std::fs::create_dir_all(&cache_dir).expect("mkdir");
+        std::thread::scope(|scope| {
+            for _ in 0..8 {
+                scope.spawn(|| {
+                    for _ in 0..5 {
+                        write_cache(&cache_dir, &dir).expect("write");
+                    }
+                });
+            }
+        });
+        assert_eq!(entries(&cache_dir), vec![CACHE_FILE.to_string()]);
+        assert_eq!(load_cache(&cache_dir, 1), Some(dir.clone()));
     }
 
     #[test]

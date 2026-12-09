@@ -627,7 +627,16 @@ pub fn execute(invocation: &Invocation) -> Result<Reply, CliError> {
             };
             let value = insight::people_view(&mailbox, &filter, false)
                 .map_err(|e| from_tool(&ctx, &mailbox, e, None))?;
-            (value, render::people)
+            // A query without a word (blank) filters nothing, as in `PeopleDirectory::select`.
+            let filtered = query
+                .as_deref()
+                .is_some_and(|q| !crate::index::people::query_words(q).is_empty());
+            let renderer: fn(&Value) -> render::Rendered = if filtered {
+                |v| render::people(v, true)
+            } else {
+                |v| render::people(v, false)
+            };
+            (value, renderer)
         }
         Command::Similar { mailbox, id, limit } => {
             let (ctx, registry) = load(invocation)?;

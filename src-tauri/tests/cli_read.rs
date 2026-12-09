@@ -456,10 +456,37 @@ fn people_json_and_text() {
         assert!(header.contains(column), "{header}");
     }
     let none = env.ok(&["--people", id, "--query", "nobody-matches-this"]);
-    assert_eq!(none, "No person in this mailbox.\n");
+    assert_eq!(none, "No person matches the query.\n");
     // A read command: the data folder is left as it was (no cache file written).
     no_lock_files(&env.data);
     assert_eq!(before, snapshot(&env.data), "the data folder changed");
+}
+
+#[test]
+fn people_of_an_empty_mailbox() {
+    let tmp = tempfile::tempdir().expect("tmp");
+    let data = tmp.path().join("data");
+    let mbox = tmp.path().join("empty-file.mbox");
+    let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/empty-file.mbox");
+    std::fs::copy(&fixture, &mbox).expect("copy fixture");
+    let state = AppState::new(data.clone());
+    let id = common::open_indexed(&state, &mbox);
+    drop(state);
+    let output = common::command(&data, &["--people", &id])
+        .output()
+        .expect("run");
+    assert!(output.status.success(), "{output:?}");
+    assert_eq!(
+        String::from_utf8_lossy(&output.stdout),
+        "No person in this mailbox.\n"
+    );
+    let output = common::command(&data, &["--people", &id, "--query", "sam"])
+        .output()
+        .expect("run");
+    assert_eq!(
+        String::from_utf8_lossy(&output.stdout),
+        "No person matches the query.\n"
+    );
 }
 
 #[test]

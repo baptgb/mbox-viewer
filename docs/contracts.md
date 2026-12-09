@@ -1106,7 +1106,9 @@ entries after the filter, before the page cut; `limit` is the applied (clamped) 
 ### Cache (`indexes/<id>/people.json`)
 
 The file holds the `PeopleDirectory` as JSON. Only the app writes it (`AppState::people`),
-through `people.json.tmp` then a rename, so a reader never sees a partial file; a write failure
+through a temporary file of its own (`.people.json.<pid>.<counter>.tmp`, `state::write_atomic`)
+then a rename, so a reader never sees a partial file, even when two scans finish at once (the
+last rename wins, and the temporary file is removed on failure); a write failure
 is logged and the computed result is returned anyway. It is used only when its `indexed_at`
 equals the `indexed_at` of the mailbox meta (`MailboxMeta.indexed_at`); a missing, unreadable or
 outdated file means a new computation, which rewrites it. It goes away with the index directory
@@ -1199,7 +1201,8 @@ when the mailbox is removed or rebuilt (the staging directory replaces the old o
 - Text output of `--people`: the columns `NAME ADDRESS MESSAGES FROM TO FIRST LAST THREADS
   ATTACHMENTS` (dates as `YYYY-MM-DD`, local time; counts with thousands separators; names and
   addresses cut at 40 characters), then `<n> people (showing <k>)` (`1 person` for one). When
-  `total` is 0: `No person in this mailbox.`
+  `total` is 0: `No person matches the query.` if `--query` has at least one word, else
+  `No person in this mailbox.` (the JSON output is the same in both cases).
 
 ## Dynamic folders and export (v0.7)
 
