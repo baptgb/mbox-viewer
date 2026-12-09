@@ -38,12 +38,12 @@ jobs:
       issues: write
     steps:
       # The default ref of a workflow_run event is the last commit of the default branch.
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           sparse-checkout: scripts/dependabot-update-kind.cjs
           sparse-checkout-cone-mode: false
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
       - name: Merge or ask
