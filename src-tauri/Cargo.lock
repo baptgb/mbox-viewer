@@ -1412,6 +1412,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "fs4"
+version = "1.1.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "77ef21c1191fc66f6f0b6d38ce4b22d589e42980abb4e27bb6c94e4ff4076d5a"
+dependencies = [
+ "rustix",
+ "windows-sys 0.101.0",
+]
+
+[[package]]
 name = "futures"
 version = "0.3.34"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2616,7 +2626,7 @@ dependencies = [
  "chrono",
  "dirs",
  "flate2",
- "fs4",
+ "fs4 1.1.1",
  "getrandom 0.4.3",
  "html-escape",
  "libc",
@@ -4398,7 +4408,7 @@ dependencies = [
  "fastdivide",
  "fnv",
  "frostem",
- "fs4",
+ "fs4 0.13.1",
  "htmlescape",
  "itertools",
  "levenshtein_automata",
