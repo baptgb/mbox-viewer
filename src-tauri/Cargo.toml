@@ -66,7 +66,7 @@ zip = { version = "9.0", default-features = false, features = ["deflate-flate2-z
 # Archives (v0.8): .mbox.gz and gzip entries of a zip (flate2, already in the tree through zip),
 # free disk space before an extraction (fs4, already in the tree through tantivy).
 flate2 = { version = "1.1", default-features = false, features = ["zlib-rs"] }
-fs4 = "0.13"
+fs4 = "1.1"
 # Command line (v0.5.1): mailbox names compared in NFC (already a transitive dependency).
 unicode-normalization = "0.1"
 # Attachment text (v0.6): PDF through lopdf (pure Rust, bounded stream decompression), Office and
