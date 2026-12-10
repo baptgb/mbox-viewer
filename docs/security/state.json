@@ -1,6 +1,6 @@
 {
-  "date": "2026-12-09",
-  "previousDate": "2026-12-08",
+  "date": "2026-12-10",
+  "previousDate": "2026-12-09",
   "findings": {
     "bsdutils@CVE-2026-3184": {
       "firstSeen": "2026-12-08",
@@ -1003,36 +1003,6 @@
         "CVE-2026-9538"
       ]
     },
-    "serde@yanked": {
-      "firstSeen": "2026-12-09",
-      "severity": "unknown",
-      "sources": [
-        "cargo-deny"
-      ],
-      "ids": [
-        "yanked"
-      ]
-    },
-    "serde_core@yanked": {
-      "firstSeen": "2026-12-09",
-      "severity": "unknown",
-      "sources": [
-        "cargo-deny"
-      ],
-      "ids": [
-        "yanked"
-      ]
-    },
-    "serde_derive@yanked": {
-      "firstSeen": "2026-12-09",
-      "severity": "unknown",
-      "sources": [
-        "cargo-deny"
-      ],
-      "ids": [
-        "yanked"
-      ]
-    },
     "tar@CVE-2026-18477": {
       "firstSeen": "2026-12-08",
       "severity": "medium",
@@ -1129,461 +1099,8 @@
   },
   "fixed": [
     {
-      "key": "bsdutils@CVE-2026-53613",
-      "firstSeen": "2026-12-08",
-      "severity": "high",
-      "sources": [
-        "trivy"
-      ],
-      "ids": [
-        "CVE-2026-53613"
-      ]
-    },
-    {
-      "key": "libblkid1@CVE-2026-53613",
-      "firstSeen": "2026-12-08",
-      "severity": "high",
-      "sources": [
-        "trivy"
-      ],
-      "ids": [
-        "CVE-2026-53613"
-      ]
-    },
-    {
-      "key": "libmount1@CVE-2026-53613",
-      "firstSeen": "2026-12-08",
-      "severity": "high",
-      "sources": [
-        "trivy"
-      ],
-      "ids": [
-        "CVE-2026-53613"
-      ]
-    },
-    {
-      "key": "libpam-modules-bin@CVE-2025-6020",
-      "firstSeen": "2026-12-08",
-      "severity": "high",
-      "sources": [
-        "trivy"
-      ],
-      "ids": [
-        "CVE-2025-6020"
-      ]
-    },
-    {
-      "key": "libpam-modules@CVE-2025-6020",
-      "firstSeen": "2026-12-08",
-      "severity": "high",
-      "sources": [
-        "trivy"
-      ],
-      "ids": [
-        "CVE-2025-6020"
-      ]
-    },
-    {
-      "key": "libpam-runtime@CVE-2025-6020",
-      "firstSeen": "2026-12-08",
-      "severity": "high",
-      "sources": [
-        "trivy"
-      ],
-      "ids": [
-        "CVE-2025-6020"
-      ]
-    },
-    {
-      "key": "libpam0g@CVE-2025-6020",
-      "firstSeen": "2026-12-08",
-      "severity": "high",
-      "sources": [
-        "trivy"
-      ],
-      "ids": [
-        "CVE-2025-6020"
-      ]
-    },
-    {
-      "key": "libsmartcols1@CVE-2026-53613",
-      "firstSeen": "2026-12-08",
-      "severity": "high",
-      "sources": [
-        "trivy"
-      ],
-      "ids": [
-        "CVE-2026-53613"
-      ]
-    },
-    {
-      "key": "libuuid1@CVE-2026-53613",
-      "firstSeen": "2026-12-08",
-      "severity": "high",
-      "sources": [
-        "trivy"
-      ],
-      "ids": [
-        "CVE-2026-53613"
-      ]
-    },
-    {
-      "key": "libzstd1@CVE-2026-124851",
-      "firstSeen": "2026-12-08",
-      "severity": "high",
-      "sources": [
-        "trivy"
-      ],
-      "ids": [
-        "CVE-2026-124851"
-      ]
-    },
-    {
-      "key": "mount@CVE-2026-53613",
-      "firstSeen": "2026-12-08",
-      "severity": "high",
-      "sources": [
-        "trivy"
-      ],
-      "ids": [
-        "CVE-2026-53613"
-      ]
-    },
-    {
-      "key": "quick-xml@RUSTSEC-2026-0194",
-      "firstSeen": "2026-12-08",
-      "severity": "high",
-      "sources": [
-        "cargo-deny",
-        "osv"
-      ],
-      "ids": [
-        "RUSTSEC-2026-0194"
-      ]
-    },
-    {
-      "key": "quick-xml@RUSTSEC-2026-0195",
-      "firstSeen": "2026-12-08",
-      "severity": "high",
-      "sources": [
-        "cargo-deny",
-        "osv"
-      ],
-      "ids": [
-        "RUSTSEC-2026-0195"
-      ]
-    },
-    {
-      "key": "util-linux-extra@CVE-2026-53613",
-      "firstSeen": "2026-12-08",
-      "severity": "high",
-      "sources": [
-        "trivy"
-      ],
-      "ids": [
-        "CVE-2026-53613"
-      ]
-    },
-    {
-      "key": "util-linux@CVE-2026-53613",
-      "firstSeen": "2026-12-08",
-      "severity": "high",
-      "sources": [
-        "trivy"
-      ],
-      "ids": [
-        "CVE-2026-53613"
-      ]
-    },
-    {
-      "key": "zlib1g@CVE-2026-85091",
-      "firstSeen": "2026-12-08",
-      "severity": "high",
-      "sources": [
-        "trivy"
-      ],
-      "ids": [
-        "CVE-2026-85091"
-      ]
-    },
-    {
-      "key": "bsdutils@CVE-2026-13595",
-      "firstSeen": "2026-12-08",
-      "severity": "medium",
-      "sources": [
-        "trivy"
-      ],
-      "ids": [
-        "CVE-2026-13595"
-      ]
-    },
-    {
-      "key": "bsdutils@CVE-2026-27456",
-      "firstSeen": "2026-12-08",
-      "severity": "medium",
-      "sources": [
-        "trivy"
-      ],
-      "ids": [
-        "CVE-2026-27456"
-      ]
-    },
-    {
-      "key": "libblkid1@CVE-2026-13595",
-      "firstSeen": "2026-12-08",
-      "severity": "medium",
-      "sources": [
-        "trivy"
-      ],
-      "ids": [
-        "CVE-2026-13595"
-      ]
-    },
-    {
-      "key": "libblkid1@CVE-2026-27456",
-      "firstSeen": "2026-12-08",
-      "severity": "medium",
-      "sources": [
-        "trivy"
-      ],
-      "ids": [
-        "CVE-2026-27456"
-      ]
-    },
-    {
-      "key": "libc-bin@CVE-2026-115819",
-      "firstSeen": "2026-12-08",
-      "severity": "medium",
-      "sources": [
-        "trivy"
-      ],
-      "ids": [
-        "CVE-2026-115819"
-      ]
-    },
-    {
-      "key": "libc-bin@CVE-2026-121758",
-      "firstSeen": "2026-12-08",
-      "severity": "medium",
-      "sources": [
-        "trivy"
-      ],
-      "ids": [
-        "CVE-2026-121758"
-      ]
-    },
-    {
-      "key": "libc6@CVE-2026-115819",
-      "firstSeen": "2026-12-08",
-      "severity": "medium",
-      "sources": [
-        "trivy"
-      ],
-      "ids": [
-        "CVE-2026-115819"
-      ]
-    },
-    {
-      "key": "libc6@CVE-2026-121758",
-      "firstSeen": "2026-12-08",
-      "severity": "medium",
-      "sources": [
-        "trivy"
-      ],
-      "ids": [
-        "CVE-2026-121758"
-      ]
-    },
-    {
-      "key": "libmount1@CVE-2026-13595",
-      "firstSeen": "2026-12-08",
-      "severity": "medium",
-      "sources": [
-        "trivy"
-      ],
-      "ids": [
-        "CVE-2026-13595"
-      ]
-    },
-    {
-      "key": "libmount1@CVE-2026-27456",
-      "firstSeen": "2026-12-08",
-      "severity": "medium",
-      "sources": [
-        "trivy"
-      ],
-      "ids": [
-        "CVE-2026-27456"
-      ]
-    },
-    {
-      "key": "libpam-modules-bin@CVE-2024-22365",
-      "firstSeen": "2026-12-08",
-      "severity": "medium",
-      "sources": [
-        "trivy"
-      ],
-      "ids": [
-        "CVE-2024-22365"
-      ]
-    },
-    {
-      "key": "libpam-modules@CVE-2024-22365",
-      "firstSeen": "2026-12-08",
-      "severity": "medium",
-      "sources": [
-        "trivy"
-      ],
-      "ids": [
-        "CVE-2024-22365"
-      ]
-    },
-    {
-      "key": "libpam-runtime@CVE-2024-22365",
-      "firstSeen": "2026-12-08",
-      "severity": "medium",
-      "sources": [
-        "trivy"
-      ],
-      "ids": [
-        "CVE-2024-22365"
-      ]
-    },
-    {
-      "key": "libpam0g@CVE-2024-22365",
-      "firstSeen": "2026-12-08",
-      "severity": "medium",
-      "sources": [
-        "trivy"
-      ],
-      "ids": [
-        "CVE-2024-22365"
-      ]
-    },
-    {
-      "key": "libsmartcols1@CVE-2026-13595",
-      "firstSeen": "2026-12-08",
-      "severity": "medium",
-      "sources": [
-        "trivy"
-      ],
-      "ids": [
-        "CVE-2026-13595"
-      ]
-    },
-    {
-      "key": "libsmartcols1@CVE-2026-27456",
-      "firstSeen": "2026-12-08",
-      "severity": "medium",
-      "sources": [
-        "trivy"
-      ],
-      "ids": [
-        "CVE-2026-27456"
-      ]
-    },
-    {
-      "key": "libuuid1@CVE-2026-13595",
-      "firstSeen": "2026-12-08",
-      "severity": "medium",
-      "sources": [
-        "trivy"
-      ],
-      "ids": [
-        "CVE-2026-13595"
-      ]
-    },
-    {
-      "key": "libuuid1@CVE-2026-27456",
-      "firstSeen": "2026-12-08",
-      "severity": "medium",
-      "sources": [
-        "trivy"
-      ],
-      "ids": [
-        "CVE-2026-27456"
-      ]
-    },
-    {
-      "key": "mount@CVE-2026-13595",
-      "firstSeen": "2026-12-08",
-      "severity": "medium",
-      "sources": [
-        "trivy"
-      ],
-      "ids": [
-        "CVE-2026-13595"
-      ]
-    },
-    {
-      "key": "mount@CVE-2026-27456",
-      "firstSeen": "2026-12-08",
-      "severity": "medium",
-      "sources": [
-        "trivy"
-      ],
-      "ids": [
-        "CVE-2026-27456"
-      ]
-    },
-    {
-      "key": "util-linux-extra@CVE-2026-13595",
-      "firstSeen": "2026-12-08",
-      "severity": "medium",
-      "sources": [
-        "trivy"
-      ],
-      "ids": [
-        "CVE-2026-13595"
-      ]
-    },
-    {
-      "key": "util-linux-extra@CVE-2026-27456",
-      "firstSeen": "2026-12-08",
-      "severity": "medium",
-      "sources": [
-        "trivy"
-      ],
-      "ids": [
-        "CVE-2026-27456"
-      ]
-    },
-    {
-      "key": "util-linux@CVE-2026-13595",
-      "firstSeen": "2026-12-08",
-      "severity": "medium",
-      "sources": [
-        "trivy"
-      ],
-      "ids": [
-        "CVE-2026-13595"
-      ]
-    },
-    {
-      "key": "util-linux@CVE-2026-27456",
-      "firstSeen": "2026-12-08",
-      "severity": "medium",
-      "sources": [
-        "trivy"
-      ],
-      "ids": [
-        "CVE-2026-27456"
-      ]
-    },
-    {
-      "key": "zlib1g@CVE-2026-27171",
-      "firstSeen": "2026-12-08",
-      "severity": "medium",
-      "sources": [
-        "trivy"
-      ],
-      "ids": [
-        "CVE-2026-27171"
-      ]
-    },
-    {
-      "key": "pin-project-lite@yanked",
-      "firstSeen": "2026-12-08",
+      "key": "serde@yanked",
+      "firstSeen": "2026-12-09",
       "severity": "unknown",
       "sources": [
         "cargo-deny"
@@ -1593,44 +1110,38 @@
       ]
     },
     {
-      "key": "serde_json@RUSTSEC-2026-0649",
-      "firstSeen": "2026-12-08",
+      "key": "serde_core@yanked",
+      "firstSeen": "2026-12-09",
       "severity": "unknown",
       "sources": [
-        "cargo-deny",
-        "osv"
+        "cargo-deny"
       ],
       "ids": [
-        "RUSTSEC-2026-0649"
+        "yanked"
       ]
     },
     {
-      "key": "serde_json@RUSTSEC-2026-0650",
-      "firstSeen": "2026-12-08",
+      "key": "serde_derive@yanked",
+      "firstSeen": "2026-12-09",
       "severity": "unknown",
       "sources": [
-        "cargo-deny",
-        "osv"
+        "cargo-deny"
       ],
       "ids": [
-        "RUSTSEC-2026-0650"
-      ]
-    },
-    {
-      "key": "serde_json@RUSTSEC-2026-0659",
-      "firstSeen": "2026-12-08",
-      "severity": "unknown",
-      "sources": [
-        "cargo-deny",
-        "osv"
-      ],
-      "ids": [
-        "RUSTSEC-2026-0659"
+        "yanked"
       ]
     }
   ],
   "mergedPrsBase": [
-    2
+    2,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16
   ],
   "reportedMergedPrs": [
     2,
