@@ -1,6 +1,6 @@
 {
-  "date": "2026-12-10",
-  "previousDate": "2026-12-09",
+  "date": "2026-12-11",
+  "previousDate": "2026-12-10",
   "findings": {
     "bsdutils@CVE-2026-3184": {
       "firstSeen": "2026-12-08",
@@ -1097,41 +1097,7 @@
       ]
     }
   },
-  "fixed": [
-    {
-      "key": "serde@yanked",
-      "firstSeen": "2026-12-09",
-      "severity": "unknown",
-      "sources": [
-        "cargo-deny"
-      ],
-      "ids": [
-        "yanked"
-      ]
-    },
-    {
-      "key": "serde_core@yanked",
-      "firstSeen": "2026-12-09",
-      "severity": "unknown",
-      "sources": [
-        "cargo-deny"
-      ],
-      "ids": [
-        "yanked"
-      ]
-    },
-    {
-      "key": "serde_derive@yanked",
-      "firstSeen": "2026-12-09",
-      "severity": "unknown",
-      "sources": [
-        "cargo-deny"
-      ],
-      "ids": [
-        "yanked"
-      ]
-    }
-  ],
+  "fixed": [],
   "mergedPrsBase": [
     2,
     9,
