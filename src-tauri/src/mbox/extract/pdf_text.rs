@@ -181,7 +181,7 @@ fn resolve<'a>(document: &'a Document, object: &'a Object) -> &'a Object {
 fn number(document: &Document, object: &Object) -> Option<f32> {
     match resolve(document, object) {
         Object::Integer(i) => Some(*i as f32),
-        Object::Real(r) => Some(*r),
+        Object::Real(r) => Some(*r as f32),
         _ => None,
     }
 }

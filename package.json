@@ -22,8 +22,8 @@
     "@tauri-apps/api": "^2",
     "@tauri-apps/plugin-opener": "^2",
     "@tauri-apps/plugin-dialog": "^2.9.0",
-    "@tanstack/react-virtual": "^3.14.31",
-    "dompurify": "^3.5.0",
+    "@tanstack/react-virtual": "^3.14.32",
+    "dompurify": "^3.5.1",
     "zustand": "^5.1.0",
     "@tauri-apps/plugin-clipboard-manager": "^2"
   },
