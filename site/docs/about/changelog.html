@@ -53,8 +53,8 @@
   "headline": "Changelog and releases",
   "description": "Find the changelog and the installers of Mbox Viewer, see what each version changed, and install a new version without losing your tags.",
   "inLanguage": "en",
-  "datePublished": "2026-12-07",
-  "dateModified": "2026-12-07",
+  "datePublished": "2026-12-14",
+  "dateModified": "2026-12-14",
   "url": "https://baptgb.github.io/mbox-viewer/docs/about/changelog.html",
   "mainEntityOfPage": "https://baptgb.github.io/mbox-viewer/docs/about/changelog.html",
   "image": "https://baptgb.github.io/mbox-viewer/screenshots/main.png",
@@ -167,6 +167,14 @@
       "acceptedAnswer": {
         "@type": "Answer",
         "text": "Yes. The .mcpb bundle holds a copy of the app executable, so export it again from Settings › MCP server (AI agents) and open the new file. If Claude Desktop asks for the token, click Copy token in Mbox Viewer and paste it."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Which version added the people directory?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Version 0.13.0 added it. The People item of the sidebar lists everyone you exchanged mail with, and a card per person searches their messages in one click."
       }
     },
     {
@@ -430,6 +438,21 @@ install new ones. The documentation describes version 0.13.1.</p>
 </tr>
 </thead>
 <tbody><tr>
+<td>0.13.1</td>
+<td>14 December 2026</td>
+<td>The libraries that read the messages, the text of PDF attachments and the HTML of messages move to newer versions. Nothing changes in the way you use the app.</td>
+</tr>
+<tr>
+<td>0.13.0</td>
+<td>9 December 2026</td>
+<td>A <a href="../../docs/search/people-directory.html">People directory</a> lists everyone you exchanged mail with, with their message counts and the dates of their first and last messages. A card per person searches their messages in one click. The MCP server adds the <code>list_people</code> tool, and the command line adds <code>--people</code>.</td>
+</tr>
+<tr>
+<td>0.12.1</td>
+<td>9 December 2026</td>
+<td>The app is built with newer versions of its libraries. Nothing changes in the way you use the app.</td>
+</tr>
+<tr>
 <td>0.12.0</td>
 <td>7 December 2026</td>
 <td>An optional <a href="../../docs/settings/reference.html">update check</a> tells you when a new version is out: off by default, one small file read from GitHub at startup, at most once a day, and a <strong>Check now</strong> button. The Settings dialog is wider and has four tabs. The <a href="../../docs/about/privacy.html">privacy page</a> lists every network connection the app can make.</td>
@@ -586,6 +609,10 @@ earlier versions do not read, and an older extension reports them as unavailable
         <div class="faq-answer"><p>Yes. The <code>.mcpb</code> bundle holds a copy of the app executable, so export it again from <strong>Settings › MCP server (AI agents)</strong> and open the new file. If Claude Desktop asks for the token, click <strong>Copy token</strong> in Mbox Viewer and paste it.</p></div>
       </details>
       <details>
+        <summary>Which version added the people directory?</summary>
+        <div class="faq-answer"><p>Version 0.13.0 added it. The <strong>People</strong> item of the sidebar lists everyone you exchanged mail with, and a card per person searches their messages in one click.</p></div>
+      </details>
+      <details>
         <summary>Which version added AI search?</summary>
         <div class="faq-answer"><p>Version 0.9.0 added it. AI search finds messages about a topic even without the exact words, in French and in English, with an optional model of 149 MB that runs offline once downloaded.</p></div>
       </details>
@@ -630,7 +657,7 @@ earlier versions do not read, and an older extension reports them as unavailable
       </ul>
     </section>
     <footer class="doc-meta">
-      <p>Last updated: <time datetime="2026-12-07">7 December 2026</time></p>
+      <p>Last updated: <time datetime="2026-12-14">14 December 2026</time></p>
       <p><a href="https://github.com/baptgb/mbox-viewer/blob/main/site-src/docs/en/about/changelog.md">Edit this page on GitHub</a></p>
     </footer>
     </article>

@@ -3,7 +3,7 @@ title: Changelog and releases
 description: Find the changelog and the installers of Mbox Viewer, see what each version changed, and install a new version without losing your tags.
 section: about
 order: 4
-updated: 2026-12-07
+updated: 2026-12-14
 related:
   - getting-started/install-macos
   - getting-started/install-windows
@@ -43,6 +43,10 @@ faq:
       Yes. The `.mcpb` bundle holds a copy of the app executable, so export it again from
       **Settings › MCP server (AI agents)** and open the new file. If Claude Desktop asks for the
       token, click **Copy token** in Mbox Viewer and paste it.
+  - q: Which version added the people directory?
+    a: >-
+      Version 0.13.0 added it. The **People** item of the sidebar lists everyone you exchanged mail
+      with, and a card per person searches their messages in one click.
   - q: Which version added AI search?
     a: >-
       Version 0.9.0 added it. AI search finds messages about a topic even without the exact words,
@@ -96,6 +100,9 @@ install new ones. The documentation describes version {{version}}.
 
 | Version | Date | Main changes |
 |---|---|---|
+| 0.13.1 | 14 December 2026 | The libraries that read the messages, the text of PDF attachments and the HTML of messages move to newer versions. Nothing changes in the way you use the app. |
+| 0.13.0 | 9 December 2026 | A [People directory](/docs/search/people-directory) lists everyone you exchanged mail with, with their message counts and the dates of their first and last messages. A card per person searches their messages in one click. The MCP server adds the `list_people` tool, and the command line adds `--people`. |
+| 0.12.1 | 9 December 2026 | The app is built with newer versions of its libraries. Nothing changes in the way you use the app. |
 | 0.12.0 | 7 December 2026 | An optional [update check](/docs/settings/reference) tells you when a new version is out: off by default, one small file read from GitHub at startup, at most once a day, and a **Check now** button. The Settings dialog is wider and has four tabs. The [privacy page](/docs/about/privacy) lists every network connection the app can make. |
 | 0.11.2 | 7 December 2026 | The toolbar of the app shows the application icon next to its name. |
 | 0.11.1 | 7 December 2026 | The app has a new icon, and the website has a new design with a light and dark theme button. Opening a folder or a Maildir mailbox again right after a search now always imports it again. |

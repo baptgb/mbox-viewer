@@ -3,7 +3,7 @@ title: Journal des modifications et versions
 description: Trouvez le journal des modifications et les installateurs de Mbox Viewer, puis mettez l'application à jour sans perdre vos tags.
 section: about
 order: 4
-updated: 2026-12-07
+updated: 2026-12-14
 related:
   - getting-started/install-macos
   - getting-started/install-windows
@@ -20,6 +20,10 @@ faq:
     a: >-
       La dernière version est la {{version}}. Cette documentation la décrit, et le tableau de cette
       page donne la date et les principaux changements de chaque version.
+  - q: Quelle version a ajouté l'annuaire des personnes ?
+    a: >-
+      La version 0.13.0 l'a ajouté. L'entrée **Personnes** de la barre latérale liste tous vos
+      correspondants, et une fiche par personne recherche ses messages en un clic.
   - q: Quelle version a ajouté la recherche IA ?
     a: >-
       La version 0.9.0 l'a ajoutée. La recherche IA retrouve les messages sur un sujet même sans
@@ -104,6 +108,9 @@ suivre et installer les suivantes. La documentation décrit la version {{version
 
 | Version | Date | Principaux changements |
 |---|---|---|
+| 0.13.1 | 14 décembre 2026 | Les bibliothèques qui lisent les messages, le texte des pièces jointes PDF et le HTML des messages passent à des versions plus récentes. Rien ne change dans l'utilisation de l'application. |
+| 0.13.0 | 9 décembre 2026 | L'[annuaire des personnes](/docs/search/people-directory) liste tous vos correspondants, avec leur nombre de messages et les dates de leur premier et de leur dernier message. Une fiche par personne recherche ses messages en un clic. Le serveur MCP ajoute l'outil `list_people`, et la ligne de commande ajoute `--people`. |
+| 0.12.1 | 9 décembre 2026 | L'application est construite avec des versions plus récentes de ses bibliothèques. Rien ne change dans l'utilisation de l'application. |
 | 0.12.0 | 7 décembre 2026 | Une [vérification des mises à jour](/docs/settings/reference) facultative vous prévient quand une nouvelle version sort : désactivée par défaut, un petit fichier lu sur GitHub au démarrage, au plus une fois par jour, et un bouton **Vérifier maintenant**. La fenêtre des paramètres est plus large et compte quatre onglets. La [page Confidentialité](/docs/about/privacy) liste chaque connexion que l'application peut ouvrir. |
 | 0.11.2 | 7 décembre 2026 | La barre d'outils de l'application affiche l'icône de l'application à côté de son nom. |
 | 0.11.1 | 7 décembre 2026 | L'application a une nouvelle icône, et le site a un nouveau design avec un bouton de thème clair et sombre. Rouvrir un dossier ou une boîte Maildir juste après une recherche l'importe désormais toujours de nouveau. |
