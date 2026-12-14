@@ -123,6 +123,8 @@ export function sanitizeEmailHtml(raw: string, options: SanitizeOptions): Saniti
     FORBID_TAGS,
     FORBID_ATTR,
   });
+  const blockedRemote = options.allowRemote ? 0 : blocked;
+  if (!root) return { html: "", blockedRemote };
 
   // Defense in depth: no "<" may remain in the text of a <style> (it could only serve to
   // close the element after reserialization). `\3C ` is the equivalent CSS escape.
@@ -136,7 +138,7 @@ export function sanitizeEmailHtml(raw: string, options: SanitizeOptions): Saniti
   const body = root.querySelector("body");
   const styles = head ? Array.from(head.querySelectorAll("style"), (s) => s.outerHTML).join("") : "";
   const content = body ? body.innerHTML : root.innerHTML;
-  return { html: styles + content, blockedRemote: options.allowRemote ? 0 : blocked };
+  return { html: styles + content, blockedRemote };
 }
 
 const BASE_CSS = `
