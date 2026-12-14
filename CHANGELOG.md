@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.13.1 (2026-12-14)
+
+### Changed
+
+- **Dependencies**: newer versions of the libraries that read the messages (`mail-parser`
+  1.0.4), the text of PDF attachments (`lopdf` 0.48), clean the HTML of messages (`dompurify`
+  3.5.1) and answer AI assistants (`rmcp` 3.12.1), along with `memchr`, `ureq` and
+  `@tanstack/react-virtual`.
+
 ## 0.13.0 (2026-12-09)
 
 Design: `docs/superpowers/specs/2026-12-09-people-directory-design.md`.
