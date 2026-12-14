@@ -71,7 +71,7 @@ fs4 = "1.1"
 unicode-normalization = "0.1"
 # Attachment text (v0.6): PDF through lopdf (pure Rust, bounded stream decompression), Office and
 # OpenDocument XML through quick-xml (already a transitive dependency).
-lopdf = { version = "0.47", default-features = false }
+lopdf = { version = "0.48", default-features = false }
 quick-xml = "0.42"
 # Local model (meaning search): vocabulary FST (already in the tree through
 # tantivy), the precompiled charsmap of the tokenizer, grapheme clusters, checksums of the pinned
