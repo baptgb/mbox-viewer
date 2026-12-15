@@ -1,0 +1,91 @@
+name: Windows model install
+
+# Downloads and installs the real AI search model on a Windows runner with the command line, then
+# installs it again over the first copy (the path that replaces an existing model folder). Runs
+# when the model or network code changes, every Monday, and on demand.
+on:
+  pull_request:
+    paths:
+      - "src-tauri/src/model/**"
+      - "src-tauri/src/net.rs"
+      - "src-tauri/Cargo.lock"
+      - ".github/workflows/windows-model.yml"
+  schedule:
+    - cron: "23 6 * * 1"
+  workflow_dispatch:
+
+jobs:
+  install:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: "./src-tauri -> target"
+          key: windows-headless
+
+      # The headless executable runs the same install code as the app; a debug build accepts
+      # --data-dir, so the run uses a fresh data folder.
+      - name: Build (headless, debug)
+        working-directory: src-tauri
+        run: cargo build --no-default-features
+
+      - name: Install the model
+        working-directory: src-tauri
+        run: .\target\debug\mbox-viewer.exe --install-model --data-dir "$env:RUNNER_TEMP\mv-data"
+
+      - name: Install the model again over the first copy
+        working-directory: src-tauri
+        run: .\target\debug\mbox-viewer.exe --reinstall-model --data-dir "$env:RUNNER_TEMP\mv-data"
+
+      - name: Data folder and logs
+        if: always()
+        run: |
+          Get-ChildItem -Recurse "$env:RUNNER_TEMP\mv-data" -ErrorAction SilentlyContinue |
+            Select-Object FullName, Length | Format-Table -AutoSize | Out-String -Width 300
+          Get-ChildItem -Recurse "$env:RUNNER_TEMP\mv-data" -Filter *.log -ErrorAction SilentlyContinue |
+            ForEach-Object { "=== $($_.FullName)"; Get-Content $_.FullName -Tail 200 }
+
+  # The same install with the published Windows installer: setup run silently, then the installed
+  # executable installs the model into the usual data folder (%APPDATA%). The executable is a
+  # window program, so the step reads its exit code and the log file rather than its output.
+  release:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Download the installer of the latest release
+        run: gh release download --repo "$env:GITHUB_REPOSITORY" --pattern "*_x64-setup.exe" --dir "$env:RUNNER_TEMP\setup"
+
+      - name: Install the app
+        run: |
+          $setup = Get-ChildItem "$env:RUNNER_TEMP\setup\*_x64-setup.exe" | Select-Object -First 1
+          $p = Start-Process -FilePath $setup.FullName -ArgumentList "/S" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "setup exited with code $($p.ExitCode)" }
+
+      - name: Install the model with the installed executable
+        run: |
+          $exe = Get-ChildItem "$env:LOCALAPPDATA\Mbox Viewer", "$env:ProgramFiles\Mbox Viewer" -Filter *.exe -Recurse -ErrorAction SilentlyContinue |
+            Where-Object { $_.Name -notlike "uninstall*" } | Select-Object -First 1
+          if (-not $exe) { throw "installed executable not found" }
+          "executable: $($exe.FullName)"
+          $p = Start-Process -FilePath $exe.FullName -ArgumentList "--install-model" -Wait -PassThru `
+            -RedirectStandardOutput "$env:RUNNER_TEMP\out.txt" -RedirectStandardError "$env:RUNNER_TEMP\err.txt"
+          Get-Content "$env:RUNNER_TEMP\out.txt", "$env:RUNNER_TEMP\err.txt" -ErrorAction SilentlyContinue
+          if ($p.ExitCode -ne 0) { throw "--install-model exited with code $($p.ExitCode)" }
+
+      - name: Data folder and logs
+        if: always()
+        run: |
+          foreach ($dir in "$env:APPDATA\com.mboxviewer.viewer", "$env:LOCALAPPDATA\com.mboxviewer.viewer") {
+            "=== $dir"
+            Get-ChildItem -Recurse $dir -ErrorAction SilentlyContinue |
+              Select-Object FullName, Length | Format-Table -AutoSize | Out-String -Width 300
+            Get-ChildItem -Recurse $dir -Filter *.log -ErrorAction SilentlyContinue |
+              ForEach-Object { "--- $($_.FullName)"; Get-Content $_.FullName -Tail 200 }
+          }
