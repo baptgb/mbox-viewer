@@ -1,0 +1,51 @@
+name: Windows model install
+
+# Downloads and installs the real AI search model on a Windows runner with the command line, then
+# installs it again over the first copy (the path that replaces an existing model folder). Runs
+# when the model or network code changes, every Monday, and on demand.
+on:
+  pull_request:
+    paths:
+      - "src-tauri/src/model/**"
+      - "src-tauri/src/net.rs"
+      - "src-tauri/Cargo.lock"
+      - ".github/workflows/windows-model.yml"
+  schedule:
+    - cron: "23 6 * * 1"
+  workflow_dispatch:
+
+jobs:
+  install:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: "./src-tauri -> target"
+          key: windows-headless
+
+      # The headless executable runs the same install code as the app; a debug build accepts
+      # --data-dir, so the run uses a fresh data folder.
+      - name: Build (headless, debug)
+        working-directory: src-tauri
+        run: cargo build --no-default-features
+
+      - name: Install the model
+        working-directory: src-tauri
+        run: .\target\debug\mbox-viewer.exe --install-model --data-dir "$env:RUNNER_TEMP\mv-data"
+
+      - name: Install the model again over the first copy
+        working-directory: src-tauri
+        run: .\target\debug\mbox-viewer.exe --reinstall-model --data-dir "$env:RUNNER_TEMP\mv-data"
+
+      - name: Data folder and logs
+        if: always()
+        run: |
+          Get-ChildItem -Recurse "$env:RUNNER_TEMP\mv-data" -ErrorAction SilentlyContinue |
+            Select-Object FullName, Length | Format-Table -AutoSize | Out-String -Width 300
+          Get-ChildItem -Recurse "$env:RUNNER_TEMP\mv-data" -Filter *.log -ErrorAction SilentlyContinue |
+            ForEach-Object { "=== $($_.FullName)"; Get-Content $_.FullName -Tail 200 }

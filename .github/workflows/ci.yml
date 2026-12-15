@@ -59,6 +59,37 @@ jobs:
       - name: Website documentation checks
         run: npm run docs:check
 
+  # The installers for Windows are built by release.yml only; this job runs the Rust and frontend
+  # tests on Windows on every push (paths, file locks and renames behave differently there).
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: "./src-tauri -> target"
+          key: windows
+
+      - run: npm ci
+
+      - name: Build frontend
+        run: npm run build
+
+      - name: Rust tests
+        working-directory: src-tauri
+        run: cargo test
+
+      - name: Frontend tests
+        run: npx vitest run
+
   # Linux packages are built by release.yml only; this job proves on every push that the crate
   # compiles, passes its tests and stays clippy clean on Linux (the Mac cannot build it).
   linux:
