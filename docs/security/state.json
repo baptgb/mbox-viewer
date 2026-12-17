@@ -1,6 +1,6 @@
 {
-  "date": "2026-12-16",
-  "previousDate": "2026-12-14",
+  "date": "2026-12-17",
+  "previousDate": "2026-12-16",
   "findings": {
     "bsdutils@CVE-2026-3184": {
       "firstSeen": "2026-12-08",
@@ -923,6 +923,16 @@
         "CVE-2026-3184"
       ]
     },
+    "login@CVE-2026-150246": {
+      "firstSeen": "2026-12-17",
+      "severity": "high",
+      "sources": [
+        "trivy"
+      ],
+      "ids": [
+        "CVE-2026-150246"
+      ]
+    },
     "mount@CVE-2026-3184": {
       "firstSeen": "2026-12-08",
       "severity": "medium",
@@ -1001,6 +1011,16 @@
       ],
       "ids": [
         "CVE-2026-95690"
+      ]
+    },
+    "passwd@CVE-2026-150246": {
+      "firstSeen": "2026-12-17",
+      "severity": "high",
+      "sources": [
+        "trivy"
+      ],
+      "ids": [
+        "CVE-2026-150246"
       ]
     },
     "perl-base@CVE-2026-148636": {
