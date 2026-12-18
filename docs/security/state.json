@@ -1,6 +1,6 @@
 {
-  "date": "2026-12-17",
-  "previousDate": "2026-12-16",
+  "date": "2026-12-18",
+  "previousDate": "2026-12-17",
   "findings": {
     "bsdutils@CVE-2026-3184": {
       "firstSeen": "2026-12-08",
@@ -1023,6 +1023,46 @@
         "CVE-2026-150246"
       ]
     },
+    "perl-base@CVE-2026-139841": {
+      "firstSeen": "2026-12-18",
+      "severity": "medium",
+      "sources": [
+        "trivy"
+      ],
+      "ids": [
+        "CVE-2026-139841"
+      ]
+    },
+    "perl-base@CVE-2026-139842": {
+      "firstSeen": "2026-12-18",
+      "severity": "medium",
+      "sources": [
+        "trivy"
+      ],
+      "ids": [
+        "CVE-2026-139842"
+      ]
+    },
+    "perl-base@CVE-2026-139843": {
+      "firstSeen": "2026-12-18",
+      "severity": "medium",
+      "sources": [
+        "trivy"
+      ],
+      "ids": [
+        "CVE-2026-139843"
+      ]
+    },
+    "perl-base@CVE-2026-139845": {
+      "firstSeen": "2026-12-18",
+      "severity": "medium",
+      "sources": [
+        "trivy"
+      ],
+      "ids": [
+        "CVE-2026-139845"
+      ]
+    },
     "perl-base@CVE-2026-148636": {
       "firstSeen": "2026-12-12",
       "severity": "medium",
@@ -1031,6 +1071,26 @@
       ],
       "ids": [
         "CVE-2026-148636"
+      ]
+    },
+    "perl-base@CVE-2026-151128": {
+      "firstSeen": "2026-12-18",
+      "severity": "medium",
+      "sources": [
+        "trivy"
+      ],
+      "ids": [
+        "CVE-2026-151128"
+      ]
+    },
+    "perl-base@CVE-2026-151129": {
+      "firstSeen": "2026-12-18",
+      "severity": "medium",
+      "sources": [
+        "trivy"
+      ],
+      "ids": [
+        "CVE-2026-151129"
       ]
     },
     "perl-base@CVE-2026-15534": {
