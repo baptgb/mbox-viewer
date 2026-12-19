@@ -1,6 +1,6 @@
 {
-  "date": "2026-12-18",
-  "previousDate": "2026-12-17",
+  "date": "2026-12-19",
+  "previousDate": "2026-12-18",
   "findings": {
     "bsdutils@CVE-2026-3184": {
       "firstSeen": "2026-12-08",
@@ -203,6 +203,26 @@
         "CVE-2026-145112"
       ]
     },
+    "libc-bin@CVE-2026-146837": {
+      "firstSeen": "2026-12-19",
+      "severity": "medium",
+      "sources": [
+        "trivy"
+      ],
+      "ids": [
+        "CVE-2026-146837"
+      ]
+    },
+    "libc-bin@CVE-2026-146838": {
+      "firstSeen": "2026-12-19",
+      "severity": "medium",
+      "sources": [
+        "trivy"
+      ],
+      "ids": [
+        "CVE-2026-146838"
+      ]
+    },
     "libc-bin@CVE-2026-148716": {
       "firstSeen": "2026-12-14",
       "severity": "medium",
@@ -401,6 +421,26 @@
       ],
       "ids": [
         "CVE-2026-145112"
+      ]
+    },
+    "libc6@CVE-2026-146837": {
+      "firstSeen": "2026-12-19",
+      "severity": "medium",
+      "sources": [
+        "trivy"
+      ],
+      "ids": [
+        "CVE-2026-146837"
+      ]
+    },
+    "libc6@CVE-2026-146838": {
+      "firstSeen": "2026-12-19",
+      "severity": "medium",
+      "sources": [
+        "trivy"
+      ],
+      "ids": [
+        "CVE-2026-146838"
       ]
     },
     "libc6@CVE-2026-148716": {
