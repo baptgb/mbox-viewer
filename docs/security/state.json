@@ -1,6 +1,6 @@
 {
-  "date": "2026-12-20",
-  "previousDate": "2026-12-19",
+  "date": "2026-12-21",
+  "previousDate": "2026-12-20",
   "findings": {
     "bsdutils@CVE-2026-3184": {
       "firstSeen": "2026-12-08",
@@ -963,16 +963,6 @@
         "CVE-2026-3184"
       ]
     },
-    "login@CVE-2026-150246": {
-      "firstSeen": "2026-12-17",
-      "severity": "high",
-      "sources": [
-        "trivy"
-      ],
-      "ids": [
-        "CVE-2026-150246"
-      ]
-    },
     "mount@CVE-2026-3184": {
       "firstSeen": "2026-12-08",
       "severity": "medium",
@@ -1051,16 +1041,6 @@
       ],
       "ids": [
         "CVE-2026-95690"
-      ]
-    },
-    "passwd@CVE-2026-150246": {
-      "firstSeen": "2026-12-17",
-      "severity": "high",
-      "sources": [
-        "trivy"
-      ],
-      "ids": [
-        "CVE-2026-150246"
       ]
     },
     "perl-base@CVE-2026-139841": {
@@ -1267,7 +1247,30 @@
       ]
     }
   },
-  "fixed": [],
+  "fixed": [
+    {
+      "key": "login@CVE-2026-150246",
+      "firstSeen": "2026-12-17",
+      "severity": "high",
+      "sources": [
+        "trivy"
+      ],
+      "ids": [
+        "CVE-2026-150246"
+      ]
+    },
+    {
+      "key": "passwd@CVE-2026-150246",
+      "firstSeen": "2026-12-17",
+      "severity": "high",
+      "sources": [
+        "trivy"
+      ],
+      "ids": [
+        "CVE-2026-150246"
+      ]
+    }
+  ],
   "mergedPrsBase": [
     2,
     9,
@@ -1290,7 +1293,10 @@
     14,
     15,
     16,
-    29
+    29,
+    37,
+    38,
+    39
   ],
   "alerted": {},
   "failedScanners": [],
