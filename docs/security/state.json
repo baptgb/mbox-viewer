@@ -1,6 +1,6 @@
 {
-  "date": "2026-12-21",
-  "previousDate": "2026-12-20",
+  "date": "2026-12-22",
+  "previousDate": "2026-12-21",
   "findings": {
     "bsdutils@CVE-2026-3184": {
       "firstSeen": "2026-12-08",
@@ -215,7 +215,7 @@
     },
     "libc-bin@CVE-2026-146838": {
       "firstSeen": "2026-12-19",
-      "severity": "medium",
+      "severity": "high",
       "sources": [
         "trivy"
       ],
@@ -435,7 +435,7 @@
     },
     "libc6@CVE-2026-146838": {
       "firstSeen": "2026-12-19",
-      "severity": "medium",
+      "severity": "high",
       "sources": [
         "trivy"
       ],
@@ -1247,30 +1247,7 @@
       ]
     }
   },
-  "fixed": [
-    {
-      "key": "login@CVE-2026-150246",
-      "firstSeen": "2026-12-17",
-      "severity": "high",
-      "sources": [
-        "trivy"
-      ],
-      "ids": [
-        "CVE-2026-150246"
-      ]
-    },
-    {
-      "key": "passwd@CVE-2026-150246",
-      "firstSeen": "2026-12-17",
-      "severity": "high",
-      "sources": [
-        "trivy"
-      ],
-      "ids": [
-        "CVE-2026-150246"
-      ]
-    }
-  ],
+  "fixed": [],
   "mergedPrsBase": [
     2,
     9,
@@ -1281,7 +1258,10 @@
     14,
     15,
     16,
-    29
+    29,
+    37,
+    38,
+    39
   ],
   "reportedMergedPrs": [
     2,
