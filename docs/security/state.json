@@ -1,6 +1,6 @@
 {
-  "date": "2026-12-23",
-  "previousDate": "2026-12-22",
+  "date": "2026-12-24",
+  "previousDate": "2026-12-23",
   "findings": {
     "bsdutils@CVE-2026-3184": {
       "firstSeen": "2026-12-08",
@@ -823,6 +823,16 @@
         "CVE-2026-107496"
       ]
     },
+    "libssl3@CVE-2026-120664": {
+      "firstSeen": "2026-12-24",
+      "severity": "medium",
+      "sources": [
+        "trivy"
+      ],
+      "ids": [
+        "CVE-2026-120664"
+      ]
+    },
     "libssl3@CVE-2026-84786": {
       "firstSeen": "2026-12-08",
       "severity": "medium",
@@ -1021,6 +1031,16 @@
       ],
       "ids": [
         "CVE-2026-107496"
+      ]
+    },
+    "openssl@CVE-2026-120664": {
+      "firstSeen": "2026-12-24",
+      "severity": "medium",
+      "sources": [
+        "trivy"
+      ],
+      "ids": [
+        "CVE-2026-120664"
       ]
     },
     "openssl@CVE-2026-84786": {
