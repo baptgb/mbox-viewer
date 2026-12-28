@@ -1,6 +1,6 @@
 {
-  "date": "2026-12-27",
-  "previousDate": "2026-12-26",
+  "date": "2026-12-28",
+  "previousDate": "2026-12-27",
   "findings": {
     "bsdutils@CVE-2026-3184": {
       "firstSeen": "2026-12-08",
@@ -31,6 +31,16 @@
       ],
       "ids": [
         "CVE-2026-91094"
+      ]
+    },
+    "field-offset@yanked": {
+      "firstSeen": "2026-12-28",
+      "severity": "unknown",
+      "sources": [
+        "cargo-deny"
+      ],
+      "ids": [
+        "yanked"
       ]
     },
     "gcc-12-base@CVE-2026-102010": {
@@ -1221,6 +1231,18 @@
       ],
       "ids": [
         "CVE-2026-3184"
+      ]
+    },
+    "zbus@GHSA-pw6x-mf6v-82h4": {
+      "firstSeen": "2026-12-28",
+      "severity": "medium",
+      "sources": [
+        "cargo-deny",
+        "osv"
+      ],
+      "ids": [
+        "GHSA-pw6x-mf6v-82h4",
+        "RUSTSEC-2026-0724"
       ]
     },
     "zbus_names@RUSTSEC-2026-0371": {
