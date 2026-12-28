@@ -22,23 +22,23 @@
     "@tauri-apps/api": "^2",
     "@tauri-apps/plugin-opener": "^2",
     "@tauri-apps/plugin-dialog": "^2.9.0",
-    "@tanstack/react-virtual": "^3.14.34",
-    "dompurify": "^3.5.1",
+    "@tanstack/react-virtual": "^3.15.4",
+    "dompurify": "^3.5.2",
     "zustand": "^5.1.0",
     "@tauri-apps/plugin-clipboard-manager": "^2"
   },
   "devDependencies": {
-    "@types/react": "^19.1.8",
+    "@types/react": "^19.3.4",
     "@types/react-dom": "^19.1.6",
     "@vitejs/plugin-react": "^6.3.1",
-    "typescript": "~7.0.2",
-    "vite": "^8.4.2",
+    "typescript": "~7.1.2",
+    "vite": "^8.4.4",
     "@tauri-apps/cli": "^2",
     "vitest": "^5.1.2",
     "@testing-library/react": "^16.3.3",
     "@testing-library/jest-dom": "^8.0.0",
     "jsdom": "^31.3.0",
     "@types/node": "^26.6.12",
-    "marked": "^18.4.1"
+    "marked": "^18.4.2"
   }
 }
