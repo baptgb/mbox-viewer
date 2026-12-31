@@ -1,6 +1,6 @@
 {
-  "date": "2026-12-30",
-  "previousDate": "2026-12-29",
+  "date": "2026-12-31",
+  "previousDate": "2026-12-30",
   "findings": {
     "bsdutils@CVE-2026-3184": {
       "firstSeen": "2026-12-08",
@@ -823,6 +823,16 @@
         "CVE-2026-3184"
       ]
     },
+    "libssl3@CVE-2026-107495": {
+      "firstSeen": "2026-12-31",
+      "severity": "medium",
+      "sources": [
+        "trivy"
+      ],
+      "ids": [
+        "CVE-2026-107495"
+      ]
+    },
     "libssl3@CVE-2026-107496": {
       "firstSeen": "2026-12-08",
       "severity": "medium",
@@ -831,6 +841,36 @@
       ],
       "ids": [
         "CVE-2026-107496"
+      ]
+    },
+    "libssl3@CVE-2026-133887": {
+      "firstSeen": "2026-12-31",
+      "severity": "medium",
+      "sources": [
+        "trivy"
+      ],
+      "ids": [
+        "CVE-2026-133887"
+      ]
+    },
+    "libssl3@CVE-2026-136763": {
+      "firstSeen": "2026-12-31",
+      "severity": "medium",
+      "sources": [
+        "trivy"
+      ],
+      "ids": [
+        "CVE-2026-136763"
+      ]
+    },
+    "libssl3@CVE-2026-72896": {
+      "firstSeen": "2026-12-31",
+      "severity": "medium",
+      "sources": [
+        "trivy"
+      ],
+      "ids": [
+        "CVE-2026-72896"
       ]
     },
     "libssl3@CVE-2026-84786": {
@@ -1023,6 +1063,16 @@
         "CVE-2025-69720"
       ]
     },
+    "openssl@CVE-2026-107495": {
+      "firstSeen": "2026-12-31",
+      "severity": "medium",
+      "sources": [
+        "trivy"
+      ],
+      "ids": [
+        "CVE-2026-107495"
+      ]
+    },
     "openssl@CVE-2026-107496": {
       "firstSeen": "2026-12-08",
       "severity": "medium",
@@ -1031,6 +1081,36 @@
       ],
       "ids": [
         "CVE-2026-107496"
+      ]
+    },
+    "openssl@CVE-2026-133887": {
+      "firstSeen": "2026-12-31",
+      "severity": "medium",
+      "sources": [
+        "trivy"
+      ],
+      "ids": [
+        "CVE-2026-133887"
+      ]
+    },
+    "openssl@CVE-2026-136763": {
+      "firstSeen": "2026-12-31",
+      "severity": "medium",
+      "sources": [
+        "trivy"
+      ],
+      "ids": [
+        "CVE-2026-136763"
+      ]
+    },
+    "openssl@CVE-2026-72896": {
+      "firstSeen": "2026-12-31",
+      "severity": "medium",
+      "sources": [
+        "trivy"
+      ],
+      "ids": [
+        "CVE-2026-72896"
       ]
     },
     "openssl@CVE-2026-84786": {
