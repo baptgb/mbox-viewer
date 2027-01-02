@@ -1,6 +1,6 @@
 {
-  "date": "2027-01-01",
-  "previousDate": "2026-12-31",
+  "date": "2027-01-02",
+  "previousDate": "2027-01-01",
   "findings": {
     "bsdutils@CVE-2026-3184": {
       "firstSeen": "2026-12-08",
